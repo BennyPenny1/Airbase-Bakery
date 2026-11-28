@@ -1,0 +1,95 @@
+@page
+@using AirbaseBakery.UI.Infrastructure
+@model CartModel
+@{ ViewData["Title"] = "Your cart"; }
+<p class="eyebrow">Almost there</p>
+<h1 class="display-6 mb-4">Your cart</h1>
+
+@if (Model.Summary.IsEmpty)
+{
+    <div class="panel text-center py-5">
+        <partial name="_BrandMark" model='"mb-3 w-25"'/>
+        <h2 class="h4">Your cart is empty</h2>
+        <p class="text-muted">Browse my cinnamon rolls and add your favorites.</p>
+        <a class="btn btn-primary" asp-page="/Catalog">Browse my bakes</a>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="panel">
+                @if (Model.Summary.UnavailableProductIds.Count > 0)
+                {
+                    <div class="alert alert-warning">Some items in your cart are no longer available and have been left out.</div>
+                }
+                @foreach (var line in Model.Summary.Lines)
+                {
+                    <div class="cart-line">
+                        @if (line.ImagePath is not null)
+                        {
+                            <img class="cart-thumb" src="@MediaEndpoints.Url(line.ImagePath)" alt="" width="72" height="72"/>
+                        }
+                        else
+                        {
+                            <div class="cart-thumb"><partial name="_BrandMark" model='"w-50"'/></div>
+                        }
+                        <div>
+                            <div class="fw-bold">@line.Name</div>
+                            <div class="text-muted small">@Format.Money(line.UnitPriceCents) each</div>
+                            <div class="d-flex align-items-center gap-2 mt-2">
+                                <form method="post" asp-page-handler="Update" data-autosubmit class="d-flex align-items-center gap-2">
+                                    <input type="hidden" name="productId" value="@line.ProductId"/>
+                                    <div class="qty" data-qty>
+                                        <button type="button" data-step="-1" aria-label="Fewer @line.Name">&minus;</button>
+                                        <input type="number" name="quantity" value="@line.Quantity" min="0" max="100" inputmode="numeric" aria-label="Quantity of @line.Name"/>
+                                        <button type="button" data-step="1" aria-label="More @line.Name">+</button>
+                                    </div>
+                                    <noscript><button type="submit" class="btn btn-sm btn-outline-primary">Update</button></noscript>
+                                </form>
+                                <form method="post" asp-page-handler="Remove">
+                                    <input type="hidden" name="productId" value="@line.ProductId"/>
+                                    <button type="submit" class="btn btn-link btn-sm text-danger">Remove</button>
+                                </form>
+                            </div>
+                        </div>
+                        <div class="fw-bold text-end">@Format.Money(line.LineTotalCents)</div>
+                    </div>
+                }
+            </div>
+            <a class="btn btn-link mt-2 ps-0" asp-page="/Catalog">&larr; Keep shopping</a>
+        </div>
+
+        <div class="col-lg-5">
+            <form method="post" asp-page-handler="Checkout" class="panel position-sticky" style="top: 6rem">
+                <h2 class="h4 mb-3">Pickup &amp; payment</h2>
+                <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+                <label class="form-label" asp-for="PickupDate">Pickup date</label>
+                <input class="form-control" asp-for="PickupDate" type="date" min="@Format.Iso(Model.EarliestPickup)" required/>
+                <div class="form-text">Earliest pickup is <strong>@Format.LongDate(Model.EarliestPickup)</strong> (@Model.NoticeDays days' notice).</div>
+                @if (Model.BlockedDates.Count > 0)
+                {
+                    <div class="form-text">Unavailable: @string.Join(", ", Model.BlockedDates.Take(8).Select(Format.Date))@(Model.BlockedDates.Count > 8 ? "…" : "").</div>
+                }
+                <div class="mt-4">
+                    <div class="summary-row"><span>Items</span><span>@Model.Summary.ItemCount</span></div>
+                    <div class="summary-row"><span>Pickup</span><span>Free</span></div>
+                    <div class="summary-row summary-total"><span>Total (USD)</span><span>@Format.Money(Model.Summary.TotalCents)</span></div>
+                </div>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <button type="submit" class="btn btn-primary btn-lg w-100 mt-3">Checkout securely</button>
+                    <p class="small text-muted mt-2 mb-0 text-center">You'll pay on Stripe's secure checkout page.</p>
+                }
+                else
+                {
+                    <a class="btn btn-primary btn-lg w-100 mt-3" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">Sign in to check out</a>
+                    <p class="small text-muted mt-2 mb-0 text-center">New here? <a asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Cart">Create an account</a>. Your cart will be waiting.</p>
+                }
+                <hr/>
+                <p class="small text-muted mb-2">Need delivery or an earlier date? Contact me before ordering:</p>
+                <partial name="_ContactOptions"/>
+            </form>
+        </div>
+    </div>
+}

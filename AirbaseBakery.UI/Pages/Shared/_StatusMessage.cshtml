@@ -1,0 +1,19 @@
+@using AirbaseBakery.UI.Infrastructure
+@{
+    var success = TempData[StatusMessage.SuccessKey] as string;
+    var error = TempData[StatusMessage.ErrorKey] as string;
+}
+@if (success is not null)
+{
+    <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2" role="status">
+        <span aria-hidden="true">&#10004;</span><span>@success</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss"></button>
+    </div>
+}
+@if (error is not null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @error
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss"></button>
+    </div>
+}

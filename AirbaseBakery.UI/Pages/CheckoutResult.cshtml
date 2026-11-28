@@ -1,0 +1,22 @@
+@page
+@model CheckoutResultModel
+@{ ViewData["Title"] = Model.Cancelled ? "Checkout cancelled" : "Thank you"; }
+<div class="panel text-center mx-auto py-5" style="max-width: 40rem">
+    <partial name="_BrandMark" model='"w-25 mb-3"'/>
+    @if (Model.Cancelled)
+    {
+        <h1 class="h2">Checkout cancelled</h1>
+        <p class="text-muted">No payment was taken. Your cart is still saved whenever you're ready.</p>
+        <a class="btn btn-primary" asp-page="/Cart">Return to your cart</a>
+    }
+    else
+    {
+        <h1 class="h2">Thank you for your order!</h1>
+        <p class="lead">I'm confirming your payment with Stripe.</p>
+        <p class="text-muted">Your order is confirmed once payment is verified. I'll be in touch about pickup. If you didn't complete payment, your order hasn't been charged.</p>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+            <a class="btn btn-primary" asp-page="/Catalog">Back to my bakes</a>
+            <a class="btn btn-outline-primary" asp-page="/Index">Home</a>
+        </div>
+    }
+</div>

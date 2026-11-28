@@ -1,0 +1,24 @@
+@* Large decorative emblem for the homepage hero; uses Branding:LogoUrl when set. *@
+@using AirbaseBakery.UI.Infrastructure
+@using Microsoft.Extensions.Options
+@inject IOptions<BrandingOptions> Branding
+@if (Branding.Value.Logo is { } logo)
+{
+    <img class="hero-badge brand-logo" src="@logo" alt="" />
+    return;
+}
+<svg class="hero-badge" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+    <defs>
+        <path id="ring" d="M200 200m-150 0a150 150 0 1 1 300 0a150 150 0 1 1 -300 0"/>
+    </defs>
+    <circle cx="200" cy="200" r="196" style="fill:var(--ab-olive-900)"/>
+    <circle cx="200" cy="200" r="182" fill="none" style="stroke:var(--ab-khaki)" stroke-width="3"/>
+    <circle cx="200" cy="200" r="124" style="fill:var(--ab-olive-700)" style="stroke:var(--ab-khaki)" stroke-width="3"/>
+    <text font-family="Georgia, serif" font-size="25" font-weight="700" letter-spacing="7" style="fill:var(--ab-khaki-100)">
+        <textPath href="#ring" startOffset="0" textLength="930" lengthAdjust="spacing">AIRBASE BAKERY ★ FAITH ★ FAMILY ★ FRESH ★</textPath>
+    </text>
+    <g transform="translate(200 200)">
+        <path d="M0 62c-34 0-62-28-62-62S-34-62 0-62s52 23 52 52-19 42-42 42S-24 18-24 0s12-24 24-24 18 9 18 18" fill="none" style="stroke:var(--ab-khaki)" stroke-width="12" stroke-linecap="round" opacity=".5"/>
+        <path d="M0-70l19 39 43 6-31 30 7 43L0 28l-38 20 7-43-31-30 43-6z" style="fill:var(--ab-gold)" style="stroke:var(--ab-brass-700)" stroke-width="3"/>
+    </g>
+</svg>

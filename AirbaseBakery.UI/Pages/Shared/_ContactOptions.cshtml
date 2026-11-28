@@ -1,0 +1,17 @@
+@* Contact buttons, driven by "Contact:Channels" in appsettings.json. *@
+@using AirbaseBakery.Core.Options
+@using Microsoft.Extensions.Options
+@inject IOptions<ContactOptions> Contact
+<div class="d-flex flex-wrap gap-2">
+    @foreach (var channel in Contact.Value.Usable)
+    {
+        if (channel.IsEmail)
+        {
+            <a class="btn btn-outline-primary btn-sm" href="@channel.Href" title="@channel.Url">@channel.Text</a>
+        }
+        else
+        {
+            <a class="btn btn-outline-primary btn-sm" href="@channel.Href" rel="noopener" target="_blank">@channel.Text</a>
+        }
+    }
+</div>

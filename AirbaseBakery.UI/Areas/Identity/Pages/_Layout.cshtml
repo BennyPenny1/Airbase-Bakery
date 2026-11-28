@@ -1,0 +1,6 @@
+@* Bridges the built-in Identity pages (which ask for this layout) to the site layout. *@
+@{ Layout = "/Pages/Shared/_Layout.cshtml"; }
+@RenderBody()
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

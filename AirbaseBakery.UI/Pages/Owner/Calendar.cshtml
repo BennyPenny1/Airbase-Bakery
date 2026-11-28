@@ -1,0 +1,66 @@
+@page
+@using AirbaseBakery.UI.Infrastructure
+@model AirbaseBakery.UI.Pages.Owner.CalendarModel
+@{ ViewData["Title"] = "Pickup calendar"; }
+<partial name="_OwnerNav"/>
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <form method="post" asp-page-handler="Notice" class="panel mb-4">
+            <h2 class="h4">How much notice do you need?</h2>
+            <p class="text-muted">Customers can't pick a pickup day sooner than this. Days are counted in UK time.</p>
+            <label class="form-label" asp-for="NoticeDays">Days' notice</label>
+            <div class="d-flex align-items-center gap-3">
+                <div class="qty" data-qty>
+                    <button type="button" data-step="-1" aria-label="One day less">&minus;</button>
+                    <input asp-for="NoticeDays" type="number" min="0" max="365"/>
+                    <button type="button" data-step="1" aria-label="One day more">+</button>
+                </div>
+                <button class="btn btn-primary">Save</button>
+            </div>
+            <span asp-validation-for="NoticeDays" class="text-danger small"></span>
+        </form>
+
+        <form method="post" asp-page-handler="Block" class="panel">
+            <h2 class="h4">Take days off</h2>
+            <p class="text-muted">Closed days can't be chosen for pickup. Pick one day, or a range for a vacation or PCS move.</p>
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="From">From</label>
+                    <input class="form-control" asp-for="From" type="date" min="@Format.Iso(Model.Today)"/>
+                    <span asp-validation-for="From" class="text-danger small"></span>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="To">To <span class="text-muted fw-normal">(optional)</span></label>
+                    <input class="form-control" asp-for="To" type="date" min="@Format.Iso(Model.Today)"/>
+                    <span asp-validation-for="To" class="text-danger small"></span>
+                </div>
+            </div>
+            <button class="btn btn-primary mt-3">Close these days</button>
+        </form>
+    </div>
+    <div class="col-lg-7">
+        <div class="panel">
+            <h2 class="h4">Upcoming closed days</h2>
+            @if (Model.BlockedDates.Count == 0)
+            {
+                <p class="text-muted mb-0">No days off planned. Every day after the notice period is open.</p>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var date in Model.BlockedDates)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span>@Format.LongDate(date.Date)</span>
+                            <form method="post" asp-page-handler="Reopen" asp-route-id="@date.Id">
+                                <button class="btn btn-outline-primary btn-sm">Reopen</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>

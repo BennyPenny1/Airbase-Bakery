@@ -1,0 +1,48 @@
+@page
+@using AirbaseBakery.Core.Options
+@using Microsoft.Extensions.Options
+@model Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal.LoginModel
+@inject IOptions<EmailOptions> Email
+@{
+    ViewData["Title"] = "Sign in";
+    var canResetPassword = !string.IsNullOrWhiteSpace(Email.Value.Provider);
+}
+<div class="mx-auto" style="max-width: 28rem">
+    <partial name="_AuthCard" model='("Welcome back", "Sign in", "Sign in to check out your cart.")' />
+    <form id="account" method="post" class="panel">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <div class="mb-3">
+            <label asp-for="Input.Email" class="form-label">Email</label>
+            <input asp-for="Input.Email" class="form-control form-control-lg" autocomplete="username" aria-required="true" placeholder="you@example.com" />
+            <span asp-validation-for="Input.Email" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <div class="d-flex justify-content-between">
+                <label asp-for="Input.Password" class="form-label">Password</label>
+                @if (canResetPassword)
+                {
+                    <a class="small" asp-page="./ForgotPassword">Forgot password?</a>
+                }
+            </div>
+            <input asp-for="Input.Password" class="form-control form-control-lg" autocomplete="current-password" aria-required="true" />
+            <span asp-validation-for="Input.Password" class="text-danger small"></span>
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" asp-for="Input.RememberMe" />
+            <label class="form-check-label" asp-for="Input.RememberMe">Keep me signed in</label>
+        </div>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-lg w-100">Sign in</button>
+        @if (!canResetPassword)
+        {
+            <div class="small text-muted text-center mt-3">
+                <p class="mb-2">Forgotten your password? Get in touch and I'll help.</p>
+                <div class="d-flex justify-content-center"><partial name="/Pages/Shared/_ContactOptions.cshtml" /></div>
+            </div>
+        }
+    </form>
+    <p class="text-center mt-4">New to Airbase Bakery? <a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl">Create an account</a></p>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,31 @@
+@using AirbaseBakery.UI.Infrastructure
+@model AirbaseBakery.Core.Models.Product
+<article class="bake-card">
+    <div class="media">
+        @if (Model.ImagePath is not null)
+        {
+            <img src="@MediaEndpoints.Url(Model.ImagePath)" alt="@Model.Name" loading="lazy" width="800" height="600"/>
+        }
+        else
+        {
+            <partial name="/Pages/Shared/_BrandMark.cshtml" model='"placeholder-mark"'/>
+        }
+    </div>
+    <div class="body">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+            <h3>@Model.Name</h3>
+            <span class="price-tag">@Format.Money(Model.PriceCents)</span>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.Description)) { <p>@Model.Description</p> }
+        <form method="post" asp-page="/Cart" asp-page-handler="Add" class="mt-auto pt-2 d-flex align-items-center gap-2 flex-wrap">
+            <input type="hidden" name="productId" value="@Model.Id"/>
+            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)"/>
+            <div class="qty" data-qty>
+                <button type="button" data-step="-1" aria-label="Fewer @Model.Name">&minus;</button>
+                <input type="number" name="quantity" value="1" min="1" max="100" inputmode="numeric" aria-label="Quantity of @Model.Name"/>
+                <button type="button" data-step="1" aria-label="More @Model.Name">+</button>
+            </div>
+            <button type="submit" class="btn btn-primary flex-grow-1">Add to cart</button>
+        </form>
+    </div>
+</article>

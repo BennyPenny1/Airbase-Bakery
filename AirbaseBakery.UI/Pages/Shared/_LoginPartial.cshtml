@@ -1,0 +1,30 @@
+@using AirbaseBakery.Core.Security
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<IdentityUser> SignInManager
+<ul class="navbar-nav align-items-lg-center">
+    @if (SignInManager.IsSignedIn(User))
+    {
+        <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Account</a>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><span class="dropdown-item-text small text-muted">@User.Identity?.Name</span></li>
+                @if (User.IsInRole(Roles.Owner))
+                {
+                    <li><a class="dropdown-item" asp-area="" asp-page="/Owner/Index">Owner tools</a></li>
+                }
+                <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Account settings</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" method="post">
+                        <button type="submit" class="dropdown-item">Log out</button>
+                    </form>
+                </li>
+            </ul>
+        </li>
+    }
+    else
+    {
+        <li class="nav-item"><a class="nav-link" asp-area="Identity" asp-page="/Account/Login">Sign in</a></li>
+        <li class="nav-item"><a class="btn btn-primary btn-sm ms-lg-1" asp-area="Identity" asp-page="/Account/Register">Create account</a></li>
+    }
+</ul>

@@ -1,0 +1,65 @@
+@page
+@using AirbaseBakery.UI.Infrastructure
+@model AirbaseBakery.UI.Pages.Owner.GalleryModel
+@{ ViewData["Title"] = "Homepage photos"; }
+<partial name="_OwnerNav"/>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <form method="post" asp-page-handler="Upload" enctype="multipart/form-data" class="panel">
+            <h2 class="h4">Add a photo</h2>
+            <p class="text-muted">Photos appear in the slideshow at the bottom of the homepage, in the order shown here.</p>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <img id="slidePreview" class="image-preview mb-2 d-block" alt="Photo preview" hidden/>
+            <input class="form-control mb-1" asp-for="Input.Image" type="file" accept="image/png,image/jpeg" data-preview="#slidePreview"/>
+            <span asp-validation-for="Input.Image" class="text-danger small d-block"></span>
+            <div class="form-text mb-3">PNG or JPEG, up to 5 MB. Wide (landscape) photos look best.</div>
+            <label class="form-label" asp-for="Input.AltText"></label>
+            <input class="form-control" asp-for="Input.AltText" placeholder="e.g. A tray of frosted cinnamon rolls"/>
+            <span asp-validation-for="Input.AltText" class="text-danger small d-block"></span>
+            <label class="form-label mt-3" asp-for="Input.Caption"></label>
+            <input class="form-control" asp-for="Input.Caption" placeholder="e.g. Saturday's homecoming batch"/>
+            <button class="btn btn-primary mt-3 w-100">Add to slideshow</button>
+        </form>
+    </div>
+    <div class="col-lg-8">
+        @if (Model.Slides.Count == 0)
+        {
+            <div class="panel text-center text-muted">No photos yet. The slideshow stays hidden on the homepage until you add one.</div>
+        }
+        <div class="d-grid gap-3">
+            @for (var i = 0; i < Model.Slides.Count; i++)
+            {
+                var slide = Model.Slides[i];
+                <div class="order-card">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-sm-4">
+                            <img class="image-preview" src="@MediaEndpoints.Url(slide.ImagePath)" alt="@slide.AltText"/>
+                        </div>
+                        <div class="col-sm-8">
+                            <form method="post" asp-page-handler="Update" asp-route-id="@slide.Id">
+                                <label class="form-label small mb-1" for="alt-@slide.Id">Photo description</label>
+                                <input class="form-control form-control-sm mb-2" id="alt-@slide.Id" name="altText" value="@slide.AltText" maxlength="300" required/>
+                                <label class="form-label small mb-1" for="cap-@slide.Id">Caption</label>
+                                <input class="form-control form-control-sm mb-2" id="cap-@slide.Id" name="caption" value="@slide.Caption" maxlength="300"/>
+                                <button class="btn btn-outline-primary btn-sm">Save details</button>
+                            </form>
+                            <div class="d-flex flex-wrap gap-2 mt-2 align-items-center">
+                                <span class="small text-muted me-1">Photo @(i + 1) of @Model.Slides.Count</span>
+                                <form method="post" asp-page-handler="Move" asp-route-id="@slide.Id" asp-route-direction="-1">
+                                    <button class="btn btn-light btn-sm" disabled="@(i == 0)" aria-label="Move earlier">&uarr; Earlier</button>
+                                </form>
+                                <form method="post" asp-page-handler="Move" asp-route-id="@slide.Id" asp-route-direction="1">
+                                    <button class="btn btn-light btn-sm" disabled="@(i == Model.Slides.Count - 1)" aria-label="Move later">&darr; Later</button>
+                                </form>
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@slide.Id" class="ms-auto">
+                                    <button class="btn btn-link btn-sm text-danger" data-confirm="Remove this photo from the slideshow?">Remove</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

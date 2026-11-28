@@ -1,0 +1,42 @@
+@page
+@model CatalogModel
+@{ ViewData["Title"] = "My bakes"; }
+<div class="row align-items-end g-3 mb-4">
+    <div class="col-lg-8">
+        <p class="eyebrow">Made with love</p>
+        <h1 class="display-5 mb-2">My cinnamon rolls</h1>
+        <p class="lead mb-0">Home-baked in small batches, made for sharing.</p>
+    </div>
+    <div class="col-lg-4 text-lg-end">
+        <a class="btn btn-outline-primary" asp-page="/Cart">View cart</a>
+    </div>
+</div>
+
+<div class="notice mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <strong>Please order at least @Model.NoticeDays days before pickup.</strong>
+        <div class="text-muted">Need them sooner, or want delivery? Get in touch first and I'll see what I can do.</div>
+    </div>
+    <partial name="_ContactOptions"/>
+</div>
+
+<div class="row g-4">
+    @foreach (var product in Model.Products)
+    {
+        <div class="col-sm-6 col-lg-4"><partial name="_BakeCard" model="product"/></div>
+    }
+    <div class="col-sm-6 col-lg-4">
+        <article class="bake-card custom">
+            <div class="body justify-content-center text-center p-4">
+                <partial name="_BrandMark" model='"w-25 mx-auto mb-2"'/>
+                <h3>Custom orders</h3>
+                <p>Birthdays, homecomings, baby showers, unit events: have something special in mind?</p>
+                <a class="btn btn-brass mt-2" asp-page="/CustomRequest">Request a custom order</a>
+            </div>
+        </article>
+    </div>
+</div>
+@if (Model.Products.Count == 0)
+{
+    <p class="text-center text-muted mt-4">My next batch is coming soon. Please check back!</p>
+}

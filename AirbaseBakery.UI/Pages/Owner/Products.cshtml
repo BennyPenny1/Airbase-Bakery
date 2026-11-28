@@ -1,0 +1,52 @@
+@page
+@using AirbaseBakery.UI.Infrastructure
+@model AirbaseBakery.UI.Pages.Owner.ProductsModel
+@{ ViewData["Title"] = "Bakes & prices"; }
+<partial name="_OwnerNav"/>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <p class="text-muted mb-0">Hidden bakes stay saved but don't appear in the shop. Handy for seasonal flavors.</p>
+    <a class="btn btn-primary" asp-page="/Owner/ProductEdit">+ Add a new bake</a>
+</div>
+
+@if (Model.Products.Count == 0)
+{
+    <div class="panel text-center">
+        <h2 class="h5">No bakes yet</h2>
+        <p class="text-muted">Add your first cinnamon roll: a name, a price and a photo.</p>
+        <a class="btn btn-primary" asp-page="/Owner/ProductEdit">Add a bake</a>
+    </div>
+}
+else
+{
+    <div class="owner-table table-responsive">
+        <table class="table">
+            <thead><tr><th scope="col">Photo</th><th scope="col">Bake</th><th scope="col">Price</th><th scope="col">In the shop?</th><th scope="col" class="text-end">Actions</th></tr></thead>
+            <tbody>
+            @foreach (var product in Model.Products)
+            {
+                <tr>
+                    <td>
+                        @if (product.ImagePath is not null) { <img class="thumb" src="@MediaEndpoints.Url(product.ImagePath)" alt="" width="56" height="56"/> }
+                        else { <div class="thumb d-flex align-items-center justify-content-center small text-muted">No photo</div> }
+                    </td>
+                    <td><a class="fw-bold" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id">@product.Name</a></td>
+                    <td>@Format.Money(product.PriceCents)</td>
+                    <td>
+                        <form method="post" asp-page-handler="Toggle" asp-route-id="@product.Id" class="d-flex align-items-center gap-2">
+                            <span class="status-pill status-@(product.IsAvailable ? "Visible" : "Hidden")">@(product.IsAvailable ? "Showing" : "Hidden")</span>
+                            <button class="btn btn-link btn-sm p-0">@(product.IsAvailable ? "Hide" : "Show")</button>
+                        </form>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id">Edit</a>
+                        <form method="post" asp-page-handler="Delete" asp-route-id="@product.Id" class="d-inline">
+                            <button class="btn btn-link btn-sm text-danger" data-confirm="Delete @product.Name? Past orders are not affected.">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

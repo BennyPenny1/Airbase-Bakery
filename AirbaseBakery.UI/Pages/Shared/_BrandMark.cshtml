@@ -1,0 +1,16 @@
+@* Site emblem. Set Branding:LogoUrl in appsettings.json to use your own image instead. Default roundel: olive disc, khaki ring, brass star over a cinnamon-roll swirl. Decorative. *@
+@model string
+@using AirbaseBakery.UI.Infrastructure
+@using Microsoft.Extensions.Options
+@inject IOptions<BrandingOptions> Branding
+@if (Branding.Value.Logo is { } logo)
+{
+    <img class="brand-logo @Model" src="@logo" alt="" />
+    return;
+}
+<svg class="@Model" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <circle cx="32" cy="32" r="31" style="fill:var(--ab-olive-700)"/>
+    <circle cx="32" cy="32" r="26.5" fill="none" style="stroke:var(--ab-khaki)" stroke-width="2.5"/>
+    <path d="M32 44c-6.6 0-12-5.4-12-12s5.4-12 12-12 10 4.5 10 10-3.6 8-8 8-6.5-2.7-6.5-6 2.2-4.5 4.5-4.5" fill="none" style="stroke:var(--ab-khaki)" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>
+    <path d="M32 15.5l3.9 8 8.8 1.3-6.4 6.2 1.5 8.7L32 35.6l-7.8 4.1 1.5-8.7-6.4-6.2 8.8-1.3z" style="fill:var(--ab-gold)" style="stroke:var(--ab-brass-700)" stroke-width="1"/>
+</svg>

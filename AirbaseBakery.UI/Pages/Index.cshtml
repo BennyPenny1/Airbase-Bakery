@@ -1,0 +1,139 @@
+﻿@page
+@using AirbaseBakery.UI.Infrastructure
+@model IndexModel
+@{
+    ViewData["Title"] = "Home-baked cinnamon rolls";
+    ViewData["FullWidth"] = true;
+}
+
+<section class="hero section">
+    <div class="hero-stars" aria-hidden="true"></div>
+    <div class="container position-relative">
+        <partial name="_StatusMessage"/>
+        <div class="row align-items-center g-5">
+            <div class="col-lg-7">
+                <p class="eyebrow">Faith, family &amp; freshly baked</p>
+                <h1 class="mb-4">A little sweetness, wherever home is.</h1>
+                <p class="lead mb-4">Soft, generously swirled cinnamon rolls, baked at home by a military spouse and mom for the families and friends who make every new posting feel like home.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-brass btn-lg" asp-page="/Catalog">Order cinnamon rolls</a>
+                    <a class="btn btn-light-outline btn-lg" asp-page="/CustomRequest">Request a custom order</a>
+                </div>
+            </div>
+            <div class="col-lg-5 d-none d-md-block">
+                <partial name="_HeroBadge"/>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section-tight section-khaki">
+    <div class="container">
+        <div class="row g-3 text-center">
+            <div class="col-md-4 step">
+                <div class="step-icon" aria-hidden="true">1</div>
+                <h2 class="h4">Choose your rolls</h2>
+                <p class="text-muted mb-0">Pick your favorite flavors and add them to your cart.</p>
+            </div>
+            <div class="col-md-4 step">
+                <div class="step-icon" aria-hidden="true">2</div>
+                <h2 class="h4">Pick a pickup day</h2>
+                <p class="text-muted mb-0">Order at least @Model.NoticeDays days ahead so every batch is baked fresh for you.</p>
+            </div>
+            <div class="col-md-4 step">
+                <div class="step-icon" aria-hidden="true">3</div>
+                <h2 class="h4">Collect &amp; enjoy</h2>
+                <p class="text-muted mb-0">Pay securely online, then collect your rolls for free.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (Model.Featured.Count > 0)
+{
+    <section class="section">
+        <div class="container">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+                <div>
+                    <p class="eyebrow">Fresh from the oven</p>
+                    <h2 class="display-6 mb-0">Customer favorites</h2>
+                </div>
+                <a class="btn btn-outline-primary" asp-page="/Catalog">See all bakes</a>
+            </div>
+            <div class="row g-4">
+                @foreach (var product in Model.Featured)
+                {
+                    <div class="col-md-6 col-lg-4"><partial name="_BakeCard" model="product"/></div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<section class="section section-olive">
+    <div class="container">
+        <div class="row g-5 align-items-center">
+            <div class="col-lg-6">
+                <p class="eyebrow" style="color: var(--ab-khaki)">My story</p>
+                <h2 class="display-6 mb-3">Baked with care, shared with joy.</h2>
+                <p>Military life means new houses, new neighbors and a lot of goodbyes. Through every move, one thing has always made a new place feel like home: something warm from the oven, shared around the table.</p>
+                <p class="mb-4">Airbase Bakery grew from that kitchen table. Every roll is made by hand, with faith, gratitude and the same care I bake for my own family.</p>
+                <a class="btn btn-light-outline" asp-page="/About">Read my story</a>
+            </div>
+            <div class="col-lg-6">
+                <div class="row g-3">
+                    <div class="col-6"><div class="panel h-100 text-center"><div class="display-font h2 mb-1">Made to order</div><p class="text-muted mb-0">Baked fresh for your pickup day</p></div></div>
+                    <div class="col-6"><div class="panel h-100 text-center"><div class="display-font h2 mb-1">Free pickup</div><p class="text-muted mb-0">No delivery fees online</p></div></div>
+                    <div class="col-6"><div class="panel h-100 text-center"><div class="display-font h2 mb-1">Custom bakes</div><p class="text-muted mb-0">Birthdays, homecomings &amp; more</p></div></div>
+                    <div class="col-6"><div class="panel h-100 text-center"><div class="display-font h2 mb-1">Secure checkout</div><p class="text-muted mb-0">Payments by Stripe, in USD</p></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (Model.Slides.Count > 0)
+{
+    <section class="section gallery" aria-labelledby="gallery-heading">
+        <div class="container">
+            <div class="text-center mb-4">
+                <p class="eyebrow">From my kitchen</p>
+                <h2 id="gallery-heading" class="display-6">Fresh bakes gallery</h2>
+            </div>
+            <div id="gallery" class="carousel slide" data-slideshow aria-roledescription="carousel" aria-label="Photos of my bakes">
+                @if (Model.Slides.Count > 1)
+                {
+                    <button type="button" class="btn btn-light btn-sm carousel-pause" data-slideshow-toggle aria-pressed="false">Pause slideshow</button>
+                    <div class="carousel-indicators">
+                        @for (var i = 0; i < Model.Slides.Count; i++)
+                        {
+                            <button type="button" data-bs-target="#gallery" data-bs-slide-to="@i" class="@(i == 0 ? "active" : "")" aria-current="@(i == 0 ? "true" : null)" aria-label="Show photo @(i + 1) of @Model.Slides.Count"></button>
+                        }
+                    </div>
+                }
+                <div class="carousel-inner">
+                    @for (var i = 0; i < Model.Slides.Count; i++)
+                    {
+                        var slide = Model.Slides[i];
+                        <div class="carousel-item @(i == 0 ? "active" : "")" role="group" aria-roledescription="slide" aria-label="@(i + 1) of @Model.Slides.Count">
+                            <img src="@MediaEndpoints.Url(slide.ImagePath)" alt="@slide.AltText" loading="@(i == 0 ? "eager" : "lazy")" width="1600" height="900"/>
+                            @if (!string.IsNullOrWhiteSpace(slide.Caption))
+                            {
+                                <div class="carousel-caption"><p class="mb-0">@slide.Caption</p></div>
+                            }
+                        </div>
+                    }
+                </div>
+                @if (Model.Slides.Count > 1)
+                {
+                    <button class="carousel-control-prev" type="button" data-bs-target="#gallery" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Previous photo</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#gallery" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Next photo</span>
+                    </button>
+                }
+            </div>
+        </div>
+    </section>
+}
