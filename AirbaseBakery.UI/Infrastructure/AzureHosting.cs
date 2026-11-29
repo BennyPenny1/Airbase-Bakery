@@ -1,4 +1,6 @@
+using Azure.Extensions.AspNetCore.Configuration.Secrets;
 using Azure.Identity;
+using Azure.Security.KeyVault.Secrets;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace AirbaseBakery.UI.Infrastructure;
@@ -15,9 +17,14 @@ public static class AzureHosting
     /// </summary>
     public static void AddAzureKeyVault(this WebApplicationBuilder builder)
     {
-        var vault = builder.Configuration["KeyVault:Uri"];
+        string? vault = builder.Configuration["KeyVault:Uri"];
         if (!string.IsNullOrWhiteSpace(vault))
-            builder.Configuration.AddAzureKeyVault(new Uri(vault), new DefaultAzureCredential());
+        {
+            builder.Configuration.AddAzureKeyVault(
+                new Uri(vault),
+                new DefaultAzureCredential(),
+                new MappedSecretManager());
+        }
     }
 
     /// <summary>
@@ -27,12 +34,36 @@ public static class AzureHosting
     /// </summary>
     public static void AddSharedDataProtection(this WebApplicationBuilder builder)
     {
-        var dataProtection = builder.Services.AddDataProtection().SetApplicationName("AirbaseBakery");
-        var blobUri = builder.Configuration["DataProtection:BlobUri"];
-        var keyId = builder.Configuration["DataProtection:KeyVaultKeyId"];
-        if (string.IsNullOrWhiteSpace(blobUri)) return;
+        IDataProtectionBuilder dataProtection =
+            builder.Services.AddDataProtection().SetApplicationName("AirbaseBakery");
+        string? blobUri = builder.Configuration["DataProtection:BlobUri"];
+        string? keyId = builder.Configuration["DataProtection:KeyVaultKeyId"];
+        if (string.IsNullOrWhiteSpace(blobUri))
+        {
+            return;
+        }
+
         var credential = new DefaultAzureCredential();
         dataProtection.PersistKeysToAzureBlobStorage(new Uri(blobUri), credential);
-        if (!string.IsNullOrWhiteSpace(keyId)) dataProtection.ProtectKeysWithAzureKeyVault(new Uri(keyId), credential);
+        if (!string.IsNullOrWhiteSpace(keyId))
+        {
+            dataProtection.ProtectKeysWithAzureKeyVault(new Uri(keyId), credential);
+        }
     }
+}
+
+internal sealed class MappedSecretManager : KeyVaultSecretManager
+{
+    private static readonly Dictionary<string, string> Map = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["sql-connection"] = "ConnectionStrings:Store",
+        ["resender-key"] = "Email:Resend:ApiKey",
+        ["stripe-secret-key"] = "Stripe:SecretKey",
+        ["stripe-webhook-secret"] = "Stripe:WebhookSecret",
+        ["owner-access-code"] = "Maintenance:OwnerAccessCode",
+        ["owner-seed-password"] = "OwnerSeed:Password"
+    };
+
+    public override string GetKey(KeyVaultSecret secret) =>
+        Map.TryGetValue(secret.Name, out string? key) ? key : base.GetKey(secret);
 }

@@ -7,13 +7,16 @@
 @if (!Model.StripeConfigured)
 {
     <div class="alert alert-warning">
-        <strong>Online payments are switched off.</strong> Stripe isn't connected yet, so customers can fill a cart but can't check out.
+        <strong>Online payments are switched off.</strong> Stripe isn't connected yet, so customers can fill a cart but
+        can't check out.
         See the "Stripe" section of the README to connect your Stripe account.
     </div>
 }
 else if (Model.StripeTestMode)
 {
-    <div class="alert alert-info"><strong>Stripe test mode:</strong> checkout works, but no real money is taken. Switch to live keys when you're ready to sell.</div>
+    <div class="alert alert-info"><strong>Stripe test mode:</strong> checkout works, but no real money is taken. Switch
+        to live keys when you're ready to sell.
+    </div>
 }
 
 @if (!Model.HasProducts || !Model.HasSlides)
@@ -21,21 +24,30 @@ else if (Model.StripeTestMode)
     <div class="panel mb-4">
         <h2 class="h5">Getting started</h2>
         <ol class="mb-0">
-            @if (!Model.HasProducts) { <li><a asp-page="/Owner/ProductEdit">Add your first bake</a>: a name, price and photo is all you need.</li> }
-            @if (!Model.HasSlides) { <li><a asp-page="/Owner/Gallery">Add photos to the homepage slideshow</a>.</li> }
-            <li>Check your <a asp-page="/Owner/Calendar">pickup notice and any days off</a>.</li>
+            @if (!Model.HasProducts)
+            {
+                <li><a asp-page="/Owner/ProductEdit">Add your first bake</a>: a name, price and photo is all you need.
+                </li>
+            }
+            @if (!Model.HasSlides)
+            {
+                <li><a asp-page="/Owner/Gallery">Add photos to the About page slideshow</a>.</li>
+            }
+            <li>Check your <a asp-page="/Owner/Calendar" asp-fragment="pickup-settings">pickup notice and any days off</a>.</li>
         </ol>
     </div>
 }
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <a class="stat-card @(Model.OrdersToPrepare > 0 ? "attention" : "")" asp-page="/Owner/Orders">
+        <a class="stat-card @(Model.OrdersToPrepare > 0 ? "attention" : string.Empty)" asp-page="/Owner/Orders">
             <span class="value">@Model.OrdersToPrepare</span><span class="label">Paid orders to prepare</span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <a class="stat-card @(Model.NewRequests > 0 ? "attention" : "")" asp-page="/Owner/Requests">
+        <a class="stat-card @(Model.NewRequests > 0 ? "attention" : string.Empty)"
+           asp-page="/Owner/Orders"
+           asp-route-tab="@OrdersModel.Requests">
             <span class="value">@Model.NewRequests</span><span class="label">New custom requests</span>
         </a>
     </div>
@@ -45,7 +57,7 @@ else if (Model.StripeTestMode)
         </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <a class="stat-card" asp-page="/Owner/Calendar">
+        <a class="stat-card" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">
             <span class="value">@Model.NoticeDays</span><span class="label">Days' notice required</span>
         </a>
     </div>
@@ -55,49 +67,14 @@ else if (Model.StripeTestMode)
 {
     <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span>@Model.FailedNotifications paid order email(s) couldn't be sent. The orders are safe; you can retry the email.</span>
-        <a class="btn btn-sm btn-brass" asp-page="/Owner/Orders">Review</a>
+        <a class="btn btn-sm btn-accent" asp-page="/Owner/Orders">Review</a>
     </div>
 }
 
-<div class="row g-4">
-    <div class="col-lg-8">
-        <div class="panel h-100">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h4 mb-0">Upcoming pickups (next 2 weeks)</h2>
-                <a asp-page="/Owner/Orders">All orders</a>
-            </div>
-            @if (Model.UpcomingPickups.Count == 0)
-            {
-                <p class="text-muted mb-0">No paid pickups coming up yet.</p>
-            }
-            else
-            {
-                <ul class="list-unstyled mb-0">
-                    @foreach (var group in Model.UpcomingPickups.GroupBy(o => o.PickupDate))
-                    {
-                        <li class="mb-3">
-                            <div class="fw-bold">@Format.LongDate(group.Key)</div>
-                            <ul class="mb-0">
-                                @foreach (var order in group)
-                                {
-                                    <li>Order #@order.Id: @string.Join(", ", order.Items.Select(i => $"{i.Quantity} × {i.ProductName}")) <span class="status-pill status-@order.FulfillmentStatus">@order.FulfillmentStatus</span></li>
-                                }
-                            </ul>
-                        </li>
-                    }
-                </ul>
-            }
-        </div>
+<section class="panel d-flex flex-wrap justify-content-between align-items-center gap-3" aria-labelledby="financials-heading">
+    <div>
+        <h2 id="financials-heading" class="h4 mb-1">Financials</h2>
+        <p class="mb-0"><strong>@Format.Money(Model.Revenue30Days)</strong> in sales over the last 30 days</p>
     </div>
-    <div class="col-lg-4">
-        <div class="panel h-100">
-            <h2 class="h4">Quick actions</h2>
-            <div class="d-grid gap-2">
-                <a class="btn btn-primary" asp-page="/Owner/ProductEdit">+ Add a new bake</a>
-                <a class="btn btn-outline-primary" asp-page="/Owner/Calendar">Block a day off</a>
-                <a class="btn btn-outline-primary" asp-page="/Owner/Gallery">Add homepage photos</a>
-                <a class="btn btn-outline-primary" asp-page="/Owner/Requests">Reply to requests</a>
-            </div>
-        </div>
-    </div>
-</div>
+    <a class="btn btn-outline-primary" asp-page="/Owner/Financials">View financials</a>
+</section>

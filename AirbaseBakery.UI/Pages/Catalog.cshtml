@@ -1,4 +1,6 @@
 @page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Security
 @model CatalogModel
 @{ ViewData["Title"] = "My bakes"; }
 <div class="row align-items-end g-3 mb-4">
@@ -21,20 +23,42 @@
 </div>
 
 <div class="row g-4">
-    @foreach (var product in Model.Products)
+    @foreach (Product product in Model.Products)
     {
-        <div class="col-sm-6 col-lg-4"><partial name="_BakeCard" model="product"/></div>
+        <div class="col-sm-6 col-lg-4">
+            <partial name="_BakeCard" model="product"/>
+        </div>
     }
     <div class="col-sm-6 col-lg-4">
         <article class="bake-card custom">
-            <div class="body justify-content-center text-center p-4">
-                <partial name="_BrandMark" model='"w-25 mx-auto mb-2"'/>
+            @* Same 4:3 picture area as the bake cards so this card is the same size. *@
+            <div class="media">
+                <partial name="Svg/_CustomRoll" model='"custom-roll-art"'/>
+            </div>
+            <div class="body justify-content-center text-center p-4 pt-0">
                 <h3>Custom orders</h3>
-                <p>Birthdays, homecomings, baby showers, unit events: have something special in mind?</p>
-                <a class="btn btn-brass mt-2" asp-page="/CustomRequest">Request a custom order</a>
+                <p>Nearly everything I offer was at one point a custom order. No idea too crazy.</p>
+                <a class="btn btn-accent mt-2" asp-page="/CustomRequest">Request a custom order</a>
             </div>
         </article>
     </div>
+    @if (User.IsInRole(Roles.Owner))
+    {
+        @* Owner only: shortcut to add a bake, styled to match the Custom orders card. *@
+        <div class="col-sm-6 col-lg-4">
+            <article class="bake-card add-bake">
+                <div class="media">
+                    <partial name="Svg/_CustomRoll" model='"custom-roll-art"'/>
+                    <span class="plus-badge" aria-hidden="true">+</span>
+                </div>
+                <div class="body justify-content-center text-center p-4 pt-0">
+                    <h3>Add a new bake</h3>
+                    <p>A name, a price per roll and a photo is all you need. Only you can see this card.</p>
+                    <a class="btn btn-primary mt-2" asp-page="/Owner/ProductEdit">Add a bake</a>
+                </div>
+            </article>
+        </div>
+    }
 </div>
 @if (Model.Products.Count == 0)
 {

@@ -4,24 +4,25 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
-      <UserSecretsId>5a79058b-56c7-40b7-b01a-9c9bc1902d74</UserSecretsId>
-  </PropertyGroup>
+        <UserSecretsId>5a79058b-56c7-40b7-b01a-9c9bc1902d74</UserSecretsId>
+    </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
-      <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" Version="1.5.5" />
-      <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Keys" Version="1.6.5" />
-      <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="10.0.9" />
-      <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.9">
-        <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        <PrivateAssets>all</PrivateAssets>
-      </PackageReference>
-      <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.9" />
-      <PackageReference Include="Serilog.AspNetCore" Version="11.0.0" />
+        <PackageReference Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2"/>
+        <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" Version="1.5.5"/>
+        <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Keys" Version="1.6.5"/>
+        <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.9"/>
+        <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="10.0.9"/>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.9">
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+        <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.9"/>
+        <PackageReference Include="Serilog.AspNetCore" Version="11.0.0"/>
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\AirbaseBakery.Core\AirbaseBakery.Core.csproj" />
+        <ProjectReference Include="..\AirbaseBakery.Core\AirbaseBakery.Core.csproj"/>
     </ItemGroup>
 
 </Project>

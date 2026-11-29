@@ -1,31 +1,116 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Security
+@using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.UI.Infrastructure
 @model AirbaseBakery.Core.Models.Product
+@{
+    // Slideshow order; falls back to the cover alone for products loaded without their photos.
+    var photos = Model.Images.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => i.ImagePath).ToList();
+    if (photos.Count == 0 && Model.ImagePath is not null) photos.Add(Model.ImagePath);
+    string carouselId = "bake-photos-" + Model.Id;
+    bool isOwner = User.IsInRole(Roles.Owner);
+    int minimum = Math.Max(1, Model.MinimumQuantity);
+}
 <article class="bake-card">
     <div class="media">
-        @if (Model.ImagePath is not null)
+        @if (photos.Count > 1)
         {
-            <img src="@MediaEndpoints.Url(Model.ImagePath)" alt="@Model.Name" loading="lazy" width="800" height="600"/>
+            <div id="@carouselId"
+                 class="carousel slide h-100"
+                 aria-roledescription="carousel"
+                 aria-label="Photos of @Model.Name">
+                <div class="carousel-inner h-100">
+                    @for (int i = 0; i < photos.Count; i++)
+                    {
+                        <div class="carousel-item h-100 @(i == 0 ? "active" : string.Empty)"
+                             role="group"
+                             aria-roledescription="slide"
+                             aria-label="@(i + 1) of @photos.Count">
+                            <img src="@MediaController.MediaUrl(photos[i])"
+                                 alt="@(i == 0 ? Model.Name : Model.Name + ", photo " + (i + 1))"
+                                 loading="lazy"
+                                 width="800"
+                                 height="600"/>
+                        </div>
+                    }
+                </div>
+                <button class="carousel-control-prev" type="button" data-bs-target="#@carouselId" data-bs-slide="prev">
+                    <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Previous photo of @Model.Name</span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#@carouselId" data-bs-slide="next">
+                    <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Next photo of @Model.Name</span>
+                </button>
+                <div class="carousel-indicators mb-1">
+                    @for (int i = 0; i < photos.Count; i++)
+                    {
+                        <button type="button"
+                                data-bs-target="#@carouselId"
+                                data-bs-slide-to="@i"
+                                class="@(i == 0 ? "active" : string.Empty)"
+                                aria-current="@(i == 0 ? "true" : null)"
+                                aria-label="Show photo @(i + 1)"></button>
+                    }
+                </div>
+            </div>
+        }
+        else if (photos.Count == 1)
+        {
+            <img src="@MediaController.MediaUrl(photos[0])" alt="@Model.Name" loading="lazy" width="800" height="600"/>
         }
         else
         {
-            <partial name="/Pages/Shared/_BrandMark.cshtml" model='"placeholder-mark"'/>
+            <partial name="Svg/_BrandMark" model='"placeholder-mark"'/>
+        }
+        @if (Model.IsFavorite)
+        {
+            <span class="favorite-badge">★ Customer favorite</span>
         }
     </div>
     <div class="body">
         <div class="d-flex justify-content-between align-items-start gap-2">
             <h3>@Model.Name</h3>
-            <span class="price-tag">@Format.Money(Model.PriceCents)</span>
+            <span class="price-tag">@Format.Money(Model.PriceCents)<small class="per">/roll</small></span>
         </div>
-        @if (!string.IsNullOrWhiteSpace(Model.Description)) { <p>@Model.Description</p> }
-        <form method="post" asp-page="/Cart" asp-page-handler="Add" class="mt-auto pt-2 d-flex align-items-center gap-2 flex-wrap">
-            <input type="hidden" name="productId" value="@Model.Id"/>
-            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)"/>
-            <div class="qty" data-qty>
-                <button type="button" data-step="-1" aria-label="Fewer @Model.Name">&minus;</button>
-                <input type="number" name="quantity" value="1" min="1" max="100" inputmode="numeric" aria-label="Quantity of @Model.Name"/>
-                <button type="button" data-step="1" aria-label="More @Model.Name">+</button>
+        @if (minimum > 1)
+        {
+            <p class="small fw-semibold mb-1">Minimum order: @minimum rolls</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Description))
+        {
+            <p>@Model.Description</p>
+        }
+        @if (Model.NoticeDaysOverride is int notice)
+        {
+            <p class="small text-muted mb-0">Needs @notice day@(notice == 1 ? string.Empty : "s")' notice</p>
+        }
+        @if (isOwner)
+        {
+            <div class="mt-auto pt-2">
+                <a class="btn btn-outline-primary w-100" asp-page="/Owner/ProductEdit" asp-route-id="@Model.Id">Edit
+                    this bake</a>
             </div>
-            <button type="submit" class="btn btn-primary flex-grow-1">Add to cart</button>
-        </form>
+        }
+        else
+        {
+            <form method="post"
+                  asp-page="/Cart"
+                  asp-page-handler="Add"
+                  class="mt-auto pt-2 d-flex align-items-center gap-2 flex-wrap">
+                <input type="hidden" name="productId" value="@Model.Id"/>
+                <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)"/>
+                <div class="qty" data-qty>
+                    <button type="button" data-step="-1" aria-label="Fewer @Model.Name">&minus;</button>
+                    <input type="number"
+                           name="quantity"
+                           value="@minimum"
+                           min="@minimum"
+                           max="100"
+                           inputmode="numeric"
+                           aria-label="Quantity of @Model.Name"/>
+                    <button type="button" data-step="1" aria-label="More @Model.Name">+</button>
+                </div>
+                <button type="submit" class="btn btn-primary flex-grow-1">Add to cart</button>
+            </form>
+        }
     </div>
 </article>

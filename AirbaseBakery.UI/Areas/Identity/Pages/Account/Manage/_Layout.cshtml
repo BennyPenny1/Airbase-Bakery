@@ -1,5 +1,5 @@
 @{
-    if (ViewData.TryGetValue("ParentLayout", out var parentLayout) && parentLayout is not null)
+    if (ViewData.TryGetValue("ParentLayout", out object? parentLayout) && parentLayout is not null)
         Layout = parentLayout.ToString();
     else
         Layout = "/Areas/Identity/Pages/_Layout.cshtml";
@@ -8,7 +8,7 @@
 <h1 class="display-6 mb-4">Account settings</h1>
 <div class="row g-4">
     <div class="col-md-4 col-lg-3">
-        <partial name="_ManageNav" />
+        <partial name="_ManageNav"/>
     </div>
     <div class="col-md-8 col-lg-9">
         <div class="panel account-panel">
@@ -18,5 +18,5 @@
 </div>
 
 @section Scripts {
-    @await RenderSectionAsync("Scripts", required: false)
+    @await RenderSectionAsync("Scripts", false)
 }

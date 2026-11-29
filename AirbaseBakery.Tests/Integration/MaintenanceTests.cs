@@ -1,0 +1,82 @@
+using System.Globalization;
+using System.Net;
+using AirbaseBakery.Tests.TestSupport;
+
+namespace AirbaseBakery.Tests;
+
+[Category("Integration")]
+[Category("Maintenance")]
+public class MaintenanceTests
+{
+    [TestCase("2026-12-25")]
+    [TestCase("2026-12-25T00:00:00Z")]
+    [TestCase("2026-12-25T23:30:00-08:00")]
+    public async Task MaintenanceDisplaysTheReturnDateInTheServerTimeZone(string backDate)
+    {
+        using var enabled = new StoreFactory(new()
+        {
+            ["Maintenance:Enabled"] = "true",
+            ["Maintenance:BackDate"] = backDate
+        });
+        HttpClient visitor = enabled.CreateBrowser();
+        DateTime localDate = backDate.Length == 10
+            ? new DateTime(2026, 12, 25)
+            : DateTimeOffset.Parse(backDate, CultureInfo.InvariantCulture).LocalDateTime;
+        string expectedDate = localDate.ToString("MMM d, yyyy").ToUpperInvariant();
+        (await visitor.GetStringAsync("/Maintenance")).Should().Contain(expectedDate);
+    }
+
+    [Test]
+    public async Task DisabledMaintenanceLeavesTheStorefrontOpen()
+    {
+        using var disabled = new StoreFactory();
+        HttpClient publicSite = disabled.CreateBrowser();
+        (await publicSite.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await publicSite.GetAsync("/Maintenance")).Location().Should().Be("/");
+    }
+
+    [Test]
+    public async Task MaintenanceCodeOpensTheStorefrontOnlyInTheBrowserThatEnteredIt()
+    {
+        using var factory = new StoreFactory(new()
+        {
+            ["Maintenance:Enabled"] = "true",
+            ["Maintenance:OwnerAccessCode"] = "\uFEFF  test-maintenance-code\r\n"
+        });
+        HttpClient browser = factory.CreateBrowser();
+        using HttpResponseMessage blocked = await browser.GetAsync("/Catalog");
+        blocked.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        blocked.Location().Should().Be("/Maintenance");
+        (blocked.Headers.CacheControl?.NoStore ?? false).Should().BeTrue();
+
+        using HttpResponseMessage rejected = await browser.PostFormAsync(
+            "/Maintenance", new() { ["AccessCode"] = StoreFactory.OwnerPassword });
+        rejected.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await rejected.Content.ReadAsStringAsync()).Should().Contain("That code didn&rsquo;t work.");
+        (await browser.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+
+        using HttpResponseMessage accepted = await browser.PostFormAsync(
+            "/Maintenance", new() { ["AccessCode"] = "test-maintenance-code" });
+        accepted.Location().Should().Be("/");
+        (await browser.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await browser.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+    }
+
+    [Test]
+    public async Task OwnerCanSignInDuringMaintenanceWithoutAnAccessCode()
+    {
+        using var factory = new StoreFactory(new()
+        {
+            ["Maintenance:Enabled"] = "true",
+            ["Maintenance:OwnerAccessCode"] = ""
+        });
+        HttpClient owner = factory.CreateBrowser();
+        string maintenance = await owner.GetStringAsync("/Maintenance");
+        maintenance.Should().Contain("Sign in to your owner account").And.Contain("/Identity/Account/Login");
+        await owner.SignInAsOwnerAsync();
+        (await owner.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await owner.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+    }
+}

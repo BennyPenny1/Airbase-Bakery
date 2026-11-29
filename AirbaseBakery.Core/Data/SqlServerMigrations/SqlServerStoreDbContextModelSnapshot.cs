@@ -78,6 +78,31 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.ToTable("CustomRequests");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.CustomRequestImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CustomRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ImagePath")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomRequestId");
+
+                    b.HasIndex("ImagePath");
+
+                    b.ToTable("CustomRequestImages");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.GalleryImage", b =>
                 {
                     b.Property<int>("Id")
@@ -108,6 +133,52 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.HasIndex("SortOrder");
 
                     b.ToTable("GalleryImages");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.ManualPayment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Customer")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UnitCostCents")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.ToTable("ManualPayments");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.Order", b =>
@@ -178,6 +249,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
 
+                    b.Property<int?>("UnitCostCents")
+                        .HasColumnType("int");
+
                     b.Property<int>("UnitPriceCents")
                         .HasColumnType("int");
 
@@ -200,23 +274,95 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("DisplayOrder")
+                        .HasColumnType("int");
+
                     b.Property<string>("ImagePath")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsAvailable")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsFavorite")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MinimumQuantity")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int?>("NoticeDaysOverride")
+                        .HasColumnType("int");
+
                     b.Property<int>("PriceCents")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UnitCostCents")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.ProductImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ImagePath")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImagePath");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("ProductImages");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.Purchase", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IncludedInBakeCosts")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.ToTable("Purchases");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.StoreSettings", b =>
@@ -226,6 +372,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CalendarFeedToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<int>("MinimumNoticeDays")
                         .HasColumnType("int");
@@ -447,6 +597,15 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.CustomRequestImage", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.CustomRequest", null)
+                        .WithMany("Images")
+                        .HasForeignKey("CustomRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.OrderItem", b =>
                 {
                     b.HasOne("AirbaseBakery.Core.Models.Order", "Order")
@@ -456,6 +615,17 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .IsRequired();
 
                     b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.ProductImage", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.Product", "Product")
+                        .WithMany("Images")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -509,9 +679,19 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.CustomRequest", b =>
+                {
+                    b.Navigation("Images");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.Order", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.Product", b =>
+                {
+                    b.Navigation("Images");
                 });
 #pragma warning restore 612, 618
         }

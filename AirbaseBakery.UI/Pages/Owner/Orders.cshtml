@@ -4,73 +4,291 @@
 @model AirbaseBakery.UI.Pages.Owner.OrdersModel
 @{ ViewData["Title"] = "Orders"; }
 <partial name="_OwnerNav"/>
+<partial name="_OrderNav" model="(Model.Tab ?? string.Empty)"/>
 
-<ul class="nav nav-pills mb-4">
-    <li class="nav-item"><a class="nav-link @(Model.Tab != OrdersModel.All ? "active" : "")" asp-route-tab="@OrdersModel.ToPrepare">To prepare</a></li>
-    <li class="nav-item"><a class="nav-link @(Model.Tab == OrdersModel.All ? "active" : "")" asp-route-tab="@OrdersModel.All">All orders</a></li>
-</ul>
+@if (Model.Tab is OrdersModel.Requests or OrdersModel.HandledRequests)
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h4 mb-0">Custom requests</h2>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Request status">
+            <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.Requests ? "active" : null)"
+               asp-route-tab="@OrdersModel.Requests">New@(Model.NewRequestCount > 0 ? $" ({Model.NewRequestCount})" : "")</a>
+            <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.HandledRequests ? "active" : null)"
+               asp-route-tab="@OrdersModel.HandledRequests">Handled</a>
+        </div>
+    </div>
+    @if (Model.CustomRequests.Count == 0)
+    {
+        <div class="panel text-center text-muted">@(Model.Tab == OrdersModel.HandledRequests ? "No handled requests yet." : "No new requests. You're all caught up!")</div>
+    }
+
+    <div class="row g-3">
+        @foreach (CustomRequest request in Model.CustomRequests)
+        {
+            <div class="col-lg-6">
+                <article class="order-card h-100 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <h2 class="h5 mb-0">@request.Name</h2>
+                            <a href="mailto:@request.Email?subject=Your%20Airbase%20Bakery%20custom%20order">@request.Email</a>
+                        </div>
+                        <span class="status-pill status-@(request.HandledAt is null ? "New" : "Handled")">@(request.HandledAt is null ? "New" : "Handled")</span>
+                    </div>
+                    <div class="small text-muted my-2">
+                        Wanted for:
+                        <strong>@(request.ApproximateDate is { } date ? Format.LongDate(date) : "no date given")</strong>
+                        ·
+                        received @Format.Timestamp(request.CreatedAt)
+                    </div>
+                    <p class="mb-3" style="white-space: pre-line">@request.Description</p>
+                    @if (request.Images.Count > 0)
+                    {
+                        <div class="d-flex flex-wrap gap-2 mb-3" aria-label="Inspiration photos">
+                            @foreach (CustomRequestImage photo in request.Images)
+                            {
+                                <a href="@Controllers.MediaController.MediaUrl(photo.ImagePath)"
+                                   target="_blank"
+                                   rel="noopener">
+                                    <img class="thumb"
+                                         style="width: 96px; height: 96px"
+                                         src="@Controllers.MediaController.MediaUrl(photo.ImagePath)"
+                                         alt="Inspiration photo from @request.Name"/>
+                                </a>
+                            }
+                        </div>
+                    }
+                    <div class="d-flex gap-2 mt-auto">
+                        <a class="btn btn-primary btn-sm"
+                           href="mailto:@request.Email?subject=Your%20Airbase%20Bakery%20custom%20order">Reply by
+                            email</a>
+                        <form method="post"
+                              asp-page-handler="HandleRequest"
+                              asp-route-id="@request.Id"
+                              asp-route-handled="@(request.HandledAt is null)">
+                            <button class="btn btn-outline-primary btn-sm">@(request.HandledAt is null ? "Mark handled" : "Move back to new")</button>
+                        </form>
+                    </div>
+                </article>
+            </div>
+        }
+    </div>
+    return;
+}
+
+@if (Model.Tab == OrdersModel.Payments)
+{
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="panel">
+                <h2 class="h4">Record a payment</h2>
+                <p class="text-muted small">
+                    Record a sale paid outside the shop, such as through Venmo or cash.
+                </p>
+                <partial name="_PaymentForm" model="Model.Input"/>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="panel">
+                <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+                    <h2 class="h4 mb-0">Recorded payments</h2>
+                    <span class="text-muted small">
+                        Last 30 days: <strong>@Format.Money(Model.Payments30DaysCents)</strong> &middot;
+                        all time: @Format.Money(Model.PaymentsAllTimeCents)
+                    </span>
+                </div>
+                @if (Model.RecordedPayments.Count == 0)
+                {
+                    <p class="text-muted mb-0">Nothing recorded yet.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col">Ordered</th>
+                                <th scope="col">Customer / note</th>
+                                <th scope="col" class="text-end">Amount</th>
+                                <th scope="col">Cost per item</th>
+                                <th scope="col"><span class="visually-hidden">Actions</span></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (ManualPayment payment in Model.RecordedPayments)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@payment.Date.ToString("MMM d, yyyy")</td>
+                                    <td>@payment.Quantity × @payment.ProductName</td>
+                                    <td>
+                                        @if (payment.Customer is not null)
+                                        {
+                                            <div class="fw-semibold">@payment.Customer</div>
+                                        }
+                                        @if (payment.Note is not null)
+                                        {
+                                            <div class="small text-muted">@payment.Note</div>
+                                        }
+                                    </td>
+                                    <td class="text-end fw-semibold">@Format.Money(payment.AmountCents)</td>
+                                    <td>
+                                        <details>
+                                            <summary class="small text-nowrap">@(payment.UnitCostCents is { } cost ? Format.Money(cost) : "Unknown")</summary>
+                                            <form method="post" asp-page-handler="PaymentCost" asp-route-id="@payment.Id"
+                                                  class="input-group input-group-sm mt-1" style="min-width: 10rem">
+                                                <input class="form-control" name="unitCost" type="number" min="0" max="100000"
+                                                       step="0.01" value="@((payment.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"
+                                                       aria-label="Cost per item for payment @payment.Id in USD"/>
+                                                <button class="btn btn-outline-primary">Save</button>
+                                            </form>
+                                        </details>
+                                    </td>
+                                    <td class="text-end">
+                                        <form method="post" asp-page-handler="DeletePayment" asp-route-id="@payment.Id">
+                                            <button class="btn btn-sm btn-outline-danger"
+                                                    type="submit"
+                                                    data-confirm="Delete this @Format.Money(payment.AmountCents) payment?">
+                                                Delete
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    return;
+}
+
+@{ string? pickupDate = Model.PickupDate is { } day ? Format.Iso(day) : null; }
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h2 class="h4 mb-0">@(Model.PickupDate is { } selectedDate ? $"Pickups on {Format.LongDate(selectedDate)}" : Model.Tab == OrdersModel.All ? "All orders" : "To prepare")</h2>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Order list">
+        <a class="btn btn-outline-primary @(Model.Tab != OrdersModel.All && Model.PickupDate is null ? "active" : null)"
+           asp-route-tab="@OrdersModel.ToPrepare">To prepare@(Model.ToPrepareCount > 0 ? $" ({Model.ToPrepareCount})" : "")</a>
+        <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.All && Model.PickupDate is null ? "active" : null)"
+           asp-route-tab="@OrdersModel.All">All orders</a>
+    </div>
+</div>
 
 @if (Model.Orders.Count == 0)
 {
-    <div class="panel text-center text-muted">@(Model.Tab == OrdersModel.All ? "No orders yet." : "Nothing to prepare right now. Enjoy the break!")</div>
+    <div class="panel text-center text-muted">@(Model.PickupDate is not null ? "No paid pickups on this day." : Model.Tab == OrdersModel.All ? "No orders yet." : "Nothing to prepare right now. Enjoy the break!")</div>
 }
-<div class="row g-3">
-    @foreach (var order in Model.Orders)
-    {
-        <div class="col-lg-6">
-            <article class="order-card h-100 d-flex flex-column">
-                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                    <div>
-                        <h2 class="h5 mb-0">Order #@order.Id</h2>
-                        <div class="text-muted small">@(Model.CustomerEmails.GetValueOrDefault(order.CustomerId) ?? "Account unavailable")</div>
-                    </div>
-                    <div class="text-end">
-                        <span class="status-pill status-@order.PaymentStatus">@order.PaymentStatus</span>
-                        @if (order.PaymentStatus == PaymentStatuses.Paid) { <span class="status-pill status-@order.FulfillmentStatus">@order.FulfillmentStatus</span> }
-                    </div>
-                </div>
-                <div class="fw-bold mb-2">Pickup: @Format.LongDate(order.PickupDate)</div>
-                <ul class="mb-2">
-                    @foreach (var item in order.Items)
-                    {
-                        <li>@item.Quantity × @item.ProductName <span class="text-muted">(@Format.Money(item.UnitPriceCents) each)</span></li>
-                    }
-                </ul>
-                <div class="mb-3">Total: <strong>@Format.Money(order.TotalCents)</strong> <span class="text-muted small">· placed @Format.Timestamp(order.CreatedAt)</span></div>
-
-                @if (order.PaymentStatus == PaymentStatuses.Paid)
-                {
-                    <div class="d-flex flex-wrap gap-2 mt-auto">
-                        @if (order.FulfillmentStatus == FulfillmentStatuses.Pending)
-                        {
-                            <form method="post" asp-page-handler="Status" asp-route-id="@order.Id" asp-route-status="@FulfillmentStatuses.Ready" asp-route-tab="@Model.Tab">
-                                <button class="btn btn-primary btn-sm">Mark ready for pickup</button>
-                            </form>
-                        }
-                        @if (order.FulfillmentStatus != FulfillmentStatuses.Collected)
-                        {
-                            <form method="post" asp-page-handler="Status" asp-route-id="@order.Id" asp-route-status="@FulfillmentStatuses.Collected" asp-route-tab="@Model.Tab">
-                                <button class="btn btn-outline-primary btn-sm">Mark collected</button>
-                            </form>
-                        }
-                        else
-                        {
-                            <form method="post" asp-page-handler="Status" asp-route-id="@order.Id" asp-route-status="@FulfillmentStatuses.Pending" asp-route-tab="@Model.Tab">
-                                <button class="btn btn-link btn-sm">Undo collected</button>
-                            </form>
-                        }
-                    </div>
-                    @if (order.NotificationSentAt == null)
-                    {
-                        <div class="alert alert-warning small mt-3 mb-0 d-flex justify-content-between align-items-center gap-2">
-                            <span>Order email not sent@(order.NotificationError != null ? ": " + order.NotificationError : ".") (attempts: @order.NotificationAttempts)</span>
-                            <form method="post" asp-page-handler="Retry" asp-route-id="@order.Id" asp-route-tab="@Model.Tab">
-                                <button type="submit" class="btn btn-sm btn-brass">Retry email</button>
-                            </form>
+@foreach (var group in Model.Orders.GroupBy(order =>
+    Model.Tab == OrdersModel.All || Model.PickupDate is not null ? (DateOnly?)null : order.PickupDate))
+{
+    <section class="mb-4">
+        @if (group.Key is { } groupDate)
+        {
+            <h3 class="h6 mb-3">@Format.LongDate(groupDate)</h3>
+        }
+        <div class="row g-3">
+            @foreach (Order order in group)
+            {
+                <div class="col-lg-6">
+                    <article class="order-card h-100 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <h3 class="h5 mb-0">Order #@order.Id</h3>
+                                <div class="text-muted small">@(Model.CustomerEmails.GetValueOrDefault(order.CustomerId) ?? "Account unavailable")</div>
+                            </div>
+                            <div class="text-end">
+                                <span class="status-pill status-@order.PaymentStatus">@order.PaymentStatus</span>
+                                @if (order.PaymentStatus == PaymentStatuses.Paid)
+                                {
+                                    <span class="status-pill status-@order.FulfillmentStatus">@order.FulfillmentStatus</span>
+                                }
+                            </div>
                         </div>
-                    }
-                }
-            </article>
+                        @if (group.Key is null && Model.PickupDate is null)
+                        {
+                            <div class="fw-bold mb-2">Pickup: @Format.LongDate(order.PickupDate)</div>
+                        }
+                        <ul class="mb-2">
+                            @foreach (OrderItem item in order.Items)
+                            {
+                                <li>@item.Quantity × @item.ProductName <span class="text-muted">(@Format.Money(item.UnitPriceCents) each)</span>
+                                </li>
+                            }
+                        </ul>
+                        <div class="mb-3">Total: <strong>@Format.Money(order.TotalCents)</strong>
+                            <span class="text-muted small">· placed @Format.Timestamp(order.CreatedAt)</span></div>
+
+                        @if (order.PaymentStatus == PaymentStatuses.Paid)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-auto">
+                                @if (order.FulfillmentStatus == FulfillmentStatuses.Pending)
+                                {
+                                    <form method="post"
+                                          asp-page-handler="Status"
+                                          asp-route-id="@order.Id"
+                                          asp-route-status="@FulfillmentStatuses.Ready"
+                                          asp-route-tab="@Model.Tab"
+                                          asp-route-pickupDate="@pickupDate">
+                                        <button class="btn btn-primary btn-sm">Mark ready for pickup</button>
+                                    </form>
+                                }
+                                @if (order.FulfillmentStatus != FulfillmentStatuses.Collected)
+                                {
+                                    <form method="post"
+                                          asp-page-handler="Status"
+                                          asp-route-id="@order.Id"
+                                          asp-route-status="@FulfillmentStatuses.Collected"
+                                          asp-route-tab="@Model.Tab"
+                                          asp-route-pickupDate="@pickupDate">
+                                        <button class="btn btn-outline-primary btn-sm">Mark collected</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form method="post"
+                                          asp-page-handler="Status"
+                                          asp-route-id="@order.Id"
+                                          asp-route-status="@FulfillmentStatuses.Pending"
+                                          asp-route-tab="@Model.Tab"
+                                          asp-route-pickupDate="@pickupDate">
+                                        <button class="btn btn-link btn-sm">Undo collected</button>
+                                    </form>
+                                }
+                            </div>
+                            <details class="mt-3 small">
+                                <summary>Production costs</summary>
+                                @foreach (OrderItem item in order.Items)
+                                {
+                                    <form method="post" asp-page-handler="OrderCost" asp-route-itemId="@item.Id"
+                                          asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate" class="mt-2">
+                                        <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost per item (USD)</label>
+                                        <div class="input-group input-group-sm" style="max-width: 15rem">
+                                            <input class="form-control" id="unit-cost-@item.Id" name="unitCost"
+                                                   type="number" min="0" max="100000" step="0.01" placeholder="Unknown"
+                                                   value="@((item.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"/>
+                                            <button class="btn btn-outline-primary">Save</button>
+                                        </div>
+                                    </form>
+                                }
+                            </details>
+                            @if (order.NotificationSentAt == null)
+                            {
+                                <div class="alert alert-warning small mt-3 mb-0 d-flex justify-content-between align-items-center gap-2">
+                                    <span>Order email not sent@(order.NotificationError != null ? ": " + order.NotificationError : ".") (attempts: @order.NotificationAttempts)</span>
+                                    <form method="post"
+                                          asp-page-handler="Retry"
+                                          asp-route-id="@order.Id"
+                                          asp-route-tab="@Model.Tab"
+                                          asp-route-pickupDate="@pickupDate">
+                                        <button type="submit" class="btn btn-sm btn-accent">Retry email</button>
+                                    </form>
+                                </div>
+                            }
+                        }
+                    </article>
+                </div>
+            }
         </div>
-    }
-</div>
+    </section>
+}

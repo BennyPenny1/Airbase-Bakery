@@ -1,0 +1,19 @@
+@model string
+@{
+    bool isCalendar = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
+    bool isRequests = Model is OrdersModel.Requests or OrdersModel.HandledRequests;
+    bool isPayments = Model == OrdersModel.Payments;
+
+    string? Current(bool active) => active ? "page" : null;
+}
+<nav class="nav nav-pills gap-1 mb-4" aria-label="Order management">
+    <a class="nav-link @(!isCalendar && !isRequests && !isPayments ? "active" : null)"
+       aria-current="@Current(!isCalendar && !isRequests && !isPayments)"
+       asp-page="/Owner/Orders">Order queue</a>
+    <a class="nav-link @(isCalendar ? "active" : null)" aria-current="@Current(isCalendar)"
+       asp-page="/Owner/Calendar">Pickup calendar</a>
+    <a class="nav-link @(isRequests ? "active" : null)" aria-current="@Current(isRequests)"
+       asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Requests">Custom requests</a>
+    <a class="nav-link @(isPayments ? "active" : null)" aria-current="@Current(isPayments)"
+       asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a>
+</nav>

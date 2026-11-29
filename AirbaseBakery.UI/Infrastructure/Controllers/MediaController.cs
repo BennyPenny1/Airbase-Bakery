@@ -1,0 +1,51 @@
+using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Images;
+using AirbaseBakery.Core.Security;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace AirbaseBakery.UI.Controllers;
+
+[ApiController]
+[Route("media")]
+public class MediaController(StoreDbContext db, ImageUploads images) : ControllerBase
+{
+    /// <summary>
+    /// Serves stored images. Gallery images and visible products are public;
+    /// hidden products are owner-only.
+    /// </summary>
+    [HttpGet("{name}")]
+    public async Task<IActionResult> Get(string name, CancellationToken cancellationToken)
+    {
+        if (!ImageUploads.IsValidName(name))
+        {
+            return NotFound();
+        }
+
+        bool isPublic = await db.GalleryImages.AnyAsync(x => x.ImagePath == name, cancellationToken) ||
+                        await db.Products.AnyAsync(x => x.ImagePath == name && x.IsAvailable, cancellationToken) ||
+                        await db.ProductImages.AnyAsync(
+                            x => x.ImagePath == name && x.Product.IsAvailable,
+                            cancellationToken);
+
+        // Everything else (hidden products' photos, customers' inspiration photos, and photos added to a bake
+        // with "Add files" but not saved yet) is owner-only.
+        if (!isPublic && !User.IsInRole(Roles.Owner))
+        {
+            return NotFound();
+        }
+
+        Stream? stream = await images.OpenAsync(name, cancellationToken);
+
+        if (stream is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = isPublic ? "public, max-age=31536000, immutable" : "private, no-store";
+
+        return File(stream, "image/png");
+    }
+
+    public static string MediaUrl(string imagePath) => "/media/" + imagePath;
+}

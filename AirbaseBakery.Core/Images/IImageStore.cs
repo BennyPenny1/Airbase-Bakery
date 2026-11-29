@@ -8,7 +8,9 @@ namespace AirbaseBakery.Core.Images;
 public interface IImageStore
 {
     Task SaveAsync(string name, Stream content, CancellationToken cancellationToken = default);
+
     /// <summary>Returns a readable stream, or null if the image does not exist.</summary>
     Task<Stream?> OpenReadAsync(string name, CancellationToken cancellationToken = default);
+
     Task DeleteAsync(string name, CancellationToken cancellationToken = default);
 }

@@ -1,0 +1,86 @@
+using AirbaseBakery.Core.Options;
+using AirbaseBakery.Core.Security;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
+
+namespace AirbaseBakery.UI.Infrastructure;
+
+public sealed class MaintenanceMiddleware(
+    RequestDelegate next,
+    IOptionsMonitor<MaintenanceOptions> options,
+    IDataProtectionProvider dataProtection)
+{
+    private const string BypassCookie = "ab_maint_bypass";
+    private const string BypassPurpose = "AirbaseBakery.MaintenanceBypass";
+    private const string BypassPayload = "owner";
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        if (!options.CurrentValue.Enabled || IsAllowedPath(context.Request.Path) || HasBypass(context))
+        {
+            await next(context);
+            return;
+        }
+
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Redirect(context.Request.PathBase.Add("/Maintenance"));
+    }
+
+    public static void IssueBypassCookie(HttpContext context, IDataProtectionProvider dataProtection)
+    {
+        ITimeLimitedDataProtector
+            protector = dataProtection.CreateProtector(BypassPurpose).ToTimeLimitedDataProtector();
+        string value = protector.Protect(BypassPayload, TimeSpan.FromDays(7));
+        context.Response.Cookies.Append(
+            BypassCookie,
+            value,
+            new CookieOptions
+            {
+                Path = context.Request.PathBase.HasValue ? context.Request.PathBase.Value : "/",
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Lax,
+                IsEssential = true,
+                MaxAge = TimeSpan.FromDays(7)
+            });
+    }
+
+    private static bool IsAllowedPath(PathString path) =>
+        path.StartsWithSegments("/Maintenance") ||
+        path.StartsWithSegments("/healthz") ||
+        path.Equals("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/Identity/Account/LoginWith2fa", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/Identity/Account/LoginWithRecoveryCode", StringComparison.OrdinalIgnoreCase) ||
+        // Calendar apps (Google Calendar) fetch the owner feed without a session; the URL token protects it.
+        path.StartsWithSegments(Controllers.CalendarFeedController.PathPrefix) ||
+        path.StartsWithSegments("/css") ||
+        path.StartsWithSegments("/js") ||
+        path.StartsWithSegments("/lib") ||
+        path.StartsWithSegments("/images") ||
+        path.StartsWithSegments("/img");
+
+    private bool HasBypass(HttpContext context)
+    {
+        // Signed-in owners see the real site.
+        if (context.User.Identity?.IsAuthenticated == true && context.User.IsInRole(Roles.Owner))
+        {
+            return true;
+        }
+
+        if (!context.Request.Cookies.TryGetValue(BypassCookie, out string? value) || string.IsNullOrEmpty(value))
+        {
+            return false;
+        }
+
+        try
+        {
+            ITimeLimitedDataProtector protector =
+                dataProtection.CreateProtector(BypassPurpose).ToTimeLimitedDataProtector();
+            return protector.Unprotect(value) == BypassPayload;
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            return false;
+        }
+    }
+}

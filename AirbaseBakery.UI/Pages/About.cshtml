@@ -1,12 +1,19 @@
 @page
-@{ ViewData["Title"] = "My story"; }
+@{ ViewData["Title"] = "About Me"; }
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Controllers
+@model AboutModel
 <div class="row g-5 align-items-center">
     <div class="col-lg-7">
-        <p class="eyebrow">My story</p>
+        <p class="eyebrow">About me</p>
         <h1 class="display-5 mb-4">Welcome to Airbase Bakery</h1>
-        <p class="lead">A home bakery inspired by military family life, faith, and the joy of gathering around something freshly baked.</p>
-        <p>Military life means packing up, moving on and starting over, often far from family. Through every posting, the kitchen has been where a new house becomes a home: cinnamon rolls on a Saturday morning, a batch for the new neighbors, a tray for the squadron get-together.</p>
-        <p>Airbase Bakery is that kitchen, opened up to my community. Every roll is mixed, rolled and swirled by hand in small batches, and baked fresh for the day you collect it.</p>
+        <p class="lead">A home bakery inspired by military family life, faith, and the joy of gathering around something
+            freshly baked.</p>
+        <p>Military life means packing up, moving on and starting over, often far from family. Through every posting,
+            the kitchen has been where a new house becomes a home: cinnamon rolls on a Saturday morning, a batch for the
+            new neighbors, a tray for the squadron get-together.</p>
+        <p>Airbase Bakery is that kitchen, opened up to my community. Every roll is mixed, rolled and swirled by hand in
+            small batches, and baked fresh for the day you collect it.</p>
         <p>I am grateful for every order. Thank you for supporting a military family's small business.</p>
         <div class="d-flex flex-wrap gap-2 mt-4">
             <a class="btn btn-primary" asp-page="/Catalog">Explore my bakes</a>
@@ -15,9 +22,77 @@
     </div>
     <div class="col-lg-5">
         <div class="panel text-center">
-            <partial name="_BrandMark" model='"w-50 mb-3"'/>
+            <partial name="Svg/_BrandMark" model='"w-50 mb-3"'/>
             <p class="verse fs-5 mb-1">&ldquo;Taste and see that the Lord is good.&rdquo;</p>
             <p class="text-muted mb-0">Psalm 34:8</p>
         </div>
     </div>
 </div>
+
+@if (Model.Slides.Count > 0)
+{
+    <section class="section gallery" aria-labelledby="gallery-heading">
+        <div class="container">
+            <div class="text-center mb-4">
+                <p class="eyebrow">From my kitchen</p>
+                <h2 id="gallery-heading" class="display-6">Fresh bakes gallery</h2>
+            </div>
+            <div id="gallery"
+                 class="carousel slide"
+                 data-slideshow
+                 aria-roledescription="carousel"
+                 aria-label="Photos of my bakes">
+                @if (Model.Slides.Count > 1)
+                {
+                    <button type="button"
+                            class="btn btn-light btn-sm carousel-pause"
+                            data-slideshow-toggle
+                            aria-pressed="false">Pause slideshow
+                    </button>
+                    <div class="carousel-indicators">
+                        @for (int i = 0; i < Model.Slides.Count; i++)
+                        {
+                            <button type="button"
+                                    data-bs-target="#gallery"
+                                    data-bs-slide-to="@i"
+                                    class="@(i == 0 ? "active" : string.Empty)"
+                                    aria-current="@(i == 0 ? "true" : null)"
+                                    aria-label="Show photo @(i + 1) of @Model.Slides.Count"></button>
+                        }
+                    </div>
+                }
+                <div class="carousel-inner">
+                    @for (int i = 0; i < Model.Slides.Count; i++)
+                    {
+                        GalleryImage slide = Model.Slides[i];
+                        <div class="carousel-item @(i == 0 ? "active" : string.Empty)"
+                             role="group"
+                             aria-roledescription="slide"
+                             aria-label="@(i + 1) of @Model.Slides.Count">
+                            <img src="@MediaController.MediaUrl(slide.ImagePath)"
+                                 alt="@slide.AltText"
+                                 loading="@(i == 0 ? "eager" : "lazy")"
+                                 width="1600"
+                                 height="900"/>
+                            @if (!string.IsNullOrWhiteSpace(slide.Caption))
+                            {
+                                <div class="carousel-caption"><p class="mb-0">@slide.Caption</p></div>
+                            }
+                        </div>
+                    }
+                </div>
+                @if (Model.Slides.Count > 1)
+                {
+                    <button class="carousel-control-prev" type="button" data-bs-target="#gallery" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon"
+                              aria-hidden="true"></span><span class="visually-hidden">Previous photo</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#gallery" data-bs-slide="next">
+                        <span class="carousel-control-next-icon"
+                              aria-hidden="true"></span><span class="visually-hidden">Next photo</span>
+                    </button>
+                }
+            </div>
+        </div>
+    </section>
+}

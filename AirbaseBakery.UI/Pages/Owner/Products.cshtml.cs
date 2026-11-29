@@ -11,28 +11,95 @@ namespace AirbaseBakery.UI.Pages.Owner;
 public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
 {
     public List<Product> Products { get; private set; } = [];
+    public int FavoriteCount => Products.Count(p => p.IsFavorite);
 
     public async Task OnGetAsync() =>
-        Products = await db.Products.AsNoTracking().OrderByDescending(p => p.IsAvailable).ThenBy(p => p.Name).ToListAsync();
+        Products = await db.Products.AsNoTracking()
+            .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
+            .ThenBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .ToListAsync();
+
+    public async Task<IActionResult> OnPostReorderAsync(int[] bakeIds)
+    {
+        List<Product> products = await db.Products.ToListAsync();
+        var byId = products.ToDictionary(p => p.Id);
+        if (!ModelState.IsValid || bakeIds.Length != products.Count ||
+            bakeIds.Distinct().Count() != bakeIds.Length || bakeIds.Any(id => !byId.ContainsKey(id)))
+        {
+            TempData.Error("The list of bakes changed. Refresh the order and try again.");
+            return RedirectToPage();
+        }
+
+        for (int position = 0; position < bakeIds.Length; position++)
+        {
+            var displayOrder = db.Entry(byId[bakeIds[position]]).Property(p => p.DisplayOrder);
+            displayOrder.CurrentValue = position;
+            displayOrder.IsModified = true;
+        }
+
+        await db.SaveChangesAsync();
+        TempData.Success("Bake order saved.");
+        return RedirectToPage();
+    }
 
     public async Task<IActionResult> OnPostToggleAsync(int id)
     {
-        var product = await db.Products.FindAsync(id);
-        if (product is null) return NotFound();
+        Product? product = await db.Products.FindAsync(id);
+        if (product is null)
+        {
+            return NotFound();
+        }
+
         product.IsAvailable = !product.IsAvailable;
         await db.SaveChangesAsync();
-        TempData.Success(product.IsAvailable ? $"{product.Name} is now showing in the shop." : $"{product.Name} is now hidden from the shop.");
+        TempData.Success(
+            product.IsAvailable
+                ? $"{product.Name} is now showing in the shop."
+                : $"{product.Name} is now hidden from the shop.");
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostFavoriteAsync(int id)
+    {
+        Product? product = await db.Products.FindAsync(id);
+        if (product is null)
+        {
+            return NotFound();
+        }
+
+        product.IsFavorite = !product.IsFavorite;
+        if (!await BakeFavorites.SaveAsync(db, product))
+        {
+            TempData.Error(BakeFavorites.LimitMessage);
+            return RedirectToPage();
+        }
+
+        TempData.Success(
+            product.IsFavorite
+                ? $"{product.Name} is now a customer favorite on the homepage."
+                : $"{product.Name} is no longer a customer favorite.");
         return RedirectToPage();
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(int id)
     {
-        var product = await db.Products.FindAsync(id);
-        if (product is null) return NotFound();
+        Product? product = await db.Products.Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == id);
+        if (product is null)
+        {
+            return NotFound();
+        }
+
         db.Products.Remove(product);
         await db.SaveChangesAsync();
         // Past orders keep their own copy of the name and price, so deleting a listing never changes order history.
-        await images.DeleteAsync(product.ImagePath);
+        foreach (string path in product.Images.Select(i => i.ImagePath)
+                     .Append(product.ImagePath ?? string.Empty)
+                     .Distinct())
+        {
+            await images.DeleteAsync(path);
+        }
+
         TempData.Success($"{product.Name} was deleted.");
         return RedirectToPage();
     }

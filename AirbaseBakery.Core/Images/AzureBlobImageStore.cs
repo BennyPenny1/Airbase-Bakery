@@ -18,10 +18,15 @@ public sealed class AzureBlobImageStore : IImageStore
 
     public AzureBlobImageStore(IOptions<ImageStorageOptions> options)
     {
-        var settings = options.Value;
-        var service = !string.IsNullOrWhiteSpace(settings.BlobConnectionString)
+        ImageStorageOptions settings = options.Value;
+        BlobServiceClient service = !string.IsNullOrWhiteSpace(settings.BlobConnectionString)
             ? new BlobServiceClient(settings.BlobConnectionString)
-            : new BlobServiceClient(new Uri(settings.BlobServiceUri ?? throw new InvalidOperationException("Images:BlobServiceUri or Images:BlobConnectionString is required for Azure Blob storage.")), new DefaultAzureCredential());
+            : new BlobServiceClient(
+                new Uri(
+                    settings.BlobServiceUri ??
+                    throw new InvalidOperationException(
+                        "Images:BlobServiceUri or Images:BlobConnectionString is required for Azure Blob storage.")),
+                new DefaultAzureCredential());
         container = service.GetBlobContainerClient(settings.ContainerName);
         ensureContainer = new Lazy<Task>(() => container.CreateIfNotExistsAsync(PublicAccessType.None));
     }
@@ -29,21 +34,33 @@ public sealed class AzureBlobImageStore : IImageStore
     public async Task SaveAsync(string name, Stream content, CancellationToken cancellationToken = default)
     {
         await ensureContainer.Value;
-        await container.GetBlobClient(Validate(name)).UploadAsync(content, new BlobUploadOptions
-        {
-            HttpHeaders = new BlobHttpHeaders { ContentType = "image/png", CacheControl = "public, max-age=31536000, immutable" },
-            Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All }
-        }, cancellationToken);
+        await container.GetBlobClient(Validate(name))
+            .UploadAsync(
+                content,
+                new BlobUploadOptions
+                {
+                    HttpHeaders = new BlobHttpHeaders
+                        { ContentType = "image/png", CacheControl = "public, max-age=31536000, immutable" },
+                    Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All }
+                },
+                cancellationToken);
     }
 
     public async Task<Stream?> OpenReadAsync(string name, CancellationToken cancellationToken = default)
     {
-        try { return await container.GetBlobClient(Validate(name)).OpenReadAsync(cancellationToken: cancellationToken); }
-        catch (RequestFailedException ex) when (ex.Status == 404) { return null; }
+        try
+        {
+            return await container.GetBlobClient(Validate(name)).OpenReadAsync(cancellationToken: cancellationToken);
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            return null;
+        }
     }
 
     public Task DeleteAsync(string name, CancellationToken cancellationToken = default) =>
         container.GetBlobClient(Validate(name)).DeleteIfExistsAsync(cancellationToken: cancellationToken);
 
-    private static string Validate(string name) => ImageUploads.IsValidName(name) ? name : throw new ArgumentException("Invalid image name.", nameof(name));
+    private static string Validate(string name) =>
+        ImageUploads.IsValidName(name) ? name : throw new ArgumentException("Invalid image name.", nameof(name));
 }

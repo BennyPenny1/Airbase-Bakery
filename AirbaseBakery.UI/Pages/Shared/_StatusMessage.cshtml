@@ -1,7 +1,7 @@
 @using AirbaseBakery.UI.Infrastructure
 @{
-    var success = TempData[StatusMessage.SuccessKey] as string;
-    var error = TempData[StatusMessage.ErrorKey] as string;
+    string? success = TempData[StatusMessage.SuccessKey] as string;
+    string? error = TempData[StatusMessage.ErrorKey] as string;
 }
 @if (success is not null)
 {

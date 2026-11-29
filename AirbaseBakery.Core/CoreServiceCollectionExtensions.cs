@@ -8,6 +8,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Resend;
 
 namespace AirbaseBakery.Core;
 
@@ -17,12 +18,19 @@ public static class CoreServiceCollectionExtensions
     /// Registers the backend: database, options, domain services and the default (local / SMTP) integrations.
     /// Hosts can replace <see cref="IImageStore"/> and <see cref="IEmailDelivery"/> afterwards (e.g. with Azure implementations).
     /// </summary>
-    public static IServiceCollection AddAirbaseBakeryCore(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    public static IServiceCollection AddAirbaseBakeryCore(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.Section));
         services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.Section));
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
-        services.Configure<ImageStorageOptions>(configuration.GetSection(ImageStorageOptions.Section));
+        services.AddOptions<ImageStorageOptions>()
+            .Bind(configuration.GetSection(ImageStorageOptions.Section))
+            .Validate(options => options.MaxPhotoBytes > 0 && options.MaxPhotoBytes <= int.MaxValue,
+                "Images:MaxPhotoBytes must be between 1 and 2147483647 bytes.")
+            .ValidateOnStart();
         services.Configure<OwnerSeedOptions>(configuration.GetSection(OwnerSeedOptions.Section));
         services.Configure<ContactOptions>(configuration.GetSection(ContactOptions.Section));
 
@@ -30,6 +38,7 @@ public static class CoreServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<StoreCalendar>();
+        services.AddScoped<CalendarFeed>();
         services.AddScoped<CartPricing>();
         services.AddScoped<PickupOrders>();
         services.AddScoped<OrderNotifications>();
@@ -41,45 +50,75 @@ public static class CoreServiceCollectionExtensions
         services.AddScoped<DatabaseInitializer>();
 
         services.AddSingleton<ImageUploads>();
-        var imageProvider = configuration[$"{ImageStorageOptions.Section}:{nameof(ImageStorageOptions.Provider)}"];
+        string? imageProvider = configuration[$"{ImageStorageOptions.Section}:{nameof(ImageStorageOptions.Provider)}"];
         if (string.Equals(imageProvider, ImageStorageOptions.AzureBlob, StringComparison.OrdinalIgnoreCase))
+        {
             services.TryAddSingleton<IImageStore, AzureBlobImageStore>();
+        }
         else
+        {
             services.TryAddSingleton<IImageStore, LocalImageStore>();
+        }
 
-        var emailProvider = configuration[$"{EmailOptions.Section}:{nameof(EmailOptions.Provider)}"];
-        if (string.Equals(emailProvider, EmailOptions.AzureCommunicationServices, StringComparison.OrdinalIgnoreCase))
-            services.TryAddSingleton<IEmailDelivery, AcsEmailDelivery>();
-        else if (string.Equals(emailProvider, EmailOptions.Smtp, StringComparison.OrdinalIgnoreCase))
-            services.TryAddSingleton<IEmailDelivery, SmtpEmailDelivery>();
+        string? emailProvider = configuration[$"{EmailOptions.Section}:{nameof(EmailOptions.Provider)}"];
+
+        if (string.Equals(emailProvider, EmailOptions.Resend, StringComparison.OrdinalIgnoreCase))
+        {
+            string apiKey = configuration["Email:Resend:ApiKey"] ?? configuration["Email:ApiKey"] ??
+                            throw new InvalidOperationException("Email:Resend:ApiKey is not configured.");
+
+            services.AddResend(options => { options.ApiToken = apiKey; });
+
+            services.TryAddScoped<IEmailDelivery, ResendEmailDelivery>();
+        }
         else
+        {
             services.TryAddSingleton<IEmailDelivery, UnconfiguredEmailDelivery>();
+        }
+
         return services;
     }
 
-    private static void AddStoreDatabase(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    private static void AddStoreDatabase(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
-        var provider = configuration[$"{DatabaseOptions.Section}:{nameof(DatabaseOptions.Provider)}"] ?? DatabaseOptions.Sqlite;
-        var connectionString = configuration.GetConnectionString("Store");
+        string provider = configuration[$"{DatabaseOptions.Section}:{nameof(DatabaseOptions.Provider)}"] ??
+                          DatabaseOptions.Sqlite;
+        string? connectionString = configuration.GetConnectionString("Store");
         if (provider.Equals(DatabaseOptions.Sqlite, StringComparison.OrdinalIgnoreCase))
         {
             // Relative SQLite paths resolve against the content root, not the process working directory.
             var sqlite = new SqliteConnectionStringBuilder(connectionString ?? "Data Source=airbasebakery.db");
-            if (!string.IsNullOrEmpty(sqlite.DataSource) && sqlite.DataSource != ":memory:" && !Path.IsPathRooted(sqlite.DataSource))
+            if (!string.IsNullOrEmpty(sqlite.DataSource) &&
+                sqlite.DataSource != ":memory:" &&
+                !Path.IsPathRooted(sqlite.DataSource))
+            {
                 sqlite.DataSource = Path.GetFullPath(sqlite.DataSource, environment.ContentRootPath);
+            }
+
             services.AddDbContext<StoreDbContext>(options => options.UseSqlite(sqlite.ToString()));
         }
         else if (provider.Equals(DatabaseOptions.SqlServer, StringComparison.OrdinalIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(connectionString))
+            {
                 throw new InvalidOperationException("ConnectionStrings:Store is required for SQL Server.");
-            services.AddDbContext<SqlServerStoreDbContext>(options => options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+            }
+
+            services.AddDbContext<SqlServerStoreDbContext>(options =>
+                options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
             services.AddScoped<StoreDbContext>(sp => sp.GetRequiredService<SqlServerStoreDbContext>());
         }
-        else throw new InvalidOperationException($"Unsupported database provider '{provider}'. Use {DatabaseOptions.Sqlite} or {DatabaseOptions.SqlServer}.");
+        else
+        {
+            throw new InvalidOperationException(
+                $"Unsupported database provider '{provider}'. Use {DatabaseOptions.Sqlite} or {DatabaseOptions.SqlServer}.");
+        }
     }
 
     public static bool UsesSqlite(this IConfiguration configuration) =>
         (configuration[$"{DatabaseOptions.Section}:{nameof(DatabaseOptions.Provider)}"] ?? DatabaseOptions.Sqlite)
-            .Equals(DatabaseOptions.Sqlite, StringComparison.OrdinalIgnoreCase);
+        .Equals(DatabaseOptions.Sqlite, StringComparison.OrdinalIgnoreCase);
 }

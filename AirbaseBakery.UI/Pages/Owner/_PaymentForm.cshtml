@@ -1,0 +1,85 @@
+@model AirbaseBakery.UI.Pages.Owner.PaymentInput
+<form method="post"
+      asp-page="/Owner/Orders"
+      asp-page-handler="AddPayment">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="row g-2">
+        <div class="col-6">
+            <label class="form-label small mb-1" for="pay-amount">Amount</label>
+            <div class="input-group">
+                <span class="input-group-text">$</span>
+                <input class="form-control"
+                       id="pay-amount"
+                       name="Input.Amount"
+                       type="number"
+                       step="0.01"
+                       min="0.01"
+                       max="100000"
+                       inputmode="decimal"
+                       placeholder="24.00"
+                       value="@Model.Amount"
+                       required/>
+            </div>
+            @Html.ValidationMessage("Input.Amount", null, new { @class = "text-danger small" })
+        </div>
+        <div class="col-6">
+            <label class="form-label small mb-1" for="pay-date">Date paid</label>
+            <input class="form-control"
+                   id="pay-date"
+                   name="Input.Date"
+                   type="date"
+                   value="@Model.Date?.ToString("yyyy-MM-dd")"
+                   required/>
+            @Html.ValidationMessage("Input.Date", null, new { @class = "text-danger small" })
+        </div>
+        <div class="col-8">
+            <label class="form-label small mb-1" for="pay-product">What they ordered</label>
+            <select class="form-select" id="pay-product" name="Input.ProductId">
+                @foreach ((int id, string name) in Model.ProductChoices)
+                {
+                    <option value="@id" selected="@(id == Model.ProductId)">@name</option>
+                }
+                <option value=""
+                        selected="@(Model.ProductId is null && (Model.ProductChoices.Count == 0 || HttpMethods.IsPost(Context.Request.Method)))">
+                    Other / custom order
+                </option>
+            </select>
+            @Html.ValidationMessage("Input.ProductId", null, new { @class = "text-danger small" })
+        </div>
+        <div class="col-4">
+            <label class="form-label small mb-1" for="pay-qty">How many</label>
+            <input class="form-control"
+                   id="pay-qty"
+                   name="Input.Quantity"
+                   type="number"
+                   min="1"
+                   max="10000"
+                   inputmode="numeric"
+                   value="@Model.Quantity"
+                   required/>
+            @Html.ValidationMessage("Input.Quantity", null, new { @class = "text-danger small" })
+        </div>
+        <div class="col-12">
+            <label class="form-label small mb-1" for="pay-customer">Customer <span class="text-muted">(optional)</span></label>
+            <input class="form-control"
+                   id="pay-customer"
+                   name="Input.Customer"
+                   maxlength="200"
+                   value="@Model.Customer"
+                   placeholder="e.g. Sarah M."/>
+        </div>
+        <div class="col-12">
+            <label class="form-label small mb-1" for="pay-note">Note <span class="text-muted">(optional; required for a custom order)</span></label>
+            <input class="form-control"
+                   id="pay-note"
+                   name="Input.Note"
+                   maxlength="500"
+                   value="@Model.Note"
+                   placeholder="e.g. paid by Venmo, for a baby shower"/>
+            @Html.ValidationMessage("Input.Note", null, new { @class = "text-danger small" })
+        </div>
+        <div class="col-12 d-grid mt-2">
+            <button class="btn btn-primary" type="submit">Record payment</button>
+        </div>
+    </div>
+</form>

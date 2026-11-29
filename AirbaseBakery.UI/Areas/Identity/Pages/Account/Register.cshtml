@@ -2,31 +2,58 @@
 @model Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal.RegisterModel
 @{ ViewData["Title"] = "Create an account"; }
 <div class="mx-auto" style="max-width: 28rem">
-    <partial name="_AuthCard" model='("Welcome", "Create an account", "You need an account to order for pickup. It only takes a moment.")' />
+    <partial name="_AuthCard"
+             model='("Welcome", "Create an account", "You need an account to order for pickup. It only takes a moment.")'/>
     <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post" class="panel">
         <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
         <div class="mb-3">
             <label asp-for="Input.Email" class="form-label">Email</label>
-            <input asp-for="Input.Email" class="form-control form-control-lg" autocomplete="username" aria-required="true" placeholder="you@example.com" />
+            <input asp-for="Input.Email"
+                   class="form-control form-control-lg"
+                   autocomplete="username"
+                   aria-required="true"
+                   placeholder="you@example.com"/>
             <span asp-validation-for="Input.Email" class="text-danger small"></span>
         </div>
         <div class="mb-3">
             <label asp-for="Input.Password" class="form-label">Password</label>
-            <input asp-for="Input.Password" class="form-control form-control-lg" autocomplete="new-password" aria-required="true" aria-describedby="passwordHelp" />
-            <div id="passwordHelp" class="form-text">At least 6 characters, with an uppercase letter, a lowercase letter, a number and a symbol.</div>
+            <div class="input-group input-group-lg" data-password-field>
+                <input asp-for="Input.Password"
+                       class="form-control form-control-lg"
+                       autocomplete="new-password"
+                       aria-required="true"
+                       aria-describedby="passwordHelp"/>
+                <button class="btn btn-outline-primary password-toggle" type="button" data-password-toggle hidden
+                        aria-label="Show password" aria-pressed="false">Show
+                </button>
+            </div>
+            <div id="passwordHelp" class="form-text">At least 6 characters, with an uppercase letter, a lowercase
+                letter, a number and a symbol.
+            </div>
             <span asp-validation-for="Input.Password" class="text-danger small"></span>
         </div>
         <div class="mb-4">
             <label asp-for="Input.ConfirmPassword" class="form-label">Confirm password</label>
-            <input asp-for="Input.ConfirmPassword" class="form-control form-control-lg" autocomplete="new-password" aria-required="true" />
+            <div class="input-group input-group-lg" data-password-field>
+                <input asp-for="Input.ConfirmPassword"
+                       class="form-control form-control-lg"
+                       autocomplete="new-password"
+                       aria-required="true"/>
+                <button class="btn btn-outline-primary password-toggle" type="button" data-password-toggle hidden
+                        aria-label="Show password" aria-pressed="false">Show
+                </button>
+            </div>
             <span asp-validation-for="Input.ConfirmPassword" class="text-danger small"></span>
         </div>
         <button id="registerSubmit" type="submit" class="btn btn-primary btn-lg w-100">Create account</button>
-        <p class="small text-muted text-center mt-3 mb-0">I only use your email for your orders. See the <a asp-area="" asp-page="/Privacy">privacy notice</a>.</p>
+        <p class="small text-muted text-center mt-3 mb-0">I only use your email for your orders. See the <a asp-area=""
+                                                                                                            asp-page="/Privacy">privacy
+                notice</a>.</p>
     </form>
-    <p class="text-center mt-4">Already have an account? <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a></p>
+    <p class="text-center mt-4">Already have an account? <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Sign
+            in</a></p>
 </div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
+    <partial name="_ValidationScriptsPartial"/>
 }

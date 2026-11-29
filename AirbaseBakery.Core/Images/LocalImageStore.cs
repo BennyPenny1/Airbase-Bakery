@@ -13,14 +13,22 @@ public sealed class LocalImageStore(IOptions<ImageStorageOptions> options, IHost
     public async Task SaveAsync(string name, Stream content, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(directory);
-        await using var file = new FileStream(PathFor(name), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+        await using var file = new FileStream(
+            PathFor(name),
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            81920,
+            true);
         await content.CopyToAsync(file, cancellationToken);
     }
 
     public Task<Stream?> OpenReadAsync(string name, CancellationToken cancellationToken = default)
     {
-        var path = PathFor(name);
-        Stream? stream = File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true) : null;
+        string path = PathFor(name);
+        Stream? stream = File.Exists(path)
+            ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true)
+            : null;
         return Task.FromResult(stream);
     }
 
@@ -30,7 +38,8 @@ public sealed class LocalImageStore(IOptions<ImageStorageOptions> options, IHost
         return Task.CompletedTask;
     }
 
-    private string PathFor(string name) => ImageUploads.IsValidName(name)
-        ? Path.Combine(directory, name)
-        : throw new ArgumentException("Invalid image name.", nameof(name));
+    private string PathFor(string name) =>
+        ImageUploads.IsValidName(name)
+            ? Path.Combine(directory, name)
+            : throw new ArgumentException("Invalid image name.", nameof(name));
 }

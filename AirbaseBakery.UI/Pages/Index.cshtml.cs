@@ -9,14 +9,22 @@ namespace AirbaseBakery.UI.Pages;
 public class IndexModel(StoreDbContext db, StoreCalendar calendar) : PageModel
 {
     public List<Product> Featured { get; private set; } = [];
-    public List<GalleryImage> Slides { get; private set; } = [];
     public int NoticeDays { get; private set; }
 
     public async Task OnGetAsync()
     {
-        Featured = await db.Products.AsNoTracking().Where(p => p.IsAvailable && p.PriceCents > 0)
-            .OrderBy(p => p.ImagePath == null).ThenBy(p => p.Name).Take(3).ToListAsync();
-        Slides = await db.GalleryImages.AsNoTracking().OrderBy(g => g.SortOrder).ThenBy(g => g.Id).ToListAsync();
+        // Owner-picked favorites; until any are picked, fall back to bakes with photos first.
+        IQueryable<Product> shop = db.Products.AsNoTracking()
+            .Include(p => p.Images)
+            .Where(p => p.IsAvailable && p.PriceCents > 0);
+        Featured = await shop.Where(p => p.IsFavorite).OrderBy(p => p.DisplayOrder ?? int.MaxValue)
+            .ThenBy(p => p.Name).ThenBy(p => p.Id).Take(AirbaseBakery.UI.Pages.Owner.BakeFavorites.Limit).ToListAsync();
+        if (Featured.Count == 0)
+        {
+            Featured = await shop.OrderBy(p => p.DisplayOrder ?? int.MaxValue)
+                .ThenBy(p => p.ImagePath == null).ThenBy(p => p.Name).ThenBy(p => p.Id).Take(3).ToListAsync();
+        }
+
         NoticeDays = await calendar.GetNoticeDaysAsync();
     }
 }

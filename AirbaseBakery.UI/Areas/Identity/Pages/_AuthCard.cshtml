@@ -1,7 +1,7 @@
 @* Shared heading for the sign-in style pages. Model: (eyebrow, title, subtitle). *@
 @model (string Eyebrow, string Title, string Subtitle)
 <div class="text-center mb-4">
-    <partial name="/Pages/Shared/_BrandMark.cshtml" model='"auth-mark mb-3"' />
+    <partial name="/Pages/Shared/Svg/_BrandMark.cshtml" model='"auth-mark mb-3"'/>
     <p class="eyebrow justify-content-center">@Model.Eyebrow</p>
     <h1 class="h2 mb-2">@Model.Title</h1>
     <p class="text-muted mb-0">@Model.Subtitle</p>

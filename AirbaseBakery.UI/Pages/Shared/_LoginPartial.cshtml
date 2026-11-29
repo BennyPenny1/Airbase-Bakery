@@ -12,8 +12,11 @@
                 {
                     <li><a class="dropdown-item" asp-area="" asp-page="/Owner/Index">Owner tools</a></li>
                 }
-                <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Account settings</a></li>
-                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Account settings</a>
+                </li>
+                <li>
+                    <hr class="dropdown-divider">
+                </li>
                 <li>
                     <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" method="post">
                         <button type="submit" class="dropdown-item">Log out</button>
@@ -25,6 +28,7 @@
     else
     {
         <li class="nav-item"><a class="nav-link" asp-area="Identity" asp-page="/Account/Login">Sign in</a></li>
-        <li class="nav-item"><a class="btn btn-primary btn-sm ms-lg-1" asp-area="Identity" asp-page="/Account/Register">Create account</a></li>
+        <li class="nav-item"><a class="btn btn-primary btn-sm ms-lg-1" asp-area="Identity" asp-page="/Account/Register">Create
+                account</a></li>
     }
 </ul>

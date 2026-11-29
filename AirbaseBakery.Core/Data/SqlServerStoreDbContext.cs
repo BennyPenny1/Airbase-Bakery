@@ -9,7 +9,7 @@ public class SqlServerStoreDbContextFactory : IDesignTimeDbContextFactory<SqlSer
 {
     public SqlServerStoreDbContext CreateDbContext(string[] args)
     {
-        var options = new DbContextOptionsBuilder<SqlServerStoreDbContext>()
+        DbContextOptions<SqlServerStoreDbContext> options = new DbContextOptionsBuilder<SqlServerStoreDbContext>()
             .UseSqlServer("Server=localhost;Database=AirbaseBakery;Trusted_Connection=True;TrustServerCertificate=True")
             .Options;
         return new SqlServerStoreDbContext(options);

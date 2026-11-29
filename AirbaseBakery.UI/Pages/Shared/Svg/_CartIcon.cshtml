@@ -1,0 +1,13 @@
+@model int?
+@*
+    Shopping cart outline, drawn in currentColor. Model = width/height in pixels (default 24).
+    Decorative: put the accessible name on the surrounding link.
+*@
+@{ int size = Model ?? 24; }
+<svg viewBox="0 0 24 24" width="@size" height="@size" aria-hidden="true" focusable="false">
+    <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="21" r="1"/>
+        <circle cx="20" cy="21" r="1"/>
+        <path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>
+    </g>
+</svg>

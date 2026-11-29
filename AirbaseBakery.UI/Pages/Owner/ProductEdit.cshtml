@@ -1,47 +1,172 @@
 @page "{id:int?}"
-@using AirbaseBakery.UI.Infrastructure
-@model AirbaseBakery.UI.Pages.Owner.ProductEditModel
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Controllers
+@model ProductEditModel
 @{ ViewData["Title"] = Model.Input.Id is null ? "Add a new bake" : "Edit " + Model.Input.Name; }
 <partial name="_OwnerNav"/>
 
-<form method="post" enctype="multipart/form-data" class="panel" style="max-width: 56rem">
+<form asp-page="/Owner/ProductEdit" method="post" enctype="multipart/form-data" class="panel" style="max-width: 56rem">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
     <input asp-for="Input.Id" type="hidden"/>
     <div class="row g-4">
         <div class="col-md-7">
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.Name">Name</label>
-                <input class="form-control form-control-lg" asp-for="Input.Name" placeholder="e.g. Classic Cinnamon Roll" autofocus/>
+                <input class="form-control form-control-lg"
+                       asp-for="Input.Name"
+                       placeholder="e.g. Classic Cinnamon Roll"
+                       autofocus/>
                 <span asp-validation-for="Input.Name" class="text-danger small"></span>
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.Description">Description <span class="text-muted fw-normal">(optional)</span></label>
-                <textarea class="form-control" asp-for="Input.Description" rows="4" placeholder="What makes it special? Flavors, frosting, how many in a box…"></textarea>
+                <textarea class="form-control"
+                          asp-for="Input.Description"
+                          rows="4"
+                          placeholder="What makes it special? Flavors, frosting, how many in a box…"></textarea>
             </div>
-            <div class="mb-3" style="max-width: 14rem">
-                <label class="form-label" asp-for="Input.Price"></label>
-                <div class="input-group">
-                    <span class="input-group-text">$</span>
-                    <input class="form-control" asp-for="Input.Price" type="number" step="0.01" min="0.50" inputmode="decimal" placeholder="4.25"/>
+            <div class="row g-3 mb-3" style="max-width: 30rem">
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.Price"></label>
+                    <div class="input-group">
+                        <span class="input-group-text">$</span>
+                        <input class="form-control"
+                               asp-for="Input.Price"
+                               type="number"
+                               step="0.01"
+                               min="0.50"
+                               inputmode="decimal"
+                               placeholder="4.25"/>
+                    </div>
+                    <span asp-validation-for="Input.Price" class="text-danger small"></span>
                 </div>
-                <span asp-validation-for="Input.Price" class="text-danger small"></span>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.MinimumQuantity"></label>
+                    <div class="input-group">
+                        <input class="form-control"
+                               asp-for="Input.MinimumQuantity"
+                               type="number"
+                               min="1"
+                               max="100"
+                               inputmode="numeric"
+                               placeholder="1"/>
+                        <span class="input-group-text">rolls</span>
+                    </div>
+                    <div class="form-text">Customers must order at least this many of this flavour.</div>
+                    <span asp-validation-for="Input.MinimumQuantity" class="text-danger small"></span>
+                </div>
+            </div>
+            <div class="mb-3" style="max-width: 20rem">
+                <label class="form-label" asp-for="Input.UnitCost"></label>
+                <input class="form-control" asp-for="Input.UnitCost" type="number" step="0.01" min="0" max="100000"/>
+                <div class="form-text">Used as the starting cost for future orders.</div>
+                <span asp-validation-for="Input.UnitCost" class="text-danger small"></span>
             </div>
             <div class="form-check form-switch fs-5">
                 <input class="form-check-input" asp-for="Input.IsAvailable" role="switch"/>
                 <label class="form-check-label fs-6" asp-for="Input.IsAvailable"></label>
             </div>
+            <div class="form-check form-switch fs-5 mb-3">
+                <input class="form-check-input" asp-for="Input.IsFavorite" role="switch"/>
+                <label class="form-check-label fs-6" asp-for="Input.IsFavorite"></label>
+                <div class="text-danger small" asp-validation-for="Input.IsFavorite"></div>
+            </div>
+            <div class="mb-3" style="max-width: 20rem">
+                <label class="form-label" asp-for="Input.NoticeDaysOverride"></label>
+                <div class="input-group">
+                    <input class="form-control"
+                           asp-for="Input.NoticeDaysOverride"
+                           type="number"
+                           min="0"
+                           max="365"
+                           inputmode="numeric"
+                           placeholder="@Model.DefaultNoticeDays"/>
+                    <span class="input-group-text">days</span>
+                </div>
+                <div class="form-text">Leave blank to use your usual @Model.DefaultNoticeDays days. Set it higher for
+                    bakes that take longer to make.
+                </div>
+                <span asp-validation-for="Input.NoticeDaysOverride" class="text-danger small"></span>
+            </div>
         </div>
         <div class="col-md-5">
-            <label class="form-label" asp-for="Input.Image"></label>
-            <img id="imagePreview" class="image-preview mb-2 d-block" alt="Photo preview" src="@(Model.CurrentImage is not null ? MediaEndpoints.Url(Model.CurrentImage) : "")" hidden="@(Model.CurrentImage is null)"/>
-            <input class="form-control" asp-for="Input.Image" type="file" accept="image/png,image/jpeg" data-preview="#imagePreview"/>
-            <div class="form-text">PNG or JPEG, up to 5 MB. @(Model.CurrentImage is not null ? "Choose a new photo to replace the current one." : "")</div>
-            <span asp-validation-for="Input.Image" class="text-danger small"></span>
+            <span class="form-label d-block">Product Gallery</span>
+
+            @if (Model.Media.Count > 0)
+            {
+                <p class="form-text mt-0">
+                    Drag photos to reorder. The first one is the <strong>cover</strong>.
+                    Tick Remove to delete one. Changes take effect when you save.
+                </p>
+
+                <ol class="photo-sorter list-unstyled" data-sortable>
+                    @foreach (ProductEditModel.MediaTile tile in Model.Media)
+                    {
+                        <li class="photo-tile" data-pending="@(tile.IsPending ? "true" : null)">
+                            <input type="hidden" name="Input.MediaOrder" value="@tile.Key"/>
+                            <img src="@MediaController.MediaUrl(tile.ImagePath)" alt="" width="120" height="90"/>
+                            <span class="tile-badges">
+                                <span class="cover-badge">Cover</span>
+                                @if (tile.IsPending)
+                                {
+                                    <span class="new-badge">New</span>
+                                }
+                            </span>
+                            <span class="drag-handle" aria-hidden="true">⠿</span>
+                            <label class="remove">
+                                <input type="checkbox"
+                                       name="Input.RemoveMedia"
+                                       value="@tile.Key"
+                                       checked="@Model.Input.RemoveMedia.Contains(tile.Key)"/>
+                                <span class="remove-label">Remove</span><span class="undo-label">Undo</span>
+                            </label>
+                        </li>
+                    }
+                </ol>
+            }
+
+            <label class="form-label mt-3" asp-for="Input.NewMedia">
+                Add Gallery Media
+            </label>
+
+            <div class="d-flex gap-2 align-items-start" data-upload-picker>
+                <input class="form-control"
+                       asp-for="Input.NewMedia"
+                       type="file"
+                       multiple
+                       accept="image/png,image/jpeg"/>
+                <button class="btn btn-outline-primary text-nowrap"
+                        type="submit"
+                        asp-page-handler="Upload"
+                        formnovalidate
+                        data-upload-button>
+                    Add files
+                </button>
+            </div>
+
+            <div class="form-text">
+                Choose PNG or JPEG photos (up to @Model.PhotoSizeLimit each), then select <strong>Add files</strong> to put them in
+                the gallery above, where you can arrange them before saving.
+            </div>
+
+            <span asp-validation-for="Input.NewMedia" class="text-danger small"></span>
         </div>
     </div>
     <hr class="my-4"/>
     <div class="d-flex gap-2">
-        <button class="btn btn-primary btn-lg" type="submit">@(Model.Input.Id is null ? "Add bake" : "Save changes")</button>
-        <a class="btn btn-link" asp-page="/Owner/Products">Cancel</a>
+        <button class="btn btn-primary btn-lg"
+                type="submit">
+            @(Model.Input.Id is null ? "Add bake" : "Save changes")
+        </button>
+
+        <button class="btn btn-link"
+                type="button"
+                onclick="if (history.length > 1) history.back(); else location.href='/Owner/Products';">
+            Cancel
+        </button>
     </div>
 </form>
+
+@section Scripts {
+    <script src="~/lib/sortablejs/Sortable.min.js"></script>
+}

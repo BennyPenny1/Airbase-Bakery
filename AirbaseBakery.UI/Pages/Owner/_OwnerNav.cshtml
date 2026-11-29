@@ -3,23 +3,46 @@
 @using Microsoft.EntityFrameworkCore
 @inject StoreDbContext Db
 @{
-    var path = Context.Request.Path.Value ?? "";
-    string Active(string page) => path.Equals(page, StringComparison.OrdinalIgnoreCase) || (page == "/Owner" && path.Equals("/Owner/Index", StringComparison.OrdinalIgnoreCase)) ? "active" : "";
-    var toPrepare = await Db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
-    var newRequests = await Db.CustomRequests.CountAsync(r => r.HandledAt == null);
+    string path = Context.Request.Path.Value ?? string.Empty;
+
+    string Active(string page)
+    {
+        return path.Equals(page, StringComparison.OrdinalIgnoreCase) || page == "/Owner" && path.Equals("/Owner/Index", StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty;
+    }
+
+    int toPrepare = await Db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
+    int newRequests = await Db.CustomRequests.CountAsync(r => r.HandledAt == null);
 }
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <p class="eyebrow mb-1">Owner tools</p>
         <h1 class="h2 mb-0">@ViewData["Title"]</h1>
     </div>
-    <a class="btn btn-outline-primary btn-sm" asp-page="/Index" target="_blank">View the shop &nearr;</a>
+
+    <div class="d-flex gap-2 ms-auto">
+        <button class="btn btn-outline-primary btn-sm"
+                type="button"
+                data-go-back>
+            Go back
+        </button>
+
+        <a class="btn btn-outline-primary btn-sm"
+           asp-page="/Index"
+           target="_blank">
+            View the shop
+        </a>
+    </div>
 </div>
 <nav class="nav owner-nav mb-4" aria-label="Owner tools">
     <a class="nav-link @Active("/Owner")" asp-page="/Owner/Index">Dashboard</a>
-    <a class="nav-link @Active("/Owner/Orders")" asp-page="/Owner/Orders">Orders @if (toPrepare > 0) { <span class="badge rounded-pill">@toPrepare</span> }</a>
-    <a class="nav-link @Active("/Owner/Products")" asp-page="/Owner/Products">Bakes &amp; prices</a>
-    <a class="nav-link @Active("/Owner/Calendar")" asp-page="/Owner/Calendar">Pickup calendar</a>
-    <a class="nav-link @Active("/Owner/Requests")" asp-page="/Owner/Requests">Custom requests @if (newRequests > 0) { <span class="badge rounded-pill">@newRequests</span> }</a>
-    <a class="nav-link @Active("/Owner/Gallery")" asp-page="/Owner/Gallery">Homepage photos</a>
+    <a class="nav-link @(Active("/Owner/Orders") + Active("/Owner/Calendar"))"
+       asp-page="/Owner/Orders"
+       title="@toPrepare to prepare, @newRequests new custom request@(newRequests == 1 ? string.Empty : "s")">Orders
+        @if (toPrepare + newRequests > 0)
+        {
+            <span class="badge rounded-pill">@(toPrepare + newRequests)</span>
+        }</a>
+    <a class="nav-link @Active("/Owner/Financials")" asp-page="/Owner/Financials">Financials</a>
+    <a class="nav-link @Active("/Owner/Products")" asp-page="/Owner/Products">My Bakes</a>
+    <a class="nav-link @Active("/Owner/Gallery")" asp-page="/Owner/Gallery">Gallery photos</a>
 </nav>

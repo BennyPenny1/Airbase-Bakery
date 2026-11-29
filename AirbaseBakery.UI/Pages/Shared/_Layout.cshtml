@@ -1,59 +1,77 @@
-﻿@using AirbaseBakery.UI.Infrastructure
+﻿@using AirbaseBakery.Core.Security
+@using AirbaseBakery.UI
+@using AirbaseBakery.UI.Infrastructure
 @using Microsoft.Extensions.Options
 @inject IOptions<BrandingOptions> Branding
 <!DOCTYPE html>
-@using AirbaseBakery.Core.Security
-@using AirbaseBakery.UI.Infrastructure
 @inject CartCookie Cart
 @{
-    var path = Context.Request.Path.Value ?? "/";
-    string Active(string prefix) => (prefix == "/" ? path == "/" : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
-    var cartCount = Cart.ItemCount;
+    string path = Context.Request.Path.Value ?? "/";
+
+    string Active(string prefix)
+    {
+        return (prefix == "/" ? path == "/" : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ? "active" : string.Empty;
+    }
+
+    int cartCount = Cart.ItemCount;
 }
 <html lang="en-US">
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>@(ViewData["Title"] is string title ? title + " · " : "")Airbase Bakery</title>
-    <meta name="description" content="Airbase Bakery: home-baked cinnamon rolls made with faith, family and care. Order ahead for pickup."/>
+    <title>@(ViewData["Title"] is string title ? title + " · " : string.Empty)Airbase Bakery</title>
+    <meta name="description"
+          content="Airbase Bakery: home-baked cinnamon rolls made with faith, family and care. Order ahead for pickup."/>
     <meta name="theme-color" content="@Branding.Value.ThemeColor"/>
-    <link rel="icon" href="@Branding.Value.Favicon"/>
+    <link rel="icon" href="@(Branding.Value.SafeLogoUrl ?? "~/img/brand-icon.svg")" asp-append-version="true"/>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
-    @if (Branding.Value.ThemeCss() is { Length: > 0 } themeCss)
-    {
-        <style>@Html.Raw(themeCss)</style>
-    }
-    @await RenderSectionAsync("Head", required: false)
+    <style>@Html.Raw(Branding.Value.ThemeCss())</style>
+    @await RenderSectionAsync("Head", false)
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
-<div class="announcement">Home-baked cinnamon rolls · Order ahead for free pickup · <a asp-page="/CustomRequest">Custom orders welcome</a></div>
+<div class="announcement">Home-baked cinnamon rolls · Order ahead for free pickup · <a asp-page="/CustomRequest">Custom
+        orders welcome</a></div>
 <header class="site-nav sticky-top">
     <nav class="navbar navbar-expand-lg py-2" aria-label="Main">
         <div class="container">
             <a class="brand" asp-area="" asp-page="/Index">
-                <partial name="/Pages/Shared/_BrandMark.cshtml" model='"brand-mark"'/>
+                <partial name="Svg/_BrandMark" model='"brand-mark"'/>
                 <span><span class="brand-name">Airbase Bakery</span><span class="brand-tag">Faith · Family · Fresh</span></span>
             </a>
             <div class="d-flex align-items-center gap-1 order-lg-last">
-                <a class="nav-link cart-link px-2 @Active("/Cart")" asp-area="" asp-page="/Cart" aria-label="Cart, @cartCount items">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
-                    @if (cartCount > 0) { <span class="cart-count" data-cart-count>@cartCount</span> }
+                <a class="nav-link cart-link px-2 @Active("/Cart")"
+                   asp-area=""
+                   asp-page="/Cart"
+                   aria-label="Cart, @cartCount items">
+                    <partial name="Svg/_CartIcon" model="26"/>
+                    @if (cartCount > 0)
+                    {
+                        <span class="cart-count" data-cart-count>@cartCount</span>
+                    }
                 </a>
-                <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                <button class="navbar-toggler border-0"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#mainNav"
+                        aria-controls="mainNav"
+                        aria-expanded="false"
+                        aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
             </div>
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav mx-lg-auto gap-lg-1">
                     <li class="nav-item"><a class="nav-link @Active("/")" asp-area="" asp-page="/Index">Home</a></li>
-                    <li class="nav-item"><a class="nav-link @Active("/Catalog")" asp-area="" asp-page="/Catalog">My bakes</a></li>
-                    <li class="nav-item"><a class="nav-link @Active("/CustomRequest")" asp-area="" asp-page="/CustomRequest">Custom orders</a></li>
-                    <li class="nav-item"><a class="nav-link @Active("/About")" asp-area="" asp-page="/About">My story</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("/Catalog")" asp-area="" asp-page="/Catalog">My
+                            bakes</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("/About")" asp-area="" asp-page="/About">My
+                            story</a></li>
                     @if (User.IsInRole(Roles.Owner))
                     {
-                        <li class="nav-item"><a class="nav-link @Active("/Owner")" asp-area="" asp-page="/Owner/Index">Owner tools</a></li>
+                        <li class="nav-item"><a class="nav-link @Active("/Owner")" asp-area="" asp-page="/Owner/Index">Owner
+                                tools</a></li>
                     }
                 </ul>
                 <partial name="/Pages/Shared/_LoginPartial.cshtml"/>
@@ -82,10 +100,11 @@
         <div class="row g-4">
             <div class="col-lg-5">
                 <a class="brand mb-3" asp-area="" asp-page="/Index">
-                    <partial name="/Pages/Shared/_BrandMark.cshtml" model='"brand-mark"'/>
+                    <partial name="Svg/_BrandMark" model='"brand-mark"'/>
                     <span class="brand-name">Airbase Bakery</span>
                 </a>
-                <p>A home bakery run by a military spouse and mom, sharing warm cinnamon rolls with my community, wherever the service takes me.</p>
+                <p>A home bakery run by a military spouse and mom, sharing warm cinnamon rolls with my community,
+                    wherever the service takes me.</p>
                 <p class="verse mb-0">&ldquo;Taste and see that the Lord is good.&rdquo; Psalm 34:8</p>
             </div>
             <div class="col-6 col-lg-3">
@@ -93,13 +112,14 @@
                 <ul class="list-unstyled">
                     <li><a asp-area="" asp-page="/Catalog">My bakes</a></li>
                     <li><a asp-area="" asp-page="/CustomRequest">Custom orders</a></li>
-                    <li><a asp-area="" asp-page="/About">My story</a></li>
+                    <li><a asp-area="" asp-page="/About">About me</a></li>
                     <li><a asp-area="" asp-page="/Cart">Your cart</a></li>
                 </ul>
             </div>
             <div class="col-6 col-lg-4">
                 <h2>Ordering</h2>
-                <p class="mb-2">Online orders are for free pickup. For delivery or short-notice orders, get in touch first.</p>
+                <p class="mb-2">Online orders are for free pickup. For delivery or short-notice orders, get in touch
+                    first.</p>
                 <partial name="/Pages/Shared/_ContactOptions.cshtml"/>
             </div>
         </div>
@@ -113,6 +133,6 @@
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
-@await RenderSectionAsync("Scripts", required: false)
+@await RenderSectionAsync("Scripts", false)
 </body>
 </html>

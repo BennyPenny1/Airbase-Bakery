@@ -16,6 +16,10 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<StripeEvent> StripeEvents => Set<StripeEvent>();
     public DbSet<CustomRequest> CustomRequests => Set<CustomRequest>();
     public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<CustomRequestImage> CustomRequestImages => Set<CustomRequestImage>();
+    public DbSet<Purchase> Purchases => Set<Purchase>();
+    public DbSet<ManualPayment> ManualPayments => Set<ManualPayment>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -23,8 +27,25 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<BlockedDate>().HasIndex(x => x.Date).IsUnique();
         builder.Entity<Order>().HasIndex(x => x.StripeSessionId).IsUnique();
         builder.Entity<Order>().Ignore(x => x.TotalCents);
-        builder.Entity<OrderItem>().HasOne(x => x.Order).WithMany(x => x.Items)
-            .HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<OrderItem>()
+            .HasOne(x => x.Order)
+            .WithMany(x => x.Items)
+            .HasForeignKey(x => x.OrderId)
+            .OnDelete(DeleteBehavior.Cascade);
         builder.Entity<GalleryImage>().HasIndex(x => x.SortOrder);
+        builder.Entity<ProductImage>()
+            .HasOne(x => x.Product)
+            .WithMany(x => x.Images)
+            .HasForeignKey(x => x.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ProductImage>().HasIndex(x => x.ImagePath);
+        builder.Entity<CustomRequestImage>()
+            .HasOne<CustomRequest>()
+            .WithMany(x => x.Images)
+            .HasForeignKey(x => x.CustomRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<CustomRequestImage>().HasIndex(x => x.ImagePath);
+        builder.Entity<ManualPayment>().HasIndex(x => x.Date);
+        builder.Entity<Purchase>().HasIndex(x => x.Date);
     }
 }

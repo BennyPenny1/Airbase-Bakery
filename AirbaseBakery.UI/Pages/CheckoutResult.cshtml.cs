@@ -11,6 +11,9 @@ public class CheckoutResultModel(CartCookie cart) : PageModel
     public void OnGet(bool cancelled = false)
     {
         Cancelled = cancelled;
-        if (!cancelled) cart.Clear();
+        if (!cancelled)
+        {
+            cart.Clear();
+        }
     }
 }

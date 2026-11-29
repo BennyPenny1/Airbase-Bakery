@@ -13,7 +13,11 @@ public class CatalogModel(StoreDbContext db, StoreCalendar calendar) : PageModel
 
     public async Task OnGetAsync()
     {
-        Products = await db.Products.AsNoTracking().Where(p => p.IsAvailable && p.PriceCents > 0).OrderBy(p => p.Name).ToListAsync();
+        Products = await db.Products.AsNoTracking()
+            .Include(p => p.Images)
+            .Where(p => p.IsAvailable && p.PriceCents > 0)
+            .OrderBy(p => p.DisplayOrder ?? int.MaxValue).ThenBy(p => p.Name).ThenBy(p => p.Id)
+            .ToListAsync();
         NoticeDays = await calendar.GetNoticeDaysAsync();
     }
 }

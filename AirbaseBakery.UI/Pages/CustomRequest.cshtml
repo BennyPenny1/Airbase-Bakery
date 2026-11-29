@@ -5,17 +5,22 @@
     <div class="col-lg-5">
         <p class="eyebrow">Something special</p>
         <h1 class="display-6 mb-3">Request a custom order</h1>
-        <p class="lead">Birthdays, homecomings, farewells, baby showers or a treat for the squadron: tell me what you have in mind.</p>
-        <p class="text-muted">This is a request, not a confirmed order or payment. I'll get back to you to talk through the details.</p>
+        <p class="lead">Im always looking for something new and fun to make, if you have a specific craving in mind,
+            tell me about it.</p>
+        <p class="text-muted">This is a request, not a confirmed order or payment. I'll get back to you to talk through
+            the details.</p>
         @if (User.Identity?.IsAuthenticated != true)
         {
-            <p class="small text-muted">You're welcome to <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/CustomRequest">sign in</a>, but it isn't required.</p>
+            <p class="small text-muted">You're welcome to <a asp-area="Identity"
+                                                             asp-page="/Account/Login"
+                                                             asp-route-returnUrl="/CustomRequest">sign in</a>, but it
+                isn't required.</p>
         }
         <p class="small text-muted mb-2">Prefer to chat first?</p>
         <partial name="_ContactOptions"/>
     </div>
     <div class="col-lg-7">
-        <form method="post" class="panel">
+        <form method="post" enctype="multipart/form-data" class="panel">
             <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
             <div class="row g-3">
                 <div class="col-md-6">
@@ -24,7 +29,12 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" asp-for="Input.Email">Email</label>
-                    <input class="form-control" asp-for="Input.Email" type="email" maxlength="254" autocomplete="email" required/>
+                    <input class="form-control"
+                           asp-for="Input.Email"
+                           type="email"
+                           maxlength="254"
+                           autocomplete="email"
+                           required/>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" asp-for="Input.ApproximateDate"></label>
@@ -32,7 +42,27 @@
                 </div>
                 <div class="col-12">
                     <label class="form-label" asp-for="Input.Description">What would you like?</label>
-                    <textarea class="form-control" asp-for="Input.Description" rows="6" maxlength="5000" required placeholder="Flavors, quantities, the occasion, anything that helps"></textarea>
+                    <textarea class="form-control"
+                              asp-for="Input.Description"
+                              rows="6"
+                              maxlength="5000"
+                              required
+                              placeholder="Flavors, quantities, the occasion, anything that helps"></textarea>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" asp-for="Input.Photos">
+                        <span class="text-muted fw-normal">(optional)</span></label>
+                    <input class="form-control"
+                           asp-for="Input.Photos"
+                           type="file"
+                           multiple
+                           accept="image/png,image/jpeg"
+                           data-preview-list="#inspoPreview"/>
+                    <div id="inspoPreview" class="d-flex flex-wrap gap-2 mt-2"></div>
+                    <div class="form-text">Got a picture of what you have in mind? Attach up
+                        to @CustomRequestModel.MaxPhotos photos (PNG or JPEG, @Model.PhotoSizeLimit each). Only I can see them.
+                    </div>
+                    <span asp-validation-for="Input.Photos" class="text-danger small"></span>
                 </div>
             </div>
             <button class="btn btn-primary btn-lg mt-4" type="submit">Send request</button>

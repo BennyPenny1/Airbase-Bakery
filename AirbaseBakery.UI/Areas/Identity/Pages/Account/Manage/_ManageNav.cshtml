@@ -3,8 +3,11 @@
 <nav class="nav flex-column owner-nav account-nav" aria-label="Account settings">
     <a class="nav-link @ManageNavPages.IndexNavClass(ViewContext)" id="profile" asp-page="./Index">Profile</a>
     <a class="nav-link @ManageNavPages.EmailNavClass(ViewContext)" id="email" asp-page="./Email">Email</a>
-    <a class="nav-link @ManageNavPages.ChangePasswordNavClass(ViewContext)" id="change-password" asp-page="./ChangePassword">Password</a>
-    <a class="nav-link @ManageNavPages.PersonalDataNavClass(ViewContext)" id="personal-data" asp-page="./PersonalData">Your data</a>
+    <a class="nav-link @ManageNavPages.ChangePasswordNavClass(ViewContext)"
+       id="change-password"
+       asp-page="./ChangePassword">Password</a>
+    <a class="nav-link @ManageNavPages.PersonalDataNavClass(ViewContext)" id="personal-data" asp-page="./PersonalData">Your
+        data</a>
     @if (User.IsInRole(Roles.Owner))
     {
         <a class="nav-link mt-2" asp-area="" asp-page="/Owner/Index">Owner tools &rarr;</a>

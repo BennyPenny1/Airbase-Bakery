@@ -1,0 +1,273 @@
+<!--
+  Homepage hero: a KC-135 climbing away with its belly hatch open, airdropping crates of cinnamon rolls.
+  Self-contained (art + animation) so the page can load it as a cached <img>. Animations respect
+  prefers-reduced-motion. Outer <g>s position things; inner <g>s animate.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 440" width="520" height="440">
+    <style>
+        @media (prefers-reduced-motion: no-preference) {
+        .ad-plane {
+        animation: ad-bob 6s ease-in-out infinite;
+        }
+
+        .ad-chute {
+        animation: ad-sway 4s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 50% 0;
+        }
+
+        .ad-chute-2 {
+        animation-delay: -1.3s;
+        }
+
+        .ad-chute-3 {
+        animation-delay: -2.6s;
+        }
+
+        .ad-drops {
+        animation: ad-sink 9s ease-in-out infinite alternate;
+        }
+
+        .ad-cloud-a {
+        animation: ad-drift 14s ease-in-out infinite alternate;
+        }
+
+        .ad-cloud-b {
+        animation: ad-drift 20s ease-in-out infinite alternate-reverse;
+        }
+        }
+
+        @keyframes ad-bob {
+        0%, 100% {
+        transform: translate(20px, 70px);
+        }
+        50% {
+        transform: translate(14px, 62px);
+        }
+        }
+
+        @keyframes ad-sway {
+        0%, 100% {
+        rotate: -4deg;
+        }
+        50% {
+        rotate: 4deg;
+        }
+        }
+
+        @keyframes ad-sink {
+        from {
+        transform: translateY(-6px);
+        }
+        to {
+        transform: translateY(10px);
+        }
+        }
+
+        @keyframes ad-drift {
+        from {
+        transform: translateX(-30px);
+        }
+        to {
+        transform: translateX(30px);
+        }
+        }
+    </style>
+    <defs>
+        <g id="ad-drop">
+            <defs>
+                <radialGradient id="ad-roll" cx=".45" cy=".4" r=".65">
+                    <stop offset="0" stop-color="#f3d39b"/>
+                    <stop offset=".7" stop-color="#c98a45"/>
+                    <stop offset="1" stop-color="#8f5a26"/>
+                </radialGradient>
+            </defs>
+            <path d="M-46 0 Q0 -58 46 0 Q35 -8 23 -2 Q11 -10 0 -3 Q-11 -10 -23 -2 Q-35 -8 -46 0Z" fill="#f1f3f6"
+                  stroke="#5d6a7a" stroke-width="2"/>
+            <path d="M-23 -2 Q0 -50 23 -2" fill="none" stroke="#c9bd98" stroke-width="2"/>
+            <g stroke="#6b6248" stroke-width="1.2">
+                <path d="M-46 0 L-16 62"/>
+                <path d="M-23 -2 L-8 62"/>
+                <path d="M23 -2 L8 62"/>
+                <path d="M46 0 L16 62"/>
+            </g>
+            <rect x="-26" y="60" width="52" height="40" rx="3" fill="#7a6239" stroke="#3e301a" stroke-width="2.5"/>
+            <path d="M-26 72 H26 M-26 88 H26" stroke="#5c4828" stroke-width="2"/>
+            <circle cx="0" cy="80" r="13" fill="url(#ad-roll)" stroke="#5c3a18" stroke-width="1.5"/>
+            <path d="M0 80 m0 0 a3 3 0 1 1 3 -2 a6 6 0 1 1 -7 -4 a9 9 0 1 1 10 -3" fill="none" stroke="#7a4a1c"
+                  stroke-width="1.8" stroke-linecap="round"/>
+
+        </g>
+    </defs>
+
+    <!-- clouds: outer <g> positions and scales, inner <g> animates -->
+    <g transform="translate(110 84)">
+        <g class="ad-cloud ad-cloud-a">
+            <defs>
+                <linearGradient id="cloud2-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#f3f6fa" stop-opacity=".45"/>
+                    <stop offset="1" stop-color="#dde5ee" stop-opacity=".08"/>
+                </linearGradient>
+            </defs>
+            <path fill="url(#cloud2-fill)"
+                  d="M-80 0 A14 14 0 0 1 -70 -20 A22 22 0 0 1 -40 -34 A30 30 0 0 1 12 -42 A22 22 0 0 1 44 -24 A18 18 0 0 1 66 -8 A14 14 0 0 1 80 0Z"/>
+
+        </g>
+    </g>
+    <g transform="translate(420 312) scale(-.95 .95)">
+        <g class="ad-cloud ad-cloud-b">
+            <defs>
+                <linearGradient id="cloud1-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#f3f6fa" stop-opacity=".45"/>
+                    <stop offset="1" stop-color="#dde5ee" stop-opacity=".08"/>
+                </linearGradient>
+            </defs>
+            <path fill="url(#cloud1-fill)"
+                  d="M-100 0 A16 16 0 0 1 -84 -22 A26 26 0 0 1 -52 -40 A44 44 0 0 1 30 -44 A24 24 0 0 1 62 -26 A18 18 0 0 1 88 -10 A12 12 0 0 1 100 0Z"/>
+
+        </g>
+    </g>
+    <g transform="translate(300 414)">
+        <g class="ad-cloud ad-cloud-a">
+            <defs>
+                <linearGradient id="cloud3-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#f3f6fa" stop-opacity=".45"/>
+                    <stop offset="1" stop-color="#dde5ee" stop-opacity=".08"/>
+                </linearGradient>
+            </defs>
+            <path fill="url(#cloud3-fill)"
+                  d="M-120 0 A10 10 0 0 1 -112 -14 A18 18 0 0 1 -86 -24 A26 26 0 0 1 -40 -32 A38 38 0 0 1 28 -34 A24 24 0 0 1 70 -22 A16 16 0 0 1 100 -12 A14 14 0 0 1 120 0Z"/>
+
+        </g>
+    </g>
+
+    <!-- crates falling away below the open hatch -->
+    <g class="ad-drops">
+        <use href="#ad-drop" class="ad-chute ad-chute-1" transform="translate(326 286) scale(.72)"/>
+        <use href="#ad-drop" class="ad-chute ad-chute-2" transform="translate(382 324) scale(.63)"/>
+        <use href="#ad-drop" class="ad-chute ad-chute-3" transform="translate(449 360) scale(.58)"/>
+    </g>
+
+    <!-- KC-135 climbing away from the viewer with its belly hatch open. The inner <g> places and sizes the art (the outer group's bobbing animation replaces its own transform). -->
+    <g class="ad-plane" transform="translate(20 70)">
+        <g transform="translate(-18 -170) scale(.78)">
+            <defs>
+                <linearGradient id="ad-hull" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#c9ced2"/>
+                    <stop offset=".55" stop-color="#a7aeb4"/>
+                    <stop offset="1" stop-color="#7c848b"/>
+                </linearGradient>
+                <linearGradient id="ad-belly" x1="1" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#9aa1a7"/>
+                    <stop offset="1" stop-color="#6f777e"/>
+                </linearGradient>
+                <linearGradient id="ad-wing-under" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#b9bfc4"/>
+                    <stop offset="1" stop-color="#8d949a"/>
+                </linearGradient>
+                <linearGradient id="ad-nacelle" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#d3d7da"/>
+                    <stop offset=".55" stop-color="#a3aab0"/>
+                    <stop offset="1" stop-color="#6b7279"/>
+                </linearGradient>
+                <radialGradient id="ad-crate-roll" cx=".45" cy=".4" r=".65">
+                    <stop offset="0" stop-color="#f3d39b"/>
+                    <stop offset=".7" stop-color="#c98a45"/>
+                    <stop offset="1" stop-color="#8f5a26"/>
+                </radialGradient>
+                <!-- CFM56 nacelle seen from behind and below: intake toward the upper left, exhaust toward the viewer -->
+                <g id="ad-engine-away">
+                    <rect x="-30" y="-13" width="58" height="26" rx="13" fill="url(#ad-nacelle)" stroke="#4d524f"
+                          stroke-width="1.2"/>
+                    <ellipse cx="26" cy="0" rx="6" ry="11" fill="#2a2f33" stroke="#4d524f" stroke-width="1"/>
+                    <ellipse cx="27" cy="0" rx="2.4" ry="4.6" fill="#5c646b"/>
+                    <path d="M-22 -10 H16" stroke="#eef0f2" stroke-width="1.4" opacity=".5" stroke-linecap="round"/>
+                </g>
+            </defs>
+
+            <!-- Opposite wing and its two engines. -->
+            <path d="M300 300 L612 388 L604 404 L520 393 L362 354Z" fill="url(#ad-wing-under)" stroke="#4d524f"
+                  stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M372 344 L598 398" stroke="#7a8288" stroke-width=".9" opacity=".7"/>
+            <text x="0" y="0" transform="translate(500 383) rotate(15.8)" font-family="Arial, Helvetica, sans-serif"
+                  font-size="17" font-weight="700" fill="#2f353a" letter-spacing="2">USAF
+            </text>
+            <circle cx="610" cy="395" r="2" fill="#d23a2e"/>
+
+            <path d="M461 353 L466 366 M539 376 L545 389" fill="none" stroke="#69737b" stroke-width="6"/>
+            <use href="#ad-engine-away" transform="translate(469 369) rotate(27) scale(.80)"/>
+            <use href="#ad-engine-away" transform="translate(549 393) rotate(27) scale(.74)"/>
+
+            <!-- Upright tail fin with the black-and-white Mildenhall tail marking. -->
+            <path d="M370 316 Q425 288 457 225 L482 236 L440 372Z" fill="url(#ad-hull)" stroke="#4d524f" stroke-width="1.6"
+                  stroke-linejoin="round"/>
+            <g transform="translate(446 278) matrix(.96 .25 -.42 1 0 0) scale(1.18)">
+                <rect x="-9" y="-9" width="18" height="18" fill="#111"/>
+                <path fill="#fff" fill-rule="evenodd"
+                      d="M-6 -6 H0 Q6 -6 6 0 Q6 6 0 6 H-6 Z M-3 -3 H0 Q3 -3 3 0 Q3 3 0 3 H-3 Z"/>
+            </g>
+            <path d="M455 230 L479 241 L476 248 L452 237Z" fill="#b3242b"/>
+            <path d="M452 239 L476 250 L474 253 L450 242Z" fill="#1f3f7a"/>
+
+            <!-- fuselage: nose far off to the upper left, tail cone nearest the viewer -->
+            <path d="M98 176 C100 166 110 163 122 165 C210 186 340 262 420 322 C440 340 452 375 448 398 C440 412 420 414 400 404 C320 366 200 290 112 196 C102 188 96 184 98 176Z"
+                  fill="url(#ad-hull)" stroke="#4d524f" stroke-width="2" stroke-linejoin="round"/>
+            <!-- belly shading along the underside -->
+            <path d="M112 196 C200 290 320 366 400 404 C420 414 440 412 448 398 C430 396 410 390 392 380 C310 340 200 270 124 192Z"
+                  fill="url(#ad-belly)" opacity=".75"/>
+            <!-- highlight along the top -->
+            <path d="M126 170 C220 194 330 262 410 320" stroke="#eef0f2" stroke-width="2.5" opacity=".45" fill="none"
+                  stroke-linecap="round"/>
+            <!-- cockpit windows and markings -->
+            <g fill="#22333f" stroke="#adb9c2" stroke-width=".7" stroke-linejoin="round">
+                <path d="M105 170 Q110 166 116 167 L117 173 L107 176Z"/>
+                <path d="M117 167 L126 169 L128 175 L118 173Z"/>
+                <path d="M127 169 L135 172 L139 178 L129 175Z"/>
+            </g>
+            <text x="0" y="0" transform="translate(134 182) rotate(27)" font-family="Arial, Helvetica, sans-serif"
+                  font-size="7" font-weight="700" fill="#3c444b">U.S. AIR FORCE
+            </text>
+            <circle cx="300" cy="300" r="7" fill="#1f3f7a" opacity=".85"/>
+            <path transform="translate(300 300) scale(.9)" fill="#fff"
+                  d="M0 -5.8 L1.352 -1.861 L5.516 -1.792 L2.188 .711 L3.409 4.692 L0 2.3 L-3.409 4.692 L-2.188 .711 L-5.516 -1.792 L-1.352 -1.861Z"/>
+
+            <!-- Centered aft opening with an inner lip and a package at its trailing edge. -->
+            <g transform="translate(367 367) rotate(32)">
+                <path d="M-32 -12 H30 Q34 -12 34 -8 V7 Q34 11 30 11 H-32Z"
+                      fill="#202832" stroke="#59646e" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M-29 -8 H28 M-29 8 H27" fill="none" stroke="#77828c" stroke-width="1.3"/>
+                <path d="M-33 11 H30 L20 24 H-30Z" fill="url(#ad-wing-under)" stroke="#4d524f"
+                      stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M-24 16 H21 M-22 20 H17" fill="none" stroke="#6b7378" stroke-width=".9"/>
+            </g>
+            <g transform="translate(403 403) rotate(33)">
+                <rect x="-14" y="-12" width="28" height="24" rx="2" fill="#9c7749" stroke="#48331b" stroke-width="1.6"/>
+                <path d="M-14 -5 H14 M-14 6 H14" stroke="#694d2d" stroke-width="1.3"/>
+                <circle r="8" fill="url(#ad-crate-roll)" stroke="#5c3a18" stroke-width="1"/>
+                <path d="M0 0 a1.8 1.8 0 1 1 1.8 -1.2 a3.6 3.6 0 1 1 -4.2 -2.4" fill="none" stroke="#7a4a1c"
+                      stroke-width="1.1" stroke-linecap="round"/>
+            </g>
+
+            <!-- near horizontal stabilizer -->
+            <path d="M420 380 L534 418 L524 424 L440 410Z" fill="url(#ad-wing-under)" stroke="#4d524f"
+                  stroke-width="1.4" stroke-linejoin="round"/>
+
+            <!-- Refueling boom and its two steering fins beneath the tail cone. -->
+            <path d="M436 403 L477 431 L507 447" fill="none" stroke="#333f49" stroke-width="7" stroke-linecap="round"/>
+            <path d="M436 401 L477 429 L505 445" fill="none" stroke="#c4cbd1" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M473 427 L484 418 L490 420 L481 432 L472 439 L465 437Z"
+                  fill="#a9b3bb" stroke="#44515a" stroke-width="1.4" stroke-linejoin="round"/>
+            <circle cx="436" cy="402" r="4.5" fill="#687680" stroke="#44515a"/>
+
+            <!-- far (left) wing, in front of the fuselage, with its two engines -->
+            <path d="M192 226 L18 220 L24 236 L140 288 L238 302 C226 280 210 252 192 226Z" fill="url(#ad-wing-under)"
+                  stroke="#4d524f" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M40 232 L226 292" stroke="#7a8288" stroke-width=".9" opacity=".7"/>
+            <circle cx="20" cy="226" r="2" fill="#2e8b3e"/>
+            <path d="M92 242 L104 258 M150 248 L160 266" stroke="#7d858b" stroke-width="5" stroke-linecap="round"/>
+            <use href="#ad-engine-away" transform="translate(150 270) rotate(24) scale(1.05)"/>
+            <use href="#ad-engine-away" transform="translate(84 260) rotate(24) scale(1.1)"/>
+
+        </g>
+    </g>
+</svg>

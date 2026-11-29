@@ -1,0 +1,194 @@
+@page
+@using AirbaseBakery.UI.Infrastructure
+@model FinancialsModel
+@{ ViewData["Title"] = "Financials"; }
+<partial name="_OwnerNav"/>
+
+<section class="panel mb-4" aria-labelledby="money-flow-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+        <h2 id="money-flow-heading" class="h4 mb-0">Income and expenses</h2>
+        <span class="text-muted small">All time</span>
+    </div>
+    <div class="row g-3 mb-3">
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-tile">
+                <div class="label">Sales</div>
+                <div class="value">@Format.Money(Model.OnlineRevenue + Model.RecordedRevenue)</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-tile">
+                <div class="label">Known bake costs</div>
+                <div class="value">@Format.Money(Model.BakeCosts)</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-tile">
+                <div class="label">Other purchases</div>
+                <div class="value">@Format.Money(Model.OtherExpenses)</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="stat-tile">
+                <div class="label">Estimated net</div>
+                <div class="value">@Format.Money(Model.EstimatedNet)</div>
+            </div>
+        </div>
+    </div>
+    @if (Model.MissingCosts > 0)
+    {
+        <p class="small mb-3" role="note">
+            @Model.MissingCosts sale line@(Model.MissingCosts == 1 ? " is" : "s are") missing a cost.
+            Add costs in <a asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.All">All orders</a> or
+            <a asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a> for a more complete estimate.
+        </p>
+    }
+    @if (Model.OnlineRevenue + Model.RecordedRevenue + Model.BakeCosts + Model.OtherExpenses > 0)
+    {
+        <div class="row g-3 align-items-center">
+            <div class="col-6 col-sm-3">
+                <h3 class="h6">@(Model.EstimatedNet < 0 ? "Sales and shortfall" : "Money in")</h3>
+                <ul id="finance-in" class="list-unstyled small mb-0">
+                    <li data-cents="@Model.OnlineRevenue" data-color="#226480">Online orders <strong class="d-block">@Format.Money(Model.OnlineRevenue)</strong></li>
+                    <li class="mt-2" data-cents="@Model.RecordedRevenue" data-color="#467a9a">Recorded payments <strong class="d-block">@Format.Money(Model.RecordedRevenue)</strong></li>
+                    @if (Model.EstimatedNet < 0)
+                    {
+                        <li class="mt-2" data-cents="@(-Model.EstimatedNet)" data-color="#9c493e">Uncovered costs <strong class="d-block">@Format.Money(-Model.EstimatedNet)</strong></li>
+                    }
+                </ul>
+            </div>
+            <div class="col-12 col-sm-6 order-first order-sm-0">
+                <canvas id="finance-flow" aria-hidden="true" class="w-100 d-block" style="height: 11rem"></canvas>
+            </div>
+            <div class="col-6 col-sm-3">
+                <h3 class="h6">Costs and remainder</h3>
+                <ul id="finance-out" class="list-unstyled small mb-0">
+                    <li data-cents="@Model.BakeCosts" data-color="#a57033">Bake costs <strong class="d-block">@Format.Money(Model.BakeCosts)</strong></li>
+                    <li class="mt-2" data-cents="@Model.OtherExpenses" data-color="#9c493e">Other purchases <strong class="d-block">@Format.Money(Model.OtherExpenses)</strong></li>
+                    @if (Model.EstimatedNet > 0)
+                    {
+                        <li class="mt-2" data-cents="@Model.EstimatedNet" data-color="#38715a">Estimated remainder <strong class="d-block">@Format.Money(Model.EstimatedNet)</strong></li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+</section>
+
+<section class="panel mb-4" aria-labelledby="margins-heading">
+    <h2 id="margins-heading" class="h4">Product margins</h2>
+    @if (Model.Products.Count == 0)
+    {
+        <p class="text-muted mb-0">Product margins will appear after your first sale.</p>
+    }
+    else
+    {
+        <p class="text-muted small">Revenue minus bake costs, before shared expenses. Products with complete costs are ranked by margin.</p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Product</th>
+                        <th scope="col" class="text-end">Units sold</th>
+                        <th scope="col" class="text-end">Revenue</th>
+                        <th scope="col" class="text-end">Known costs</th>
+                        <th scope="col" class="text-end">Margin</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (FinancialsModel.ProductMargin product in Model.Products)
+                    {
+                        <tr>
+                            <th scope="row">@product.Name</th>
+                            <td class="text-end">@product.Units</td>
+                            <td class="text-end">@Format.Money(product.RevenueCents)</td>
+                            <td class="text-end">@Format.Money(product.CostCents)</td>
+                            <td class="text-end @(product.MissingCosts == 0 ? "fw-semibold" : "text-muted")">
+                                @(product.MissingCosts == 0 ? Format.Money(product.MarginCents) : "Incomplete")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section id="purchases" class="row g-4" aria-label="Purchase tracking">
+    <div class="col-lg-4">
+        <form method="post" asp-page-handler="AddPurchase" asp-fragment="purchases" class="panel">
+            <h2 class="h4">Record a purchase</h2>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Input.Date"></label>
+                <input class="form-control" asp-for="Input.Date" type="date" max="@Format.Iso(Model.Today)" required/>
+                <span class="text-danger small" asp-validation-for="Input.Date"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Input.Description"></label>
+                <input class="form-control" asp-for="Input.Description" placeholder="e.g. Packaging boxes" required/>
+                <span class="text-danger small" asp-validation-for="Input.Description"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Input.Amount"></label>
+                <input class="form-control" asp-for="Input.Amount" type="number" min="0.01" max="1000000" step="0.01" required/>
+                <span class="text-danger small" asp-validation-for="Input.Amount"></span>
+            </div>
+            <div class="form-check mb-3">
+                <input class="form-check-input" asp-for="Input.IncludedInBakeCosts" aria-describedby="purchase-cost-help"/>
+                <label class="form-check-label" asp-for="Input.IncludedInBakeCosts"></label>
+                <div class="form-text" id="purchase-cost-help">Keeps the purchase in the log without deducting it a second time.</div>
+            </div>
+            <button class="btn btn-primary" type="submit">Save purchase</button>
+        </form>
+    </div>
+    <div class="col-lg-8">
+        <div class="panel">
+            <h2 class="h4">Purchase log</h2>
+            @if (Model.Purchases.Count == 0)
+            {
+                <p class="text-muted mb-0">No purchases recorded yet.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col">Purchase</th>
+                                <th scope="col" class="text-end">Amount</th>
+                                <th scope="col"><span class="visually-hidden">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var purchase in Model.Purchases)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@Format.Date(purchase.Date)</td>
+                                    <td>
+                                        @purchase.Description
+                                        @if (purchase.IncludedInBakeCosts)
+                                        {
+                                            <div class="text-muted small">Included in bake costs</div>
+                                        }
+                                    </td>
+                                    <td class="text-end">@Format.Money(purchase.AmountCents)</td>
+                                    <td class="text-end">
+                                        <form method="post" asp-page-handler="DeletePurchase" asp-route-id="@purchase.Id">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Delete this purchase?">Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/finance-flow.js" asp-append-version="true"></script>
+}

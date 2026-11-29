@@ -19,13 +19,25 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
 
     public IReadOnlyDictionary<int, int> Read()
     {
-        if (cached is not null) return cached;
-        cached = [];
-        if (Http.Request.Cookies.TryGetValue(CookieName, out var value) && !string.IsNullOrEmpty(value))
+        if (cached is not null)
         {
-            try { cached = CartLimits.Normalize(JsonSerializer.Deserialize<Dictionary<int, int>>(protector.Unprotect(value)) ?? []); }
-            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or JsonException) { /* tampered or old key: start empty */ }
+            return cached;
         }
+
+        cached = [];
+        if (Http.Request.Cookies.TryGetValue(CookieName, out string? value) && !string.IsNullOrEmpty(value))
+        {
+            try
+            {
+                cached = CartLimits.Normalize(
+                    JsonSerializer.Deserialize<Dictionary<int, int>>(protector.Unprotect(value)) ?? []);
+            }
+            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or JsonException)
+            {
+                /* tampered or old key: start empty */
+            }
+        }
+
         return cached;
     }
 
@@ -41,7 +53,15 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     public void Set(int productId, int quantity)
     {
         var cart = new Dictionary<int, int>(Read());
-        if (quantity <= 0) cart.Remove(productId); else cart[productId] = quantity;
+        if (quantity <= 0)
+        {
+            cart.Remove(productId);
+        }
+        else
+        {
+            cart[productId] = quantity;
+        }
+
         Write(cart);
     }
 
@@ -56,14 +76,22 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     private void Write(Dictionary<int, int> cart)
     {
         cached = CartLimits.Normalize(cart);
-        if (cached.Count == 0) { Http.Response.Cookies.Delete(CookieName); return; }
-        Http.Response.Cookies.Append(CookieName, protector.Protect(JsonSerializer.Serialize(cached)), new CookieOptions
+        if (cached.Count == 0)
         {
-            HttpOnly = true,
-            Secure = Http.Request.IsHttps,
-            SameSite = SameSiteMode.Lax,
-            IsEssential = true,
-            MaxAge = TimeSpan.FromDays(14)
-        });
+            Http.Response.Cookies.Delete(CookieName);
+            return;
+        }
+
+        Http.Response.Cookies.Append(
+            CookieName,
+            protector.Protect(JsonSerializer.Serialize(cached)),
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = Http.Request.IsHttps,
+                SameSite = SameSiteMode.Lax,
+                IsEssential = true,
+                MaxAge = TimeSpan.FromDays(14)
+            });
     }
 }

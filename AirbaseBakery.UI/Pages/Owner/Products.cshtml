@@ -1,11 +1,13 @@
 @page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.UI.Infrastructure
 @model AirbaseBakery.UI.Pages.Owner.ProductsModel
-@{ ViewData["Title"] = "Bakes & prices"; }
+@{ ViewData["Title"] = "My Bakes"; }
 <partial name="_OwnerNav"/>
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <p class="text-muted mb-0">Hidden bakes stay saved but don't appear in the shop. Handy for seasonal flavors.</p>
+    <p class="text-muted mb-0">@Model.FavoriteCount of @BakeFavorites.Limit favorites selected</p>
     <a class="btn btn-primary" asp-page="/Owner/ProductEdit">+ Add a new bake</a>
 </div>
 
@@ -19,29 +21,86 @@
 }
 else
 {
+    @if (Model.Products.Count > 1)
+    {
+        <form id="bake-order-form" method="post" asp-page-handler="Reorder"
+              class="align-items-center flex-wrap gap-2 mb-3" hidden>
+            <button class="btn btn-outline-primary btn-sm" type="submit">Save bake order</button>
+            <span class="text-muted small">Drag rows or use the arrows to set the order in the shop and on the homepage.</span>
+            <span id="bake-order-status" class="visually-hidden" role="status"></span>
+        </form>
+    }
     <div class="owner-table table-responsive">
         <table class="table">
-            <thead><tr><th scope="col">Photo</th><th scope="col">Bake</th><th scope="col">Price</th><th scope="col">In the shop?</th><th scope="col" class="text-end">Actions</th></tr></thead>
-            <tbody>
-            @foreach (var product in Model.Products)
+            <thead>
+            <tr>
+                <th scope="col" data-bake-order-control hidden>Order</th>
+                <th scope="col">Photo</th>
+                <th scope="col">Bake</th>
+                <th scope="col">Price</th>
+                <th scope="col">In the shop?</th>
+                <th scope="col">Customer favorite?</th>
+                <th scope="col" class="text-end">Actions</th>
+            </tr>
+            </thead>
+            <tbody id="bake-order-list">
+            @foreach (Product product in Model.Products)
             {
-                <tr>
-                    <td>
-                        @if (product.ImagePath is not null) { <img class="thumb" src="@MediaEndpoints.Url(product.ImagePath)" alt="" width="56" height="56"/> }
-                        else { <div class="thumb d-flex align-items-center justify-content-center small text-muted">No photo</div> }
+                <tr data-bake-name="@product.Name">
+                    <td data-bake-order-control hidden>
+                        <input type="hidden" form="bake-order-form" name="bakeIds" value="@product.Id"/>
+                        <div class="d-flex gap-1 align-items-center">
+                            <span data-bake-drag class="px-1 text-muted" aria-hidden="true" title="Drag to reorder" style="cursor: grab; touch-action: none">&#x2630;</span>
+                            <button class="btn btn-sm btn-outline-secondary" type="button" data-bake-move="up"
+                                    aria-label="Move @product.Name up">&uarr;</button>
+                            <button class="btn btn-sm btn-outline-secondary" type="button" data-bake-move="down"
+                                    aria-label="Move @product.Name down">&darr;</button>
+                        </div>
                     </td>
-                    <td><a class="fw-bold" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id">@product.Name</a></td>
+                    <td>
+                        @if (product.ImagePath is not null)
+                        {
+                            <img class="thumb"
+                                 src="@MediaController.MediaUrl(product.ImagePath)"
+                                 alt=""
+                                 width="56"
+                                 height="56"/>
+                        }
+                        else
+                        {
+                            <div class="thumb d-flex align-items-center justify-content-center small text-muted">No
+                                photo
+                            </div>
+                        }
+                    </td>
+                    <td>
+                        <a class="fw-bold" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id">@product.Name</a>
+                    </td>
                     <td>@Format.Money(product.PriceCents)</td>
                     <td>
-                        <form method="post" asp-page-handler="Toggle" asp-route-id="@product.Id" class="d-flex align-items-center gap-2">
+                        <form method="post"
+                              asp-page-handler="Toggle"
+                              asp-route-id="@product.Id"
+                              class="d-flex align-items-center gap-2">
                             <span class="status-pill status-@(product.IsAvailable ? "Visible" : "Hidden")">@(product.IsAvailable ? "Showing" : "Hidden")</span>
                             <button class="btn btn-link btn-sm p-0">@(product.IsAvailable ? "Hide" : "Show")</button>
                         </form>
                     </td>
+                    <td>
+                        <form method="post" asp-page-handler="Favorite" asp-route-id="@product.Id">
+                            <button class="btn btn-sm @(product.IsFavorite ? "btn-accent" : "btn-outline-secondary")"
+                                    aria-pressed="@(product.IsFavorite ? "true" : "false")"
+                                    title="Show on the homepage under Customer favorites">@(product.IsFavorite ? "★ Favorite" : "☆ Mark favorite")</button>
+                        </form>
+                    </td>
                     <td class="text-end text-nowrap">
-                        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id">Edit</a>
+                        <a class="btn btn-outline-primary btn-sm"
+                           asp-page="/Owner/ProductEdit"
+                           asp-route-id="@product.Id">Edit</a>
                         <form method="post" asp-page-handler="Delete" asp-route-id="@product.Id" class="d-inline">
-                            <button class="btn btn-link btn-sm text-danger" data-confirm="Delete @product.Name? Past orders are not affected.">Delete</button>
+                            <button class="btn btn-link btn-sm text-danger"
+                                    data-confirm="Delete @product.Name? Past orders are not affected.">Delete
+                            </button>
                         </form>
                     </td>
                 </tr>
@@ -49,4 +108,9 @@ else
             </tbody>
         </table>
     </div>
+}
+
+@section Scripts {
+    <script src="~/lib/sortablejs/Sortable.min.js"></script>
+    <script src="~/js/bake-order.js" asp-append-version="true"></script>
 }
