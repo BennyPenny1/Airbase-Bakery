@@ -31,11 +31,17 @@ public sealed class BrandingOptions
     {
         var css = new StringBuilder();
 
-        void Set(string variable, string? value) =>
+        void Set(string variable, string? value)
+        {
             css.Append(CultureInfo.InvariantCulture, $"--ab-{variable}:{value};");
+        }
 
-        void Mix(string variable, string? baseColor, string with, int percent) =>
-            css.Append(CultureInfo.InvariantCulture, $"--ab-{variable}:color-mix(in srgb,{baseColor} {percent}%,{with});");
+        void Mix(string variable, string? baseColor, string with, int percent)
+        {
+            css.Append(
+                CultureInfo.InvariantCulture,
+                $"--ab-{variable}:color-mix(in srgb,{baseColor} {percent}%,{with});");
+        }
 
         ThemeColors c = Colors;
         Set("blue-700", c.Primary);
@@ -74,7 +80,6 @@ public sealed class BrandingOptions
 
         return $"{Convert.ToInt32(h[..2], 16)}, {Convert.ToInt32(h[2..4], 16)}, {Convert.ToInt32(h[4..6], 16)}";
     }
-
 }
 
 /// <summary>Required theme colors as #RGB or #RRGGBB.</summary>
@@ -128,8 +133,7 @@ internal sealed partial class BrandingOptionsValidator : IValidateOptions<Brandi
             (nameof(c.Border), c.Border)
         ];
 
-        string[] errors = colors
-            .Where(color => color.Value is null || !HexPattern().IsMatch(color.Value))
+        string[] errors = colors.Where(color => color.Value is null || !HexPattern().IsMatch(color.Value))
             .Select(color => $"Branding:Colors:{color.Name} must be a hex color in #RGB or #RRGGBB format.")
             .ToArray();
 

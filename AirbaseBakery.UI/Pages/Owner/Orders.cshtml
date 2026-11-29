@@ -4,7 +4,7 @@
 @model AirbaseBakery.UI.Pages.Owner.OrdersModel
 @{ ViewData["Title"] = "Orders"; }
 <partial name="_OwnerNav"/>
-<partial name="_OrderNav" model="(Model.Tab ?? string.Empty)"/>
+<partial name="_OrderNav" model="Model.Tab ?? string.Empty"/>
 
 @if (Model.Tab is OrdersModel.Requests or OrdersModel.HandledRequests)
 {
@@ -12,7 +12,8 @@
         <h2 class="h4 mb-0">Custom requests</h2>
         <div class="btn-group btn-group-sm" role="group" aria-label="Request status">
             <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.Requests ? "active" : null)"
-               asp-route-tab="@OrdersModel.Requests">New@(Model.NewRequestCount > 0 ? $" ({Model.NewRequestCount})" : "")</a>
+               asp-route-tab="@OrdersModel.Requests">New@(Model.NewRequestCount > 0 ? $" ({Model.NewRequestCount})" : string.Empty)
+            </a>
             <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.HandledRequests ? "active" : null)"
                asp-route-tab="@OrdersModel.HandledRequests">Handled</a>
         </div>
@@ -134,10 +135,18 @@
                                     <td>
                                         <details>
                                             <summary class="small text-nowrap">@(payment.UnitCostCents is { } cost ? Format.Money(cost) : "Unknown")</summary>
-                                            <form method="post" asp-page-handler="PaymentCost" asp-route-id="@payment.Id"
-                                                  class="input-group input-group-sm mt-1" style="min-width: 10rem">
-                                                <input class="form-control" name="unitCost" type="number" min="0" max="100000"
-                                                       step="0.01" value="@((payment.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"
+                                            <form method="post"
+                                                  asp-page-handler="PaymentCost"
+                                                  asp-route-id="@payment.Id"
+                                                  class="input-group input-group-sm mt-1"
+                                                  style="min-width: 10rem">
+                                                <input class="form-control"
+                                                       name="unitCost"
+                                                       type="number"
+                                                       min="0"
+                                                       max="100000"
+                                                       step="0.01"
+                                                       value="@((payment.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"
                                                        aria-label="Cost per item for payment @payment.Id in USD"/>
                                                 <button class="btn btn-outline-primary">Save</button>
                                             </form>
@@ -169,7 +178,9 @@
     <h2 class="h4 mb-0">@(Model.PickupDate is { } selectedDate ? $"Pickups on {Format.LongDate(selectedDate)}" : Model.Tab == OrdersModel.All ? "All orders" : "To prepare")</h2>
     <div class="btn-group btn-group-sm" role="group" aria-label="Order list">
         <a class="btn btn-outline-primary @(Model.Tab != OrdersModel.All && Model.PickupDate is null ? "active" : null)"
-           asp-route-tab="@OrdersModel.ToPrepare">To prepare@(Model.ToPrepareCount > 0 ? $" ({Model.ToPrepareCount})" : "")</a>
+           asp-route-tab="@OrdersModel.ToPrepare">To
+            prepare@(Model.ToPrepareCount > 0 ? $" ({Model.ToPrepareCount})" : string.Empty)
+        </a>
         <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.All && Model.PickupDate is null ? "active" : null)"
            asp-route-tab="@OrdersModel.All">All orders</a>
     </div>
@@ -179,8 +190,7 @@
 {
     <div class="panel text-center text-muted">@(Model.PickupDate is not null ? "No paid pickups on this day." : Model.Tab == OrdersModel.All ? "No orders yet." : "Nothing to prepare right now. Enjoy the break!")</div>
 }
-@foreach (var group in Model.Orders.GroupBy(order =>
-    Model.Tab == OrdersModel.All || Model.PickupDate is not null ? (DateOnly?)null : order.PickupDate))
+@foreach (IGrouping<DateOnly?, Order> group in Model.Orders.GroupBy(order => Model.Tab == OrdersModel.All || Model.PickupDate is not null ? (DateOnly?)null : order.PickupDate))
 {
     <section class="mb-4">
         @if (group.Key is { } groupDate)
@@ -262,7 +272,8 @@
                                 {
                                     <form method="post" asp-page-handler="OrderCost" asp-route-itemId="@item.Id"
                                           asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate" class="mt-2">
-                                        <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost per item (USD)</label>
+                                        <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost
+                                            per item (USD)</label>
                                         <div class="input-group input-group-sm" style="max-width: 15rem">
                                             <input class="form-control" id="unit-cost-@item.Id" name="unitCost"
                                                    type="number" min="0" max="100000" step="0.01" placeholder="Unknown"

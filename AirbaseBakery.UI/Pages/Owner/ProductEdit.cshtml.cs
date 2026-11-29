@@ -149,7 +149,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.Name = Input.Name.Trim();
         product.Description = Input.Description?.Trim() ?? string.Empty;
         product.PriceCents = (int)Math.Round(Input.Price!.Value * 100m, MidpointRounding.AwayFromZero);
-        product.UnitCostCents = Input.UnitCost is { } cost ? (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero) : null;
+        product.UnitCostCents = Input.UnitCost is { } cost
+            ? (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero)
+            : null;
         product.MinimumQuantity = Input.MinimumQuantity!.Value;
         product.IsAvailable = Input.IsAvailable;
         product.IsFavorite = Input.IsFavorite;

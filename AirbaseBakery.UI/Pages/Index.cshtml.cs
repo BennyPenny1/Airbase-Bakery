@@ -17,12 +17,20 @@ public class IndexModel(StoreDbContext db, StoreCalendar calendar) : PageModel
         IQueryable<Product> shop = db.Products.AsNoTracking()
             .Include(p => p.Images)
             .Where(p => p.IsAvailable && p.PriceCents > 0);
-        Featured = await shop.Where(p => p.IsFavorite).OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-            .ThenBy(p => p.Name).ThenBy(p => p.Id).Take(AirbaseBakery.UI.Pages.Owner.BakeFavorites.Limit).ToListAsync();
+        Featured = await shop.Where(p => p.IsFavorite)
+            .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
+            .ThenBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .Take(Owner.BakeFavorites.Limit)
+            .ToListAsync();
         if (Featured.Count == 0)
         {
             Featured = await shop.OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-                .ThenBy(p => p.ImagePath == null).ThenBy(p => p.Name).ThenBy(p => p.Id).Take(3).ToListAsync();
+                .ThenBy(p => p.ImagePath == null)
+                .ThenBy(p => p.Name)
+                .ThenBy(p => p.Id)
+                .Take(3)
+                .ToListAsync();
         }
 
         NoticeDays = await calendar.GetNoticeDaysAsync();

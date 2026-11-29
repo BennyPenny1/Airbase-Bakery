@@ -3,71 +3,44 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace AirbaseBakery.Core.Data.SqlServerMigrations
+namespace AirbaseBakery.Core.Data.SqlServerMigrations;
+
+/// <inheritdoc />
+public partial class FinancialTracking : Migration
 {
     /// <inheritdoc />
-    public partial class FinancialTracking : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.AddColumn<int>(
-                name: "UnitCostCents",
-                table: "Products",
-                type: "int",
-                nullable: true);
+        migrationBuilder.AddColumn<int>("UnitCostCents", "Products", "int", nullable: true);
 
-            migrationBuilder.AddColumn<int>(
-                name: "UnitCostCents",
-                table: "OrderItems",
-                type: "int",
-                nullable: true);
+        migrationBuilder.AddColumn<int>("UnitCostCents", "OrderItems", "int", nullable: true);
 
-            migrationBuilder.AddColumn<int>(
-                name: "UnitCostCents",
-                table: "ManualPayments",
-                type: "int",
-                nullable: true);
+        migrationBuilder.AddColumn<int>("UnitCostCents", "ManualPayments", "int", nullable: true);
 
-            migrationBuilder.CreateTable(
-                name: "Purchases",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    Date = table.Column<DateOnly>(type: "date", nullable: false),
-                    AmountCents = table.Column<long>(type: "bigint", nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    IncludedInBakeCosts = table.Column<bool>(type: "bit", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Purchases", x => x.Id);
-                });
+        migrationBuilder.CreateTable(
+            "Purchases",
+            table => new
+            {
+                Id = table.Column<int>("int", nullable: false).Annotation("SqlServer:Identity", "1, 1"),
+                Date = table.Column<DateOnly>("date", nullable: false),
+                AmountCents = table.Column<long>("bigint", nullable: false),
+                Description = table.Column<string>("nvarchar(200)", maxLength: 200, nullable: false),
+                IncludedInBakeCosts = table.Column<bool>("bit", nullable: false)
+            },
+            constraints: table => { table.PrimaryKey("PK_Purchases", x => x.Id); });
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Purchases_Date",
-                table: "Purchases",
-                column: "Date");
-        }
+        migrationBuilder.CreateIndex("IX_Purchases_Date", "Purchases", "Date");
+    }
 
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.DropTable(
-                name: "Purchases");
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropTable("Purchases");
 
-            migrationBuilder.DropColumn(
-                name: "UnitCostCents",
-                table: "Products");
+        migrationBuilder.DropColumn("UnitCostCents", "Products");
 
-            migrationBuilder.DropColumn(
-                name: "UnitCostCents",
-                table: "OrderItems");
+        migrationBuilder.DropColumn("UnitCostCents", "OrderItems");
 
-            migrationBuilder.DropColumn(
-                name: "UnitCostCents",
-                table: "ManualPayments");
-        }
+        migrationBuilder.DropColumn("UnitCostCents", "ManualPayments");
     }
 }

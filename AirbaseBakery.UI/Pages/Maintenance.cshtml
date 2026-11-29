@@ -1,6 +1,6 @@
 ﻿@page
 @model MaintenanceModel
-@inject Microsoft.Extensions.Options.IOptions<AirbaseBakery.UI.Infrastructure.BrandingOptions> Branding
+@inject Microsoft.Extensions.Options.IOptions<Infrastructure.BrandingOptions> Branding
 @{
     Layout = null;
 }
@@ -340,7 +340,8 @@
                        required/>
                 <button type="submit">Enter</button>
             </form>
-            <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Url.Page("/Owner/Index")">Sign in to your owner account</a>
+            <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Url.Page("/Owner/Index")">Sign in to
+                your owner account</a>
             @if (Model.CodeRejected)
             {
                 <div class="error">That code didn&rsquo;t work.</div>

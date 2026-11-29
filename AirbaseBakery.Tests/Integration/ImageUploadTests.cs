@@ -14,15 +14,18 @@ public class ImageUploadTests
     [TestCase("/CustomRequest", "Input.Photos", "")]
     public async Task PhotoFormsDisplayAndEnforceTheConfiguredLimit(string path, string field, string handler)
     {
-        using var factory = new StoreFactory(new() { ["Images:MaxPhotoBytes"] = "32" });
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Images:MaxPhotoBytes"] = "32" });
         HttpClient client = factory.CreateBrowser();
         await client.SignInAsOwnerAsync();
         (await client.GetStringAsync(path)).Should().Contain("32 bytes");
 
         using HttpResponseMessage response = await client.PostMultipartAsync(
             path,
-            new() { ["Input.Name"] = "Customer", ["Input.Email"] = "customer@example.com",
-                ["Input.Description"] = "Cinnamon rolls" },
+            new Dictionary<string, string>
+            {
+                ["Input.Name"] = "Customer", ["Input.Email"] = "customer@example.com",
+                ["Input.Description"] = "Cinnamon rolls"
+            },
             (field, await TestIcons.PngAsync(), "roll.png"),
             path + handler);
         response.StatusCode.Should().Be(HttpStatusCode.OK);

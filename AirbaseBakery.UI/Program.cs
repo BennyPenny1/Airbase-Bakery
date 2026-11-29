@@ -67,11 +67,13 @@ builder.Services.AddOptions<RazorPagesOptions>()
         void AddPhotoLimits(string page, int count)
         {
             long requestLimit = count * images.Value.MaxPhotoBytes + 1_000_000;
-            pages.Conventions.AddPageApplicationModelConvention(page, model =>
-            {
-                model.Filters.Add(new RequestSizeLimitAttribute(requestLimit));
-                model.Filters.Add(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = requestLimit });
-            });
+            pages.Conventions.AddPageApplicationModelConvention(
+                page,
+                model =>
+                {
+                    model.Filters.Add(new RequestSizeLimitAttribute(requestLimit));
+                    model.Filters.Add(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = requestLimit });
+                });
         }
     });
 builder.Services.AddControllers();

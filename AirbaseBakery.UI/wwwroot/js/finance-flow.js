@@ -11,7 +11,7 @@
         return Array.from(document.querySelectorAll("#" + id + " [data-cents]"), function (item) {
             item.style.borderInlineStart = "4px solid " + item.dataset.color;
             item.style.paddingInlineStart = ".5rem";
-            return { amount: Number(item.dataset.cents), color: item.dataset.color };
+            return {amount: Number(item.dataset.cents), color: item.dataset.color};
         }).filter(node => node.amount > 0);
     }
 

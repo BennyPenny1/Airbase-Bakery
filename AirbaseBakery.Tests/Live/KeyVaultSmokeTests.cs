@@ -17,7 +17,7 @@ public class KeyVaultSmokeTests
             Assert.Ignore("Set AIRBASE_KEY_VAULT_TEST_URI to opt into the live Key Vault check.");
         }
 
-        var builder = WebApplication.CreateBuilder();
+        WebApplicationBuilder builder = WebApplication.CreateBuilder();
         builder.Configuration.Sources.Clear();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["KeyVault:Uri"] = vaultUri });
         builder.AddAzureKeyVault();

@@ -1,4 +1,5 @@
 @page
+@using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Infrastructure
 @model FinancialsModel
 @{ ViewData["Title"] = "Financials"; }
@@ -40,7 +41,8 @@
         <p class="small mb-3" role="note">
             @Model.MissingCosts sale line@(Model.MissingCosts == 1 ? " is" : "s are") missing a cost.
             Add costs in <a asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.All">All orders</a> or
-            <a asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a> for a more complete estimate.
+            <a asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a> for a more complete
+            estimate.
         </p>
     }
     @if (Model.OnlineRevenue + Model.RecordedRevenue + Model.BakeCosts + Model.OtherExpenses > 0)
@@ -49,11 +51,14 @@
             <div class="col-6 col-sm-3">
                 <h3 class="h6">@(Model.EstimatedNet < 0 ? "Sales and shortfall" : "Money in")</h3>
                 <ul id="finance-in" class="list-unstyled small mb-0">
-                    <li data-cents="@Model.OnlineRevenue" data-color="#226480">Online orders <strong class="d-block">@Format.Money(Model.OnlineRevenue)</strong></li>
-                    <li class="mt-2" data-cents="@Model.RecordedRevenue" data-color="#467a9a">Recorded payments <strong class="d-block">@Format.Money(Model.RecordedRevenue)</strong></li>
+                    <li data-cents="@Model.OnlineRevenue" data-color="#226480">Online orders
+                        <strong class="d-block">@Format.Money(Model.OnlineRevenue)</strong></li>
+                    <li class="mt-2" data-cents="@Model.RecordedRevenue" data-color="#467a9a">Recorded payments <strong
+                            class="d-block">@Format.Money(Model.RecordedRevenue)</strong></li>
                     @if (Model.EstimatedNet < 0)
                     {
-                        <li class="mt-2" data-cents="@(-Model.EstimatedNet)" data-color="#9c493e">Uncovered costs <strong class="d-block">@Format.Money(-Model.EstimatedNet)</strong></li>
+                        <li class="mt-2" data-cents="@(-Model.EstimatedNet)" data-color="#9c493e">Uncovered costs
+                            <strong class="d-block">@Format.Money(-Model.EstimatedNet)</strong></li>
                     }
                 </ul>
             </div>
@@ -63,11 +68,14 @@
             <div class="col-6 col-sm-3">
                 <h3 class="h6">Costs and remainder</h3>
                 <ul id="finance-out" class="list-unstyled small mb-0">
-                    <li data-cents="@Model.BakeCosts" data-color="#a57033">Bake costs <strong class="d-block">@Format.Money(Model.BakeCosts)</strong></li>
-                    <li class="mt-2" data-cents="@Model.OtherExpenses" data-color="#9c493e">Other purchases <strong class="d-block">@Format.Money(Model.OtherExpenses)</strong></li>
+                    <li data-cents="@Model.BakeCosts" data-color="#a57033">Bake costs
+                        <strong class="d-block">@Format.Money(Model.BakeCosts)</strong></li>
+                    <li class="mt-2" data-cents="@Model.OtherExpenses" data-color="#9c493e">Other purchases <strong
+                            class="d-block">@Format.Money(Model.OtherExpenses)</strong></li>
                     @if (Model.EstimatedNet > 0)
                     {
-                        <li class="mt-2" data-cents="@Model.EstimatedNet" data-color="#38715a">Estimated remainder <strong class="d-block">@Format.Money(Model.EstimatedNet)</strong></li>
+                        <li class="mt-2" data-cents="@Model.EstimatedNet" data-color="#38715a">Estimated remainder
+                            <strong class="d-block">@Format.Money(Model.EstimatedNet)</strong></li>
                     }
                 </ul>
             </div>
@@ -83,31 +91,32 @@
     }
     else
     {
-        <p class="text-muted small">Revenue minus bake costs, before shared expenses. Products with complete costs are ranked by margin.</p>
+        <p class="text-muted small">Revenue minus bake costs, before shared expenses. Products with complete costs are
+            ranked by margin.</p>
         <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
                 <thead>
-                    <tr>
-                        <th scope="col">Product</th>
-                        <th scope="col" class="text-end">Units sold</th>
-                        <th scope="col" class="text-end">Revenue</th>
-                        <th scope="col" class="text-end">Known costs</th>
-                        <th scope="col" class="text-end">Margin</th>
-                    </tr>
+                <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col" class="text-end">Units sold</th>
+                    <th scope="col" class="text-end">Revenue</th>
+                    <th scope="col" class="text-end">Known costs</th>
+                    <th scope="col" class="text-end">Margin</th>
+                </tr>
                 </thead>
                 <tbody>
-                    @foreach (FinancialsModel.ProductMargin product in Model.Products)
-                    {
-                        <tr>
-                            <th scope="row">@product.Name</th>
-                            <td class="text-end">@product.Units</td>
-                            <td class="text-end">@Format.Money(product.RevenueCents)</td>
-                            <td class="text-end">@Format.Money(product.CostCents)</td>
-                            <td class="text-end @(product.MissingCosts == 0 ? "fw-semibold" : "text-muted")">
-                                @(product.MissingCosts == 0 ? Format.Money(product.MarginCents) : "Incomplete")
-                            </td>
-                        </tr>
-                    }
+                @foreach (FinancialsModel.ProductMargin product in Model.Products)
+                {
+                    <tr>
+                        <th scope="row">@product.Name</th>
+                        <td class="text-end">@product.Units</td>
+                        <td class="text-end">@Format.Money(product.RevenueCents)</td>
+                        <td class="text-end">@Format.Money(product.CostCents)</td>
+                        <td class="text-end @(product.MissingCosts == 0 ? "fw-semibold" : "text-muted")">
+                            @(product.MissingCosts == 0 ? Format.Money(product.MarginCents) : "Incomplete")
+                        </td>
+                    </tr>
+                }
                 </tbody>
             </table>
         </div>
@@ -131,13 +140,23 @@
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.Amount"></label>
-                <input class="form-control" asp-for="Input.Amount" type="number" min="0.01" max="1000000" step="0.01" required/>
+                <input class="form-control"
+                       asp-for="Input.Amount"
+                       type="number"
+                       min="0.01"
+                       max="1000000"
+                       step="0.01"
+                       required/>
                 <span class="text-danger small" asp-validation-for="Input.Amount"></span>
             </div>
             <div class="form-check mb-3">
-                <input class="form-check-input" asp-for="Input.IncludedInBakeCosts" aria-describedby="purchase-cost-help"/>
+                <input class="form-check-input"
+                       asp-for="Input.IncludedInBakeCosts"
+                       aria-describedby="purchase-cost-help"/>
                 <label class="form-check-label" asp-for="Input.IncludedInBakeCosts"></label>
-                <div class="form-text" id="purchase-cost-help">Keeps the purchase in the log without deducting it a second time.</div>
+                <div class="form-text" id="purchase-cost-help">Keeps the purchase in the log without deducting it a
+                    second time.
+                </div>
             </div>
             <button class="btn btn-primary" type="submit">Save purchase</button>
         </form>
@@ -154,33 +173,36 @@
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
                         <thead>
-                            <tr>
-                                <th scope="col">Date</th>
-                                <th scope="col">Purchase</th>
-                                <th scope="col" class="text-end">Amount</th>
-                                <th scope="col"><span class="visually-hidden">Actions</span></th>
-                            </tr>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Purchase</th>
+                            <th scope="col" class="text-end">Amount</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
                         </thead>
                         <tbody>
-                            @foreach (var purchase in Model.Purchases)
-                            {
-                                <tr>
-                                    <td class="text-nowrap">@Format.Date(purchase.Date)</td>
-                                    <td>
-                                        @purchase.Description
-                                        @if (purchase.IncludedInBakeCosts)
-                                        {
-                                            <div class="text-muted small">Included in bake costs</div>
-                                        }
-                                    </td>
-                                    <td class="text-end">@Format.Money(purchase.AmountCents)</td>
-                                    <td class="text-end">
-                                        <form method="post" asp-page-handler="DeletePurchase" asp-route-id="@purchase.Id">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Delete this purchase?">Delete</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            }
+                        @foreach (Purchase purchase in Model.Purchases)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@Format.Date(purchase.Date)</td>
+                                <td>
+                                    @purchase.Description
+                                    @if (purchase.IncludedInBakeCosts)
+                                    {
+                                        <div class="text-muted small">Included in bake costs</div>
+                                    }
+                                </td>
+                                <td class="text-end">@Format.Money(purchase.AmountCents)</td>
+                                <td class="text-end">
+                                    <form method="post" asp-page-handler="DeletePurchase" asp-route-id="@purchase.Id">
+                                        <button type="submit"
+                                                class="btn btn-sm btn-outline-danger"
+                                                data-confirm="Delete this purchase?">Delete
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
                         </tbody>
                     </table>
                 </div>

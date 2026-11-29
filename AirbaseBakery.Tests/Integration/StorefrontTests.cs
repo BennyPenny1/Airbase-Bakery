@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -41,12 +42,13 @@ public class StorefrontTests
         {
             HttpClient client = plain.CreateBrowser();
             string html = await client.GetStringAsync("/");
-            var iconLink = System.Text.RegularExpressions.Regex.Match(html, """rel="icon" href="([^"]+)""");
+            Match iconLink = System.Text.RegularExpressions.Regex.Match(html, """rel="icon" href="([^"]+)""");
             iconLink.Success.Should().BeTrue();
             using HttpResponseMessage icon = await client.GetAsync(WebUtility.HtmlDecode(iconLink.Groups[1].Value));
             icon.StatusCode.Should().Be(HttpStatusCode.OK);
             icon.Content.Headers.ContentType?.MediaType.Should().Be("image/svg+xml");
-            html.Should().Contain("var(--ab-blue-700", "the built-in emblem is used")
+            html.Should()
+                .Contain("var(--ab-blue-700", "the built-in emblem is used")
                 .And.Contain("--ab-blue-700:#24477e", "appsettings defines the default palette");
         }
 
@@ -76,7 +78,7 @@ public class StorefrontTests
     [TestCase("#123456\n")]
     public void InvalidThemeColorPreventsStartup(string color)
     {
-        using var factory = new StoreFactory(new() { ["Branding:Colors:Text"] = color });
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Branding:Colors:Text"] = color });
 
         Action start = () => factory.CreateBrowser();
         start.Should().Throw<OptionsValidationException>().WithMessage("*Branding:Colors:Text*");

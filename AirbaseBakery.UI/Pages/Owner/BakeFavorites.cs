@@ -2,6 +2,7 @@ using System.Data;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
@@ -18,19 +19,21 @@ internal static class BakeFavorites
             return true;
         }
 
-        return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
-        {
-            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-            int otherFavorites = await db.Products.CountAsync(p => p.IsFavorite && p.Id != product.Id);
-            if (otherFavorites >= Limit)
+        return await db.Database.CreateExecutionStrategy()
+            .ExecuteAsync(async () =>
             {
-                return false;
-            }
+                await using IDbContextTransaction transaction =
+                    await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+                int otherFavorites = await db.Products.CountAsync(p => p.IsFavorite && p.Id != product.Id);
+                if (otherFavorites >= Limit)
+                {
+                    return false;
+                }
 
-            await db.SaveChangesAsync(acceptAllChangesOnSuccess: false);
-            await transaction.CommitAsync();
-            db.ChangeTracker.AcceptAllChanges();
-            return true;
-        });
+                await db.SaveChangesAsync(false);
+                await transaction.CommitAsync();
+                db.ChangeTracker.AcceptAllChanges();
+                return true;
+            });
     }
 }

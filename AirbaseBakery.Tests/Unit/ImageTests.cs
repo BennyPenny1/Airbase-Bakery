@@ -20,7 +20,8 @@ public class ImageTests
         directory = Path.Combine(Path.GetTempPath(), "airbase-images-" + Guid.NewGuid().ToString("N"));
         IOptions<ImageStorageOptions> options = Options.Create(new ImageStorageOptions { LocalDirectory = directory });
         uploads = new ImageUploads(
-            new LocalImageStore(options, new HostingEnvironment { ContentRootPath = directory }), options);
+            new LocalImageStore(options, new HostingEnvironment { ContentRootPath = directory }),
+            options);
     }
 
     [TearDown]
@@ -63,22 +64,28 @@ public class ImageTests
     public async Task ConfiguredLimitAcceptsItsBoundaryAndRejectsLargerStreams()
     {
         byte[] png = await TestIcons.PngAsync();
-        var options = Options.Create(new ImageStorageOptions
-        {
-            LocalDirectory = directory,
-            MaxPhotoBytes = png.Length
-        });
+        IOptions<ImageStorageOptions> options = Options.Create(
+            new ImageStorageOptions
+            {
+                LocalDirectory = directory,
+                MaxPhotoBytes = png.Length
+            });
         var configured = new ImageUploads(
-            new LocalImageStore(options, new HostingEnvironment { ContentRootPath = directory }), options);
+            new LocalImageStore(options, new HostingEnvironment { ContentRootPath = directory }),
+            options);
 
         string name = await configured.SaveAsync(new MemoryStream(png), png.Length);
         ImageUploads.IsValidName(name).Should().BeTrue();
 
         byte[] tooLarge = [.. png, 0];
         await FluentActions.Awaiting(() => configured.SaveAsync(new MemoryStream(tooLarge), tooLarge.Length))
-            .Should().ThrowAsync<InvalidDataException>().WithMessage($"*{configured.SizeLimit}*");
+            .Should()
+            .ThrowAsync<InvalidDataException>()
+            .WithMessage($"*{configured.SizeLimit}*");
         await FluentActions.Awaiting(() => configured.SaveAsync(new MemoryStream(tooLarge), png.Length))
-            .Should().ThrowAsync<InvalidDataException>().WithMessage($"*{configured.SizeLimit}*");
+            .Should()
+            .ThrowAsync<InvalidDataException>()
+            .WithMessage($"*{configured.SizeLimit}*");
         Directory.GetFiles(directory).Should().ContainSingle();
     }
 }

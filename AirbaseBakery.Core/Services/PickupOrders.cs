@@ -41,7 +41,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         }
 
         var productIds = cart.Lines.Select(line => line.ProductId).ToList();
-        var unitCosts = await db.Products.AsNoTracking()
+        Dictionary<int, int?> unitCosts = await db.Products.AsNoTracking()
             .Where(product => productIds.Contains(product.Id))
             .ToDictionaryAsync(product => product.Id, product => product.UnitCostCents, cancellationToken);
 

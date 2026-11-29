@@ -35,10 +35,14 @@
             onUpdate: event => announce(event.item)
         });
     } else {
-        list.querySelectorAll("[data-bake-drag]").forEach(handle => { handle.hidden = true; });
+        list.querySelectorAll("[data-bake-drag]").forEach(handle => {
+            handle.hidden = true;
+        });
     }
 
-    document.querySelectorAll("[data-bake-order-control]").forEach(cell => { cell.hidden = false; });
+    document.querySelectorAll("[data-bake-order-control]").forEach(cell => {
+        cell.hidden = false;
+    });
     form.hidden = false;
     form.classList.add("d-flex");
 })();

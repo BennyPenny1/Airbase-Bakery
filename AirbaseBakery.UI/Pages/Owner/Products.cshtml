@@ -30,6 +30,7 @@ else
             <span id="bake-order-status" class="visually-hidden" role="status"></span>
         </form>
     }
+
     <div class="owner-table table-responsive">
         <table class="table">
             <thead>
@@ -50,11 +51,17 @@ else
                     <td data-bake-order-control hidden>
                         <input type="hidden" form="bake-order-form" name="bakeIds" value="@product.Id"/>
                         <div class="d-flex gap-1 align-items-center">
-                            <span data-bake-drag class="px-1 text-muted" aria-hidden="true" title="Drag to reorder" style="cursor: grab; touch-action: none">&#x2630;</span>
+                            <span data-bake-drag
+                                  class="px-1 text-muted"
+                                  aria-hidden="true"
+                                  title="Drag to reorder"
+                                  style="cursor: grab; touch-action: none">&#x2630;</span>
                             <button class="btn btn-sm btn-outline-secondary" type="button" data-bake-move="up"
-                                    aria-label="Move @product.Name up">&uarr;</button>
+                                    aria-label="Move @product.Name up">&uarr;
+                            </button>
                             <button class="btn btn-sm btn-outline-secondary" type="button" data-bake-move="down"
-                                    aria-label="Move @product.Name down">&darr;</button>
+                                    aria-label="Move @product.Name down">&darr;
+                            </button>
                         </div>
                     </td>
                     <td>

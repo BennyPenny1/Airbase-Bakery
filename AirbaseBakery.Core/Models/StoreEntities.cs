@@ -195,6 +195,7 @@ public class ManualPayment
 
     public DateTimeOffset CreatedAt { get; set; }
 }
+
 public class Purchase
 {
     public int Id { get; set; }

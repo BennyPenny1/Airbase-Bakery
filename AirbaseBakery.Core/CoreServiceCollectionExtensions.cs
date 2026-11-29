@@ -28,7 +28,8 @@ public static class CoreServiceCollectionExtensions
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
         services.AddOptions<ImageStorageOptions>()
             .Bind(configuration.GetSection(ImageStorageOptions.Section))
-            .Validate(options => options.MaxPhotoBytes > 0 && options.MaxPhotoBytes <= int.MaxValue,
+            .Validate(
+                options => options.MaxPhotoBytes > 0 && options.MaxPhotoBytes <= int.MaxValue,
                 "Images:MaxPhotoBytes must be between 1 and 2147483647 bytes.")
             .ValidateOnStart();
         services.Configure<OwnerSeedOptions>(configuration.GetSection(OwnerSeedOptions.Section));
@@ -64,7 +65,8 @@ public static class CoreServiceCollectionExtensions
 
         if (string.Equals(emailProvider, EmailOptions.Resend, StringComparison.OrdinalIgnoreCase))
         {
-            string apiKey = configuration["Email:Resend:ApiKey"] ?? configuration["Email:ApiKey"] ??
+            string apiKey = configuration["Email:Resend:ApiKey"] ??
+                            configuration["Email:ApiKey"] ??
                             throw new InvalidOperationException("Email:Resend:ApiKey is not configured.");
 
             services.AddResend(options => { options.ApiToken = apiKey; });

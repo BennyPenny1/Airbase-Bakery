@@ -4,7 +4,10 @@
     bool isRequests = Model is OrdersModel.Requests or OrdersModel.HandledRequests;
     bool isPayments = Model == OrdersModel.Payments;
 
-    string? Current(bool active) => active ? "page" : null;
+    string? Current(bool active)
+    {
+        return active ? "page" : null;
+    }
 }
 <nav class="nav nav-pills gap-1 mb-4" aria-label="Order management">
     <a class="nav-link @(!isCalendar && !isRequests && !isPayments ? "active" : null)"

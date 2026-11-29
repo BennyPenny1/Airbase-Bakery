@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -106,38 +107,51 @@ public class OwnerToolsTests
         await client.SignInAsOwnerAsync();
         await factory.WithDbAsync(async db =>
         {
-            db.Products.AddRange(new[] { "Alpha bun", "Bravo bun", "Charlie bun", "Delta bun" }
-                .Select(name => new Product { Name = name, PriceCents = 450, IsAvailable = true }));
+            db.Products.AddRange(
+                new[] { "Alpha bun", "Bravo bun", "Charlie bun", "Delta bun" }.Select(name =>
+                    new Product { Name = name, PriceCents = 450, IsAvailable = true }));
             await db.SaveChangesAsync();
         });
-        var products = await factory.QueryDbAsync(db => db.Products.OrderBy(p => p.Name).ToListAsync());
-        var ranks = products.AsEnumerable().Reverse().Select((p, i) => (p.Id, Index: i))
+        List<Product> products = await factory.QueryDbAsync(db => db.Products.OrderBy(p => p.Name).ToListAsync());
+        var ranks = products.AsEnumerable()
+            .Reverse()
+            .Select((p, i) => (p.Id, Index: i))
             .ToDictionary(p => $"bakeIds[{p.Index}]", p => p.Id.ToString());
-        (await client.PostFormAsync("/Owner/Products", ranks, "/Owner/Products?handler=Reorder"))
-            .Location().Should().Be("/Owner/Products");
+        (await client.PostFormAsync("/Owner/Products", ranks, "/Owner/Products?handler=Reorder")).Location()
+            .Should()
+            .Be("/Owner/Products");
 
         foreach (Product product in products)
         {
-            await client.PostFormAsync("/Owner/Products", new Dictionary<string, string>(),
+            await client.PostFormAsync(
+                "/Owner/Products",
+                new Dictionary<string, string>(),
                 $"/Owner/Products?handler=Favorite&id={product.Id}");
         }
+
         (await factory.QueryDbAsync(db => db.Products.CountAsync(p => p.IsFavorite))).Should().Be(3);
         Product delta = products[3];
         string editor = $"/Owner/ProductEdit/{delta.Id}";
-        await client.PostFormAsync(editor, new Dictionary<string, string>
-        {
-            ["Input.Id"] = delta.Id.ToString(), ["Input.Name"] = delta.Name, ["Input.Price"] = "4.50",
-            ["Input.MinimumQuantity"] = "1", ["Input.IsAvailable"] = "true", ["Input.IsFavorite"] = "true"
-        }, editor);
-        (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id == delta.Id))).IsFavorite.Should().BeFalse();
+        await client.PostFormAsync(
+            editor,
+            new Dictionary<string, string>
+            {
+                ["Input.Id"] = delta.Id.ToString(), ["Input.Name"] = delta.Name, ["Input.Price"] = "4.50",
+                ["Input.MinimumQuantity"] = "1", ["Input.IsAvailable"] = "true", ["Input.IsFavorite"] = "true"
+            },
+            editor);
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id == delta.Id))).IsFavorite.Should()
+            .BeFalse();
 
         string catalog = await client.GetStringAsync("/Catalog");
         catalog.Should().Contain("Delta bun").And.Contain("Alpha bun");
-        catalog.IndexOf("Delta bun", StringComparison.Ordinal).Should()
+        catalog.IndexOf("Delta bun", StringComparison.Ordinal)
+            .Should()
             .BeLessThan(catalog.IndexOf("Alpha bun", StringComparison.Ordinal));
         string home = await client.GetStringAsync("/");
         home.Should().Contain("Charlie bun").And.Contain("Alpha bun").And.NotContain("Delta bun");
-        home.IndexOf("Charlie bun", StringComparison.Ordinal).Should()
+        home.IndexOf("Charlie bun", StringComparison.Ordinal)
+            .Should()
             .BeLessThan(home.IndexOf("Alpha bun", StringComparison.Ordinal));
     }
 
@@ -227,10 +241,9 @@ public class OwnerToolsTests
         (await factory.QueryDbAsync(db => db.OrderItems.SingleAsync())).UnitCostCents.Should().Be(125);
         (await client.GetStringAsync("/Owner/Financials")).Should().Contain("$6.00");
 
-        (await client.GetStringAsync("/Owner/Calendar?handler=Events&start=2099-01-01&end=2099-02-01"))
-            .Should().Contain(pickupPage);
-        (await client.GetStringAsync(pickupPage)).Should()
-            .Contain($"Order #{orderId}").And.Contain("Undo collected");
+        (await client.GetStringAsync("/Owner/Calendar?handler=Events&start=2099-01-01&end=2099-02-01")).Should()
+            .Contain(pickupPage);
+        (await client.GetStringAsync(pickupPage)).Should().Contain($"Order #{orderId}").And.Contain("Undo collected");
         (await client.GetStringAsync("/Owner/Orders?pickupDate=2099-01-02")).Should()
             .Contain("No paid pickups on this day.");
         HttpResponseMessage restored = await client.PostFormAsync(
@@ -298,7 +311,10 @@ public class OwnerToolsTests
         }
 
         // "Add files": two New tiles, nothing on the About page yet.
-        HttpResponseMessage uploaded = await PostAsync(UploadAction(await client.GetStringAsync("/Owner/Gallery")), [], 2);
+        HttpResponseMessage uploaded = await PostAsync(
+            UploadAction(await client.GetStringAsync("/Owner/Gallery")),
+            [],
+            2);
         uploaded.StatusCode.Should().Be(HttpStatusCode.OK);
         string html = await uploaded.Content.ReadAsStringAsync();
         string[] pending = System.Text.RegularExpressions.Regex.Matches(
@@ -379,7 +395,10 @@ public class OwnerToolsTests
         }
 
         // "Add files" with the rest of the form still empty: no validation complaints, two pending tiles.
-        HttpResponseMessage uploaded = await PostAsync(UploadAction(await client.GetStringAsync("/Owner/ProductEdit")), [], 2);
+        HttpResponseMessage uploaded = await PostAsync(
+            UploadAction(await client.GetStringAsync("/Owner/ProductEdit")),
+            [],
+            2);
         uploaded.StatusCode.Should().Be(HttpStatusCode.OK);
         string html = await uploaded.Content.ReadAsStringAsync();
         html.Should().NotContain(">Give your bake a name.<", "nothing but the files is checked");
@@ -444,12 +463,15 @@ public class OwnerToolsTests
         int rollId = 0;
         await factory.WithDbAsync(async db =>
         {
-            var roll = new Product { Name = "Maple pecan roll", PriceCents = 450, UnitCostCents = 100, IsAvailable = true };
+            var roll = new Product
+                { Name = "Maple pecan roll", PriceCents = 450, UnitCostCents = 100, IsAvailable = true };
             db.Products.Add(roll);
             await db.SaveChangesAsync();
             rollId = roll.Id;
         });
-        (await client.GetStringAsync("/Owner")).Should().NotContain("Record a payment").And.NotContain("Upcoming pickups");
+        (await client.GetStringAsync("/Owner")).Should()
+            .NotContain("Record a payment")
+            .And.NotContain("Upcoming pickups");
         (await client.GetStringAsync("/Owner/Orders?tab=payments")).Should().Contain(">Maple pecan roll</option>");
 
         HttpResponseMessage added = await client.PostFormAsync(
@@ -468,21 +490,31 @@ public class OwnerToolsTests
         payment.UnitCostCents.Should().Be(100);
         (await client.GetStringAsync("/Owner/Financials")).Should().Contain("Maple pecan roll").And.Contain("$28.50");
 
-        await client.PostFormAsync("/Owner/Orders?tab=payments", new Dictionary<string, string> { ["unitCost"] = "1.50" },
+        await client.PostFormAsync(
+            "/Owner/Orders?tab=payments",
+            new Dictionary<string, string> { ["unitCost"] = "1.50" },
             $"/Owner/Orders?handler=PaymentCost&id={payment.Id}");
         (await factory.QueryDbAsync(db => db.ManualPayments.SingleAsync())).UnitCostCents.Should().Be(150);
 
-        await client.PostFormAsync("/Owner/Financials", new Dictionary<string, string>
-        {
-            ["Input.Date"] = today, ["Input.Description"] = "Packaging", ["Input.Amount"] = "3.00"
-        }, "/Owner/Financials?handler=AddPurchase");
-        await client.PostFormAsync("/Owner/Financials", new Dictionary<string, string>
-        {
-            ["Input.Date"] = today, ["Input.Description"] = "Flour", ["Input.Amount"] = "5.00",
-            ["Input.IncludedInBakeCosts"] = "true"
-        }, "/Owner/Financials?handler=AddPurchase");
+        await client.PostFormAsync(
+            "/Owner/Financials",
+            new Dictionary<string, string>
+            {
+                ["Input.Date"] = today, ["Input.Description"] = "Packaging", ["Input.Amount"] = "3.00"
+            },
+            "/Owner/Financials?handler=AddPurchase");
+        await client.PostFormAsync(
+            "/Owner/Financials",
+            new Dictionary<string, string>
+            {
+                ["Input.Date"] = today, ["Input.Description"] = "Flour", ["Input.Amount"] = "5.00",
+                ["Input.IncludedInBakeCosts"] = "true"
+            },
+            "/Owner/Financials?handler=AddPurchase");
         (await client.GetStringAsync("/Owner/Financials")).Should()
-            .Contain("Packaging").And.Contain("Flour").And.Contain("$21.50");
+            .Contain("Packaging")
+            .And.Contain("Flour")
+            .And.Contain("$21.50");
         (await client.GetStringAsync("/Owner/Orders?tab=payments")).Should()
             .Contain("Baby shower rolls")
             .And.Contain("8 × Maple pecan roll");
@@ -501,14 +533,18 @@ public class OwnerToolsTests
 
     private static string UploadAction(string html)
     {
-        var action = System.Text.RegularExpressions.Regex.Match(html, """<button\b(?=[^>]*data-upload-button)[^>]*\bformaction="([^"]+)"[^>]*>""");
+        Match action = System.Text.RegularExpressions.Regex.Match(
+            html,
+            """<button\b(?=[^>]*data-upload-button)[^>]*\bformaction="([^"]+)"[^>]*>""");
         action.Success.Should().BeTrue("Add files must submit to the upload handler");
         return WebUtility.HtmlDecode(action.Groups[1].Value);
     }
 
     private static string SaveAction(string html)
     {
-        var action = System.Text.RegularExpressions.Regex.Match(html, """<form\b(?=[^>]*enctype="multipart/form-data")[^>]*\baction="([^"]+)"[^>]*>""");
+        Match action = System.Text.RegularExpressions.Regex.Match(
+            html,
+            """<form\b(?=[^>]*enctype="multipart/form-data")[^>]*\baction="([^"]+)"[^>]*>""");
         action.Success.Should().BeTrue("the editor must specify where to save after Add files");
         return WebUtility.HtmlDecode(action.Groups[1].Value);
     }

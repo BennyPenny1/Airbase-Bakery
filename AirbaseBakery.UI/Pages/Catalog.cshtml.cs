@@ -16,7 +16,9 @@ public class CatalogModel(StoreDbContext db, StoreCalendar calendar) : PageModel
         Products = await db.Products.AsNoTracking()
             .Include(p => p.Images)
             .Where(p => p.IsAvailable && p.PriceCents > 0)
-            .OrderBy(p => p.DisplayOrder ?? int.MaxValue).ThenBy(p => p.Name).ThenBy(p => p.Id)
+            .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
+            .ThenBy(p => p.Name)
+            .ThenBy(p => p.Id)
             .ToListAsync();
         NoticeDays = await calendar.GetNoticeDaysAsync();
     }

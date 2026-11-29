@@ -3,6 +3,7 @@ using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 
@@ -90,6 +91,7 @@ public class OrdersModel(
                     .OrderBy(x => x.PickupDate)
                     .ThenBy(x => x.Id);
         }
+
         Orders = await query.Take(200).ToListAsync();
         var ids = Orders.Select(x => x.CustomerId).Distinct().ToList();
         CustomerEmails = await db.Users.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Email);
@@ -240,7 +242,8 @@ public class OrdersModel(
     private bool TryReadCost(decimal? unitCost, out int? cents)
     {
         cents = null;
-        if (!ModelState.TryGetValue(nameof(unitCost), out var entry) || entry.Errors.Count > 0 ||
+        if (!ModelState.TryGetValue(nameof(unitCost), out ModelStateEntry? entry) ||
+            entry.Errors.Count > 0 ||
             unitCost is < 0 or > 100000)
         {
             TempData.Error("Enter a cost between $0 and $100,000, or leave it blank if unknown.");

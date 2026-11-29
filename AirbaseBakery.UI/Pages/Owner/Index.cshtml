@@ -33,7 +33,9 @@ else if (Model.StripeTestMode)
             {
                 <li><a asp-page="/Owner/Gallery">Add photos to the About page slideshow</a>.</li>
             }
-            <li>Check your <a asp-page="/Owner/Calendar" asp-fragment="pickup-settings">pickup notice and any days off</a>.</li>
+            <li>Check your <a asp-page="/Owner/Calendar" asp-fragment="pickup-settings">pickup notice and any days
+                    off</a>.
+            </li>
         </ol>
     </div>
 }
@@ -71,7 +73,8 @@ else if (Model.StripeTestMode)
     </div>
 }
 
-<section class="panel d-flex flex-wrap justify-content-between align-items-center gap-3" aria-labelledby="financials-heading">
+<section class="panel d-flex flex-wrap justify-content-between align-items-center gap-3"
+         aria-labelledby="financials-heading">
     <div>
         <h2 id="financials-heading" class="h4 mb-1">Financials</h2>
         <p class="mb-0"><strong>@Format.Money(Model.Revenue30Days)</strong> in sales over the last 30 days</p>

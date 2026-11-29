@@ -5,6 +5,7 @@ using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
@@ -24,8 +25,10 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
     {
         List<Product> products = await db.Products.ToListAsync();
         var byId = products.ToDictionary(p => p.Id);
-        if (!ModelState.IsValid || bakeIds.Length != products.Count ||
-            bakeIds.Distinct().Count() != bakeIds.Length || bakeIds.Any(id => !byId.ContainsKey(id)))
+        if (!ModelState.IsValid ||
+            bakeIds.Length != products.Count ||
+            bakeIds.Distinct().Count() != bakeIds.Length ||
+            bakeIds.Any(id => !byId.ContainsKey(id)))
         {
             TempData.Error("The list of bakes changed. Refresh the order and try again.");
             return RedirectToPage();
@@ -33,7 +36,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
 
         for (int position = 0; position < bakeIds.Length; position++)
         {
-            var displayOrder = db.Entry(byId[bakeIds[position]]).Property(p => p.DisplayOrder);
+            PropertyEntry<Product, int?> displayOrder = db.Entry(byId[bakeIds[position]]).Property(p => p.DisplayOrder);
             displayOrder.CurrentValue = position;
             displayOrder.IsModified = true;
         }

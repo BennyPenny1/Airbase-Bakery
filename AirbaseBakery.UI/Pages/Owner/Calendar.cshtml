@@ -19,10 +19,15 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                <button id="edit-availability" type="button" class="btn btn-outline-primary btn-sm" aria-pressed="false" hidden>
+                <button id="edit-availability"
+                        type="button"
+                        class="btn btn-outline-primary btn-sm"
+                        aria-pressed="false"
+                        hidden>
                     Edit availability
                 </button>
-                <span id="calendar-help" class="text-muted small">Select a pickup count to view that day's orders.</span>
+                <span id="calendar-help"
+                      class="text-muted small">Select a pickup count to view that day's orders.</span>
             </div>
             <div id="calendar-status" class="small fw-semibold mb-2" role="status" aria-live="polite"></div>
             <div id="owner-calendar" class="owner-calendar"
@@ -31,7 +36,8 @@
                  data-range-url="@Url.Page("/Owner/Calendar", "CloseRange")"
                  data-today="@Format.Iso(Model.Today)"
                  data-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken">
-                <noscript><p class="text-muted">The calendar needs JavaScript. You can still close days under Pickup settings.</p></noscript>
+                <noscript><p class="text-muted">The calendar needs JavaScript. You can still close days under Pickup
+                        settings.</p></noscript>
             </div>
         </div>
     </div>
@@ -42,7 +48,8 @@
             <div class="col-md-6 col-xl-4">
                 <form method="post" asp-page-handler="Notice" class="panel h-100">
                     <h2 class="h5">Usual notice</h2>
-                    <p class="text-muted small">Customers can't pick a pickup day sooner than this. Bakes with their own notice
+                    <p class="text-muted small">Customers can't pick a pickup day sooner than this. Bakes with their own
+                        notice
                         (set on the bake) use theirs instead.</p>
                     <label class="form-label" asp-for="NoticeDays">Days' notice</label>
                     <div class="d-flex align-items-center gap-3">
@@ -59,10 +66,15 @@
             <div class="col-md-6 col-xl-4">
                 <div class="panel h-100">
                     <h2 class="h5">Calendar subscription</h2>
-                    <p class="text-muted small">Add this link as a calendar subscription in your calendar app to see pickups and closed days.</p>
+                    <p class="text-muted small">Add this link as a calendar subscription in your calendar app to see
+                        pickups and closed days.</p>
                     <label class="form-label small mb-1" for="feed-url">Calendar subscription link (.ics)</label>
                     <div class="input-group input-group-sm mb-2">
-                        <input id="feed-url" class="form-control" value="@Model.FeedUrl" readonly onfocus="this.select()"/>
+                        <input id="feed-url"
+                               class="form-control"
+                               value="@Model.FeedUrl"
+                               readonly
+                               onfocus="this.select()"/>
                         <button class="btn btn-outline-primary" type="button" data-copy="#feed-url">Copy</button>
                     </div>
                     <p class="form-text mt-0">Keep this link private; anyone with it can see your pickup dates.</p>

@@ -25,6 +25,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar) : PageMo
     public int MissingCosts => Products.Sum(p => p.MissingCosts);
 
     private sealed record SaleLine(int? ProductId, string Name, int Quantity, long RevenueCents, int? UnitCostCents);
+
     public sealed record ProductMargin(string Name, int Units, long RevenueCents, long CostCents, int MissingCosts)
     {
         public long MarginCents => RevenueCents - CostCents;
@@ -35,10 +36,12 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar) : PageMo
         [Required]
         public DateOnly? Date { get; set; }
 
-        [Required, StringLength(200)]
+        [Required]
+        [StringLength(200)]
         public string Description { get; set; } = string.Empty;
 
-        [Required, Range(typeof(decimal), "0.01", "1000000")]
+        [Required]
+        [Range(typeof(decimal), "0.01", "1000000")]
         [Display(Name = "Amount (USD)")]
         public decimal? Amount { get; set; }
 
@@ -65,16 +68,17 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar) : PageMo
             return Page();
         }
 
-        db.Purchases.Add(new Purchase
-        {
-            Date = Input.Date!.Value,
-            AmountCents = (long)Math.Round(Input.Amount!.Value * 100m, MidpointRounding.AwayFromZero),
-            Description = Input.Description.Trim(),
-            IncludedInBakeCosts = Input.IncludedInBakeCosts
-        });
+        db.Purchases.Add(
+            new Purchase
+            {
+                Date = Input.Date!.Value,
+                AmountCents = (long)Math.Round(Input.Amount!.Value * 100m, MidpointRounding.AwayFromZero),
+                Description = Input.Description.Trim(),
+                IncludedInBakeCosts = Input.IncludedInBakeCosts
+            });
         await db.SaveChangesAsync();
         TempData.Success("Purchase recorded.");
-        return RedirectToPage(pageName: null, pageHandler: null, routeValues: null, fragment: "purchases");
+        return RedirectToPage(null, null, null, "purchases");
     }
 
     public async Task<IActionResult> OnPostDeletePurchaseAsync(int id)
@@ -88,24 +92,31 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar) : PageMo
         db.Purchases.Remove(purchase);
         await db.SaveChangesAsync();
         TempData.Success("Purchase deleted.");
-        return RedirectToPage(pageName: null, pageHandler: null, routeValues: null, fragment: "purchases");
+        return RedirectToPage(null, null, null, "purchases");
     }
 
     private async Task LoadAsync()
     {
         Today = calendar.Today;
-        Purchases = await db.Purchases.AsNoTracking().OrderByDescending(p => p.Date).ThenByDescending(p => p.Id)
+        Purchases = await db.Purchases.AsNoTracking()
+            .OrderByDescending(p => p.Date)
+            .ThenByDescending(p => p.Id)
             .ToListAsync();
-        var online = await db.OrderItems.AsNoTracking()
+        List<SaleLine> online = await db.OrderItems.AsNoTracking()
             .Where(i => i.Order.PaymentStatus == PaymentStatuses.Paid)
             .OrderByDescending(i => i.Id)
-            .Select(i => new SaleLine(i.ProductId, i.ProductName, i.Quantity, (long)i.Quantity * i.UnitPriceCents, i.UnitCostCents))
+            .Select(i => new SaleLine(
+                i.ProductId,
+                i.ProductName,
+                i.Quantity,
+                (long)i.Quantity * i.UnitPriceCents,
+                i.UnitCostCents))
             .ToListAsync();
-        var recorded = await db.ManualPayments.AsNoTracking()
+        List<SaleLine> recorded = await db.ManualPayments.AsNoTracking()
             .OrderByDescending(p => p.Id)
             .Select(p => new SaleLine(p.ProductId, p.ProductName, p.Quantity, p.AmountCents, p.UnitCostCents))
             .ToListAsync();
-        var names = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name);
+        Dictionary<int, string> names = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name);
 
         OnlineRevenue = online.Sum(l => l.RevenueCents);
         RecordedRevenue = recorded.Sum(l => l.RevenueCents);

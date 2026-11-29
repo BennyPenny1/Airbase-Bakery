@@ -13,11 +13,12 @@ public class MaintenanceTests
     [TestCase("2026-12-25T23:30:00-08:00")]
     public async Task MaintenanceDisplaysTheReturnDateInTheServerTimeZone(string backDate)
     {
-        using var enabled = new StoreFactory(new()
-        {
-            ["Maintenance:Enabled"] = "true",
-            ["Maintenance:BackDate"] = backDate
-        });
+        using var enabled = new StoreFactory(
+            new Dictionary<string, string?>
+            {
+                ["Maintenance:Enabled"] = "true",
+                ["Maintenance:BackDate"] = backDate
+            });
         HttpClient visitor = enabled.CreateBrowser();
         DateTime localDate = backDate.Length == 10
             ? new DateTime(2026, 12, 25)
@@ -38,11 +39,12 @@ public class MaintenanceTests
     [Test]
     public async Task MaintenanceCodeOpensTheStorefrontOnlyInTheBrowserThatEnteredIt()
     {
-        using var factory = new StoreFactory(new()
-        {
-            ["Maintenance:Enabled"] = "true",
-            ["Maintenance:OwnerAccessCode"] = "\uFEFF  test-maintenance-code\r\n"
-        });
+        using var factory = new StoreFactory(
+            new Dictionary<string, string?>
+            {
+                ["Maintenance:Enabled"] = "true",
+                ["Maintenance:OwnerAccessCode"] = "\uFEFF  test-maintenance-code\r\n"
+            });
         HttpClient browser = factory.CreateBrowser();
         using HttpResponseMessage blocked = await browser.GetAsync("/Catalog");
         blocked.StatusCode.Should().Be(HttpStatusCode.Redirect);
@@ -50,13 +52,15 @@ public class MaintenanceTests
         (blocked.Headers.CacheControl?.NoStore ?? false).Should().BeTrue();
 
         using HttpResponseMessage rejected = await browser.PostFormAsync(
-            "/Maintenance", new() { ["AccessCode"] = StoreFactory.OwnerPassword });
+            "/Maintenance",
+            new Dictionary<string, string> { ["AccessCode"] = StoreFactory.OwnerPassword });
         rejected.StatusCode.Should().Be(HttpStatusCode.OK);
         (await rejected.Content.ReadAsStringAsync()).Should().Contain("That code didn&rsquo;t work.");
         (await browser.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
 
         using HttpResponseMessage accepted = await browser.PostFormAsync(
-            "/Maintenance", new() { ["AccessCode"] = "test-maintenance-code" });
+            "/Maintenance",
+            new Dictionary<string, string> { ["AccessCode"] = "test-maintenance-code" });
         accepted.Location().Should().Be("/");
         (await browser.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await browser.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect);
@@ -66,11 +70,12 @@ public class MaintenanceTests
     [Test]
     public async Task OwnerCanSignInDuringMaintenanceWithoutAnAccessCode()
     {
-        using var factory = new StoreFactory(new()
-        {
-            ["Maintenance:Enabled"] = "true",
-            ["Maintenance:OwnerAccessCode"] = ""
-        });
+        using var factory = new StoreFactory(
+            new Dictionary<string, string?>
+            {
+                ["Maintenance:Enabled"] = "true",
+                ["Maintenance:OwnerAccessCode"] = string.Empty
+            });
         HttpClient owner = factory.CreateBrowser();
         string maintenance = await owner.GetStringAsync("/Maintenance");
         maintenance.Should().Contain("Sign in to your owner account").And.Contain("/Identity/Account/Login");

@@ -42,11 +42,12 @@ public class IndexModel(
             .Where(i => i.Order.PaymentStatus == PaymentStatuses.Paid)
             .Select(i => new { i.Order.CreatedAt, i.Quantity, i.UnitPriceCents })
             .ToListAsync();
-        var manualAmounts = await db.ManualPayments.AsNoTracking()
+        List<long> manualAmounts = await db.ManualPayments.AsNoTracking()
             .Where(p => p.Date >= firstDay && p.Date <= today)
             .Select(p => p.AmountCents)
             .ToListAsync();
         Revenue30Days = onlineLines.Where(i => i.CreatedAt >= start && i.CreatedAt < end)
-            .Sum(i => (long)i.Quantity * i.UnitPriceCents) + manualAmounts.Sum();
+                            .Sum(i => (long)i.Quantity * i.UnitPriceCents) +
+                        manualAmounts.Sum();
     }
 }

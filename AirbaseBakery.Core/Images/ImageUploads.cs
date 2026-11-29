@@ -12,9 +12,10 @@ namespace AirbaseBakery.Core.Images;
 public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorageOptions> options)
 {
     public long MaxBytes => options.Value.MaxPhotoBytes;
-    public string SizeLimit => MaxBytes % (1024 * 1024) == 0
-        ? $"{MaxBytes / (1024 * 1024)} MB"
-        : $"{MaxBytes:N0} bytes";
+
+    public string SizeLimit =>
+        MaxBytes % (1024 * 1024) == 0 ? $"{MaxBytes / (1024 * 1024)} MB" : $"{MaxBytes:N0} bytes";
+
     public const int MaxDimension = 4000;
 
     /// <summary>Validates and stores an upload. Throws <see cref="InvalidDataException"/> with a user-facing message.</summary>
