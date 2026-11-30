@@ -10,7 +10,7 @@ using StripeEvent = AirbaseBakery.Core.Models.StripeEvent;
 
 namespace AirbaseBakery.Core.Services;
 
-/// <summary>Verifies (via Stripe.net) and applies Stripe Checkout webhook events. Idempotent per event id.</summary>
+/// <summary>Verifies (via Stripe.net) and applies Stripe payment webhook events. Idempotent per event id.</summary>
 public class StripeWebhook(
     StoreDbContext db,
     IOptions<StripeOptions> options,
@@ -24,7 +24,9 @@ public class StripeWebhook(
         EventTypes.CheckoutSessionCompleted,
         EventTypes.CheckoutSessionAsyncPaymentSucceeded,
         EventTypes.CheckoutSessionAsyncPaymentFailed,
-        EventTypes.CheckoutSessionExpired
+        EventTypes.CheckoutSessionExpired,
+        EventTypes.PaymentIntentSucceeded,
+        EventTypes.PaymentIntentCanceled
     ];
 
     /// <summary>Verifies the Stripe-Signature header and parses the event; null if the signature is missing, wrong or stale.</summary>
@@ -59,9 +61,9 @@ public class StripeWebhook(
             return;
         }
 
-        if (stripeEvent.Data.Object is not Session session)
+        if (stripeEvent.Data.Object is not Session and not PaymentIntent)
         {
-            throw new InvalidDataException("Event is not a Checkout session.");
+            throw new InvalidDataException("Event is not a supported Stripe payment object.");
         }
 
         // The execution strategy retries transient Azure SQL failures; the whole transaction is the retry unit.
@@ -75,9 +77,22 @@ public class StripeWebhook(
                     return null;
                 }
 
-                Order order = await FindOrderAsync(session, cancellationToken) ??
+                Order order = stripeEvent.Data.Object switch
+                {
+                    Session session => await FindOrderAsync(session, cancellationToken),
+                    PaymentIntent intent => await FindOrderAsync(intent, cancellationToken),
+                    _ => null
+                } ??
                               throw new InvalidOperationException("Checkout session is not associated with an order.");
-                Apply(order, stripeEvent.Type, session);
+                switch (stripeEvent.Data.Object)
+                {
+                    case Session session:
+                        Apply(order, stripeEvent.Type, session);
+                        break;
+                    case PaymentIntent intent:
+                        Apply(order, stripeEvent.Type, intent);
+                        break;
+                }
                 db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
@@ -113,6 +128,23 @@ public class StripeWebhook(
         }
     }
 
+    private static void Apply(Order order, string type, PaymentIntent paymentIntent)
+    {
+        if (type == EventTypes.PaymentIntentSucceeded)
+        {
+            if (paymentIntent.Currency != "usd" || paymentIntent.AmountReceived != order.TotalCents)
+            {
+                throw new InvalidDataException("Payment amount or currency mismatch.");
+            }
+
+            order.PaymentStatus = PaymentStatuses.Paid;
+        }
+        else if (type == EventTypes.PaymentIntentCanceled && order.PaymentStatus == PaymentStatuses.Pending)
+        {
+            order.PaymentStatus = PaymentStatuses.Expired;
+        }
+    }
+
     private async Task<Order?> FindOrderAsync(Session session, CancellationToken cancellationToken)
     {
         Order? order = await db.Orders.Include(x => x.Items)
@@ -126,6 +158,25 @@ public class StripeWebhook(
             if (order is not null)
             {
                 order.StripeSessionId = session.Id;
+            }
+        }
+
+        return order;
+    }
+
+    private async Task<Order?> FindOrderAsync(PaymentIntent paymentIntent, CancellationToken cancellationToken)
+    {
+        Order? order = await db.Orders.Include(x => x.Items)
+            .SingleOrDefaultAsync(x => x.StripePaymentIntentId == paymentIntent.Id, cancellationToken);
+        if (order is null &&
+            paymentIntent.Metadata?.TryGetValue("order_id", out string? orderId) == true &&
+            int.TryParse(orderId, out int id))
+        {
+            order = await db.Orders.Include(x => x.Items)
+                .SingleOrDefaultAsync(x => x.Id == id && x.StripePaymentIntentId == null, cancellationToken);
+            if (order is not null)
+            {
+                order.StripePaymentIntentId = paymentIntent.Id;
             }
         }
 

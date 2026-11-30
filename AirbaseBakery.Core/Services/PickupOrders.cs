@@ -70,4 +70,13 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         order.StripeSessionId = sessionId;
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task AttachPaymentIntentAsync(
+        Order order,
+        string paymentIntentId,
+        CancellationToken cancellationToken = default)
+    {
+        order.StripePaymentIntentId = paymentIntentId;
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }

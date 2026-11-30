@@ -52,6 +52,7 @@ public static class CoreServiceCollectionExtensions
         services.AddHttpClient(StripeClients.HttpClientName);
         services.AddSingleton<StripeClients>();
         services.AddScoped<StripeCheckout>();
+        services.AddScoped<StripePaymentIntents>();
         services.AddScoped<OwnerSeeder>();
         services.AddScoped<DatabaseInitializer>();
 

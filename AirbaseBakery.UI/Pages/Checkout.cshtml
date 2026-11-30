@@ -1,0 +1,78 @@
+@page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
+@model CheckoutModel
+@{ ViewData["Title"] = "Checkout"; }
+
+<p class="eyebrow">Almost there</p>
+<h1 class="display-6 mb-2">Checkout</h1>
+<p class="lead mb-4">Review your pickup order and pay securely.</p>
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="panel mx-auto" style="max-width: 42rem">
+        <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+        <a class="btn btn-primary" asp-page="/Cart">Return to your cart</a>
+    </div>
+}
+else
+{
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-7">
+            <section class="panel" aria-labelledby="order-summary-heading">
+                <h2 class="h4 mb-3" id="order-summary-heading">Your order</h2>
+                @foreach (OrderItem item in Model.Order.Items)
+                {
+                    <div class="cart-line checkout-line">
+                        @if (item.ProductId is int productId && Model.ImagePaths.TryGetValue(productId, out string? imagePath) && imagePath is not null)
+                        {
+                            <img class="cart-thumb" src="@MediaController.MediaUrl(imagePath)" alt="" width="72" height="72"/>
+                        }
+                        else
+                        {
+                            <div class="cart-thumb"><partial name="Svg/_BrandMark" model='"w-50"'/></div>
+                        }
+                        <div>
+                            <div class="fw-bold">@item.ProductName</div>
+                            <div class="text-muted small">@item.Quantity × @Format.Money(item.UnitPriceCents)</div>
+                        </div>
+                        <div class="fw-bold text-end">@Format.Money((long)item.UnitPriceCents * item.Quantity)</div>
+                    </div>
+                }
+                <div class="checkout-pickup mt-4">
+                    <span class="text-muted">Pickup date</span>
+                    <strong>@Format.LongDate(Model.Order.PickupDate)</strong>
+                </div>
+                <div class="summary-row mt-3"><span>Pickup</span><span>Free</span></div>
+                <div class="summary-row summary-total"><span>Total (USD)</span><span>@Format.Money(Model.Order.TotalCents)</span></div>
+            </section>
+            <a class="btn btn-link mt-2 ps-0" asp-page="/Cart">&larr; Back to your cart</a>
+        </div>
+
+        <div class="col-lg-5">
+            <section class="panel checkout-payment" aria-labelledby="payment-heading">
+                <h2 class="h4 mb-2" id="payment-heading">Payment</h2>
+                <p class="small text-muted mb-4">Your card details are entered securely with Stripe and are never stored by Airbase Bakery.</p>
+                <form id="checkout-form" data-publishable-key="@Model.PublishableKey"
+                      data-client-secret="@Model.ClientSecret" data-return-url="@Model.ReturnUrl"
+                      data-customer-email="@Model.CustomerEmail">
+                    <div id="payment-element" aria-label="Payment details"></div>
+                    <div id="payment-message" class="alert alert-danger mt-3 d-none" role="alert" aria-live="polite"></div>
+                    <button id="submit-payment" type="submit" class="btn btn-primary btn-lg w-100 mt-4" disabled>
+                        Pay @Format.Money(Model.Order.TotalCents)
+                    </button>
+                </form>
+                <div class="checkout-trust mt-3"><span aria-hidden="true">🔒</span> Encrypted payment · Powered by Stripe</div>
+            </section>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    @if (Model.ErrorMessage is null)
+    {
+        <script src="https://js.stripe.com/v3/"></script>
+        <script src="~/js/stripe-elements.js" asp-append-version="true"></script>
+    }
+}

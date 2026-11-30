@@ -1,0 +1,87 @@
+using System.Security.Claims;
+using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Options;
+using AirbaseBakery.Core.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace AirbaseBakery.UI.Pages;
+
+public class CheckoutModel(
+    StoreDbContext db,
+    StripePaymentIntents stripe,
+    IOptions<StripeOptions> stripeOptions,
+    ILogger<CheckoutModel> logger) : PageModel
+{
+    public Order Order { get; private set; } = null!;
+    public Dictionary<int, string?> ImagePaths { get; private set; } = [];
+    public string PublishableKey { get; private set; } = string.Empty;
+    public string ClientSecret { get; private set; } = string.Empty;
+    public string ReturnUrl { get; private set; } = string.Empty;
+    public string CustomerEmail { get; private set; } = string.Empty;
+    public string? ErrorMessage { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync(int orderId, CancellationToken cancellationToken)
+    {
+        string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(customerId))
+        {
+            return Challenge();
+        }
+
+        Order? order = await db.Orders.AsNoTracking()
+            .Include(x => x.Items)
+            .SingleOrDefaultAsync(x => x.Id == orderId && x.CustomerId == customerId, cancellationToken);
+        if (order is null)
+        {
+            return NotFound();
+        }
+
+        if (order.PaymentStatus != PaymentStatuses.Pending)
+        {
+            return RedirectToPage("/CheckoutResult", new { orderId });
+        }
+
+        Order = order;
+        CustomerEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
+        PublishableKey = stripeOptions.Value.PublishableKey ?? string.Empty;
+        ReturnUrl = stripeOptions.Value.PublicOrigin?.TrimEnd('/') + "/CheckoutResult?orderId=" + orderId;
+        List<int> productIds = order.Items.Where(x => x.ProductId.HasValue).Select(x => x.ProductId!.Value).ToList();
+        ImagePaths = await db.Products.AsNoTracking()
+            .Where(x => productIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.ImagePath, cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
+        {
+            ErrorMessage = "The secure payment could not be loaded. Please return to your cart and try again.";
+            return Page();
+        }
+
+        try
+        {
+            Stripe.PaymentIntent paymentIntent = await stripe.GetAsync(order.StripePaymentIntentId, cancellationToken);
+            if (paymentIntent.Status is "succeeded" or "processing")
+            {
+                return RedirectToPage("/CheckoutResult", new { orderId });
+            }
+
+            if (paymentIntent.Status == "canceled" || string.IsNullOrWhiteSpace(paymentIntent.ClientSecret))
+            {
+                ErrorMessage = "This payment is no longer available. Please return to your cart to start again.";
+                return Page();
+            }
+
+            ClientSecret = paymentIntent.ClientSecret;
+            return Page();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Could not load payment intent for pickup order {OrderId}", order.Id);
+            ErrorMessage = "Secure payment is temporarily unavailable. Please try again later.";
+            return Page();
+        }
+    }
+}

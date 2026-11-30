@@ -121,8 +121,9 @@ public class CartTests
             new Dictionary<string, string> { ["PickupDate"] = "2099-01-01" },
             "/Cart?handler=Checkout");
         response.Location().Should().Contain("/Identity/Account/Login");
+        (await client.GetAsync("/Checkout?orderId=1")).Location().Should().Contain("/Identity/Account/Login");
         await client.RegisterAsync("customer@example.com");
-        (await client.GetStringAsync("/Cart")).Should().Contain("Classic roll").And.Contain("Checkout securely");
+        (await client.GetStringAsync("/Cart")).Should().Contain("Classic roll").And.Contain("Continue to checkout");
     }
 
     [Test]

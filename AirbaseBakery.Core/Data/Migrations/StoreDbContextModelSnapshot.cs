@@ -199,10 +199,16 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<DateOnly>("PickupDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("StripePaymentIntentId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("StripeSessionId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("StripePaymentIntentId")
+                        .IsUnique();
 
                     b.HasIndex("StripeSessionId")
                         .IsUnique();

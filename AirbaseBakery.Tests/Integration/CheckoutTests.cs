@@ -197,6 +197,65 @@ public class CheckoutTests
     }
 
     [Test]
+    public async Task PaymentIntentSuccessMarksTheMatchingOrderPaid()
+    {
+        var order = new Order
+        {
+            CustomerId = "customer", StripePaymentIntentId = "pi_test",
+            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 2 }]
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        StripeWebhook webhook = Webhook(Notifications(new FakeEmail()));
+        string payload =
+            "{\"id\":\"evt_pi\",\"type\":\"payment_intent.succeeded\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_test\",\"amount\":850,\"amount_received\":850,\"currency\":\"usd\"}}}";
+
+        await webhook.HandleAsync(Event(payload));
+        await webhook.HandleAsync(Event(payload));
+
+        order.PaymentStatus.Should().Be(PaymentStatuses.Paid);
+        order.NotificationAttempts.Should().Be(1, "duplicate delivery must not process the same event twice");
+    }
+
+    [Test]
+    public async Task PaymentIntentAmountMismatchIsRejected()
+    {
+        db.Orders.Add(new Order
+        {
+            CustomerId = "customer", StripePaymentIntentId = "pi_mismatch",
+            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1 }]
+        });
+        await db.SaveChangesAsync();
+        StripeWebhook webhook = Webhook(Notifications(new FakeEmail()));
+
+        await FluentActions.Awaiting(() => webhook.HandleAsync(Event(
+                "{\"id\":\"evt_pi_mismatch\",\"type\":\"payment_intent.succeeded\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_mismatch\",\"amount\":1,\"amount_received\":1,\"currency\":\"usd\"}}}")))
+            .Should()
+            .ThrowAsync<InvalidDataException>();
+    }
+
+    [Test]
+    public async Task PaymentIntentFailureCanBeRetriedAndCancellationExpiresOrder()
+    {
+        var order = new Order
+        {
+            CustomerId = "customer", StripePaymentIntentId = "pi_cancel",
+            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1 }]
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        StripeWebhook webhook = Webhook(Notifications(new FakeEmail()));
+
+        await webhook.HandleAsync(Event(
+            "{\"id\":\"evt_pi_failed\",\"type\":\"payment_intent.payment_failed\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_cancel\"}}}"));
+        order.PaymentStatus.Should().Be(PaymentStatuses.Pending, "the customer may retry this PaymentIntent");
+
+        await webhook.HandleAsync(Event(
+            "{\"id\":\"evt_pi_canceled\",\"type\":\"payment_intent.canceled\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_cancel\"}}}"));
+        order.PaymentStatus.Should().Be(PaymentStatuses.Expired);
+    }
+
+    [Test]
     public async Task UnpaidCancellationAndFailuresNeverMarkOrderPaid()
     {
         var order = new Order

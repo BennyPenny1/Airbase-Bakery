@@ -29,6 +29,7 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<SiteCopy>().Property(c => c.Id).ValueGeneratedNever();
         builder.Entity<BlockedDate>().HasIndex(x => x.Date).IsUnique();
         builder.Entity<Order>().HasIndex(x => x.StripeSessionId).IsUnique();
+        builder.Entity<Order>().HasIndex(x => x.StripePaymentIntentId).IsUnique();
         builder.Entity<Order>().Ignore(x => x.TotalCents);
         builder.Entity<OrderItem>()
             .HasOne(x => x.Order)

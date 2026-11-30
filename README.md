@@ -11,7 +11,7 @@ dotnet dev-certs https --trust
 dotnet run --project AirbaseBakery.UI --launch-profile https
 ```
 
-Open <https://localhost:7062>. Development creates and migrates a SQLite database at `AirbaseBakery.UI/airbasebakery.db` and stores uploaded images in `AirbaseBakery.UI/product-images/`. The development owner login and startup sync settings are in [appsettings.Development.json](AirbaseBakery.UI/appsettings.Development.json).
+Open <https://localhost:7062>. Development applies SQLite migrations automatically and stores the database at `AirbaseBakery.UI/airbasebakery.db`; uploaded images go in `AirbaseBakery.UI/product-images/`. To start over, stop the app and delete that database file; the next Development launch recreates it by applying all migrations. This permanently removes its users, products, orders, and other database data. The development owner login and startup sync settings are in [appsettings.Development.json](AirbaseBakery.UI/appsettings.Development.json).
 
 Maintenance mode is enabled in the checked-in settings. To browse the public storefront locally, run the following command and restart the app. You can also sign in as the owner to bypass maintenance.
 
@@ -41,51 +41,66 @@ Keep production credentials in Azure Key Vault or another deployment secret stor
 | `Images:Provider`, `Images:LocalDirectory` | Local images default to `product-images` under the content root. Use `AzureBlob` for hosted storage. |
 | `Images:BlobServiceUri`, `Images:ContainerName`, `Images:MaxPhotoBytes` | Azure Blob endpoint, private container (default `images`), and upload limit. |
 | `Email:Provider`, `Email:Resend:ApiKey`, `Email:From`, `Email:Owner` | Set the provider to `Resend`, use a verified sender, and set the inbox for paid-order notifications. The Orders view shows email failures and offers a retry. |
-| `Stripe:SecretKey`, `Stripe:WebhookSecret`, `Stripe:PublicOrigin` | Stripe Checkout credentials and public site origin without a path. |
+| `Stripe:SecretKey`, `Stripe:PublishableKey`, `Stripe:WebhookSecret`, `Stripe:PublicOrigin` | Matching Stripe keys, webhook signing secret, and public HTTPS site origin without a path. The publishable key is public; keep the secret and webhook keys private. |
 | `Maintenance:Enabled`, `Maintenance:BackDate`, `Maintenance:OwnerAccessCode` | Public maintenance page, return date, and optional bypass code. Store the code as a secret. |
 | `Contact:Channels`, `Branding`, `Privacy` | Public contact links, theme and logo, and privacy notice details. See [appsettings.json](AirbaseBakery.UI/appsettings.json). |
 | `KeyVault:Uri` | Load deployment secrets from Azure Key Vault. Conventional names use `--` for nested keys, for example `Stripe--SecretKey`. Existing aliases are listed in [AzureHosting.cs](AirbaseBakery.UI/Infrastructure/AzureHosting.cs). |
 | `DataProtection:BlobUri`, `DataProtection:KeyVaultKeyId` | Share the Data Protection key ring across instances and wrap it with a Key Vault key. |
 | `Serilog:MinimumLevel` | Log verbosity. Logs are readable in development and JSON elsewhere. |
 
-## Stripe checkout
+## Stripe Payment Element checkout
 
 For local testing, start the HTTPS profile and run `stripe login` followed by:
 
 ```powershell
-stripe listen --forward-to https://localhost:7062/stripe/webhook
+stripe listen --forward-to https://localhost:7062/api/stripe/webhook
 ```
 
-Save a Stripe test secret key, the signing secret printed by the CLI, and the local origin as user secrets:
+Save matching Stripe test keys, the signing secret printed by the CLI, and the local origin as user secrets:
 
 ```powershell
 dotnet user-secrets set "Stripe:SecretKey" "sk_test_..." --project AirbaseBakery.UI
+dotnet user-secrets set "Stripe:PublishableKey" "pk_test_..." --project AirbaseBakery.UI
 dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..." --project AirbaseBakery.UI
 dotnet user-secrets set "Stripe:PublicOrigin" "https://localhost:7062" --project AirbaseBakery.UI
 ```
 
+The checkout page uses Stripe's Payment Element for card entry while displaying the order, product photos, pickup date, and total on Airbase Bakery. The server creates each PaymentIntent from its saved order-price snapshot; card details stay with Stripe, and only the verified webhook marks an order paid. The publishable key must match the secret key's mode (`pk_test_` with `sk_test_`, or `pk_live_` with `sk_live_`).
+
+To check that a test secret is stored in Development User Secrets without printing its value, run this from the repository root:
+
+```powershell
+$hasTestKey = $false
+dotnet user-secrets list --project AirbaseBakery.UI | ForEach-Object {
+    if ($_ -match '^Stripe:SecretKey\s*=\s*sk_test_') { $hasTestKey = $true }
+}
+if ($hasTestKey) { 'A Stripe test key is set in User Secrets.' } else { 'No Stripe test key was found in User Secrets.' }
+```
+
+This checks User Secrets only. Environment variables or Key Vault can override that value; the owner dashboard shows a **Stripe test mode** notice when the effective secret key is a test key.
+
 Restart the app and check out with Stripe test card `4242 4242 4242 4242`, a future expiration date, and any CVC. The verified webhook marks the order paid.
 
-For a hosted deployment, set the public HTTPS origin and create the webhook endpoint at `/stripe/webhook`. Disable maintenance mode for the end-to-end test so Stripe can reach the webhook. Subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired`. Test the hosted checkout and the webhook before switching to live credentials. Use the signing secret for the deployed endpoint.
+For a hosted deployment, configure `Stripe__PublishableKey` and the public HTTPS origin in App Service settings, keep the secret and webhook signing keys in Key Vault or another secret store, and create the webhook endpoint at `/api/stripe/webhook`. Disable maintenance mode for the end-to-end test so Stripe can reach the webhook. For new Payment Element checkouts, subscribe to `payment_intent.succeeded` and `payment_intent.canceled`. If old Stripe Checkout Sessions may still complete, keep their `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired` events enabled too. Test the hosted checkout and webhook with test keys before switching to matching live keys; use the signing secret for the deployed endpoint.
 
 ## Azure deployment
 
-The hosted setup uses Linux App Service with .NET 10, Azure SQL, private Blob Storage, Key Vault, and Resend. Grant the App Service managed identity Storage Blob Data Contributor for the storage it uses and Key Vault Secrets User for the configured vault. If Data Protection uses a Key Vault wrapping key, also grant Key Vault Crypto User. For Azure SQL identity authentication, create a database user for the managed identity and grant the app read and write access. Use a separate migration identity with schema-change permissions where appropriate. Create the private Data Protection container before deployment and point App Service health checks at `/healthz`.
+The hosted setup uses Linux App Service with .NET 10, Azure SQL, private Blob Storage, Key Vault, and Resend. Grant the App Service managed identity Storage Blob Data Contributor for the storage it uses and Key Vault Secrets User for the configured vault. If Data Protection uses a Key Vault wrapping key, also grant Key Vault Crypto User. For Azure SQL identity authentication, create a database user for the app identity and grant it read/write access. Use a separate migration identity with schema-change permissions where appropriate. Create the private Data Protection container before deployment and point App Service health checks at `/healthz`.
 
 In App Service environment variables, use `__` for nested configuration, such as `Database__Provider=SqlServer`, `Images__Provider=AzureBlob`, and `Email__Provider=Resend`. Set the required secret values in Key Vault and use `Maintenance__Enabled=false` when the public storefront is ready.
 
-Production migrations are explicit. Take a database restore point, then run these commands using the deployment configuration and credentials:
+The app applies SQLite migrations automatically in Development. For other environments, apply migrations explicitly before launching the app so multiple instances do not race to change the schema. Back up the database first, then run this command using the deployment configuration and credentials:
 
 ```powershell
 dotnet run --project AirbaseBakery.UI -c Release --no-launch-profile -- --migrate-database
 dotnet publish AirbaseBakery.UI -c Release
 ```
 
-Deploy the publish output and verify owner sign-in, image storage, checkout, and Resend delivery. Redeploy the previous build if necessary. If the previous build is incompatible with the new schema, restore the database first.
+Deploy the publish output and verify owner sign-in, image storage, checkout, and Resend delivery. Redeploy the previous build if necessary; if it is incompatible with the new schema, restore the database first.
 
 ## Database changes
 
-The solution has two EF Core migration sets. Add both when changing the data model, using a `dotnet-ef` tool that matches the EF Core major version:
+The solution has two EF Core migration sets, one for SQLite and one for SQL Server. When changing the data model, add a migration for each provider using a `dotnet-ef` tool that matches the EF Core major version:
 
 ```powershell
 dotnet ef migrations add YourMigration --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context StoreDbContext --output-dir Data/Migrations

@@ -92,6 +92,7 @@ public class Order
     public string PaymentStatus { get; set; } = PaymentStatuses.Pending;
     public string FulfillmentStatus { get; set; } = FulfillmentStatuses.Pending;
     public string? StripeSessionId { get; set; }
+    public string? StripePaymentIntentId { get; set; }
     public int NotificationAttempts { get; set; }
     public DateTimeOffset? NotificationSentAt { get; set; }
     public string? NotificationError { get; set; }

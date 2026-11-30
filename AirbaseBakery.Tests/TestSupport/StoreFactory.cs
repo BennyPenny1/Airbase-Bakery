@@ -13,7 +13,8 @@ using SkiaSharp;
 namespace AirbaseBakery.Tests.TestSupport;
 
 /// <summary>
-/// Runs the real application against a private SQLite database, in memory by default. The app migrates it and seeds the owner
+/// Runs the real application against a private SQLite database, in memory by default. The app migrates its schema
+/// and seeds the owner
 /// (<see cref="OwnerEmail"/> / <see cref="OwnerPassword"/>) at startup, exactly as in Development.
 /// </summary>
 public sealed class StoreFactory : WebApplicationFactory<Program>

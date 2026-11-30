@@ -10,13 +10,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages;
 
-/// <summary>Cart review, pickup date selection and hand-off to Stripe Checkout. Guests can build a cart; checkout requires an account.</summary>
+/// <summary>Cart review and order creation. Guests can build a cart; checkout requires an account.</summary>
 public class CartModel(
     CartCookie cart,
     CartPricing pricing,
     StoreCalendar calendar,
     PickupOrders orders,
-    StripeCheckout stripe,
+    StripePaymentIntents stripe,
     StoreDbContext db,
     ILogger<CartModel> logger) : PageModel
 {
@@ -89,9 +89,9 @@ public class CartModel(
                 User.FindFirstValue(ClaimTypes.NameIdentifier)!,
                 PickupDate!.Value,
                 Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity));
-            (string Id, string Url) session = await stripe.CreateAsync(order);
-            await orders.AttachCheckoutSessionAsync(order, session.Id);
-            return Redirect(session.Url);
+            Stripe.PaymentIntent paymentIntent = await stripe.CreateAsync(order);
+            await orders.AttachPaymentIntentAsync(order, paymentIntent.Id);
+            return RedirectToPage("/Checkout", new { orderId = order.Id });
         }
         catch (ArgumentException ex)
         {
@@ -99,7 +99,7 @@ public class CartModel(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Could not create checkout session");
+            logger.LogError(ex, "Could not create a payment intent for pickup checkout");
             ModelState.AddModelError(
                 string.Empty,
                 "Checkout is temporarily unavailable. Please try again later, or contact me to place your order.");
