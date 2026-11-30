@@ -1,10 +1,11 @@
-﻿@using AirbaseBakery.Core.Security
-@using AirbaseBakery.UI
+﻿@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Security
 @using AirbaseBakery.UI.Infrastructure
 @using Microsoft.Extensions.Options
 @inject IOptions<BrandingOptions> Branding
 <!DOCTYPE html>
 @inject CartCookie Cart
+@inject SiteCopyReader SiteCopyReader
 @{
     string path = Context.Request.Path.Value ?? "/";
 
@@ -14,6 +15,7 @@
     }
 
     int cartCount = Cart.ItemCount;
+    SiteCopy siteCopy = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Error", StringComparison.OrdinalIgnoreCase) ? new SiteCopy() : await SiteCopyReader.GetAsync();
 }
 <html lang="en-US">
 <head>
@@ -64,10 +66,9 @@
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav mx-lg-auto gap-lg-1">
                     <li class="nav-item"><a class="nav-link @Active("/")" asp-area="" asp-page="/Index">Home</a></li>
-                    <li class="nav-item"><a class="nav-link @Active("/Catalog")" asp-area="" asp-page="/Catalog">My
-                            bakes</a></li>
-                    <li class="nav-item"><a class="nav-link @Active("/About")" asp-area="" asp-page="/About">My
-                            story</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("/Catalog")" asp-area="" asp-page="/Catalog">My bakes</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("/About")" asp-area="" asp-page="/About">About me</a>
+                    </li>
                     @if (User.IsInRole(Roles.Owner))
                     {
                         <li class="nav-item"><a class="nav-link @Active("/Owner")" asp-area="" asp-page="/Owner/Index">Owner
@@ -103,9 +104,11 @@
                     <partial name="Svg/_BrandMark" model='"brand-mark"'/>
                     <span class="brand-name">Airbase Bakery</span>
                 </a>
-                <p>A home bakery run by a military spouse and mom, sharing warm cinnamon rolls with my community,
-                    wherever the service takes me.</p>
-                <p class="verse mb-0">&ldquo;Taste and see that the Lord is good.&rdquo; Psalm 34:8</p>
+                <p>@siteCopy.FooterAbout</p>
+                @if (!string.IsNullOrWhiteSpace(siteCopy.FooterVerse))
+                {
+                    <p class="verse mb-0">&ldquo;@siteCopy.FooterVerse&rdquo; @siteCopy.FooterVerseReference</p>
+                }
             </div>
             <div class="col-6 col-lg-3">
                 <h2>Visit</h2>

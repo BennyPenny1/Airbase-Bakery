@@ -8,3 +8,7 @@ riderModule.iml
 *.db-wal
 AirbaseBakery.UI/product-images/
 *.DotSettings.user
+
+/publish/
+/app.zip
+.junie/

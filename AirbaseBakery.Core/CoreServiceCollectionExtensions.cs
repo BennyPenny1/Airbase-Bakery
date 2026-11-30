@@ -26,14 +26,19 @@ public static class CoreServiceCollectionExtensions
         services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.Section));
         services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.Section));
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
+        services.AddSingleton<IValidateOptions<ImageStorageOptions>, ImageStorageOptionsValidator>();
         services.AddOptions<ImageStorageOptions>()
             .Bind(configuration.GetSection(ImageStorageOptions.Section))
-            .Validate(
-                options => options.MaxPhotoBytes > 0 && options.MaxPhotoBytes <= int.MaxValue,
-                "Images:MaxPhotoBytes must be between 1 and 2147483647 bytes.")
             .ValidateOnStart();
-        services.Configure<OwnerSeedOptions>(configuration.GetSection(OwnerSeedOptions.Section));
-        services.Configure<ContactOptions>(configuration.GetSection(ContactOptions.Section));
+        OptionsBuilder<OwnerSeedOptions> ownerSeedOptions = services.AddOptions<OwnerSeedOptions>()
+            .Bind(configuration.GetSection(OwnerSeedOptions.Section));
+        if (environment.IsDevelopment())
+        {
+            services.AddSingleton<IValidateOptions<OwnerSeedOptions>, OwnerSeedOptionsValidator>();
+            ownerSeedOptions.ValidateOnStart();
+        }
+        services.AddSingleton<IValidateOptions<ContactOptions>, ContactOptionsValidator>();
+        services.AddOptions<ContactOptions>().Bind(configuration.GetSection(ContactOptions.Section)).ValidateOnStart();
 
         services.AddStoreDatabase(configuration, environment);
 
@@ -86,9 +91,9 @@ public static class CoreServiceCollectionExtensions
         IConfiguration configuration,
         IHostEnvironment environment)
     {
-        string provider = configuration[$"{DatabaseOptions.Section}:{nameof(DatabaseOptions.Provider)}"] ??
-                          DatabaseOptions.Sqlite;
+        string provider = ResolveProvider(configuration, environment);
         string? connectionString = configuration.GetConnectionString("Store");
+
         if (provider.Equals(DatabaseOptions.Sqlite, StringComparison.OrdinalIgnoreCase))
         {
             // Relative SQLite paths resolve against the content root, not the process working directory.
@@ -120,7 +125,10 @@ public static class CoreServiceCollectionExtensions
         }
     }
 
-    public static bool UsesSqlite(this IConfiguration configuration) =>
-        (configuration[$"{DatabaseOptions.Section}:{nameof(DatabaseOptions.Provider)}"] ?? DatabaseOptions.Sqlite)
-        .Equals(DatabaseOptions.Sqlite, StringComparison.OrdinalIgnoreCase);
+    public static bool UsesSqlite(this IConfiguration configuration, IHostEnvironment environment) =>
+        ResolveProvider(configuration, environment).Equals(DatabaseOptions.Sqlite, StringComparison.OrdinalIgnoreCase);
+
+    private static string ResolveProvider(IConfiguration configuration, IHostEnvironment environment) =>
+        configuration[$"{DatabaseOptions.Section}:{nameof(DatabaseOptions.Provider)}"] ??
+        (environment.IsDevelopment() ? DatabaseOptions.Sqlite : DatabaseOptions.SqlServer);
 }

@@ -3,11 +3,7 @@ using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Security;
 using AirbaseBakery.UI.Infrastructure;
-using AirbaseBakery.UI.Pages;
-using AirbaseBakery.UI.Pages.Owner;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.Extensions.Options;
@@ -56,26 +52,7 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
 builder.Services.AddAuthorizationBuilder().AddPolicy(Policies.Owner, policy => policy.RequireRole(Roles.Owner));
 
 builder.Services.AddRazorPages();
-builder.Services.AddOptions<RazorPagesOptions>()
-    .Configure<IOptions<ImageStorageOptions>>((pages, images) =>
-    {
-        pages.Conventions.AuthorizeFolder("/Owner", Policies.Owner);
-        AddPhotoLimits("/Owner/Gallery", GalleryModel.MaxSlides);
-        AddPhotoLimits("/Owner/ProductEdit", ProductEditModel.MaxPhotos);
-        AddPhotoLimits("/CustomRequest", CustomRequestModel.MaxPhotos);
-
-        void AddPhotoLimits(string page, int count)
-        {
-            long requestLimit = count * images.Value.MaxPhotoBytes + 1_000_000;
-            pages.Conventions.AddPageApplicationModelConvention(
-                page,
-                model =>
-                {
-                    model.Filters.Add(new RequestSizeLimitAttribute(requestLimit));
-                    model.Filters.Add(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = requestLimit });
-                });
-        }
-    });
+builder.Services.ConfigureOptions<RazorPagesConfiguration>();
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CartCookie>();
@@ -83,17 +60,25 @@ builder.Services.AddSingleton<IValidateOptions<BrandingOptions>, BrandingOptions
 builder.Services.AddOptions<BrandingOptions>()
     .Bind(builder.Configuration.GetSection(BrandingOptions.Section))
     .ValidateOnStart();
-builder.Services.Configure<PrivacyOptions>(builder.Configuration.GetSection(PrivacyOptions.Section));
-builder.Services.Configure<MaintenanceOptions>(builder.Configuration.GetSection(MaintenanceOptions.Section));
+builder.Services.AddSingleton<IValidateOptions<PrivacyOptions>, PrivacyOptionsValidator>();
+builder.Services.AddOptions<PrivacyOptions>()
+    .Bind(builder.Configuration.GetSection(PrivacyOptions.Section))
+    .ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<MaintenanceOptions>, MaintenanceOptionsValidator>();
+builder.Services.AddOptions<MaintenanceOptions>()
+    .Bind(builder.Configuration.GetSection(MaintenanceOptions.Section))
+    .ValidateOnStart();
 builder.Services.AddTransient<IEmailSender, IdentityEmailSender>();
 builder.Services.AddHealthChecks().AddDbContextCheck<StoreDbContext>();
+
+builder.Services.AddScoped<SiteCopyReader>();
 
 WebApplication app = builder.Build();
 
 // Database: SQLite is migrated automatically in Development. Everywhere else migrations are an explicit
 // deployment step (--migrate-database) so that multiple instances never race to change the schema.
 bool migrateOnly = args.Contains("--migrate-database");
-if (migrateOnly || app.Environment.IsDevelopment() && builder.Configuration.UsesSqlite())
+if (migrateOnly || app.Environment.IsDevelopment() && builder.Configuration.UsesSqlite(app.Environment))
 {
     using IServiceScope scope = app.Services.CreateScope();
     DatabaseInitializer initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();

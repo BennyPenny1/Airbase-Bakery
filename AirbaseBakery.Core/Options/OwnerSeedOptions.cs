@@ -14,3 +14,23 @@ public sealed class OwnerSeedOptions
     /// </summary>
     public bool SyncExistingOwner { get; set; }
 }
+
+public sealed class OwnerSeedOptionsValidator : IValidateOptions<OwnerSeedOptions>
+{
+    public ValidateOptionsResult Validate(string? name, OwnerSeedOptions options)
+    {
+        var errors = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(options.Email))
+        {
+            errors.Add("OwnerSeed:Email is required in Development.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.Password))
+        {
+            errors.Add("OwnerSeed:Password is required in Development.");
+        }
+
+        return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+}

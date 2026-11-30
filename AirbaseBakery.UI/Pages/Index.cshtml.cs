@@ -1,3 +1,4 @@
+using AirbaseBakery.UI.Infrastructure;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
@@ -6,9 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages;
 
-public class IndexModel(StoreDbContext db, StoreCalendar calendar) : PageModel
+public class IndexModel(StoreDbContext db, StoreCalendar calendar, SiteCopyReader copy) : PageModel
 {
     public List<Product> Featured { get; private set; } = [];
+    public SiteCopy Copy { get; private set; } = new();
+    public List<Testimonial> Testimonials { get; private set; } = [];
     public int NoticeDays { get; private set; }
 
     public async Task OnGetAsync()
@@ -33,6 +36,8 @@ public class IndexModel(StoreDbContext db, StoreCalendar calendar) : PageModel
                 .ToListAsync();
         }
 
+        Copy = await copy.GetAsync();
+        Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
         NoticeDays = await calendar.GetNoticeDaysAsync();
     }
 }

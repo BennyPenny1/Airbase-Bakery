@@ -1,15 +1,88 @@
-﻿namespace AirbaseBakery.Core.Options;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace AirbaseBakery.Core.Options;
 
 /// <summary>Public contact details shown on the storefront. Bound from "Contact".</summary>
 public sealed class ContactOptions
 {
     public const string Section = "Contact";
 
+    /// <summary>Where customers can collect orders or where the bakery serves. Optional.</summary>
+    public ContactLocation? Location { get; set; }
+
     /// <summary>Ways customers can reach the owner, in display order. Configured under "Contact:Channels" in appsettings.json.</summary>
     public List<ContactChannel> Channels { get; set; } = [];
 
-    /// <summary>Channels with a safe, usable link (https or mailto), in configured order.</summary>
-    public IEnumerable<ContactChannel> Usable => Channels.Where(c => c.IsUsable);
+    /// <summary>The first usable email channel's address</summary>
+    public string Email => Channels.First(c => c.IsEmail).Url.Trim();
+}
+
+public sealed class ContactOptionsValidator : IValidateOptions<ContactOptions>
+{
+    private static readonly EmailAddressAttribute EmailCheck = new();
+
+    public ValidateOptionsResult Validate(string? name, ContactOptions options)
+    {
+        var errors = new List<string>();
+
+        if (options.Channels.Count == 0)
+        {
+            errors.Add("Contact:Channels needs at least one channel, including an email.");
+        }
+
+        if (options.Location is null || string.IsNullOrWhiteSpace(options.Location.ShortName))
+        {
+            errors.Add("Contact:Location:ShortName is required.");
+        }
+
+        if (options.Location is { MapUrl: { } mapUrl } &&
+            !string.IsNullOrWhiteSpace(mapUrl) &&
+            !(Uri.TryCreate(mapUrl.Trim(), UriKind.Absolute, out Uri? map) && map.Scheme == Uri.UriSchemeHttps))
+        {
+            errors.Add("Contact:Location:MapUrl must be an https:// URL.");
+        }
+
+        for (int i = 0; i < options.Channels.Count; i++)
+        {
+            ContactChannel channel = options.Channels[i];
+            string? problem = Check(channel);
+            if (problem is not null)
+            {
+                errors.Add($"Contact:Channels:{i} ('{channel.Name}') {problem}");
+            }
+        }
+
+        if (options.Channels.Count > 0 && !options.Channels.Any(c => c.IsEmail))
+        {
+            errors.Add("Contact:Channels needs an email channel (a Url that is an email address).");
+        }
+
+        return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+
+    /// <summary>Returns what is wrong with a channel, or null if it is fine.</summary>
+    private static string? Check(ContactChannel channel)
+    {
+        if (string.IsNullOrWhiteSpace(channel.Name))
+        {
+            return "needs a Name.";
+        }
+
+        string url = channel.Url.Trim();
+        if (url.Length == 0)
+        {
+            return "needs a Url.";
+        }
+
+        if (channel.IsEmail)
+        {
+            bool valid = EmailCheck.IsValid(url) && url.IndexOfAny(['?', '#', ' ']) < 0;
+            return valid ? null : "has an invalid email address.";
+        }
+
+        bool isHttps = Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps;
+        return isHttps ? null : "must be an https:// URL or an email address.";
+    }
 }
 
 /// <summary>One contact method, e.g. Facebook, Instagram or email.</summary>
@@ -27,12 +100,16 @@ public sealed class ContactChannel
     public string Text => string.IsNullOrWhiteSpace(Label) ? Name : Label;
     public bool IsEmail => !Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && Url.Contains('@');
     public string Href => IsEmail ? "mailto:" + Url.Trim() : Url.Trim();
+}
 
-    public bool IsUsable =>
-        !string.IsNullOrWhiteSpace(Name) &&
-        !string.IsNullOrWhiteSpace(Url) &&
-        (IsEmail
-            ? new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(Url.Trim()) &&
-              Url.IndexOfAny(['?', '#', ' ']) < 0
-            : Uri.TryCreate(Url.Trim(), UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps);
+public sealed class ContactLocation
+{
+    /// <summary>Public-facing summary, e.g. "Collection in Leeds" or "Delivering within 10 miles of LS6".</summary>
+    public string ShortName { get; set; } = string.Empty;
+
+    /// <summary>Optional full address, only if you want it shown publicly.</summary>
+    public string? Address { get; set; }
+
+    /// <summary>Optional https link to a map.</summary>
+    public string? MapUrl { get; set; }
 }

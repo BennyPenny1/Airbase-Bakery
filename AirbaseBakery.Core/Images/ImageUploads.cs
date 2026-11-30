@@ -109,7 +109,7 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
                 break;
         }
 
-        canvas.DrawBitmap(source, 0, 0);
+        canvas.DrawBitmap(source, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
         return result;
     }
 

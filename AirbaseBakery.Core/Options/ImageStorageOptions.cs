@@ -20,3 +20,52 @@ public sealed class ImageStorageOptions
     public string? BlobConnectionString { get; set; }
     public string ContainerName { get; set; } = "images";
 }
+
+public sealed class ImageStorageOptionsValidator : IValidateOptions<ImageStorageOptions>
+{
+    public ValidateOptionsResult Validate(string? name, ImageStorageOptions options)
+    {
+        var errors = new List<string>();
+
+        if (options.MaxPhotoBytes <= 0 || options.MaxPhotoBytes > int.MaxValue)
+        {
+            errors.Add("Images:MaxPhotoBytes must be between 1 and 2147483647 bytes.");
+        }
+
+        bool isLocal = options.Provider.Equals(ImageStorageOptions.Local, StringComparison.OrdinalIgnoreCase);
+        bool isBlob = options.Provider.Equals(ImageStorageOptions.AzureBlob, StringComparison.OrdinalIgnoreCase);
+
+        if (!isLocal && !isBlob)
+        {
+            errors.Add(
+                $"Images:Provider '{options.Provider}' is not supported. " +
+                $"Use {ImageStorageOptions.Local} or {ImageStorageOptions.AzureBlob}.");
+        }
+
+        if (isBlob)
+        {
+            bool hasUri = !string.IsNullOrWhiteSpace(options.BlobServiceUri);
+            bool hasConnectionString = !string.IsNullOrWhiteSpace(options.BlobConnectionString);
+
+            if (!hasUri && !hasConnectionString)
+            {
+                errors.Add(
+                    "Images:Provider is AzureBlob, so Images:BlobServiceUri or Images:BlobConnectionString is required.");
+            }
+
+            if (hasUri &&
+                !(Uri.TryCreate(options.BlobServiceUri!.Trim(), UriKind.Absolute, out Uri? uri) &&
+                  uri.Scheme == Uri.UriSchemeHttps))
+            {
+                errors.Add("Images:BlobServiceUri must be an https:// URI.");
+            }
+
+            if (string.IsNullOrWhiteSpace(options.ContainerName))
+            {
+                errors.Add("Images:ContainerName is required for AzureBlob.");
+            }
+        }
+
+        return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+}

@@ -46,8 +46,9 @@
             <div class="col-md-4 step">
                 <div class="step-icon" aria-hidden="true">2</div>
                 <h2 class="h4">Pick a pickup day</h2>
-                <p class="text-muted mb-0">Order at least @Model.NoticeDays days ahead so every batch is baked fresh for
-                    you.</p>
+                <p class="text-muted mb-0">
+                    Please order at least @Model.NoticeDays days ahead. Everything is made fresh to order!
+                </p>
             </div>
             <div class="col-md-4 step">
                 <div class="step-icon" aria-hidden="true">3</div>
@@ -86,12 +87,8 @@
         <div class="row g-5 align-items-center">
             <div class="col-lg-6">
                 <p class="eyebrow" style="color: var(--ab-silver)">About me</p>
-                <h2 class="display-6 mb-3">Baked with care, shared with joy.</h2>
-                <p>Military life means new houses, new neighbors and a lot of goodbyes. Through every move, one thing
-                    has always made a new place feel like home: something warm from the oven, shared around the
-                    table.</p>
-                <p class="mb-4">Airbase Bakery grew from that kitchen table. Every roll is made by hand, with faith,
-                    gratitude and the same care I bake for my own family.</p>
+                <h2 class="display-6 mb-3">@Model.Copy.HomeAboutHeading</h2>
+                <p class="mb-4" style="white-space: pre-line">@Model.Copy.HomeAboutBody</p>
                 <a class="btn btn-light-outline" asp-page="/About">Read about me</a>
             </div>
             <div class="col-lg-6">
@@ -109,7 +106,7 @@
                     <div class="col-6">
                         <div class="panel h-100 text-center">
                             <div class="display-font h2 mb-1">Custom bakes</div>
-                            <p class="text-muted mb-0">Birthdays, homecomings &amp; more</p></div>
+                            <p class="text-muted mb-0">Often at no extra charge.</p></div>
                     </div>
                     <div class="col-6">
                         <div class="panel h-100 text-center">
@@ -121,3 +118,26 @@
         </div>
     </div>
 </section>
+
+@if (Model.Testimonials.Count > 0)
+{
+    <section class="section section-silver" aria-labelledby="testimonials-heading">
+        <div class="container">
+            <h2 id="testimonials-heading" class="display-6 mb-4">What customers say</h2>
+            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+                @foreach (Testimonial testimonial in Model.Testimonials)
+                {
+                    <div class="col">
+                        <figure class="panel h-100 mb-0">
+                            <blockquote class="mb-0" style="white-space: pre-line">@testimonial.Quote</blockquote>
+                            @if (!string.IsNullOrWhiteSpace(testimonial.Attribution))
+                            {
+                                <figcaption class="text-muted mt-3">@testimonial.Attribution</figcaption>
+                            }
+                        </figure>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}

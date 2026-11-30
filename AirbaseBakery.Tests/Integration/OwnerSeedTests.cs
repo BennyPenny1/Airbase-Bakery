@@ -28,25 +28,25 @@ public class OwnerSeedTests
     }
 
     [Test]
-    public async Task NothingIsSeededWithoutConfiguration()
+    public void MissingOwnerSeedConfigurationFailsInDevelopment()
     {
         using var factory = new StoreFactory(
             new Dictionary<string, string?> { ["OwnerSeed:Email"] = null, ["OwnerSeed:Password"] = null });
-        using IServiceScope scope = factory.Services.CreateScope();
-        (await scope.ServiceProvider.GetRequiredService<OwnerSeeder>().SeedAsync()).Should()
-            .Be(OwnerSeedResult.NotConfigured);
-        (await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>().GetUsersInRoleAsync(Roles.Owner))
-            .Should()
-            .BeEmpty();
+
+        Action start = () => factory.CreateBrowser();
+
+        start.Should().Throw<OptionsValidationException>()
+            .WithMessage("*OwnerSeed:Email*")
+            .And.Message.Should().Contain("OwnerSeed:Password");
     }
 
     [Test]
     public async Task AnExistingCustomerAccountIsNeverPromoted()
     {
-        using var factory = new StoreFactory(
-            new Dictionary<string, string?> { ["OwnerSeed:Email"] = null, ["OwnerSeed:Password"] = null });
+        using var factory = new StoreFactory();
         using IServiceScope scope = factory.Services.CreateScope();
         UserManager<IdentityUser> users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        await RemoveSeededOwners(users);
         (await users.CreateAsync(
                 new IdentityUser { UserName = "early@example.com", Email = "early@example.com" },
                 StoreFactory.CustomerPassword)).Succeeded.Should()
@@ -64,16 +64,15 @@ public class OwnerSeedTests
     [Test]
     public async Task WeakSeedPasswordsAreRejected()
     {
-        using var factory = new StoreFactory(
-            new Dictionary<string, string?> { ["OwnerSeed:Email"] = null, ["OwnerSeed:Password"] = null });
+        using var factory = new StoreFactory();
         using IServiceScope scope = factory.Services.CreateScope();
+        UserManager<IdentityUser> users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        await RemoveSeededOwners(users);
         OwnerSeeder seeder = ActivatorUtilities.CreateInstance<OwnerSeeder>(
             scope.ServiceProvider,
             Options.Create(new OwnerSeedOptions { Email = "owner2@example.com", Password = "weak" }));
         await FluentActions.Awaiting(() => seeder.SeedAsync()).Should().ThrowAsync<InvalidOperationException>();
-        (await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>()
-                .FindByEmailAsync("owner2@example.com")).Should()
-            .BeNull();
+        (await users.FindByEmailAsync("owner2@example.com")).Should().BeNull();
     }
 
     [Test]
@@ -106,5 +105,14 @@ public class OwnerSeedTests
         (await users.CheckPasswordAsync(owner, "Changed123!")).Should().BeTrue();
         (await SeederWith(true).SeedAsync()).Should()
             .Be(OwnerSeedResult.AlreadyExists, "nothing to change once they match");
+    }
+
+    private static async Task RemoveSeededOwners(UserManager<IdentityUser> users)
+    {
+        foreach (IdentityUser owner in await users.GetUsersInRoleAsync(Roles.Owner))
+        {
+            (await users.RemoveFromRoleAsync(owner, Roles.Owner)).Succeeded.Should().BeTrue();
+            (await users.DeleteAsync(owner)).Succeeded.Should().BeTrue();
+        }
     }
 }

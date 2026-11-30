@@ -14,7 +14,18 @@ public class ProviderSelectionTests
 {
     private static ServiceProvider Build(Dictionary<string, string?> settings)
     {
-        IConfigurationRoot configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        // These tests are about image/email providers, so pin the database to SQLite.
+        var merged = new Dictionary<string, string?>
+        {
+            ["Database:Provider"] = "Sqlite",
+            ["ConnectionStrings:Store"] = "Data Source=:memory:"
+        };
+        foreach (var kv in settings)
+        {
+            merged[kv.Key] = kv.Value; // a test's own settings win
+        }
+
+        IConfigurationRoot configuration = new ConfigurationBuilder().AddInMemoryCollection(merged).Build();
         var environment = new HostingEnvironment { ContentRootPath = Path.GetTempPath() };
         return new ServiceCollection().AddLogging()
             .AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(environment)

@@ -6,15 +6,9 @@
 <div class="row g-5 align-items-center">
     <div class="col-lg-7">
         <p class="eyebrow">About me</p>
-        <h1 class="display-5 mb-4">Welcome to Airbase Bakery</h1>
-        <p class="lead">A home bakery inspired by military family life, faith, and the joy of gathering around something
-            freshly baked.</p>
-        <p>Military life means packing up, moving on and starting over, often far from family. Through every posting,
-            the kitchen has been where a new house becomes a home: cinnamon rolls on a Saturday morning, a batch for the
-            new neighbors, a tray for the squadron get-together.</p>
-        <p>Airbase Bakery is that kitchen, opened up to my community. Every roll is mixed, rolled and swirled by hand in
-            small batches, and baked fresh for the day you collect it.</p>
-        <p>I am grateful for every order. Thank you for supporting a military family's small business.</p>
+        <h1 class="display-5 mb-4">@Model.Copy.AboutHeading</h1>
+        <p class="lead">@Model.Copy.AboutIntro</p>
+        <p style="white-space: pre-line">@Model.Copy.AboutBody</p>
         <div class="d-flex flex-wrap gap-2 mt-4">
             <a class="btn btn-primary" asp-page="/Catalog">Explore my bakes</a>
             <a class="btn btn-outline-primary" asp-page="/CustomRequest">Ask about a custom order</a>
@@ -23,8 +17,14 @@
     <div class="col-lg-5">
         <div class="panel text-center">
             <partial name="Svg/_BrandMark" model='"w-50 mb-3"'/>
-            <p class="verse fs-5 mb-1">&ldquo;Taste and see that the Lord is good.&rdquo;</p>
-            <p class="text-muted mb-0">Psalm 34:8</p>
+            @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerse))
+            {
+                <p class="verse fs-5 mb-1">&ldquo;@Model.Copy.AboutVerse&rdquo;</p>
+                @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerseReference))
+                {
+                    <p class="text-muted mb-0">@Model.Copy.AboutVerseReference</p>
+                }
+            }
         </div>
     </div>
 </div>

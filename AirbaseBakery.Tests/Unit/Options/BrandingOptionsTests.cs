@@ -1,9 +1,9 @@
 ﻿using AirbaseBakery.UI.Infrastructure;
 using Microsoft.Extensions.Options;
 
-namespace AirbaseBakery.Tests.Options;
-
-public class BrandingOptions
+[TestFixture]
+[Category("Unit")]
+public class BrandingOptionsTests
 {
     
     private static ValidateOptionsResult Run(BrandingOptions options) =>

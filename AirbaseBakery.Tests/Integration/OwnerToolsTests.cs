@@ -13,7 +13,7 @@ public class OwnerToolsTests
     private static readonly string[] OwnerPages =
     [
         "/Owner", "/Owner/Orders", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Calendar",
-        "/Owner/Gallery", "/Owner/Financials"
+        "/Owner/Gallery", "/Owner/Financials", "/Owner/SiteContent"
     ];
 
     [Test]
@@ -56,6 +56,45 @@ public class OwnerToolsTests
     }
 
     [Test]
+    public async Task OwnerPublishesSiteCopyAndManagesTestimonials()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        await client.SignInAsOwnerAsync();
+        const string editor = "/Owner/SiteContent";
+        (await client.GetStringAsync("/About")).Should().Contain("Welcome to Airbase Bakery").And.Contain("Psalm 34:8");
+
+        var copy = new Dictionary<string, string>
+        {
+            ["Copy.HomeAboutHeading"] = "About our kitchen",
+            ["Copy.HomeAboutBody"] = "I bake every batch by hand.",
+            ["Copy.AboutHeading"] = "Meet the baker",
+            ["Copy.AboutIntro"] = "A little about my kitchen.",
+            ["Copy.AboutBody"] = "My updated story.",
+            ["Copy.AboutVerse"] = "Let all that you do be done in love.",
+            ["Copy.AboutVerseReference"] = "1 Corinthians 16:14",
+            ["Copy.FooterAbout"] = "A neighborhood bakery.",
+            ["Copy.FooterVerse"] = "",
+            ["Copy.FooterVerseReference"] = ""
+        };
+        (await client.PostFormAsync(editor, copy, editor + "?handler=Copy")).Location().Should().Be(editor);
+        (await client.GetStringAsync("/")).Should().Contain("About our kitchen").And.Contain("I bake every batch by hand.");
+        (await client.GetStringAsync("/About")).Should().Contain("Meet the baker").And.Contain("My updated story.")
+            .And.Contain("1 Corinthians 16:14");
+        (await client.GetStringAsync("/Catalog")).Should().Contain("A neighborhood bakery.").And.NotContain("Psalm 34:8");
+
+        var quote = new Dictionary<string, string> { ["input.Quote"] = "Delicious <rolls>!", ["input.Attribution"] = "Sam" };
+        (await client.PostFormAsync(editor, quote, editor + "?handler=Testimonial")).Location().Should().Contain("#testimonials");
+        (await client.GetStringAsync("/")).Should().Contain("Delicious &lt;rolls&gt;!").And.Contain("Sam");
+        int id = await factory.QueryDbAsync(db => db.Testimonials.Select(t => t.Id).SingleAsync());
+        quote["input.Quote"] = "Even better warm.";
+        await client.PostFormAsync(editor, quote, editor + $"?handler=Testimonial&id={id}");
+        (await client.GetStringAsync("/")).Should().Contain("Even better warm.").And.NotContain("Delicious");
+        await client.PostFormAsync(editor, new Dictionary<string, string>(), editor + $"?handler=DeleteTestimonial&id={id}");
+        (await client.GetStringAsync("/")).Should().NotContain("What customers say");
+    }
+
+    [Test]
     public async Task OwnerAddsHidesAndDeletesBakesAndRejectsInvalidPrices()
     {
         using var factory = new StoreFactory();
@@ -66,7 +105,9 @@ public class OwnerToolsTests
             "/Owner/ProductEdit",
             new Dictionary<string, string>
             {
-                ["Input.Name"] = "Fresh roll", ["Input.Description"] = "Tasty", ["Input.Price"] = "5.50",
+                ["Input.Name"] = "Fresh roll", 
+                ["Input.Description"] = "Tasty", 
+                ["Input.Price"] = "5.50",
                 ["Input.IsAvailable"] = "true"
             },
             ("Input.NewMedia", await TestIcons.PngAsync(), "roll.png"));

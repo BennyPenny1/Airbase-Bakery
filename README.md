@@ -27,6 +27,7 @@ Run the tests with `dotnet test`. The suite includes unit and integration tests.
 - **Orders** contains the preparation queue, pickup calendar, custom requests, and recorded payments. The calendar links to paid pickups by date and offers a private `.ics` subscription. Use **Edit availability** to close or reopen pickup days.
 - **My Bakes** manages prices, photos, visibility, minimum quantities, and optional per-roll production costs. Drag rows or use the arrows and save the order to change the shop and homepage display. Up to three bakes can be marked as favorites.
 - **Financials** shows sales, recorded costs, and estimated net, with an income-and-expense chart, product margins, and a purchase log. A sale copies the bake's cost when created. Adjust the cost on the order or recorded payment. Older sales can have unknown costs. Flag purchases already included in bake costs to avoid deducting them twice.
+- **Site content** edits the About Me copy, footer, and their verses, and manages homepage testimonials.
 - **Gallery photos** controls the slideshow on the About page.
 
 ## Configuration

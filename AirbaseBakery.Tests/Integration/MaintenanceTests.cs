@@ -66,22 +66,4 @@ public class MaintenanceTests
         (await browser.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
     }
-
-    [Test]
-    public async Task OwnerCanSignInDuringMaintenanceWithoutAnAccessCode()
-    {
-        using var factory = new StoreFactory(
-            new Dictionary<string, string?>
-            {
-                ["Maintenance:Enabled"] = "true",
-                ["Maintenance:OwnerAccessCode"] = string.Empty
-            });
-        HttpClient owner = factory.CreateBrowser();
-        string maintenance = await owner.GetStringAsync("/Maintenance");
-        maintenance.Should().Contain("Sign in to your owner account").And.Contain("/Identity/Account/Login");
-        await owner.SignInAsOwnerAsync();
-        (await owner.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await owner.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
-    }
 }

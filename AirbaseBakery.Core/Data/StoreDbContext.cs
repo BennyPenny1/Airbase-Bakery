@@ -8,6 +8,8 @@ public class StoreDbContext : IdentityDbContext
 {
     public StoreDbContext(DbContextOptions<StoreDbContext> options) : base(options) { }
     protected StoreDbContext(DbContextOptions options) : base(options) { }
+    public DbSet<SiteCopy> SiteCopy => Set<SiteCopy>();
+    public DbSet<Testimonial> Testimonials => Set<Testimonial>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<StoreSettings> StoreSettings => Set<StoreSettings>();
     public DbSet<BlockedDate> BlockedDates => Set<BlockedDate>();
@@ -24,6 +26,7 @@ public class StoreDbContext : IdentityDbContext
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<SiteCopy>().Property(c => c.Id).ValueGeneratedNever();
         builder.Entity<BlockedDate>().HasIndex(x => x.Date).IsUnique();
         builder.Entity<Order>().HasIndex(x => x.StripeSessionId).IsUnique();
         builder.Entity<Order>().Ignore(x => x.TotalCents);

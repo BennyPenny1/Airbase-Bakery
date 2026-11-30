@@ -3,7 +3,7 @@
 @using Microsoft.Extensions.Options
 @inject IOptions<ContactOptions> Contact
 <div class="d-flex flex-wrap gap-2">
-    @foreach (ContactChannel channel in Contact.Value.Usable)
+    @foreach (ContactChannel channel in Contact.Value.Channels)
     {
         if (channel.IsEmail)
         {

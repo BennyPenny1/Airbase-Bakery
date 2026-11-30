@@ -1,0 +1,12 @@
+@model AirbaseBakery.Core.Models.Testimonial
+<form method="post" asp-page="/Owner/SiteContent" asp-page-handler="Testimonial" asp-route-id="@Model.Id">
+    <div class="mb-3">
+        <label class="form-label" for="quote-@Model.Id">Customer quote</label>
+        <textarea class="form-control" id="quote-@Model.Id" name="input.Quote" rows="3" maxlength="1000" required>@Model.Quote</textarea>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="credit-@Model.Id">Name or attribution (optional)</label>
+        <input class="form-control" id="credit-@Model.Id" name="input.Attribution" maxlength="120" value="@Model.Attribution"/>
+    </div>
+    <button type="submit" class="btn btn-outline-primary">@(Model.Id == 0 ? "Add testimonial" : "Save testimonial")</button>
+</form>

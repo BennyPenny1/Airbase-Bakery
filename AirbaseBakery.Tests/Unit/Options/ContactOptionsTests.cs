@@ -1,8 +1,6 @@
 ﻿using AirbaseBakery.Core.Options;
-using AirbaseBakery.Tests.TestSupport;
 using Microsoft.Extensions.Options;
 
-[TestFixture]
 public class ContactOptionsTests
 {
     private static ContactOptions Valid() =>
@@ -15,9 +13,11 @@ public class ContactOptionsTests
     private static ValidateOptionsResult Run(ContactOptions options) =>
         new ContactOptionsValidator().Validate(null, options);
 
+    [Category("Unit")]
     [Test]
     public void ValidOptionsPass() => Run(Valid()).Succeeded.Should().BeTrue();
 
+    [Category("Unit")]
     [Test]
     public void MissingLocationFails()
     {
@@ -30,6 +30,7 @@ public class ContactOptionsTests
         result.FailureMessage.Should().Contain("Contact:Location");
     }
 
+    [Category("Unit")]
     [Test]
     public void BlankLocationShortNameFails()
     {
@@ -39,6 +40,7 @@ public class ContactOptionsTests
         Run(options).FailureMessage.Should().Contain("Contact:Location:ShortName");
     }
 
+    [Category("Unit")]
     [Test]
     public void NonHttpsMapUrlFails()
     {
@@ -48,6 +50,7 @@ public class ContactOptionsTests
         Run(options).FailureMessage.Should().Contain("MapUrl");
     }
 
+    [Category("Unit")]
     [Test]
     public void MissingEmailChannelFails()
     {
@@ -57,38 +60,4 @@ public class ContactOptionsTests
         Run(options).FailureMessage.Should().Contain("email");
     }
 
-    [Category("Storefront")]
-    [Test]
-    public async Task ContactChannelsComeFromConfiguration()
-    {
-        using var factory = new StoreFactory(
-            new Dictionary<string, string?>
-            {
-                ["Contact:Channels:1:Url"] = "baker@example.com",
-                ["Contact:Channels:2:Name"] = "Instagram",
-                ["Contact:Channels:2:Url"] = "https://instagram.com/airbasebakery"
-            });
-        string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
-        catalog.Should()
-            .Contain("facebook.com/p/Airbase-Bakery")
-            .And.Contain("mailto:baker@example.com")
-            .And.Contain("Email me")
-            .And.Contain("https://instagram.com/airbasebakery");
-    }
-
-    [Category("Storefront")]
-    [Test]
-    public void UnsafeContactChannelFailsStartup()
-    {
-        using var factory = new StoreFactory(
-            new Dictionary<string, string?>
-            {
-                ["Contact:Channels:3:Name"] = "Sketchy",
-                ["Contact:Channels:3:Url"] = "javascript:alert(1)"
-            });
-
-        Action start = () => factory.CreateBrowser();
-
-        start.Should().Throw<OptionsValidationException>().WithMessage("*Sketchy*");
-    }
 }

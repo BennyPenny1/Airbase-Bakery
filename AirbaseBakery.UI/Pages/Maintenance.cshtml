@@ -314,7 +314,7 @@
                     <p class="sub">We&rsquo;ll be back soon</p>
                     <p class="msg">
                         The ovens are down for a little maintenance and the crew is getting everything squared away.
-                        Check back shortly &mdash; fresh bakes are on the way.
+                        Check back shortly - fresh bakes are on the way.
                     </p>
                     @if (Model.BackDate != default)
                     {
@@ -323,7 +323,7 @@
                             @Model.BackDate.ToString("MMM d, yyyy").ToUpperInvariant()
                         </div>
                     }
-                    <p class="signoff">&mdash; Thanks for your patience. Faith, family &amp; freshly baked.</p>
+                    <p class="signoff">Thanks for your patience.</p>
                     <div class="stripes bottom" aria-hidden="true"></div>
                 </main>
             </div>
@@ -340,8 +340,6 @@
                        required/>
                 <button type="submit">Enter</button>
             </form>
-            <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Url.Page("/Owner/Index")">Sign in to
-                your owner account</a>
             @if (Model.CodeRejected)
             {
                 <div class="error">That code didn&rsquo;t work.</div>

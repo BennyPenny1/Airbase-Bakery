@@ -82,6 +82,36 @@ public sealed class BrandingOptions
     }
 }
 
+internal sealed partial class BrandingOptionsValidator : IValidateOptions<BrandingOptions>
+{
+    public ValidateOptionsResult Validate(string? name, BrandingOptions options)
+    {
+        ThemeColors c = options.Colors;
+        (string Name, string? Value)[] colors =
+        [
+            (nameof(c.Primary), c.Primary),
+            (nameof(c.PrimaryDark), c.PrimaryDark),
+            (nameof(c.Accent), c.Accent),
+            (nameof(c.AccentText), c.AccentText),
+            (nameof(c.Highlight), c.Highlight),
+            (nameof(c.Sand), c.Sand),
+            (nameof(c.Background), c.Background),
+            (nameof(c.Text), c.Text),
+            (nameof(c.MutedText), c.MutedText),
+            (nameof(c.Border), c.Border)
+        ];
+
+        string[] errors = colors.Where(color => color.Value is null || !HexPattern().IsMatch(color.Value))
+            .Select(color => $"Branding:Colors:{color.Name} must be a hex color in #RGB or #RRGGBB format.")
+            .ToArray();
+
+        return errors.Length == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+
+    [GeneratedRegex(@"\A#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\z")]
+    private static partial Regex HexPattern();
+}
+
 /// <summary>Required theme colors as #RGB or #RRGGBB.</summary>
 public sealed class ThemeColors
 {
@@ -112,34 +142,4 @@ public sealed class ThemeColors
     public string? MutedText { get; set; }
 
     public string? Border { get; set; }
-}
-
-internal sealed partial class BrandingOptionsValidator : IValidateOptions<BrandingOptions>
-{
-    public ValidateOptionsResult Validate(string? name, BrandingOptions options)
-    {
-        ThemeColors c = options.Colors;
-        (string Name, string? Value)[] colors =
-        [
-            (nameof(c.Primary), c.Primary),
-            (nameof(c.PrimaryDark), c.PrimaryDark),
-            (nameof(c.Accent), c.Accent),
-            (nameof(c.AccentText), c.AccentText),
-            (nameof(c.Highlight), c.Highlight),
-            (nameof(c.Sand), c.Sand),
-            (nameof(c.Background), c.Background),
-            (nameof(c.Text), c.Text),
-            (nameof(c.MutedText), c.MutedText),
-            (nameof(c.Border), c.Border)
-        ];
-
-        string[] errors = colors.Where(color => color.Value is null || !HexPattern().IsMatch(color.Value))
-            .Select(color => $"Branding:Colors:{color.Name} must be a hex color in #RGB or #RRGGBB format.")
-            .ToArray();
-
-        return errors.Length == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
-    }
-
-    [GeneratedRegex(@"\A#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\z")]
-    private static partial Regex HexPattern();
 }
