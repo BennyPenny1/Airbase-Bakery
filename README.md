@@ -100,11 +100,11 @@ Deploy the publish output and verify owner sign-in, image storage, checkout, and
 
 ## Database changes
 
-The solution has two EF Core migration sets, one for SQLite and one for SQL Server. When changing the data model, add a migration for each provider using a `dotnet-ef` tool that matches the EF Core major version:
+The solution has two EF Core migration sets, one for SQLite and one for SQL Server. When changing the data model, add a migration for each provider using a `dotnet-ef` tool that matches the EF Core major version. Use the `Release` configuration so a running Development app does not lock the Debug build output:
 
 ```powershell
-dotnet ef migrations add YourMigration --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context StoreDbContext --output-dir Data/Migrations
-dotnet ef migrations add YourMigration --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context SqlServerStoreDbContext --output-dir Data/SqlServerMigrations
+dotnet ef migrations add YourMigration --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context StoreDbContext --output-dir Data/Migrations --configuration Release
+dotnet ef migrations add YourMigration --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context SqlServerStoreDbContext --output-dir Data/SqlServerMigrations --configuration Release
 ```
 
 For a SQLite-to-Azure SQL transfer, stop writes, back up SQLite, and migrate the target before copying data. Preserve identity values and copy parent tables before their dependents, including product photos, request photos, order items, recorded payments, and purchases. Keep the target's own migration history. Upload stored images under the same names and verify counts and owner workflows before switching traffic.

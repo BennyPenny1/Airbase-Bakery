@@ -96,14 +96,14 @@ if (migrateOnly || app.Environment.IsDevelopment() && builder.Configuration.Uses
     }
 }
 
-using (IServiceScope scope = app.Services.CreateScope())
-{
-    await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().SeedAsync();
-}
-
 if (migrateOnly)
 {
     return;
+}
+
+using (IServiceScope scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().SeedAsync();
 }
 
 app.UseForwardedHeaders();
