@@ -10,16 +10,16 @@
 *@
 @if (Branding.Value.SafeLogoUrl is { } logo)
 {
-    <img class="@(Model ?? "brand-mark")" src="@logo" alt="" style="object-fit: contain"/>
+    <img class="@(Model ?? "brand-mark") brand-mark-image" src="@logo" alt=""/>
     return;
 }
 <svg class="@(Model ?? "brand-mark")" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-    <circle cx="32" cy="32" r="31" style="fill:var(--ab-blue-700)"/>
-    <circle cx="32" cy="32" r="27" fill="none" style="stroke:var(--ab-silver)" stroke-width="2.5"/>
+    <circle class="brand-mark-disc" cx="32" cy="32" r="31"/>
+    <circle class="brand-mark-ring" cx="32" cy="32" r="27" fill="none" stroke-width="2.5"/>
     @* Spiral of half-circles that grow by 2 each turn, centred on (32, 37). *@
     <path d="M32 37 a2 2 0 0 1 4 0 a4 4 0 0 1 -8 0 a6 6 0 0 1 12 0 a8 8 0 0 1 -16 0 a10 10 0 0 1 20 0 a12 12 0 0 1 -24 0"
-          fill="none" style="stroke:var(--ab-silver)" stroke-width="2.4" stroke-linecap="round"/>
+          class="brand-mark-swirl" fill="none" stroke-width="2.4" stroke-linecap="round"/>
     @* Five-point star centred on (32, 15.5), outer radius 6. *@
     <path d="M32 9.5 L33.41 13.56 L37.71 13.65 L34.28 16.24 L35.53 20.35 L32 17.9 L28.47 20.35 L29.72 16.24 L26.29 13.65 L30.59 13.56Z"
-          style="fill:#fff;stroke:var(--ab-red)" stroke-width="1" stroke-linejoin="round"/>
+          class="brand-mark-star" stroke-width="1" stroke-linejoin="round"/>
 </svg>

@@ -1,0 +1,32 @@
+.finance-flow-chart {
+    height: 11rem;
+}
+
+.stat-tile {
+    background: #fff;
+    border: 1px solid var(--ab-blue-200);
+    border-radius: var(--ab-radius);
+    padding: 1rem 1.25rem;
+    height: 100%;
+}
+
+.stat-tile .label {
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--ab-muted);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+
+.stat-tile .value {
+    font-family: var(--ab-serif);
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--ab-blue-900);
+    line-height: 1.1;
+}
+
+.stat-tile .note {
+    font-size: .8rem;
+    color: var(--ab-muted);
+}

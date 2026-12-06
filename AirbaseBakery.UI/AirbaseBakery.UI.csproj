@@ -25,4 +25,6 @@
         <ProjectReference Include="..\AirbaseBakery.Core\AirbaseBakery.Core.csproj"/>
     </ItemGroup>
 
+    <Import Project="Build\Css.targets"/>
+
 </Project>

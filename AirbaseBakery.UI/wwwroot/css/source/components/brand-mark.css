@@ -1,0 +1,17 @@
+.brand-mark-image {
+    object-fit: contain;
+}
+
+.brand-mark-disc {
+    fill: var(--ab-blue-700);
+}
+
+.brand-mark-ring,
+.brand-mark-swirl {
+    stroke: var(--ab-silver);
+}
+
+.brand-mark-star {
+    fill: #fff;
+    stroke: var(--ab-red);
+}

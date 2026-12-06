@@ -1,0 +1,76 @@
+<Project>
+    <PropertyGroup>
+        <CssMinifierVersion>1.24.1</CssMinifierVersion>
+        <CssBundleOutput>$(MSBuildProjectDirectory)\wwwroot\css\site.min.css</CssBundleOutput>
+        <CssTargetsFile>$(MSBuildProjectDirectory)\Build\Css.targets</CssTargetsFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="NUglify" Version="$(CssMinifierVersion)" PrivateAssets="all" IncludeAssets="none"/>
+
+        <CssBundleSource Include="wwwroot\lib\bootstrap\dist\css\bootstrap.min.css"/>
+        <CssBundleSource Include="wwwroot\css\source\base\variables.css"/>
+        <CssBundleSource Include="wwwroot\css\source\base\reset.css"/>
+        <CssBundleSource Include="wwwroot\css\source\base\typography.css"/>
+        <CssBundleSource Include="wwwroot\css\source\layout\header.css"/>
+        <CssBundleSource Include="wwwroot\css\source\layout\navigation.css"/>
+        <CssBundleSource Include="wwwroot\css\source\layout\footer.css"/>
+        <CssBundleSource Include="wwwroot\css\source\components\buttons.css"/>
+        <CssBundleSource Include="wwwroot\css\source\components\forms.css"/>
+        <CssBundleSource Include="wwwroot\css\source\components\cards.css"/>
+        <CssBundleSource Include="wwwroot\css\source\components\photo-sorter.css"/>
+        <CssBundleSource Include="wwwroot\css\source\components\brand-mark.css"/>
+        <CssBundleSource Include="wwwroot\css\source\components\status.css"/>
+        <CssBundleSource Include="wwwroot\css\source\utilities\spacing.css"/>
+        <CssBundleSource Include="wwwroot\css\source\utilities\visibility.css"/>
+
+        <Content Include="wwwroot\css\site.min.css"
+                 Condition="!Exists('wwwroot\css\site.min.css')"
+                 CopyToOutputDirectory="PreserveNewest"
+                 CopyToPublishDirectory="PreserveNewest"/>
+        <Content Update="wwwroot\css\site.min.css"
+                 CopyToOutputDirectory="PreserveNewest"
+                 CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+
+    <UsingTask TaskName="MinifyCssBundle"
+               TaskFactory="RoslynCodeTaskFactory"
+               AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <InputFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true"/>
+            <OutputFile ParameterType="System.String" Required="true"/>
+        </ParameterGroup>
+        <Task>
+            <Reference Include="$(NuGetPackageRoot)nuglify\$(CssMinifierVersion)\lib\netstandard2.0\NUglify.dll"/>
+            <Using Namespace="System.IO"/>
+            <Using Namespace="System.Linq"/>
+            <Using Namespace="System.Text"/>
+            <Using Namespace="NUglify"/>
+            <Code Type="Fragment" Language="cs"><![CDATA[
+                var css = string.Join(Environment.NewLine, InputFiles.Select(file => File.ReadAllText(file.ItemSpec)));
+                var result = Uglify.Css(css);
+
+                if (result.HasErrors)
+                {
+                    foreach (var error in result.Errors)
+                    {
+                        Log.LogError(error.ToString());
+                    }
+
+                    return false;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(OutputFile)!);
+                File.WriteAllText(OutputFile, result.Code, new UTF8Encoding(false));
+            ]]></Code>
+        </Task>
+    </UsingTask>
+
+    <Target Name="BundleGlobalCss"
+            BeforeTargets="ResolveProjectStaticWebAssets;ComputeFilesToPublish"
+            Inputs="@(CssBundleSource);$(CssTargetsFile)"
+            Outputs="$(CssBundleOutput)"
+            Condition="'$(DesignTimeBuild)' != 'true'">
+        <MinifyCssBundle InputFiles="@(CssBundleSource)" OutputFile="$(CssBundleOutput)"/>
+    </Target>
+</Project>

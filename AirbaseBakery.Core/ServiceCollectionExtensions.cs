@@ -12,7 +12,7 @@ using Resend;
 
 namespace AirbaseBakery.Core;
 
-public static class CoreServiceCollectionExtensions
+public static class ServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the backend: database, options, domain services and the default (local / SMTP) integrations.

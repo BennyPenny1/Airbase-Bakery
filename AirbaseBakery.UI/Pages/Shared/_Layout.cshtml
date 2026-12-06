@@ -26,8 +26,8 @@
           content="Airbase Bakery: home-baked cinnamon rolls made with faith, family and care. Order ahead for pickup."/>
     <meta name="theme-color" content="@Branding.Value.ThemeColor"/>
     <link rel="icon" href="@(Branding.Value.SafeLogoUrl ?? "~/img/brand-icon.svg")" asp-append-version="true"/>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
+    <link rel="stylesheet" href="~/css/site.min.css" asp-append-version="true"/>
+    <link rel="stylesheet" href="~/AirbaseBakery.UI.styles.css" asp-append-version="true"/>
     <style>@Html.Raw(Branding.Value.ThemeCss())</style>
     @await RenderSectionAsync("Head", false)
 </head>

@@ -1,0 +1,30 @@
+.hero-badge-background {
+    fill: var(--ab-blue-900);
+}
+
+.hero-badge-outline,
+.hero-badge-inner,
+.hero-badge-swirl {
+    stroke: var(--ab-silver);
+}
+
+.hero-badge-inner {
+    fill: var(--ab-blue-700);
+}
+
+.hero-badge-lettering {
+    fill: var(--ab-silver-100);
+}
+
+.hero-badge-star {
+    fill: var(--ab-gold);
+    stroke: var(--ab-red-700);
+}
+
+.hero-badge {
+    width: min(100%, 420px);
+    aspect-ratio: 1;
+    margin-inline: auto;
+    display: block;
+    filter: drop-shadow(0 1.5rem 2.5rem rgba(0, 0, 0, .35));
+}

@@ -52,10 +52,9 @@ else
                         <input type="hidden" form="bake-order-form" name="bakeIds" value="@product.Id"/>
                         <div class="d-flex gap-1 align-items-center">
                             <span data-bake-drag
-                                  class="px-1 text-muted"
+                                  class="px-1 text-muted bake-reorder-handle"
                                   aria-hidden="true"
-                                  title="Drag to reorder"
-                                  style="cursor: grab; touch-action: none">&#x2630;</span>
+                                  title="Drag to reorder">&#x2630;</span>
                             <button class="btn btn-sm btn-outline-secondary" type="button" data-bake-move="up"
                                     aria-label="Move @product.Name up">&uarr;
                             </button>

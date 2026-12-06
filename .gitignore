@@ -7,6 +7,7 @@ riderModule.iml
 *.db-shm
 *.db-wal
 AirbaseBakery.UI/product-images/
+AirbaseBakery.UI/wwwroot/css/site.min.css
 *.DotSettings.user
 
 /publish/

@@ -2,6 +2,10 @@
 @{ Layout = "/Pages/Shared/_Layout.cshtml"; }
 @RenderBody()
 
+@section Head {
+    @await RenderSectionAsync("Head", false)
+}
+
 @section Scripts {
     @await RenderSectionAsync("Scripts", false)
 }

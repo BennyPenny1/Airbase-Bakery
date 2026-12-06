@@ -1,0 +1,70 @@
+.announcement {
+    background: var(--ab-blue-900);
+    color: var(--ab-silver-100);
+    font-size: .85rem;
+    text-align: center;
+    padding: .4rem 1rem;
+    letter-spacing: .02em;
+}
+
+.announcement a {
+    color: #fff;
+}
+
+.site-nav {
+    background: color-mix(in srgb, var(--ab-cream) 96%, transparent);
+    backdrop-filter: saturate(140%) blur(6px);
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    text-decoration: none;
+}
+
+.brand-mark {
+    width: 2.6rem;
+    height: 2.6rem;
+    flex: none;
+}
+
+.brand-name {
+    font-family: var(--ab-serif);
+    font-weight: 700;
+    font-size: 1.35rem;
+    color: var(--ab-blue-900);
+    line-height: 1;
+}
+
+.brand-tag {
+    display: block;
+    font-size: .68rem;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--ab-red-700);
+    font-weight: 700;
+    margin-top: .2rem;
+}
+
+.cart-link {
+    position: relative;
+}
+
+.cart-count {
+    position: absolute;
+    top: -.1rem;
+    right: -.2rem;
+    min-width: 1.3rem;
+    height: 1.3rem;
+    padding: 0 .3rem;
+    border-radius: 999px;
+    background: var(--ab-red-700);
+    color: #fff;
+    font-size: .72rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}

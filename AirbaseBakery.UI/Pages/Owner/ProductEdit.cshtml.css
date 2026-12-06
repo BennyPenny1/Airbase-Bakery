@@ -1,0 +1,21 @@
+.product-edit-form {
+    max-width: 56rem;
+}
+
+.product-price-fields {
+    max-width: 30rem;
+}
+
+.product-edit-field-narrow {
+    max-width: 20rem;
+}
+
+.image-preview {
+    width: 100%;
+    max-width: 280px;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: .75rem;
+    border: 1px solid var(--bs-border-color);
+    background: var(--ab-blue-100);
+}

@@ -1,0 +1,52 @@
+.notice {
+    background: var(--ab-blue-100);
+    border-left: 4px solid var(--ab-blue-700);
+    border-radius: .65rem;
+    padding: 1rem 1.25rem;
+}
+
+.bake-card.custom {
+    background: linear-gradient(160deg, var(--ab-blue-700), var(--ab-blue-900));
+    color: var(--ab-silver-100);
+    border: none;
+}
+
+.bake-card.custom h3 {
+    color: #fff;
+}
+
+.bake-card.custom p {
+    color: color-mix(in srgb, var(--ab-silver-100) 85%, transparent);
+}
+
+.bake-card.custom .media {
+    background: transparent;
+}
+
+.bake-card.add-bake {
+    background: var(--ab-blue-100);
+    border: 2px dashed var(--ab-blue-600);
+    box-shadow: none;
+    color: var(--ab-blue-700);
+}
+
+.bake-card.add-bake .media {
+    background: transparent;
+    position: relative;
+}
+
+.bake-card.add-bake .plus-badge {
+    position: absolute;
+    right: 28%;
+    bottom: 14%;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 50%;
+    background: var(--ab-red-700);
+    color: #fff;
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 2.5rem;
+    text-align: center;
+    box-shadow: var(--ab-shadow);
+}

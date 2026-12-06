@@ -1,0 +1,86 @@
+.calendar-legend-closed {
+    background: rgba(122, 31, 26, .3);
+}
+
+.calendar-legend-pickups {
+    background: var(--ab-blue-700);
+}
+
+.owner-calendar {
+    --fc-border-color: var(--ab-blue-200);
+    --fc-button-bg-color: var(--ab-blue-700);
+    --fc-button-border-color: var(--ab-blue-700);
+    --fc-button-hover-bg-color: var(--ab-blue-900);
+    --fc-button-hover-border-color: var(--ab-blue-900);
+    --fc-button-active-bg-color: var(--ab-blue-950);
+    --fc-button-active-border-color: var(--ab-blue-950);
+    --fc-today-bg-color: rgba(201, 154, 61, .14);
+    --fc-highlight-color: rgba(122, 31, 26, .15);
+}
+
+.owner-calendar ::deep .fc-toolbar-title {
+    font-family: var(--ab-serif);
+    color: var(--ab-blue-900);
+}
+
+.owner-calendar.editing-availability ::deep .fc-daygrid-day:not(.fc-day-past) {
+    cursor: pointer;
+}
+
+@media (max-width: 575.98px) {
+    .owner-calendar ::deep .fc-header-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+
+    .owner-calendar ::deep .fc-header-toolbar .fc-toolbar-chunk:nth-child(2) {
+        order: -1;
+        width: 100%;
+    }
+
+    .owner-calendar ::deep .fc-toolbar-title {
+        font-size: 1.25rem;
+    }
+
+    .owner-calendar ::deep .fc-button {
+        font-size: .85rem;
+    }
+}
+
+.owner-calendar ::deep .fc-day-past {
+    opacity: .55;
+    cursor: default;
+}
+
+.owner-calendar ::deep .fc-bg-event.closed-day {
+    background: repeating-linear-gradient(45deg, rgba(122, 31, 26, .22) 0 6px, rgba(122, 31, 26, .1) 6px 12px);
+    opacity: 1;
+}
+
+.owner-calendar ::deep .fc-bg-event.closed-day .fc-event-title {
+    color: #7a1f1a;
+    font-weight: 700;
+    font-style: normal;
+    font-size: .75rem;
+}
+
+.owner-calendar ::deep .fc-event.pickup {
+    background: var(--ab-blue-700);
+    border-color: var(--ab-blue-700);
+}
+
+.calendar-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    margin-right: 1rem;
+    font-size: .85rem;
+}
+
+.calendar-legend i {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    display: inline-block;
+}

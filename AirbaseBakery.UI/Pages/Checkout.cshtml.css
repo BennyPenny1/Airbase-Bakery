@@ -1,0 +1,33 @@
+.checkout-error-panel {
+    max-width: 42rem;
+}
+
+.checkout-line {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: .75rem;
+}
+
+.checkout-pickup {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    border-top: 1px solid var(--bs-border-color);
+    padding-top: 1rem;
+}
+
+.checkout-payment {
+    position: sticky;
+    top: 6rem;
+}
+
+.checkout-trust {
+    color: var(--bs-secondary-color);
+    font-size: .85rem;
+    text-align: center;
+}
+
+@media (max-width: 991.98px) {
+    .checkout-payment {
+        position: static;
+    }
+}

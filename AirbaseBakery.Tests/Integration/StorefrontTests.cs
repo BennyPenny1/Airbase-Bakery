@@ -47,9 +47,17 @@ public class StorefrontTests
             using HttpResponseMessage icon = await client.GetAsync(WebUtility.HtmlDecode(iconLink.Groups[1].Value));
             icon.StatusCode.Should().Be(HttpStatusCode.OK);
             icon.Content.Headers.ContentType?.MediaType.Should().Be("image/svg+xml");
-            html.Should()
-                .Contain("var(--ab-blue-700", "the built-in emblem is used")
-                .And.Contain("--ab-blue-700:#24477e", "appsettings defines the default palette");
+            Match siteStylesheetLink = Regex.Match(
+                html,
+                "href=\"(?<href>/css/site\\.min(?:\\.[^/\"]+)?\\.css[^\"]*)\"");
+            siteStylesheetLink.Success.Should().BeTrue();
+            using HttpResponseMessage siteStylesheet =
+                await client.GetAsync(WebUtility.HtmlDecode(siteStylesheetLink.Groups["href"].Value));
+            siteStylesheet.StatusCode.Should().Be(HttpStatusCode.OK);
+            string siteCss = await siteStylesheet.Content.ReadAsStringAsync();
+            siteCss.Should().Contain(".brand-mark-disc");
+            Regex.IsMatch(siteCss, @"fill:\s*var\(--ab-blue-700\)").Should().BeTrue();
+            html.Should().Contain("--ab-blue-700:#24477e", "appsettings defines the default palette");
         }
 
         using var factory = new StoreFactory(
@@ -119,6 +127,56 @@ public class StorefrontTests
 
     [Category("Storefront")]
     [Test]
+    public async Task ScopedStylesheetIsServedAndMatchesPageMarkup()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        string html = await client.GetStringAsync("/");
+        Match stylesheetLink = Regex.Match(
+            html,
+            "<link rel=\"stylesheet\" href=\"(?<href>[^\"]*AirbaseBakery\\.UI[^\"]*\\.styles\\.css(?:\\?[^\"]*)?)\"");
+        stylesheetLink.Success.Should().BeTrue();
+
+        using HttpResponseMessage response = await client.GetAsync(WebUtility.HtmlDecode(stylesheetLink.Groups["href"].Value));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        string css = await response.Content.ReadAsStringAsync();
+        Match scopedRule = Regex.Match(css, @"\.home-about-eyebrow(?<scope>\[b-[a-z0-9]+\])");
+        scopedRule.Success.Should().BeTrue();
+        html.Should().Contain(scopedRule.Groups["scope"].Value.Trim('[', ']'));
+    }
+
+    [Test]
+    public async Task SharedPhotoAndVerseStylesAreServedGlobally()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        string html = await client.GetStringAsync("/About");
+        Match link = Regex.Match(html, "href=\"(?<href>/css/site\\.min(?:\\.[^/\"]+)?\\.css[^\"]*)\"");
+        link.Success.Should().BeTrue();
+        string css = await client.GetStringAsync(WebUtility.HtmlDecode(link.Groups["href"].Value));
+        css.Should().Contain(".photo-sorter{").And.Contain(".photo-tile img{").And.Contain(".verse{");
+    }
+
+    [Test]
+    public async Task CalendarStylesTargetDynamicallyGeneratedChildren()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        await client.SignInAsOwnerAsync();
+        string html = await client.GetStringAsync("/Owner/Calendar");
+        Match link = Regex.Match(html, "href=\"(?<href>[^\"]*AirbaseBakery\\.UI[^\"]*\\.styles\\.css[^\"]*)\"");
+        link.Success.Should().BeTrue();
+        string css = await client.GetStringAsync(WebUtility.HtmlDecode(link.Groups["href"].Value));
+        Match rule = Regex.Match(css, @"\.owner-calendar(?<scope>\[b-[a-z0-9]+\])\s+\.fc-toolbar-title\s*\{");
+        rule.Success.Should().BeTrue();
+        string scope = Regex.Escape(rule.Groups["scope"].Value.Trim('[', ']'));
+        Regex.IsMatch(html, "<div\\b(?=[^>]*class=\"[^\"]*\\bowner-calendar\\b)(?=[^>]*" + scope + ")[^>]*>")
+            .Should().BeTrue();
+        Regex.IsMatch(css, @"\.owner-calendar\[b-[a-z0-9]+\]\s+\.fc-bg-event\.closed-day\s*\{").Should().BeTrue();
+    }
+
+    [Category("Storefront")]
+    [Test]
     public async Task CustomRequestsWorkForGuestsAndCustomersWithoutTrustingPostedIds()
     {
         using var factory = new StoreFactory();
@@ -171,7 +229,8 @@ public class StorefrontTests
             html.Should()
                 .Contain("site-footer", page)
                 .And.NotContain("external authentication", page)
-                .And.NotContain("AirbaseBakery.UI", page);
+                .And.Contain("AirbaseBakery.UI.", page)
+                .And.Contain(".styles.css", page);
         }
 
         await client.SignInAsOwnerAsync();

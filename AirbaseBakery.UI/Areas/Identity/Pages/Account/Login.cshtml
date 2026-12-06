@@ -7,7 +7,7 @@
     ViewData["Title"] = "Sign in";
     bool canResetPassword = !string.IsNullOrWhiteSpace(Email.Value.Provider);
 }
-<div class="mx-auto" style="max-width: 28rem">
+<div class="mx-auto account-form-width">
     <partial name="_AuthCard" model='("Welcome back", "Sign in", "Sign in to check out your cart.")'/>
     <form id="account" method="post" class="panel">
         <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>

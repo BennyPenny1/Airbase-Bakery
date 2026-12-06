@@ -1,7 +1,7 @@
 @page
 @model CheckoutResultModel
 @{ ViewData["Title"] = Model.Cancelled ? "Checkout cancelled" : Model.PaymentConfirmed ? "Payment confirmed" : "Payment processing"; }
-<div class="panel text-center mx-auto py-5" style="max-width: 40rem">
+<div class="panel text-center mx-auto py-5 checkout-result-panel">
     <partial name="Svg/_BrandMark" model='"w-25 mb-3"'/>
     @if (Model.Cancelled)
     {

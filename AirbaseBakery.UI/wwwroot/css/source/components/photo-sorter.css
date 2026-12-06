@@ -1,0 +1,133 @@
+.photo-sorter {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: .6rem;
+    margin: 0;
+}
+
+.photo-tile {
+    position: relative;
+    border-radius: .6rem;
+    overflow: hidden;
+    background: var(--ab-blue-100);
+    cursor: grab;
+    border: 2px solid transparent;
+}
+
+.photo-tile img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+}
+
+.photo-tile:first-child {
+    border-color: var(--ab-red);
+}
+
+.photo-tile .tile-badges {
+    position: absolute;
+    top: .3rem;
+    left: .3rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .2rem;
+    pointer-events: none;
+}
+
+.photo-tile .cover-badge {
+    display: none;
+    background: var(--ab-red-700);
+    color: #fff;
+    font-size: .7rem;
+    font-weight: 700;
+    padding: .1rem .45rem;
+    border-radius: 999px;
+}
+
+.photo-tile:first-child .cover-badge {
+    display: inline-block;
+}
+
+.photo-tile .drag-handle {
+    position: absolute;
+    top: .2rem;
+    right: .35rem;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .7);
+}
+
+.photo-tile .remove {
+    display: block;
+    margin: .4rem;
+    padding: .25rem .5rem;
+    border: 1px solid #c9473b;
+    border-radius: 999px;
+    background: #fff;
+    color: #9b2c22;
+    font-size: .78rem;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+}
+
+.photo-tile .remove:hover {
+    background: #9b2c22;
+    color: #fff;
+}
+
+.photo-tile .remove input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.photo-tile .remove:has(input:focus-visible) {
+    outline: 3px solid var(--bs-focus-ring-color);
+    outline-offset: 2px;
+}
+
+.photo-tile .remove .undo-label {
+    display: none;
+}
+
+.photo-tile .remove:has(input:checked) {
+    border-color: var(--ab-blue-600);
+    color: var(--ab-blue-700);
+    background: var(--ab-blue-100);
+}
+
+.photo-tile .remove:has(input:checked) .remove-label {
+    display: none;
+}
+
+.photo-tile .remove:has(input:checked) .undo-label {
+    display: inline;
+}
+
+.photo-tile:has(.remove input:checked) img {
+    opacity: .35;
+}
+
+.sorting-ghost {
+    opacity: .4;
+}
+
+.photo-tile .new-badge {
+    background: var(--ab-blue-700);
+    color: #fff;
+    font-size: .7rem;
+    font-weight: 700;
+    padding: .1rem .45rem;
+    border-radius: 999px;
+}
+
+.photo-tile[data-pending]:has(.remove input:checked) {
+    display: none;
+}

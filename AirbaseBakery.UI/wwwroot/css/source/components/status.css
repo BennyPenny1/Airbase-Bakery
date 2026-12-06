@@ -1,0 +1,35 @@
+.thumb {
+    width: 56px;
+    height: 56px;
+    border-radius: .6rem;
+    object-fit: cover;
+    background: var(--ab-blue-100);
+}
+
+.status-pill {
+    display: inline-block;
+    border-radius: 999px;
+    padding: .2rem .7rem;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.status-Paid, .status-Ready, .status-Visible {
+    background: #dcefe2;
+    color: #1d5c34;
+}
+
+.status-Pending, .status-New {
+    background: #f6e7c2;
+    color: #5f4510;
+}
+
+.status-Collected, .status-Handled {
+    background: #e3e7ec;
+    color: #3c4654;
+}
+
+.status-Failed, .status-Expired, .status-Hidden {
+    background: #f3d9d4;
+    color: #6b2015;
+}

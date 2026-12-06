@@ -1,7 +1,7 @@
 @page
 @model Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal.RegisterModel
 @{ ViewData["Title"] = "Create an account"; }
-<div class="mx-auto" style="max-width: 28rem">
+<div class="mx-auto account-form-width">
     <partial name="_AuthCard"
              model='("Welcome", "Create an account", "You need an account to order for pickup. It only takes a moment.")'/>
     <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post" class="panel">

@@ -1,0 +1,36 @@
+.stripe-divider {
+    height: 10px;
+    background: repeating-linear-gradient(-45deg, var(--ab-blue-700) 0 14px, var(--ab-silver) 14px 28px);
+    opacity: .9;
+}
+
+.site-footer {
+    background: var(--ab-blue-950);
+    color: color-mix(in srgb, var(--ab-silver-100) 85%, transparent);
+    padding: 3rem 0 2rem;
+    margin-top: 0;
+}
+
+.site-footer h2 {
+    color: #fff;
+    font-size: 1.1rem;
+}
+
+.site-footer a {
+    color: var(--ab-silver);
+}
+
+.site-footer a:hover {
+    color: #fff;
+}
+
+.site-footer .brand-name {
+    color: #fff;
+}
+
+.footer-bottom {
+    border-top: 1px solid color-mix(in srgb, var(--ab-silver) 20%, transparent);
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    font-size: .85rem;
+}

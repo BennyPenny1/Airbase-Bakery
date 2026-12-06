@@ -1,0 +1,87 @@
+.home-about-eyebrow {
+    color: var(--ab-silver);
+}
+
+.btn-light-outline {
+    --bs-btn-color: #fff;
+    --bs-btn-border-color: rgba(255, 255, 255, .7);
+    --bs-btn-hover-bg: #fff;
+    --bs-btn-hover-color: var(--ab-blue-900);
+    --bs-btn-hover-border-color: #fff;
+}
+
+.section-tight {
+    padding: clamp(2rem, 5vw, 3.5rem) 0;
+}
+
+.section-navy {
+    background: var(--ab-blue-900);
+    color: var(--ab-silver-100);
+}
+
+.section-navy h2, .section-navy h3 {
+    color: #fff;
+}
+
+.section-silver {
+    background: var(--ab-silver-100);
+}
+
+.hero {
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(1200px 500px at 85% 20%, color-mix(in srgb, var(--ab-silver) 35%, transparent), transparent 60%), linear-gradient(160deg, var(--ab-blue-800), var(--ab-blue-950));
+    color: var(--ab-silver-100);
+}
+
+.hero h1 {
+    color: #fff;
+    font-size: clamp(2.4rem, 5.5vw, 4.2rem);
+    line-height: 1.05;
+}
+
+.hero .lead {
+    color: color-mix(in srgb, var(--ab-silver-100) 88%, transparent);
+    font-size: 1.2rem;
+    max-width: 34rem;
+}
+
+.hero .eyebrow {
+    color: var(--ab-silver);
+}
+
+.hero-stars {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, .08) 1px, transparent 1px);
+    background-size: 22px 22px;
+    pointer-events: none;
+}
+
+.airdrop {
+    width: min(100%, 520px);
+    height: auto;
+    display: block;
+    margin-inline: auto;
+}
+
+.step {
+    text-align: center;
+    padding: 1.5rem;
+}
+
+.step-icon {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    background: var(--ab-blue-100);
+    color: var(--ab-blue-800);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--ab-serif);
+    font-weight: 800;
+    font-size: 1.4rem;
+    margin-bottom: .75rem;
+    border: 2px solid var(--ab-silver);
+}

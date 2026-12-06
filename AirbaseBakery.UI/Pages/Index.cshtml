@@ -86,9 +86,9 @@
     <div class="container">
         <div class="row g-5 align-items-center">
             <div class="col-lg-6">
-                <p class="eyebrow" style="color: var(--ab-silver)">About me</p>
+                <p class="eyebrow home-about-eyebrow">About me</p>
                 <h2 class="display-6 mb-3">@Model.Copy.HomeAboutHeading</h2>
-                <p class="mb-4" style="white-space: pre-line">@Model.Copy.HomeAboutBody</p>
+                <p class="mb-4 preserve-linebreaks">@Model.Copy.HomeAboutBody</p>
                 <a class="btn btn-light-outline" asp-page="/About">Read about me</a>
             </div>
             <div class="col-lg-6">
@@ -129,7 +129,7 @@
                 {
                     <div class="col">
                         <figure class="panel h-100 mb-0">
-                            <blockquote class="mb-0" style="white-space: pre-line">@testimonial.Quote</blockquote>
+                            <blockquote class="mb-0 preserve-linebreaks">@testimonial.Quote</blockquote>
                             @if (!string.IsNullOrWhiteSpace(testimonial.Attribution))
                             {
                                 <figcaption class="text-muted mt-3">@testimonial.Attribution</figcaption>

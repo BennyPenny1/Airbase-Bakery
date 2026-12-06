@@ -6,7 +6,10 @@
 @{
     // Slideshow order; falls back to the cover alone for products loaded without their photos.
     var photos = Model.Images.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => i.ImagePath).ToList();
-    if (photos.Count == 0 && Model.ImagePath is not null) photos.Add(Model.ImagePath);
+    if (photos.Count == 0 && Model.ImagePath is not null)
+    {
+        photos.Add(Model.ImagePath);
+    }
     string carouselId = "bake-photos-" + Model.Id;
     bool isOwner = User.IsInRole(Roles.Owner);
     int minimum = Math.Max(1, Model.MinimumQuantity);

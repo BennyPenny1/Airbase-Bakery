@@ -1,0 +1,17 @@
+:root {
+    --ab-radius: 1rem;
+    --ab-shadow: 0 .5rem 1.5rem color-mix(in srgb, var(--ab-blue-950) 8%, transparent);
+    --ab-shadow-lg: 0 1rem 2.5rem color-mix(in srgb, var(--ab-blue-950) 16%, transparent);
+    --ab-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+
+    --bs-body-bg: var(--ab-cream);
+    --bs-body-color: var(--ab-ink);
+    --bs-secondary-color: var(--ab-muted);
+    --bs-link-color: var(--ab-blue-700);
+    --bs-link-hover-color: var(--ab-blue-900);
+    --bs-primary: var(--ab-blue-700);
+    --bs-border-color: var(--ab-border);
+    --bs-border-radius: .65rem;
+    --bs-focus-ring-color: color-mix(in srgb, var(--ab-red) 40%, transparent);
+    accent-color: var(--ab-blue-700);
+}

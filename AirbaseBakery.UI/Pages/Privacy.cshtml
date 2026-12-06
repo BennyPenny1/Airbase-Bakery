@@ -1,5 +1,5 @@
 ﻿@page
-@using AirbaseBakery.UI.Infrastructure
+@using System.Globalization
 @model PrivacyModel
 @*
     Privacy notice for Airbase Bakery.
@@ -9,11 +9,11 @@
 @{
     ViewData["Title"] = "Privacy notice";
 }
-<article class="mx-auto privacy" style="max-width: 46rem">
+<article class="mx-auto privacy">
     <p class="eyebrow">The small print (sorry)</p>
     <h1 class="display-6 mb-2">Privacy notice</h1>
     <p class="text-muted">Last
-        updated @Model.LastUpdated.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</p>
+        updated @Model.LastUpdated.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</p>
 
     <div class="panel">
         <p class="lead">

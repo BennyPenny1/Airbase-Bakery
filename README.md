@@ -21,6 +21,12 @@ dotnet user-secrets set "Maintenance:Enabled" "false" --project AirbaseBakery.UI
 
 Run the tests with `dotnet test`. The suite includes unit and integration tests. The live Key Vault smoke test is skipped unless `AIRBASE_KEY_VAULT_TEST_URI` is set and your Azure credentials can read the test vault.
 
+## CSS organization
+
+Global CSS sources live under `AirbaseBakery.UI/wwwroot/css/source`, grouped by base styles, layout, components, and utilities. The project imports `Build/Css.targets`, which concatenates the vendored Bootstrap stylesheet first and then the ordered source files, and uses NUglify to generate `wwwroot/css/site.min.css` during build and publish. The generated bundle is ignored by Git and is regenerated automatically; Razor page styles remain isolated in their adjacent `.cshtml.css` files and are served through `AirbaseBakery.UI.styles.css`.
+
+To add a global stylesheet, create it in the appropriate `css/source` subfolder and add a `CssBundleSource` entry to `AirbaseBakery.UI/Build/Css.targets` at the position required by the cascade. Do not add `site.min.css` as an input; it is generated from the explicit source list.
+
 ## Owner tools
 
 - **Dashboard** shows what needs attention and summarizes sales over the last 30 days.

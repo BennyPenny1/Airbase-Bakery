@@ -41,7 +41,7 @@
                         ·
                         received @Format.Timestamp(request.CreatedAt)
                     </div>
-                    <p class="mb-3" style="white-space: pre-line">@request.Description</p>
+                    <p class="mb-3 preserve-linebreaks">@request.Description</p>
                     @if (request.Images.Count > 0)
                     {
                         <div class="d-flex flex-wrap gap-2 mb-3" aria-label="Inspiration photos">
@@ -50,8 +50,7 @@
                                 <a href="@Controllers.MediaController.MediaUrl(photo.ImagePath)"
                                    target="_blank"
                                    rel="noopener">
-                                    <img class="thumb"
-                                         style="width: 96px; height: 96px"
+                                    <img class="thumb request-photo-thumb"
                                          src="@Controllers.MediaController.MediaUrl(photo.ImagePath)"
                                          alt="Inspiration photo from @request.Name"/>
                                 </a>
@@ -138,8 +137,7 @@
                                             <form method="post"
                                                   asp-page-handler="PaymentCost"
                                                   asp-route-id="@payment.Id"
-                                                  class="input-group input-group-sm mt-1"
-                                                  style="min-width: 10rem">
+                                                  class="input-group input-group-sm mt-1 recorded-payment-cost-form">
                                                 <input class="form-control"
                                                        name="unitCost"
                                                        type="number"
@@ -274,7 +272,7 @@
                                           asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate" class="mt-2">
                                         <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost
                                             per item (USD)</label>
-                                        <div class="input-group input-group-sm" style="max-width: 15rem">
+                                        <div class="input-group input-group-sm order-cost-input">
                                             <input class="form-control" id="unit-cost-@item.Id" name="unitCost"
                                                    type="number" min="0" max="100000" step="0.01" placeholder="Unknown"
                                                    value="@((item.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"/>

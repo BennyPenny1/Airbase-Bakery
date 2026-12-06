@@ -1,0 +1,26 @@
+.gallery-upload-picker {
+    max-width: 36rem;
+}
+
+.slide-sorter {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: .9rem;
+}
+
+.slide-sorter .photo-tile {
+    background: #fff;
+    border: 2px solid var(--bs-border-color);
+}
+
+.slide-sorter .photo-tile:first-child {
+    border-color: var(--ab-red);
+}
+
+.slide-sorter .slide-fields {
+    padding: .5rem .6rem .2rem;
+    cursor: default;
+}
+
+.slide-sorter .slide-fields input {
+    cursor: text;
+}

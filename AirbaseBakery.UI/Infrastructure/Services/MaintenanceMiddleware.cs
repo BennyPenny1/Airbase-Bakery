@@ -51,6 +51,7 @@ public sealed class MaintenanceMiddleware(
         path.Equals("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/Identity/Account/LoginWith2fa", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/Identity/Account/LoginWithRecoveryCode", StringComparison.OrdinalIgnoreCase) ||
+        path.Value?.EndsWith(".styles.css", StringComparison.OrdinalIgnoreCase) == true ||
         // Calendar apps (Google Calendar) fetch the owner feed without a session; the URL token protects it.
         path.StartsWithSegments(Controllers.CalendarFeedController.PathPrefix) ||
         path.StartsWithSegments("/css") ||

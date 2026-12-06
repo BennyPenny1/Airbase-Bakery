@@ -1,0 +1,39 @@
+.btn {
+    font-weight: 600;
+    border-radius: 999px;
+    padding: .6rem 1.35rem;
+}
+
+.btn-sm {
+    padding: .35rem .9rem;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--ab-blue-700);
+    --bs-btn-border-color: var(--ab-blue-700);
+    --bs-btn-hover-bg: var(--ab-blue-900);
+    --bs-btn-hover-border-color: var(--ab-blue-900);
+    --bs-btn-active-bg: var(--ab-blue-950);
+    --bs-btn-active-border-color: var(--ab-blue-950);
+    --bs-btn-disabled-bg: var(--ab-blue-600);
+    --bs-btn-disabled-border-color: var(--ab-blue-600);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--ab-blue-700);
+    --bs-btn-border-color: var(--ab-blue-700);
+    --bs-btn-hover-bg: var(--ab-blue-700);
+    --bs-btn-hover-border-color: var(--ab-blue-700);
+    --bs-btn-active-bg: var(--ab-blue-900);
+    --bs-btn-active-border-color: var(--ab-blue-900);
+}
+
+.btn-accent {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--ab-red-700);
+    --bs-btn-border-color: var(--ab-red-700);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: color-mix(in srgb, var(--ab-red-700) 88%, black);
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--ab-red-700) 88%, black);
+    --bs-btn-active-bg: color-mix(in srgb, var(--ab-red-700) 70%, black);
+}

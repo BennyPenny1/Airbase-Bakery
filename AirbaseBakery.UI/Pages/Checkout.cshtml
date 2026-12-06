@@ -11,7 +11,7 @@
 
 @if (Model.ErrorMessage is not null)
 {
-    <div class="panel mx-auto" style="max-width: 42rem">
+    <div class="panel mx-auto checkout-error-panel">
         <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
         <a class="btn btn-primary" asp-page="/Cart">Return to your cart</a>
     </div>

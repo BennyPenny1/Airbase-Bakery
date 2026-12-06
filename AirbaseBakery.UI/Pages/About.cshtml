@@ -8,7 +8,7 @@
         <p class="eyebrow">About me</p>
         <h1 class="display-5 mb-4">@Model.Copy.AboutHeading</h1>
         <p class="lead">@Model.Copy.AboutIntro</p>
-        <p style="white-space: pre-line">@Model.Copy.AboutBody</p>
+        <p class="preserve-linebreaks">@Model.Copy.AboutBody</p>
         <div class="d-flex flex-wrap gap-2 mt-4">
             <a class="btn btn-primary" asp-page="/Catalog">Explore my bakes</a>
             <a class="btn btn-outline-primary" asp-page="/CustomRequest">Ask about a custom order</a>

@@ -1,0 +1,54 @@
+.site-nav .nav-link {
+    color: var(--ab-blue-900);
+    font-weight: 600;
+    border-radius: 999px;
+    padding: .45rem .9rem !important;
+}
+
+.site-nav .nav-link:hover, .site-nav .nav-link.active {
+    background: var(--ab-blue-100);
+    color: var(--ab-blue-950);
+}
+
+.owner-nav {
+    gap: .35rem;
+    flex-wrap: wrap;
+}
+
+.owner-nav .nav-link {
+    background: #fff;
+    border: 1px solid var(--bs-border-color);
+    color: var(--ab-blue-900);
+    font-weight: 600;
+    border-radius: 999px;
+    padding: .5rem 1rem;
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+.owner-nav .nav-link.active {
+    background: var(--ab-blue-700);
+    border-color: var(--ab-blue-700);
+    color: #fff;
+}
+
+.owner-nav .badge {
+    background: var(--ab-red-700);
+}
+
+.dropdown-menu {
+    --bs-dropdown-link-hover-bg: var(--ab-blue-100);
+    --bs-dropdown-link-hover-color: var(--ab-blue-900);
+    --bs-dropdown-link-active-bg: var(--ab-blue-700);
+    --bs-dropdown-link-active-color: #fff;
+    border-color: var(--ab-blue-200);
+    box-shadow: var(--ab-shadow);
+}
+
+.site-nav .nav-link:active,
+.site-nav .nav-link.show,
+.site-nav .nav-link[aria-expanded="true"] {
+    background: var(--ab-blue-100);
+    color: var(--ab-blue-900);
+}

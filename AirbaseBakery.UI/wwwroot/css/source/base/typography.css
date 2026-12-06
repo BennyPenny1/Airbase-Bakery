@@ -1,0 +1,41 @@
+h1, h2, h3, .display-font {
+    font-family: var(--ab-serif);
+    font-weight: 700;
+    color: var(--ab-blue-900);
+    letter-spacing: -.01em;
+}
+
+.lead {
+    color: var(--ab-muted);
+}
+
+.verse {
+    font-family: var(--ab-serif);
+    font-style: italic;
+}
+
+.preserve-linebreaks {
+    white-space: pre-line;
+}
+
+.text-muted {
+    color: var(--ab-muted) !important;
+}
+
+.eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: .78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .2em;
+    color: var(--ab-red-700);
+    margin-bottom: .75rem;
+}
+
+.eyebrow::before {
+    content: "\2605";
+    font-size: .85rem;
+    letter-spacing: 0;
+}

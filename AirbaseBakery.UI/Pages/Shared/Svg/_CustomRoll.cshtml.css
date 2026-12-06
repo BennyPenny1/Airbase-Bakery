@@ -1,0 +1,11 @@
+.custom-roll-art {
+    display: block;
+    width: 50%;
+    height: auto;
+    max-height: 85%;
+    color: var(--ab-silver-100);
+}
+
+.custom-roll-art.add-bake {
+    color: var(--ab-blue-700);
+}

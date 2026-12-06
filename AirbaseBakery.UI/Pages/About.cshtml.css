@@ -1,0 +1,45 @@
+.gallery .carousel {
+    border-radius: var(--ab-radius);
+    overflow: hidden;
+    box-shadow: var(--ab-shadow-lg);
+    background: var(--ab-blue-950);
+}
+
+.gallery .carousel-item img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.gallery .carousel-caption {
+    background: color-mix(in srgb, var(--ab-blue-950) 72%, transparent);
+    border-radius: .75rem;
+    padding: .6rem 1rem;
+    left: 10%;
+    right: 10%;
+    bottom: 2.2rem;
+}
+
+.gallery .carousel-control-prev, .gallery .carousel-control-next {
+    width: 3.25rem;
+    height: 3.25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ab-blue-950) 60%, transparent);
+    opacity: 1;
+    margin: 0 1rem;
+}
+
+.gallery .carousel-indicators [data-bs-target] {
+    width: .7rem;
+    height: .7rem;
+    border-radius: 50%;
+}
+
+.carousel-pause {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 3;
+}

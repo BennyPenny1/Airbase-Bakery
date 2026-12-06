@@ -1,0 +1,125 @@
+.bake-card {
+    background: #fff;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--ab-radius);
+    overflow: hidden;
+    box-shadow: var(--ab-shadow);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.bake-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--ab-shadow-lg);
+}
+
+.bake-card .media {
+    aspect-ratio: 4 / 3;
+    background: var(--ab-blue-100);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.bake-card .body {
+    padding: 1.25rem 1.25rem 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    flex: 1;
+}
+
+.bake-card h3 {
+    font-size: 1.35rem;
+    margin: 0;
+}
+
+.bake-card p {
+    color: var(--ab-muted);
+    margin: 0;
+}
+
+.qty {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 999px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.qty button {
+    border: 0;
+    background: transparent;
+    width: 2.3rem;
+    height: 2.3rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--ab-blue-800);
+}
+
+.qty button:hover {
+    background: var(--ab-blue-100);
+}
+
+.qty input {
+    width: 3rem;
+    border: 0;
+    text-align: center;
+    font-weight: 700;
+    -moz-appearance: textfield;
+}
+
+.qty input::-webkit-outer-spin-button, .qty input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.panel {
+    background: #fff;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--ab-radius);
+    box-shadow: var(--ab-shadow);
+    padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.cart-line {
+    display: grid;
+    grid-template-columns: 72px 1fr auto;
+    gap: 1rem;
+    align-items: center;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.cart-line:last-child {
+    border-bottom: 0;
+}
+
+.cart-thumb {
+    width: 72px;
+    height: 72px;
+    border-radius: .75rem;
+    object-fit: cover;
+    background: var(--ab-blue-100);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: .4rem 0;
+}
+
+.summary-total {
+    font-size: 1.3rem;
+    font-weight: 800;
+    border-top: 2px solid var(--ab-blue-900);
+    margin-top: .5rem;
+    padding-top: .75rem;
+}
