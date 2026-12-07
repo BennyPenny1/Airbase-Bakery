@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AirbaseBakery.Core.Data.Migrations
 {
     [DbContext(typeof(StoreDbContext))]
-    [Migration("20261129163611_EditableSiteContent")]
-    partial class EditableSiteContent
+    [Migration("20261207024517_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -202,10 +202,16 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<DateOnly>("PickupDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("StripePaymentIntentId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("StripeSessionId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("StripePaymentIntentId")
+                        .IsUnique();
 
                     b.HasIndex("StripeSessionId")
                         .IsUnique();
@@ -280,6 +286,15 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<int>("PriceCents")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("SaleEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("SalePriceCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("SaleStartDate")
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("UnitCostCents")
                         .HasColumnType("INTEGER");

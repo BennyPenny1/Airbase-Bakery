@@ -21,6 +21,17 @@ dotnet user-secrets set "Maintenance:Enabled" "false" --project AirbaseBakery.UI
 
 Run the tests with `dotnet test`. The suite includes unit and integration tests. The live Key Vault smoke test is skipped unless `AIRBASE_KEY_VAULT_TEST_URI` is set and your Azure credentials can read the test vault.
 
+### Live Stripe tests
+
+`StripeLiveCheckoutTests` call Stripe's real test-mode API: one creates a PaymentIntent directly, and one runs the app through cart, order, and `/Checkout` to confirm a real client secret is rendered. They are skipped unless `AIRBASE_STRIPE_TEST_SECRET_KEY` is set, and they fail fast if the key does not start with `sk_test_`. No money moves, and created PaymentIntents are cancelled afterwards. `AIRBASE_STRIPE_TEST_PUBLISHABLE_KEY` is optional because the page only echoes it.
+
+```powershell
+$env:AIRBASE_STRIPE_TEST_SECRET_KEY = "sk_test_..."
+dotnet test --filter Category=Stripe
+```
+
+Live webhook delivery and the browser Payment Element are not covered; use the Stripe CLI steps below for those.
+
 ## CSS organization
 
 Global CSS sources live under `AirbaseBakery.UI/wwwroot/css/source`, grouped by base styles, layout, components, and utilities. The project imports `Build/Css.targets`, which concatenates the vendored Bootstrap stylesheet first and then the ordered source files, and uses NUglify to generate `wwwroot/css/site.min.css` during build and publish. The generated bundle is ignored by Git and is regenerated automatically; Razor page styles remain isolated in their adjacent `.cshtml.css` files and are served through `AirbaseBakery.UI.styles.css`.
@@ -103,7 +114,13 @@ dotnet run --project AirbaseBakery.UI -c Release --no-launch-profile -- --migrat
 dotnet publish AirbaseBakery.UI -c Release
 ```
 
-Deploy the publish output and verify owner sign-in, image storage, checkout, and Resend delivery. Redeploy the previous build if necessary; if it is incompatible with the new schema, restore the database first.
+`.github/workflows/deploy.yml` automates this on every push to `main`: it runs the tests, generates an idempotent SQL script from the SQL Server migrations, applies it to Azure SQL, and then deploys to App Service. Configure these in a GitHub `production` environment:
+
+- Secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` for an Entra app registration with a federated credential for this repository (OIDC, no stored password) and permission to deploy to the App Service.
+- Secret `AZURE_SQL_CONNECTION_STRING` for a login with schema-change permissions. Allow GitHub runners through the Azure SQL firewall, or enable "Allow Azure services".
+- Variable `AZURE_WEBAPP_NAME` for the App Service name.
+
+For a manual deploy, deploy the publish output and verify owner sign-in, image storage, checkout, and Resend delivery. Redeploy the previous build if necessary; if it is incompatible with the new schema, restore the database first.
 
 ## Database changes
 
