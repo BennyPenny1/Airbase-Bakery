@@ -27,6 +27,12 @@ body {
     min-height: 100vh;
 }
 
+#page-shell {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+}
+
 main {
     flex: 1 0 auto;
 }

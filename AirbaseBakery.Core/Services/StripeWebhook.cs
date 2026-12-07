@@ -78,11 +78,11 @@ public class StripeWebhook(
                 }
 
                 Order order = stripeEvent.Data.Object switch
-                {
-                    Session session => await FindOrderAsync(session, cancellationToken),
-                    PaymentIntent intent => await FindOrderAsync(intent, cancellationToken),
-                    _ => null
-                } ??
+                              {
+                                  Session session => await FindOrderAsync(session, cancellationToken),
+                                  PaymentIntent intent => await FindOrderAsync(intent, cancellationToken),
+                                  _ => null
+                              } ??
                               throw new InvalidOperationException("Checkout session is not associated with an order.");
                 switch (stripeEvent.Data.Object)
                 {
@@ -93,12 +93,13 @@ public class StripeWebhook(
                         Apply(order, stripeEvent.Type, intent);
                         break;
                 }
-                db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
+
+                db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id, });
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return order;
             });
-        if (order is { PaymentStatus: PaymentStatuses.Paid, NotificationSentAt: null })
+        if (order is { PaymentStatus: PaymentStatuses.Paid, NotificationSentAt: null, })
         {
             await notifications.SendAsync(order.Id, cancellationToken);
         }

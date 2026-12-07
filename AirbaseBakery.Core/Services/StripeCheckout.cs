@@ -28,7 +28,7 @@ public class StripeCheckout(StripeClients clients, IOptions<StripeOptions> optio
             SuccessUrl = origin + "/CheckoutResult",
             CancelUrl = origin + "/CheckoutResult?cancelled=true",
             ClientReferenceId = orderId,
-            Metadata = new Dictionary<string, string> { ["order_id"] = orderId },
+            Metadata = new Dictionary<string, string> { ["order_id"] = orderId, },
             LineItems = order.Items.Select(item => new SessionLineItemOptions
                 {
                     Quantity = item.Quantity,
@@ -36,14 +36,14 @@ public class StripeCheckout(StripeClients clients, IOptions<StripeOptions> optio
                     {
                         Currency = "usd",
                         UnitAmount = item.UnitPriceCents,
-                        ProductData = new SessionLineItemPriceDataProductDataOptions { Name = item.ProductName }
+                        ProductData = new SessionLineItemPriceDataProductDataOptions { Name = item.ProductName, }
                     }
                 })
                 .ToList()
         };
         Session session = await new SessionService(clients.Create()).CreateAsync(
             create,
-            new RequestOptions { IdempotencyKey = "pickup-order-" + orderId },
+            new RequestOptions { IdempotencyKey = "pickup-order-" + orderId, },
             cancellationToken);
         return (session.Id, session.Url);
     }

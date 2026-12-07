@@ -12,6 +12,7 @@
     function updateDetails() {
         details.hidden = !enabled.checked;
     }
+
     enabled.addEventListener("change", updateDetails);
     updateDetails();
 

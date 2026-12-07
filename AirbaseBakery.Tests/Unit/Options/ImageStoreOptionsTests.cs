@@ -13,7 +13,7 @@ public class ImageStoreOptionsTests
 
     [Test]
     public void MaximumSupportedMaxPhotoBytesPasses() =>
-        Run(new ImageStorageOptions { MaxPhotoBytes = int.MaxValue }).Succeeded.Should().BeTrue();
+        Run(new ImageStorageOptions { MaxPhotoBytes = int.MaxValue, }).Succeeded.Should().BeTrue();
 
     [Test]
     public void AzureBlobWithHttpsUriPasses() =>
@@ -42,7 +42,7 @@ public class ImageStoreOptionsTests
     [TestCase((long)int.MaxValue + 1)]
     public void OutOfRangeMaxPhotoBytesFails(long maxPhotoBytes)
     {
-        ValidateOptionsResult result = Run(new ImageStorageOptions { MaxPhotoBytes = maxPhotoBytes });
+        ValidateOptionsResult result = Run(new ImageStorageOptions { MaxPhotoBytes = maxPhotoBytes, });
 
         result.Failed.Should().BeTrue();
         result.FailureMessage.Should().Contain("Images:MaxPhotoBytes");
@@ -51,7 +51,7 @@ public class ImageStoreOptionsTests
     [Test]
     public void UnsupportedProviderFails()
     {
-        ValidateOptionsResult result = Run(new ImageStorageOptions { Provider = "S3" });
+        ValidateOptionsResult result = Run(new ImageStorageOptions { Provider = "S3", });
 
         result.Failed.Should().BeTrue();
         result.FailureMessage.Should().Contain("Images:Provider");
@@ -60,7 +60,7 @@ public class ImageStoreOptionsTests
     [Test]
     public void AzureBlobWithoutCredentialsFails()
     {
-        ValidateOptionsResult result = Run(new ImageStorageOptions { Provider = ImageStorageOptions.AzureBlob });
+        ValidateOptionsResult result = Run(new ImageStorageOptions { Provider = ImageStorageOptions.AzureBlob, });
 
         result.Failed.Should().BeTrue();
         result.FailureMessage.Should().Contain("BlobServiceUri or Images:BlobConnectionString");

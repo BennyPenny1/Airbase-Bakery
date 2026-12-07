@@ -20,9 +20,13 @@ public class Product
     public DateOnly? SaleEndDate { get; set; }
 
     public bool IsSaleActive(DateOnly date) =>
-        SalePriceCents is > 0 && SalePriceCents < PriceCents &&
-        SaleStartDate is { } start && SaleEndDate is { } end &&
-        start <= end && date >= start && date <= end;
+        SalePriceCents is > 0 &&
+        SalePriceCents < PriceCents &&
+        SaleStartDate is { } start &&
+        SaleEndDate is { } end &&
+        start <= end &&
+        date >= start &&
+        date <= end;
 
     public int GetPriceCents(DateOnly date) => IsSaleActive(date) ? SalePriceCents!.Value : PriceCents;
 
@@ -91,7 +95,7 @@ public static class FulfillmentStatuses
     public const string Pending = "Pending";
     public const string Ready = "Ready";
     public const string Collected = "Collected";
-    public static readonly IReadOnlyList<string> All = [Pending, Ready, Collected];
+    public static readonly IReadOnlyList<string> All = [Pending, Ready, Collected,];
 }
 
 public class Order

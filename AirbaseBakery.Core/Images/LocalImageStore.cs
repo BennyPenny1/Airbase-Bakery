@@ -6,7 +6,7 @@ namespace AirbaseBakery.Core.Images;
 /// <summary>Stores images in a directory outside the web root.</summary>
 public sealed class LocalImageStore(IOptions<ImageStorageOptions> options, IHostEnvironment environment) : IImageStore
 {
-    private readonly string directory = options.Value.LocalDirectory is { Length: > 0 } configured
+    private readonly string directory = options.Value.LocalDirectory is { Length: > 0, } configured
         ? configured
         : Path.Combine(environment.ContentRootPath, "product-images");
 

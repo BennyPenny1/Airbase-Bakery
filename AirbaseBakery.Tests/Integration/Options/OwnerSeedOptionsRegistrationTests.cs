@@ -34,12 +34,12 @@ public class OwnerSeedOptionsRegistrationTests
 
     private static ServiceProvider BuildServices(string environmentName)
     {
-        IConfigurationRoot configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Database:Provider"] = "Sqlite",
-                ["ConnectionStrings:Store"] = "Data Source=:memory:"
-            })
+        IConfigurationRoot configuration = new ConfigurationBuilder().AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Database:Provider"] = "Sqlite",
+                    ["ConnectionStrings:Store"] = "Data Source=:memory:"
+                })
             .Build();
         var environment = new HostingEnvironment
         {

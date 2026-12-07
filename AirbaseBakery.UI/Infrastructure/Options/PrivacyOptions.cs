@@ -5,6 +5,7 @@ namespace AirbaseBakery.UI.Infrastructure;
 public sealed class PrivacyOptions
 {
     public const string Section = "Privacy";
+
     /// <summary>
     /// The last date the privacy notice was updated.
     /// </summary>

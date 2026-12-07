@@ -113,7 +113,7 @@ public class OrdersModel(
         order.FulfillmentStatus = status;
         await db.SaveChangesAsync();
         TempData.Success($"Order #{id} marked as {status.ToLowerInvariant()}.");
-        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null });
+        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
     }
 
     public async Task<IActionResult> OnPostRetryAsync(int id)
@@ -134,7 +134,7 @@ public class OrdersModel(
             TempData.Error($"Notification for order #{id} still couldn't be sent. Check the email settings.");
         }
 
-        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null });
+        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
     }
 
     public async Task<IActionResult> OnPostHandleRequestAsync(int id, bool handled = true)
@@ -151,7 +151,7 @@ public class OrdersModel(
             handled
                 ? $"Request from {request.Name} marked as handled."
                 : $"Request from {request.Name} moved back to new.");
-        return RedirectToPage(new { tab = handled ? Requests : HandledRequests });
+        return RedirectToPage(new { tab = handled ? Requests : HandledRequests, });
     }
 
     public async Task<IActionResult> OnPostAddPaymentAsync(string? returnUrl = null)
@@ -199,7 +199,7 @@ public class OrdersModel(
         await db.SaveChangesAsync();
 
         TempData.Success($"Recorded {Format.Money(cents)} for {Input.Quantity} × {product?.Name ?? CustomOrder}.");
-        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage(new { tab = Payments });
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage(new { tab = Payments, });
     }
 
     public async Task<IActionResult> OnPostOrderCostAsync(int itemId, decimal? unitCost)
@@ -218,7 +218,7 @@ public class OrdersModel(
             TempData.Success("Order cost saved.");
         }
 
-        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null });
+        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
     }
 
     public async Task<IActionResult> OnPostPaymentCostAsync(int id, decimal? unitCost)
@@ -236,7 +236,7 @@ public class OrdersModel(
             TempData.Success("Payment cost saved.");
         }
 
-        return RedirectToPage(new { tab = Payments });
+        return RedirectToPage(new { tab = Payments, });
     }
 
     private bool TryReadCost(decimal? unitCost, out int? cents)
@@ -264,12 +264,12 @@ public class OrdersModel(
             TempData.Success("Payment deleted.");
         }
 
-        return RedirectToPage(new { tab = Payments });
+        return RedirectToPage(new { tab = Payments, });
     }
 
     /// <summary>Every bake (shown or hidden), by name, for the "What they ordered" dropdown.</summary>
     public static async Task<List<(int Id, string Name)>> ProductChoicesAsync(StoreDbContext db) =>
-        (await db.Products.AsNoTracking().OrderBy(p => p.Name).Select(p => new { p.Id, p.Name }).ToListAsync())
+        (await db.Products.AsNoTracking().OrderBy(p => p.Name).Select(p => new { p.Id, p.Name, }).ToListAsync())
         .Select(p => (p.Id, p.Name))
         .ToList();
 
@@ -282,7 +282,7 @@ public class OrdersModel(
             .Take(500)
             .ToListAsync();
         // Summed in memory: a home bakery records a handful of these, and SQLite can't SUM a long through EF reliably.
-        var all = await db.ManualPayments.AsNoTracking().Select(p => new { p.Date, p.AmountCents }).ToListAsync();
+        var all = await db.ManualPayments.AsNoTracking().Select(p => new { p.Date, p.AmountCents, }).ToListAsync();
         DateOnly since = calendar.Today.AddDays(-30);
         PaymentsAllTimeCents = all.Sum(p => p.AmountCents);
         Payments30DaysCents = all.Where(p => p.Date > since).Sum(p => p.AmountCents);

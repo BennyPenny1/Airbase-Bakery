@@ -40,7 +40,7 @@ public class IndexModel(
         DateTimeOffset end = new(today.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var onlineLines = await db.OrderItems.AsNoTracking()
             .Where(i => i.Order.PaymentStatus == PaymentStatuses.Paid)
-            .Select(i => new { i.Order.CreatedAt, i.Quantity, i.UnitPriceCents })
+            .Select(i => new { i.Order.CreatedAt, i.Quantity, i.UnitPriceCents, })
             .ToListAsync();
         List<long> manualAmounts = await db.ManualPayments.AsNoTracking()
             .Where(p => p.Date >= firstDay && p.Date <= today)

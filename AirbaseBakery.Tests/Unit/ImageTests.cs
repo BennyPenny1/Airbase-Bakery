@@ -18,9 +18,9 @@ public class ImageTests
     public void SetUp()
     {
         directory = Path.Combine(Path.GetTempPath(), "airbase-images-" + Guid.NewGuid().ToString("N"));
-        IOptions<ImageStorageOptions> options = Options.Create(new ImageStorageOptions { LocalDirectory = directory });
+        IOptions<ImageStorageOptions> options = Options.Create(new ImageStorageOptions { LocalDirectory = directory, });
         uploads = new ImageUploads(
-            new LocalImageStore(options, new HostingEnvironment { ContentRootPath = directory }),
+            new LocalImageStore(options, new HostingEnvironment { ContentRootPath = directory, }),
             options);
     }
 
@@ -71,13 +71,13 @@ public class ImageTests
                 MaxPhotoBytes = png.Length
             });
         var configured = new ImageUploads(
-            new LocalImageStore(options, new HostingEnvironment { ContentRootPath = directory }),
+            new LocalImageStore(options, new HostingEnvironment { ContentRootPath = directory, }),
             options);
 
         string name = await configured.SaveAsync(new MemoryStream(png), png.Length);
         ImageUploads.IsValidName(name).Should().BeTrue();
 
-        byte[] tooLarge = [.. png, 0];
+        byte[] tooLarge = [.. png, 0,];
         await FluentActions.Awaiting(() => configured.SaveAsync(new MemoryStream(tooLarge), tooLarge.Length))
             .Should()
             .ThrowAsync<InvalidDataException>()

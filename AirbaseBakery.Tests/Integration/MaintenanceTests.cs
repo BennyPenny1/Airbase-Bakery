@@ -12,7 +12,7 @@ public class MaintenanceTests
     [Test]
     public async Task MaintenancePageLoadsScopedStylesThatMatchItsMarkup()
     {
-        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true" });
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", });
         HttpClient visitor = factory.CreateBrowser();
         string html = await visitor.GetStringAsync("/Maintenance");
         Match stylesheetLink = Regex.Match(
@@ -20,7 +20,8 @@ public class MaintenanceTests
             "<link rel=\"stylesheet\" href=\"(?<href>[^\"]*AirbaseBakery\\.UI[^\"]*\\.styles\\.css[^\"]*)\"");
         stylesheetLink.Success.Should().BeTrue();
 
-        using HttpResponseMessage response = await visitor.GetAsync(WebUtility.HtmlDecode(stylesheetLink.Groups["href"].Value));
+        using HttpResponseMessage response =
+            await visitor.GetAsync(WebUtility.HtmlDecode(stylesheetLink.Groups["href"].Value));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         string css = await response.Content.ReadAsStringAsync();
         Match scopedRule = Regex.Match(css, @"\.maintenance-page(?<scope>\[b-[a-z0-9]+\])");
@@ -28,7 +29,9 @@ public class MaintenanceTests
         string scopeAttribute = Regex.Escape(scopedRule.Groups["scope"].Value.Trim('[', ']'));
         Regex.IsMatch(
                 html,
-                "<div\\b(?=[^>]*class=\\\"[^\\\"]*\\bmaintenance-page\\b)(?=[^>]*" + scopeAttribute + "(?:=\\\"[^\\\"]*\\\")?)[^>]*>")
+                "<div\\b(?=[^>]*class=\\\"[^\\\"]*\\bmaintenance-page\\b)(?=[^>]*" +
+                scopeAttribute +
+                "(?:=\\\"[^\\\"]*\\\")?)[^>]*>")
             .Should()
             .BeTrue();
     }
@@ -78,14 +81,14 @@ public class MaintenanceTests
 
         using HttpResponseMessage rejected = await browser.PostFormAsync(
             "/Maintenance",
-            new Dictionary<string, string> { ["AccessCode"] = StoreFactory.OwnerPassword });
+            new Dictionary<string, string> { ["AccessCode"] = StoreFactory.OwnerPassword, });
         rejected.StatusCode.Should().Be(HttpStatusCode.OK);
         (await rejected.Content.ReadAsStringAsync()).Should().Contain("That code didn&rsquo;t work.");
         (await browser.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
 
         using HttpResponseMessage accepted = await browser.PostFormAsync(
             "/Maintenance",
-            new Dictionary<string, string> { ["AccessCode"] = "test-maintenance-code" });
+            new Dictionary<string, string> { ["AccessCode"] = "test-maintenance-code", });
         accepted.Location().Should().Be("/");
         (await browser.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await browser.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect);

@@ -63,22 +63,22 @@ public class CheckoutTests
         new(
             db,
             email,
-            MsOptions.Create(new EmailOptions { Owner = owner }),
+            MsOptions.Create(new EmailOptions { Owner = owner, }),
             clock,
             NullLogger<OrderNotifications>.Instance);
 
     private static Stripe.Event Event(string json) => Stripe.EventUtility.ParseEvent(json, false);
 
     private StripeWebhook Webhook(OrderNotifications notifications, string? secret = "secret") =>
-        new(db, MsOptions.Create(new StripeOptions { WebhookSecret = secret }), clock, notifications);
+        new(db, MsOptions.Create(new StripeOptions { WebhookSecret = secret, }), clock, notifications);
 
     [Test]
     public async Task PickupValidatesLondonDatesQuantitiesAndSnapshotsPricesAndCosts()
     {
         db.Products.AddRange(
-            new Product { Name = "Roll", PriceCents = 425, UnitCostCents = 125, IsAvailable = true },
-            new Product { Name = "Hidden", IsAvailable = false });
-        db.BlockedDates.Add(new BlockedDate { Date = new DateOnly(2030, 4, 3) });
+            new Product { Name = "Roll", PriceCents = 425, UnitCostCents = 125, IsAvailable = true, },
+            new Product { Name = "Hidden", IsAvailable = false, });
+        db.BlockedDates.Add(new BlockedDate { Date = new DateOnly(2030, 4, 3), });
         await db.SaveChangesAsync();
         var service = new PickupOrders(db, new StoreCalendar(db, clock), new CartPricing(db), clock);
         // 23:30 UTC on 30 March 2030 is still 30 March in London (clocks go forward at 01:00 UTC on the 31st),
@@ -87,34 +87,34 @@ public class CheckoutTests
             .Awaiting(() => service.CreateAsync(
                 "customer",
                 new DateOnly(2030, 4, 1),
-                new Dictionary<int, int> { [1] = 1 }))
+                new Dictionary<int, int> { [1] = 1, }))
             .Should()
             .ThrowAsync<ArgumentException>();
         await FluentActions
             .Awaiting(() => service.CreateAsync(
                 "customer",
                 new DateOnly(2030, 4, 3),
-                new Dictionary<int, int> { [1] = 1 }))
+                new Dictionary<int, int> { [1] = 1, }))
             .Should()
             .ThrowAsync<ArgumentException>("3 April is blocked");
         await FluentActions
             .Awaiting(() => service.CreateAsync(
                 "customer",
                 new DateOnly(2030, 4, 4),
-                new Dictionary<int, int> { [2] = 1 }))
+                new Dictionary<int, int> { [2] = 1, }))
             .Should()
             .ThrowAsync<ArgumentException>("hidden products can't be ordered");
         await FluentActions
             .Awaiting(() => service.CreateAsync(
                 "customer",
                 new DateOnly(2030, 4, 4),
-                new Dictionary<int, int> { [1] = 101 }))
+                new Dictionary<int, int> { [1] = 101, }))
             .Should()
             .ThrowAsync<ArgumentException>();
         Order order = await service.CreateAsync(
             "customer",
             new DateOnly(2030, 4, 4),
-            new Dictionary<int, int> { [1] = 2 });
+            new Dictionary<int, int> { [1] = 2, });
         order.PaymentStatus.Should().Be(PaymentStatuses.Pending);
         order.Items.Should().ContainSingle().Which.UnitPriceCents.Should().Be(425);
         order.TotalCents.Should().Be(850);
@@ -127,13 +127,13 @@ public class CheckoutTests
     public async Task CartPricingUsesDatabasePricesAndFlagsUnavailableItems()
     {
         db.Products.AddRange(
-            new Product { Name = "Roll", PriceCents = 425, IsAvailable = true },
-            new Product { Name = "Hidden", PriceCents = 100, IsAvailable = false });
+            new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, },
+            new Product { Name = "Hidden", PriceCents = 100, IsAvailable = false, });
         await db.SaveChangesAsync();
         CartSummary summary =
-            await new CartPricing(db).PriceAsync(new Dictionary<int, int> { [1] = 500, [2] = 1, [99] = 1, [-4] = 2 });
+            await new CartPricing(db).PriceAsync(new Dictionary<int, int> { [1] = 500, [2] = 1, [99] = 1, [-4] = 2, });
         summary.Lines.Should().ContainSingle().Which.Quantity.Should().Be(CartLimits.MaxQuantityPerProduct);
-        summary.UnavailableProductIds.Should().BeEquivalentTo([2, 99]);
+        summary.UnavailableProductIds.Should().BeEquivalentTo([2, 99,]);
         summary.TotalCents.Should().Be(42_500);
     }
 
@@ -143,7 +143,7 @@ public class CheckoutTests
         var order = new Order
         {
             CustomerId = "customer", StripeSessionId = "cs_test",
-            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 2 }]
+            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 2, },]
         };
         db.Orders.Add(order);
         await db.SaveChangesAsync();
@@ -185,7 +185,7 @@ public class CheckoutTests
             new Order
             {
                 CustomerId = "customer", StripeSessionId = "cs_x",
-                Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1 }]
+                Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1, },]
             });
         await db.SaveChangesAsync();
         StripeWebhook webhook = Webhook(Notifications(new FakeEmail()));
@@ -202,7 +202,7 @@ public class CheckoutTests
         var order = new Order
         {
             CustomerId = "customer", StripePaymentIntentId = "pi_test",
-            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 2 }]
+            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 2, },]
         };
         db.Orders.Add(order);
         await db.SaveChangesAsync();
@@ -220,16 +220,18 @@ public class CheckoutTests
     [Test]
     public async Task PaymentIntentAmountMismatchIsRejected()
     {
-        db.Orders.Add(new Order
-        {
-            CustomerId = "customer", StripePaymentIntentId = "pi_mismatch",
-            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1 }]
-        });
+        db.Orders.Add(
+            new Order
+            {
+                CustomerId = "customer", StripePaymentIntentId = "pi_mismatch",
+                Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1, },]
+            });
         await db.SaveChangesAsync();
         StripeWebhook webhook = Webhook(Notifications(new FakeEmail()));
 
-        await FluentActions.Awaiting(() => webhook.HandleAsync(Event(
-                "{\"id\":\"evt_pi_mismatch\",\"type\":\"payment_intent.succeeded\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_mismatch\",\"amount\":1,\"amount_received\":1,\"currency\":\"usd\"}}}")))
+        await FluentActions.Awaiting(() => webhook.HandleAsync(
+                Event(
+                    "{\"id\":\"evt_pi_mismatch\",\"type\":\"payment_intent.succeeded\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_mismatch\",\"amount\":1,\"amount_received\":1,\"currency\":\"usd\"}}}")))
             .Should()
             .ThrowAsync<InvalidDataException>();
     }
@@ -240,18 +242,20 @@ public class CheckoutTests
         var order = new Order
         {
             CustomerId = "customer", StripePaymentIntentId = "pi_cancel",
-            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1 }]
+            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1, },]
         };
         db.Orders.Add(order);
         await db.SaveChangesAsync();
         StripeWebhook webhook = Webhook(Notifications(new FakeEmail()));
 
-        await webhook.HandleAsync(Event(
-            "{\"id\":\"evt_pi_failed\",\"type\":\"payment_intent.payment_failed\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_cancel\"}}}"));
+        await webhook.HandleAsync(
+            Event(
+                "{\"id\":\"evt_pi_failed\",\"type\":\"payment_intent.payment_failed\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_cancel\"}}}"));
         order.PaymentStatus.Should().Be(PaymentStatuses.Pending, "the customer may retry this PaymentIntent");
 
-        await webhook.HandleAsync(Event(
-            "{\"id\":\"evt_pi_canceled\",\"type\":\"payment_intent.canceled\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_cancel\"}}}"));
+        await webhook.HandleAsync(
+            Event(
+                "{\"id\":\"evt_pi_canceled\",\"type\":\"payment_intent.canceled\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"payment_intent\",\"id\":\"pi_cancel\"}}}"));
         order.PaymentStatus.Should().Be(PaymentStatuses.Expired);
     }
 
@@ -261,7 +265,7 @@ public class CheckoutTests
         var order = new Order
         {
             CustomerId = "customer", StripeSessionId = "cs_cancel",
-            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1 }]
+            Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 1, },]
         };
         db.Orders.Add(order);
         await db.SaveChangesAsync();
@@ -275,7 +279,7 @@ public class CheckoutTests
                 "{\"id\":\"evt_expired\",\"type\":\"checkout.session.expired\",\"object\":\"event\",\"data\":{\"object\":{\"object\":\"checkout.session\",\"id\":\"cs_cancel\"}}}"));
         order.PaymentStatus.Should().Be(PaymentStatuses.Expired);
         order.NotificationAttempts.Should().Be(0);
-        var failed = new Order { CustomerId = "customer", StripeSessionId = "cs_failed" };
+        var failed = new Order { CustomerId = "customer", StripeSessionId = "cs_failed", };
         db.Orders.Add(failed);
         await db.SaveChangesAsync();
         await webhook.HandleAsync(

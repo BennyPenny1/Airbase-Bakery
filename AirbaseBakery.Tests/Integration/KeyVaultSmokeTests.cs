@@ -19,7 +19,7 @@ public class KeyVaultSmokeTests
 
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
         builder.Configuration.Sources.Clear();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["KeyVault:Uri"] = vaultUri });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["KeyVault:Uri"] = vaultUri, });
         builder.AddAzureKeyVault();
 
         string[] requiredKeys =

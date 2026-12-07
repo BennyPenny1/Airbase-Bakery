@@ -3,7 +3,7 @@
 @model ProductEditModel
 @{ ViewData["Title"] = Model.Input.Id is null ? "Add a new bake" : "Edit " + Model.Input.Name; }
 <partial name="_OwnerNav"/>
- 
+
 <form asp-page="/Owner/ProductEdit" method="post" enctype="multipart/form-data" class="panel product-edit-form">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
     <input asp-for="Input.Id" type="hidden"/>
@@ -13,16 +13,25 @@
                 <label class="form-label" asp-for="Input.Name">Name</label>
                 <input class="form-control form-control-lg"
                        asp-for="Input.Name"
+                       hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#name-error"
                        placeholder="e.g. Classic Cinnamon Roll"
                        autofocus/>
-                <span asp-validation-for="Input.Name" class="text-danger small"></span>
+                <span id="name-error"
+                      asp-validation-for="Input.Name"
+                      class="text-danger small"
+                      aria-live="polite"></span>
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.Description">Description <span class="text-muted fw-normal">(optional)</span></label>
                 <textarea class="form-control"
                           asp-for="Input.Description"
+                          hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#description-error"
                           rows="4"
                           placeholder="What makes it special? Flavors, frosting, how many in a box…"></textarea>
+                <span id="description-error"
+                      asp-validation-for="Input.Description"
+                      class="text-danger small"
+                      aria-live="polite"></span>
             </div>
 
             <fieldset class="mb-3">
@@ -34,19 +43,24 @@
                             <span class="input-group-text">$</span>
                             <input class="form-control"
                                    asp-for="Input.Price"
+                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#price-error"
                                    type="number"
                                    step="0.01"
                                    min="0.50"
                                    inputmode="decimal"
                                    placeholder="4.25"/>
                         </div>
-                        <span asp-validation-for="Input.Price" class="text-danger small"></span>
+                        <span id="price-error"
+                              asp-validation-for="Input.Price"
+                              class="text-danger small"
+                              aria-live="polite"></span>
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Input.MinimumQuantity"></label>
                         <div class="input-group">
                             <input class="form-control"
                                    asp-for="Input.MinimumQuantity"
+                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#minimum-error"
                                    type="number"
                                    min="1"
                                    max="100"
@@ -55,30 +69,43 @@
                             <span class="input-group-text">rolls</span>
                         </div>
                         <div class="form-text">Customers must order at least this many of this flavour.</div>
-                        <span asp-validation-for="Input.MinimumQuantity" class="text-danger small"></span>
+                        <span id="minimum-error"
+                              asp-validation-for="Input.MinimumQuantity"
+                              class="text-danger small"
+                              aria-live="polite"></span>
                     </div>
                 </div>
                 <div class="mb-3 product-edit-field-narrow">
                     <label class="form-label" asp-for="Input.UnitCost"></label>
-                    <input class="form-control" asp-for="Input.UnitCost" type="number" step="0.01" min="0" max="100000"/>
+                    <input class="form-control" asp-for="Input.UnitCost" type="number" step="0.01" min="0" max="100000"
+                           hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#cost-error"/>
                     <div class="form-text">Used as the starting cost for future orders.</div>
-                    <span asp-validation-for="Input.UnitCost" class="text-danger small"></span>
+                    <span id="cost-error"
+                          asp-validation-for="Input.UnitCost"
+                          class="text-danger small"
+                          aria-live="polite"></span>
                 </div>
             </fieldset>
-            
+
             <fieldset class="sale-fields mb-3">
                 <legend class="fs-5">Scheduled sale</legend>
                 <div class="form-check form-switch mb-2">
                     <input class="form-check-input" asp-for="Input.SaleEnabled" role="switch"/>
                     <label class="form-check-label" asp-for="Input.SaleEnabled"></label>
                 </div>
-                <div class="form-text mb-2">When enabled, the sale includes both the start and end dates. Turn it off to remove the sale.</div>
+                <div class="form-text mb-2">When enabled, the sale includes both the start and end dates. Turn it off to
+                    remove the sale.
+                </div>
                 <div id="sale-details">
                     <div class="product-edit-field-narrow mb-2">
                         <label class="form-label" asp-for="Input.SalePrice"></label>
                         <div class="input-group">
                             <span class="input-group-text">$</span>
-                            <input class="form-control" asp-for="Input.SalePrice" type="number" step="any" inputmode="decimal"/>
+                            <input class="form-control"
+                                   asp-for="Input.SalePrice"
+                                   type="number"
+                                   step="any"
+                                   inputmode="decimal"/>
                         </div>
                         <span asp-validation-for="Input.SalePrice" class="text-danger small"></span>
                     </div>
@@ -95,7 +122,8 @@
                         </div>
                     </div>
                     <div id="sale-calendar-wrap" hidden>
-                        <p class="form-text mt-2">Select a day or drag across days to set the sale dates. You can also use the date fields above.</p>
+                        <p class="form-text mt-2">Select a day or drag across days to set the sale dates. You can also
+                            use the date fields above.</p>
                         <div id="sale-calendar"></div>
                     </div>
                 </div>
@@ -117,6 +145,7 @@
                 <div class="input-group">
                     <input class="form-control"
                            asp-for="Input.NoticeDaysOverride"
+                           hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#notice-error"
                            type="number"
                            min="0"
                            max="365"
@@ -127,11 +156,14 @@
                 <div class="form-text">Leave blank to use your usual @Model.DefaultNoticeDays days. Set it higher for
                     bakes that take longer to make.
                 </div>
-                <span asp-validation-for="Input.NoticeDaysOverride" class="text-danger small"></span>
-            </div>            
+                <span id="notice-error"
+                      asp-validation-for="Input.NoticeDaysOverride"
+                      class="text-danger small"
+                      aria-live="polite"></span>
+            </div>
         </div>
         <div class="col-md-5">
-            
+
             <span class="form-label d-block">Product Gallery</span>
 
             @if (Model.Media.Count > 0)

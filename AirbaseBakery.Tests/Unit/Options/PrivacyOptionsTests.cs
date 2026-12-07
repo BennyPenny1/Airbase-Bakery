@@ -10,7 +10,7 @@ public class PrivacyOptionsTests
 
     [Test]
     public void ValidLastUpdatedPasses() =>
-        Run(new PrivacyOptions { LastUpdated = new DateTime(2026, 1, 1) }).Succeeded.Should().BeTrue();
+        Run(new PrivacyOptions { LastUpdated = new DateTime(2026, 1, 1), }).Succeeded.Should().BeTrue();
 
     [Test]
     public void MissingLastUpdatedFails()

@@ -91,7 +91,7 @@ public class CartModel(
                 Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity));
             Stripe.PaymentIntent paymentIntent = await stripe.CreateAsync(order);
             await orders.AttachPaymentIntentAsync(order, paymentIntent.Id);
-            return RedirectToPage("/Checkout", new { orderId = order.Id });
+            return RedirectToPage("/Checkout", new { orderId = order.Id, });
         }
         catch (ArgumentException ex)
         {

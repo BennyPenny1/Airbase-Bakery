@@ -14,7 +14,7 @@ public class ImageUploadTests
     [TestCase("/CustomRequest", "Input.Photos", "")]
     public async Task PhotoFormsDisplayAndEnforceTheConfiguredLimit(string path, string field, string handler)
     {
-        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Images:MaxPhotoBytes"] = "32" });
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Images:MaxPhotoBytes"] = "32", });
         HttpClient client = factory.CreateBrowser();
         await client.SignInAsOwnerAsync();
         (await client.GetStringAsync(path)).Should().Contain("32 bytes");
@@ -44,7 +44,7 @@ public class ImageUploadTests
             name = await Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
                 .GetRequiredService<ImageUploads>(factory.Services)
                 .SaveAsync(new MemoryStream(png), png.Length);
-            db.Products.Add(new Product { Name = "Hidden", PriceCents = 100, IsAvailable = false, ImagePath = name });
+            db.Products.Add(new Product { Name = "Hidden", PriceCents = 100, IsAvailable = false, ImagePath = name, });
             await db.SaveChangesAsync();
         });
         (await factory.CreateBrowser().GetAsync("/media/" + name)).StatusCode.Should().Be(HttpStatusCode.NotFound);

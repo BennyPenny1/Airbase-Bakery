@@ -10,17 +10,18 @@ public class MaintenanceOptionsTests
 
     [Test]
     public void EnabledWithBackDatePasses() =>
-        Run(new MaintenanceOptions { Enabled = true, BackDate = new DateTime(2026, 12, 25) })
-            .Succeeded.Should().BeTrue();
+        Run(new MaintenanceOptions { Enabled = true, BackDate = new DateTime(2026, 12, 25), })
+            .Succeeded.Should()
+            .BeTrue();
 
     [Test]
     public void DisabledWithoutBackDatePasses() =>
-        Run(new MaintenanceOptions { Enabled = false }).Succeeded.Should().BeTrue();
+        Run(new MaintenanceOptions { Enabled = false, }).Succeeded.Should().BeTrue();
 
     [Test]
     public void EnabledWithoutBackDateFails()
     {
-        ValidateOptionsResult result = Run(new MaintenanceOptions { Enabled = true });
+        ValidateOptionsResult result = Run(new MaintenanceOptions { Enabled = true, });
 
         result.Failed.Should().BeTrue();
         result.FailureMessage.Should().Contain("Maintenance:BackDate");

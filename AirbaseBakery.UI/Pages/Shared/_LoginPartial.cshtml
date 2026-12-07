@@ -18,7 +18,11 @@
                     <hr class="dropdown-divider">
                 </li>
                 <li>
-                    <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" method="post">
+                    <form asp-area="Identity"
+                          asp-page="/Account/Logout"
+                          asp-route-returnUrl="/"
+                          method="post"
+                          hx-boost="false">
                         <button type="submit" class="dropdown-item">Log out</button>
                     </form>
                 </li>

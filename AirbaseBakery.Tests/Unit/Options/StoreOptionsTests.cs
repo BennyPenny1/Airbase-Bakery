@@ -6,8 +6,8 @@ public class StoreOptionsTests
     private static StoreOptions Valid() =>
         new()
         {
-            Location = new ContactLocation { ShortName = "St. Edmund, UK" },
-            Channels = [new ContactChannel { Name = "Email", Url = "baker@example.com" }]
+            Location = new ContactLocation { ShortName = "St. Edmund, UK", },
+            Channels = [new ContactChannel { Name = "Email", Url = "baker@example.com", },]
         };
 
     private static ValidateOptionsResult Run(StoreOptions options) =>
@@ -35,7 +35,7 @@ public class StoreOptionsTests
     public void BlankLocationShortNameFails()
     {
         StoreOptions options = Valid();
-        options.Location = new ContactLocation { ShortName = "  " };
+        options.Location = new ContactLocation { ShortName = "  ", };
 
         Run(options).FailureMessage.Should().Contain("Store:Location:ShortName");
     }
@@ -55,9 +55,8 @@ public class StoreOptionsTests
     public void MissingEmailChannelFails()
     {
         StoreOptions options = Valid();
-        options.Channels = [new ContactChannel { Name = "Instagram", Url = "https://instagram.com/x" }];
+        options.Channels = [new ContactChannel { Name = "Instagram", Url = "https://instagram.com/x", },];
 
         Run(options).FailureMessage.Should().Contain("email");
     }
-
 }

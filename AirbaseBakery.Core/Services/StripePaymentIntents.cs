@@ -21,14 +21,14 @@ public class StripePaymentIntents(StripeClients clients, IOptions<StripeOptions>
         {
             Amount = order.TotalCents,
             Currency = "usd",
-            AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions { Enabled = true },
+            AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions { Enabled = true, },
             Description = $"Airbase Bakery pickup order #{orderId}",
-            Metadata = new Dictionary<string, string> { ["order_id"] = orderId }
+            Metadata = new Dictionary<string, string> { ["order_id"] = orderId, }
         };
 
         return await new PaymentIntentService(clients.Create()).CreateAsync(
             create,
-            new RequestOptions { IdempotencyKey = "pickup-order-" + orderId },
+            new RequestOptions { IdempotencyKey = "pickup-order-" + orderId, },
             cancellationToken);
     }
 
@@ -39,7 +39,8 @@ public class StripePaymentIntents(StripeClients clients, IOptions<StripeOptions>
             throw new InvalidOperationException("Stripe payments are not configured.");
         }
 
-        return new PaymentIntentService(clients.Create()).GetAsync(paymentIntentId, cancellationToken: cancellationToken);
+        return new PaymentIntentService(clients.Create()).GetAsync(
+            paymentIntentId,
+            cancellationToken: cancellationToken);
     }
-
 }

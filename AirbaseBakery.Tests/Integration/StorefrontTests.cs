@@ -18,9 +18,9 @@ public class StorefrontTests
         await factory.WithDbAsync(async db =>
         {
             db.Products.AddRange(
-                new Product { Name = "Visible roll", IsAvailable = true, PriceCents = 425 },
-                new Product { Name = "Hidden roll", IsAvailable = false, PriceCents = 400 },
-                new Product { Name = "Unpriced roll", IsAvailable = true, PriceCents = 0 });
+                new Product { Name = "Visible roll", IsAvailable = true, PriceCents = 425, },
+                new Product { Name = "Hidden roll", IsAvailable = false, PriceCents = 400, },
+                new Product { Name = "Unpriced roll", IsAvailable = true, PriceCents = 0, });
             await db.SaveChangesAsync();
         });
         string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
@@ -38,19 +38,34 @@ public class StorefrontTests
     public async Task StorefrontShowsSaleOnlyDuringScheduledDates()
     {
         using var factory = new StoreFactory();
-        DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(
-            DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/London")).DateTime);
+        var today = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/London"))
+                .DateTime);
         await factory.WithDbAsync(async db =>
         {
             db.Products.AddRange(
-                new Product { Name = "Sale roll", IsAvailable = true, PriceCents = 500, SalePriceCents = 350, SaleStartDate = today, SaleEndDate = today },
-                new Product { Name = "Future roll", IsAvailable = true, PriceCents = 600, SalePriceCents = 400, SaleStartDate = today.AddDays(1), SaleEndDate = today.AddDays(2) });
+                new Product
+                {
+                    Name = "Sale roll", IsAvailable = true, PriceCents = 500, SalePriceCents = 350,
+                    SaleStartDate = today, SaleEndDate = today
+                },
+                new Product
+                {
+                    Name = "Future roll", IsAvailable = true, PriceCents = 600, SalePriceCents = 400,
+                    SaleStartDate = today.AddDays(1), SaleEndDate = today.AddDays(2)
+                });
             await db.SaveChangesAsync();
         });
 
         string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
-        catalog.Should().Contain("Sale roll").And.Contain("Sale price").And.Contain("$3.50")
-            .And.Contain("$5.00").And.Contain("Future roll").And.Contain("$6.00").And.NotContain("$4.00");
+        catalog.Should()
+            .Contain("Sale roll")
+            .And.Contain("Sale price")
+            .And.Contain("$3.50")
+            .And.Contain("$5.00")
+            .And.Contain("Future roll")
+            .And.Contain("$6.00")
+            .And.NotContain("$4.00");
     }
 
     [Category("Configuration")]
@@ -105,7 +120,7 @@ public class StorefrontTests
     [TestCase("#123456\n")]
     public void InvalidThemeColorPreventsStartup(string color)
     {
-        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Branding:Colors:Text"] = color });
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Branding:Colors:Text"] = color, });
 
         Action start = () => factory.CreateBrowser();
         start.Should().Throw<OptionsValidationException>().WithMessage("*Branding:Colors:Text*");
@@ -128,8 +143,6 @@ public class StorefrontTests
     }
 
 
-    
-
     [Category("Storefront")]
     [Test]
     public async Task HomepageShowsFeaturedBakes()
@@ -137,7 +150,7 @@ public class StorefrontTests
         using var factory = new StoreFactory();
         await factory.WithDbAsync(async db =>
         {
-            db.Products.Add(new Product { Name = "Maple pecan", IsAvailable = true, PriceCents = 500 });
+            db.Products.Add(new Product { Name = "Maple pecan", IsAvailable = true, PriceCents = 500, });
             await db.SaveChangesAsync();
         });
         string home = await factory.CreateBrowser().GetStringAsync("/");
@@ -156,7 +169,8 @@ public class StorefrontTests
             "<link rel=\"stylesheet\" href=\"(?<href>[^\"]*AirbaseBakery\\.UI[^\"]*\\.styles\\.css(?:\\?[^\"]*)?)\"");
         stylesheetLink.Success.Should().BeTrue();
 
-        using HttpResponseMessage response = await client.GetAsync(WebUtility.HtmlDecode(stylesheetLink.Groups["href"].Value));
+        using HttpResponseMessage response =
+            await client.GetAsync(WebUtility.HtmlDecode(stylesheetLink.Groups["href"].Value));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         string css = await response.Content.ReadAsStringAsync();
         Match scopedRule = Regex.Match(css, @"\.home-about-eyebrow(?<scope>\[b-[a-z0-9]+\])");
@@ -190,7 +204,8 @@ public class StorefrontTests
         rule.Success.Should().BeTrue();
         string scope = Regex.Escape(rule.Groups["scope"].Value.Trim('[', ']'));
         Regex.IsMatch(html, "<div\\b(?=[^>]*class=\"[^\"]*\\bowner-calendar\\b)(?=[^>]*" + scope + ")[^>]*>")
-            .Should().BeTrue();
+            .Should()
+            .BeTrue();
         Regex.IsMatch(css, @"\.owner-calendar\[b-[a-z0-9]+\]\s+\.fc-bg-event\.closed-day\s*\{").Should().BeTrue();
     }
 
@@ -203,7 +218,7 @@ public class StorefrontTests
         HttpResponseMessage invalid = await client.PostFormAsync(
             "/CustomRequest",
             new Dictionary<string, string>
-                { ["Input.Name"] = "Guest", ["Input.Email"] = "invalid", ["Input.Description"] = "Cake" });
+                { ["Input.Name"] = "Guest", ["Input.Email"] = "invalid", ["Input.Description"] = "Cake", });
         invalid.StatusCode.Should().Be(HttpStatusCode.OK);
         (await factory.QueryDbAsync(db => db.CustomRequests.CountAsync())).Should().Be(0);
 
@@ -242,7 +257,7 @@ public class StorefrontTests
     {
         using var factory = new StoreFactory();
         HttpClient client = factory.CreateBrowser();
-        foreach (string page in new[] { "/Identity/Account/Login", "/Identity/Account/Register" })
+        foreach (string page in new[] { "/Identity/Account/Login", "/Identity/Account/Register", })
         {
             string html = await client.GetStringAsync(page);
             html.Should()

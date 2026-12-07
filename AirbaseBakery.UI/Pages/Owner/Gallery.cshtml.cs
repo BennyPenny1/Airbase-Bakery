@@ -96,7 +96,7 @@ public class GalleryModel(StoreDbContext db, ImageUploads images) : PageModel
         foreach (SlideTile tile in Tiles.Where(t => !IsRemoved(t.Key)))
         {
             GalleryImage slide = tile.IsPending
-                ? db.GalleryImages.Add(new GalleryImage { ImagePath = tile.ImagePath }).Entity
+                ? db.GalleryImages.Add(new GalleryImage { ImagePath = tile.ImagePath, }).Entity
                 : slides.First(s => PendingPhotos.KeyOf(s.Id) == tile.Key);
             slide.AltText = string.IsNullOrWhiteSpace(tile.AltText) ? DefaultAltText : tile.AltText.Trim();
             slide.Caption = string.IsNullOrWhiteSpace(tile.Caption) ? null : tile.Caption.Trim();

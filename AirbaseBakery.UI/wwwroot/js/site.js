@@ -2,23 +2,43 @@
 (function () {
     "use strict";
 
+    document.addEventListener("htmx:beforeOnLoad", function (event) {
+        if (!event.detail.boosted || !event.detail.xhr.responseURL) return;
+        var requested = new URL(event.detail.requestConfig.path, location.href);
+        var received = new URL(event.detail.xhr.responseURL);
+        if (requested.origin + requested.pathname + requested.search !== received.origin + received.pathname + received.search) {
+            event.preventDefault();
+            location.assign(received.href);
+        }
+    });
+
     // "Go back" buttons ([data-go-back]): go to the last page visited on this site (in this tab) that isn't the
     // current one, or the homepage if there isn't one. Every page records itself; reloads and saves that land on
     // the same URL don't count as a new page.
     (function () {
-        var here = location.pathname + location.search;
+        var here;
         var previous = null;
-        try {
-            var last = sessionStorage.getItem("siteCurrentPage");
-            previous = sessionStorage.getItem("sitePreviousPage");
-            if (last && last !== here) {
-                previous = last;
-                sessionStorage.setItem("sitePreviousPage", last);
+
+        function recordPage() {
+            here = location.pathname + location.search;
+            try {
+                var last = sessionStorage.getItem("siteCurrentPage");
+                previous = sessionStorage.getItem("sitePreviousPage");
+                if (last && last !== here) {
+                    previous = last;
+                    sessionStorage.setItem("sitePreviousPage", last);
+                }
+                sessionStorage.setItem("siteCurrentPage", here);
+            } catch (e) {
+                // Storage unavailable (private mode etc.): Go back just goes home.
             }
-            sessionStorage.setItem("siteCurrentPage", here);
-        } catch (e) {
-            // Storage unavailable (private mode etc.): Go back just goes home.
         }
+
+        recordPage();
+        document.addEventListener("htmx:afterSettle", function (event) {
+            if (event.detail.elt.id === "page-shell") recordPage();
+        });
+        document.addEventListener("htmx:historyRestore", recordPage);
 
         document.addEventListener("click", function (event) {
             if (!event.target.closest("[data-go-back]")) return;
@@ -61,28 +81,34 @@
     });
 
     // Gallery slideshow: start automatically unless reduced motion is preferred, and let the button control playback.
-    document.querySelectorAll("[data-slideshow]").forEach(function (element) {
-        if (!window.bootstrap) return;
-        var toggle = element.querySelector("[data-slideshow-toggle]");
-        if (!toggle) return;
-        var carousel = window.bootstrap.Carousel.getOrCreateInstance(element, {
-            interval: 6000,
-            ride: false,
-            pause: false
-        });
-        var playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var render = function () {
-            toggle.textContent = playing ? "Pause slideshow" : "Play slideshow";
-            toggle.setAttribute("aria-pressed", String(!playing));
-        };
-        if (playing) carousel.cycle();
-        render();
-        toggle.addEventListener("click", function () {
-            playing = !playing;
-            playing ? carousel.cycle() : carousel.pause();
+    var initializedSlideshows = new WeakSet();
+
+    function initializePage() {
+        document.querySelectorAll("[data-slideshow]").forEach(function (element) {
+            if (!window.bootstrap) return;
+            var toggle = element.querySelector("[data-slideshow-toggle]");
+            if (!toggle || initializedSlideshows.has(element)) return;
+            initializedSlideshows.add(element);
+            var carousel = window.bootstrap.Carousel.getOrCreateInstance(element, {
+                interval: 6000,
+                ride: false,
+                pause: false
+            });
+            var playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            var render = function () {
+                toggle.textContent = playing ? "Pause slideshow" : "Play slideshow";
+                toggle.setAttribute("aria-pressed", String(!playing));
+            };
+            if (playing) carousel.cycle();
             render();
+            toggle.addEventListener("click", function () {
+                playing = !playing;
+                playing ? carousel.cycle() : carousel.pause();
+                render();
+            });
         });
-    });
+    }
+
     // Multi-photo upload previews: <input type="file" multiple data-preview-list="#containerId">
     document.addEventListener("change", function (event) {
         var input = event.target;
@@ -101,20 +127,26 @@
 
     // Show/hide password: <div data-password-field><input type="password"><button data-password-toggle hidden></div>.
     // The button starts hidden so it only appears when this script can make it work.
-    document.querySelectorAll("[data-password-field]").forEach(function (field) {
-        var input = field.querySelector("input");
-        var button = field.querySelector("[data-password-toggle]");
-        if (!input || !button) return;
-        button.hidden = false;
-        button.addEventListener("click", function () {
-            var show = input.type === "password";
-            input.type = show ? "text" : "password";
-            button.textContent = show ? "Hide" : "Show";
-            button.setAttribute("aria-pressed", show ? "true" : "false");
-            button.setAttribute("aria-label", show ? "Hide password" : "Show password");
-            input.focus();
+    var initializedPasswords = new WeakSet();
+
+    function initializePasswords() {
+        document.querySelectorAll("[data-password-field]").forEach(function (field) {
+            var input = field.querySelector("input");
+            var button = field.querySelector("[data-password-toggle]");
+            if (!input || !button || initializedPasswords.has(field)) return;
+            initializedPasswords.add(field);
+            button.hidden = false;
+            button.addEventListener("click", function () {
+                var show = input.type === "password";
+                input.type = show ? "text" : "password";
+                button.textContent = show ? "Hide" : "Show";
+                button.setAttribute("aria-pressed", show ? "true" : "false");
+                button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+                input.focus();
+            });
         });
-    });
+    }
+
     // Never submit with the password showing (so browsers don't offer to save it as plain form history).
     document.addEventListener("submit", function (event) {
         event.target.querySelectorAll("[data-password-field] input[type=text]").forEach(function (input) {
@@ -123,23 +155,29 @@
     });
 
     // "Add files" buttons: hidden until files are chosen (<div data-upload-picker> file input + [data-upload-button]).
-    document.querySelectorAll("[data-upload-picker]").forEach(function (picker) {
-        var input = picker.querySelector("input[type=file]");
-        var button = picker.querySelector("[data-upload-button]");
-        if (!input || !button) return;
-        var sync = function () {
-            var count = input.files ? input.files.length : 0;
-            button.hidden = count === 0;
-            button.textContent = count > 1 ? "Add " + count + " files" : "Add file";
-        };
-        input.addEventListener("change", sync);
-        sync();
-    });
+    var initializedUploads = new WeakSet();
+
+    function initializeUploads() {
+        document.querySelectorAll("[data-upload-picker]").forEach(function (picker) {
+            var input = picker.querySelector("input[type=file]");
+            var button = picker.querySelector("[data-upload-button]");
+            if (!input || !button || initializedUploads.has(picker)) return;
+            initializedUploads.add(picker);
+            var sync = function () {
+                var count = input.files ? input.files.length : 0;
+                button.hidden = count === 0;
+                button.textContent = count > 1 ? "Add " + count + " files" : "Add file";
+            };
+            input.addEventListener("change", sync);
+            sync();
+        });
+    }
 
     // Drag-to-reorder photo lists (SortableJS is loaded only on pages that use it, after this file).
-    window.addEventListener("load", function () {
+    function initializeSortable() {
         if (!window.Sortable) return;
         document.querySelectorAll("[data-sortable]").forEach(function (list) {
+            if (Sortable.get(list)) return;
             Sortable.create(list, {
                 animation: 150,
                 ghostClass: "sorting-ghost",
@@ -147,5 +185,21 @@
                 preventOnFilter: false
             });
         });
+    }
+
+    function initialize() {
+        initializePage();
+        initializePasswords();
+        initializeUploads();
+        initializeSortable();
+    }
+
+    window.addEventListener("load", initialize);
+    document.addEventListener("htmx:afterSettle", function (event) {
+        if (event.detail.elt.id === "page-shell") initialize();
     });
+    document.addEventListener("htmx:historyRestore", initialize);
+    document.addEventListener("load", function (event) {
+        if (event.target.tagName === "SCRIPT" && window.Sortable) initializeSortable();
+    }, true);
 })();

@@ -60,7 +60,13 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
         var lines = products.Select(x =>
             {
                 int minimum = Math.Clamp(x.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
-                return new CartLine(x.Id, x.Name, x.ImagePath, x.GetPriceCents(today), Math.Max(wanted[x.Id], minimum), minimum);
+                return new CartLine(
+                    x.Id,
+                    x.Name,
+                    x.ImagePath,
+                    x.GetPriceCents(today),
+                    Math.Max(wanted[x.Id], minimum),
+                    minimum);
             })
             .ToList();
         var unavailable = ids.Except(products.Select(x => x.Id)).ToList();

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Encodings.Web;
 using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Images;
@@ -6,6 +7,7 @@ using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,7 +20,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     public string PhotoSizeLimit => images.SizeLimit;
 
     [BindProperty]
-    public ProductInput Input { get; set; } = new() { IsAvailable = true };
+    public ProductInput Input { get; set; } = new() { IsAvailable = true, };
 
     /// <summary>Photos in slideshow order (saved ones plus any added but not yet saved); the first is the cover.</summary>
     public List<MediaTile> Media { get; private set; } = [];
@@ -106,7 +108,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         {
             Id = product.Id, Name = product.Name, Description = product.Description, Price = product.PriceCents / 100m,
             UnitCost = product.UnitCostCents / 100m,
-            SaleEnabled = product.SalePriceCents.HasValue || product.SaleStartDate.HasValue || product.SaleEndDate.HasValue,
+            SaleEnabled = product.SalePriceCents.HasValue ||
+                          product.SaleStartDate.HasValue ||
+                          product.SaleEndDate.HasValue,
             SalePrice = product.SalePriceCents / 100m,
             SaleStartDate = product.SaleStartDate,
             SaleEndDate = product.SaleEndDate,
@@ -144,6 +148,35 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         return Page();
     }
 
+    private static readonly HashSet<string> ValidatableFields =
+    [
+        $"{nameof(Input)}.{nameof(ProductInput.Name)}",
+        $"{nameof(Input)}.{nameof(ProductInput.Description)}",
+        $"{nameof(Input)}.{nameof(ProductInput.Price)}",
+        $"{nameof(Input)}.{nameof(ProductInput.MinimumQuantity)}",
+        $"{nameof(Input)}.{nameof(ProductInput.UnitCost)}",
+        $"{nameof(Input)}.{nameof(ProductInput.NoticeDaysOverride)}"
+    ];
+
+    /// <summary>
+    /// HTMX field validation: htmx names the changed input in the HX-Trigger-Name header, and the posted form
+    /// has already been bound and validated, so this just returns that field's first error (or nothing). Save
+    /// still validates everything.
+    /// </summary>
+    public IActionResult OnPostValidateField()
+    {
+        string field = Request.Headers["HX-Trigger-Name"].ToString();
+        if (!ValidatableFields.Contains(field))
+        {
+            return BadRequest();
+        }
+
+        string message = ModelState.TryGetValue(field, out ModelStateEntry? entry)
+            ? entry.Errors.FirstOrDefault()?.ErrorMessage ?? string.Empty
+            : string.Empty;
+        return Content(HtmlEncoder.Default.Encode(message), "text/html");
+    }
+
     public async Task<IActionResult> OnPostAsync()
     {
         Product? product = await LoadProductAsync();
@@ -154,21 +187,33 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
         if (Input.SaleEnabled)
         {
-            if (!Input.SalePrice.HasValue || Input.SalePrice <= 0 || Input.SalePrice > 100000 ||
+            if (!Input.SalePrice.HasValue ||
+                Input.SalePrice <= 0 ||
+                Input.SalePrice > 100000 ||
                 Math.Round(Input.SalePrice.Value * 100m, MidpointRounding.AwayFromZero) < 1 ||
-                (Input.Price.HasValue && Input.Price.Value <= 100000 && Input.Price.Value >= 0 &&
-                    Math.Round(Input.SalePrice.Value * 100m, MidpointRounding.AwayFromZero) >=
-                    Math.Round(Input.Price.Value * 100m, MidpointRounding.AwayFromZero)))
+                Input.Price.HasValue &&
+                Input.Price.Value <= 100000 &&
+                Input.Price.Value >= 0 &&
+                Math.Round(Input.SalePrice.Value * 100m, MidpointRounding.AwayFromZero) >=
+                Math.Round(Input.Price.Value * 100m, MidpointRounding.AwayFromZero))
             {
                 ModelState.AddModelError("Input.SalePrice", "Enter a positive sale price below the regular price.");
             }
 
             if (!Input.SaleStartDate.HasValue)
+            {
                 ModelState.AddModelError("Input.SaleStartDate", "Enter a sale start date.");
+            }
+
             if (!Input.SaleEndDate.HasValue)
+            {
                 ModelState.AddModelError("Input.SaleEndDate", "Enter a sale end date.");
+            }
+
             if (Input.SaleStartDate.HasValue && Input.SaleEndDate.HasValue && Input.SaleEndDate < Input.SaleStartDate)
+            {
                 ModelState.AddModelError("Input.SaleEndDate", "The end date must be on or after the start date.");
+            }
         }
         else
         {
@@ -214,7 +259,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         foreach (MediaTile tile in Media.Where(t => !IsRemoved(t.Key)))
         {
             ProductImage photo = tile.IsPending
-                ? new ProductImage { ImagePath = tile.ImagePath }
+                ? new ProductImage { ImagePath = tile.ImagePath, }
                 : product.Images.First(i => KeyOf(i) == tile.Key);
             photo.SortOrder = ordered.Count;
             ordered.Add(photo);

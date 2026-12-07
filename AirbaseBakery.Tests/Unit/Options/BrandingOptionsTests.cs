@@ -5,26 +5,26 @@ using Microsoft.Extensions.Options;
 [Category("Unit")]
 public class BrandingOptionsTests
 {
-    
     private static ValidateOptionsResult Run(BrandingOptions options) =>
         new BrandingOptionsValidator().Validate(null, options);
 
-    private static BrandingOptions Valid() => new()
-    {
-        Colors = new ThemeColors
+    private static BrandingOptions Valid() =>
+        new()
         {
-            Primary = "#123",
-            PrimaryDark = "#123456",
-            Accent = "#abc",
-            AccentText = "#abcdef",
-            Highlight = "#123",
-            Sand = "#123456",
-            Background = "#abc",
-            Text = "#abcdef",
-            MutedText = "#123",
-            Border = "#123456"
-        }
-    };
+            Colors = new ThemeColors
+            {
+                Primary = "#123",
+                PrimaryDark = "#123456",
+                Accent = "#abc",
+                AccentText = "#abcdef",
+                Highlight = "#123",
+                Sand = "#123456",
+                Background = "#abc",
+                Text = "#abcdef",
+                MutedText = "#123",
+                Border = "#123456"
+            }
+        };
 
     [Test]
     public void ValidOptionsPass() => Run(Valid()).Succeeded.Should().BeTrue();

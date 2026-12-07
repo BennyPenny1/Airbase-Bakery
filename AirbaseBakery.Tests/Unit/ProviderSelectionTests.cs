@@ -20,13 +20,13 @@ public class ProviderSelectionTests
             ["Database:Provider"] = "Sqlite",
             ["ConnectionStrings:Store"] = "Data Source=:memory:"
         };
-        foreach (var kv in settings)
+        foreach (KeyValuePair<string, string?> kv in settings)
         {
             merged[kv.Key] = kv.Value; // a test's own settings win
         }
 
         IConfigurationRoot configuration = new ConfigurationBuilder().AddInMemoryCollection(merged).Build();
-        var environment = new HostingEnvironment { ContentRootPath = Path.GetTempPath() };
+        var environment = new HostingEnvironment { ContentRootPath = Path.GetTempPath(), };
         return new ServiceCollection().AddLogging()
             .AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(environment)
             .AddAirbaseBakeryCore(configuration, environment)

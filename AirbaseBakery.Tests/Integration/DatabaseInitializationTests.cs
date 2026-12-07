@@ -19,7 +19,7 @@ public class DatabaseInitializationTests
             new StoreDbContext(new DbContextOptionsBuilder<StoreDbContext>().UseSqlite(connection).Options);
 
         await db.Database.MigrateAsync();
-        db.Products.Add(new Product { Name = "Fresh roll", PriceCents = 425, IsAvailable = true });
+        db.Products.Add(new Product { Name = "Fresh roll", PriceCents = 425, IsAvailable = true, });
         await db.SaveChangesAsync();
 
         (await db.Products.SingleAsync()).Name.Should().Be("Fresh roll");

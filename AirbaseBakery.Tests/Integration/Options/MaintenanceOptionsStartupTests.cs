@@ -20,7 +20,6 @@ public class MaintenanceOptionsStartupTests
 
         Action start = () => factory.CreateBrowser();
 
-        start.Should().Throw<OptionsValidationException>()
-            .WithMessage("*Maintenance:BackDate*");
+        start.Should().Throw<OptionsValidationException>().WithMessage("*Maintenance:BackDate*");
     }
 }

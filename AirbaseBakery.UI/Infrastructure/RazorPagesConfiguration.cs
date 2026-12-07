@@ -28,7 +28,7 @@ internal sealed class RazorPagesConfiguration(IOptions<ImageStorageOptions> imag
             model =>
             {
                 model.Filters.Add(new RequestSizeLimitAttribute(requestLimit));
-                model.Filters.Add(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = requestLimit });
+                model.Filters.Add(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = requestLimit, });
             });
     }
 }

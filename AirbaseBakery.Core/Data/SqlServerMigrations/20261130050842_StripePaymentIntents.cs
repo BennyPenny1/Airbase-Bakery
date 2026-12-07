@@ -2,38 +2,29 @@
 
 #nullable disable
 
-namespace AirbaseBakery.Core.Data.SqlServerMigrations
+namespace AirbaseBakery.Core.Data.SqlServerMigrations;
+
+/// <inheritdoc />
+public partial class StripePaymentIntents : Migration
 {
     /// <inheritdoc />
-    public partial class StripePaymentIntents : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.AddColumn<string>(
-                name: "StripePaymentIntentId",
-                table: "Orders",
-                type: "nvarchar(450)",
-                nullable: true);
+        migrationBuilder.AddColumn<string>("StripePaymentIntentId", "Orders", "nvarchar(450)", nullable: true);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Orders_StripePaymentIntentId",
-                table: "Orders",
-                column: "StripePaymentIntentId",
-                unique: true,
-                filter: "[StripePaymentIntentId] IS NOT NULL");
-        }
+        migrationBuilder.CreateIndex(
+            "IX_Orders_StripePaymentIntentId",
+            "Orders",
+            "StripePaymentIntentId",
+            unique: true,
+            filter: "[StripePaymentIntentId] IS NOT NULL");
+    }
 
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.DropIndex(
-                name: "IX_Orders_StripePaymentIntentId",
-                table: "Orders");
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropIndex("IX_Orders_StripePaymentIntentId", "Orders");
 
-            migrationBuilder.DropColumn(
-                name: "StripePaymentIntentId",
-                table: "Orders");
-        }
+        migrationBuilder.DropColumn("StripePaymentIntentId", "Orders");
     }
 }

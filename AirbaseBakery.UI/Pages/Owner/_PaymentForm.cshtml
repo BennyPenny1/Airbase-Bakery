@@ -20,7 +20,7 @@
                        value="@Model.Amount"
                        required/>
             </div>
-            @Html.ValidationMessage("Input.Amount", null, new { @class = "text-danger small" })
+            @Html.ValidationMessage("Input.Amount", null, new { @class = "text-danger small", })
         </div>
         <div class="col-6">
             <label class="form-label small mb-1" for="pay-date">Date paid</label>
@@ -30,7 +30,7 @@
                    type="date"
                    value="@Model.Date?.ToString("yyyy-MM-dd")"
                    required/>
-            @Html.ValidationMessage("Input.Date", null, new { @class = "text-danger small" })
+            @Html.ValidationMessage("Input.Date", null, new { @class = "text-danger small", })
         </div>
         <div class="col-8">
             <label class="form-label small mb-1" for="pay-product">What they ordered</label>
@@ -44,7 +44,7 @@
                     Other / custom order
                 </option>
             </select>
-            @Html.ValidationMessage("Input.ProductId", null, new { @class = "text-danger small" })
+            @Html.ValidationMessage("Input.ProductId", null, new { @class = "text-danger small", })
         </div>
         <div class="col-4">
             <label class="form-label small mb-1" for="pay-qty">How many</label>
@@ -57,7 +57,7 @@
                    inputmode="numeric"
                    value="@Model.Quantity"
                    required/>
-            @Html.ValidationMessage("Input.Quantity", null, new { @class = "text-danger small" })
+            @Html.ValidationMessage("Input.Quantity", null, new { @class = "text-danger small", })
         </div>
         <div class="col-12">
             <label class="form-label small mb-1" for="pay-customer">Customer <span class="text-muted">(optional)</span></label>
@@ -76,7 +76,7 @@
                    maxlength="500"
                    value="@Model.Note"
                    placeholder="e.g. paid by Venmo, for a baby shower"/>
-            @Html.ValidationMessage("Input.Note", null, new { @class = "text-danger small" })
+            @Html.ValidationMessage("Input.Note", null, new { @class = "text-danger small", })
         </div>
         <div class="col-12 d-grid mt-2">
             <button class="btn btn-primary" type="submit">Record payment</button>

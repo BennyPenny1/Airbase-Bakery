@@ -31,13 +31,15 @@ public class OwnerSeedTests
     public void MissingOwnerSeedConfigurationFailsInDevelopment()
     {
         using var factory = new StoreFactory(
-            new Dictionary<string, string?> { ["OwnerSeed:Email"] = null, ["OwnerSeed:Password"] = null });
+            new Dictionary<string, string?> { ["OwnerSeed:Email"] = null, ["OwnerSeed:Password"] = null, });
 
         Action start = () => factory.CreateBrowser();
 
-        start.Should().Throw<OptionsValidationException>()
+        start.Should()
+            .Throw<OptionsValidationException>()
             .WithMessage("*OwnerSeed:Email*")
-            .And.Message.Should().Contain("OwnerSeed:Password");
+            .And.Message.Should()
+            .Contain("OwnerSeed:Password");
     }
 
     [Test]
@@ -48,14 +50,14 @@ public class OwnerSeedTests
         UserManager<IdentityUser> users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         await RemoveSeededOwners(users);
         (await users.CreateAsync(
-                new IdentityUser { UserName = "early@example.com", Email = "early@example.com" },
+                new IdentityUser { UserName = "early@example.com", Email = "early@example.com", },
                 StoreFactory.CustomerPassword)).Succeeded.Should()
             .BeTrue();
 
         OwnerSeeder seeder = ActivatorUtilities.CreateInstance<OwnerSeeder>(
             scope.ServiceProvider,
             Options.Create(
-                new OwnerSeedOptions { Email = "early@example.com", Password = StoreFactory.OwnerPassword }));
+                new OwnerSeedOptions { Email = "early@example.com", Password = StoreFactory.OwnerPassword, }));
         (await seeder.SeedAsync()).Should().Be(OwnerSeedResult.Refused);
         (await users.IsInRoleAsync((await users.FindByEmailAsync("early@example.com"))!, Roles.Owner)).Should()
             .BeFalse();
@@ -70,7 +72,7 @@ public class OwnerSeedTests
         await RemoveSeededOwners(users);
         OwnerSeeder seeder = ActivatorUtilities.CreateInstance<OwnerSeeder>(
             scope.ServiceProvider,
-            Options.Create(new OwnerSeedOptions { Email = "owner2@example.com", Password = "weak" }));
+            Options.Create(new OwnerSeedOptions { Email = "owner2@example.com", Password = "weak", }));
         await FluentActions.Awaiting(() => seeder.SeedAsync()).Should().ThrowAsync<InvalidOperationException>();
         (await users.FindByEmailAsync("owner2@example.com")).Should().BeNull();
     }

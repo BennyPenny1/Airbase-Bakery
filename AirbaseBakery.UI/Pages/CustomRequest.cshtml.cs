@@ -78,7 +78,7 @@ public class CustomRequestModel(StoreDbContext db, ImageUploads images, TimeProv
                 CustomerId = User.FindFirstValue(ClaimTypes.NameIdentifier),
                 Name = Input.Name.Trim(), Email = Input.Email.Trim(), ApproximateDate = Input.ApproximateDate,
                 Description = Input.Description.Trim(), CreatedAt = clock.GetUtcNow(),
-                Images = saved.Select(name => new CustomRequestImage { ImagePath = name }).ToList()
+                Images = saved.Select(name => new CustomRequestImage { ImagePath = name, }).ToList()
             });
         await db.SaveChangesAsync();
         return RedirectToPage("/CustomRequestSent");

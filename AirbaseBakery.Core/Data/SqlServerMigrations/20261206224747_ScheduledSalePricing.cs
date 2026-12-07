@@ -3,47 +3,28 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace AirbaseBakery.Core.Data.SqlServerMigrations
+namespace AirbaseBakery.Core.Data.SqlServerMigrations;
+
+/// <inheritdoc />
+public partial class ScheduledSalePricing : Migration
 {
     /// <inheritdoc />
-    public partial class ScheduledSalePricing : Migration
+    protected override void Up(MigrationBuilder migrationBuilder)
     {
-        /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.AddColumn<DateOnly>(
-                name: "SaleEndDate",
-                table: "Products",
-                type: "date",
-                nullable: true);
+        migrationBuilder.AddColumn<DateOnly>("SaleEndDate", "Products", "date", nullable: true);
 
-            migrationBuilder.AddColumn<int>(
-                name: "SalePriceCents",
-                table: "Products",
-                type: "int",
-                nullable: true);
+        migrationBuilder.AddColumn<int>("SalePriceCents", "Products", "int", nullable: true);
 
-            migrationBuilder.AddColumn<DateOnly>(
-                name: "SaleStartDate",
-                table: "Products",
-                type: "date",
-                nullable: true);
-        }
+        migrationBuilder.AddColumn<DateOnly>("SaleStartDate", "Products", "date", nullable: true);
+    }
 
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
-            migrationBuilder.DropColumn(
-                name: "SaleEndDate",
-                table: "Products");
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropColumn("SaleEndDate", "Products");
 
-            migrationBuilder.DropColumn(
-                name: "SalePriceCents",
-                table: "Products");
+        migrationBuilder.DropColumn("SalePriceCents", "Products");
 
-            migrationBuilder.DropColumn(
-                name: "SaleStartDate",
-                table: "Products");
-        }
+        migrationBuilder.DropColumn("SaleStartDate", "Products");
     }
 }

@@ -14,8 +14,8 @@ public class CartTests
         int rollId = 0, hiddenId = 0;
         await factory.WithDbAsync(async db =>
         {
-            var roll = new Product { Name = "Classic roll", PriceCents = 425, IsAvailable = true };
-            var hidden = new Product { Name = "Secret roll", PriceCents = 500, IsAvailable = false };
+            var roll = new Product { Name = "Classic roll", PriceCents = 425, IsAvailable = true, };
+            var hidden = new Product { Name = "Secret roll", PriceCents = 500, IsAvailable = false, };
             db.Products.AddRange(roll, hidden);
             await db.SaveChangesAsync();
             (rollId, hiddenId) = (roll.Id, hidden.Id);
@@ -39,7 +39,7 @@ public class CartTests
         int dozenId = 0;
         await factory.WithDbAsync(async db =>
         {
-            var dozen = new Product { Name = "Party roll", PriceCents = 300, IsAvailable = true, MinimumQuantity = 6 };
+            var dozen = new Product { Name = "Party roll", PriceCents = 300, IsAvailable = true, MinimumQuantity = 6, };
             db.Products.Add(dozen);
             await db.SaveChangesAsync();
             dozenId = dozen.Id;
@@ -53,7 +53,7 @@ public class CartTests
 
         await client.PostFormAsync(
             "/Cart",
-            new Dictionary<string, string> { ["productId"] = dozenId.ToString(), ["quantity"] = "2" },
+            new Dictionary<string, string> { ["productId"] = dozenId.ToString(), ["quantity"] = "2", },
             "/Cart?handler=Update");
         (await client.GetStringAsync("/Cart")).Should().Contain("value=\"6\"");
     }
@@ -77,13 +77,13 @@ public class CartTests
 
         await client.PostFormAsync(
             "/Cart",
-            new Dictionary<string, string> { ["productId"] = rollId.ToString(), ["quantity"] = "5" },
+            new Dictionary<string, string> { ["productId"] = rollId.ToString(), ["quantity"] = "5", },
             "/Cart?handler=Update");
         (await client.GetStringAsync("/Cart")).Should().Contain("$21.25");
 
         await client.PostFormAsync(
             "/Cart",
-            new Dictionary<string, string> { ["productId"] = rollId.ToString() },
+            new Dictionary<string, string> { ["productId"] = rollId.ToString(), },
             "/Cart?handler=Remove");
         (await client.GetStringAsync("/Cart")).Should().Contain("Your cart is empty");
     }
@@ -118,7 +118,7 @@ public class CartTests
         await AddAsync(client, rollId, 1);
         HttpResponseMessage response = await client.PostFormAsync(
             "/Cart",
-            new Dictionary<string, string> { ["PickupDate"] = "2099-01-01" },
+            new Dictionary<string, string> { ["PickupDate"] = "2099-01-01", },
             "/Cart?handler=Checkout");
         response.Location().Should().Contain("/Identity/Account/Login");
         (await client.GetAsync("/Checkout?orderId=1")).Location().Should().Contain("/Identity/Account/Login");
@@ -136,7 +136,7 @@ public class CartTests
         await AddAsync(client, rollId, 1);
         HttpResponseMessage response = await client.PostFormAsync(
             "/Cart",
-            new Dictionary<string, string> { ["PickupDate"] = "2000-01-01" },
+            new Dictionary<string, string> { ["PickupDate"] = "2000-01-01", },
             "/Cart?handler=Checkout");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync()).Should()
@@ -155,7 +155,7 @@ public class CartTests
         await AddAsync(client, rollId, 2);
         HttpResponseMessage response = await client.PostFormAsync(
             "/Cart",
-            new Dictionary<string, string> { ["PickupDate"] = "2099-01-01" },
+            new Dictionary<string, string> { ["PickupDate"] = "2099-01-01", },
             "/Cart?handler=Checkout");
         (await response.Content.ReadAsStringAsync()).Should().Contain("Checkout is temporarily unavailable");
         Order order = await factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync());

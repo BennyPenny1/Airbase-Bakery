@@ -31,7 +31,8 @@ public class OwnerSeeder(
     public async Task<OwnerSeedResult> SeedAsync(CancellationToken cancellationToken = default)
     {
         (string? email, string? password) = (options.Value.Email?.Trim(), options.Value.Password);
-        if (await roles.RoleExistsAsync(Roles.Owner) && await users.GetUsersInRoleAsync(Roles.Owner) is [var owner, ..])
+        if (await roles.RoleExistsAsync(Roles.Owner) &&
+            await users.GetUsersInRoleAsync(Roles.Owner) is [var owner, ..,])
         {
             return options.Value.SyncExistingOwner &&
                    !string.IsNullOrWhiteSpace(email) &&
@@ -64,7 +65,7 @@ public class OwnerSeeder(
                     EnsureSuccess(await roles.CreateAsync(new IdentityRole(Roles.Owner)));
                 }
 
-                var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
+                var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true, };
                 EnsureSuccess(await users.CreateAsync(user, password));
                 EnsureSuccess(await users.AddToRoleAsync(user, Roles.Owner));
                 await transaction.CommitAsync(cancellationToken);

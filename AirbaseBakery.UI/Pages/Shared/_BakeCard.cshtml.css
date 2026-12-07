@@ -87,6 +87,7 @@
     background-color: var(--ab-blue-700);
     opacity: 1;
 }
+
 .sale-label {
     display: block;
     color: var(--ab-red-700);

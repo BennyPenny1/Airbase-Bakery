@@ -42,7 +42,7 @@ public sealed class StoreOptionsValidator : IValidateOptions<StoreOptions>
             errors.Add("Store:Location:ShortName is required.");
         }
 
-        if (options.Location is { MapUrl: { } mapUrl } &&
+        if (options.Location is { MapUrl: { } mapUrl, } &&
             !string.IsNullOrWhiteSpace(mapUrl) &&
             !(Uri.TryCreate(mapUrl.Trim(), UriKind.Absolute, out Uri? map) && map.Scheme == Uri.UriSchemeHttps))
         {
@@ -69,14 +69,24 @@ public sealed class StoreOptionsValidator : IValidateOptions<StoreOptions>
 
     private static bool IsValidTimeZone(string? id)
     {
-        if (string.IsNullOrWhiteSpace(id)) return false;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return false;
+        }
+
         try
         {
             TimeZoneInfo.FindSystemTimeZoneById(id);
             return true;
         }
-        catch (TimeZoneNotFoundException) { return false; }
-        catch (InvalidTimeZoneException) { return false; }
+        catch (TimeZoneNotFoundException)
+        {
+            return false;
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Returns what is wrong with a channel, or null if it is fine.</summary>
@@ -95,7 +105,7 @@ public sealed class StoreOptionsValidator : IValidateOptions<StoreOptions>
 
         if (channel.IsEmail)
         {
-            bool valid = EmailCheck.IsValid(url) && url.IndexOfAny(['?', '#', ' ']) < 0;
+            bool valid = EmailCheck.IsValid(url) && url.IndexOfAny(['?', '#', ' ',]) < 0;
             return valid ? null : "has an invalid email address.";
         }
 

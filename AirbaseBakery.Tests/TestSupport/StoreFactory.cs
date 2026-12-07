@@ -89,7 +89,7 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
     public HttpClient CreateBrowser() =>
         CreateClient(
             new WebApplicationFactoryClientOptions
-                { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
+                { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost"), });
 
     /// <summary>Runs <paramref name="action"/> against the app's database in its own scope.</summary>
     public async Task WithDbAsync(Func<StoreDbContext, Task> action)
@@ -152,7 +152,7 @@ public static partial class Browser
         string? postPath = null)
     {
         var content = new MultipartFormDataContent
-            { { new StringContent(await client.TokenAsync(pagePath)), "__RequestVerificationToken" } };
+            { { new StringContent(await client.TokenAsync(pagePath)), "__RequestVerificationToken" }, };
         foreach ((string key, string value) in fields)
         {
             content.Add(new StringContent(value), key);
@@ -170,7 +170,7 @@ public static partial class Browser
     {
         HttpResponseMessage response = await client.PostFormAsync(
             "/Identity/Account/Login",
-            new Dictionary<string, string> { ["Input.Email"] = email, ["Input.Password"] = password });
+            new Dictionary<string, string> { ["Input.Email"] = email, ["Input.Password"] = password, });
         response.StatusCode.Should().Be(HttpStatusCode.Redirect, "sign-in should succeed");
     }
 
@@ -185,7 +185,7 @@ public static partial class Browser
         HttpResponseMessage response = await client.PostFormAsync(
             "/Identity/Account/Register",
             new Dictionary<string, string>
-                { ["Input.Email"] = email, ["Input.Password"] = password, ["Input.ConfirmPassword"] = password });
+                { ["Input.Email"] = email, ["Input.Password"] = password, ["Input.ConfirmPassword"] = password, });
         response.StatusCode.Should().Be(HttpStatusCode.Redirect, "registration should succeed");
     }
 

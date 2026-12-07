@@ -42,14 +42,14 @@ public class CheckoutModel(
 
         if (order.PaymentStatus != PaymentStatuses.Pending)
         {
-            return RedirectToPage("/CheckoutResult", new { orderId });
+            return RedirectToPage("/CheckoutResult", new { orderId, });
         }
 
         Order = order;
         CustomerEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
         PublishableKey = stripeOptions.Value.PublishableKey ?? string.Empty;
         ReturnUrl = stripeOptions.Value.PublicOrigin?.TrimEnd('/') + "/CheckoutResult?orderId=" + orderId;
-        List<int> productIds = order.Items.Where(x => x.ProductId.HasValue).Select(x => x.ProductId!.Value).ToList();
+        var productIds = order.Items.Where(x => x.ProductId.HasValue).Select(x => x.ProductId!.Value).ToList();
         ImagePaths = await db.Products.AsNoTracking()
             .Where(x => productIds.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.ImagePath, cancellationToken);
@@ -65,7 +65,7 @@ public class CheckoutModel(
             Stripe.PaymentIntent paymentIntent = await stripe.GetAsync(order.StripePaymentIntentId, cancellationToken);
             if (paymentIntent.Status is "succeeded" or "processing")
             {
-                return RedirectToPage("/CheckoutResult", new { orderId });
+                return RedirectToPage("/CheckoutResult", new { orderId, });
             }
 
             if (paymentIntent.Status == "canceled" || string.IsNullOrWhiteSpace(paymentIntent.ClientSecret))

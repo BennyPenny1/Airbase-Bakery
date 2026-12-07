@@ -37,6 +37,7 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IValidateOptions<OwnerSeedOptions>, OwnerSeedOptionsValidator>();
             ownerSeedOptions.ValidateOnStart();
         }
+
         services.AddSingleton<IValidateOptions<StoreOptions>, StoreOptionsValidator>();
         services.AddOptions<StoreOptions>().Bind(configuration.GetSection(StoreOptions.Section)).ValidateOnStart();
 

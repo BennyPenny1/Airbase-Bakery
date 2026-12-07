@@ -50,22 +50,22 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
                 .ToListAsync()).Select(d => new
             {
                 id = "closed-" + Format.Iso(d), title = "Closed", start = Format.Iso(d), allDay = true,
-                display = "background", classNames = new[] { "closed-day" }
+                display = "background", classNames = new[] { "closed-day", }
             });
 
         var pickups = (await db.Orders.AsNoTracking()
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= from && o.PickupDate < to)
             .GroupBy(o => o.PickupDate)
-            .Select(g => new { Date = g.Key, Count = g.Count() })
+            .Select(g => new { Date = g.Key, Count = g.Count(), })
             .ToListAsync()).Select(p => new
         {
             id = "pickups-" + Format.Iso(p.Date),
             title = p.Count == 1 ? "1 pickup" : $"{p.Count} pickups",
-            start = Format.Iso(p.Date), allDay = true, classNames = new[] { "pickup" },
-            url = Url.Page("/Owner/Orders", new { pickupDate = Format.Iso(p.Date) })
+            start = Format.Iso(p.Date), allDay = true, classNames = new[] { "pickup", },
+            url = Url.Page("/Owner/Orders", new { pickupDate = Format.Iso(p.Date), })
         });
 
-        return new JsonResult(new { closed, pickups });
+        return new JsonResult(new { closed, pickups, });
     }
 
     /// <summary>Calendar click: closes an open day, reopens a closed one.</summary>
@@ -73,13 +73,13 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     {
         if (date < calendar.Today)
         {
-            return BadRequest(new { error = "You can't change days in the past." });
+            return BadRequest(new { error = "You can't change days in the past.", });
         }
 
         BlockedDate? existing = await db.BlockedDates.FirstOrDefaultAsync(d => d.Date == date);
         if (existing is null)
         {
-            db.BlockedDates.Add(new BlockedDate { Date = date });
+            db.BlockedDates.Add(new BlockedDate { Date = date, });
         }
         else
         {
@@ -103,11 +103,11 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         string? error = Validate(from, to);
         if (error is not null)
         {
-            return BadRequest(new { error });
+            return BadRequest(new { error, });
         }
 
         int count = await CloseAsync(from, to);
-        return new JsonResult(new { message = $"{count} day{(count == 1 ? string.Empty : "s")} closed." });
+        return new JsonResult(new { message = $"{count} day{(count == 1 ? string.Empty : "s")} closed.", });
     }
 
     public async Task<IActionResult> OnPostRegenerateFeedAsync()
@@ -201,7 +201,7 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         var days = Enumerable.Range(0, to.DayNumber - from.DayNumber + 1).Select(i => from.AddDays(i)).ToList();
         List<DateOnly> existing =
             await db.BlockedDates.Where(d => days.Contains(d.Date)).Select(d => d.Date).ToListAsync();
-        db.BlockedDates.AddRange(days.Except(existing).Select(d => new BlockedDate { Date = d }));
+        db.BlockedDates.AddRange(days.Except(existing).Select(d => new BlockedDate { Date = d, }));
         await db.SaveChangesAsync();
         return days.Count;
     }

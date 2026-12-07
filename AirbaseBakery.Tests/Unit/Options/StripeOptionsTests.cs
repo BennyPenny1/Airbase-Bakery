@@ -30,11 +30,12 @@ public class StripeOptionsTests
         options.IsConfigured.Should().BeFalse();
     }
 
-    private static StripeOptions ValidOptions(string secretKey, string publishableKey) => new()
-    {
-        SecretKey = secretKey,
-        PublishableKey = publishableKey,
-        WebhookSecret = "whsec_test",
-        PublicOrigin = "https://airbasebakery.example"
-    };
+    private static StripeOptions ValidOptions(string secretKey, string publishableKey) =>
+        new()
+        {
+            SecretKey = secretKey,
+            PublishableKey = publishableKey,
+            WebhookSecret = "whsec_test",
+            PublicOrigin = "https://airbasebakery.example"
+        };
 }

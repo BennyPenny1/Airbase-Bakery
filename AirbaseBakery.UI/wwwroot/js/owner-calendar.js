@@ -2,7 +2,7 @@
 (function () {
     "use strict";
 
-    document.addEventListener("click", function (event) {
+    document.getElementById("main").addEventListener("click", function (event) {
         var button = event.target.closest("[data-copy]");
         if (!button) return;
         var input = document.querySelector(button.dataset.copy);

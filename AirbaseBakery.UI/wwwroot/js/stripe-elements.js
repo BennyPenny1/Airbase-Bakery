@@ -39,23 +39,25 @@
     });
     const paymentElement = elements.create('payment');
     paymentElement.mount(paymentElementContainer);
-    paymentElement.on('ready', () => { submitButton.disabled = false; });
+    paymentElement.on('ready', () => {
+        submitButton.disabled = false;
+    });
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
         submitButton.disabled = true;
         message.classList.add('d-none');
 
-        const { error: submitError } = await elements.submit();
+        const {error: submitError} = await elements.submit();
         if (submitError) {
             showMessage(submitError.message || 'Check your payment details and try again.');
             submitButton.disabled = false;
             return;
         }
 
-        const { error } = await stripe.confirmPayment({
+        const {error} = await stripe.confirmPayment({
             elements,
-            confirmParams: { return_url: form.dataset.returnUrl },
+            confirmParams: {return_url: form.dataset.returnUrl},
             redirect: 'if_required'
         });
 

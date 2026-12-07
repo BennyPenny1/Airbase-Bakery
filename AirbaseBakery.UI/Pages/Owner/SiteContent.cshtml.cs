@@ -53,7 +53,8 @@ public class SiteContentModel(StoreDbContext db, SiteCopyReader reader) : PageMo
 
         if (id == 0)
         {
-            db.Testimonials.Add(new Testimonial { Quote = input.Quote.Trim(), Attribution = input.Attribution?.Trim() });
+            db.Testimonials.Add(
+                new Testimonial { Quote = input.Quote.Trim(), Attribution = input.Attribution?.Trim(), });
         }
         else
         {
@@ -89,6 +90,5 @@ public class SiteContentModel(StoreDbContext db, SiteCopyReader reader) : PageMo
     private async Task LoadTestimonialsAsync() =>
         Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
 
-    private RedirectToPageResult RedirectToTestimonials() =>
-        RedirectToPage(pageName: null, pageHandler: null, routeValues: null, fragment: "testimonials");
+    private RedirectToPageResult RedirectToTestimonials() => RedirectToPage(null, null, null, "testimonials");
 }

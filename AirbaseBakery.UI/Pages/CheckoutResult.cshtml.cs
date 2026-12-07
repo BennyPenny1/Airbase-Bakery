@@ -14,7 +14,10 @@ public class CheckoutResultModel(CartCookie cart, StoreDbContext db) : PageModel
     public bool Cancelled { get; private set; }
     public bool PaymentConfirmed { get; private set; }
 
-    public async Task<IActionResult> OnGetAsync(int? orderId, bool cancelled = false, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> OnGetAsync(
+        int? orderId,
+        bool cancelled = false,
+        CancellationToken cancellationToken = default)
     {
         Cancelled = cancelled;
         if (orderId is null)

@@ -10,7 +10,9 @@ namespace AirbaseBakery.Core.Services;
 public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<StoreOptions>? options = null)
 {
     public const int DefaultNoticeDays = 3;
-    private readonly TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(options?.Value.TimeZoneId ?? new StoreOptions().TimeZoneId);
+
+    private readonly TimeZoneInfo timeZone =
+        TimeZoneInfo.FindSystemTimeZoneById(options?.Value.TimeZoneId ?? new StoreOptions().TimeZoneId);
 
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timeZone).DateTime);
 
@@ -73,7 +75,7 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
         StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
         {
-            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = DefaultNoticeDays });
+            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = DefaultNoticeDays, });
         }
 
         if (regenerate || string.IsNullOrEmpty(settings.CalendarFeedToken))

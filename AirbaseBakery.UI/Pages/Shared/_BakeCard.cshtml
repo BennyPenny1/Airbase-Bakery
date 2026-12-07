@@ -12,6 +12,7 @@
     {
         photos.Add(Model.ImagePath);
     }
+
     string carouselId = "bake-photos-" + Model.Id;
     bool isOwner = User.IsInRole(Roles.Owner);
     int minimum = Math.Max(1, Model.MinimumQuantity);
@@ -81,7 +82,8 @@
                 {
                     <span class="sale-label">Sale</span>
                     <del><span class="visually-hidden">Regular price </span>@Format.Money(Model.PriceCents)</del>
-                    <span class="visually-hidden">Sale price </span>@Format.Money(Model.GetPriceCents(today))
+                    <span class="visually-hidden">Sale price </span>
+                    @Format.Money(Model.GetPriceCents(today))
                 }
                 else
                 {
