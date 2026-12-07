@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model MaintenanceModel
 @inject Microsoft.Extensions.Options.IOptions<Infrastructure.BrandingOptions> Branding
 @{
@@ -11,66 +11,46 @@
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <meta name="robots" content="noindex"/>
     <title>Back Soon · Airbase Bakery</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com"/>
-    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Special+Elite&display=swap"
-          rel="stylesheet"/>
     <meta name="theme-color" content="@Branding.Value.ThemeColor"/>
     <link rel="stylesheet" href="~/AirbaseBakery.UI.styles.css" asp-append-version="true"/>
     <style>@Html.Raw(Branding.Value.ThemeCss())</style>
 </head>
 <body>
-<div class="maintenance-page">
-    <div class="frame">
-        <div class="door">
-            <div class="handle" aria-hidden="true"></div>
-
-            <div class="window">
-                <div class="glass">
-                    <main class="sign">
-                        <span class="tape tl" aria-hidden="true"></span>
-                        <span class="tape tr" aria-hidden="true"></span>
-                        <span class="tape bl" aria-hidden="true"></span>
-                        <span class="tape br" aria-hidden="true"></span>
-                        <div class="stripes" aria-hidden="true"></div>
-                        <p class="unit">Airbase Bakery &middot; Mess Hall</p>
-                        <h1>Sorry!</h1>
-                        <p class="sub">We&rsquo;ll be back soon</p>
-                        <p class="msg">
-                            The ovens are down for a little maintenance
-                        </p>
-                        @if (Model.BackDate != default)
-                        {
-                            <div class="stamp">
-                                <small>Back on duty</small>
-                                @Model.BackDate.ToString("MMM d, yyyy").ToUpperInvariant()
-                            </div>
-                        }
-                        <p class="signoff">Thanks for your patience.</p>
-                        <div class="stripes bottom" aria-hidden="true"></div>
-                    </main>
-                </div>
-            </div>
-
-            <details class="owner" @(Model.CodeRejected ? "open" : "")>
-                <summary>Owner</summary>
-                <form asp-page="/Maintenance" method="post">
-                    <input asp-for="AccessCode"
-                           type="password"
-                           placeholder="Maintenance access code"
-                           autocomplete="off"
-                           aria-label="Owner access code"
-                           required/>
-                    <button type="submit">Enter</button>
-                </form>
-                @if (Model.CodeRejected)
+<main class="maintenance-page">
+    <div class="sign-wrap">
+        <span class="nail" aria-hidden="true"></span>
+        <svg class="string" viewBox="0 0 100 40" aria-hidden="true" focusable="false">
+            <path d="M50 2 L14 38 M50 2 L86 38" fill="none" stroke="#c9a66b" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <section class="sign">
+            <h1>We&rsquo;ll be back soon</h1>
+            <p class="msg">
+                We are undergoing a little maintenance.
+                @if (Model.BackDate != default)
                 {
-                    <div class="error">That code didn&rsquo;t work.</div>
+                    <text>We expect to reopen on <strong>@Model.BackDate.ToString("MMMM d, yyyy")</strong>.</text>
                 }
-            </details>
-
-            <div class="kickplate" aria-hidden="true"></div>
-        </div>
+                Thanks for your patience.
+            </p>
+        </section>
     </div>
-</div>
+
+    <details class="owner" @(Model.CodeRejected ? "open" : "")>
+        <summary>Owner</summary>
+        <form asp-page="/Maintenance" method="post">
+            <input asp-for="AccessCode"
+                   type="password"
+                   placeholder="Maintenance access code"
+                   autocomplete="off"
+                   aria-label="Owner access code"
+                   required/>
+            <button type="submit">Enter</button>
+        </form>
+        @if (Model.CodeRejected)
+        {
+            <div class="error">That code didn&rsquo;t work.</div>
+        }
+    </details>
+</main>
 </body>
 </html>

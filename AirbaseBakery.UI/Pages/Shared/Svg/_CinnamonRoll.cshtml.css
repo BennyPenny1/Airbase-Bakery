@@ -1,0 +1,5 @@
+.cinnamon-roll {
+    display: block;
+    width: min(220px, 55vw);
+    height: auto;
+}

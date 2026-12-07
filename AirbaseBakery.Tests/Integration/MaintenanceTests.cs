@@ -23,7 +23,7 @@ public class MaintenanceTests
         DateTime localDate = backDate.Length == 10
             ? new DateTime(2026, 12, 25)
             : DateTimeOffset.Parse(backDate, CultureInfo.InvariantCulture).LocalDateTime;
-        string expectedDate = localDate.ToString("MMM d, yyyy").ToUpperInvariant();
+        string expectedDate = localDate.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
         (await visitor.GetStringAsync("/Maintenance")).Should().Contain(expectedDate);
     }
 
