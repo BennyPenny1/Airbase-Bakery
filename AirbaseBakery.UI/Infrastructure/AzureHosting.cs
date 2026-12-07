@@ -61,6 +61,7 @@ internal sealed class MappedSecretManager : KeyVaultSecretManager
         ["stripe-secret-key"] = "Stripe:SecretKey",
         ["stripe-webhook-secret"] = "Stripe:WebhookSecret",
         ["owner-access-code"] = "Maintenance:OwnerAccessCode",
+        ["owner-seed-email"] = "OwnerSeed:Email",       
         ["owner-seed-password"] = "OwnerSeed:Password"
     };
 
