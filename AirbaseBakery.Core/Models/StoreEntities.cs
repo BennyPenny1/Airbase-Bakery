@@ -15,6 +15,17 @@ public class Product
     /// <summary>Price per roll.</summary>
     public int PriceCents { get; set; }
 
+    public int? SalePriceCents { get; set; }
+    public DateOnly? SaleStartDate { get; set; }
+    public DateOnly? SaleEndDate { get; set; }
+
+    public bool IsSaleActive(DateOnly date) =>
+        SalePriceCents is > 0 && SalePriceCents < PriceCents &&
+        SaleStartDate is { } start && SaleEndDate is { } end &&
+        start <= end && date >= start && date <= end;
+
+    public int GetPriceCents(DateOnly date) => IsSaleActive(date) ? SalePriceCents!.Value : PriceCents;
+
     public int? UnitCostCents { get; set; }
 
     /// <summary>Fewest rolls of this flavour a customer can order (at least 1).</summary>

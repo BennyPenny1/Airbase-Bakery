@@ -1,5 +1,6 @@
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Core.Cart;
@@ -37,7 +38,7 @@ public static class CartLimits
 }
 
 /// <summary>Prices cart contents against the current catalog. Prices always come from the database, never the client.</summary>
-public class CartPricing(StoreDbContext db)
+public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
 {
     public async Task<CartSummary> PriceAsync(
         IReadOnlyDictionary<int, int> quantities,
@@ -54,11 +55,12 @@ public class CartPricing(StoreDbContext db)
             .Where(x => ids.Contains(x.Id) && x.IsAvailable && x.PriceCents > 0)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
+        DateOnly today = (calendar ?? new StoreCalendar(db, TimeProvider.System)).Today;
         // Quantities below a flavour's minimum order are raised to it.
         var lines = products.Select(x =>
             {
                 int minimum = Math.Clamp(x.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
-                return new CartLine(x.Id, x.Name, x.ImagePath, x.PriceCents, Math.Max(wanted[x.Id], minimum), minimum);
+                return new CartLine(x.Id, x.Name, x.ImagePath, x.GetPriceCents(today), Math.Max(wanted[x.Id], minimum), minimum);
             })
             .ToList();
         var unavailable = ids.Except(products.Select(x => x.Id)).ToList();

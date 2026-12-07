@@ -1,7 +1,7 @@
-@* Contact buttons, driven by "Contact:Channels" in appsettings.json. *@
+@* Contact buttons, driven by "Store:Channels" in appsettings.json. *@
 @using AirbaseBakery.Core.Options
 @using Microsoft.Extensions.Options
-@inject IOptions<ContactOptions> Contact
+@inject IOptions<StoreOptions> Contact
 <div class="d-flex flex-wrap gap-2">
     @foreach (ContactChannel channel in Contact.Value.Channels)
     {

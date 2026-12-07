@@ -34,6 +34,25 @@ public class StorefrontTests
             .And.Contain("at least 3 days");
     }
 
+    [Test]
+    public async Task StorefrontShowsSaleOnlyDuringScheduledDates()
+    {
+        using var factory = new StoreFactory();
+        DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(
+            DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/London")).DateTime);
+        await factory.WithDbAsync(async db =>
+        {
+            db.Products.AddRange(
+                new Product { Name = "Sale roll", IsAvailable = true, PriceCents = 500, SalePriceCents = 350, SaleStartDate = today, SaleEndDate = today },
+                new Product { Name = "Future roll", IsAvailable = true, PriceCents = 600, SalePriceCents = 400, SaleStartDate = today.AddDays(1), SaleEndDate = today.AddDays(2) });
+            await db.SaveChangesAsync();
+        });
+
+        string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
+        catalog.Should().Contain("Sale roll").And.Contain("Sale price").And.Contain("$3.50")
+            .And.Contain("$5.00").And.Contain("Future roll").And.Contain("$6.00").And.NotContain("$4.00");
+    }
+
     [Category("Configuration")]
     [Test]
     public async Task BrandingConfigurationChangesLogoColorsAndFavicon()
@@ -99,8 +118,8 @@ public class StorefrontTests
         using var factory = new StoreFactory(
             new Dictionary<string, string?>
             {
-                ["Contact:Channels:1:Url"] = "jane@example.com",
-                ["Contact:Location:ShortName"] = "St Edmund"
+                ["Store:Channels:1:Url"] = "jane@example.com",
+                ["Store:Location:ShortName"] = "St Edmund"
             });
         string privacy = await factory.CreateBrowser().GetStringAsync("/Privacy");
 

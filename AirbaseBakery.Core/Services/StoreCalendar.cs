@@ -1,16 +1,18 @@
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Options;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.Core.Services;
 
-/// <summary>Pickup availability rules: minimum notice (in UK calendar days) and owner-blocked dates.</summary>
-public class StoreCalendar(StoreDbContext db, TimeProvider clock)
+/// <summary>Pickup availability rules: minimum notice in store calendar days and owner-blocked dates.</summary>
+public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<StoreOptions>? options = null)
 {
     public const int DefaultNoticeDays = 3;
-    private static readonly TimeZoneInfo London = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+    private readonly TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(options?.Value.TimeZoneId ?? new StoreOptions().TimeZoneId);
 
-    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), London).DateTime);
+    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timeZone).DateTime);
 
     public async Task<int> GetNoticeDaysAsync(CancellationToken cancellationToken = default) =>
         (await db.StoreSettings.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken))

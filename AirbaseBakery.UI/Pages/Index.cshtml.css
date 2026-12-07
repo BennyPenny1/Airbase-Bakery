@@ -2,13 +2,6 @@
     color: var(--ab-silver);
 }
 
-.btn-light-outline {
-    --bs-btn-color: #fff;
-    --bs-btn-border-color: rgba(255, 255, 255, .7);
-    --bs-btn-hover-bg: #fff;
-    --bs-btn-hover-color: var(--ab-blue-900);
-    --bs-btn-hover-border-color: #fff;
-}
 
 .section-tight {
     padding: clamp(2rem, 5vw, 3.5rem) 0;

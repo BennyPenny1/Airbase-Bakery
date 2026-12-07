@@ -284,6 +284,15 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<int>("PriceCents")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("SaleEndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("SalePriceCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("SaleStartDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("UnitCostCents")
                         .HasColumnType("INTEGER");
 

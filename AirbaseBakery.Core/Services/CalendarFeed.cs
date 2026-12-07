@@ -34,7 +34,8 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
 
     public async Task<string> BuildAsync(CancellationToken cancellationToken = default)
     {
-        DateOnly from = calendar.Today.AddDays(-DaysBack), to = calendar.Today.AddDays(DaysAhead);
+        DateOnly today = calendar.Today;
+        DateOnly from = today.AddDays(-DaysBack), to = today.AddDays(DaysAhead);
         List<DateOnly> closed = await db.BlockedDates.AsNoTracking()
             .Where(d => d.Date >= from && d.Date <= to)
             .OrderBy(d => d.Date)

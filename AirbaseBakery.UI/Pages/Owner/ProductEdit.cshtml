@@ -1,10 +1,9 @@
 @page "{id:int?}"
-@using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Controllers
 @model ProductEditModel
 @{ ViewData["Title"] = Model.Input.Id is null ? "Add a new bake" : "Edit " + Model.Input.Name; }
 <partial name="_OwnerNav"/>
-
+ 
 <form asp-page="/Owner/ProductEdit" method="post" enctype="multipart/form-data" class="panel product-edit-form">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
     <input asp-for="Input.Id" type="hidden"/>
@@ -25,52 +24,94 @@
                           rows="4"
                           placeholder="What makes it special? Flavors, frosting, how many in a box…"></textarea>
             </div>
-            <div class="row g-3 mb-3 product-price-fields">
-                <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.Price"></label>
-                    <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input class="form-control"
-                               asp-for="Input.Price"
-                               type="number"
-                               step="0.01"
-                               min="0.50"
-                               inputmode="decimal"
-                               placeholder="4.25"/>
+
+            <fieldset class="mb-3">
+                <legend class="fs-5">Pricing</legend>
+                <div class="row g-3 mb-3 product-price-fields">
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.Price"></label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input class="form-control"
+                                   asp-for="Input.Price"
+                                   type="number"
+                                   step="0.01"
+                                   min="0.50"
+                                   inputmode="decimal"
+                                   placeholder="4.25"/>
+                        </div>
+                        <span asp-validation-for="Input.Price" class="text-danger small"></span>
                     </div>
-                    <span asp-validation-for="Input.Price" class="text-danger small"></span>
-                </div>
-                <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.MinimumQuantity"></label>
-                    <div class="input-group">
-                        <input class="form-control"
-                               asp-for="Input.MinimumQuantity"
-                               type="number"
-                               min="1"
-                               max="100"
-                               inputmode="numeric"
-                               placeholder="1"/>
-                        <span class="input-group-text">rolls</span>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.MinimumQuantity"></label>
+                        <div class="input-group">
+                            <input class="form-control"
+                                   asp-for="Input.MinimumQuantity"
+                                   type="number"
+                                   min="1"
+                                   max="100"
+                                   inputmode="numeric"
+                                   placeholder="1"/>
+                            <span class="input-group-text">rolls</span>
+                        </div>
+                        <div class="form-text">Customers must order at least this many of this flavour.</div>
+                        <span asp-validation-for="Input.MinimumQuantity" class="text-danger small"></span>
                     </div>
-                    <div class="form-text">Customers must order at least this many of this flavour.</div>
-                    <span asp-validation-for="Input.MinimumQuantity" class="text-danger small"></span>
                 </div>
-            </div>
-            <div class="mb-3 product-edit-field-narrow">
-                <label class="form-label" asp-for="Input.UnitCost"></label>
-                <input class="form-control" asp-for="Input.UnitCost" type="number" step="0.01" min="0" max="100000"/>
-                <div class="form-text">Used as the starting cost for future orders.</div>
-                <span asp-validation-for="Input.UnitCost" class="text-danger small"></span>
-            </div>
-            <div class="form-check form-switch fs-5">
-                <input class="form-check-input" asp-for="Input.IsAvailable" role="switch"/>
-                <label class="form-check-label fs-6" asp-for="Input.IsAvailable"></label>
-            </div>
-            <div class="form-check form-switch fs-5 mb-3">
-                <input class="form-check-input" asp-for="Input.IsFavorite" role="switch"/>
-                <label class="form-check-label fs-6" asp-for="Input.IsFavorite"></label>
-                <div class="text-danger small" asp-validation-for="Input.IsFavorite"></div>
-            </div>
+                <div class="mb-3 product-edit-field-narrow">
+                    <label class="form-label" asp-for="Input.UnitCost"></label>
+                    <input class="form-control" asp-for="Input.UnitCost" type="number" step="0.01" min="0" max="100000"/>
+                    <div class="form-text">Used as the starting cost for future orders.</div>
+                    <span asp-validation-for="Input.UnitCost" class="text-danger small"></span>
+                </div>
+            </fieldset>
+            
+            <fieldset class="sale-fields mb-3">
+                <legend class="fs-5">Scheduled sale</legend>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" asp-for="Input.SaleEnabled" role="switch"/>
+                    <label class="form-check-label" asp-for="Input.SaleEnabled"></label>
+                </div>
+                <div class="form-text mb-2">When enabled, the sale includes both the start and end dates. Turn it off to remove the sale.</div>
+                <div id="sale-details">
+                    <div class="product-edit-field-narrow mb-2">
+                        <label class="form-label" asp-for="Input.SalePrice"></label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input class="form-control" asp-for="Input.SalePrice" type="number" step="any" inputmode="decimal"/>
+                        </div>
+                        <span asp-validation-for="Input.SalePrice" class="text-danger small"></span>
+                    </div>
+                    <div class="row g-2 product-price-fields">
+                        <div class="col-sm-6">
+                            <label class="form-label" asp-for="Input.SaleStartDate"></label>
+                            <input class="form-control" asp-for="Input.SaleStartDate" type="date"/>
+                            <span asp-validation-for="Input.SaleStartDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" asp-for="Input.SaleEndDate"></label>
+                            <input class="form-control" asp-for="Input.SaleEndDate" type="date"/>
+                            <span asp-validation-for="Input.SaleEndDate" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <div id="sale-calendar-wrap" hidden>
+                        <p class="form-text mt-2">Select a day or drag across days to set the sale dates. You can also use the date fields above.</p>
+                        <div id="sale-calendar"></div>
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset class="mb-3">
+                <legend class="fs-5">Product Settings</legend>
+                <div class="form-check form-switch fs-5">
+                    <input class="form-check-input" asp-for="Input.IsAvailable" role="switch"/>
+                    <label class="form-check-label fs-6" asp-for="Input.IsAvailable"></label>
+                </div>
+                <div class="form-check form-switch fs-5 mb-3">
+                    <input class="form-check-input" asp-for="Input.IsFavorite" role="switch"/>
+                    <label class="form-check-label fs-6" asp-for="Input.IsFavorite"></label>
+                    <div class="text-danger small" asp-validation-for="Input.IsFavorite"></div>
+                </div>
+            </fieldset>
             <div class="mb-3 product-edit-field-narrow">
                 <label class="form-label" asp-for="Input.NoticeDaysOverride"></label>
                 <div class="input-group">
@@ -87,9 +128,10 @@
                     bakes that take longer to make.
                 </div>
                 <span asp-validation-for="Input.NoticeDaysOverride" class="text-danger small"></span>
-            </div>
+            </div>            
         </div>
         <div class="col-md-5">
+            
             <span class="form-label d-block">Product Gallery</span>
 
             @if (Model.Media.Count > 0)
@@ -170,4 +212,6 @@
 
 @section Scripts {
     <script src="~/lib/sortablejs/Sortable.min.js"></script>
+    <script src="~/lib/fullcalendar/index.global.min.js"></script>
+    <script src="~/js/product-sale-calendar.js" asp-append-version="true"></script>
 }

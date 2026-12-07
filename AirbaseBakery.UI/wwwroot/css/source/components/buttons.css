@@ -28,6 +28,14 @@
     --bs-btn-active-border-color: var(--ab-blue-900);
 }
 
+.btn-outline-light {
+    --bs-btn-color: #fff;
+    --bs-btn-border-color: rgba(255, 255, 255, .7);
+    --bs-btn-hover-bg: #fff;
+    --bs-btn-hover-color: var(--ab-blue-900);
+    --bs-btn-hover-border-color: #fff;
+}
+
 .btn-accent {
     --bs-btn-color: #fff;
     --bs-btn-bg: var(--ab-red-700);

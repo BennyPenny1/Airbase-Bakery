@@ -49,7 +49,8 @@ Keep production credentials in Azure Key Vault or another deployment secret stor
 | `Email:Provider`, `Email:Resend:ApiKey`, `Email:From`, `Email:Owner` | Set the provider to `Resend`, use a verified sender, and set the inbox for paid-order notifications. The Orders view shows email failures and offers a retry. |
 | `Stripe:SecretKey`, `Stripe:PublishableKey`, `Stripe:WebhookSecret`, `Stripe:PublicOrigin` | Matching Stripe keys, webhook signing secret, and public HTTPS site origin without a path. The publishable key is public; keep the secret and webhook keys private. |
 | `Maintenance:Enabled`, `Maintenance:BackDate`, `Maintenance:OwnerAccessCode` | Public maintenance page, return date, and optional bypass code. Store the code as a secret. |
-| `Contact:Channels`, `Branding`, `Privacy` | Public contact links, theme and logo, and privacy notice details. See [appsettings.json](AirbaseBakery.UI/appsettings.json). |
+| `Store:TimeZoneId` | Store calendar time zone for sale and pickup dates; defaults to `Europe/London`. Use a server-supported time zone ID and restart the app after changing it. The environment variable is `Store__TimeZoneId`. |
+| `Store:Location`, `Store:Channels`, `Branding`, `Privacy` | Public contact links, theme and logo, and privacy notice details. See [appsettings.json](AirbaseBakery.UI/appsettings.json). Existing `Contact` and `StoreTime` configuration overrides must be moved to `Store`. |
 | `KeyVault:Uri` | Load deployment secrets from Azure Key Vault. Conventional names use `--` for nested keys, for example `Stripe--SecretKey`. Existing aliases are listed in [AzureHosting.cs](AirbaseBakery.UI/Infrastructure/AzureHosting.cs). |
 | `DataProtection:BlobUri`, `DataProtection:KeyVaultKeyId` | Share the Data Protection key ring across instances and wrap it with a Key Vault key. |
 | `Serilog:MinimumLevel` | Log verbosity. Logs are readable in development and JSON elsewhere. |

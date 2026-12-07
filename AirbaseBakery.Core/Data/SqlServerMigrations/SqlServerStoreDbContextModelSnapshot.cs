@@ -307,6 +307,15 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<int>("PriceCents")
                         .HasColumnType("int");
 
+                    b.Property<DateOnly?>("SaleEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("SalePriceCents")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("SaleStartDate")
+                        .HasColumnType("date");
+
                     b.Property<int?>("UnitCostCents")
                         .HasColumnType("int");
 

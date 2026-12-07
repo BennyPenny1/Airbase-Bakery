@@ -141,6 +141,42 @@ public class OwnerToolsTests
     }
 
     [Test]
+    public async Task OwnerCanScheduleValidateAndDisableSale()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        await client.SignInAsOwnerAsync();
+        var fields = new Dictionary<string, string>
+        {
+            ["Input.Name"] = "Sale roll", ["Input.Price"] = "5.00", ["Input.MinimumQuantity"] = "1",
+            ["Input.IsAvailable"] = "true", ["Input.SaleEnabled"] = "true", ["Input.SalePrice"] = "3.50",
+            ["Input.SaleStartDate"] = "2030-06-02", ["Input.SaleEndDate"] = "2030-06-05"
+        };
+        (await client.PostFormAsync("/Owner/ProductEdit", fields, "/Owner/ProductEdit")).Location()
+            .Should().Be("/Owner/Products");
+        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        product.SalePriceCents.Should().Be(350);
+        product.SaleStartDate.Should().Be(new DateOnly(2030, 6, 2));
+        product.SaleEndDate.Should().Be(new DateOnly(2030, 6, 5));
+        string editor = $"/Owner/ProductEdit/{product.Id}";
+        (await client.GetStringAsync(editor)).Should().Contain("2030-06-02").And.Contain("2030-06-05");
+        fields["Input.Id"] = product.Id.ToString();
+        fields["Input.SalePrice"] = "5.00";
+        fields["Input.SaleEndDate"] = "2030-06-01";
+        HttpResponseMessage invalid = await client.PostFormAsync(editor, fields, editor);
+        invalid.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await invalid.Content.ReadAsStringAsync()).Should().Contain("below the regular price")
+            .And.Contain("on or after the start date");
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).SalePriceCents.Should().Be(350);
+        fields["Input.SaleEnabled"] = "false";
+        (await client.PostFormAsync(editor, fields, editor)).Location().Should().Be("/Owner/Products");
+        product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        product.SalePriceCents.Should().BeNull();
+        product.SaleStartDate.Should().BeNull();
+        product.SaleEndDate.Should().BeNull();
+    }
+
+    [Test]
     public async Task OwnerOrdersBakesAndCanSelectOnlyThreeFavorites()
     {
         using var factory = new StoreFactory();

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace AirbaseBakery.UI.Pages;
 
 /// <summary>Privacy notice. The wording is a template; business details come from the "Privacy" and "Contact" settings.</summary>
-public class PrivacyModel(IOptions<PrivacyOptions> privacy, IOptions<ContactOptions> contact) : PageModel
+public class PrivacyModel(IOptions<PrivacyOptions> privacy, IOptions<StoreOptions> contact) : PageModel
 {
     public string? Location => contact.Value.Location?.ShortName;
     public string Email => contact.Value.Email;

@@ -2,44 +2,51 @@
 
 namespace AirbaseBakery.Core.Options;
 
-/// <summary>Public contact details shown on the storefront. Bound from "Contact".</summary>
-public sealed class ContactOptions
+/// <summary>Store configuration, including public contact details and the store time zone.</summary>
+public sealed class StoreOptions
 {
-    public const string Section = "Contact";
+    public const string Section = "Store";
+
+    public string TimeZoneId { get; set; } = "Europe/London";
 
     /// <summary>Where customers can collect orders or where the bakery serves. Optional.</summary>
     public ContactLocation? Location { get; set; }
 
-    /// <summary>Ways customers can reach the owner, in display order. Configured under "Contact:Channels" in appsettings.json.</summary>
+    /// <summary>Ways customers can reach the owner, in display order. Configured under "Store:Channels" in appsettings.json.</summary>
     public List<ContactChannel> Channels { get; set; } = [];
 
     /// <summary>The first usable email channel's address</summary>
     public string Email => Channels.First(c => c.IsEmail).Url.Trim();
 }
 
-public sealed class ContactOptionsValidator : IValidateOptions<ContactOptions>
+public sealed class StoreOptionsValidator : IValidateOptions<StoreOptions>
 {
     private static readonly EmailAddressAttribute EmailCheck = new();
 
-    public ValidateOptionsResult Validate(string? name, ContactOptions options)
+    public ValidateOptionsResult Validate(string? name, StoreOptions options)
     {
         var errors = new List<string>();
 
+        if (!IsValidTimeZone(options.TimeZoneId))
+        {
+            errors.Add("Store:TimeZoneId must be a valid time zone ID.");
+        }
+
         if (options.Channels.Count == 0)
         {
-            errors.Add("Contact:Channels needs at least one channel, including an email.");
+            errors.Add("Store:Channels needs at least one channel, including an email.");
         }
 
         if (options.Location is null || string.IsNullOrWhiteSpace(options.Location.ShortName))
         {
-            errors.Add("Contact:Location:ShortName is required.");
+            errors.Add("Store:Location:ShortName is required.");
         }
 
         if (options.Location is { MapUrl: { } mapUrl } &&
             !string.IsNullOrWhiteSpace(mapUrl) &&
             !(Uri.TryCreate(mapUrl.Trim(), UriKind.Absolute, out Uri? map) && map.Scheme == Uri.UriSchemeHttps))
         {
-            errors.Add("Contact:Location:MapUrl must be an https:// URL.");
+            errors.Add("Store:Location:MapUrl must be an https:// URL.");
         }
 
         for (int i = 0; i < options.Channels.Count; i++)
@@ -48,16 +55,28 @@ public sealed class ContactOptionsValidator : IValidateOptions<ContactOptions>
             string? problem = Check(channel);
             if (problem is not null)
             {
-                errors.Add($"Contact:Channels:{i} ('{channel.Name}') {problem}");
+                errors.Add($"Store:Channels:{i} ('{channel.Name}') {problem}");
             }
         }
 
         if (options.Channels.Count > 0 && !options.Channels.Any(c => c.IsEmail))
         {
-            errors.Add("Contact:Channels needs an email channel (a Url that is an email address).");
+            errors.Add("Store:Channels needs an email channel (a Url that is an email address).");
         }
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+
+    private static bool IsValidTimeZone(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return false;
+        try
+        {
+            TimeZoneInfo.FindSystemTimeZoneById(id);
+            return true;
+        }
+        catch (TimeZoneNotFoundException) { return false; }
+        catch (InvalidTimeZoneException) { return false; }
     }
 
     /// <summary>Returns what is wrong with a channel, or null if it is fine.</summary>

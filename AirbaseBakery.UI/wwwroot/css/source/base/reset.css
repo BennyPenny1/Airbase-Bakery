@@ -1,6 +1,7 @@
 html {
     font-size: 15px;
     scroll-behavior: smooth;
+    color-scheme: light;
 }
 
 @media (min-width: 768px) {

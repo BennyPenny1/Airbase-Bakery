@@ -1,7 +1,9 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Security
+@using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.UI.Infrastructure
+@inject StoreCalendar Calendar
 @model AirbaseBakery.Core.Models.Product
 @{
     // Slideshow order; falls back to the cover alone for products loaded without their photos.
@@ -13,6 +15,8 @@
     string carouselId = "bake-photos-" + Model.Id;
     bool isOwner = User.IsInRole(Roles.Owner);
     int minimum = Math.Max(1, Model.MinimumQuantity);
+    DateOnly today = Calendar.Today;
+    bool onSale = Model.IsSaleActive(today);
 }
 <article class="bake-card">
     <div class="media">
@@ -72,7 +76,19 @@
     <div class="body">
         <div class="d-flex justify-content-between align-items-start gap-2">
             <h3>@Model.Name</h3>
-            <span class="price-tag">@Format.Money(Model.PriceCents)<small class="per">/roll</small></span>
+            <span class="price-tag">
+                @if (onSale)
+                {
+                    <span class="sale-label">Sale</span>
+                    <del><span class="visually-hidden">Regular price </span>@Format.Money(Model.PriceCents)</del>
+                    <span class="visually-hidden">Sale price </span>@Format.Money(Model.GetPriceCents(today))
+                }
+                else
+                {
+                    @Format.Money(Model.PriceCents)
+                }
+                <small class="per">/roll</small>
+            </span>
         </div>
         @if (minimum > 1)
         {

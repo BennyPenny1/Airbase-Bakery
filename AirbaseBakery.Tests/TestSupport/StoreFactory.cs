@@ -50,7 +50,6 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             ["OwnerSeed:Email"] = OwnerEmail,
             ["OwnerSeed:Password"] = OwnerPassword,
             ["Maintenance:Enabled"] = "false",
-            ["Contact:Email"] = null,
             ["Images:LocalDirectory"] = Path.Combine(
                 Path.GetTempPath(),
                 "airbase-test-images",

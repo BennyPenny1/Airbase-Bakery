@@ -7,7 +7,7 @@ namespace AirbaseBakery.Tests;
 [TestFixture]
 [Category("Integration")]
 [Category("Storefront")]
-public class ContactOptionsIntegrationTests
+public class StoreOptionsIntegrationTests
 {
     [Test]
     public async Task ContactChannelsComeFromConfiguration()
@@ -15,9 +15,9 @@ public class ContactOptionsIntegrationTests
         using var factory = new StoreFactory(
             new Dictionary<string, string?>
             {
-                ["Contact:Channels:1:Url"] = "baker@example.com",
-                ["Contact:Channels:2:Name"] = "Instagram",
-                ["Contact:Channels:2:Url"] = "https://instagram.com/airbasebakery"
+                ["Store:Channels:1:Url"] = "baker@example.com",
+                ["Store:Channels:2:Name"] = "Instagram",
+                ["Store:Channels:2:Url"] = "https://instagram.com/airbasebakery"
             });
         string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
         catalog.Should()
@@ -33,8 +33,8 @@ public class ContactOptionsIntegrationTests
         using var factory = new StoreFactory(
             new Dictionary<string, string?>
             {
-                ["Contact:Channels:3:Name"] = "Sketchy",
-                ["Contact:Channels:3:Url"] = "javascript:alert(1)"
+                ["Store:Channels:3:Name"] = "Sketchy",
+                ["Store:Channels:3:Url"] = "javascript:alert(1)"
             });
 
         Action start = () => factory.CreateBrowser();

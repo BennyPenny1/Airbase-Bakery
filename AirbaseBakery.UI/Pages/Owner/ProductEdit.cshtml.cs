@@ -47,6 +47,18 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Price per roll (USD)")]
         public decimal? Price { get; set; }
 
+        [Display(Name = "Schedule a sale")]
+        public bool SaleEnabled { get; set; }
+
+        [Display(Name = "Sale price per roll (USD)")]
+        public decimal? SalePrice { get; set; }
+
+        [Display(Name = "Sale starts")]
+        public DateOnly? SaleStartDate { get; set; }
+
+        [Display(Name = "Sale ends")]
+        public DateOnly? SaleEndDate { get; set; }
+
         [Range(typeof(decimal), "0", "100000")]
         [Display(Name = "Cost to make one roll (USD, optional)")]
         public decimal? UnitCost { get; set; }
@@ -94,6 +106,10 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         {
             Id = product.Id, Name = product.Name, Description = product.Description, Price = product.PriceCents / 100m,
             UnitCost = product.UnitCostCents / 100m,
+            SaleEnabled = product.SalePriceCents.HasValue || product.SaleStartDate.HasValue || product.SaleEndDate.HasValue,
+            SalePrice = product.SalePriceCents / 100m,
+            SaleStartDate = product.SaleStartDate,
+            SaleEndDate = product.SaleEndDate,
             MinimumQuantity = product.MinimumQuantity, IsAvailable = product.IsAvailable,
             IsFavorite = product.IsFavorite,
             NoticeDaysOverride = product.NoticeDaysOverride
@@ -136,6 +152,31 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             return NotFound();
         }
 
+        if (Input.SaleEnabled)
+        {
+            if (!Input.SalePrice.HasValue || Input.SalePrice <= 0 || Input.SalePrice > 100000 ||
+                Math.Round(Input.SalePrice.Value * 100m, MidpointRounding.AwayFromZero) < 1 ||
+                (Input.Price.HasValue && Input.Price.Value <= 100000 && Input.Price.Value >= 0 &&
+                    Math.Round(Input.SalePrice.Value * 100m, MidpointRounding.AwayFromZero) >=
+                    Math.Round(Input.Price.Value * 100m, MidpointRounding.AwayFromZero)))
+            {
+                ModelState.AddModelError("Input.SalePrice", "Enter a positive sale price below the regular price.");
+            }
+
+            if (!Input.SaleStartDate.HasValue)
+                ModelState.AddModelError("Input.SaleStartDate", "Enter a sale start date.");
+            if (!Input.SaleEndDate.HasValue)
+                ModelState.AddModelError("Input.SaleEndDate", "Enter a sale end date.");
+            if (Input.SaleStartDate.HasValue && Input.SaleEndDate.HasValue && Input.SaleEndDate < Input.SaleStartDate)
+                ModelState.AddModelError("Input.SaleEndDate", "The end date must be on or after the start date.");
+        }
+        else
+        {
+            ModelState.Remove("Input.SalePrice");
+            ModelState.Remove("Input.SaleStartDate");
+            ModelState.Remove("Input.SaleEndDate");
+        }
+
         // Files chosen but not sent with "Add files" are still added, at the end.
         if (!ModelState.IsValid || await StoreUploadsAsync(product) is not { } added)
         {
@@ -149,6 +190,11 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.Name = Input.Name.Trim();
         product.Description = Input.Description?.Trim() ?? string.Empty;
         product.PriceCents = (int)Math.Round(Input.Price!.Value * 100m, MidpointRounding.AwayFromZero);
+        product.SalePriceCents = Input.SaleEnabled
+            ? (int)Math.Round(Input.SalePrice!.Value * 100m, MidpointRounding.AwayFromZero)
+            : null;
+        product.SaleStartDate = Input.SaleEnabled ? Input.SaleStartDate : null;
+        product.SaleEndDate = Input.SaleEnabled ? Input.SaleEndDate : null;
         product.UnitCostCents = Input.UnitCost is { } cost
             ? (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero)
             : null;
