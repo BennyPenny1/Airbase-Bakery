@@ -15,24 +15,42 @@ concurrency:
 
 jobs:
   test:
+    name: Build and test
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test -c Release
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Run tests
+        run: dotnet test -c Release --no-restore
 
   deploy:
+    name: Migrate and deploy
     needs: test
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore
 
       - name: Install dotnet-ef
         run: dotnet tool install --global dotnet-ef --version 10.0.*
@@ -40,14 +58,17 @@ jobs:
       - name: Generate idempotent migration script
         run: >
           dotnet ef migrations script --idempotent
-          --project AirbaseBakery.Core --startup-project AirbaseBakery.UI
-          --context SqlServerStoreDbContext --configuration Release
+          --project AirbaseBakery.Core
+          --startup-project AirbaseBakery.UI
+          --context SqlServerStoreDbContext
+          --configuration Release
           --output ${{ runner.temp }}/schema.sql
         env:
           Database__Provider: SqlServer
           ConnectionStrings__Store: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
-      - name: Publish
-        run: dotnet publish AirbaseBakery.UI -c Release -o ${{ runner.temp }}/publish
+
+      - name: Publish application
+        run: dotnet publish AirbaseBakery.UI -c Release --no-restore -o ${{ runner.temp }}/publish
 
       - name: Azure login (OIDC)
         uses: azure/login@v2
@@ -56,14 +77,13 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # Apply the schema before the new code goes live. The script is idempotent, so reruns are safe.
       - name: Apply migrations to Azure SQL
         uses: azure/sql-action@v2.4
         with:
           connection-string: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
           path: ${{ runner.temp }}/schema.sql
 
-      - name: Deploy to App Service
+      - name: Deploy to Azure App Service
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ vars.AZURE_WEBAPP_NAME }}
