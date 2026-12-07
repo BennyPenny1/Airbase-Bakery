@@ -1,0 +1,35 @@
+﻿<Project>
+    <PropertyGroup>
+        <CssMinifierVersion>1.24.1</CssMinifierVersion>
+        <CssBundleOutput>$(MSBuildProjectDirectory)/wwwroot/css/site.min.css</CssBundleOutput>
+        <CssTargetsFile>$(MSBuildProjectDirectory)/Build/Css.targets</CssTargetsFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="NUglify"
+                          Version="$(CssMinifierVersion)"
+                          GeneratePathProperty="true"
+                          PrivateAssets="all"
+                          IncludeAssets="none" />
+
+        <CssBundleSource Include="wwwroot/lib/bootstrap/dist/css/bootstrap.min.css" />
+
+        <CssBundleSource Include="wwwroot/css/source/base/variables.css" />
+        <CssBundleSource Include="wwwroot/css/source/base/reset.css" />
+        <CssBundleSource Include="wwwroot/css/source/base/typography.css" />
+
+        <CssBundleSource Include="wwwroot/css/source/layout/header.css" />
+        <CssBundleSource Include="wwwroot/css/source/layout/navigation.css" />
+        <CssBundleSource Include="wwwroot/css/source/layout/footer.css" />
+
+        <CssBundleSource Include="wwwroot/css/source/components/buttons.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/forms.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/cards.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/photo-sorter.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/brand-mark.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/status.css" />
+
+        <CssBundleSource Include="wwwroot/css/source/utilities/spacing.css" />
+        <CssBundleSource Include="wwwroot/css/source/utilities/visibility.css" />
+    </ItemGroup>
+</Project>
