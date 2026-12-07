@@ -45,7 +45,7 @@ jobs:
           --output ${{ runner.temp }}/schema.sql
         env:
           Database__Provider: SqlServer
-
+          ConnectionStrings__Store: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
       - name: Publish
         run: dotnet publish AirbaseBakery.UI -c Release -o ${{ runner.temp }}/publish
 
@@ -58,7 +58,7 @@ jobs:
 
       # Apply the schema before the new code goes live. The script is idempotent, so reruns are safe.
       - name: Apply migrations to Azure SQL
-        uses: azure/sql-action@v2.3
+        uses: azure/sql-action@v2.4
         with:
           connection-string: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
           path: ${{ runner.temp }}/schema.sql
