@@ -59,6 +59,7 @@ internal sealed class MappedSecretManager : KeyVaultSecretManager
         ["sql-connection"] = "ConnectionStrings:Store",
         ["resender-key"] = "Email:Resend:ApiKey",
         ["stripe-secret-key"] = "Stripe:SecretKey",
+        ["stripe-publishable-key"] = "Stripe:PublishableKey",        
         ["stripe-webhook-secret"] = "Stripe:WebhookSecret",
         ["owner-access-code"] = "Maintenance:OwnerAccessCode",
         ["owner-seed-email"] = "OwnerSeed:Email",       
