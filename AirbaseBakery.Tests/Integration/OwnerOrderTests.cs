@@ -1,0 +1,296 @@
+using System.Net;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+
+namespace AirbaseBakery.Tests;
+
+[Category("Integration")]
+[Category("Owner")]
+public class OwnerOrderTests
+{
+    private const string PickupPage = "/Owner/Orders?pickupDate=2099-01-01";
+
+    private static async Task<(int OrderId, int ItemId)> SeedPaidOrderAsync(StoreFactory factory)
+    {
+        int orderId = 0, itemId = 0;
+        await factory.WithDbAsync(async db =>
+        {
+            var order = new Order
+            {
+                CustomerId = "x", PaymentStatus = PaymentStatuses.Paid, PickupDate = new DateOnly(2099, 1, 1),
+                Items = [new OrderItem { ProductName = "Roll", Quantity = 2, UnitPriceCents = 425, },]
+            };
+            db.Orders.Add(order);
+            await db.SaveChangesAsync();
+            (orderId, itemId) = (order.Id, order.Items.Single().Id);
+        });
+        return (orderId, itemId);
+    }
+
+    private static Task<HttpResponseMessage> SetStatusAsync(HttpClient client, int orderId, string status) =>
+        client.PostEmptyFormAsync("/Owner/Orders", $"/Owner/Orders?handler=Status&id={orderId}&status={status}");
+
+    [Test]
+    public async Task PaidOrderIsListedWithItsTotalAndNextAction()
+    {
+        using var factory = new StoreFactory();
+        (int orderId, _) = await SeedPaidOrderAsync(factory);
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        (await client.GetStringAsync("/Owner/Orders")).Should()
+            .Contain($"Order #{orderId}")
+            .And.Contain("$8.50")
+            .And.Contain("Mark ready for pickup");
+    }
+
+    [Test]
+    public async Task UnpaidOrdersAreNotListedForPreparation()
+    {
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            db.Orders.Add(
+                new Order
+                {
+                    CustomerId = "x", PaymentStatus = PaymentStatuses.Pending, PickupDate = new DateOnly(2099, 1, 1),
+                    Items = [new OrderItem { ProductName = "Unpaid roll", Quantity = 1, UnitPriceCents = 425, },]
+                });
+            await db.SaveChangesAsync();
+        });
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        (await client.GetStringAsync("/Owner/Orders")).Should().NotContain("Unpaid roll");
+    }
+
+    [Test]
+    public async Task OwnerMovesAnOrderToReadyThenCollected()
+    {
+        using var factory = new StoreFactory();
+        (int orderId, _) = await SeedPaidOrderAsync(factory);
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        await SetStatusAsync(client, orderId, "Ready");
+        (await factory.QueryDbAsync(db => db.Orders.SingleAsync())).FulfillmentStatus.Should()
+            .Be(FulfillmentStatuses.Ready);
+
+        await SetStatusAsync(client, orderId, "Collected");
+        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("Nothing to prepare");
+    }
+
+    [Test]
+    public async Task UnknownFulfillmentStatusIsRejected()
+    {
+        using var factory = new StoreFactory();
+        (int orderId, _) = await SeedPaidOrderAsync(factory);
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        using HttpResponseMessage response = await SetStatusAsync(client, orderId, "Bogus");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task PickupDayPageListsThatDaysPaidOrders()
+    {
+        using var factory = new StoreFactory();
+        (int orderId, _) = await SeedPaidOrderAsync(factory);
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        (await client.GetStringAsync("/Owner/Calendar?handler=Events&start=2099-01-01&end=2099-02-01")).Should()
+            .Contain(PickupPage);
+        (await client.GetStringAsync(PickupPage)).Should().Contain($"Order #{orderId}");
+        (await client.GetStringAsync("/Owner/Orders?pickupDate=2099-01-02")).Should()
+            .Contain("No paid pickups on this day.");
+    }
+
+    [Test]
+    public async Task UndoingACollectedOrderReturnsToThePickupDay()
+    {
+        using var factory = new StoreFactory();
+        (int orderId, _) = await SeedPaidOrderAsync(factory);
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await SetStatusAsync(client, orderId, "Collected");
+        (await client.GetStringAsync(PickupPage)).Should().Contain("Undo collected");
+
+        using HttpResponseMessage restored = await client.PostEmptyFormAsync(
+            PickupPage,
+            $"/Owner/Orders?handler=Status&id={orderId}&status=Pending&pickupDate=2099-01-01");
+
+        restored.Headers.Location?.OriginalString.Should().Be(PickupPage);
+        (await factory.QueryDbAsync(db => db.Orders.SingleAsync())).FulfillmentStatus.Should()
+            .NotBe(FulfillmentStatuses.Collected);
+    }
+
+    [Test]
+    public async Task RetryingAFailedOrderEmailKeepsTheErrorUntilDeliveryWorksThenClearsIt()
+    {
+        var email = new FakeEmail { Fail = true, };
+        using var factory = new StoreFactory(
+            new Dictionary<string, string?> { ["Email:Owner"] = "owner@example.com", },
+            emailDelivery: email);
+        (int orderId, _) = await SeedPaidOrderAsync(factory);
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        string retry = $"/Owner/Orders?handler=Retry&id={orderId}";
+
+        await client.PostEmptyFormAsync("/Owner/Orders", retry);
+        Order failed = await factory.QueryDbAsync(db => db.Orders.SingleAsync());
+        failed.NotificationSentAt.Should().BeNull();
+        failed.NotificationError.Should().NotBeNullOrEmpty();
+        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("Retry email");
+
+        email.Fail = false;
+        await client.PostEmptyFormAsync("/Owner/Orders", retry);
+
+        Order sent = await factory.QueryDbAsync(db => db.Orders.SingleAsync());
+        sent.NotificationSentAt.Should().NotBeNull();
+        sent.NotificationError.Should().BeNull();
+        sent.NotificationAttempts.Should().Be(2);
+        email.Sent.Should().ContainSingle().Which.Subject.Should().Contain($"#{orderId}");
+        (await client.GetStringAsync("/Owner/Orders")).Should().NotContain("Retry email");
+    }
+
+    [Test]
+    public async Task RetryingTheEmailOfAnUnpaidOrderIsRefused()
+    {
+        var email = new FakeEmail();
+        using var factory = new StoreFactory(
+            new Dictionary<string, string?> { ["Email:Owner"] = "owner@example.com", },
+            emailDelivery: email);
+        int orderId = 0;
+        await factory.WithDbAsync(async db =>
+        {
+            var order = new Order
+            {
+                CustomerId = "x", PickupDate = new DateOnly(2099, 1, 1),
+                Items = [new OrderItem { ProductName = "Roll", Quantity = 1, UnitPriceCents = 425, },],
+            };
+            db.Orders.Add(order);
+            await db.SaveChangesAsync();
+            orderId = order.Id;
+        });
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        using HttpResponseMessage response = await client.PostEmptyFormAsync(
+            "/Owner/Orders",
+            $"/Owner/Orders?handler=Retry&id={orderId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        email.Sent.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task RecordingABakeCostUpdatesTheOrderAndFinancials()
+    {
+        using var factory = new StoreFactory();
+        (int orderId, int itemId) = await SeedPaidOrderAsync(factory);
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await SetStatusAsync(client, orderId, "Collected");
+
+        using HttpResponseMessage saved = await client.PostFormAsync(
+            PickupPage,
+            new Dictionary<string, string> { ["unitCost"] = "1.25", },
+            $"/Owner/Orders?handler=OrderCost&itemId={itemId}&pickupDate=2099-01-01");
+
+        saved.Location().Should().Be(PickupPage);
+        (await factory.QueryDbAsync(db => db.OrderItems.SingleAsync())).UnitCostCents.Should().Be(125);
+        (await client.GetStringAsync("/Owner/Financials")).Should().Contain("$6.00", "$8.50 sales less 2 x $1.25");
+    }
+
+    [Test]
+    public async Task OwnerReviewsAndHandlesCustomRequests()
+    {
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            db.CustomRequests.Add(
+                new CustomRequest { Name = "Guest", Email = "guest@example.com", Description = "<cake>", });
+            await db.SaveChangesAsync();
+        });
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        (await client.GetStringAsync("/Owner/Orders?tab=requests")).Should()
+            .Contain("guest@example.com")
+            .And.Contain("&lt;cake&gt;");
+        int id = await factory.QueryDbAsync(db => db.CustomRequests.Select(r => r.Id).SingleAsync());
+
+        await client.PostEmptyFormAsync(
+            "/Owner/Orders?tab=requests",
+            $"/Owner/Orders?handler=HandleRequest&id={id}&handled=true");
+
+        (await client.GetStringAsync("/Owner/Orders?tab=requests")).Should().Contain("all caught up");
+        (await client.GetStringAsync("/Owner/Orders?tab=handled")).Should().Contain("guest@example.com");
+        (await client.GetStringAsync("/Owner/Orders")).Should()
+            .NotContain("guest@example.com", "requests have their own tab");
+    }
+
+    [Test]
+    public async Task OwnerSetsTheMinimumNotice()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        using HttpResponseMessage response = await client.PostFormAsync(
+            "/Owner/Calendar",
+            new Dictionary<string, string> { ["NoticeDays"] = "7", },
+            "/Owner/Calendar?handler=Notice");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await client.GetStringAsync("/Catalog")).Should().Contain("at least 7 days");
+    }
+
+    [Test]
+    public async Task NegativeNoticeIsRejectedAndTheNoticeIsUnchanged()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        using HttpResponseMessage response = await client.PostFormAsync(
+            "/Owner/Calendar",
+            new Dictionary<string, string> { ["NoticeDays"] = "-1", },
+            "/Owner/Calendar?handler=Notice");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "the form is shown again with the error");
+        (await client.GetStringAsync("/Catalog")).Should().Contain("at least 3 days");
+    }
+
+    [Test]
+    public async Task BlockingOverlappingRangesClosesEachDayOnce()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        await BlockAsync(client, "2099-01-02", "2099-01-04");
+        await BlockAsync(client, "2099-01-03");
+
+        List<BlockedDate> blocked =
+            await factory.QueryDbAsync(db => db.BlockedDates.OrderBy(d => d.Date).ToListAsync());
+        blocked.Select(d => d.Date)
+            .Should()
+            .Equal(new DateOnly(2099, 1, 2), new DateOnly(2099, 1, 3), new DateOnly(2099, 1, 4));
+    }
+
+    [Test]
+    public async Task ReopeningADayRemovesOnlyThatDay()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await BlockAsync(client, "2099-01-02", "2099-01-04");
+        BlockedDate first = await factory.QueryDbAsync(db => db.BlockedDates.OrderBy(d => d.Date).FirstAsync());
+
+        await client.PostEmptyFormAsync("/Owner/Calendar", $"/Owner/Calendar?handler=Reopen&id={first.Id}");
+
+        (await factory.QueryDbAsync(db => db.BlockedDates.Select(d => d.Date).ToListAsync())).Should()
+            .BeEquivalentTo([new DateOnly(2099, 1, 3), new DateOnly(2099, 1, 4),]);
+    }
+
+    private static Task<HttpResponseMessage> BlockAsync(HttpClient client, string from, string? to = null)
+    {
+        var fields = new Dictionary<string, string> { ["From"] = from, };
+        if (to is not null)
+        {
+            fields["To"] = to;
+        }
+
+        return client.PostFormAsync("/Owner/Calendar", fields, "/Owner/Calendar?handler=Block");
+    }
+}

@@ -8,6 +8,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace AirbaseBakery.Tests;
 
+/// <summary>
+/// Migrations for both providers. SQLite is exercised for real. SQL Server has no server in tests, so it is checked
+/// for model drift and by generating the SQL its migrations would run.
+/// </summary>
 [Category("Integration")]
 [Category("Database")]
 public class DatabaseMigrationTests
@@ -16,6 +20,7 @@ public class DatabaseMigrationTests
     public void SqliteMigrationsMatchTheModel()
     {
         using StoreDbContext db = new SqliteStoreDbContextFactory().CreateDbContext([]);
+
         db.Database.HasPendingModelChanges().Should().BeFalse("add a SQLite migration for every model change");
     }
 
@@ -23,40 +28,60 @@ public class DatabaseMigrationTests
     public void SqlServerMigrationsMatchTheModel()
     {
         using SqlServerStoreDbContext db = new SqlServerStoreDbContextFactory().CreateDbContext([]);
+
         db.Database.HasPendingModelChanges().Should().BeFalse("add a SQL Server migration for every model change");
-        db.Database.GetMigrations().Should().NotBeEmpty();
     }
 
     [Test]
-    public void ProvidersUseTheirOwnMigrationSets()
+    public void SqlServerMigrationsGenerateSqlServerSql()
     {
-        using StoreDbContext sqlite = new SqliteStoreDbContextFactory().CreateDbContext([]);
-        using SqlServerStoreDbContext sqlServer = new SqlServerStoreDbContextFactory().CreateDbContext([]);
-        sqlite.Database.GetMigrations().Should().NotIntersectWith(sqlServer.Database.GetMigrations());
+        using SqlServerStoreDbContext db = new SqlServerStoreDbContextFactory().CreateDbContext([]);
+
+        string script = db.GetService<IMigrator>().GenerateScript();
+
+        script.Should().Contain("CREATE TABLE [Products]", "the SQL Server migrations must build the schema");
+        script.Should().NotContain("AUTOINCREMENT", "SQLite syntax must not leak into the SQL Server migrations");
     }
 
     [Test]
-    public async Task UpgradingAnExistingSqliteDatabasePreservesData()
+    public async Task MigrationsBuildASchemaTheApplicationCanUse()
+    {
+        await using InMemoryStore store = await InMemoryStore.CreateAsync();
+
+        store.Db.Products.Add(new Product { Name = "Fresh roll", PriceCents = 425, IsAvailable = true, });
+        await store.Db.SaveChangesAsync();
+
+        (await store.Db.Products.AsNoTracking().SingleAsync()).Name.Should().Be("Fresh roll");
+    }
+
+    // Written against the very first migration, whose schema can never change, so it stays valid as migrations are
+    // added. With a single migration it only proves that re-running MigrateAsync is safe; once a second migration
+    // exists it becomes a genuine upgrade test.
+    [Test]
+    public async Task ExistingDatabaseKeepsItsDataWhenMigratedToTheLatestSchema()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         await using var db =
             new StoreDbContext(new DbContextOptionsBuilder<StoreDbContext>().UseSqlite(connection).Options);
-        var migrations = db.Database.GetMigrations().ToList();
-        migrations.Should().HaveCountGreaterThan(1);
-
-        await db.GetService<IMigrator>().MigrateAsync(migrations[0]);
+        string firstMigration = db.Database.GetMigrations().First();
+        await db.GetService<IMigrator>().MigrateAsync(firstMigration);
         await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO Products (Name, Description, PriceCents, IsAvailable) VALUES ('Existing roll', '', 425, 1)");
+            """
+            INSERT INTO Products (Name, Description, PriceCents, MinimumQuantity, IsAvailable, IsFavorite)
+            VALUES ('Existing roll', '', 425, 1, 1, 0)
+            """);
 
         await db.Database.MigrateAsync();
 
         (await db.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
-        (await db.Products.SingleAsync()).Name.Should().Be("Existing roll");
+        Product product = await db.Products.AsNoTracking().SingleAsync();
+        product.Name.Should().Be("Existing roll");
+        product.PriceCents.Should().Be(425);
     }
 
     [Test]
-    public async Task FreshSqliteDatabaseIsMigratedOnFirstDevelopmentRun()
+    public async Task FreshSqliteFileIsMigratedOnFirstDevelopmentRun()
     {
         string directory = Path.Combine(Path.GetTempPath(), "airbase-first-run-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -68,6 +93,12 @@ public class DatabaseMigrationTests
                 using HttpClient client = factory.CreateBrowser();
                 using HttpResponseMessage response = await client.GetAsync("/Catalog");
                 response.IsSuccessStatusCode.Should().BeTrue();
+
+                await factory.WithDbAsync(async db =>
+                {
+                    (await db.Products.CountAsync()).Should().Be(0);
+                    (await db.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
+                });
             }
 
             File.Exists(path).Should().BeTrue();

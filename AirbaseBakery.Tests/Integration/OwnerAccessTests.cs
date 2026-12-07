@@ -1,0 +1,62 @@
+using System.Net;
+using AirbaseBakery.Tests.TestSupport;
+
+namespace AirbaseBakery.Tests;
+
+[Category("Integration")]
+[Category("Owner")]
+public class OwnerAccessTests
+{
+    private static readonly string[] OwnerPages =
+    [
+        "/Owner", "/Owner/Orders", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Calendar",
+        "/Owner/Gallery", "/Owner/Financials", "/Owner/SiteContent"
+    ];
+
+    [Test]
+    public async Task VisitorsAreSentToSignInFromEveryOwnerPage()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+
+        foreach (string page in OwnerPages)
+        {
+            (await client.GetAsync(page)).Location().Should().Contain("/Identity/Account/Login", page);
+            (await client.PostAsync(page, new FormUrlEncodedContent([]))).StatusCode.Should()
+                .BeOneOf(HttpStatusCode.Redirect, HttpStatusCode.BadRequest);
+        }
+    }
+
+    [Test]
+    public async Task CustomersAreDeniedEveryOwnerPageAndHandler()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        await client.RegisterAsync("customer@example.com");
+
+        foreach (string page in OwnerPages)
+        {
+            (await client.GetAsync(page)).Location().Should().Contain("AccessDenied", page);
+        }
+
+        HttpResponseMessage deniedPost = await client.PostFormAsync(
+            "/Catalog",
+            new Dictionary<string, string> { ["NoticeDays"] = "0", },
+            "/Owner/Calendar?handler=Notice");
+        deniedPost.Location().Should().Contain("AccessDenied");
+    }
+
+    [Test]
+    public async Task SeededOwnerCanOpenEveryOwnerPage()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        foreach (string page in OwnerPages)
+        {
+            (await client.GetAsync(page)).StatusCode.Should().Be(HttpStatusCode.OK, page);
+        }
+
+        (await client.GetStringAsync("/Owner")).Should().Contain("Getting started");
+    }
+}

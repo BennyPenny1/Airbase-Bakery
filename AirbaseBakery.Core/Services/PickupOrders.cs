@@ -62,14 +62,6 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         return order;
     }
 
-    public async Task AttachCheckoutSessionAsync(
-        Order order,
-        string sessionId,
-        CancellationToken cancellationToken = default)
-    {
-        order.StripeSessionId = sessionId;
-        await db.SaveChangesAsync(cancellationToken);
-    }
 
     public async Task AttachPaymentIntentAsync(
         Order order,

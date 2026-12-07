@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Email;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -25,9 +28,21 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
 
     private readonly SqliteConnection? connection;
     private readonly Dictionary<string, string?> settings;
+    private readonly HttpMessageHandler? stripeHandler;
+    private readonly IEmailDelivery? emailDelivery;
 
-    public StoreFactory(Dictionary<string, string?>? settings = null, string? databasePath = null)
+    /// <param name="settings">Configuration overrides; a null value clears the setting.</param>
+    /// <param name="databasePath">A SQLite file to use instead of the default in-memory database.</param>
+    /// <param name="stripeHandler">Replaces the network handler behind the app's Stripe client, e.g. <see cref="FakeStripe"/>.</param>
+    /// <param name="emailDelivery">Replaces the app's email sender, e.g. <see cref="FakeEmail"/>.</param>
+    public StoreFactory(
+        Dictionary<string, string?>? settings = null,
+        string? databasePath = null,
+        HttpMessageHandler? stripeHandler = null,
+        IEmailDelivery? emailDelivery = null)
     {
+        this.stripeHandler = stripeHandler;
+        this.emailDelivery = emailDelivery;
         string connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = databasePath ?? ":memory:",
@@ -72,17 +87,27 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             builder.UseSetting(key, value ?? string.Empty);
         }
 
-        if (connection is null)
-        {
-            return;
-        }
-
-        connection.Open();
+        connection?.Open();
         builder.ConfigureServices(services =>
         {
-            services.RemoveAll<DbContextOptions<StoreDbContext>>();
-            services.RemoveAll<IDbContextOptionsConfiguration<StoreDbContext>>();
-            services.AddDbContext<StoreDbContext>(options => options.UseSqlite(connection));
+            if (connection is not null)
+            {
+                services.RemoveAll<DbContextOptions<StoreDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<StoreDbContext>>();
+                services.AddDbContext<StoreDbContext>(options => options.UseSqlite(connection));
+            }
+
+            if (emailDelivery is not null)
+            {
+                services.RemoveAll<IEmailDelivery>();
+                services.AddSingleton(emailDelivery);
+            }
+
+            if (stripeHandler is not null)
+            {
+                services.AddHttpClient(StripeClients.HttpClientName)
+                    .ConfigurePrimaryHttpMessageHandler(() => stripeHandler);
+            }
         });
     }
 
@@ -90,6 +115,14 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
         CreateClient(
             new WebApplicationFactoryClientOptions
                 { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost"), });
+
+    /// <summary>A browser already signed in as the seeded owner.</summary>
+    public async Task<HttpClient> CreateOwnerBrowserAsync()
+    {
+        HttpClient client = CreateBrowser();
+        await client.SignInAsOwnerAsync();
+        return client;
+    }
 
     /// <summary>Runs <paramref name="action"/> against the app's database in its own scope.</summary>
     public async Task WithDbAsync(Func<StoreDbContext, Task> action)
@@ -104,6 +137,27 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
         _ = Services;
         using IServiceScope scope = Services.CreateScope();
         return await query(scope.ServiceProvider.GetRequiredService<StoreDbContext>());
+    }
+
+    /// <summary>Adds a product to the catalog and returns its id.</summary>
+    public async Task<int> SeedProductAsync(
+        string name = "Classic roll",
+        int priceCents = 425,
+        bool isAvailable = true,
+        int minimumQuantity = 1)
+    {
+        int id = 0;
+        await WithDbAsync(async db =>
+        {
+            var product = new Product
+            {
+                Name = name, PriceCents = priceCents, IsAvailable = isAvailable, MinimumQuantity = minimumQuantity,
+            };
+            db.Products.Add(product);
+            await db.SaveChangesAsync();
+            id = product.Id;
+        });
+        return id;
     }
 
     protected override void Dispose(bool disposing)
@@ -165,6 +219,29 @@ public static partial class Browser
 
         return await client.PostAsync(postPath ?? pagePath, content);
     }
+
+    /// <summary>POSTs a handler that takes no fields, with an antiforgery token fetched from <paramref name="pagePath"/>.</summary>
+    public static Task<HttpResponseMessage> PostEmptyFormAsync(
+        this HttpClient client,
+        string pagePath,
+        string postPath) =>
+        client.PostFormAsync(pagePath, new Dictionary<string, string>(), postPath);
+
+    public static Task<HttpResponseMessage> AddToCartAsync(this HttpClient client, int productId, int quantity) =>
+        client.PostFormAsync(
+            "/Catalog",
+            new Dictionary<string, string>
+            {
+                ["productId"] = productId.ToString(), ["quantity"] = quantity.ToString(), ["returnUrl"] = "/Catalog",
+            },
+            "/Cart?handler=Add");
+
+    /// <summary>Submits the cart's checkout form for a pickup date well beyond any notice period.</summary>
+    public static Task<HttpResponseMessage> CheckoutAsync(this HttpClient client, string pickupDate = "2099-01-01") =>
+        client.PostFormAsync(
+            "/Cart",
+            new Dictionary<string, string> { ["PickupDate"] = pickupDate, },
+            "/Cart?handler=Checkout");
 
     public static async Task SignInAsync(this HttpClient client, string email, string password)
     {

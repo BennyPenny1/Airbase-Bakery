@@ -219,18 +219,11 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<string>("StripePaymentIntentId")
                         .HasColumnType("nvarchar(450)");
 
-                    b.Property<string>("StripeSessionId")
-                        .HasColumnType("nvarchar(450)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("StripePaymentIntentId")
                         .IsUnique()
                         .HasFilter("[StripePaymentIntentId] IS NOT NULL");
-
-                    b.HasIndex("StripeSessionId")
-                        .IsUnique()
-                        .HasFilter("[StripeSessionId] IS NOT NULL");
 
                     b.ToTable("Orders");
                 });

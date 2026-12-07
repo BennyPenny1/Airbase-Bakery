@@ -1,0 +1,223 @@
+using System.Net;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+
+namespace AirbaseBakery.Tests;
+
+[Category("Integration")]
+[Category("Owner")]
+public class OwnerProductTests
+{
+    private static async Task<HttpResponseMessage> AddProductWithPhotoAsync(HttpClient client) =>
+        await client.PostMultipartAsync(
+            "/Owner/ProductEdit",
+            new Dictionary<string, string>
+            {
+                ["Input.Name"] = "Fresh roll",
+                ["Input.Description"] = "Tasty",
+                ["Input.Price"] = "5.50",
+                ["Input.IsAvailable"] = "true"
+            },
+            ("Input.NewMedia", await TestIcons.PngAsync(), "roll.png"));
+
+    private static Dictionary<string, string> SaleFields() =>
+        new()
+        {
+            ["Input.Name"] = "Sale roll", ["Input.Price"] = "5.00", ["Input.MinimumQuantity"] = "1",
+            ["Input.IsAvailable"] = "true", ["Input.SaleEnabled"] = "true", ["Input.SalePrice"] = "3.50",
+            ["Input.SaleStartDate"] = "2030-06-02", ["Input.SaleEndDate"] = "2030-06-05"
+        };
+
+    [Test]
+    public async Task OwnerAddsAProductWithAPhotoAndItAppearsInTheCatalog()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        using HttpResponseMessage added = await AddProductWithPhotoAsync(client);
+
+        added.Location().Should().Be("/Owner/Products");
+        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        product.PriceCents.Should().Be(550);
+        product.ImagePath.Should().NotBeNull();
+        (await client.GetStringAsync("/Catalog")).Should().Contain("Fresh roll").And.Contain("$5.50");
+    }
+
+    [Test]
+    public async Task ZeroPriceIsRejected()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        int id = await factory.SeedProductAsync("Fresh roll", 550);
+
+        using HttpResponseMessage invalid = await client.PostMultipartAsync(
+            $"/Owner/ProductEdit/{id}",
+            new Dictionary<string, string>
+                { ["Input.Id"] = id.ToString(), ["Input.Name"] = "Fresh roll", ["Input.Price"] = "0", },
+            null);
+
+        invalid.StatusCode.Should().Be(HttpStatusCode.OK, "the form is shown again with the error");
+        (await invalid.Content.ReadAsStringAsync()).Should().Contain("Enter a price between");
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).PriceCents.Should().Be(550);
+    }
+
+    [Test]
+    public async Task HidingAProductRemovesItFromTheCatalog()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        int id = await factory.SeedProductAsync("Fresh roll", 550);
+
+        await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
+
+        (await client.GetStringAsync("/Owner/Products")).Should().Contain("is now hidden from the shop");
+        (await client.GetStringAsync("/Catalog")).Should().NotContain("Fresh roll");
+    }
+
+    [Test]
+    public async Task DeletingAProductAlsoRemovesItsPhoto()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await AddProductWithPhotoAsync(client);
+        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        Directory.GetFiles(factory.ImageDirectory).Should().NotBeEmpty("the photo was stored");
+
+        await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Delete&id={product.Id}");
+
+        (await factory.QueryDbAsync(db => db.Products.CountAsync())).Should().Be(0);
+        Directory.GetFiles(factory.ImageDirectory).Should().BeEmpty("the deleted bake's photo is removed too");
+    }
+
+    [Test]
+    public async Task OwnerSchedulesASale()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        using HttpResponseMessage response =
+            await client.PostFormAsync("/Owner/ProductEdit", SaleFields(), "/Owner/ProductEdit");
+
+        response.Location().Should().Be("/Owner/Products");
+        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        product.SalePriceCents.Should().Be(350);
+        product.SaleStartDate.Should().Be(new DateOnly(2030, 6, 2));
+        product.SaleEndDate.Should().Be(new DateOnly(2030, 6, 5));
+        (await client.GetStringAsync($"/Owner/ProductEdit/{product.Id}")).Should()
+            .Contain("2030-06-02")
+            .And.Contain("2030-06-05");
+    }
+
+    [Test]
+    public async Task InvalidSaleIsRejectedAndTheExistingSaleIsKept()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await client.PostFormAsync("/Owner/ProductEdit", SaleFields(), "/Owner/ProductEdit");
+        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        string editor = $"/Owner/ProductEdit/{product.Id}";
+        Dictionary<string, string> invalidSale = SaleFields();
+        invalidSale["Input.Id"] = product.Id.ToString();
+        invalidSale["Input.SalePrice"] = "5.00";
+        invalidSale["Input.SaleEndDate"] = "2030-06-01";
+
+        using HttpResponseMessage invalid = await client.PostFormAsync(editor, invalidSale, editor);
+
+        invalid.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await invalid.Content.ReadAsStringAsync()).Should()
+            .Contain("below the regular price")
+            .And.Contain("on or after the start date");
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).SalePriceCents.Should().Be(350);
+    }
+
+    [Test]
+    public async Task DisablingTheSaleClearsItsPriceAndDates()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await client.PostFormAsync("/Owner/ProductEdit", SaleFields(), "/Owner/ProductEdit");
+        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        string editor = $"/Owner/ProductEdit/{product.Id}";
+        Dictionary<string, string> fields = SaleFields();
+        fields["Input.Id"] = product.Id.ToString();
+        fields["Input.SaleEnabled"] = "false";
+
+        using HttpResponseMessage response = await client.PostFormAsync(editor, fields, editor);
+
+        response.Location().Should().Be("/Owner/Products");
+        product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        product.SalePriceCents.Should().BeNull();
+        product.SaleStartDate.Should().BeNull();
+        product.SaleEndDate.Should().BeNull();
+    }
+
+    /// <summary>Four bakes, reordered so the catalog order is Delta, Charlie, Bravo, Alpha.</summary>
+    private static async Task<List<Product>> SeedReorderedBunsAsync(StoreFactory factory, HttpClient client)
+    {
+        await factory.WithDbAsync(async db =>
+        {
+            db.Products.AddRange(
+                new[] { "Alpha bun", "Bravo bun", "Charlie bun", "Delta bun", }.Select(name =>
+                    new Product { Name = name, PriceCents = 450, IsAvailable = true, }));
+            await db.SaveChangesAsync();
+        });
+        List<Product> products = await factory.QueryDbAsync(db => db.Products.OrderBy(p => p.Name).ToListAsync());
+        Dictionary<string, string> ranks = products.AsEnumerable()
+            .Reverse()
+            .Select((p, i) => (p.Id, Index: i))
+            .ToDictionary(p => $"bakeIds[{p.Index}]", p => p.Id.ToString());
+        (await client.PostFormAsync("/Owner/Products", ranks, "/Owner/Products?handler=Reorder")).Location()
+            .Should()
+            .Be("/Owner/Products");
+        return products;
+    }
+
+    [Test]
+    public async Task ReorderingBakesChangesTheirOrderInTheCatalog()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await SeedReorderedBunsAsync(factory, client);
+
+        string catalog = await client.GetStringAsync("/Catalog");
+
+        catalog.Should().Contain("Delta bun").And.Contain("Alpha bun");
+        catalog.IndexOf("Delta bun", StringComparison.Ordinal)
+            .Should()
+            .BeLessThan(catalog.IndexOf("Alpha bun", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task OnlyThreeBakesCanBeFavoritesAndOnlyFavoritesLeadTheHomepage()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        List<Product> products = await SeedReorderedBunsAsync(factory, client);
+        foreach (Product product in products)
+        {
+            await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Favorite&id={product.Id}");
+        }
+
+        (await factory.QueryDbAsync(db => db.Products.CountAsync(p => p.IsFavorite))).Should().Be(3);
+        Product delta = products[3];
+        string editor = $"/Owner/ProductEdit/{delta.Id}";
+        await client.PostFormAsync(
+            editor,
+            new Dictionary<string, string>
+            {
+                ["Input.Id"] = delta.Id.ToString(), ["Input.Name"] = delta.Name, ["Input.Price"] = "4.50",
+                ["Input.MinimumQuantity"] = "1", ["Input.IsAvailable"] = "true", ["Input.IsFavorite"] = "true"
+            },
+            editor);
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id == delta.Id))).IsFavorite.Should()
+            .BeFalse("the editor cannot exceed three favorites either");
+
+        string home = await client.GetStringAsync("/");
+
+        home.Should().Contain("Charlie bun").And.Contain("Alpha bun").And.NotContain("Delta bun");
+        home.IndexOf("Charlie bun", StringComparison.Ordinal)
+            .Should()
+            .BeLessThan(home.IndexOf("Alpha bun", StringComparison.Ordinal));
+    }
+}

@@ -7,10 +7,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AirbaseBakery.Tests;
 
-public class OwnerFeatureTests
+[Category("Integration")]
+[Category("Calendar")]
+public class CalendarTests
 {
-    [Category("Integration")]
-    [Category("Calendar")]
     [Test]
     public async Task CartNoticeIsTheLongestOfEachBakesOwnNotice()
     {
@@ -35,16 +35,25 @@ public class OwnerFeatureTests
         (await calendar.IsAvailableAsync(calendar.Today.AddDays(5), [quick,])).Should().BeTrue();
     }
 
-    [Category("Integration")]
-    [Category("Calendar")]
     [Test]
-    public async Task CalendarFeedNeedsTheSecretTokenAndListsClosedDaysAndPaidPickups()
+    public async Task CalendarFeedIsNotServedWithoutTheSecretToken()
     {
         using var factory = new StoreFactory();
+        _ = factory.Services;
+
+        using HttpResponseMessage response = await factory.CreateBrowser().GetAsync("/calendar-feed/wrong.ics");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task CalendarFeedListsClosedDaysAndPaidPickups()
+    {
+        using var factory = new StoreFactory();
+        // The feed token is created the first time the owner opens the calendar.
         HttpClient owner = factory.CreateBrowser();
         await owner.SignInAsOwnerAsync();
         (await owner.GetAsync("/Owner/Calendar")).StatusCode.Should().Be(HttpStatusCode.OK);
-
         DateOnly closed = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(20);
         string token = await factory.QueryDbAsync(async db =>
         {
@@ -54,15 +63,21 @@ public class OwnerFeatureTests
                 {
                     CustomerId = "x", PickupDate = closed.AddDays(1), CreatedAt = DateTimeOffset.UtcNow,
                     PaymentStatus = PaymentStatuses.Paid,
-                    Items = [new OrderItem { ProductName = "Classic, iced", Quantity = 2, UnitPriceCents = 400, },]
+                    Items = [new OrderItem { ProductName = "Classic, iced", Quantity = 2, UnitPriceCents = 400, },],
+                });
+            db.Orders.Add(
+                new Order
+                {
+                    CustomerId = "y", PickupDate = closed.AddDays(2), CreatedAt = DateTimeOffset.UtcNow,
+                    PaymentStatus = PaymentStatuses.Pending,
+                    Items = [new OrderItem { ProductName = "Unpaid cake", Quantity = 1, UnitPriceCents = 400, },],
                 });
             await db.SaveChangesAsync();
             return (await db.StoreSettings.SingleAsync()).CalendarFeedToken!;
         });
 
-        HttpClient anonymous = factory.CreateBrowser();
-        (await anonymous.GetAsync("/calendar-feed/wrong.ics")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        HttpResponseMessage feed = await anonymous.GetAsync($"/calendar-feed/{token}.ics");
+        using HttpResponseMessage feed = await factory.CreateBrowser().GetAsync($"/calendar-feed/{token}.ics");
+
         feed.StatusCode.Should().Be(HttpStatusCode.OK);
         feed.Content.Headers.ContentType!.MediaType.Should().Be("text/calendar");
         string ics = await feed.Content.ReadAsStringAsync();
@@ -70,24 +85,7 @@ public class OwnerFeatureTests
             .StartWith("BEGIN:VCALENDAR\r\n")
             .And.Contain($"DTSTART;VALUE=DATE:{closed:yyyyMMdd}")
             .And.Contain("Bakery closed")
-            .And.Contain(@"2× Classic\, iced");
-    }
-
-    [Category("Integration")]
-    [Category("Owner")]
-    [Test]
-    public async Task OwnerSeesEditInsteadOfAddToCart()
-    {
-        using var factory = new StoreFactory();
-        await factory.WithDbAsync(async db =>
-        {
-            db.Products.Add(new Product { Name = "Roll", PriceCents = 400, IsAvailable = true, });
-            await db.SaveChangesAsync();
-        });
-        HttpClient client = factory.CreateBrowser();
-        (await client.GetStringAsync("/Catalog")).Should().Contain("Add to cart").And.NotContain("Add a new bake");
-        await client.SignInAsOwnerAsync();
-        string html = await client.GetStringAsync("/Catalog");
-        html.Should().MatchRegex(@"Edit\s+this bake").And.NotContain("Add to cart").And.Contain("Add a new bake");
+            .And.Contain(@"2× Classic\, iced")
+            .And.NotContain("Unpaid cake", "only paid pickups are shown");
     }
 }

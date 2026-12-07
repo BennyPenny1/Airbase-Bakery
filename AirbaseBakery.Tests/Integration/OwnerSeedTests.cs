@@ -27,20 +27,6 @@ public class OwnerSeedTests
             .Be(OwnerSeedResult.AlreadyExists);
     }
 
-    [Test]
-    public void MissingOwnerSeedConfigurationFailsInDevelopment()
-    {
-        using var factory = new StoreFactory(
-            new Dictionary<string, string?> { ["OwnerSeed:Email"] = null, ["OwnerSeed:Password"] = null, });
-
-        Action start = () => factory.CreateBrowser();
-
-        start.Should()
-            .Throw<OptionsValidationException>()
-            .WithMessage("*OwnerSeed:Email*")
-            .And.Message.Should()
-            .Contain("OwnerSeed:Password");
-    }
 
     [Test]
     public async Task AnExistingCustomerAccountIsNeverPromoted()

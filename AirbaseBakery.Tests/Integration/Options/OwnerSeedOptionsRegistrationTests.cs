@@ -13,26 +13,9 @@ namespace AirbaseBakery.Tests;
 [Category("Configuration")]
 public class OwnerSeedOptionsRegistrationTests
 {
-    [Test]
-    public void DevelopmentRequiresOwnerSeedCredentials()
-    {
-        using ServiceProvider services = BuildServices(Environments.Development);
-
-        Action readOptions = () => _ = services.GetRequiredService<IOptions<OwnerSeedOptions>>().Value;
-
-        OptionsValidationException exception = readOptions.Should().Throw<OptionsValidationException>().Which;
-        exception.Message.Should().Contain("OwnerSeed:Email").And.Contain("OwnerSeed:Password");
-    }
-
+    // Development without credentials failing is covered by StartupValidationTests.
     [Test]
     public void ProductionDoesNotRequireOwnerSeedCredentials()
-    {
-        using ServiceProvider services = BuildServices(Environments.Production);
-
-        services.GetRequiredService<IOptions<OwnerSeedOptions>>().Value.Email.Should().BeNull();
-    }
-
-    private static ServiceProvider BuildServices(string environmentName)
     {
         IConfigurationRoot configuration = new ConfigurationBuilder().AddInMemoryCollection(
                 new Dictionary<string, string?>
@@ -43,12 +26,13 @@ public class OwnerSeedOptionsRegistrationTests
             .Build();
         var environment = new HostingEnvironment
         {
-            EnvironmentName = environmentName,
+            EnvironmentName = Environments.Production,
             ContentRootPath = Path.GetTempPath()
         };
-
-        return new ServiceCollection().AddLogging()
+        using ServiceProvider services = new ServiceCollection().AddLogging()
             .AddAirbaseBakeryCore(configuration, environment)
             .BuildServiceProvider();
+
+        services.GetRequiredService<IOptions<OwnerSeedOptions>>().Value.Email.Should().BeNull();
     }
 }

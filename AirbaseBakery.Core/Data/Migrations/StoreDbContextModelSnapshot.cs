@@ -202,15 +202,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<string>("StripePaymentIntentId")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("StripeSessionId")
-                        .HasColumnType("TEXT");
-
                     b.HasKey("Id");
 
                     b.HasIndex("StripePaymentIntentId")
-                        .IsUnique();
-
-                    b.HasIndex("StripeSessionId")
                         .IsUnique();
 
                     b.ToTable("Orders");

@@ -1,4 +1,4 @@
-﻿using AirbaseBakery.UI.Infrastructure;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.Extensions.Options;
 
 [TestFixture]
@@ -27,7 +27,7 @@ public class BrandingOptionsTests
         };
 
     [Test]
-    public void ValidOptionsPass() => Run(Valid()).Succeeded.Should().BeTrue();
+    public void ShortAndLongHexColorsPass() => Run(Valid()).Succeeded.Should().BeTrue();
 
     [TestCase("#12")]
     [TestCase("123456")]
@@ -44,24 +44,19 @@ public class BrandingOptionsTests
         result.FailureMessage.Should().Contain("Branding:Colors:Primary");
     }
 
-    [TestCase(nameof(ThemeColors.Primary))]
-    [TestCase(nameof(ThemeColors.PrimaryDark))]
-    [TestCase(nameof(ThemeColors.Accent))]
-    [TestCase(nameof(ThemeColors.AccentText))]
-    [TestCase(nameof(ThemeColors.Highlight))]
-    [TestCase(nameof(ThemeColors.Sand))]
-    [TestCase(nameof(ThemeColors.Background))]
-    [TestCase(nameof(ThemeColors.Text))]
-    [TestCase(nameof(ThemeColors.MutedText))]
-    [TestCase(nameof(ThemeColors.Border))]
-    public void MissingRequiredColorFails(string colorName)
+    [Test]
+    public void EveryThemeColorIsRequired()
     {
-        BrandingOptions options = Valid();
-        typeof(ThemeColors).GetProperty(colorName)!.SetValue(options.Colors, null);
+        foreach (System.Reflection.PropertyInfo color in typeof(ThemeColors).GetProperties()
+                     .Where(p => p.PropertyType == typeof(string)))
+        {
+            BrandingOptions options = Valid();
+            color.SetValue(options.Colors, null);
 
-        ValidateOptionsResult result = Run(options);
+            ValidateOptionsResult result = Run(options);
 
-        result.Failed.Should().BeTrue();
-        result.FailureMessage.Should().Contain($"Branding:Colors:{colorName}");
+            result.Failed.Should().BeTrue($"{color.Name} is required");
+            result.FailureMessage.Should().Contain($"Branding:Colors:{color.Name}");
+        }
     }
 }

@@ -18,12 +18,5 @@ public class MaintenanceOptionsTests
     public void DisabledWithoutBackDatePasses() =>
         Run(new MaintenanceOptions { Enabled = false, }).Succeeded.Should().BeTrue();
 
-    [Test]
-    public void EnabledWithoutBackDateFails()
-    {
-        ValidateOptionsResult result = Run(new MaintenanceOptions { Enabled = true, });
-
-        result.Failed.Should().BeTrue();
-        result.FailureMessage.Should().Contain("Maintenance:BackDate");
-    }
+    // Enabling maintenance without a return date failing is covered by StartupValidationTests.
 }

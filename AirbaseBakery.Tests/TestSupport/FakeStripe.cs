@@ -1,0 +1,138 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Web;
+
+namespace AirbaseBakery.Tests.TestSupport;
+
+/// <summary>
+/// Stands in for api.stripe.com at the HTTP layer, so the real Stripe.net client and the real app code run
+/// without network access. It records every request and answers PaymentIntent create/retrieve calls.
+/// </summary>
+public sealed class FakeStripe : HttpMessageHandler
+{
+    public const string SecretKey = "sk_test_fake";
+    public const string PublishableKey = "pk_test_fake";
+    public const string WebhookSecret = "whsec_fake";
+
+    private readonly bool rejectKey;
+
+    private FakeStripe(bool rejectKey) => this.rejectKey = rejectKey;
+
+    public sealed record Call(HttpMethod Method, string Path, Dictionary<string, string> Form, string? IdempotencyKey);
+
+    public sealed class Intent
+    {
+        public required string Id { get; init; }
+        public required int Amount { get; init; }
+        public required string OrderId { get; init; }
+        public string Status { get; set; } = "requires_payment_method";
+        public string ClientSecret => Id + "_secret_fake";
+    }
+
+    public List<Call> Calls { get; } = [];
+    public Dictionary<string, Intent> Intents { get; } = [];
+
+    /// <summary>A Stripe that accepts the configured test key.</summary>
+    public static FakeStripe Accepting() => new(false);
+
+    /// <summary>A Stripe that answers every request with 401 Invalid API Key.</summary>
+    public static FakeStripe RejectingKey() => new(true);
+
+    /// <summary>App settings that make the store treat Stripe as configured and pointed at this fake.</summary>
+    public static Dictionary<string, string?> Settings() =>
+        new()
+        {
+            ["Stripe:SecretKey"] = SecretKey,
+            ["Stripe:PublishableKey"] = PublishableKey,
+            ["Stripe:WebhookSecret"] = WebhookSecret,
+            ["Stripe:PublicOrigin"] = "https://localhost",
+        };
+
+    /// <summary>Builds a Stripe-Signature header the way Stripe does, valid for the app's clock right now.</summary>
+    public static string Sign(string payload, string secret = WebhookSecret, long? timestamp = null)
+    {
+        long t = timestamp ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        string signature = Convert.ToHexStringLower(
+            HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"{t}.{payload}")));
+        return $"t={t},v1={signature}";
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        string path = request.RequestUri!.AbsolutePath;
+        Dictionary<string, string> form = [];
+        if (request.Content is not null)
+        {
+            var parsed = HttpUtility.ParseQueryString(await request.Content.ReadAsStringAsync(cancellationToken));
+            foreach (string? key in parsed.AllKeys)
+            {
+                form[key!] = parsed[key]!;
+            }
+        }
+
+        string? idempotencyKey = request.Headers.TryGetValues("Idempotency-Key", out IEnumerable<string>? keys)
+            ? keys.Single()
+            : null;
+        Calls.Add(new Call(request.Method, path, form, idempotencyKey));
+
+        if (rejectKey)
+        {
+            return Error(HttpStatusCode.Unauthorized, "invalid_request_error", "Invalid API Key provided");
+        }
+
+        if (request.Method == HttpMethod.Post && path == "/v1/payment_intents")
+        {
+            string orderId = form["metadata[order_id]"];
+            string id = "pi_fake_" + orderId;
+            if (!Intents.TryGetValue(id, out Intent? intent))
+            {
+                intent = Intents[id] = new Intent { Id = id, Amount = int.Parse(form["amount"]), OrderId = orderId, };
+            }
+
+            return Ok(intent);
+        }
+
+        if (request.Method == HttpMethod.Get && path.StartsWith("/v1/payment_intents/", StringComparison.Ordinal))
+        {
+            return Intents.TryGetValue(path["/v1/payment_intents/".Length..], out Intent? existing)
+                ? Ok(existing)
+                : Error(HttpStatusCode.NotFound, "invalid_request_error", "No such payment_intent");
+        }
+
+        return Error(HttpStatusCode.NotFound, "invalid_request_error", $"Unexpected request {request.Method} {path}");
+    }
+
+    private static HttpResponseMessage Ok(Intent intent) =>
+        Json(
+            HttpStatusCode.OK,
+            new Dictionary<string, object?>
+            {
+                ["id"] = intent.Id,
+                ["object"] = "payment_intent",
+                ["amount"] = intent.Amount,
+                ["currency"] = "usd",
+                ["status"] = intent.Status,
+                ["client_secret"] = intent.ClientSecret,
+                ["metadata"] = new Dictionary<string, string> { ["order_id"] = intent.OrderId, },
+            });
+
+    private static HttpResponseMessage Error(HttpStatusCode status, string type, string message) =>
+        Json(
+            status,
+            new Dictionary<string, object?>
+            {
+                ["error"] = new Dictionary<string, string> { ["type"] = type, ["message"] = message, },
+            });
+
+    private static HttpResponseMessage Json(HttpStatusCode status, object body) =>
+        new(status) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"), };
+
+    // The HTTP client factory disposes handlers it created; this one is shared with the test, so keep it usable.
+    protected override void Dispose(bool disposing)
+    {
+    }
+}

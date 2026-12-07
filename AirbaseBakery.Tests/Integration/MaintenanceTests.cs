@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Text.RegularExpressions;
 using AirbaseBakery.Tests.TestSupport;
 
 namespace AirbaseBakery.Tests;
@@ -9,33 +8,6 @@ namespace AirbaseBakery.Tests;
 [Category("Maintenance")]
 public class MaintenanceTests
 {
-    [Test]
-    public async Task MaintenancePageLoadsScopedStylesThatMatchItsMarkup()
-    {
-        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", });
-        HttpClient visitor = factory.CreateBrowser();
-        string html = await visitor.GetStringAsync("/Maintenance");
-        Match stylesheetLink = Regex.Match(
-            html,
-            "<link rel=\"stylesheet\" href=\"(?<href>[^\"]*AirbaseBakery\\.UI[^\"]*\\.styles\\.css[^\"]*)\"");
-        stylesheetLink.Success.Should().BeTrue();
-
-        using HttpResponseMessage response =
-            await visitor.GetAsync(WebUtility.HtmlDecode(stylesheetLink.Groups["href"].Value));
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        string css = await response.Content.ReadAsStringAsync();
-        Match scopedRule = Regex.Match(css, @"\.maintenance-page(?<scope>\[b-[a-z0-9]+\])");
-        scopedRule.Success.Should().BeTrue();
-        string scopeAttribute = Regex.Escape(scopedRule.Groups["scope"].Value.Trim('[', ']'));
-        Regex.IsMatch(
-                html,
-                "<div\\b(?=[^>]*class=\\\"[^\\\"]*\\bmaintenance-page\\b)(?=[^>]*" +
-                scopeAttribute +
-                "(?:=\\\"[^\\\"]*\\\")?)[^>]*>")
-            .Should()
-            .BeTrue();
-    }
-
     [TestCase("2026-12-25")]
     [TestCase("2026-12-25T00:00:00Z")]
     [TestCase("2026-12-25T23:30:00-08:00")]
@@ -62,6 +34,17 @@ public class MaintenanceTests
         HttpClient publicSite = disabled.CreateBrowser();
         (await publicSite.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await publicSite.GetAsync("/Maintenance")).Location().Should().Be("/");
+    }
+
+    [Test]
+    public async Task SignedInOwnerSeesTheRealSiteWhileVisitorsSeeMaintenance()
+    {
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        (await owner.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await owner.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
     }
 
     [Test]

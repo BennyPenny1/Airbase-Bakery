@@ -4,28 +4,33 @@ using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.Tests.TestSupport;
+using AirbaseBakery.UI.Infrastructure;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Stripe;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using Order = AirbaseBakery.Core.Models.Order;
-using Product = AirbaseBakery.Core.Models.Product;
 
 namespace AirbaseBakery.Tests;
 
 /// <summary>
-/// Opt-in checks against Stripe's test mode API. Set AIRBASE_STRIPE_TEST_SECRET_KEY to an sk_test_ key to run them.
-/// No money moves; created PaymentIntents are cancelled afterwards.
+/// Opt-in checks against Stripe's test mode API. Set AIRBASE_STRIPE_TEST_SECRET_KEY to an sk_test_ key to run them;
+/// Alternatively set AIRBASE_KEY_VAULT_TEST_URI to a vault holding Stripe--SecretKey (and optionally Stripe--PublishableKey).
+/// Without either they are reported as ignored. No money moves; created PaymentIntents are cancelled afterwards.
+/// The same flow is covered offline, against a fake Stripe, by <see cref="StripePaymentFlowTests"/>.
 /// </summary>
 [Category("Live")]
 [Category("Stripe")]
 public partial class StripeLiveCheckoutTests
 {
     private const string KeyVariable = "AIRBASE_STRIPE_TEST_SECRET_KEY";
+    private const string VaultVariable = "AIRBASE_KEY_VAULT_TEST_URI";
     private const string PublishableKeyVariable = "AIRBASE_STRIPE_TEST_PUBLISHABLE_KEY";
-    private const string WebhookSecret = "whsec_live_test_placeholder";
 
     private readonly List<string> createdIntents = [];
     private string? secretKey;
+    private string? publishableKey;
 
     private sealed class PlainHttpClientFactory : IHttpClientFactory
     {
@@ -49,7 +54,7 @@ public partial class StripeLiveCheckoutTests
             }
             catch (StripeException)
             {
-                // Already cancelled or in a state that cannot be cancelled; the test dashboard is only tidied best-effort.
+                // Already cancelled or in a state that cannot be cancelled; tidying the test dashboard is best-effort.
             }
         }
 
@@ -59,9 +64,24 @@ public partial class StripeLiveCheckoutTests
     private string LiveKey()
     {
         string? key = Environment.GetEnvironmentVariable(KeyVariable);
+        if (string.IsNullOrWhiteSpace(key) &&
+            Environment.GetEnvironmentVariable(VaultVariable) is { Length: > 0, } vaultUri)
+        {
+            WebApplicationBuilder builder = WebApplication.CreateBuilder();
+            builder.Configuration.Sources.Clear();
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["KeyVault:Uri"] = vaultUri, });
+            builder.AddAzureKeyVault();
+            key = builder.Configuration["Stripe:SecretKey"];
+            publishableKey = builder.Configuration["Stripe:PublishableKey"];
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                Assert.Fail($"Key Vault {vaultUri} has no Stripe--SecretKey secret.");
+            }
+        }
         if (string.IsNullOrWhiteSpace(key))
         {
-            Assert.Ignore($"Set {KeyVariable} to a Stripe test key (sk_test_...) to opt into the live Stripe checks.");
+            Assert.Ignore(
+                $"Set {KeyVariable} to a Stripe test key (sk_test_...), or {VaultVariable} to a vault holding one, to opt into the live Stripe checks.");
         }
 
         key = key!.Trim();
@@ -70,48 +90,12 @@ public partial class StripeLiveCheckoutTests
         return key;
     }
 
-    private static string PublishableKey() =>
+    private string PublishableKey() =>
         Environment.GetEnvironmentVariable(PublishableKeyVariable) is { Length: > 0, } key
             ? key
-            : "pk_test_placeholder";
-
-    private static Dictionary<string, string?> StripeSettings(string key, string publishableKey) =>
-        new()
-        {
-            ["Stripe:SecretKey"] = key,
-            ["Stripe:PublishableKey"] = publishableKey,
-            ["Stripe:WebhookSecret"] = WebhookSecret,
-            ["Stripe:PublicOrigin"] = "https://localhost",
-        };
-
-    private static async Task<int> SeedProductAsync(StoreFactory factory)
-    {
-        int id = 0;
-        await factory.WithDbAsync(async db =>
-        {
-            var roll = new Product { Name = "Classic roll", PriceCents = 425, IsAvailable = true, };
-            db.Products.Add(roll);
-            await db.SaveChangesAsync();
-            id = roll.Id;
-        });
-        return id;
-    }
-
-    private static async Task<HttpResponseMessage> CheckoutFromCartAsync(HttpClient client, int productId)
-    {
-        await client.RegisterAsync($"live-{Guid.NewGuid():N}@example.com");
-        await client.PostFormAsync(
-            "/Catalog",
-            new Dictionary<string, string>
-            {
-                ["productId"] = productId.ToString(), ["quantity"] = "2", ["returnUrl"] = "/Catalog",
-            },
-            "/Cart?handler=Add");
-        return await client.PostFormAsync(
-            "/Cart",
-            new Dictionary<string, string> { ["PickupDate"] = "2099-01-01", },
-            "/Cart?handler=Checkout");
-    }
+            : publishableKey is { Length: > 0, } vaultKey
+                ? vaultKey
+                : "pk_test_placeholder";
 
     [Test]
     public async Task PaymentIntentIsCreatedAtStripeAndIsIdempotent()
@@ -119,7 +103,7 @@ public partial class StripeLiveCheckoutTests
         string key = LiveKey();
         var options = new StripeOptions
         {
-            SecretKey = key, PublishableKey = PublishableKey(), WebhookSecret = WebhookSecret,
+            SecretKey = key, PublishableKey = PublishableKey(), WebhookSecret = FakeStripe.WebhookSecret,
             PublicOrigin = "https://localhost",
         };
         var service = new StripePaymentIntents(
@@ -153,12 +137,17 @@ public partial class StripeLiveCheckoutTests
     public async Task CheckoutPageRendersRealClientSecretForCartOrder()
     {
         string key = LiveKey();
-        using var factory = new StoreFactory(StripeSettings(key, PublishableKey()));
-        int productId = await SeedProductAsync(factory);
+        Dictionary<string, string?> settings = FakeStripe.Settings();
+        settings["Stripe:SecretKey"] = key;
+        settings["Stripe:PublishableKey"] = PublishableKey();
+        using var factory = new StoreFactory(settings);
+        int productId = await factory.SeedProductAsync();
         HttpClient client = factory.CreateBrowser();
+        await client.RegisterAsync($"live-{Guid.NewGuid():N}@example.com");
+        await client.AddToCartAsync(productId, 2);
 
-        using HttpResponseMessage checkout = await CheckoutFromCartAsync(client, productId);
-        Order order = await factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync());
+        using HttpResponseMessage checkout = await client.CheckoutAsync();
+        Order order = await factory.QueryDbAsync(db => db.Orders.SingleAsync());
         if (order.StripePaymentIntentId is { } intentId)
         {
             createdIntents.Add(intentId);
@@ -168,28 +157,10 @@ public partial class StripeLiveCheckoutTests
         checkout.Location().Should().Be($"/Checkout?orderId={order.Id}");
         order.StripePaymentIntentId.Should().StartWith("pi_");
 
-        using HttpResponseMessage page = await client.GetAsync(checkout.Location());
-        page.StatusCode.Should().Be(HttpStatusCode.OK);
-        string html = await page.Content.ReadAsStringAsync();
+        string html = WebUtility.HtmlDecode(await client.GetStringAsync(checkout.Location()));
         html.Should().NotContain("temporarily unavailable").And.NotContain("could not be loaded");
-        WebUtility.HtmlDecode(html).Should().MatchRegex(ClientSecretPattern().ToString());
-        WebUtility.HtmlDecode(html).Should().Contain(order.StripePaymentIntentId + "_secret_");
-    }
-
-    [Test]
-    public async Task CheckoutShowsFriendlyErrorWhenStripeRejectsTheKey()
-    {
-        // Needs no real key, but does make a network call that Stripe rejects with 401.
-        using var factory = new StoreFactory(StripeSettings("sk_test_invalid_key", "pk_test_placeholder"));
-        int productId = await SeedProductAsync(factory);
-        HttpClient client = factory.CreateBrowser();
-
-        using HttpResponseMessage response = await CheckoutFromCartAsync(client, productId);
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync()).Should().Contain("Checkout is temporarily unavailable");
-        Order order = await factory.QueryDbAsync(db => db.Orders.SingleAsync());
-        order.StripePaymentIntentId.Should().BeNull();
+        html.Should().MatchRegex(ClientSecretPattern().ToString());
+        html.Should().Contain(order.StripePaymentIntentId + "_secret_");
     }
 
     [GeneratedRegex("pi_[A-Za-z0-9]+_secret_[A-Za-z0-9]+")]

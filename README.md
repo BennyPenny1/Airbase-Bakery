@@ -19,14 +19,18 @@ Maintenance mode is enabled in the checked-in settings. To browse the public sto
 dotnet user-secrets set "Maintenance:Enabled" "false" --project AirbaseBakery.UI
 ```
 
-Run the tests with `dotnet test`. The suite includes unit and integration tests. The live Key Vault smoke test is skipped unless `AIRBASE_KEY_VAULT_TEST_URI` is set and your Azure credentials can read the test vault.
+Run the tests with `dotnet test`. The suite is offline and needs no credentials: `Unit` tests cover pure logic, `Integration` tests run the real app (or its services) against in-memory SQLite, and Stripe's HTTP API is replaced by a fake. Tests that need real external services live in `AirbaseBakery.Tests/Live` and carry the `Live` category. They are reported as skipped unless you opt in with an environment variable (`AIRBASE_KEY_VAULT_TEST_URI` for the Key Vault smoke test, `AIRBASE_STRIPE_TEST_SECRET_KEY` for the Stripe tests below). To exclude them explicitly, run `dotnet test --filter "Category!=Live"`.
 
 ### Live Stripe tests
 
-`StripeLiveCheckoutTests` call Stripe's real test-mode API: one creates a PaymentIntent directly, and one runs the app through cart, order, and `/Checkout` to confirm a real client secret is rendered. They are skipped unless `AIRBASE_STRIPE_TEST_SECRET_KEY` is set, and they fail fast if the key does not start with `sk_test_`. No money moves, and created PaymentIntents are cancelled afterwards. `AIRBASE_STRIPE_TEST_PUBLISHABLE_KEY` is optional because the page only echoes it.
+`StripeLiveCheckoutTests` call Stripe's real test-mode API: one creates a PaymentIntent directly, and one runs the app through cart, order, and `/Checkout` to confirm a real client secret is rendered. They are skipped unless `AIRBASE_STRIPE_TEST_SECRET_KEY` is set, and they fail fast if the key does not start with `sk_test_`. No money moves, and created PaymentIntents are cancelled afterwards. `AIRBASE_STRIPE_TEST_PUBLISHABLE_KEY` is optional because the page only echoes it. Instead of the secret-key variable, you can set `AIRBASE_KEY_VAULT_TEST_URI` to a test vault holding `Stripe--SecretKey` (and optionally `Stripe--PublishableKey`); this needs Azure credentials such as `az login`, and the environment variable wins if both are set.
 
 ```powershell
 $env:AIRBASE_STRIPE_TEST_SECRET_KEY = "sk_test_..."
+dotnet test --filter Category=Stripe
+
+# or read the test keys from a Key Vault
+$env:AIRBASE_KEY_VAULT_TEST_URI = "https://<test-vault>.vault.azure.net/"
 dotnet test --filter Category=Stripe
 ```
 
