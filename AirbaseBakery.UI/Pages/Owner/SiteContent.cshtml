@@ -6,6 +6,23 @@
 
 <form method="post" asp-page-handler="Copy" class="panel mb-4">
     <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+    <fieldset class="mb-4 pb-4 border-bottom">
+        <legend class="h4">Storefront banner &amp; pickup info</legend>
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <label class="form-label" asp-for="Copy.AnnouncementBar">Top announcement bar</label>
+                <input class="form-control" asp-for="Copy.AnnouncementBar" maxlength="240"
+                       placeholder="e.g. Holiday pre-orders open! Order by Dec 20 for Christmas Eve pickup"/>
+                <div class="form-text">Shown at the very top of every page. Leave blank to hide the banner.</div>
+            </div>
+            <div class="col-lg-6">
+                <label class="form-label" asp-for="Copy.PickupInstructions">Pickup instructions (optional)</label>
+                <textarea class="form-control" asp-for="Copy.PickupInstructions" rows="2" maxlength="1000"
+                          placeholder="e.g. Porch pickup near the main gate between 9am–5pm. I'll text you when your rolls are warm!"></textarea>
+                <div class="form-text">Shown in the cart, on order confirmation, and on customers' order receipts.</div>
+            </div>
+        </div>
+    </fieldset>
     <div class="row g-4">
         <fieldset class="col-lg-6">
             <legend class="h4">Home page &amp; footer</legend>

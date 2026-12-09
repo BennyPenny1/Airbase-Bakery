@@ -44,7 +44,7 @@ public class MediaController(StoreDbContext db, ImageUploads images) : Controlle
 
         Response.Headers.CacheControl = isPublic ? "public, max-age=31536000, immutable" : "private, no-store";
 
-        return File(stream, "image/png");
+        return File(stream, ImageUploads.GetContentType(name));
     }
 
     public static string MediaUrl(string imagePath) => "/media/" + imagePath;

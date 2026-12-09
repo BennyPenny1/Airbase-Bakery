@@ -54,6 +54,6 @@ public class ImageUploadTests
         await owner.SignInAsOwnerAsync();
         HttpResponseMessage response = await owner.GetAsync("/media/" + name);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType!.MediaType.Should().Be("image/png");
+        response.Content.Headers.ContentType!.MediaType.Should().Be("image/webp");
     }
 }

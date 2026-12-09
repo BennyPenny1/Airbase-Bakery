@@ -36,7 +36,7 @@
                              aria-label="@(i + 1) of @photos.Count">
                             <img src="@MediaController.MediaUrl(photos[i])"
                                  alt="@(i == 0 ? Model.Name : Model.Name + ", photo " + (i + 1))"
-                                 loading="lazy"
+                                 loading="@(i == 0 ? "lazy" : "eager")"
                                  width="800"
                                  height="600"/>
                         </div>
@@ -67,7 +67,7 @@
         }
         else
         {
-            <partial name="Svg/_BrandMark" model='"placeholder-mark"'/>
+            <icon name="brand-mark" class="placeholder-mark"/>
         }
         @if (Model.IsFavorite)
         {
@@ -100,9 +100,24 @@
         {
             <p>@Model.Description</p>
         }
+        @if (!string.IsNullOrWhiteSpace(Model.ServingSize))
+        {
+            <p class="small text-muted mb-1">Serving size: @Model.ServingSize</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Allergens))
+        {
+            <p class="small text-muted mb-1"><strong>Contains:</strong> @Model.Allergens</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Ingredients))
+        {
+            <details class="small text-muted mb-1">
+                <summary class="fw-semibold" style="cursor: pointer;">Ingredients</summary>
+                <p class="mb-0 mt-1">@Model.Ingredients</p>
+            </details>
+        }
         @if (Model.NoticeDaysOverride is int notice)
         {
-            <p class="small text-muted mb-0">Needs @notice day@(notice == 1 ? string.Empty : "s")' notice</p>
+            <p class="small text-muted mb-0">Needs @notice @(notice == 1 ? "day's" : "days'") notice</p>
         }
         @if (isOwner)
         {

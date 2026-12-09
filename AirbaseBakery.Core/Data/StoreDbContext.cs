@@ -22,6 +22,7 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<CustomRequestImage> CustomRequestImages => Set<CustomRequestImage>();
     public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<ManualPayment> ManualPayments => Set<ManualPayment>();
+    public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -29,7 +30,9 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<SiteCopy>().Property(c => c.Id).ValueGeneratedNever();
         builder.Entity<BlockedDate>().HasIndex(x => x.Date).IsUnique();
         builder.Entity<Order>().HasIndex(x => x.StripePaymentIntentId).IsUnique();
+        builder.Entity<Order>().Ignore(x => x.SubtotalCents);
         builder.Entity<Order>().Ignore(x => x.TotalCents);
+        builder.Entity<PromoCode>().HasIndex(x => x.Code).IsUnique();
         builder.Entity<OrderItem>()
             .HasOne(x => x.Order)
             .WithMany(x => x.Items)

@@ -13,7 +13,7 @@
         message.classList.remove('d-none');
     };
 
-    if (typeof Stripe !== 'function') {
+    if (typeof Stripe !== 'function' || !form.dataset.publishableKey || !form.dataset.clientSecret) {
         showMessage('Secure payment could not be loaded. Please refresh the page or try again later.');
         return;
     }
@@ -30,14 +30,15 @@
                 borderRadius: '8px',
                 fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif'
             }
-        },
+        }
+    });
+    const paymentElement = elements.create('payment', {
         defaultValues: {
             billingDetails: {
-                email: form.dataset.customerEmail
+                email: form.dataset.customerEmail || undefined
             }
         }
     });
-    const paymentElement = elements.create('payment');
     paymentElement.mount(paymentElementContainer);
     paymentElement.on('ready', () => {
         submitButton.disabled = false;

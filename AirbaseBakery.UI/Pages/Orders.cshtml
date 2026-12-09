@@ -1,0 +1,94 @@
+@page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Infrastructure
+@model OrdersModel
+@{ ViewData["Title"] = "My orders"; }
+<p class="eyebrow">Order history</p>
+<h1 class="display-6 mb-4">My orders</h1>
+
+@if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
+{
+    <div class="alert alert-light border mb-4">
+        <strong class="d-block mb-1">Pickup instructions</strong>
+        <span class="small">@Model.PickupInstructions</span>
+    </div>
+}
+
+@if (Model.Orders.Count == 0)
+{
+    <div class="panel text-center py-5">
+        <icon name="brand-mark" class="mb-3 w-25"/>
+        <h2 class="h4">No orders yet</h2>
+        <p class="text-muted">Once you place an order, you can track its status and view your receipt here.</p>
+        <a class="btn btn-primary" asp-page="/Catalog">Browse my bakes</a>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (Order order in Model.Orders)
+        {
+            string paymentBadge = order.PaymentStatus switch
+            {
+                PaymentStatuses.Paid => "text-bg-success",
+                PaymentStatuses.Pending => "text-bg-warning",
+                _ => "text-bg-secondary"
+            };
+            string fulfillmentLabel = order.FulfillmentStatus switch
+            {
+                FulfillmentStatuses.Ready => "Ready for pickup",
+                FulfillmentStatuses.Collected => "Picked up",
+                _ => "Scheduled"
+            };
+            string fulfillmentBadge = order.FulfillmentStatus switch
+            {
+                FulfillmentStatuses.Ready => "text-bg-primary",
+                FulfillmentStatuses.Collected => "text-bg-success",
+                _ => "text-bg-light border text-dark"
+            };
+            <div class="col-lg-6">
+                <article class="panel h-100">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <h2 class="h5 mb-0">Order #@order.Id</h2>
+                            <div class="small text-muted">Pickup: <strong>@Format.LongDate(order.PickupDate)</strong></div>
+                        </div>
+                        <div class="d-flex gap-1 flex-wrap">
+                            <span class="badge @paymentBadge">@order.PaymentStatus</span>
+                            @if (order.PaymentStatus == PaymentStatuses.Paid)
+                            {
+                                <span class="badge @fulfillmentBadge">@fulfillmentLabel</span>
+                            }
+                        </div>
+                    </div>
+                    <ul class="list-unstyled mb-2 small">
+                        @foreach (OrderItem item in order.Items)
+                        {
+                            <li class="d-flex justify-content-between py-1 border-bottom">
+                                <span>@item.Quantity &times; @item.ProductName</span>
+                                <span>@Format.Money(item.UnitPriceCents * item.Quantity)</span>
+                            </li>
+                        }
+                    </ul>
+                    @if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))
+                    {
+                        <div class="d-flex justify-content-between small text-success py-1 border-bottom">
+                            <span>Promo (<code>@order.PromoCode</code>)</span>
+                            <span>−@Format.Money(order.DiscountCents)</span>
+                        </div>
+                    }
+                    <div class="d-flex justify-content-between fw-bold pt-1">
+                        <span>Total</span>
+                        <span>@Format.Money(order.TotalCents)</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
+                    {
+                        <div class="small text-muted mt-2 pt-2 border-top">
+                            <strong>Notes:</strong> <span class="preserve-linebreaks">@order.CustomerNotes</span>
+                        </div>
+                    }
+                </article>
+            </div>
+        }
+    </div>
+}

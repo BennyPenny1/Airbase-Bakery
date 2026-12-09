@@ -1,0 +1,125 @@
+@page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Infrastructure
+@model AirbaseBakery.UI.Pages.Owner.PromosModel
+@{ ViewData["Title"] = "Promo codes"; }
+<partial name="_OwnerNav"/>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <form method="post" asp-page-handler="Create" class="panel">
+            <h2 class="h4 mb-1">Create a promo code</h2>
+            <p class="text-muted small mb-3">Offer a percentage or dollar discount for repeat customers, holidays, or military appreciation days.</p>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="mb-3">
+                <label class="form-label" asp-for="Input.Code">Code</label>
+                <input class="form-control text-uppercase" asp-for="Input.Code" maxlength="40"
+                       placeholder="e.g. WELCOME10 or MILITARY15"/>
+                <span asp-validation-for="Input.Code" class="text-danger small"></span>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.DiscountType">Discount type</label>
+                    <select class="form-select" asp-for="Input.DiscountType">
+                        <option value="percent">Percent off (%)</option>
+                        <option value="amount">Dollar amount off ($)</option>
+                    </select>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.Value">Amount</label>
+                    <input class="form-control" asp-for="Input.Value" type="number" step="0.01" min="0.01"
+                           placeholder="e.g. 10"/>
+                    <span asp-validation-for="Input.Value" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.ExpiresOn">Expires on (optional)</label>
+                    <input class="form-control" asp-for="Input.ExpiresOn" type="date"/>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.MaxUses">Max uses (optional)</label>
+                    <input class="form-control" asp-for="Input.MaxUses" type="number" min="1" placeholder="Unlimited"/>
+                    <span asp-validation-for="Input.MaxUses" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" asp-for="Input.Description">Note (optional, owner-only)</label>
+                <input class="form-control" asp-for="Input.Description" maxlength="200"
+                       placeholder="e.g. Military appreciation week"/>
+            </div>
+
+            <button class="btn btn-primary" type="submit">Create promo code</button>
+        </form>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="panel">
+            <h2 class="h4 mb-3">Existing promo codes</h2>
+            @if (Model.Promos.Count == 0)
+            {
+                <p class="text-muted mb-0">No promo codes yet. Create one on the left to share with customers.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th scope="col">Code</th>
+                            <th scope="col">Discount</th>
+                            <th scope="col">Uses</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (PromoCode promo in Model.Promos)
+                        {
+                            <tr>
+                                <td>
+                                    <code class="fw-bold fs-6">@promo.Code</code>
+                                    @if (!string.IsNullOrWhiteSpace(promo.Description))
+                                    {
+                                        <div class="small text-muted">@promo.Description</div>
+                                    }
+                                    @if (promo.ExpiresOn is { } exp)
+                                    {
+                                        <div class="small text-muted">Expires @Format.LongDate(exp)</div>
+                                    }
+                                </td>
+                                <td>
+                                    @(promo.PercentOff is { } pct
+                                        ? $"{pct}% off"
+                                        : promo.AmountOffCents is { } amt
+                                            ? $"{Format.Money(amt)} off"
+                                            : "—")
+                                </td>
+                                <td>
+                                    @promo.TimesUsed@(promo.MaxUses is { } max ? $" / {max}" : string.Empty)
+                                </td>
+                                <td>
+                                    <span class="status-pill status-@(promo.IsActive ? "Visible" : "Hidden")">@(promo.IsActive ? "Active" : "Paused")</span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <form method="post" asp-page-handler="Toggle" asp-route-id="@promo.Id" class="d-inline">
+                                        <button class="btn btn-outline-secondary btn-sm" type="submit">@(promo.IsActive ? "Pause" : "Activate")</button>
+                                    </form>
+                                    <form method="post" asp-page-handler="Delete" asp-route-id="@promo.Id" class="d-inline">
+                                        <button class="btn btn-link btn-sm text-danger"
+                                                data-confirm="Delete promo code @promo.Code?">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

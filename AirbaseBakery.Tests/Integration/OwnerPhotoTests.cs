@@ -186,6 +186,6 @@ public partial class OwnerPhotoTests
         return WebUtility.HtmlDecode(action.Groups[1].Value);
     }
 
-    [GeneratedRegex("name=\"Input.MediaOrder\" value=\"([a-f0-9]{32}\\.png)\"")]
+    [GeneratedRegex(@"name=""Input\.MediaOrder"" value=""([a-f0-9]{32}\.(?:png|webp))""")]
     private static partial Regex PendingPhoto();
 }

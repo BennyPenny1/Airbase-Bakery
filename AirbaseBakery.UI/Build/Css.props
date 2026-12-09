@@ -26,7 +26,7 @@
         <CssBundleSource Include="wwwroot/css/source/components/forms.css" />
         <CssBundleSource Include="wwwroot/css/source/components/cards.css" />
         <CssBundleSource Include="wwwroot/css/source/components/photo-sorter.css" />
-        <CssBundleSource Include="wwwroot/css/source/components/brand-mark.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/icons.css" />
         <CssBundleSource Include="wwwroot/css/source/components/status.css" />
 
         <CssBundleSource Include="wwwroot/css/source/utilities/spacing.css" />

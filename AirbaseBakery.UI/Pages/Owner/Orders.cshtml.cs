@@ -47,6 +47,7 @@ public class OrdersModel(
 
     public List<Order> Orders { get; private set; } = [];
     public List<CustomRequest> CustomRequests { get; private set; } = [];
+    public List<(string ProductName, int TotalQuantity)> PrepSummary { get; private set; } = [];
 
     /// <summary>Counts shown on the filter tabs.</summary>
     public int ToPrepareCount { get; private set; }
@@ -93,6 +94,18 @@ public class OrdersModel(
         }
 
         Orders = await query.Take(200).ToListAsync();
+        if (PickupDate is not null || Tab != All)
+        {
+            PrepSummary = Orders
+                .Where(o => o.PaymentStatus == PaymentStatuses.Paid)
+                .SelectMany(o => o.Items)
+                .GroupBy(i => i.ProductName, StringComparer.OrdinalIgnoreCase)
+                .Select(g => (ProductName: g.First().ProductName, TotalQuantity: g.Sum(i => i.Quantity)))
+                .OrderByDescending(x => x.TotalQuantity)
+                .ThenBy(x => x.ProductName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         var ids = Orders.Select(x => x.CustomerId).Distinct().ToList();
         CustomerEmails = await db.Users.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Email);
     }
@@ -110,9 +123,19 @@ public class OrdersModel(
             return NotFound();
         }
 
+        bool becameReady = status == FulfillmentStatuses.Ready && order.FulfillmentStatus != FulfillmentStatuses.Ready;
         order.FulfillmentStatus = status;
         await db.SaveChangesAsync();
-        TempData.Success($"Order #{id} marked as {status.ToLowerInvariant()}.");
+
+        if (becameReady && await notifications.SendReadyForPickupAsync(order.Id))
+        {
+            TempData.Success($"Order #{id} marked as ready and pickup email sent to the customer.");
+        }
+        else
+        {
+            TempData.Success($"Order #{id} marked as {status.ToLowerInvariant()}.");
+        }
+
         return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
     }
 

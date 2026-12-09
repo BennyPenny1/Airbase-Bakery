@@ -1,7 +1,8 @@
 :root {
     --ab-radius: 1rem;
-    --ab-shadow: 0 .5rem 1.5rem color-mix(in srgb, var(--ab-blue-950) 8%, transparent);
-    --ab-shadow-lg: 0 1rem 2.5rem color-mix(in srgb, var(--ab-blue-950) 16%, transparent);
+    --ab-shadow: 0 2px 6px color-mix(in srgb, var(--ab-blue-950) 5%, transparent), 0 .5rem 1.5rem color-mix(in srgb, var(--ab-blue-950) 8%, transparent);
+    --ab-shadow-lg: 0 4px 12px color-mix(in srgb, var(--ab-blue-950) 8%, transparent), 0 1.25rem 2.75rem color-mix(in srgb, var(--ab-blue-950) 15%, transparent);
+    --ab-transition: .2s cubic-bezier(.22, 1, .36, 1);
     --ab-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
 
     --bs-body-bg: var(--ab-cream);

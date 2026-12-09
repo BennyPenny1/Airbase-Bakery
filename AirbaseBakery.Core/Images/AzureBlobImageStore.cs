@@ -40,7 +40,7 @@ public sealed class AzureBlobImageStore : IImageStore
                 new BlobUploadOptions
                 {
                     HttpHeaders = new BlobHttpHeaders
-                        { ContentType = "image/png", CacheControl = "public, max-age=31536000, immutable", },
+                        { ContentType = ImageUploads.GetContentType(name), CacheControl = "public, max-age=31536000, immutable", },
                     Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All, }
                 },
                 cancellationToken);

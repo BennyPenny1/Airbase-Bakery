@@ -10,7 +10,7 @@
 @if (Model.Summary.IsEmpty)
 {
     <div class="panel text-center py-5">
-        <partial name="Svg/_BrandMark" model='"mb-3 w-25"'/>
+        <icon name="brand-mark" class="mb-3 w-25"/>
         <h2 class="h4">Your cart is empty</h2>
         <p class="text-muted">Browse my cinnamon rolls and add your favorites.</p>
         <a class="btn btn-primary" asp-page="/Catalog">Browse my bakes</a>
@@ -41,7 +41,7 @@ else
                         else
                         {
                             <div class="cart-thumb">
-                                <partial name="Svg/_BrandMark" model='"w-50"'/>
+                                <icon name="brand-mark" class="w-50"/>
                             </div>
                         }
                         <div>
@@ -88,6 +88,20 @@ else
             <form method="post" asp-page-handler="Checkout" class="panel position-sticky cart-checkout-panel">
                 <h2 class="h4 mb-3">Pickup &amp; checkout</h2>
                 <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+                @if (Model.OrdersPaused)
+                {
+                    <div class="alert alert-warning" role="status">
+                        <strong>Online ordering is currently paused.</strong>
+                        <p class="mb-0 mt-1 small">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</p>
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
+                {
+                    <div class="alert alert-light border small mb-3">
+                        <strong class="d-block mb-1">Pickup info</strong>
+                        @Model.PickupInstructions
+                    </div>
+                }
                 <label class="form-label" asp-for="PickupDate">Pickup date</label>
                 <input class="form-control"
                        asp-for="PickupDate"
@@ -103,13 +117,34 @@ else
                         Unavailable: @string.Join(", ", Model.BlockedDates.Take(8).Select(Format.Date))@(Model.BlockedDates.Count > 8 ? "…" : string.Empty).
                     </div>
                 }
+                <div class="mt-3">
+                    <label class="form-label" asp-for="PromoCode">Promo code (optional)</label>
+                    <input class="form-control text-uppercase"
+                           asp-for="PromoCode"
+                           maxlength="40"
+                           placeholder="Enter code if you have one"/>
+                    <span asp-validation-for="PromoCode" class="text-danger small"></span>
+                </div>
+                <div class="mt-3">
+                    <label class="form-label" asp-for="CustomerNotes">Order notes / special requests (optional)</label>
+                    <textarea class="form-control"
+                              asp-for="CustomerNotes"
+                              rows="2"
+                              maxlength="500"
+                              placeholder="e.g. Nut allergy, extra frosting on the side, or preferred pickup time"></textarea>
+                    <span asp-validation-for="CustomerNotes" class="text-danger small"></span>
+                </div>
                 <div class="mt-4">
                     <div class="summary-row"><span>Items</span><span>@Model.Summary.ItemCount</span></div>
                     <div class="summary-row"><span>Pickup</span><span>Free</span></div>
                     <div class="summary-row summary-total">
                         <span>Total (USD)</span><span>@Format.Money(Model.Summary.TotalCents)</span></div>
                 </div>
-                @if (User.Identity?.IsAuthenticated == true)
+                @if (Model.OrdersPaused)
+                {
+                    <button type="button" class="btn btn-secondary btn-lg w-100 mt-3" disabled>Ordering paused</button>
+                }
+                else if (User.Identity?.IsAuthenticated == true)
                 {
                     <button type="submit" class="btn btn-primary btn-lg w-100 mt-3">Continue to checkout</button>
                     <p class="small text-muted mt-2 mb-0 text-center">Secure card payment powered by Stripe.</p>

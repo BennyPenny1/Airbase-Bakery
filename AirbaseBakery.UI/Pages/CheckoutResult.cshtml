@@ -1,8 +1,16 @@
 @page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Infrastructure
 @model CheckoutResultModel
 @{ ViewData["Title"] = Model.Cancelled ? "Checkout cancelled" : Model.PaymentConfirmed ? "Payment confirmed" : "Payment processing"; }
+@if (!Model.Cancelled && !Model.PaymentConfirmed && Model.Order is not null)
+{
+    @section Head {
+        <noscript><meta http-equiv="refresh" content="4"/></noscript>
+    }
+}
 <div class="panel text-center mx-auto py-5 checkout-result-panel">
-    <partial name="Svg/_BrandMark" model='"w-25 mb-3"'/>
+    <icon name="brand-mark" class="w-25 mb-3"/>
     @if (Model.Cancelled)
     {
         <h1 class="h2">Checkout cancelled</h1>
@@ -15,19 +23,116 @@
         {
             <h1 class="h2">Thank you for your order!</h1>
             <p class="lead">Your payment is confirmed.</p>
-            <p class="text-muted">I'll be in touch about pickup.</p>
+            @if (Model.Order is not null)
+            {
+                <div class="text-start border rounded p-3 my-4 bg-white">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong>Order #@Model.Order.Id</strong>
+                        <span class="badge text-bg-success">Paid</span>
+                    </div>
+                    <p class="small text-muted mb-3">Pickup date: <strong>@Format.LongDate(Model.Order.PickupDate)</strong></p>
+                    <ul class="list-unstyled mb-2 small">
+                        @foreach (OrderItem item in Model.Order.Items)
+                        {
+                            <li class="d-flex justify-content-between py-1 border-bottom">
+                                <span>@item.Quantity &times; @item.ProductName</span>
+                                <span>@Format.Money(item.UnitPriceCents * item.Quantity)</span>
+                            </li>
+                        }
+                    </ul>
+                    @if (Model.Order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(Model.Order.PromoCode))
+                    {
+                        <div class="d-flex justify-content-between small text-success py-1 border-bottom">
+                            <span>Promo (<code>@Model.Order.PromoCode</code>)</span>
+                            <span>−@Format.Money(Model.Order.DiscountCents)</span>
+                        </div>
+                    }
+                    <div class="d-flex justify-content-between fw-bold pt-1">
+                        <span>Total</span>
+                        <span>@Format.Money(Model.Order.TotalCents)</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Order.CustomerNotes))
+                    {
+                        <div class="small text-muted mt-2 pt-2 border-top">
+                            <strong>Your notes:</strong> <span class="preserve-linebreaks">@Model.Order.CustomerNotes</span>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
+                    {
+                        <div class="alert alert-light border small mt-3 mb-0">
+                            <strong class="d-block mb-1">Pickup instructions</strong>
+                            @Model.PickupInstructions
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="text-muted">I'll be in touch about pickup.</p>
+            }
         }
         else
         {
             <h1 class="h2">Thank you!</h1>
             <p class="lead">I'm confirming your payment with Stripe.</p>
-            <p class="text-muted">Your order is confirmed once payment is verified. If you just paid, this can take a
-                moment; please check back shortly.</p>
+            <p class="text-muted">Your order is confirmed once payment is verified. This page will update automatically
+                as soon as confirmation arrives.</p>
+            @if (Model.Order is not null)
+            {
+                <div id="payment-poll"
+                     class="my-3"
+                     data-status-url="@Url.Page("/CheckoutResult", "Status", new { orderId = Model.Order.Id })">
+                    <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
+                    <span class="small text-muted">Checking payment status…</span>
+                </div>
+            }
         }
 
-        <div class="d-flex justify-content-center gap-2 flex-wrap">
-            <a class="btn btn-primary" asp-page="/Catalog">Back to my bakes</a>
-            <a class="btn btn-outline-primary" asp-page="/Index">Home</a>
+        <div class="d-flex justify-content-center gap-2 flex-wrap mt-3">
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <a class="btn btn-primary" asp-page="/Orders">View my orders</a>
+                <a class="btn btn-outline-primary" asp-page="/Catalog">Back to my bakes</a>
+            }
+            else
+            {
+                <a class="btn btn-primary" asp-page="/Catalog">Back to my bakes</a>
+                <a class="btn btn-outline-primary" asp-page="/Index">Home</a>
+            }
         </div>
     }
 </div>
+
+@if (!Model.Cancelled && !Model.PaymentConfirmed && Model.Order is not null)
+{
+    @section Scripts {
+        <script>
+            (function () {
+                const el = document.getElementById('payment-poll');
+                if (!el) return;
+                const url = el.dataset.statusUrl;
+                let attempts = 0;
+                const maxAttempts = 24;
+                async function poll() {
+                    attempts++;
+                    try {
+                        const res = await fetch(url, { credentials: 'same-origin' });
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data.paid) {
+                                window.location.reload();
+                                return;
+                            }
+                        }
+                    } catch (_) { /* retry */ }
+                    if (attempts < maxAttempts) {
+                        setTimeout(poll, 2500);
+                    } else {
+                        el.innerHTML = '<a class="btn btn-sm btn-outline-primary" href="' + window.location.href + '">Refresh status</a>';
+                    }
+                }
+                setTimeout(poll, 2000);
+            })();
+        </script>
+    }
+}

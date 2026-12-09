@@ -103,6 +103,9 @@ else
                         <a class="btn btn-outline-primary btn-sm"
                            asp-page="/Owner/ProductEdit"
                            asp-route-id="@product.Id">Edit</a>
+                        <form method="post" asp-page-handler="Duplicate" asp-route-id="@product.Id" class="d-inline">
+                            <button class="btn btn-outline-secondary btn-sm" type="submit">Duplicate</button>
+                        </form>
                         <form method="post" asp-page-handler="Delete" asp-route-id="@product.Id" class="d-inline">
                             <button class="btn btn-link btn-sm text-danger"
                                     data-confirm="Delete @product.Name? Past orders are not affected.">Delete

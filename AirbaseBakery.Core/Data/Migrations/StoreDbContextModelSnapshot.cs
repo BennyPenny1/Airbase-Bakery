@@ -179,6 +179,13 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CustomerNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("DiscountCents")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("FulfillmentStatus")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -197,6 +204,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly>("PickupDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PromoCode")
+                        .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("StripePaymentIntentId")
@@ -248,6 +259,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Allergens")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -256,6 +271,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("ImagePath")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Ingredients")
+                        .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsAvailable")
@@ -285,6 +304,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<DateOnly?>("SaleStartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ServingSize")
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("UnitCostCents")
@@ -319,6 +342,50 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.HasIndex("ProductId");
 
                     b.ToTable("ProductImages");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PromoCode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AmountOffCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MaxUses")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PercentOff")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TimesUsed")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("PromoCodes");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.Purchase", b =>
@@ -376,6 +443,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AnnouncementBar")
+                        .HasMaxLength(240)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FooterAbout")
                         .IsRequired()
                         .HasMaxLength(600)
@@ -399,6 +470,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PickupInstructions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("SiteCopy");
@@ -414,8 +489,18 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("MaxOrdersPerDay")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("MinimumNoticeDays")
                         .HasColumnType("INTEGER");
+
+                    b.Property<bool>("OrdersPaused")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("OrdersPausedMessage")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("TimeZoneId")
                         .IsRequired()

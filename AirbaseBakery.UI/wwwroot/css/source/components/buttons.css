@@ -2,6 +2,25 @@
     font-weight: 600;
     border-radius: 999px;
     padding: .6rem 1.35rem;
+    transition: transform var(--ab-transition), box-shadow var(--ab-transition), background-color var(--ab-transition), border-color var(--ab-transition), color var(--ab-transition);
+}
+
+.btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.btn-primary,
+.btn-accent {
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--ab-blue-950) 14%, transparent);
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-accent:hover:not(:disabled) {
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--ab-blue-950) 20%, transparent);
 }
 
 .btn-sm {

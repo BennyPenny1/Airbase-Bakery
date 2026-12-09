@@ -174,15 +174,60 @@
 @{ string? pickupDate = Model.PickupDate is { } day ? Format.Iso(day) : null; }
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <h2 class="h4 mb-0">@(Model.PickupDate is { } selectedDate ? $"Pickups on {Format.LongDate(selectedDate)}" : Model.Tab == OrdersModel.All ? "All orders" : "To prepare")</h2>
-    <div class="btn-group btn-group-sm" role="group" aria-label="Order list">
-        <a class="btn btn-outline-primary @(Model.Tab != OrdersModel.All && Model.PickupDate is null ? "active" : null)"
-           asp-route-tab="@OrdersModel.ToPrepare">To
-            prepare@(Model.ToPrepareCount > 0 ? $" ({Model.ToPrepareCount})" : string.Empty)
-        </a>
-        <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.All && Model.PickupDate is null ? "active" : null)"
-           asp-route-tab="@OrdersModel.All">All orders</a>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form method="get" class="d-flex align-items-center gap-1" aria-label="Filter by pickup date">
+            <label for="pickupDateFilter" class="visually-hidden">Baking sheet date</label>
+            <input id="pickupDateFilter"
+                   class="form-control form-control-sm"
+                   type="date"
+                   name="pickupDate"
+                   value="@pickupDate"
+                   style="width: auto;"/>
+            <button class="btn btn-outline-primary btn-sm" type="submit">Baking sheet</button>
+            @if (Model.PickupDate is not null)
+            {
+                <a class="btn btn-link btn-sm" asp-page="/Owner/Orders">Clear</a>
+            }
+        </form>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Order list">
+            <a class="btn btn-outline-primary @(Model.Tab != OrdersModel.All && Model.PickupDate is null ? "active" : null)"
+               asp-route-tab="@OrdersModel.ToPrepare">To
+                prepare@(Model.ToPrepareCount > 0 ? $" ({Model.ToPrepareCount})" : string.Empty)
+            </a>
+            <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.All && Model.PickupDate is null ? "active" : null)"
+               asp-route-tab="@OrdersModel.All">All orders</a>
+        </div>
     </div>
 </div>
+
+@if (Model.PrepSummary.Count > 0)
+{
+    <section class="panel mb-4" aria-label="Baking sheet summary">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+                <h3 class="h5 mb-0">
+                    @(Model.PickupDate is { } prepDay ? $"Baking sheet for {Format.LongDate(prepDay)}" : "Upcoming baking totals")
+                </h3>
+                <div class="small text-muted">
+                    @Model.Orders.Count(o => o.PaymentStatus == PaymentStatuses.Paid) paid order@(Model.Orders.Count(o => o.PaymentStatus == PaymentStatuses.Paid) == 1 ? string.Empty : "s")
+                    &middot; @Model.PrepSummary.Sum(x => x.TotalQuantity) total item@(Model.PrepSummary.Sum(x => x.TotalQuantity) == 1 ? string.Empty : "s")
+                </div>
+            </div>
+            <button type="button" class="btn btn-outline-primary btn-sm d-print-none" onclick="window.print()">Print baking sheet</button>
+        </div>
+        <div class="row g-2 mt-1">
+            @foreach ((string productName, int totalQty) in Model.PrepSummary)
+            {
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <div class="border rounded px-3 py-2 d-flex justify-content-between align-items-center bg-white">
+                        <span class="fw-semibold">@productName</span>
+                        <span class="badge text-bg-primary rounded-pill fs-6">@totalQty</span>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
 
 @if (Model.Orders.Count == 0)
 {
@@ -224,6 +269,19 @@
                                 </li>
                             }
                         </ul>
+                        @if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))
+                        {
+                            <div class="small text-success mb-1">
+                                Promo <code>@order.PromoCode</code>: −@Format.Money(order.DiscountCents)
+                            </div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
+                        {
+                            <div class="alert alert-warning py-2 px-3 small mb-2">
+                                <strong class="d-block">Customer note:</strong>
+                                <span class="preserve-linebreaks">@order.CustomerNotes</span>
+                            </div>
+                        }
                         <div class="mb-3">Total: <strong>@Format.Money(order.TotalCents)</strong>
                             <span class="text-muted small">· placed @Format.Timestamp(order.CreatedAt)</span></div>
 

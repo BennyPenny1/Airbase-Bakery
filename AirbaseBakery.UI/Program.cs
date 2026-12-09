@@ -52,6 +52,7 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
 builder.Services.AddAuthorizationBuilder().AddPolicy(Policies.Owner, policy => policy.RequireRole(Roles.Owner));
 
 builder.Services.AddRazorPages();
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 builder.Services.ConfigureOptions<RazorPagesConfiguration>();
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
@@ -115,6 +116,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStatusCodePagesWithReExecute("/Error", "?code={0}");
 app.UseHttpsRedirection();
+app.UseResponseCompression();
 
 // One structured event per request: method, path, status and timing only (no query string, headers or body).
 app.UseSerilogRequestLogging();

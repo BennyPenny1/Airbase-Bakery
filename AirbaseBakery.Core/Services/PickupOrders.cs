@@ -13,6 +13,16 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         string customerId,
         DateOnly pickupDate,
         IReadOnlyDictionary<int, int> quantities,
+        CancellationToken cancellationToken = default) =>
+        await CreateAsync(customerId, pickupDate, quantities, customerNotes: null, promoCode: null, cancellationToken);
+
+    /// <summary>Throws <see cref="ArgumentException"/> with a customer-facing message when the order is not allowed.</summary>
+    public async Task<Order> CreateAsync(
+        string customerId,
+        DateOnly pickupDate,
+        IReadOnlyDictionary<int, int> quantities,
+        string? customerNotes,
+        string? promoCode,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(customerId) ||
@@ -22,6 +32,15 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         {
             throw new ArgumentException(
                 $"Choose between 1 and {CartLimits.MaxQuantityPerProduct} of at least one available product.");
+        }
+
+        (bool ordersPaused, string? pausedMessage) = await calendar.GetOrderPauseAsync(cancellationToken);
+        if (ordersPaused)
+        {
+            throw new ArgumentException(
+                string.IsNullOrWhiteSpace(pausedMessage)
+                    ? "Online ordering is currently paused. Please check back soon!"
+                    : pausedMessage);
         }
 
         if (!await calendar.IsAvailableAsync(pickupDate, quantities.Keys, cancellationToken))
@@ -40,6 +59,37 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             throw new ArgumentException("Order total is too large.");
         }
 
+        PromoCode? appliedPromo = null;
+        long discountCents = 0;
+        if (!string.IsNullOrWhiteSpace(promoCode))
+        {
+            string normalized = promoCode.Trim().ToUpperInvariant();
+            appliedPromo = await db.PromoCodes.FirstOrDefaultAsync(x => x.Code == normalized, cancellationToken);
+            if (appliedPromo is null || !appliedPromo.IsActive)
+            {
+                throw new ArgumentException("That promo code is not valid.");
+            }
+
+            if (appliedPromo.ExpiresOn is { } expires && expires < calendar.Today)
+            {
+                throw new ArgumentException("That promo code has expired.");
+            }
+
+            if (appliedPromo.MaxUses is > 0 && appliedPromo.TimesUsed >= appliedPromo.MaxUses.Value)
+            {
+                throw new ArgumentException("That promo code has reached its usage limit.");
+            }
+
+            discountCents = appliedPromo.CalculateDiscountCents(cart.TotalCents);
+            appliedPromo.TimesUsed++;
+        }
+
+        string? cleanedNotes = string.IsNullOrWhiteSpace(customerNotes) ? null : customerNotes.Trim();
+        if (cleanedNotes is { Length: > 500 })
+        {
+            cleanedNotes = cleanedNotes[..500];
+        }
+
         var productIds = cart.Lines.Select(line => line.ProductId).ToList();
         Dictionary<int, int?> unitCosts = await db.Products.AsNoTracking()
             .Where(product => productIds.Contains(product.Id))
@@ -50,6 +100,9 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             CustomerId = customerId,
             PickupDate = pickupDate,
             CreatedAt = clock.GetUtcNow(),
+            CustomerNotes = cleanedNotes,
+            PromoCode = appliedPromo?.Code,
+            DiscountCents = discountCents,
             Items = cart.Lines.Select(x => new OrderItem
                 {
                     ProductId = x.ProductId, ProductName = x.Name, UnitPriceCents = x.UnitPriceCents,

@@ -47,12 +47,27 @@ public class CheckoutModel(
 
         Order = order;
         CustomerEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
-        PublishableKey = stripeOptions.Value.PublishableKey ?? string.Empty;
-        ReturnUrl = stripeOptions.Value.PublicOrigin?.TrimEnd('/') + "/CheckoutResult?orderId=" + orderId;
         var productIds = order.Items.Where(x => x.ProductId.HasValue).Select(x => x.ProductId!.Value).ToList();
         ImagePaths = await db.Products.AsNoTracking()
             .Where(x => productIds.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.ImagePath, cancellationToken);
+
+        StripeOptions options = stripeOptions.Value;
+        if (!options.IsConfigured)
+        {
+            logger.LogWarning(
+                "Stripe checkout unavailable for order {OrderId}: SecretKeyPresent={HasSecret}, PublishableKeyPresent={HasPublishable}, WebhookSecretPresent={HasWebhook}, PublicOrigin={PublicOrigin}",
+                order.Id,
+                !string.IsNullOrWhiteSpace(options.SecretKey),
+                !string.IsNullOrWhiteSpace(options.PublishableKey),
+                !string.IsNullOrWhiteSpace(options.WebhookSecret),
+                options.PublicOrigin);
+            ErrorMessage = "Secure payment is temporarily unavailable. Please try again later.";
+            return Page();
+        }
+
+        PublishableKey = options.PublishableKey!;
+        ReturnUrl = options.PublicOrigin!.TrimEnd('/') + "/CheckoutResult?orderId=" + orderId;
 
         if (string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
         {

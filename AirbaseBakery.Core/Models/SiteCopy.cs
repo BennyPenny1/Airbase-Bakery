@@ -55,6 +55,13 @@ public sealed class SiteCopy
 
     [StringLength(100)]
     public string? FooterVerseReference { get; set; } = "Psalm 34:8";
+
+    [StringLength(240)]
+    public string? AnnouncementBar { get; set; } =
+        "Fresh-baked cinnamon rolls made to order — order online for local pickup";
+
+    [StringLength(1000)]
+    public string? PickupInstructions { get; set; }
 }
 
 public sealed class Testimonial

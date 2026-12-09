@@ -48,6 +48,15 @@ public class Product
     /// <summary>Days of notice this bake needs. Null uses the store default.</summary>
     public int? NoticeDaysOverride { get; set; }
 
+    [MaxLength(200)]
+    public string? ServingSize { get; set; }
+
+    [MaxLength(500)]
+    public string? Allergens { get; set; }
+
+    [MaxLength(2000)]
+    public string? Ingredients { get; set; }
+
     public List<ProductImage> Images { get; set; } = [];
 }
 
@@ -74,6 +83,15 @@ public class StoreSettings
     /// <summary>Secret token in the owner's calendar subscription URL (.ics). Regenerate to revoke.</summary>
     [MaxLength(64)]
     public string? CalendarFeedToken { get; set; }
+
+    /// <summary>When true, customers cannot place new online orders.</summary>
+    public bool OrdersPaused { get; set; }
+
+    [MaxLength(400)]
+    public string? OrdersPausedMessage { get; set; }
+
+    /// <summary>Maximum number of paid pickup orders allowed per day. Null or &lt;= 0 means unlimited.</summary>
+    public int? MaxOrdersPerDay { get; set; }
 }
 
 public class BlockedDate
@@ -110,8 +128,63 @@ public class Order
     public int NotificationAttempts { get; set; }
     public DateTimeOffset? NotificationSentAt { get; set; }
     public string? NotificationError { get; set; }
+
+    [MaxLength(500)]
+    public string? CustomerNotes { get; set; }
+
+    [MaxLength(40)]
+    public string? PromoCode { get; set; }
+
+    public long DiscountCents { get; set; }
+
     public List<OrderItem> Items { get; set; } = [];
-    public long TotalCents => Items.Sum(x => (long)x.UnitPriceCents * x.Quantity);
+    public long SubtotalCents => Items.Sum(x => (long)x.UnitPriceCents * x.Quantity);
+    public long TotalCents => Math.Max(0, SubtotalCents - DiscountCents);
+}
+
+public class PromoCode
+{
+    public int Id { get; set; }
+
+    [Required]
+    [MaxLength(40)]
+    public string Code { get; set; } = string.Empty;
+
+    [MaxLength(200)]
+    public string? Description { get; set; }
+
+    /// <summary>Percentage discount (1–100). Mutually exclusive with <see cref="AmountOffCents"/>.</summary>
+    public int? PercentOff { get; set; }
+
+    /// <summary>Fixed discount in USD cents. Mutually exclusive with <see cref="PercentOff"/>.</summary>
+    public int? AmountOffCents { get; set; }
+
+    public DateOnly? ExpiresOn { get; set; }
+    public int? MaxUses { get; set; }
+    public int TimesUsed { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>
+    /// Computes the discount in cents for a given subtotal, leaving at least 50 cents
+    /// when the subtotal is 50 cents or more so Stripe card payments remain valid.
+    /// </summary>
+    public long CalculateDiscountCents(long subtotalCents)
+    {
+        if (subtotalCents <= 0)
+        {
+            return 0;
+        }
+
+        long raw = PercentOff is > 0
+            ? (long)Math.Round(subtotalCents * (Math.Min(PercentOff.Value, 100) / 100m), MidpointRounding.AwayFromZero)
+            : AmountOffCents is > 0
+                ? AmountOffCents.Value
+                : 0;
+
+        long maxDiscount = subtotalCents >= 50 ? subtotalCents - 50 : subtotalCents;
+        return Math.Clamp(raw, 0, maxDiscount);
+    }
 }
 
 public class StripeEvent

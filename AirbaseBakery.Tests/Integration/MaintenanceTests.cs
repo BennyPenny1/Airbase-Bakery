@@ -77,4 +77,18 @@ public class MaintenanceTests
         (await browser.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
     }
+
+    [Test]
+    public async Task StripeWebhookBypassesMaintenanceMode()
+    {
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", });
+        HttpClient client = factory.CreateBrowser();
+
+        using HttpResponseMessage response = await client.PostAsync(
+            "/api/stripe/webhook",
+            new StringContent("{}"));
+
+        response.StatusCode.Should().NotBe(HttpStatusCode.Redirect);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
 }

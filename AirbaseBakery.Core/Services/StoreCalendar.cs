@@ -63,9 +63,85 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
     public async Task<bool> IsAvailableAsync(
         DateOnly date,
         IEnumerable<int>? productIds = null,
-        CancellationToken cancellationToken = default) =>
-        date >= await EarliestPickupAsync(productIds, cancellationToken) &&
-        !await db.BlockedDates.AnyAsync(x => x.Date == date, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        if (date < await EarliestPickupAsync(productIds, cancellationToken) ||
+            await db.BlockedDates.AnyAsync(x => x.Date == date, cancellationToken))
+        {
+            return false;
+        }
+
+        int? maxOrders = await GetMaxOrdersPerDayAsync(cancellationToken);
+        if (maxOrders is > 0)
+        {
+            int paidCount = await db.Orders.CountAsync(
+                o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid,
+                cancellationToken);
+            if (paidCount >= maxOrders.Value)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public async Task<(bool IsPaused, string? Message)> GetOrderPauseAsync(
+        CancellationToken cancellationToken = default)
+    {
+        StoreSettings? settings =
+            await db.StoreSettings.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
+        return settings is null ? (false, null) : (settings.OrdersPaused, settings.OrdersPausedMessage);
+    }
+
+    public async Task SetOrderPauseAsync(
+        bool paused,
+        string? message,
+        CancellationToken cancellationToken = default)
+    {
+        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
+        if (settings is null)
+        {
+            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = DefaultNoticeDays, });
+        }
+
+        settings.OrdersPaused = paused;
+        settings.OrdersPausedMessage = string.IsNullOrWhiteSpace(message) ? null : message.Trim();
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<int?> GetMaxOrdersPerDayAsync(CancellationToken cancellationToken = default) =>
+        (await db.StoreSettings.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken))
+        ?.MaxOrdersPerDay;
+
+    public async Task SetMaxOrdersPerDayAsync(int? maxOrders, CancellationToken cancellationToken = default)
+    {
+        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
+        if (settings is null)
+        {
+            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = DefaultNoticeDays, });
+        }
+
+        settings.MaxOrdersPerDay = maxOrders is > 0 ? maxOrders : null;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<List<DateOnly>> UpcomingFullDatesAsync(CancellationToken cancellationToken = default)
+    {
+        int? maxOrders = await GetMaxOrdersPerDayAsync(cancellationToken);
+        if (maxOrders is not > 0)
+        {
+            return [];
+        }
+
+        return await db.Orders.AsNoTracking()
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= Today)
+            .GroupBy(o => o.PickupDate)
+            .Where(g => g.Count() >= maxOrders.Value)
+            .OrderBy(g => g.Key)
+            .Select(g => g.Key)
+            .ToListAsync(cancellationToken);
+    }
 
     /// <summary>Returns the calendar feed token, creating one on first use.</summary>
     public async Task<string> GetOrCreateFeedTokenAsync(

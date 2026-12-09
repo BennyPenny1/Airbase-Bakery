@@ -80,6 +80,18 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Days' notice for this bake")]
         public int? NoticeDaysOverride { get; set; }
 
+        [StringLength(200)]
+        [Display(Name = "Serving size (optional)")]
+        public string? ServingSize { get; set; }
+
+        [StringLength(500)]
+        [Display(Name = "Allergens (optional)")]
+        public string? Allergens { get; set; }
+
+        [StringLength(2000)]
+        [Display(Name = "Ingredients (optional)")]
+        public string? Ingredients { get; set; }
+
         [Display(Name = "Add photos")]
         public List<IFormFile> NewMedia { get; set; } = [];
 
@@ -116,7 +128,10 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             SaleEndDate = product.SaleEndDate,
             MinimumQuantity = product.MinimumQuantity, IsAvailable = product.IsAvailable,
             IsFavorite = product.IsFavorite,
-            NoticeDaysOverride = product.NoticeDaysOverride
+            NoticeDaysOverride = product.NoticeDaysOverride,
+            ServingSize = product.ServingSize,
+            Allergens = product.Allergens,
+            Ingredients = product.Ingredients
         };
         Media = product.Images.OrderBy(i => i.SortOrder)
             .ThenBy(i => i.Id)
@@ -247,6 +262,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.IsAvailable = Input.IsAvailable;
         product.IsFavorite = Input.IsFavorite;
         product.NoticeDaysOverride = Input.NoticeDaysOverride;
+        product.ServingSize = string.IsNullOrWhiteSpace(Input.ServingSize) ? null : Input.ServingSize.Trim();
+        product.Allergens = string.IsNullOrWhiteSpace(Input.Allergens) ? null : Input.Allergens.Trim();
+        product.Ingredients = string.IsNullOrWhiteSpace(Input.Ingredients) ? null : Input.Ingredients.Trim();
 
         // Ticked tiles go; everything else takes the arranged order.
         var removedSaved = product.Images.Where(i => IsRemoved(KeyOf(i))).ToList();

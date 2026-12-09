@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
@@ -18,15 +19,27 @@ public class CartModel(
     PickupOrders orders,
     StripePaymentIntents stripe,
     StoreDbContext db,
+    SiteCopyReader siteCopyReader,
     ILogger<CartModel> logger) : PageModel
 {
     public CartSummary Summary { get; private set; } = new([], []);
     public DateOnly EarliestPickup { get; private set; }
     public List<DateOnly> BlockedDates { get; private set; } = [];
     public int NoticeDays { get; private set; }
+    public bool OrdersPaused { get; private set; }
+    public string? OrdersPausedMessage { get; private set; }
+    public string? PickupInstructions { get; private set; }
 
     [BindProperty]
     public DateOnly? PickupDate { get; set; }
+
+    [BindProperty]
+    [StringLength(40, ErrorMessage = "Promo code must be 40 characters or fewer.")]
+    public string? PromoCode { get; set; }
+
+    [BindProperty]
+    [StringLength(500, ErrorMessage = "Order notes must be 500 characters or fewer.")]
+    public string? CustomerNotes { get; set; }
 
     public Task OnGetAsync() => LoadAsync();
 
@@ -88,7 +101,9 @@ public class CartModel(
             Order order = await orders.CreateAsync(
                 User.FindFirstValue(ClaimTypes.NameIdentifier)!,
                 PickupDate!.Value,
-                Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity));
+                Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity),
+                CustomerNotes,
+                PromoCode);
             Stripe.PaymentIntent paymentIntent = await stripe.CreateAsync(order);
             await orders.AttachPaymentIntentAsync(order, paymentIntent.Id);
             return RedirectToPage("/Checkout", new { orderId = order.Id, });
@@ -114,6 +129,10 @@ public class CartModel(
         var ids = Summary.Lines.Select(x => x.ProductId).ToList();
         NoticeDays = await calendar.GetNoticeDaysAsync(ids);
         EarliestPickup = await calendar.EarliestPickupAsync(ids);
-        BlockedDates = await calendar.UpcomingBlockedDatesAsync();
+        List<DateOnly> blocked = await calendar.UpcomingBlockedDatesAsync();
+        List<DateOnly> full = await calendar.UpcomingFullDatesAsync();
+        BlockedDates = blocked.Union(full).OrderBy(d => d).ToList();
+        (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
+        PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
     }
 }

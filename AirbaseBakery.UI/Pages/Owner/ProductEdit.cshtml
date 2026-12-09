@@ -35,6 +35,30 @@
             </div>
 
             <fieldset class="mb-3">
+                <legend class="fs-5">Cottage food &amp; nutrition details <span class="text-muted fw-normal fs-6">(optional)</span></legend>
+                <div class="row g-3 mb-2">
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.ServingSize"></label>
+                        <input class="form-control" asp-for="Input.ServingSize" maxlength="200"
+                               placeholder="e.g. 1 large roll (~140g)"/>
+                        <span asp-validation-for="Input.ServingSize" class="text-danger small"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.Allergens"></label>
+                        <input class="form-control" asp-for="Input.Allergens" maxlength="500"
+                               placeholder="e.g. Wheat, Milk, Eggs"/>
+                        <span asp-validation-for="Input.Allergens" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label" asp-for="Input.Ingredients"></label>
+                    <textarea class="form-control" asp-for="Input.Ingredients" rows="2" maxlength="2000"
+                              placeholder="e.g. Unbleached flour, butter, brown sugar, milk, eggs, cinnamon, cream cheese…"></textarea>
+                    <span asp-validation-for="Input.Ingredients" class="text-danger small"></span>
+                </div>
+            </fieldset>
+
+            <fieldset class="mb-3">
                 <legend class="fs-5">Pricing</legend>
                 <div class="row g-3 mb-3 product-price-fields">
                     <div class="col-sm-6">
@@ -208,7 +232,8 @@
                        asp-for="Input.NewMedia"
                        type="file"
                        multiple
-                       accept="image/png,image/jpeg"/>
+                       accept="image/png,image/jpeg"
+                       data-photo-preview-input/>
                 <button class="btn btn-outline-primary text-nowrap"
                         type="submit"
                         asp-page-handler="Upload"
@@ -216,6 +241,35 @@
                         data-upload-button>
                     Add files
                 </button>
+            </div>
+
+            <div id="photo-preview-panel" class="photo-preview-panel mt-3" hidden>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold">Storefront preview (4:3)</span>
+                    <span id="photo-preview-filename" class="small text-muted text-truncate ms-2"></span>
+                </div>
+                <canvas id="photo-preview-canvas"
+                        class="photo-preview-canvas"
+                        width="800"
+                        height="600"
+                        aria-label="Product photo crop preview"></canvas>
+                <p class="form-text mt-1 mb-2">Drag the photo to reposition it, or zoom and rotate to adjust how it appears on product cards.</p>
+                <div class="photo-preview-controls">
+                    <label class="small text-muted mb-0" for="photo-preview-zoom">Zoom</label>
+                    <input id="photo-preview-zoom"
+                           class="form-range flex-grow-1"
+                           type="range"
+                           min="1"
+                           max="3"
+                           step="0.05"
+                           value="1"/>
+                    <span id="photo-preview-zoom-value" class="small text-muted photo-preview-zoom-value">100%</span>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <button id="photo-preview-rotate" type="button" class="btn btn-sm btn-outline-secondary">Rotate 90°</button>
+                    <button id="photo-preview-reset" type="button" class="btn btn-sm btn-outline-secondary">Reset</button>
+                </div>
+                <div id="photo-preview-thumbs" class="photo-preview-thumbs mt-2" hidden></div>
             </div>
 
             <div class="form-text">
@@ -246,4 +300,5 @@
     <script src="~/lib/sortablejs/Sortable.min.js"></script>
     <script src="~/lib/fullcalendar/index.global.min.js"></script>
     <script src="~/js/product-sale-calendar.js" asp-append-version="true"></script>
+    <script src="~/js/product-photo-preview.js" asp-append-version="true"></script>
 }

@@ -12,9 +12,10 @@
 }
 
 .site-nav {
-    background: color-mix(in srgb, var(--ab-cream) 96%, transparent);
-    backdrop-filter: saturate(140%) blur(6px);
-    border-bottom: 1px solid var(--bs-border-color);
+    background: color-mix(in srgb, var(--ab-cream) 92%, transparent);
+    backdrop-filter: saturate(160%) blur(10px);
+    border-bottom: 1px solid color-mix(in srgb, var(--ab-blue-950) 10%, transparent);
+    box-shadow: 0 2px 12px color-mix(in srgb, var(--ab-blue-950) 5%, transparent);
 }
 
 .brand {

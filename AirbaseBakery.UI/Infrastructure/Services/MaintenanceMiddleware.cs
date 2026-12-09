@@ -54,6 +54,8 @@ public sealed class MaintenanceMiddleware(
         path.Value?.EndsWith(".styles.css", StringComparison.OrdinalIgnoreCase) == true ||
         // Calendar apps (Google Calendar) fetch the owner feed without a session; the URL token protects it.
         path.StartsWithSegments(Controllers.CalendarFeedController.PathPrefix) ||
+        // Stripe signs webhook deliveries with WebhookSecret; never redirect them to the maintenance page.
+        path.StartsWithSegments("/api/stripe/webhook") ||
         path.StartsWithSegments("/css") ||
         path.StartsWithSegments("/js") ||
         path.StartsWithSegments("/lib") ||

@@ -17,6 +17,8 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
         MaxBytes % (1024 * 1024) == 0 ? $"{MaxBytes / (1024 * 1024)} MB" : $"{MaxBytes:N0} bytes";
 
     public const int MaxDimension = 4000;
+    public const int MaxStoredDimension = 1600;
+    private const int WebpQuality = 85;
 
     /// <summary>Validates and stores an upload. Throws <see cref="InvalidDataException"/> with a user-facing message.</summary>
     public async Task<string> SaveAsync(Stream upload, long length, CancellationToken cancellationToken = default)
@@ -55,12 +57,28 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
         using SKBitmap decoded = SKBitmap.Decode(codec) ?? throw new InvalidDataException("Choose a valid image.");
         // Re-encoding drops all metadata (EXIF, GPS) and anything appended to the file; apply the camera rotation first.
         using SKBitmap upright = Orient(decoded, codec.EncodedOrigin);
-        using SKData encoded = upright.Encode(SKEncodedImageFormat.Png, 100) ??
+        using SKBitmap sized = DownscaleIfNeeded(upright, MaxStoredDimension);
+        using SKData encoded = sized.Encode(SKEncodedImageFormat.Webp, WebpQuality) ??
                                throw new InvalidDataException("Choose a valid image.");
-        await using var png = new MemoryStream(encoded.ToArray());
-        string name = Guid.NewGuid().ToString("N") + ".png";
-        await store.SaveAsync(name, png, cancellationToken);
+        await using var output = new MemoryStream(encoded.ToArray());
+        string name = Guid.NewGuid().ToString("N") + ".webp";
+        await store.SaveAsync(name, output, cancellationToken);
         return name;
+    }
+
+    private static SKBitmap DownscaleIfNeeded(SKBitmap source, int maxEdge)
+    {
+        if (source.Width <= maxEdge && source.Height <= maxEdge)
+        {
+            return source.Copy();
+        }
+
+        float scale = Math.Min((float)maxEdge / source.Width, (float)maxEdge / source.Height);
+        int width = Math.Max(1, (int)Math.Round(source.Width * scale));
+        int height = Math.Max(1, (int)Math.Round(source.Height * scale));
+        var info = new SKImageInfo(width, height, source.ColorType, source.AlphaType);
+        return source.Resize(info, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
+               ?? source.Copy();
     }
 
     /// <summary>Returns a bitmap drawn the right way up for the photo's EXIF orientation.</summary>
@@ -122,6 +140,9 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
 
     public static bool IsValidName(string? name) => name is not null && NamePattern().IsMatch(name);
 
-    [GeneratedRegex("^[a-f0-9]{32}\\.png$")]
+    public static string GetContentType(string name) =>
+        name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp" : "image/png";
+
+    [GeneratedRegex(@"^[a-f0-9]{32}\.(png|webp)$")]
     private static partial Regex NamePattern();
 }

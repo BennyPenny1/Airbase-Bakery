@@ -8,6 +8,20 @@
 <partial name="_OrderNav" model="string.Empty"/>
 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
+@if (Model.OrdersPaused)
+{
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+        <div>
+            <strong>Online ordering is currently paused.</strong>
+            @if (!string.IsNullOrWhiteSpace(Model.OrdersPausedMessage))
+            {
+                <span>@Model.OrdersPausedMessage</span>
+            }
+        </div>
+        <a class="btn btn-sm btn-outline-dark" href="#pickup-settings">Manage pause</a>
+    </div>
+}
+
 <div class="row g-4">
     <div class="col-12">
         <div class="panel">
@@ -61,6 +75,45 @@
                         <button class="btn btn-primary">Save</button>
                     </div>
                     <span asp-validation-for="NoticeDays" class="text-danger small"></span>
+                </form>
+            </div>
+            <div class="col-md-6 col-xl-4">
+                <form method="post" asp-page-handler="DailyLimit" class="panel h-100">
+                    <h2 class="h5">Daily order limit</h2>
+                    <p class="text-muted small">Automatically close a pickup day once this many paid orders are booked.
+                        Leave blank or 0 for unlimited.</p>
+                    <label class="form-label" asp-for="MaxOrdersPerDay">Max orders per day</label>
+                    <div class="d-flex align-items-center gap-3">
+                        <input class="form-control" style="max-width: 7rem;"
+                               asp-for="MaxOrdersPerDay"
+                               type="number"
+                               min="0"
+                               max="500"
+                               placeholder="None"/>
+                        <button class="btn btn-primary">Save</button>
+                    </div>
+                    <span asp-validation-for="MaxOrdersPerDay" class="text-danger small"></span>
+                </form>
+            </div>
+            <div class="col-md-6 col-xl-4">
+                <form method="post" asp-page-handler="Pause" class="panel h-100">
+                    <h2 class="h5">Vacation mode</h2>
+                    <p class="text-muted small">Temporarily pause all online checkout while you're away or caught up on
+                        orders.</p>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" asp-for="OrdersPaused" role="switch"/>
+                        <label class="form-check-label fw-semibold" asp-for="OrdersPaused">Pause online orders</label>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small" asp-for="OrdersPausedMessage">Message for customers (optional)</label>
+                        <textarea class="form-control form-control-sm"
+                                  asp-for="OrdersPausedMessage"
+                                  rows="2"
+                                  maxlength="400"
+                                  placeholder="e.g. Away from the kitchen this week — ordering reopens Monday!"></textarea>
+                        <span asp-validation-for="OrdersPausedMessage" class="text-danger small"></span>
+                    </div>
+                    <button class="btn btn-primary btn-sm">Save</button>
                 </form>
             </div>
             <div class="col-md-6 col-xl-4">
