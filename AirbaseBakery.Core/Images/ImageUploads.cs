@@ -54,23 +54,66 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
                 $"Image dimensions must not exceed {MaxDimension} by {MaxDimension} pixels.");
         }
 
-        using SKBitmap decoded = SKBitmap.Decode(codec) ?? throw new InvalidDataException("Choose a valid image.");
-        // Re-encoding drops all metadata (EXIF, GPS) and anything appended to the file; apply the camera rotation first.
-        using SKBitmap upright = Orient(decoded, codec.EncodedOrigin);
-        using SKBitmap sized = DownscaleIfNeeded(upright, MaxStoredDimension);
-        using SKData encoded = sized.Encode(SKEncodedImageFormat.Webp, WebpQuality) ??
-                               throw new InvalidDataException("Choose a valid image.");
-        await using var output = new MemoryStream(encoded.ToArray());
-        string name = Guid.NewGuid().ToString("N") + ".webp";
-        await store.SaveAsync(name, output, cancellationToken);
-        return name;
+        SKBitmap current = DecodeScaled(codec, info);
+        try
+        {
+            // Re-encoding drops all metadata (EXIF, GPS) and anything appended to the file; apply the camera rotation first.
+            SKBitmap oriented = Orient(current, codec.EncodedOrigin);
+            if (!ReferenceEquals(oriented, current))
+            {
+                current.Dispose();
+                current = oriented;
+            }
+
+            SKBitmap sized = DownscaleIfNeeded(current, MaxStoredDimension);
+            if (!ReferenceEquals(sized, current))
+            {
+                current.Dispose();
+                current = sized;
+            }
+
+            using SKData encoded = current.Encode(SKEncodedImageFormat.Webp, WebpQuality) ??
+                                   throw new InvalidDataException("Choose a valid image.");
+            await using var output = new MemoryStream(encoded.ToArray());
+            string name = Guid.NewGuid().ToString("N") + ".webp";
+            await store.SaveAsync(name, output, cancellationToken);
+            return name;
+        }
+        finally
+        {
+            current.Dispose();
+        }
+    }
+
+    private static SKBitmap DecodeScaled(SKCodec codec, SKImageInfo info)
+    {
+        int width = info.Width;
+        int height = info.Height;
+        if (width > MaxStoredDimension || height > MaxStoredDimension)
+        {
+            float scale = Math.Min((float)MaxStoredDimension / width, (float)MaxStoredDimension / height);
+            SKSizeI scaled = codec.GetScaledDimensions(scale);
+            width = scaled.Width;
+            height = scaled.Height;
+        }
+
+        var decodeInfo = new SKImageInfo(width, height);
+        var bitmap = new SKBitmap(decodeInfo);
+        SKCodecResult result = codec.GetPixels(decodeInfo, bitmap.GetPixels());
+        if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+        {
+            bitmap.Dispose();
+            throw new InvalidDataException("Choose a valid image.");
+        }
+
+        return bitmap;
     }
 
     private static SKBitmap DownscaleIfNeeded(SKBitmap source, int maxEdge)
     {
         if (source.Width <= maxEdge && source.Height <= maxEdge)
         {
-            return source.Copy();
+            return source;
         }
 
         float scale = Math.Min((float)maxEdge / source.Width, (float)maxEdge / source.Height);
@@ -78,7 +121,7 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
         int height = Math.Max(1, (int)Math.Round(source.Height * scale));
         var info = new SKImageInfo(width, height, source.ColorType, source.AlphaType);
         return source.Resize(info, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
-               ?? source.Copy();
+               ?? source;
     }
 
     /// <summary>Returns a bitmap drawn the right way up for the photo's EXIF orientation.</summary>
@@ -86,7 +129,7 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
     {
         if (origin is SKEncodedOrigin.TopLeft or SKEncodedOrigin.Default)
         {
-            return source.Copy();
+            return source;
         }
 
         bool swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom

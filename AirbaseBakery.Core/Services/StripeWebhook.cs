@@ -74,10 +74,23 @@ public class StripeWebhook(
 
                 Order order = await FindOrderAsync(intent, cancellationToken) ??
                               throw new InvalidOperationException("Payment intent is not associated with an order.");
+                bool wasPaid = order.PaymentStatus == PaymentStatuses.Paid;
                 Apply(order, stripeEvent.Type, intent);
 
                 db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id, });
                 await db.SaveChangesAsync(cancellationToken);
+
+                if (!wasPaid &&
+                    order.PaymentStatus == PaymentStatuses.Paid &&
+                    !string.IsNullOrWhiteSpace(order.PromoCode))
+                {
+                    await db.PromoCodes
+                        .Where(x => x.Code == order.PromoCode)
+                        .ExecuteUpdateAsync(
+                            setters => setters.SetProperty(p => p.TimesUsed, p => p.TimesUsed + 1),
+                            cancellationToken);
+                }
+
                 await transaction.CommitAsync(cancellationToken);
                 return order;
             });

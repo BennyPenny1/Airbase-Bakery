@@ -81,7 +81,6 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             }
 
             discountCents = appliedPromo.CalculateDiscountCents(cart.TotalCents);
-            appliedPromo.TimesUsed++;
         }
 
         string? cleanedNotes = string.IsNullOrWhiteSpace(customerNotes) ? null : customerNotes.Trim();

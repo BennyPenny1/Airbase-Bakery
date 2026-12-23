@@ -16,6 +16,7 @@ public class StripeWebhookController(StripeWebhook webhook) : ControllerBase
     /// </summary>
     [HttpPost("webhook")]
     [IgnoreAntiforgeryToken]
+    [RequestSizeLimit(MaxPayloadBytes)]
     public async Task<IActionResult> Handle(CancellationToken cancellationToken)
     {
         if (Request.ContentLength > MaxPayloadBytes)
@@ -24,11 +25,17 @@ public class StripeWebhookController(StripeWebhook webhook) : ControllerBase
         }
 
         await using var buffer = new MemoryStream();
-        await Request.Body.CopyToAsync(buffer, cancellationToken);
-
-        if (buffer.Length > MaxPayloadBytes)
+        byte[] chunk = new byte[16384];
+        int totalRead = 0;
+        while (await Request.Body.ReadAsync(chunk, cancellationToken) is int count && count > 0)
         {
-            return BadRequest();
+            totalRead += count;
+            if (totalRead > MaxPayloadBytes)
+            {
+                return BadRequest();
+            }
+
+            buffer.Write(chunk, 0, count);
         }
 
         buffer.Position = 0;

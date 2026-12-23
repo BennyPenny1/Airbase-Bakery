@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
+using Microsoft.Extensions.Hosting;
+
 namespace AirbaseBakery.Core.Data;
 
 public enum OwnerSeedResult
@@ -26,6 +28,7 @@ public class OwnerSeeder(
     UserManager<IdentityUser> users,
     RoleManager<IdentityRole> roles,
     IOptions<OwnerSeedOptions> options,
+    IHostEnvironment environment,
     ILogger<OwnerSeeder> logger)
 {
     public async Task<OwnerSeedResult> SeedAsync(CancellationToken cancellationToken = default)
@@ -34,7 +37,8 @@ public class OwnerSeeder(
         if (await roles.RoleExistsAsync(Roles.Owner) &&
             await users.GetUsersInRoleAsync(Roles.Owner) is [var owner, ..,])
         {
-            return options.Value.SyncExistingOwner &&
+            return environment.IsDevelopment() &&
+                   options.Value.SyncExistingOwner &&
                    !string.IsNullOrWhiteSpace(email) &&
                    !string.IsNullOrWhiteSpace(password)
                 ? await SyncAsync(owner, email, password)

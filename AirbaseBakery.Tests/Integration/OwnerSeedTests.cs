@@ -4,6 +4,8 @@ using AirbaseBakery.Tests.TestSupport;
 using Microsoft.AspNetCore.Identity;
 using AirbaseBakery.Core.Options;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -71,7 +73,7 @@ public class OwnerSeedTests
         IServiceProvider services = scope.ServiceProvider;
         UserManager<IdentityUser> users = services.GetRequiredService<UserManager<IdentityUser>>();
 
-        OwnerSeeder SeederWith(bool sync)
+        OwnerSeeder SeederWith(bool sync, string environmentName = "Development")
         {
             return new OwnerSeeder(
                 services.GetRequiredService<StoreDbContext>(),
@@ -82,16 +84,19 @@ public class OwnerSeedTests
                     {
                         Email = "new-owner@example.com", Password = "Changed123!", SyncExistingOwner = sync
                     }),
+                new HostingEnvironment { EnvironmentName = environmentName },
                 NullLogger<OwnerSeeder>.Instance);
         }
 
-        (await SeederWith(false).SeedAsync()).Should().Be(OwnerSeedResult.AlreadyExists, "production never syncs");
-        (await SeederWith(true).SeedAsync()).Should().Be(OwnerSeedResult.Updated);
+        (await SeederWith(false).SeedAsync()).Should().Be(OwnerSeedResult.AlreadyExists, "sync is off");
+        (await SeederWith(true, Environments.Production).SeedAsync()).Should()
+            .Be(OwnerSeedResult.AlreadyExists, "production never syncs even if SyncExistingOwner is true");
+        (await SeederWith(true, Environments.Development).SeedAsync()).Should().Be(OwnerSeedResult.Updated);
 
         IdentityUser owner = (await users.GetUsersInRoleAsync(Roles.Owner)).Should().ContainSingle().Subject;
         owner.Email.Should().Be("new-owner@example.com");
         (await users.CheckPasswordAsync(owner, "Changed123!")).Should().BeTrue();
-        (await SeederWith(true).SeedAsync()).Should()
+        (await SeederWith(true, Environments.Development).SeedAsync()).Should()
             .Be(OwnerSeedResult.AlreadyExists, "nothing to change once they match");
     }
 

@@ -31,7 +31,7 @@
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
                             <h2 class="h5 mb-0">@request.Name</h2>
-                            <a href="mailto:@request.Email?subject=Your%20Airbase%20Bakery%20custom%20order">@request.Email</a>
+                            <a href="mailto:@Uri.EscapeDataString(request.Email)?subject=Your%20Airbase%20Bakery%20custom%20order">@request.Email</a>
                         </div>
                         <span class="status-pill status-@(request.HandledAt is null ? "New" : "Handled")">@(request.HandledAt is null ? "New" : "Handled")</span>
                     </div>
@@ -57,15 +57,24 @@
                             }
                         </div>
                     }
-                    <div class="d-flex gap-2 mt-auto">
+                    <div class="d-flex flex-wrap gap-2 mt-auto">
                         <a class="btn btn-primary btn-sm"
-                           href="mailto:@request.Email?subject=Your%20Airbase%20Bakery%20custom%20order">Reply by
+                           href="mailto:@Uri.EscapeDataString(request.Email)?subject=Your%20Airbase%20Bakery%20custom%20order">Reply by
                             email</a>
                         <form method="post"
                               asp-page-handler="HandleRequest"
                               asp-route-id="@request.Id"
                               asp-route-handled="@(request.HandledAt is null)">
                             <button class="btn btn-outline-primary btn-sm">@(request.HandledAt is null ? "Mark handled" : "Move back to new")</button>
+                        </form>
+                        <form method="post"
+                              asp-page-handler="DeleteRequest"
+                              asp-route-id="@request.Id"
+                              asp-route-tab="@Model.Tab"
+                              class="ms-auto">
+                            <button class="btn btn-outline-danger btn-sm"
+                                    type="submit"
+                                    data-confirm="Delete this custom request and any attached photos?">Delete</button>
                         </form>
                     </div>
                 </article>

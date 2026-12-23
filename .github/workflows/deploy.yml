@@ -30,6 +30,9 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore
 
+      - name: Check for vulnerable packages
+        run: dotnet list package --vulnerable --include-transitive
+
       - name: Run tests
         run: dotnet test -c Release --no-restore
 

@@ -46,13 +46,18 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = false;
         options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 10;
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<StoreDbContext>();
 builder.Services.AddAuthorizationBuilder().AddPolicy(Policies.Owner, policy => policy.RequireRole(Roles.Owner));
 
 builder.Services.AddRazorPages();
-builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+builder.Services.AddResponseCompression();
+builder.Services.AddSecurityRateLimiting();
 builder.Services.ConfigureOptions<RazorPagesConfiguration>();
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
@@ -108,6 +113,7 @@ using (IServiceScope scope = app.Services.CreateScope())
 }
 
 app.UseForwardedHeaders();
+app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error");
@@ -122,6 +128,7 @@ app.UseResponseCompression();
 app.UseSerilogRequestLogging();
 
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<MaintenanceMiddleware>();
 app.UseAuthorization();

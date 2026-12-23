@@ -4,6 +4,7 @@ using AirbaseBakery.Core.Email;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
+using AirbaseBakery.Tests.TestSupport;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -117,14 +118,40 @@ public class StorefrontFeaturesTests
         order.PromoCode.Should().Be("MILITARY20");
         order.CustomerNotes.Should().Be("Extra frosting on the side please");
 
-        // Second use should fail because MaxUses = 1
-        Func<Task> secondUse = () => orders.CreateAsync(
+        // An unpaid pending order must not exhaust a limited promo code.
+        Order pendingSecond = await orders.CreateAsync(
             "customer-2",
             calendar.Today.AddDays(5),
             new Dictionary<int, int> { [product.Id] = 1 },
             customerNotes: null,
             promoCode: "MILITARY20");
-        await secondUse.Should().ThrowAsync<ArgumentException>()
+        pendingSecond.PromoCode.Should().Be("MILITARY20");
+
+        // Once the first order is confirmed paid via StripeWebhook, TimesUsed increments and blocks further use.
+        await orders.AttachPaymentIntentAsync(order, "pi_promo_1");
+        var webhook = new StripeWebhook(
+            db,
+            Options.Create(new StripeOptions { WebhookSecret = FakeStripe.WebhookSecret }),
+            TimeProvider.System,
+            new OrderNotifications(
+                db,
+                new RecordingEmailDelivery([]),
+                Options.Create(new EmailOptions { Owner = "owner@example.com" }),
+                TimeProvider.System,
+                NullLogger<OrderNotifications>.Instance));
+        await webhook.HandleAsync(StripePayloads.Parse(
+            StripePayloads.PaymentIntentEvent("evt_promo_1", "payment_intent.succeeded", "pi_promo_1", 800)));
+
+        // Reload tracked promo code after ExecuteUpdateAsync.
+        db.ChangeTracker.Clear();
+
+        Func<Task> afterPaid = () => orders.CreateAsync(
+            "customer-3",
+            calendar.Today.AddDays(5),
+            new Dictionary<int, int> { [product.Id] = 1 },
+            customerNotes: null,
+            promoCode: "MILITARY20");
+        await afterPaid.Should().ThrowAsync<ArgumentException>()
             .WithMessage("*usage limit*");
     }
 

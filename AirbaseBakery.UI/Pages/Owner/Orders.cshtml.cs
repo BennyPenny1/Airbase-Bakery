@@ -1,4 +1,5 @@
 using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
@@ -16,6 +17,7 @@ public class OrdersModel(
     StoreDbContext db,
     OrderNotifications notifications,
     StoreCalendar calendar,
+    ImageUploads images,
     TimeProvider clock) : PageModel
 {
     public const string ToPrepare = "prepare";
@@ -175,6 +177,28 @@ public class OrdersModel(
                 ? $"Request from {request.Name} marked as handled."
                 : $"Request from {request.Name} moved back to new.");
         return RedirectToPage(new { tab = handled ? Requests : HandledRequests, });
+    }
+
+    public async Task<IActionResult> OnPostDeleteRequestAsync(int id, string? tab = null)
+    {
+        CustomRequest? request = await db.CustomRequests.Include(x => x.Images)
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (request is null)
+        {
+            return NotFound();
+        }
+
+        List<string> imagePaths = request.Images.Select(x => x.ImagePath).ToList();
+        db.CustomRequests.Remove(request);
+        await db.SaveChangesAsync();
+
+        foreach (string path in imagePaths)
+        {
+            await images.DeleteAsync(path);
+        }
+
+        TempData.Success($"Request from {request.Name} deleted.");
+        return RedirectToPage(new { tab = tab is Requests or HandledRequests ? tab : Requests, });
     }
 
     public async Task<IActionResult> OnPostAddPaymentAsync(string? returnUrl = null)

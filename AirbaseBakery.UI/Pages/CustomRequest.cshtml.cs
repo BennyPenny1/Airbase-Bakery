@@ -25,6 +25,7 @@ public class CustomRequestModel(StoreDbContext db, ImageUploads images, TimeProv
 
         [Required]
         [EmailAddress]
+        [RegularExpression(@"^[^\s?&#]+@[^\s?&#]+\.[^\s?&#]+$", ErrorMessage = "Enter a valid email address.")]
         [StringLength(254)]
         public string Email { get; set; } = string.Empty;
 
