@@ -1,0 +1,22 @@
+@page
+@model AirbaseBakery.UI.Areas.Identity.Pages.Account.LoginWith2faModel
+@{
+    ViewData["Title"] = "Enter your code";
+}
+<div class="mx-auto account-form-width my-4">
+    <div class="ok-auth-card">
+        <partial name="_AuthCard" model='("Two-step sign-in", "Enter your code", "Open your authenticator app and type the 6-digit code for Airbase Bakery.")'/>
+        <form method="post" class="ok-auth-body">
+            <input type="hidden" asp-for="RememberMe"/>
+            <input type="hidden" asp-for="ReturnUrl"/>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="mb-4">
+                <label asp-for="Code" class="form-label">Code</label>
+                <input asp-for="Code" value="" class="form-control form-control-lg" autocomplete="one-time-code" autofocus aria-describedby="code-help"/>
+                <span asp-validation-for="Code" class="text-danger small"></span>
+                <p id="code-help" class="small text-muted mt-1 mb-0">No phone? Enter one of your backup codes instead.</p>
+            </div>
+            <button type="submit" class="m-btn m-btn--block"><span class="m-btn__label">Sign in</span></button>
+        </form>
+    </div>
+</div>

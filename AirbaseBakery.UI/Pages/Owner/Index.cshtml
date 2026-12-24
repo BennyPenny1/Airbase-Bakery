@@ -21,6 +21,14 @@ else if (Model.StripeTestMode)
     </div>
 }
 
+@if (Model.TwoStepOff)
+{
+    <div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <span><strong>Protect your owner account.</strong> Add a phone code to your sign-in, so a stolen password isn't enough.</span>
+        <a class="btn btn-sm btn-outline-primary" asp-area="Identity" asp-page="/Account/Manage/TwoStep">Set it up</a>
+    </div>
+}
+
 @if (Model.FailedNotifications > 0)
 {
     <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">

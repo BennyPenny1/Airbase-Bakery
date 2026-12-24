@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Manage.Internal
 @{
     bool isNotifications = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Account/Manage/Notifications", StringComparison.OrdinalIgnoreCase);
+    bool isTwoStep = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Account/Manage/TwoStep", StringComparison.OrdinalIgnoreCase);
 }
 <nav class="account-nav-list" aria-label="Account settings">
     <p class="account-nav-heading m-text-3">Account</p>
@@ -20,6 +21,10 @@
     <a class="account-nav-link m-link m-text-4 @ManageNavPages.ChangePasswordNavClass(ViewContext)" id="change-password" asp-page="./ChangePassword">
         <icon name="lock" size="16"/>
         <span>Password</span>
+    </a>
+    <a class="account-nav-link m-link m-text-4 @(isTwoStep ? "active" : null)" id="two-step" asp-page="./TwoStep">
+        <icon name="lock" size="16"/>
+        <span>Two-step sign-in</span>
     </a>
     <a class="account-nav-link m-link m-text-4 @ManageNavPages.PersonalDataNavClass(ViewContext)" id="personal-data" asp-page="./PersonalData">
         <icon name="download" size="16"/>

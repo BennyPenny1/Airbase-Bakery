@@ -10,10 +10,12 @@ public class IndexModel(
     StoreDbContext db,
     StoreCalendar calendar,
     PickupScheduleService schedule,
+    Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser> users,
     Microsoft.Extensions.Options.IOptions<Core.Options.StripeOptions> stripe) : PageModel
 {
     public bool StripeConfigured => stripe.Value.IsConfigured;
     public bool StripeTestMode => stripe.Value.IsTestMode;
+    public bool TwoStepOff { get; private set; }
     public int OrdersToPrepare { get; private set; }
     public int NewRequests { get; private set; }
     public int UnreadMessages { get; private set; }
@@ -28,6 +30,7 @@ public class IndexModel(
 
     public async Task OnGetAsync()
     {
+        TwoStepOff = await users.GetUserAsync(User) is { TwoFactorEnabled: false };
         DateOnly today = calendar.Today;
         IQueryable<Order> active = db.Orders.Where(o =>
             o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);

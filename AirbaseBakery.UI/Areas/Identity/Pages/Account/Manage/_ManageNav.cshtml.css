@@ -14,7 +14,7 @@
     border-bottom: var(--hairline) solid var(--color-primary);
 }
 
-.account-nav-link {
+::deep .account-nav-link {
     display: inline-flex;
     align-items: center;
     gap: 0.65rem;
@@ -34,18 +34,18 @@
     transition: color 0.25s ease, background-size 0.45s cubic-bezier(0.6, 0, 0.2, 1);
 }
 
-.account-nav-link:hover {
+::deep .account-nav-link:hover {
     background-size: 100% var(--hairline);
     color: var(--color-primary);
     animation: none;
 }
 
-.account-nav-link:focus-visible {
+::deep .account-nav-link:focus-visible {
     outline: 2px solid var(--color-secondary);
     outline-offset: 3px;
 }
 
-.account-nav-link.active {
+::deep .account-nav-link.active {
     color: var(--color-secondary);
     font-weight: 700;
     background-size: 100% var(--hairline);
@@ -57,11 +57,11 @@
     margin: 0.25rem 0;
 }
 
-.account-nav-owner {
+::deep .account-nav-owner {
     color: var(--color-secondary);
     font-weight: 700;
 }
 
-.account-nav-owner:hover {
+::deep .account-nav-owner:hover {
     color: var(--color-secondary);
 }

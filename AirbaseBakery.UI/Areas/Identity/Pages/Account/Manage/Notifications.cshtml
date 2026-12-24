@@ -7,7 +7,7 @@
 <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
     <div>
         <h2 class="m-text-3 mb-1">Pickup date notifications</h2>
-        <p class="text-muted small mb-0">Manage email alerts when new bake dates and limited batches open.</p>
+        <p class="text-muted small mb-0">Choose whether I email you when a new pickup date opens.</p>
     </div>
     <span class="status-pill @(Model.NotifyNewPickupDates ? "status-Sent" : "status-Collected")">
         @(Model.NotifyNewPickupDates ? "Subscribed" : "Off")
@@ -21,9 +21,6 @@
                 <label class="fw-bold d-block mb-1" for="manage-notify-toggle">
                     Email me when new pickup dates open
                 </label>
-                <p class="small mb-2">
-                    Be the first to know when a new pickup date drops, including featured flavors, stock counts, and day-of sales.
-                </p>
                 <div class="small">
                     Delivery address: <strong>@Model.UserEmail</strong>
                 </div>

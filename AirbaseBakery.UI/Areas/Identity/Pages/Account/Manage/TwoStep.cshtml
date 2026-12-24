@@ -1,0 +1,68 @@
+@page
+@model AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage.TwoStepModel
+@{
+    ViewData["Title"] = "Two-step sign-in";
+}
+
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="m-text-3 mb-1">Two-step sign-in</h2>
+        <p class="text-muted small mb-0">After your password, enter a code from an app on your phone. A stolen password alone can't get in.</p>
+    </div>
+    <span class="status-pill @(Model.IsOn ? "status-Sent" : "status-Collected")">@(Model.IsOn ? "On" : "Off")</span>
+</div>
+
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+@if (Model.NewBackupCodes.Count > 0)
+{
+    <section class="alert alert-warning" aria-labelledby="backup-heading">
+        <h3 id="backup-heading" class="h6">Save these backup codes now</h3>
+        <p class="small">Each one signs you in once if you lose your phone. They won't be shown again.</p>
+        <ul class="two-step-codes">
+            @foreach (string code in Model.NewBackupCodes)
+            {
+                <li><code>@code</code></li>
+            }
+        </ul>
+        <button type="button" class="btn btn-outline-primary btn-sm d-print-none" data-print>Print codes</button>
+    </section>
+}
+
+@if (Model.IsOn)
+{
+    <p>You have <strong>@Model.BackupCodesLeft</strong> backup code@(Model.BackupCodesLeft == 1 ? "" : "s") left.</p>
+    <form method="post" class="two-step-confirm">
+        <div>
+            <label class="form-label" for="two-step-password">Your password</label>
+            <input class="form-control" id="two-step-password" name="password" type="password" autocomplete="current-password" required/>
+        </div>
+        <button type="submit" class="btn btn-outline-primary" asp-page-handler="NewCodes">Get new backup codes</button>
+        <button type="submit" class="btn btn-outline-danger" asp-page-handler="TurnOff">Turn off</button>
+    </form>
+}
+else
+{
+    <ol class="two-step-steps">
+        <li>
+            <p>Install an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.</p>
+        </li>
+        <li>
+            <p>@(Model.QrSvg is null ? "Type this key into the app:" : "Scan this with the app, or type in the key:")</p>
+            @if (Model.QrSvg is not null)
+            {
+                <div class="two-step-qr">@Html.Raw(Model.QrSvg)</div>
+            }
+            <code>@Model.SetupKey</code>
+        </li>
+        <li>
+            <form method="post" asp-page-handler="TurnOn" class="two-step-confirm">
+                <div>
+                    <label class="form-label" for="two-step-code">6-digit code from the app</label>
+                    <input class="form-control" id="two-step-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required/>
+                </div>
+                <button type="submit" class="btn btn-primary">Turn on</button>
+            </form>
+        </li>
+    </ol>
+}
