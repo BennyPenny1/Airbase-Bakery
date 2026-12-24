@@ -44,30 +44,28 @@
             var rootStyle = getComputedStyle(document.documentElement);
             var fontFamily = rootStyle.getPropertyValue("--font-2").trim() || getComputedStyle(document.body).fontFamily || "sans-serif";
 
-            var primary = resolveCssColor("--color-6");
-            var tertiary = resolveCssColor("--color-11");
-            var cyan = resolveCssColor("--color-9");
-            var orange = resolveCssColor("--color-5");
-            var wine = resolveCssColor("--color-12");
-            var ink = resolveCssColor("--color-2");
-            var muted = resolveCssColor("--ok-muted");
-            var success = resolveCssColor("--ok-success");
+            var primary = resolveCssColor("--color-primary");
+            var secondary = resolveCssColor("--color-secondary");
+            var surface = resolveCssColor("--color-surface");
+            var muted = resolveCssColor("--color-muted");
+            var error = resolveCssColor("--color-error");
 
             Chart.defaults.font.family = fontFamily;
             Chart.defaults.color = muted;
 
             var palette = {
                 primary: primary,
-                tertiary: tertiary,
-                cyan: cyan,
-                orange: orange,
-                wine: wine,
-                wineBar: withAlpha(wine, 0.78),
-                success: success,
-                primaryFill: withAlpha(primary, 0.14),
-                cyanFill: withAlpha(cyan, 0.24),
-                grid: withAlpha(ink, 0.10),
-                ink: ink
+                tertiary: withAlpha(primary, 0.55),
+                cyan: secondary,
+                orange: secondary,
+                wine: error,
+                wineBar: withAlpha(error, 0.72),
+                success: secondary,
+                primaryFill: withAlpha(primary, 0.12),
+                cyanFill: withAlpha(secondary, 0.16),
+                grid: withAlpha(primary, 0.14),
+                ink: primary,
+                surface: surface
             };
 
             function makeChart(id, config) {

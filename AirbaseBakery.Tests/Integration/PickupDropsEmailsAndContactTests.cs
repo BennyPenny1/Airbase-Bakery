@@ -26,6 +26,7 @@ public class PickupDropsEmailsAndContactTests
             "/Identity/Account/Register",
             new Dictionary<string, string>
             {
+                ["Input.FullName"] = "Fan Customer",
                 ["Input.Email"] = "fan@example.com",
                 ["Input.Password"] = StoreFactory.CustomerPassword,
                 ["Input.ConfirmPassword"] = StoreFactory.CustomerPassword,
@@ -149,6 +150,7 @@ public class PickupDropsEmailsAndContactTests
             "/Identity/Account/Register",
             new Dictionary<string, string>
             {
+                ["Input.FullName"] = "Alerts Customer",
                 ["Input.Email"] = "alerts@example.com",
                 ["Input.Password"] = StoreFactory.CustomerPassword,
                 ["Input.ConfirmPassword"] = StoreFactory.CustomerPassword,
@@ -288,7 +290,8 @@ public class PickupDropsEmailsAndContactTests
         html.Should()
             .Contain("Request a custom pickup date")
             .And.Contain("Requested pickup date")
-            .And.Contain("can't guarantee availability");
+            .And.Contain("subject to availability")
+            .And.Contain("service fee");
     }
 
     [Test]
@@ -298,28 +301,17 @@ public class PickupDropsEmailsAndContactTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
         string themeHtml = await owner.GetStringAsync("/Owner/Theme");
-        themeHtml.Should().Contain("Theme &amp; Logos").And.Contain("Okapi Default").And.NotContain("Homepage hero photo");
+        themeHtml.Should().Contain("Theme &amp; Logos").And.Contain("Airbase Default").And.NotContain("Homepage hero photo");
 
-        // Save a named custom palette with all 14 Okapi color tokens and verify it activates and persists
+        // Save a named custom 3-color palette and verify it activates and persists
         using HttpResponseMessage savePalette = await owner.PostFormAsync(
             "/Owner/Theme",
             new Dictionary<string, string>
             {
                 ["Input.PaletteName"] = "Warm Cinnamon",
-                ["Input.PrimaryColor"] = "#7c4324",
-                ["Input.SecondaryColor"] = "#261810",
-                ["Input.TertiaryColor"] = "#3d2113",
-                ["Input.NeutralColor"] = "#faf6f0",
-                ["Input.AccentSunflowerColor"] = "#d49b38",
-                ["Input.AccentButterColor"] = "#f5e6c8",
-                ["Input.AccentOrangeColor"] = "#b85d19",
-                ["Input.AccentFuchsiaColor"] = "#d97762",
-                ["Input.AccentIceColor"] = "#e8ece8",
-                ["Input.AccentCyanColor"] = "#5ba49c",
-                ["Input.AccentBlushColor"] = "#f3d8cf",
-                ["Input.AccentLavenderColor"] = "#b39bc8",
-                ["Input.WineColor"] = "#6b1d28",
-                ["Input.MidnightColor"] = "#1c1410"
+                ["Input.PrimaryColor"] = "#2c1e16",
+                ["Input.SurfaceColor"] = "#faf6f0",
+                ["Input.SecondaryColor"] = "#9e5226"
             },
             "/Owner/Theme?handler=SavePalette");
         savePalette.StatusCode.Should().Be(HttpStatusCode.Redirect);
@@ -329,10 +321,9 @@ public class PickupDropsEmailsAndContactTests
 
         string homeHtml = await factory.CreateBrowser().GetStringAsync("/");
         homeHtml.Should()
-            .Contain("--color-6:#7c4324")
-            .And.Contain("--color-2:#261810")
-            .And.Contain("--color-1:#faf6f0")
-            .And.Contain("--color-14:#1c1410");
+            .Contain("--color-primary:#2c1e16")
+            .And.Contain("--color-surface:#faf6f0")
+            .And.Contain("--color-secondary:#9e5226");
 
         using HttpResponseMessage reset = await owner.PostFormAsync(
             "/Owner/Theme",
@@ -341,7 +332,11 @@ public class PickupDropsEmailsAndContactTests
         reset.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         string resetHomeHtml = await factory.CreateBrowser().GetStringAsync("/");
-        resetHomeHtml.Should().Contain("--color-6:#e0007a").And.NotContain("#7c4324");
+        resetHomeHtml.Should()
+            .Contain("--color-primary:#1E324A")
+            .And.Contain("--color-surface:#F5F3EE")
+            .And.Contain("--color-secondary:#B87D3B")
+            .And.NotContain("#2c1e16");
 
         // Delete custom saved palette cleanly
         using HttpResponseMessage delPalette = await owner.PostFormAsync(
@@ -773,9 +768,9 @@ public class PickupDropsEmailsAndContactTests
             finalOrderId = o2.Id;
         });
 
-        // Customer sees Cancel & refund on open order, and "All orders are final" on past-deadline order
+        // Customer sees Cancel & refund on open order, and a contact link (never the refund date) on a past-deadline order
         string myOrdersHtml = await customer.GetStringAsync("/Orders");
-        myOrdersHtml.Should().Contain("Cancel &amp; refund").And.Contain("All orders are final after");
+        myOrdersHtml.Should().Contain("Cancel &amp; refund").And.Contain("Changed your mind or need help with this order?").And.NotContain("final after");
 
         // Customer self-refunds open order -> calls Stripe /v1/refunds, marks Refunded, stock returns to 10/10!
         using HttpResponseMessage selfRefund = await customer.PostFormAsync(
@@ -892,5 +887,386 @@ public class PickupDropsEmailsAndContactTests
             .And.Contain("pickup-date-card is-selected")
             .And.Contain("Final Sale Drop")
             .And.NotContain("selected-date-banner");
+    }
+
+    [Test]
+    public async Task SharedPoolRollCapLimitsOtherFlavorsAndRejectsFlavorCapAboveDayCap()
+    {
+        using var factory = new StoreFactory();
+        int classicId = await factory.SeedProductAsync("Classic Roll", 500);
+        int mapleId = await factory.SeedProductAsync("Maple Roll", 600);
+        DateOnly dropDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(9);
+
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        // Flavor cap > overall pickup date max rolls is rejected
+        using HttpResponseMessage invalidCap = await owner.PostFormAsync(
+            "/Owner/PickupDateWizard",
+            new Dictionary<string, string>
+            {
+                ["Input.Date"] = dropDate.ToString("yyyy-MM-dd"),
+                ["Input.Title"] = "Capped Drop",
+                ["Input.StartTime"] = "09:00",
+                ["Input.EndTime"] = "12:00",
+                ["Input.MaxTotalRolls"] = "20",
+                ["Input.AllowFreeRefunds"] = "false",
+                ["Input.IsPublished"] = "true",
+                ["Input.SendAnnouncement"] = "false",
+                ["Input.Products[0].ProductId"] = classicId.ToString(),
+                ["Input.Products[0].Selected"] = "true",
+                ["Input.Products[0].StockLimit"] = "25"
+            });
+        invalidCap.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await invalidCap.Content.ReadAsStringAsync()).Should().Contain("cannot exceed the pickup date");
+
+        // Save valid shared cap: 20 total rolls, Classic uncapped, Maple capped at 15
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.Add(new PickupDay
+            {
+                Date = dropDate,
+                Title = "Shared Cap Bake",
+                IsPublished = true,
+                MaxTotalRolls = 20,
+                CreatedAt = DateTimeOffset.UtcNow,
+                Items =
+                [
+                    new PickupDayItem { ProductId = classicId, StockLimit = null },
+                    new PickupDayItem { ProductId = mapleId, StockLimit = 15 }
+                ]
+            });
+            db.Orders.Add(new Order
+            {
+                CustomerId = "c1",
+                PickupDate = dropDate,
+                PaymentStatus = PaymentStatuses.Paid,
+                CreatedAt = DateTimeOffset.UtcNow,
+                Items = [new OrderItem { ProductId = classicId, ProductName = "Classic Roll", Quantity = 12, UnitPriceCents = 500 }]
+            });
+            await db.SaveChangesAsync();
+        });
+
+        using IServiceScope scope = factory.Services.CreateScope();
+        PickupScheduleService sched = scope.ServiceProvider.GetRequiredService<PickupScheduleService>();
+        PickupDaySnapshot snap = (await sched.GetPickupDayAsync(dropDate))!;
+        snap.TotalRemaining.Should().Be(8);
+        snap.Items.Single(i => i.Product.Id == mapleId).RemainingStock.Should().Be(8,
+            "12 Classic sold out of 20 shared pool reduces Maple's remaining capacity to 8");
+
+        string? err = await sched.ValidateOrderForPickupDayAsync(dropDate, new Dictionary<int, int> { [mapleId] = 9 });
+        err.Should().Contain("Only 8");
+    }
+
+    [Test]
+    public async Task ClosedPickupRollsForwardToNextOpenDateAndCartAutoPrunesStaleItems()
+    {
+        using var factory = new StoreFactory();
+        int rollId = await factory.SeedProductAsync("Classic Roll", 500);
+        int removedId = await factory.SeedProductAsync("Removed Roll", 500);
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly closedDrop = today.AddDays(3);
+        DateOnly nextOpenDrop = today.AddDays(10);
+
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.AddRange(
+                new PickupDay
+                {
+                    Date = closedDrop,
+                    Title = "Closed Bake",
+                    IsPublished = true,
+                    OrderCutoffDate = today.AddDays(-1),
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    Items = [new PickupDayItem { ProductId = rollId, StockLimit = 10 }]
+                },
+                new PickupDay
+                {
+                    Date = nextOpenDrop,
+                    Title = "Next Open Bake",
+                    IsPublished = true,
+                    OrderCutoffDate = nextOpenDrop.AddDays(-2),
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    Items = [new PickupDayItem { ProductId = rollId, StockLimit = 12 }]
+                });
+            await db.SaveChangesAsync();
+        });
+
+        HttpClient visitor = factory.CreateBrowser();
+        string homeHtml = await visitor.GetStringAsync("/");
+        homeHtml.Should().Contain("Next Open Bake").And.NotContain("Closed Bake").And.NotContain("Pre-order cutoff");
+
+        // Add Removed Roll directly in legacy/unscheduled state -> mark it hidden -> top bar bag badge must show 0!
+        HttpClient staleClient = factory.CreateBrowser();
+        await factory.WithDbAsync(async db =>
+        {
+            PickupDay open = await db.PickupDays.Include(d => d.Items).SingleAsync(d => d.Date == nextOpenDrop);
+            open.Items.Add(new PickupDayItem { ProductId = removedId, StockLimit = 5 });
+            await db.SaveChangesAsync();
+        });
+        await staleClient.PostFormAsync(
+            "/Catalog",
+            new Dictionary<string, string>
+            {
+                ["productId"] = removedId.ToString(),
+                ["quantity"] = "5",
+                ["pickupDate"] = nextOpenDrop.ToString("yyyy-MM-dd")
+            },
+            "/Cart?handler=Add");
+
+        // Now remove that item from the pickup menu
+        await factory.WithDbAsync(async db =>
+        {
+            PickupDayItem item = await db.PickupDayItems.SingleAsync(i => i.ProductId == removedId);
+            db.PickupDayItems.Remove(item);
+            await db.SaveChangesAsync();
+        });
+
+        string catalogHtml = await staleClient.GetStringAsync("/Catalog");
+        catalogHtml.Should().Contain("data-cart-count>0</span>");
+        (await staleClient.GetStringAsync("/Cart")).Should().Contain("Your cart is empty");
+    }
+
+    [Test]
+    public async Task SelfRefundBlocksReadyOrdersCustomOrdersAndWrongCustomer()
+    {
+        var stripe = FakeStripe.Accepting();
+        using var factory = new StoreFactory(settings: FakeStripe.Settings(), stripeHandler: stripe);
+
+        int rollId = await factory.SeedProductAsync("Classic Roll", 500);
+        DateOnly dropDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(10);
+
+        HttpClient alice = factory.CreateBrowser();
+        await alice.RegisterAsync("alice@example.com");
+        string aliceId = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "alice@example.com").Select(u => u.Id).SingleAsync());
+
+        HttpClient bob = factory.CreateBrowser();
+        await bob.RegisterAsync("bob@example.com");
+
+        int readyOrderId = 0;
+        int customOrderId = 0;
+        int pendingOrderId = 0;
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.Add(new PickupDay
+            {
+                Date = dropDate,
+                IsPublished = true,
+                FreeRefundDeadlineDate = dropDate.AddDays(-2),
+                CreatedAt = DateTimeOffset.UtcNow,
+                Items = [new PickupDayItem { ProductId = rollId, StockLimit = 20 }]
+            });
+            var ready = new Order
+            {
+                CustomerId = aliceId, PickupDate = dropDate, PaymentStatus = PaymentStatuses.Paid,
+                FulfillmentStatus = FulfillmentStatuses.Ready, StripePaymentIntentId = "pi_ready",
+                CreatedAt = DateTimeOffset.UtcNow,
+                Items = [new OrderItem { ProductId = rollId, ProductName = "Classic Roll", Quantity = 1, UnitPriceCents = 500 }]
+            };
+            var custom = new Order
+            {
+                CustomerId = aliceId, PickupDate = dropDate, PaymentStatus = PaymentStatuses.Paid,
+                IsCustomOrder = true, StripePaymentIntentId = "pi_custom",
+                CreatedAt = DateTimeOffset.UtcNow,
+                Items = [new OrderItem { ProductId = rollId, ProductName = "Classic Roll", Quantity = 1, UnitPriceCents = 500 }]
+            };
+            var ok = new Order
+            {
+                CustomerId = aliceId, PickupDate = dropDate, PaymentStatus = PaymentStatuses.Paid,
+                StripePaymentIntentId = "pi_ok", CreatedAt = DateTimeOffset.UtcNow,
+                Items = [new OrderItem { ProductId = rollId, ProductName = "Classic Roll", Quantity = 1, UnitPriceCents = 500 }]
+            };
+            db.Orders.AddRange(ready, custom, ok);
+            await db.SaveChangesAsync();
+            readyOrderId = ready.Id;
+            customOrderId = custom.Id;
+            pendingOrderId = ok.Id;
+        });
+
+        // Bob cannot refund Alice's order
+        using HttpResponseMessage bobAttempt = await bob.PostFormAsync("/Orders", new Dictionary<string, string>(), $"/Orders?handler=SelfRefund&id={pendingOrderId}");
+        bobAttempt.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // Alice cannot self-refund a Ready or Custom order
+        await alice.PostFormAsync("/Orders", new Dictionary<string, string>(), $"/Orders?handler=SelfRefund&id={readyOrderId}");
+        await alice.PostFormAsync("/Orders", new Dictionary<string, string>(), $"/Orders?handler=SelfRefund&id={customOrderId}");
+        (await factory.QueryDbAsync(db => db.Orders.SingleAsync(o => o.Id == readyOrderId))).PaymentStatus.Should().Be(PaymentStatuses.Paid);
+        (await factory.QueryDbAsync(db => db.Orders.SingleAsync(o => o.Id == customOrderId))).PaymentStatus.Should().Be(PaymentStatuses.Paid);
+        stripe.RefundIds.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task SeasonalProductOnlyShowsDuringActiveDateRange()
+    {
+        using var factory = new StoreFactory();
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await factory.WithDbAsync(async db =>
+        {
+            db.Products.AddRange(
+                new Product
+                {
+                    Name = "In Season Pumpkin", PriceCents = 500, IsAvailable = true,
+                    IsSeasonal = true, SeasonalStartDate = today.AddDays(-2), SeasonalEndDate = today.AddDays(5)
+                },
+                new Product
+                {
+                    Name = "Off Season Peppermint", PriceCents = 500, IsAvailable = true,
+                    IsSeasonal = true, SeasonalStartDate = today.AddDays(20), SeasonalEndDate = today.AddDays(40)
+                });
+            await db.SaveChangesAsync();
+        });
+
+        string catalogHtml = await factory.CreateBrowser().GetStringAsync("/Catalog");
+        catalogHtml.Should().Contain("In Season Pumpkin").And.NotContain("Off Season Peppermint");
+    }
+
+    [Test]
+    public async Task NextOrderTallyAggregatesInPickupWizardAndArchivesOnPublish()
+    {
+        using var factory = new StoreFactory();
+        int classicId = await factory.SeedProductAsync("Classic Roll", 500);
+        int mapleId = await factory.SeedProductAsync("Maple Roll", 600);
+
+        HttpClient guest = factory.CreateBrowser();
+        using HttpResponseMessage submit = await guest.PostFormAsync(
+            "/CustomRequest?reason=next-order",
+            new Dictionary<string, string>
+            {
+                ["Input.RequestType"] = CustomRequestTypes.CatalogRequest,
+                ["Input.Name"] = "Jordan",
+                ["Input.Email"] = "jordan@example.com",
+                ["Input.RequestedItems[0].ProductId"] = classicId.ToString(),
+                ["Input.RequestedItems[0].Quantity"] = "6",
+                ["Input.RequestedItems[1].ProductId"] = mapleId.ToString(),
+                ["Input.RequestedItems[1].Quantity"] = "4",
+                ["Input.Description"] = "Please bring back lemon glaze too!"
+            },
+            "/CustomRequest?reason=next-order");
+        submit.Location().Should().Be("/CustomRequestSent?mode=tally");
+
+        (await factory.QueryDbAsync(db => db.NextOrderRequests.Include(r => r.Items).CountAsync())).Should().Be(1);
+
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync("/Owner/CustomRequests?tab=tally")).Should()
+            .Contain("Classic Roll")
+            .And.Contain("lemon glaze");
+        (await owner.GetStringAsync("/Owner/PickupDateWizard")).Should()
+            .Contain("Next-order requests")
+            .And.Contain("6 rolls")
+            .And.Contain("6 requested");
+
+        // Old /Owner/Orders?tab=requests redirects to unified /Owner/CustomRequests
+        (await owner.GetAsync("/Owner/Orders?tab=requests")).Location().Should().Be("/Owner/CustomRequests");
+
+        // Publishing a new pickup date archives the tally when ClearNextOrderTally is true
+        DateOnly dropDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(8);
+        using HttpResponseMessage publish = await owner.PostFormAsync(
+            "/Owner/PickupDateWizard",
+            new Dictionary<string, string>
+            {
+                ["Input.Date"] = dropDate.ToString("yyyy-MM-dd"),
+                ["Input.Title"] = "New Tally Bake",
+                ["Input.StartTime"] = "09:00",
+                ["Input.EndTime"] = "12:00",
+                ["Input.AllowFreeRefunds"] = "false",
+                ["Input.IsPublished"] = "true",
+                ["Input.SendAnnouncement"] = "false",
+                ["Input.ClearNextOrderTally"] = "true",
+                ["Input.Products[0].ProductId"] = classicId.ToString(),
+                ["Input.Products[0].Selected"] = "true"
+            });
+        publish.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.NextOrderRequests.SingleAsync())).ArchivedAt.Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task CustomDateQuoteIncludesOptionalPrivatePickupServiceFee()
+    {
+        var fakeEmail = new FakeEmail();
+        using var factory = new StoreFactory(emailDelivery: fakeEmail);
+        int rollId = await factory.SeedProductAsync("Classic Roll", 500);
+        DateOnly reqDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(14);
+
+        HttpClient guest = factory.CreateBrowser();
+        await guest.PostFormAsync(
+            "/CustomRequest?reason=date",
+            new Dictionary<string, string>
+            {
+                ["Input.RequestType"] = CustomRequestTypes.CustomDate,
+                ["Input.Name"] = "Morgan",
+                ["Input.Email"] = "morgan@example.com",
+                ["Input.ApproximateDate"] = reqDate.ToString("yyyy-MM-dd"),
+                ["Input.Description"] = "Private Friday morning pickup"
+            },
+            "/CustomRequest?reason=date");
+
+        CustomRequest req = await factory.QueryDbAsync(db => db.CustomRequests.SingleAsync());
+        req.RequestType.Should().Be(CustomRequestTypes.CustomDate);
+
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        using HttpResponseMessage quote = await owner.PostFormAsync(
+            $"/Owner/CustomRequests?reviewId={req.Id}",
+            new Dictionary<string, string>
+            {
+                ["QuoteInput.RequestId"] = req.Id.ToString(),
+                ["QuoteInput.ApprovedPickupDate"] = reqDate.ToString("yyyy-MM-dd"),
+                ["QuoteInput.StartTime"] = "09:00",
+                ["QuoteInput.EndTime"] = "11:00",
+                ["QuoteInput.ServiceFee"] = "15.00",
+                ["QuoteInput.Lines[0].ProductId"] = rollId.ToString(),
+                ["QuoteInput.Lines[0].Quantity"] = "6",
+                ["QuoteInput.Lines[0].UnitPrice"] = "5.00"
+            },
+            "/Owner/CustomRequests?handler=ApproveQuote");
+        quote.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        CustomRequest quoted = await factory.QueryDbAsync(db => db.CustomRequests.Include(r => r.Order).ThenInclude(o => o!.Items).SingleAsync(r => r.Id == req.Id));
+        quoted.ServiceFeeCents.Should().Be(1500);
+        quoted.Order!.TotalCents.Should().Be(6 * 500 + 1500);
+        quoted.Order.Items.Should().Contain(i => i.ProductName == "Private pickup service fee" && i.UnitPriceCents == 1500);
+
+        string quotePage = await guest.GetStringAsync($"/CustomOrder/{quoted.QuoteToken}");
+        quotePage.Should().Contain("Private pickup service fee").And.Contain("$45.00");
+    }
+
+    [Test]
+    public async Task OwnerCustomizesHomepagePhotosAndCopySavePreservesThem()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        const string page = "/Owner/SiteContent";
+
+        byte[] png = await TestIcons.PngAsync();
+        using (var form = new MultipartFormDataContent
+               {
+                   { new StringContent(await owner.TokenAsync(page)), "__RequestVerificationToken" },
+                   { new StringContent(string.Empty), "Photos.HeroPick" },
+                   { new ByteArrayContent(png), "Photos.HeroUpload", "hero.png" }
+               })
+        {
+            (await owner.PostAsync(page + "?handler=Photos", form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
+
+        SiteCopy saved = await factory.QueryDbAsync(db => db.SiteCopy.SingleAsync());
+        saved.HeroPhotoPath.Should().NotBeNullOrWhiteSpace();
+        string heroUrl = "/media/" + saved.HeroPhotoPath;
+        (await factory.CreateBrowser().GetAsync(heroUrl)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Saving written copy preserves the uploaded hero photo
+        await owner.PostFormAsync(
+            page,
+            new Dictionary<string, string>
+            {
+                ["Copy.HomeAboutHeading"] = "Updated heading",
+                ["Copy.HomeAboutBody"] = "Updated body",
+                ["Copy.AboutHeading"] = "About heading",
+                ["Copy.AboutIntro"] = "About intro",
+                ["Copy.AboutBody"] = "About body",
+                ["Copy.FooterAbout"] = "Footer about"
+            },
+            page + "?handler=Copy");
+        (await factory.QueryDbAsync(db => db.SiteCopy.SingleAsync())).HeroPhotoPath.Should().Be(saved.HeroPhotoPath);
+
+        // Owner sees Change photo links on /, guest does NOT
+        (await owner.GetStringAsync("/")).Should().Contain("Change hero photo").And.Contain(heroUrl);
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("Change hero photo").And.Contain(heroUrl);
     }
 }

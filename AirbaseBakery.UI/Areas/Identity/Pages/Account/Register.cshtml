@@ -1,12 +1,24 @@
 @page
 @model AirbaseBakery.UI.Areas.Identity.Pages.Account.RegisterModel
 @{ ViewData["Title"] = "Create an account"; }
-<div class="mx-auto account-form-width my-3">
+<div class="mx-auto account-form-width my-4">
     <div class="ok-auth-card">
         <partial name="_AuthCard"
-                 model='("Welcome", "Create an account", "You need an account to order for pickup. It only takes a moment.")'/>
+                 model='("Welcome", "Create an account", "Create an account to reserve from the pickup lineup and save your order confirmations.")'/>
         <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post" class="ok-auth-body">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="mb-3">
+                <label asp-for="Input.FullName" class="form-label">Your name</label>
+                <input asp-for="Input.FullName"
+                       class="form-control form-control-lg"
+                       autocomplete="name"
+                       aria-required="true"
+                       placeholder="Jane Doe"/>
+                <div class="form-text">Only used so Carmen knows who she's talking to and baking for.</div>
+                <span asp-validation-for="Input.FullName" class="text-danger small"></span>
+            </div>
+
             <div class="mb-3">
                 <label asp-for="Input.Email" class="form-label">Email</label>
                 <input asp-for="Input.Email"
@@ -16,6 +28,7 @@
                        placeholder="you@example.com"/>
                 <span asp-validation-for="Input.Email" class="text-danger small"></span>
             </div>
+
             <div class="mb-3">
                 <label asp-for="Input.Password" class="form-label">Password</label>
                 <div class="input-group input-group-lg" data-password-field>
@@ -33,6 +46,7 @@
                 </div>
                 <span asp-validation-for="Input.Password" class="text-danger small"></span>
             </div>
+
             <div class="mb-3">
                 <label asp-for="Input.ConfirmPassword" class="form-label">Confirm password</label>
                 <div class="input-group input-group-lg" data-password-field>
@@ -60,7 +74,7 @@
                             </label>
                         </div>
                         <p class="small text-muted mb-0">
-                            Would you like an email whenever new pickup dates open? You can turn this on or off anytime in Account settings.
+                            Get an email whenever a new pickup date opens for ordering. Turn this on or off anytime in Account settings.
                         </p>
                     </div>
                 </div>
@@ -68,16 +82,13 @@
 
             <button id="registerSubmit" type="submit" class="m-btn m-btn--block">
                 <span class="m-btn__label">Create account</span>
-                <span class="m-btn__lid" aria-hidden="true">
-                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
-                </span>
             </button>
             <p class="small text-muted text-center mt-3 mb-0">
-                See the <a asp-area="" asp-page="/Privacy">privacy notice</a> for how your email is used.
+                See the <a class="m-link" asp-area="" asp-page="/Privacy">privacy notice</a> for how your name and email are used.
             </p>
         </form>
     </div>
-    <p class="text-center mt-4">Already have an account? <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a></p>
+    <p class="ok-auth-footer">Already have an account? <a class="m-link fw-bold" asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a></p>
 </div>
 
 @section Scripts {

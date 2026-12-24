@@ -14,7 +14,7 @@ namespace AirbaseBakery.UI.Pages;
 /// <summary>Cart review and order creation. Guests can build a cart; checkout requires an account.</summary>
 public class CartModel(
     CartCookie cart,
-    CartPricing pricing,
+    LiveCartService liveCart,
     StoreCalendar calendar,
     PickupScheduleService schedule,
     PickupOrders orders,
@@ -90,9 +90,10 @@ public class CartModel(
             return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage();
         }
 
+        DateOnly today = calendar.Today;
         Product? product = await db.Products.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == productId && p.IsAvailable && p.PriceCents > 0);
-        if (product is null)
+        if (product is null || !product.IsActiveInCatalog(today))
         {
             TempData.Error("Sorry, that item is no longer available.");
         }
@@ -177,28 +178,12 @@ public class CartModel(
 
     private async Task LoadAsync()
     {
-        UsesScheduledPickups = await schedule.UsesScheduledPickupDaysAsync();
-        if (UsesScheduledPickups)
-        {
-            UpcomingPickups = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
-            DateOnly? effectiveDate = PickupDate ?? cart.PickupDate;
-            if (effectiveDate is null || UpcomingPickups.All(d => d.PickupDay.Date != effectiveDate.Value))
-            {
-                SelectedPickupDay = UpcomingPickups.FirstOrDefault(d => d.IsOrderable) ?? UpcomingPickups.FirstOrDefault();
-                effectiveDate = SelectedPickupDay?.PickupDay.Date;
-            }
-            else
-            {
-                SelectedPickupDay = UpcomingPickups.FirstOrDefault(d => d.PickupDay.Date == effectiveDate.Value);
-            }
-
-            PickupDate = effectiveDate;
-            Summary = await pricing.PriceAsync(cart.Read(), effectiveDate);
-        }
-        else
-        {
-            Summary = await pricing.PriceAsync(cart.Read());
-        }
+        LiveCartState state = await liveCart.GetAsync(PickupDate, includeScheduleIfEmpty: true);
+        UsesScheduledPickups = state.UsesScheduledPickups;
+        UpcomingPickups = state.UpcomingPickups.Where(d => !d.IsOrderCutoffPassed).ToList();
+        SelectedPickupDay = state.SelectedPickupDay;
+        PickupDate = state.UsesScheduledPickups ? state.EffectivePickupDate : (PickupDate ?? state.EffectivePickupDate);
+        Summary = state.Summary;
 
         var ids = Summary.Lines.Select(x => x.ProductId).ToList();
         NoticeDays = await calendar.GetNoticeDaysAsync(ids);

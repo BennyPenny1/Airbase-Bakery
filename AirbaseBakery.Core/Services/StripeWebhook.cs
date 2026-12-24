@@ -14,7 +14,8 @@ public class StripeWebhook(
     StoreDbContext db,
     IOptions<StripeOptions> options,
     TimeProvider clock,
-    OrderNotifications notifications)
+    OrderNotifications notifications,
+    OrderConfirmationService confirmations)
 {
     private const int ToleranceSeconds = 300;
 
@@ -144,6 +145,21 @@ public class StripeWebhook(
         if (order is { IsCustomOrder: true, PaymentStatus: PaymentStatuses.Paid, NotificationSentAt: null, })
         {
             await notifications.SendAsync(order.Id, cancellationToken);
+        }
+
+        // Every paid order gets a tamper-proof confirmation code and customer confirmation email.
+        if (order is { PaymentStatus: PaymentStatuses.Paid })
+        {
+            Order? paidOrder = await db.Orders.Include(x => x.Items)
+                .FirstOrDefaultAsync(x => x.Id == order.Id, cancellationToken);
+            if (paidOrder is not null)
+            {
+                await confirmations.EnsureConfirmationCodeAsync(paidOrder, cancellationToken);
+                if (paidOrder.CustomerConfirmationSentAt is null)
+                {
+                    await notifications.SendCustomerOrderConfirmationAsync(paidOrder.Id, options.Value.PublicOrigin, cancellationToken);
+                }
+            }
         }
     }
 

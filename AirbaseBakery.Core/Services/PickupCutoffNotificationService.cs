@@ -1,4 +1,5 @@
 using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -59,8 +60,15 @@ public sealed class PickupCutoffNotificationService(
         StoreDbContext db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
         StoreCalendar calendar = scope.ServiceProvider.GetRequiredService<StoreCalendar>();
         OrderNotifications notifications = scope.ServiceProvider.GetRequiredService<OrderNotifications>();
+        StripePaymentIntents stripe = scope.ServiceProvider.GetRequiredService<StripePaymentIntents>();
+        string? publicOrigin = scope.ServiceProvider.GetRequiredService<IOptions<StripeOptions>>().Value.PublicOrigin;
+        TimeProvider clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
 
         DateOnly today = calendar.Today;
+        await notifications.RetryUnsentConfirmationsAsync(today, publicOrigin, cancellationToken);
+
         List<int> closedIds = await db.PickupDays.AsNoTracking()
             .Where(d => d.IsPublished &&
                         d.CutoffNotificationSentAt == null &&

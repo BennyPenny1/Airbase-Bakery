@@ -18,6 +18,8 @@ public class PickupDatesModel(
     public List<PickupDaySnapshot> Upcoming { get; private set; } = [];
     public List<PickupDaySnapshot> Past { get; private set; } = [];
     public int SubscriberCount { get; private set; }
+    public int NextOrderTallyCount { get; private set; }
+    public List<(string ProductName, int TotalRolls, int RequesterCount)> DemandSummary { get; private set; } = [];
 
     public async Task OnGetAsync()
     {
@@ -26,6 +28,19 @@ public class PickupDatesModel(
         Upcoming = all.Where(d => d.PickupDay.Date >= Today).OrderBy(d => d.PickupDay.Date).ToList();
         Past = all.Where(d => d.PickupDay.Date < Today).OrderByDescending(d => d.PickupDay.Date).ToList();
         SubscriberCount = await db.PickupSubscribers.CountAsync(s => s.IsSubscribed);
+
+        List<NextOrderRequest> tally = await db.NextOrderRequests.AsNoTracking()
+            .Include(r => r.Items)
+            .ThenInclude(i => i.Product)
+            .Where(r => r.ArchivedAt == null && r.TargetPickupDayId == null)
+            .ToListAsync();
+        NextOrderTallyCount = tally.Count;
+        DemandSummary = tally.SelectMany(r => r.Items)
+            .GroupBy(i => i.Product.Name)
+            .Select(g => (ProductName: g.Key, TotalRolls: g.Sum(x => x.Quantity), RequesterCount: g.Select(x => x.NextOrderRequestId).Distinct().Count()))
+            .OrderByDescending(x => x.TotalRolls)
+            .ThenBy(x => x.ProductName)
+            .ToList();
     }
 
     public async Task<IActionResult> OnPostToggleOrdersClosedAsync(int id)

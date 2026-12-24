@@ -1,8 +1,8 @@
 .request-photo-thumb {
     width: 96px;
     height: 96px;
-    border-radius: var(--radius-sm);
-    border: 2px solid var(--color-2);
+    border-radius: var(--radius-none);
+    border: var(--hairline) solid var(--color-primary);
 }
 
 details ::deep .recorded-payment-cost-form {
@@ -14,19 +14,19 @@ details ::deep .recorded-payment-cost-form {
 }
 
 .order-card {
-    background: var(--color-1);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-1);
-    border: 2px solid var(--color-2);
+    background: var(--color-surface);
+    border-radius: var(--radius-none);
+    box-shadow: none;
+    border: var(--hairline) solid var(--color-primary);
     padding: var(--sp-5) var(--sp-6);
     font-family: var(--font-2);
 }
 
 .order-prep-chip {
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     padding: var(--sp-2) var(--sp-3);
-    background: var(--ok-surface-soft);
+    background: var(--color-surface-tint);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -37,7 +37,7 @@ details ::deep .recorded-payment-cost-form {
 .order-refund-box {
     margin-top: var(--sp-2);
     padding: var(--sp-3);
-    border-radius: var(--radius-sm);
-    border: 2px solid var(--color-12);
-    background: var(--ok-error-soft);
+    border-radius: var(--radius-none);
+    border: 2px solid var(--color-error);
+    background: var(--color-error-bg);
 }

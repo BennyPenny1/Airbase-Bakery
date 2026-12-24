@@ -96,7 +96,7 @@
                 <div class="col-sm-6 d-flex flex-column justify-content-end gap-1">
                     <div class="form-check">
                         <input class="form-check-input" asp-for="Compose.IncludeMenu" id="studio-inc-menu"/>
-                        <label class="form-check-label small" for="studio-inc-menu">Include attached pickup menu</label>
+                        <label class="form-check-label small" for="studio-inc-menu">Include the pickup lineup</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" asp-for="Compose.IncludePickupInfo" id="studio-inc-info"/>
@@ -151,7 +151,7 @@
                         </div>
                         <p class="small preserve-linebreaks mb-3" id="studio-prev-body">@Model.Compose.MessageBody</p>
                         <div id="studio-prev-menu-wrap" class="mb-3" hidden>
-                            <div class="small fw-bold mb-2">On the menu</div>
+                            <div class="small fw-bold mb-2">On the lineup</div>
                             <div id="studio-prev-menu" class="d-flex flex-column gap-1 small"></div>
                         </div>
                         <span class="btn btn-primary btn-sm pe-none" id="studio-prev-cta">@Model.Compose.CtaLabel</span>

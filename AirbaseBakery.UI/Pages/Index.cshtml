@@ -1,51 +1,591 @@
 ﻿@page
+@using System.Globalization
 @using AirbaseBakery.Core.Models
-@using AirbaseBakery.UI.ViewModels
+@using AirbaseBakery.Core.Security
+@using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
 @model IndexModel
 @{
-    ViewData["Title"] = "Home-baked cinnamon rolls";
+    ViewData["Title"] = "Homemade cinnamon rolls";
     ViewData["FullWidth"] = true;
+    PickupDaySnapshot? nextDrop = Model.NextPickup;
+    string? nextDateIso = nextDrop is not null ? Format.Iso(nextDrop.PickupDay.Date) : null;
+    bool isOwner = User.IsInRole(Roles.Owner);
+    bool showRequestMode = nextDrop is null;
+    CultureInfo usCulture = CultureInfo.GetCultureInfo("en-US");
 }
 
-<div class="home-page">
-    <partial name="/Pages/Shared/Partials/_HomeHero.cshtml" model="Model"/>
+<!-- Band 1: 3-Panel Hero (Primary Navy Ground) -->
+<section id="opening" class="opening" aria-labelledby="hero-heading">
+    <div class="opening__second">
+        <div class="opening__col">
+            <span class="opening__fill" aria-hidden="true"></span>
+            <div class="opening__say">
+                <h1 id="hero-heading">
+                    <span class="m-text-4" data-inline-field="HeroKickerTop">@Model.Copy.EffectiveHeroKickerTop</span>
+                    <span class="m-text-2" data-inline-field="HeroHeading">@Model.Copy.EffectiveHeroHeading</span>
+                    <span class="m-text-4" data-inline-field="HeroKickerBottom">@Model.Copy.EffectiveHeroKickerBottom</span>
+                </h1>
+                <div class="opening__say-foot">
+                    <p class="m-text" data-inline-field="HeroDescription" data-inline-multiline="true">
+                        @Model.Copy.EffectiveHeroDescription
+                    </p>
+                    @if (nextDrop is not null)
+                    {
+                        <a class="m-btn-2" asp-page="/Catalog" asp-route-date="@nextDateIso">
+                            <span class="m-btn-2__label">Order for @nextDrop.PickupDay.Date.ToString("MMM d", usCulture)</span>
+                        </a>
+                    }
+                    else if (showRequestMode)
+                    {
+                        <a class="m-btn-2" asp-page="/CustomRequest" asp-route-reason="catalog">
+                            <span class="m-btn-2__label">Request for next order</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <a class="m-btn-2" asp-page="/Catalog">
+                            <span class="m-btn-2__label">Order cinnamon rolls</span>
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
 
-    @if (Model.Featured.Count > 0)
+        <div class="opening__col opening__ticket">
+            <span class="opening__fill" aria-hidden="true"></span>
+            <div>
+                <h2 class="m-text-5">@(nextDrop is not null ? "Next pickup ticket" : "Ordering status")</h2>
+                <dl class="tabular-nums">
+                    <div>
+                        <dt class="m-text-4">Pickup date</dt>
+                        <dd class="m-text-6">
+                            @(nextDrop is not null ? Format.LongDate(nextDrop.PickupDay.Date) : "Announcing soon")
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="m-text-4">Pickup window</dt>
+                        <dd class="m-text-6">
+                            @(nextDrop is not null && !string.IsNullOrWhiteSpace(nextDrop.PickupDay.PickupWindow)
+                                ? nextDrop.PickupDay.PickupWindow
+                                : "Local pickup")
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="m-text-4">Location</dt>
+                        <dd class="m-text-6">@Model.StoreConfig.CommonPickupLocation</dd>
+                    </div>
+                    <div>
+                        <dt class="m-text-4">Available flavors</dt>
+                        <dd class="m-text-6">
+                            @if (nextDrop is not null)
+                            {
+                                @if (nextDrop.TotalRemaining is int rem)
+                                {
+                                    <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · @rem rolls left</text>
+                                }
+                                else
+                                {
+                                    <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · Open for orders</text>
+                                }
+                            }
+                            else
+                            {
+                                <text>@Model.TrayRolls.Count @(Model.TrayRolls.Count == 1 ? "flavor" : "flavors") in our catalog</text>
+                            }
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="m-text-4">@(nextDrop is not null ? "Order cutoff" : "Requests")</dt>
+                        <dd class="m-text-6">
+                            @if (nextDrop?.PickupDay.OrderCutoffDate is { } cutoff)
+                            {
+                                @Format.Date(cutoff)
+                            }
+                            else
+                            {
+                                <a class="m-link" asp-page="/CustomRequest" asp-route-reason="next-order">Open for requests</a>
+                            }
+                        </dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+
+        <div class="opening__col opening__drop">
+            <span class="opening__fill" aria-hidden="true"></span>
+            @if (Model.HeroImagePath is not null)
+            {
+                <img fetchpriority="high"
+                     src="@MediaController.MediaUrl(Model.HeroImagePath)"
+                     alt="Homemade cinnamon rolls from Airbase Bakery"
+                     width="1000"
+                     height="1200"/>
+            }
+            else
+            {
+                <div class="opening__placeholder" aria-hidden="true">
+                    <icon name="brand-mark" size="112"/>
+                </div>
+            }
+            <p class="m-text-4">
+                @(nextDrop is not null
+                    ? $"Homemade cinnamon rolls scheduled for {nextDrop.PickupDay.Date.ToString("MMM d", usCulture)}."
+                    : $"Homemade from scratch in {Model.StoreConfig.BasedLocation}.")
+            </p>
+            @if (isOwner)
+            {
+                <a class="owner-photo-edit-link owner-photo-edit-link--light" asp-page="/Owner/SiteContent" asp-fragment="site-photos-hero">
+                    <icon name="edit" size="13"/>
+                    <span>Change hero photo</span>
+                </a>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- Band 2: Next Pickup Lineup / Customer Favorites (Surface Parchment Ground) -->
+<section id="beans" class="beans" aria-labelledby="tray-heading">
+    <div class="beans__head">
+        <h2 id="tray-heading" class="lockup" data-8b-motion="lockup">
+            <span class="m-text-3">Next pickup lineup</span>
+            <span class="m-text-2 tabular-nums">
+                @(nextDrop is not null ? nextDrop.PickupDay.Date.ToString("MMM d", usCulture) : "Customer favorites")
+            </span>
+            <span class="m-text-3">
+                @(nextDrop is not null
+                    ? (!string.IsNullOrWhiteSpace(nextDrop.PickupDay.Title) ? nextDrop.PickupDay.Title : (!string.IsNullOrWhiteSpace(nextDrop.PickupDay.PickupWindow) ? nextDrop.PickupDay.PickupWindow : "Homemade cinnamon rolls"))
+                    : "Homemade cinnamon rolls")
+            </span>
+        </h2>
+        <div class="d-grid gap-3 justify-items-start" style="max-width: 38ch;">
+            <p class="beans__intro m-text" data-inline-field="MenuIntro" data-inline-multiline="true">@Model.Copy.EffectiveMenuIntro</p>
+            @if (showRequestMode)
+            {
+                <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
+                    <span class="m-btn__label">Request rolls for next order</span>
+                </a>
+            }
+            else if (nextDrop is not null)
+            {
+                <a class="m-link m-text-4" asp-page="/Catalog" asp-route-date="@nextDateIso">See full lineup &rarr;</a>
+            }
+        </div>
+    </div>
+
+    @if (Model.TrayRolls.Count > 0)
     {
-        <section id="favorites" class="home-section" data-8b-section="favorites" aria-labelledby="favorites-heading">
-            <div class="m-surface fv">
-                <div class="fv__inner">
-                    <partial name="/Pages/Shared/Partials/_SectionHeader.cshtml"
-                             model='new SectionHeaderModel(
-                                 Title: "Customer favorites",
-                                 Lead: "Small-batch cinnamon rolls mixed, swirled, and frosted fresh for scheduled pickup dates.",
-                                 Note: "Add straight to your cart below!",
-                                 TitleId: "favorites-heading",
-                                 Action: new ButtonModel(
-                                     Label: "See pickup dates",
-                                     Variant: "secondary",
-                                     AspPage: "/Catalog"),
-                                 CssClass: "fv__head")'/>
+        <div class="beans__body">
+            <ol class="beans__list">
+                @for (int i = 0; i < Model.TrayRolls.Count; i++)
+                {
+                    IndexModel.TrayRoll roll = Model.TrayRolls[i];
+                    <li class="beans__row @(i == 0 ? "is-active" : string.Empty)" data-roll-index="@i">
+                        <h3 class="beans__name m-text-2">@roll.Name</h3>
+                        <p class="m-text-3 tabular-nums">@roll.Kicker</p>
+                        <p class="beans__notes m-text">
+                            @(string.IsNullOrWhiteSpace(roll.Description)
+                                ? "Hand-rolled, proofed slow, and finished with homemade glaze."
+                                : roll.Description)
+                        </p>
+                        <div class="beans__buy">
+                            <span class="m-text-5 tabular-nums">
+                                @if (roll.RegularPriceCents is int reg)
+                                {
+                                    <del class="beans__was">@Format.Money(reg)</del>
+                                }
+                                @Format.Money(roll.UnitPriceCents)
+                            </span>
+                            @if (isOwner)
+                            {
+                                <a class="m-btn" asp-page="/Owner/ProductEdit" asp-route-id="@roll.ProductId">
+                                    <span class="m-btn__label">Edit bake</span>
+                                </a>
+                            }
+                            else if (showRequestMode)
+                            {
+                                <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog" asp-route-productId="@roll.ProductId">
+                                    <span class="m-btn__label">Request</span>
+                                </a>
+                            }
+                            else if (roll.IsSoldOut)
+                            {
+                                <button type="button" class="m-btn" disabled>
+                                    <span class="m-btn__label">Sold out</span>
+                                </button>
+                            }
+                            else
+                            {
+                                <form method="post" asp-page="/Cart" asp-page-handler="Add">
+                                    <input type="hidden" name="productId" value="@roll.ProductId"/>
+                                    @if (roll.PickupDateIso is not null)
+                                    {
+                                        <input type="hidden" name="pickupDate" value="@roll.PickupDateIso"/>
+                                    }
+                                    <input type="hidden" name="quantity" value="@roll.MinimumQuantity"/>
+                                    <input type="hidden" name="returnUrl" value="/"/>
+                                    <button type="submit" class="m-btn">
+                                        <span class="m-btn__label">Add to cart</span>
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </li>
+                }
+            </ol>
 
-                    <div class="fv__grid">
-                        @foreach (Product product in Model.Featured)
+            <div class="beans__stage">
+                <div class="beans__frame">
+                    <div class="beans__turn">
+                        @for (int i = 0; i < Model.TrayRolls.Count; i++)
                         {
-                            <partial name="_BakeCard" model="product"/>
+                            IndexModel.TrayRoll roll = Model.TrayRolls[i];
+                            <div class="beans__shot @(i == 0 ? "is-active" : string.Empty)" data-roll-shot="@i">
+                                @if (roll.PhotoPath is not null)
+                                {
+                                    <img src="@MediaController.MediaUrl(roll.PhotoPath)"
+                                         alt="@roll.Name"
+                                         width="800"
+                                         height="800"
+                                         loading="lazy"/>
+                                }
+                                else
+                                {
+                                    <div class="beans__placeholder" aria-hidden="true">
+                                        <icon name="brand-mark" size="84"/>
+                                    </div>
+                                }
+                            </div>
                         }
                     </div>
                 </div>
             </div>
-        </section>
+            
+        </div>
+        @if (Model.HasMoreRolls)
+        {
+            <div class="beans__more">
+                <p class="m-text-3 mb-0 tabular-nums">Showing @Model.TrayRolls.Count of @Model.TotalLineupCount flavors</p>
+                <a class="m-btn-outline" asp-page="/Catalog" asp-route-date="@nextDateIso">
+                    See full lineup &rarr;
+                </a>
+            </div>
+        }
     }
+    else
+    {
+        <div class="beans__empty">
+            <p class="m-text mb-3">Our next pickup lineup is being prepared. Request your favorite flavors for the next order or sign up for alerts below.</p>
+            <div class="d-flex flex-wrap gap-3">
+                <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
+                    <span class="m-btn__label">Request for next order</span>
+                </a>
+                <a class="m-btn-outline" asp-page="/Catalog">Browse catalog</a>
+            </div>
+        </div>
+    }
+</section>
 
-    <partial name="/Pages/Shared/Partials/_HomeSteps.cshtml" model="Model"/>
+<!-- Band 3: 4-Step Ordering Process (Secondary Brass Accent Ground) -->
+<section id="roast-days" class="roast" aria-labelledby="ordering-heading">
+    <div class="roast__head">
+        <h2 id="ordering-heading" class="lockup lockup--flood" data-8b-motion="lockup">
+            <span class="m-text-4">How ordering works</span>
+            <span class="m-text-2" data-inline-field="OrderingHeading">@Model.Copy.EffectiveOrderingHeading</span>
+            <span class="m-text-4">Four steps, one confirmation per order</span>
+        </h2>
+        <p class="roast__intro m-text" data-inline-field="OrderingIntro" data-inline-multiline="true">
+            @Model.Copy.EffectiveOrderingIntro
+        </p>
+    </div>
 
-    <partial name="/Pages/Shared/Partials/_HomeStory.cshtml" model="Model"/>
+    <div class="roast__body">
+        <ol class="roast__steps">
+            <li class="roast__step">
+                <p class="m-text-4 tabular-nums">Step 01</p>
+                <h3 class="m-text-5" data-inline-field="Step1Title">@Model.Copy.EffectiveStep1Title</h3>
+                <p class="m-text" data-inline-field="Step1Body" data-inline-multiline="true">@Model.Copy.EffectiveStep1Body</p>
+            </li>
+            <li class="roast__step">
+                <p class="m-text-4 tabular-nums">Step 02</p>
+                <h3 class="m-text-5" data-inline-field="Step2Title">@Model.Copy.EffectiveStep2Title</h3>
+                <p class="m-text" data-inline-field="Step2Body" data-inline-multiline="true">@Model.Copy.EffectiveStep2Body</p>
+            </li>
+            <li class="roast__step">
+                <p class="m-text-4 tabular-nums">Step 03</p>
+                <h3 class="m-text-5" data-inline-field="Step3Title">@Model.Copy.EffectiveStep3Title</h3>
+                <p class="m-text" data-inline-field="Step3Body" data-inline-multiline="true">@Model.Copy.EffectiveStep3Body</p>
+            </li>
+            <li class="roast__step">
+                <p class="m-text-4 tabular-nums">Step 04</p>
+                <h3 class="m-text-5" data-inline-field="Step4Title">@Model.Copy.EffectiveStep4Title</h3>
+                <p class="m-text" data-inline-field="Step4Body" data-inline-multiline="true">@Model.Copy.EffectiveStep4Body</p>
+            </li>
+        </ol>
+
+        <div class="roast__stage">
+            <div class="roast__ticket">
+                <p class="roast__ticket-head">
+                    <span class="m-text-7">Bake ticket</span>
+                    <span class="m-text-4 tabular-nums">
+                        @(nextDrop is not null ? nextDrop.PickupDay.Date.ToString("MMM d", usCulture) : "4 steps")
+                    </span>
+                </p>
+                <div class="roast__cells">
+                    <div class="roast__cell">
+                        <span class="m-text-4">Step 01</span>
+                        <div class="roast__mark">
+                            <div class="m-stamp">
+                                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
+                                    <defs><path id="ring-step-1" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
+                                    <text><textPath href="#ring-step-1" textLength="490">Pick a pickup date · see the lineup ·</textPath></text>
+                                </svg>
+                                <span class="m-stamp__word">Date</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="roast__cell">
+                        <span class="m-text-4">Step 02</span>
+                        <div class="roast__mark">
+                            <div class="m-stamp">
+                                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
+                                    <defs><path id="ring-step-2" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
+                                    <text><textPath href="#ring-step-2" textLength="490">Reserve online · secure checkout ·</textPath></text>
+                                </svg>
+                                <span class="m-stamp__word">Reserved</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="roast__cell">
+                        <span class="m-text-4">Step 03</span>
+                        <div class="roast__mark">
+                            <div class="m-stamp">
+                                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
+                                    <defs><path id="ring-step-3" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
+                                    <text><textPath href="#ring-step-3" textLength="490">Save your confirmation · show it at pickup ·</textPath></text>
+                                </svg>
+                                <span class="m-stamp__word">Saved</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="roast__cell">
+                        <span class="m-text-4">Step 04</span>
+                        <div class="roast__mark">
+                            <div class="m-stamp">
+                                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
+                                    <defs><path id="ring-step-4" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
+                                    <text><textPath href="#ring-step-4" textLength="490">Homemade glaze · ready to share ·</textPath></text>
+                                </svg>
+                                <span class="m-stamp__word">Enjoy</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Band 4: Drop Alerts / Next Bake Updates (Surface Parchment Ground) -->
+<section id="refills" class="refills" aria-labelledby="alerts-heading">
+    <div class="refills__top">
+        <div class="refills__copy">
+            <h2 id="alerts-heading" class="lockup lockup--left" data-8b-motion="lockup">
+                <span class="m-text-3">Stay in the loop</span>
+                <span class="m-text-2" data-inline-field="DropAlertsHeading">@Model.Copy.EffectiveDropAlertsHeading</span>
+                <span class="m-text-3">Pickup alerts</span>
+            </h2>
+            <p class="m-text" data-inline-field="DropAlertsBody" data-inline-multiline="true">
+                @Model.Copy.EffectiveDropAlertsBody
+            </p>
+            <form class="refills__form" method="post" asp-page="/Catalog" asp-page-handler="Subscribe">
+                <label class="visually-hidden" for="home-notify-email">Email address</label>
+                <input class="refills__input"
+                       id="home-notify-email"
+                       name="NotifyEmail"
+                       type="email"
+                       autocomplete="email"
+                       placeholder="you@example.com"
+                       required/>
+                <button class="m-btn" type="submit">
+                    <span class="m-btn__label">Notify me</span>
+                </button>
+            </form>
+        </div>
+
+        <aside class="refills__cadence" aria-label="How pickup alerts work">
+            <p class="m-text-3 mb-1">Alert cadence</p>
+            <p class="refills__cadence-title m-text-2 mb-3">New pickup dates</p>
+            <ol class="refills__cadence-steps tabular-nums">
+                <li>
+                    <span class="refills__cadence-num">01</span>
+                    <span>Email sent the moment a new pickup date opens</span>
+                </li>
+                <li>
+                    <span class="refills__cadence-num">02</span>
+                    <span>Preview the lineup and reserve before cutoff</span>
+                </li>
+                <li>
+                    <span class="refills__cadence-num">03</span>
+                    <span>Zero spam &mdash; unsubscribe in one click anytime</span>
+                </li>
+            </ol>
+        </aside>
+    </div>
+
+    <div class="refills__track">
+        <div class="refills__tin-wrap">
+            <div class="refills__tin">
+                @if (Model.DropImagePath is not null)
+                {
+                    <img src="@MediaController.MediaUrl(Model.DropImagePath)"
+                         alt="Top-down view of a frosted homemade cinnamon roll"
+                         width="640"
+                         height="640"
+                         loading="lazy"/>
+                }
+                else
+                {
+                    <div class="refills__placeholder" aria-hidden="true">
+                        <icon name="brand-mark" size="84"/>
+                    </div>
+                }
+            </div>
+            @if (isOwner)
+            {
+                <a class="owner-photo-edit-link mt-2" asp-page="/Owner/SiteContent" asp-fragment="site-photos-drop">
+                    <icon name="edit" size="13"/>
+                    <span>Change alerts photo</span>
+                </a>
+            }
+        </div>
+        <div class="refills__lid">
+            <div class="m-stamp">
+                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
+                    <defs><path id="ring-drop-lid" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
+                    <text><textPath href="#ring-drop-lid" textLength="490">New pickup dates · homemade rolls ·</textPath></text>
+                </svg>
+                <span class="m-stamp__word">Pickup</span>
+            </div>
+        </div>
+    </div>
 
     @if (Model.Testimonials.Count > 0)
     {
-        <partial name="/Pages/Shared/Partials/_HomeReviews.cshtml" model="Model"/>
+        <div class="ld-reviews">
+            <h3 class="m-text-3 mb-3">What customers say</h3>
+            <ul class="ld-reviews__list">
+                @foreach (Testimonial testimonial in Model.Testimonials)
+                {
+                    <li class="ld-reviews__item" data-8b-motion="rule">
+                        <blockquote class="m-text-6 mb-1">&ldquo;@testimonial.Quote&rdquo;</blockquote>
+                        @if (!string.IsNullOrWhiteSpace(testimonial.Attribution))
+                        {
+                            <p class="m-text-3 mb-0">@testimonial.Attribution</p>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
     }
+</section>
 
-    <partial name="/Pages/Shared/Partials/_HomeCustomCta.cshtml" model="Model"/>
-</div>
+<!-- Band 5: Contact & Pickup (Primary Navy Ground) -->
+<section id="visit" class="visit" aria-labelledby="visit-heading">
+    <div class="visit__info">
+        <h2 id="visit-heading" class="lockup lockup--flood" data-8b-motion="lockup">
+            <span class="m-text-4">Pickup &amp; contact</span>
+            <span class="m-text-2" data-inline-field="HomeAboutHeading">@Model.Copy.HomeAboutHeading</span>
+            <span class="m-text-4">@Model.StoreConfig.BasedLocation</span>
+        </h2>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Copy.HomeAboutBody))
+        {
+            <p class="m-text preserve-linebreaks visit__about" data-inline-field="HomeAboutBody" data-inline-multiline="true">@Model.Copy.HomeAboutBody</p>
+        }
+
+        <dl class="visit__list">
+            <div>
+                <dt class="m-text-4">Location</dt>
+                <dd class="m-text-6">
+                    @(string.Equals(Model.StoreConfig.CommonPickupLocation, Model.StoreConfig.BasedLocation, StringComparison.OrdinalIgnoreCase)
+                        ? Model.StoreConfig.CommonPickupLocation
+                        : $"{Model.StoreConfig.CommonPickupLocation}, {Model.StoreConfig.BasedLocation}")
+                </dd>
+            </div>
+            <div>
+                <dt class="m-text-4">Pickup</dt>
+                <dd class="m-text-6">
+                    @if (!string.IsNullOrWhiteSpace(Model.Copy.PickupInstructions))
+                    {
+                        @Model.Copy.PickupInstructions
+                    }
+                    else
+                    {
+                        <text>Free local pickup during your scheduled window. Exact collection details sent when confirmed.</text>
+                    }
+                </dd>
+            </div>
+            @foreach (ResolvedContactChannel channel in Model.StoreConfig.Channels.Take(3))
+            {
+                <div>
+                    <dt class="m-text-4">@channel.Name</dt>
+                    <dd class="m-text-6">
+                        <a class="m-link"
+                           href="@channel.Href"
+                           target="@(channel.Href.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? "_blank" : null)"
+                           rel="@(channel.Href.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? "noopener noreferrer" : null)">
+                            @channel.DisplaySubtitle
+                        </a>
+                    </dd>
+                </div>
+            }
+        </dl>
+
+        <div class="visit__actions">
+            <a class="m-btn-2" asp-page="/Contact">
+                <span class="m-btn-2__label">Send a message</span>
+            </a>
+            <a class="m-link m-text-4" asp-page="/CustomRequest">Custom orders</a>
+            <a class="m-link m-text-4" asp-page="/About">About the bakery</a>
+        </div>
+    </div>
+
+    <div class="visit__side">
+        <div class="visit__window-wrap">
+            <div class="visit__window">
+                @if (Model.VisitImagePath is not null)
+                {
+                    <img src="@MediaController.MediaUrl(Model.VisitImagePath)"
+                         alt="Airbase Bakery homemade cinnamon rolls"
+                         width="900"
+                         height="900"
+                         loading="lazy"/>
+                }
+                else
+                {
+                    <div class="visit__placeholder" aria-hidden="true">
+                        <icon name="brand-mark" size="112"/>
+                    </div>
+                }
+            </div>
+            @if (isOwner)
+            {
+                <a class="owner-photo-edit-link owner-photo-edit-link--light mt-3" asp-page="/Owner/SiteContent" asp-fragment="site-photos-about">
+                    <icon name="edit" size="13"/>
+                    <span>Change about photo</span>
+                </a>
+            }
+        </div>
+        <div class="visit__stamp">
+            <div class="m-stamp">
+                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
+                    <defs><path id="ring-visit-stamp" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
+                    <text><textPath href="#ring-visit-stamp" textLength="490">Homemade cinnamon rolls · local pickup ·</textPath></text>
+                </svg>
+                <span class="m-stamp__word">Home</span>
+            </div>
+        </div>
+    </div>
+</section>

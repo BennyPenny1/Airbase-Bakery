@@ -10,33 +10,20 @@ using Microsoft.Extensions.Options;
 namespace AirbaseBakery.UI.Infrastructure;
 
 /// <summary>
-/// Runtime resolved Okapi Bakehouse theme carrying all 14 configurable color tokens
-/// (--color-1 .. --color-14) plus uploaded logos.
+/// Runtime resolved Little Drum 3-color theme carrying the 3 configurable color tokens
+/// (--color-primary, --color-surface, --color-secondary) plus uploaded logos.
 /// </summary>
 public sealed record ResolvedTheme(
     string Primary,
+    string Surface,
     string Secondary,
-    string Tertiary,
-    string Neutral,
-    string AccentSunflower,
-    string AccentButter,
-    string AccentOrange,
-    string AccentFuchsia,
-    string AccentIce,
-    string AccentCyan,
-    string AccentBlush,
-    string AccentLavender,
-    string Wine,
-    string Midnight,
+    string? TextOverride,
     string? MutedOverride,
     string? LogoUrl,
     string? FaviconUrl,
     string? HeroImageUrl,
     string? PresetName)
 {
-    /// <summary>Browser theme-color meta value (matches Okapi primary).</summary>
-    public string PrimaryDark => Tertiary;
-
     public string ThemeCss()
     {
         var css = new StringBuilder();
@@ -44,32 +31,18 @@ public sealed record ResolvedTheme(
         void SetRaw(string name, string value) =>
             css.Append(CultureInfo.InvariantCulture, $"{name}:{value};");
 
-        // 14 Okapi Bakehouse color tokens (--color-1 through --color-14)
-        SetRaw("--color-1", Neutral);
-        SetRaw("--color-2", Secondary);
-        SetRaw("--color-3", AccentSunflower);
-        SetRaw("--color-4", AccentButter);
-        SetRaw("--color-5", AccentOrange);
-        SetRaw("--color-6", Primary);
-        SetRaw("--color-7", AccentFuchsia);
-        SetRaw("--color-8", AccentIce);
-        SetRaw("--color-9", AccentCyan);
-        SetRaw("--color-10", AccentBlush);
-        SetRaw("--color-11", Tertiary);
-        SetRaw("--color-12", Wine);
-        SetRaw("--color-13", AccentLavender);
-        SetRaw("--color-14", Midnight);
+        // Core 3-color system (Little Drum / Airbase Bakery)
+        SetRaw("--color-primary", Primary);
+        SetRaw("--color-surface", Surface);
+        SetRaw("--color-secondary", Secondary);
 
-        // Bootstrap RGB channels & legacy --ab-* aliases for seamless compatibility
+        // Bootstrap RGB channels & legacy --ab-* aliases for compatibility
         SetRaw("--bs-primary-rgb", Rgb(Primary));
-        SetRaw("--bs-link-color-rgb", Rgb(Secondary));
-        SetRaw("--bs-link-hover-color-rgb", Rgb(Primary));
+        SetRaw("--bs-link-color-rgb", Rgb(Primary));
+        SetRaw("--bs-link-hover-color-rgb", Rgb(Secondary));
         SetRaw("--ab-blue-700", Primary);
-        SetRaw("--ab-blue-900", Secondary);
-        SetRaw("--ab-blue-950", Tertiary);
-        SetRaw("--ab-cream", Neutral);
-        SetRaw("--ab-surface", Neutral);
-        SetRaw("--ab-ink", Secondary);
+        SetRaw("--ab-cream", Surface);
+        SetRaw("--ab-ink", TextOverride ?? Primary);
         if (!string.IsNullOrWhiteSpace(MutedOverride))
         {
             SetRaw("--ab-muted", MutedOverride);
@@ -90,23 +63,12 @@ public sealed record ResolvedTheme(
     }
 }
 
-/// <summary>Reads the owner's saved <see cref="SiteTheme"/> overrides and merges them with Okapi Bakehouse defaults.</summary>
+/// <summary>Reads the owner's saved <see cref="SiteTheme"/> overrides and merges them with Airbase Bakery defaults.</summary>
 public sealed partial class SiteThemeReader(StoreDbContext db, IOptions<BrandingOptions> branding)
 {
-    public const string DefaultPrimary = "#e0007a";
-    public const string DefaultSecondary = "#0e0b16";
-    public const string DefaultTertiary = "#3b308f";
-    public const string DefaultNeutral = "#ffffff";
-    public const string DefaultAccentSunflower = "#ffd24a";
-    public const string DefaultAccentButter = "#faed8f";
-    public const string DefaultAccentOrange = "#f9a220";
-    public const string DefaultAccentFuchsia = "#fd48f2";
-    public const string DefaultAccentIce = "#a6f6f8";
-    public const string DefaultAccentCyan = "#1ce8ed";
-    public const string DefaultAccentBlush = "#ffdbfd";
-    public const string DefaultAccentLavender = "#a58bf0";
-    public const string DefaultWine = "#670a2e";
-    public const string DefaultMidnight = "#1b1545";
+    public const string DefaultPrimary = "#1E324A";
+    public const string DefaultSurface = "#F5F3EE";
+    public const string DefaultSecondary = "#B87D3B";
 
     private ResolvedTheme? cached;
 
@@ -150,24 +112,14 @@ public sealed partial class SiteThemeReader(StoreDbContext db, IOptions<Branding
             ? MediaController.MediaUrl(custom.HeroImagePath)
             : null;
 
-        // Preserve explicit configuration override on Branding:Colors:MutedText when set
+        string? textOverride = custom is null && IsValidHex(c.Text) ? c.Text : null;
         string? mutedOverride = custom is null && IsValidHex(c.MutedText) ? c.MutedText : null;
 
         return new ResolvedTheme(
             Primary: Pick(custom?.PrimaryColor, c.Primary, DefaultPrimary),
-            Secondary: Pick(custom?.TextColor, c.Text, DefaultSecondary),
-            Tertiary: Pick(custom?.TertiaryColor, c.PrimaryDark, DefaultTertiary),
-            Neutral: Pick(custom?.BackgroundColor, c.Background, DefaultNeutral),
-            AccentSunflower: Pick(custom?.AccentSunflowerColor, c.Highlight, DefaultAccentSunflower),
-            AccentButter: Pick(custom?.AccentButterColor, c.Sand, DefaultAccentButter),
-            AccentOrange: Pick(custom?.AccentOrangeColor, null, DefaultAccentOrange),
-            AccentFuchsia: Pick(custom?.AccentFuchsiaColor, c.Accent, DefaultAccentFuchsia),
-            AccentIce: Pick(custom?.AccentIceColor, null, DefaultAccentIce),
-            AccentCyan: Pick(custom?.AccentCyanColor, null, DefaultAccentCyan),
-            AccentBlush: Pick(custom?.AccentBlushColor, null, DefaultAccentBlush),
-            AccentLavender: Pick(custom?.AccentLavenderColor, null, DefaultAccentLavender),
-            Wine: Pick(custom?.WineColor, c.AccentText, DefaultWine),
-            Midnight: Pick(custom?.MidnightColor, null, DefaultMidnight),
+            Surface: Pick(custom?.BackgroundColor, c.Background, DefaultSurface),
+            Secondary: Pick(custom?.AccentColor, c.Accent, DefaultSecondary),
+            TextOverride: textOverride,
             MutedOverride: mutedOverride,
             LogoUrl: logoUrl,
             FaviconUrl: faviconUrl,

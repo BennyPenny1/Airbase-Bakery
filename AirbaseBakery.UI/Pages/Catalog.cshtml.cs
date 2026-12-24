@@ -16,8 +16,8 @@ public class CatalogModel(
     StoreCalendar calendar,
     PickupScheduleService schedule,
     PickupBroadcastService broadcast,
-    CartCookie cartCookie,
-    CartPricing cartPricing) : PageModel
+    LiveCartService liveCart,
+    SiteCopyReader copyReader) : PageModel
 {
     public bool UsesScheduledPickups { get; private set; }
     public List<PickupDaySnapshot> UpcomingPickups { get; private set; } = [];
@@ -28,6 +28,7 @@ public class CatalogModel(
     public string? OrdersPausedMessage { get; private set; }
     public CartSummary CurrentCart { get; private set; } = new([], []);
     public DateOnly? CartPickupDate { get; private set; }
+    public SiteCopy Copy { get; private set; } = new();
 
     [BindProperty]
     [Required(ErrorMessage = "Enter your email address.")]
@@ -56,13 +57,28 @@ public class CatalogModel(
 
     private async Task LoadAsync(DateOnly? requestedDate)
     {
+        DateOnly today = calendar.Today;
+        Copy = await copyReader.GetAsync();
         NoticeDays = await calendar.GetNoticeDaysAsync();
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
         UsesScheduledPickups = await schedule.UsesScheduledPickupDaysAsync();
 
+        // Always load active catalog products for request mode or unscheduled storefront.
+        Products = (await db.Products.AsNoTracking()
+                .Include(p => p.Images)
+                .Where(p => p.IsAvailable && p.PriceCents > 0)
+                .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
+                .ThenBy(p => p.Name)
+                .ThenBy(p => p.Id)
+                .ToListAsync())
+            .Where(p => p.IsActiveInCatalog(today))
+            .ToList();
+
         if (UsesScheduledPickups)
         {
-            UpcomingPickups = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
+            List<PickupDaySnapshot> allUpcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
+            // Roll forward past closed/cutoff pickup dates so customers always see orderable upcoming dates.
+            UpcomingPickups = allUpcoming.Where(p => !p.IsOrderCutoffPassed).ToList();
             if (requestedDate.HasValue)
             {
                 SelectedPickup = UpcomingPickups.FirstOrDefault(p => p.PickupDay.Date == requestedDate.Value);
@@ -71,18 +87,9 @@ public class CatalogModel(
             SelectedPickup ??= UpcomingPickups.FirstOrDefault(p => p.IsOrderable)
                               ?? UpcomingPickups.FirstOrDefault();
         }
-        else
-        {
-            Products = await db.Products.AsNoTracking()
-                .Include(p => p.Images)
-                .Where(p => p.IsAvailable && p.PriceCents > 0)
-                .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-                .ThenBy(p => p.Name)
-                .ThenBy(p => p.Id)
-                .ToListAsync();
-        }
 
-        CartPickupDate = cartCookie.PickupDate;
-        CurrentCart = await cartPricing.PriceAsync(cartCookie.Read(), CartPickupDate);
+        LiveCartState cartState = await liveCart.GetAsync(includeScheduleIfEmpty: false);
+        CartPickupDate = cartState.EffectivePickupDate;
+        CurrentCart = cartState.Summary;
     }
 }

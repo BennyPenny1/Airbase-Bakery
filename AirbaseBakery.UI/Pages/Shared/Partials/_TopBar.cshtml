@@ -1,0 +1,41 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Infrastructure
+@inject LiveCartService LiveCart
+@model SiteCopy
+@{
+    int cartCount = await LiveCart.GetItemCountAsync();
+}
+<div class="nav__bar">
+    <a class="nav__logo m-text-7" asp-area="" asp-page="/Index" aria-label="Airbase Bakery, home">
+        <icon name="brand-mark" class="nav__mark" size="28"/>
+        <span>Airbase Bakery</span>
+    </a>
+
+    <div class="nav__tools">
+        <a class="m-icon-btn nav__bag"
+           asp-area=""
+           asp-page="/Cart"
+           aria-label="Your cart: @cartCount @(cartCount == 1 ? "item" : "items")">
+            <svg class="m-icon-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M5 8h14l-1.2 12H6.2z"/>
+                <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+            </svg>
+            <span class="tabular-nums" data-cart-count>@cartCount</span>
+        </a>
+
+        <div class="nav__account">
+            <partial name="/Pages/Shared/_LoginPartial.cshtml"/>
+        </div>
+
+        <button class="m-icon-btn nav__menu-btn"
+                type="button"
+                popovertarget="nav-rail"
+                aria-label="Toggle navigation menu">
+            <svg class="m-icon-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5"/>
+                <path d="M8 10.5h8M8 13.5h8"/>
+            </svg>
+            <span class="nav__menu-label">Menu</span>
+        </button>
+    </div>
+</div>

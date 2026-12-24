@@ -157,8 +157,8 @@ public class SecurityHardeningTests
 
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         using HttpResponseMessage deleted = await owner.PostEmptyFormAsync(
-            "/Owner/Orders?tab=requests",
-            $"/Owner/Orders?handler=DeleteRequest&id={saved.Id}&tab=requests");
+            "/Owner/CustomRequests",
+            $"/Owner/CustomRequests?handler=Delete&requestId={saved.Id}&tab=new");
         deleted.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         (await factory.QueryDbAsync(db => db.CustomRequests.CountAsync())).Should().Be(0);

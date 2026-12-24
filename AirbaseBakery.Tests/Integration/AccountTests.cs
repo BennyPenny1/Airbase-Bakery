@@ -16,6 +16,7 @@ public class AccountTests
             "/Identity/Account/Register",
             new Dictionary<string, string>
             {
+                ["Input.FullName"] = "Test Customer",
                 ["Input.Email"] = "customer@example.com", ["Input.Password"] = StoreFactory.CustomerPassword,
                 ["Input.ConfirmPassword"] = StoreFactory.CustomerPassword, ["Input.Role"] = "Owner"
             });

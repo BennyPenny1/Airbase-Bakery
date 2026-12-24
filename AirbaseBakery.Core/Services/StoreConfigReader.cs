@@ -76,6 +76,10 @@ public sealed record ResolvedStoreConfig(
     DateOnly? PrivacyLastUpdated,
     bool MaintenanceEnabled,
     DateTime MaintenanceBackDate,
+    string MaintenanceBadge,
+    string MaintenanceHeading,
+    string MaintenanceMessage,
+    string MaintenanceFooterNote,
     IReadOnlyList<ResolvedContactChannel> Channels)
 {
     public string PrimaryEmail =>
@@ -180,6 +184,14 @@ public sealed class StoreConfigReader(
 
         bool maintEnabled = dbSettings?.MaintenanceEnabled ?? maint.Enabled;
         DateTime maintBackDate = dbSettings?.MaintenanceBackDate ?? (maint.BackDate != default ? maint.BackDate : new DateTime(2026, 12, 25));
+        string maintBadge = string.IsNullOrWhiteSpace(dbSettings?.MaintenanceBadge) ? "Oven warming up" : dbSettings.MaintenanceBadge.Trim();
+        string maintHeading = string.IsNullOrWhiteSpace(dbSettings?.MaintenanceHeading) ? "We'll be back soon" : dbSettings.MaintenanceHeading.Trim();
+        string maintMessage = string.IsNullOrWhiteSpace(dbSettings?.MaintenanceMessage)
+            ? "We are undergoing a little maintenance. Thanks for your patience."
+            : dbSettings.MaintenanceMessage.Trim();
+        string maintFooter = string.IsNullOrWhiteSpace(dbSettings?.MaintenanceFooterNote)
+            ? "see you next pickup day!"
+            : dbSettings.MaintenanceFooterNote.Trim();
 
         cached = new ResolvedStoreConfig(
             tz,
@@ -190,6 +202,10 @@ public sealed class StoreConfigReader(
             dbSettings?.PrivacyLastUpdated,
             maintEnabled,
             maintBackDate,
+            maintBadge,
+            maintHeading,
+            maintMessage,
+            maintFooter,
             channels);
         return cached;
     }

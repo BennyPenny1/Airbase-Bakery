@@ -21,36 +21,17 @@ public class ThemeModel(
         string Name,
         bool IsBuiltIn,
         string Primary,
-        string Secondary,
-        string Tertiary,
-        string Neutral,
-        string AccentSunflower,
-        string AccentButter,
-        string AccentOrange,
-        string AccentFuchsia,
-        string AccentIce,
-        string AccentCyan,
-        string AccentBlush,
-        string AccentLavender,
-        string Wine,
-        string Midnight);
+        string Surface,
+        string Secondary);
 
     public static readonly PaletteView DefaultPalette = new(
-        null, "okapi-default", "Okapi Default", true,
+        null,
+        "airbase-default",
+        "Airbase Default",
+        true,
         SiteThemeReader.DefaultPrimary,
-        SiteThemeReader.DefaultSecondary,
-        SiteThemeReader.DefaultTertiary,
-        SiteThemeReader.DefaultNeutral,
-        SiteThemeReader.DefaultAccentSunflower,
-        SiteThemeReader.DefaultAccentButter,
-        SiteThemeReader.DefaultAccentOrange,
-        SiteThemeReader.DefaultAccentFuchsia,
-        SiteThemeReader.DefaultAccentIce,
-        SiteThemeReader.DefaultAccentCyan,
-        SiteThemeReader.DefaultAccentBlush,
-        SiteThemeReader.DefaultAccentLavender,
-        SiteThemeReader.DefaultWine,
-        SiteThemeReader.DefaultMidnight);
+        SiteThemeReader.DefaultSurface,
+        SiteThemeReader.DefaultSecondary);
 
     [BindProperty]
     public ThemeInput Input { get; set; } = new();
@@ -68,19 +49,8 @@ public class ThemeModel(
         public string? PaletteName { get; set; }
 
         [Required] public string PrimaryColor { get; set; } = DefaultPalette.Primary;
+        [Required] public string SurfaceColor { get; set; } = DefaultPalette.Surface;
         [Required] public string SecondaryColor { get; set; } = DefaultPalette.Secondary;
-        [Required] public string TertiaryColor { get; set; } = DefaultPalette.Tertiary;
-        [Required] public string NeutralColor { get; set; } = DefaultPalette.Neutral;
-        [Required] public string AccentSunflowerColor { get; set; } = DefaultPalette.AccentSunflower;
-        [Required] public string AccentButterColor { get; set; } = DefaultPalette.AccentButter;
-        [Required] public string AccentOrangeColor { get; set; } = DefaultPalette.AccentOrange;
-        [Required] public string AccentFuchsiaColor { get; set; } = DefaultPalette.AccentFuchsia;
-        [Required] public string AccentIceColor { get; set; } = DefaultPalette.AccentIce;
-        [Required] public string AccentCyanColor { get; set; } = DefaultPalette.AccentCyan;
-        [Required] public string AccentBlushColor { get; set; } = DefaultPalette.AccentBlush;
-        [Required] public string AccentLavenderColor { get; set; } = DefaultPalette.AccentLavender;
-        [Required] public string WineColor { get; set; } = DefaultPalette.Wine;
-        [Required] public string MidnightColor { get; set; } = DefaultPalette.Midnight;
         public string? PresetName { get; set; }
 
         public IFormFile? LogoFile { get; set; }
@@ -100,19 +70,8 @@ public class ThemeModel(
                 ? Palettes.FirstOrDefault(p => p.Id == id)?.Name
                 : null,
             PrimaryColor = CurrentTheme.Primary,
+            SurfaceColor = CurrentTheme.Surface,
             SecondaryColor = CurrentTheme.Secondary,
-            TertiaryColor = CurrentTheme.Tertiary,
-            NeutralColor = CurrentTheme.Neutral,
-            AccentSunflowerColor = CurrentTheme.AccentSunflower,
-            AccentButterColor = CurrentTheme.AccentButter,
-            AccentOrangeColor = CurrentTheme.AccentOrange,
-            AccentFuchsiaColor = CurrentTheme.AccentFuchsia,
-            AccentIceColor = CurrentTheme.AccentIce,
-            AccentCyanColor = CurrentTheme.AccentCyan,
-            AccentBlushColor = CurrentTheme.AccentBlush,
-            AccentLavenderColor = CurrentTheme.AccentLavender,
-            WineColor = CurrentTheme.Wine,
-            MidnightColor = CurrentTheme.Midnight,
             PresetName = CurrentTheme.PresetName ?? DefaultPalette.Key
         };
     }
@@ -170,6 +129,7 @@ public class ThemeModel(
                 {
                     saved.Name = Input.PaletteName.Trim();
                 }
+
                 CopyColorsToPalette(saved, Input);
             }
         }
@@ -194,7 +154,7 @@ public class ThemeModel(
         }
         else if (string.Equals(name, DefaultPalette.Name, StringComparison.OrdinalIgnoreCase))
         {
-            ModelState.AddModelError("Input.PaletteName", "Okapi Default is the built-in default palette. Choose a different name.");
+            ModelState.AddModelError("Input.PaletteName", "Airbase Default is the built-in default palette. Choose a different name.");
         }
 
         if (!ModelState.IsValid)
@@ -269,7 +229,7 @@ public class ThemeModel(
             }
         }
 
-        TempData.Success("Restored the Okapi Default theme colors and logos.");
+        TempData.Success("Restored the Airbase Default colors (#1E324A, #F5F3EE, #B87D3B) and logos.");
         return RedirectToPage();
     }
 
@@ -291,19 +251,8 @@ public class ThemeModel(
             p.Name,
             false,
             p.PrimaryColor,
-            p.TextColor,
-            p.TertiaryColor,
             p.BackgroundColor,
-            p.AccentSunflowerColor,
-            p.AccentButterColor,
-            p.AccentOrangeColor,
-            p.AccentFuchsiaColor,
-            p.AccentIceColor,
-            p.AccentCyanColor,
-            p.AccentBlushColor,
-            p.AccentLavenderColor,
-            p.WineColor,
-            p.MidnightColor)));
+            p.AccentColor)));
     }
 
     private async Task<SiteTheme> GetOrCreateThemeEntityAsync()
@@ -321,112 +270,61 @@ public class ThemeModel(
     private void ValidateAllColors()
     {
         ValidateColor(nameof(Input.PrimaryColor), Input.PrimaryColor);
+        ValidateColor(nameof(Input.SurfaceColor), Input.SurfaceColor);
         ValidateColor(nameof(Input.SecondaryColor), Input.SecondaryColor);
-        ValidateColor(nameof(Input.TertiaryColor), Input.TertiaryColor);
-        ValidateColor(nameof(Input.NeutralColor), Input.NeutralColor);
-        ValidateColor(nameof(Input.AccentSunflowerColor), Input.AccentSunflowerColor);
-        ValidateColor(nameof(Input.AccentButterColor), Input.AccentButterColor);
-        ValidateColor(nameof(Input.AccentOrangeColor), Input.AccentOrangeColor);
-        ValidateColor(nameof(Input.AccentFuchsiaColor), Input.AccentFuchsiaColor);
-        ValidateColor(nameof(Input.AccentIceColor), Input.AccentIceColor);
-        ValidateColor(nameof(Input.AccentCyanColor), Input.AccentCyanColor);
-        ValidateColor(nameof(Input.AccentBlushColor), Input.AccentBlushColor);
-        ValidateColor(nameof(Input.AccentLavenderColor), Input.AccentLavenderColor);
-        ValidateColor(nameof(Input.WineColor), Input.WineColor);
-        ValidateColor(nameof(Input.MidnightColor), Input.MidnightColor);
     }
 
     private static void ApplyColorsToEntity(SiteTheme entity, ThemeInput input)
     {
         string primary = Normalize(input.PrimaryColor);
+        string surface = Normalize(input.SurfaceColor);
         string secondary = Normalize(input.SecondaryColor);
-        string tertiary = Normalize(input.TertiaryColor);
-        string neutral = Normalize(input.NeutralColor);
-        string sunflower = Normalize(input.AccentSunflowerColor);
-        string butter = Normalize(input.AccentButterColor);
-        string orange = Normalize(input.AccentOrangeColor);
-        string fuchsia = Normalize(input.AccentFuchsiaColor);
-        string ice = Normalize(input.AccentIceColor);
-        string cyan = Normalize(input.AccentCyanColor);
-        string blush = Normalize(input.AccentBlushColor);
-        string lavender = Normalize(input.AccentLavenderColor);
-        string wine = Normalize(input.WineColor);
-        string midnight = Normalize(input.MidnightColor);
 
-        // 14 Okapi Bakehouse color tokens
+        // 3 Core Little Drum tokens
         entity.PrimaryColor = primary;
-        entity.TextColor = secondary;
-        entity.TertiaryColor = tertiary;
-        entity.BackgroundColor = neutral;
-        entity.AccentSunflowerColor = sunflower;
-        entity.AccentButterColor = butter;
-        entity.AccentOrangeColor = orange;
-        entity.AccentFuchsiaColor = fuchsia;
-        entity.AccentIceColor = ice;
-        entity.AccentCyanColor = cyan;
-        entity.AccentBlushColor = blush;
-        entity.AccentLavenderColor = lavender;
-        entity.WineColor = wine;
-        entity.MidnightColor = midnight;
+        entity.BackgroundColor = surface;
+        entity.AccentColor = secondary;
 
-        // Keep legacy columns synchronized for schema compatibility
-        entity.PrimaryDarkColor = tertiary;
-        entity.AccentColor = fuchsia;
-        entity.AccentTextColor = wine;
-        entity.HighlightColor = sunflower;
-        entity.SandColor = butter;
-        entity.SurfaceColor = neutral;
-        entity.SuccessColor = cyan;
-        entity.WarningColor = orange;
+        // Keep legacy schema columns synchronized cleanly
+        entity.PrimaryDarkColor = primary;
+        entity.TextColor = primary;
+        entity.BorderColor = primary;
+        entity.TertiaryColor = primary;
+        entity.MidnightColor = primary;
+        entity.SurfaceColor = surface;
+        entity.SandColor = surface;
+        entity.AccentTextColor = secondary;
+        entity.HighlightColor = secondary;
+        entity.WarningColor = secondary;
     }
 
     private static void CopyColorsToPalette(SavedThemePalette palette, ThemeInput input)
     {
         string primary = Normalize(input.PrimaryColor);
+        string surface = Normalize(input.SurfaceColor);
         string secondary = Normalize(input.SecondaryColor);
-        string tertiary = Normalize(input.TertiaryColor);
-        string neutral = Normalize(input.NeutralColor);
-        string sunflower = Normalize(input.AccentSunflowerColor);
-        string butter = Normalize(input.AccentButterColor);
-        string orange = Normalize(input.AccentOrangeColor);
-        string fuchsia = Normalize(input.AccentFuchsiaColor);
-        string ice = Normalize(input.AccentIceColor);
-        string cyan = Normalize(input.AccentCyanColor);
-        string blush = Normalize(input.AccentBlushColor);
-        string lavender = Normalize(input.AccentLavenderColor);
-        string wine = Normalize(input.WineColor);
-        string midnight = Normalize(input.MidnightColor);
 
         palette.PrimaryColor = primary;
-        palette.TextColor = secondary;
-        palette.TertiaryColor = tertiary;
-        palette.BackgroundColor = neutral;
-        palette.AccentSunflowerColor = sunflower;
-        palette.AccentButterColor = butter;
-        palette.AccentOrangeColor = orange;
-        palette.AccentFuchsiaColor = fuchsia;
-        palette.AccentIceColor = ice;
-        palette.AccentCyanColor = cyan;
-        palette.AccentBlushColor = blush;
-        palette.AccentLavenderColor = lavender;
-        palette.WineColor = wine;
-        palette.MidnightColor = midnight;
+        palette.BackgroundColor = surface;
+        palette.AccentColor = secondary;
 
-        palette.PrimaryDarkColor = tertiary;
-        palette.AccentColor = fuchsia;
-        palette.AccentTextColor = wine;
-        palette.HighlightColor = sunflower;
-        palette.SandColor = butter;
-        palette.SurfaceColor = neutral;
-        palette.SuccessColor = cyan;
-        palette.WarningColor = orange;
+        palette.PrimaryDarkColor = primary;
+        palette.TextColor = primary;
+        palette.BorderColor = primary;
+        palette.TertiaryColor = primary;
+        palette.MidnightColor = primary;
+        palette.SurfaceColor = surface;
+        palette.SandColor = surface;
+        palette.AccentTextColor = secondary;
+        palette.HighlightColor = secondary;
+        palette.WarningColor = secondary;
     }
 
     private void ValidateColor(string fieldName, string? value)
     {
         if (!SiteThemeReader.IsValidHex(value))
         {
-            ModelState.AddModelError("Input." + fieldName, "Enter a valid hex color like #e0007a.");
+            ModelState.AddModelError("Input." + fieldName, "Enter a valid hex color like #1E324A.");
         }
     }
 

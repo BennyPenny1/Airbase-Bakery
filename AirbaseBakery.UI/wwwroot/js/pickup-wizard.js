@@ -37,6 +37,7 @@
         var refundBox = document.getElementById("wiz-refund-box");
         var refundHelpOn = document.getElementById("wiz-refund-help-on");
         var refundHelpOff = document.getElementById("wiz-refund-help-off");
+        var maxRollsInput = document.getElementById("wiz-max-rolls");
         var titleInput = document.getElementById("wiz-title");
         var calendarEl = document.getElementById("wizard-calendar");
         var fcInstance = null;
@@ -47,21 +48,36 @@
             if (el) el.addEventListener("input", function () { el.dataset.userEdited = "true"; });
         });
 
+        function computeDefaultRefund(cutoffIso, pickupIso) {
+            var todayIso = calendarEl ? calendarEl.dataset.today : "";
+            var baseIso = cutoffIso || pickupIso;
+            if (!baseIso) return "";
+            var def = shiftIsoDate(baseIso, -3, todayIso);
+            if (cutoffIso && def > cutoffIso) def = cutoffIso;
+            return def;
+        }
+
         function syncRefundState() {
             var enabled = !!(allowRefundsCheck && allowRefundsCheck.checked);
             if (refundInput) {
                 refundInput.disabled = !enabled;
-                if (enabled && !refundInput.value && dateInput && dateInput.value) {
-                    var todayIso = calendarEl ? calendarEl.dataset.today : "";
-                    var def = shiftIsoDate(dateInput.value, -3, todayIso);
-                    if (cutoffInput && cutoffInput.value && def > cutoffInput.value) def = cutoffInput.value;
-                    refundInput.value = def;
+                if (enabled && !refundInput.value) {
+                    refundInput.value = computeDefaultRefund(cutoffInput ? cutoffInput.value : "", dateInput ? dateInput.value : "");
                 }
             }
             var hasActiveWindow = enabled && refundInput && !!refundInput.value;
             if (refundBox) refundBox.classList.toggle("is-refunds-off", !hasActiveWindow);
             if (refundHelpOn) refundHelpOn.hidden = !hasActiveWindow;
             if (refundHelpOff) refundHelpOff.hidden = hasActiveWindow;
+        }
+
+        if (cutoffInput) {
+            cutoffInput.addEventListener("input", function () {
+                if (refundInput && !refundInput.dataset.userEdited && allowRefundsCheck && allowRefundsCheck.checked) {
+                    refundInput.value = computeDefaultRefund(cutoffInput.value, dateInput ? dateInput.value : "");
+                    syncRefundState();
+                }
+            });
         }
 
         function paintSelectedCalendarCell() {
@@ -110,9 +126,7 @@
                 cutoffInput.value = shiftIsoDate(iso, -2, todayIso);
             }
             if (refundInput && !refundInput.dataset.userEdited && allowRefundsCheck && allowRefundsCheck.checked) {
-                var defRefund = shiftIsoDate(iso, -3, todayIso);
-                if (cutoffInput && cutoffInput.value && defRefund > cutoffInput.value) defRefund = cutoffInput.value;
-                refundInput.value = defRefund;
+                refundInput.value = computeDefaultRefund(cutoffInput ? cutoffInput.value : "", iso);
             }
 
             paintSelectedCalendarCell();
@@ -276,13 +290,15 @@
 
         function updateSummaryAndPreview() {
             var selectedCount = 0;
-            var totalRolls = 0;
-            var maxRevenueCents = 0;
+            var totalCappedRolls = 0;
+            var anyUncapped = false;
+            var dayMaxRolls = maxRollsInput && maxRollsInput.value ? parseInt(maxRollsInput.value, 10) : null;
             var menuItems = [];
 
             form.querySelectorAll("[data-wiz-product]").forEach(function (card) {
                 var selectBox = card.querySelector("[data-wiz-select]");
                 var stockInput = card.querySelector("[data-wiz-stock]");
+                var capWarning = card.querySelector("[data-wiz-cap-warning]");
                 var maxInput = card.querySelector("[data-wiz-max]");
                 var saleToggle = card.querySelector("[data-wiz-sale-toggle]");
                 var salePriceInput = card.querySelector("[data-wiz-sale-price]");
@@ -305,14 +321,25 @@
                     savingsLabel.textContent = "";
                 }
 
+                var rawCap = stockInput && stockInput.value ? parseInt(stockInput.value, 10) : null;
+                var exceedsDayCap = !!(dayMaxRolls && dayMaxRolls > 0 && rawCap && rawCap > dayMaxRolls);
+                if (capWarning) {
+                    capWarning.hidden = !exceedsDayCap;
+                    if (exceedsDayCap) {
+                        capWarning.textContent = "Cannot exceed pickup date max (" + dayMaxRolls + " rolls).";
+                    }
+                }
+
                 if (selectBox && selectBox.checked) {
-                    var qty = Math.max(1, parseInt(stockInput ? stockInput.value : "24", 10) || 24);
                     selectedCount++;
-                    totalRolls += qty;
-                    maxRevenueCents += qty * effectiveCents;
+                    if (rawCap && rawCap > 0) {
+                        totalCappedRolls += rawCap;
+                    } else {
+                        anyUncapped = true;
+                    }
                     menuItems.push({
                         name: card.dataset.productName || "",
-                        qty: qty,
+                        qty: rawCap && rawCap > 0 ? rawCap : null,
                         maxPerOrder: maxInput && maxInput.value ? parseInt(maxInput.value, 10) : null,
                         regularCents: regularCents,
                         effectiveCents: effectiveCents,
@@ -323,8 +350,7 @@
 
             var summaryEl = document.getElementById("wizard-capacity-summary");
             if (summaryEl) {
-                summaryEl.textContent = selectedCount + " bake" + (selectedCount === 1 ? "" : "s") +
-                    " · " + totalRolls + " rolls · up to " + usd.format(maxRevenueCents / 100);
+                summaryEl.textContent = selectedCount + " flavor" + (selectedCount === 1 ? "" : "s") + " on lineup";
             }
 
             var subj = document.getElementById("wiz-email-subject");
@@ -376,7 +402,7 @@
                     var sub = document.createElement("div");
                     sub.className = "text-muted";
                     sub.style.fontSize = "12px";
-                    sub.textContent = item.qty + " available" + (item.maxPerOrder ? " · max " + item.maxPerOrder + "/order" : "");
+                    sub.textContent = (item.qty ? item.qty + " max" : "Available") + (item.maxPerOrder ? " · max " + item.maxPerOrder + "/order" : "");
                     left.appendChild(title);
                     left.appendChild(sub);
 

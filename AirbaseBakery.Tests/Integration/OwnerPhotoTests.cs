@@ -42,68 +42,70 @@ public partial class OwnerPhotoTests
         PendingPhoto().Matches(html).Select(m => m.Groups[1].Value).ToArray();
 
     [Test]
-    public async Task OwnerManagesTheAboutPageSlideshow()
+    public async Task OwnerUploadsTopDownPhotoAndHomepageFallsBackToPreviousRoll()
     {
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
-        const string gallery = "/Owner/Gallery";
+        const string editor = "/Owner/ProductEdit";
 
-        // "Add files": two New tiles, nothing on the About page yet.
-        using HttpResponseMessage uploaded = await PostEditorAsync(
-            client,
-            gallery,
-            UploadAction(await client.GetStringAsync(gallery)),
-            [],
-            2);
-        uploaded.StatusCode.Should().Be(HttpStatusCode.OK);
-        string html = await uploaded.Content.ReadAsStringAsync();
-        string[] pending = PendingPhotoNames(html);
-        pending.Should().HaveCount(2);
-        (await factory.CreateBrowser().GetStringAsync("/About")).Should().NotContain("Fresh bakes gallery");
+        // Add first bake WITH a top-down photo
+        byte[] png = await TestIcons.PngAsync();
+        using (var first = new MultipartFormDataContent
+               {
+                   { new StringContent(await client.TokenAsync(editor)), "__RequestVerificationToken" },
+                   { new StringContent("First roll"), "Input.Name" },
+                   { new StringContent("5.00"), "Input.Price" },
+                   { new StringContent("1"), "Input.MinimumQuantity" },
+                   { new StringContent("true"), "Input.IsAvailable" },
+                   { new ByteArrayContent(png), "Input.TopDownPhoto", "topdown.png" }
+               })
+        {
+            (await client.PostAsync(editor, first)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
 
-        // Save in swapped order with descriptions; a blank description falls back to the default.
-        using HttpResponseMessage saved = await PostEditorAsync(
-            client,
-            gallery,
-            SaveAction(html),
-            [
-                ("Input.MediaOrder", pending[1]), ("Input.MediaOrder", pending[0]),
-                ("Input.Details[0].Key", pending[1]), ("Input.Details[0].Value.AltText", "Second tray"),
-                ("Input.Details[0].Value.Caption", "Second tray caption"),
-                ("Input.Details[1].Key", pending[0]), ("Input.Details[1].Value.AltText", string.Empty)
-            ],
-            0);
-        saved.Location().Should().Be(gallery);
-        string about = await factory.CreateBrowser().GetStringAsync("/About");
-        about.Should()
-            .Contain("Fresh bakes gallery")
-            .And.Contain("alt=\"Second tray\"")
-            .And.Contain("Pause slideshow")
-            .And.Contain($"alt=\"{UI.Pages.Owner.GalleryModel.DefaultAltText}\"");
-        about.IndexOf("Second tray", StringComparison.Ordinal)
-            .Should()
-            .BeLessThan(about.IndexOf(UI.Pages.Owner.GalleryModel.DefaultAltText, StringComparison.Ordinal));
+        // Add second bake WITHOUT a top-down photo
+        using (var second = new MultipartFormDataContent
+               {
+                   { new StringContent(await client.TokenAsync(editor)), "__RequestVerificationToken" },
+                   { new StringContent("Second roll"), "Input.Name" },
+                   { new StringContent("5.50"), "Input.Price" },
+                   { new StringContent("1"), "Input.MinimumQuantity" },
+                   { new StringContent("true"), "Input.IsAvailable" }
+               })
+        {
+            (await client.PostAsync(editor, second)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
 
-        // Tick Remove on the second one and save: gone from the slideshow and from storage.
-        List<GalleryImage> slides =
-            await factory.QueryDbAsync(db => db.GalleryImages.OrderBy(g => g.SortOrder).ToListAsync());
-        (await factory.CreateBrowser().GetAsync("/media/" + slides[1].ImagePath)).StatusCode.Should()
-            .Be(HttpStatusCode.OK);
-        using HttpResponseMessage removed = await PostEditorAsync(
-            client,
-            gallery,
-            gallery,
-            [
-                ("Input.MediaOrder", slides[0].Id.ToString()), ("Input.MediaOrder", slides[1].Id.ToString()),
-                ("Input.RemoveMedia", slides[1].Id.ToString())
-            ],
-            0);
-        removed.Location().Should().Be(gallery);
-        (await factory.QueryDbAsync(db => db.GalleryImages.CountAsync())).Should().Be(1);
-        (await factory.CreateBrowser().GetAsync("/media/" + slides[1].ImagePath)).StatusCode.Should()
-            .Be(HttpStatusCode.NotFound);
-        (await factory.QueryDbAsync(db => db.GalleryImages.SingleAsync())).AltText.Should()
-            .Be("Second tray", "saving without details keeps the existing description");
+        List<Product> products = await factory.QueryDbAsync(db => db.Products.OrderBy(p => p.Name).ToListAsync());
+        products[0].TopDownImagePath.Should().NotBeNullOrWhiteSpace();
+        products[1].TopDownImagePath.Should().BeNull();
+
+        string topDownUrl = "/media/" + products[0].TopDownImagePath;
+        (await factory.CreateBrowser().GetAsync(topDownUrl)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        string homeHtml = await factory.CreateBrowser().GetStringAsync("/");
+        homeHtml.Should().Contain(topDownUrl);
+        Regex.Matches(homeHtml, Regex.Escape($"src=\"{topDownUrl}\"")).Count.Should().BeGreaterThanOrEqualTo(2,
+            "the second roll without a top-down photo should reuse the previous roll's top-down photo");
+
+        // Remove the top-down photo from the first bake
+        string editPath = $"{editor}/{products[0].Id}";
+        using (var remove = new MultipartFormDataContent
+               {
+                   { new StringContent(await client.TokenAsync(editPath)), "__RequestVerificationToken" },
+                   { new StringContent(products[0].Id.ToString()), "Input.Id" },
+                   { new StringContent("First roll"), "Input.Name" },
+                   { new StringContent("5.00"), "Input.Price" },
+                   { new StringContent("1"), "Input.MinimumQuantity" },
+                   { new StringContent("true"), "Input.IsAvailable" },
+                   { new StringContent("true"), "Input.RemoveTopDownPhoto" }
+               })
+        {
+            (await client.PostAsync(editPath, remove)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
+
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id == products[0].Id))).TopDownImagePath.Should().BeNull();
+        (await client.GetAsync(topDownUrl)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Test]

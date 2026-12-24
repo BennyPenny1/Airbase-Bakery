@@ -1,11 +1,11 @@
 .request-sent-panel {
     max-width: 40rem;
-    background: var(--color-3);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-lg);
+    background: var(--color-surface-tint);
+    color: var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     padding: clamp(32px, 5vw, 56px) clamp(24px, 4vw, 44px);
-    box-shadow: var(--shadow-1);
+    box-shadow: none;
     transform: rotate(-1deg);
 }
 
@@ -24,7 +24,7 @@
     max-width: 44ch;
     font-family: var(--font-2);
     font-size: var(--text-body);
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 @media (max-width: 575.98px) {

@@ -17,12 +17,17 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<StripeEvent> StripeEvents => Set<StripeEvent>();
     public DbSet<CustomRequest> CustomRequests => Set<CustomRequest>();
+    public DbSet<NextOrderRequest> NextOrderRequests => Set<NextOrderRequest>();
+    public DbSet<NextOrderRequestItem> NextOrderRequestItems => Set<NextOrderRequestItem>();
     public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<CustomRequestImage> CustomRequestImages => Set<CustomRequestImage>();
     public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<ManualPayment> ManualPayments => Set<ManualPayment>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+    public DbSet<PromoCodeRecipient> PromoCodeRecipients => Set<PromoCodeRecipient>();
+    public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
+    public DbSet<CustomRequestItem> CustomRequestItems => Set<CustomRequestItem>();
     public DbSet<PickupDay> PickupDays => Set<PickupDay>();
     public DbSet<PickupDayItem> PickupDayItems => Set<PickupDayItem>();
     public DbSet<PickupSubscriber> PickupSubscribers => Set<PickupSubscriber>();
@@ -100,6 +105,7 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<ContactChannelConfig>().HasIndex(x => x.SortOrder);
         builder.Entity<SavedThemePalette>().HasIndex(x => x.Name);
 
+        builder.Entity<Product>().Property(p => p.IsSeasonal).HasDefaultValue(false);
         builder.Entity<CustomRequest>()
             .HasOne(x => x.Order)
             .WithMany()
@@ -107,5 +113,45 @@ public class StoreDbContext : IdentityDbContext
             .OnDelete(DeleteBehavior.SetNull);
         builder.Entity<CustomRequest>().HasIndex(x => x.QuoteToken).IsUnique();
         builder.Entity<CustomRequest>().HasIndex(x => x.Status);
+
+        builder.Entity<NextOrderRequest>()
+            .HasOne(x => x.TargetPickupDay)
+            .WithMany()
+            .HasForeignKey(x => x.TargetPickupDayId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<NextOrderRequest>().HasIndex(x => x.ArchivedAt);
+
+        builder.Entity<NextOrderRequestItem>()
+            .HasOne(x => x.NextOrderRequest)
+            .WithMany(r => r.Items)
+            .HasForeignKey(x => x.NextOrderRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<NextOrderRequestItem>()
+            .HasOne(x => x.Product)
+            .WithMany()
+            .HasForeignKey(x => x.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<CustomerProfile>().HasKey(p => p.UserId);
+        builder.Entity<Order>().HasIndex(x => x.ConfirmationCode);
+
+        builder.Entity<PromoCodeRecipient>()
+            .HasOne(x => x.PromoCode)
+            .WithMany(p => p.Recipients)
+            .HasForeignKey(x => x.PromoCodeId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<PromoCodeRecipient>().HasIndex(x => new { x.PromoCodeId, x.Email }).IsUnique();
+        builder.Entity<PromoCodeRecipient>().HasIndex(x => x.UserId);
+
+        builder.Entity<CustomRequestItem>()
+            .HasOne(x => x.CustomRequest)
+            .WithMany(r => r.RequestedItems)
+            .HasForeignKey(x => x.CustomRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<CustomRequestItem>()
+            .HasOne(x => x.Product)
+            .WithMany()
+            .HasForeignKey(x => x.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

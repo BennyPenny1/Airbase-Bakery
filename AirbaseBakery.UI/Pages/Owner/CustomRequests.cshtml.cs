@@ -23,14 +23,20 @@ public class CustomRequestsModel(
     OrderNotifications notifications,
     StoreCalendar calendar,
     ImageUploads images,
+    StripePaymentIntents stripe,
     IOptions<StripeOptions> stripeOptions,
     TimeProvider clock) : PageModel
 {
     public const string TabNew = "new";
+    public const string TabTally = "tally";
     public const string TabQuoted = "quoted";
     public const string TabPaid = "paid";
     public const string TabClosed = "closed";
     public const int MaxQuoteRows = 5;
+    public const int MaxQuoteLines = 50;
+
+    /// <summary>Always leaves spare rows, however many flavors the customer asked for.</summary>
+    public int QuoteRowCount => Math.Max(MaxQuoteRows, QuoteInput.Lines.Count(l => l.ProductId.HasValue) + 2);
 
     [BindProperty(SupportsGet = true)]
     public string? Tab { get; set; }
@@ -51,9 +57,12 @@ public class CustomRequestsModel(
     public Dictionary<int, Product> ProductsById { get; private set; } = [];
 
     public int NewCount { get; private set; }
+    public int TallyCount { get; private set; }
     public int QuotedCount { get; private set; }
     public int PaidCount { get; private set; }
     public int ClosedCount { get; private set; }
+    public List<NextOrderRequest> TallyRequests { get; private set; } = [];
+    public List<(string ProductName, int TotalRolls, int RequesterCount)> TallySummary { get; private set; } = [];
 
     public class CatalogBakeInput
     {
@@ -72,6 +81,8 @@ public class CustomRequestsModel(
         public string? EndTime { get; set; } = "12:00";
         public string? ApprovedPickupWindow { get; set; }
         public string? OwnerResponse { get; set; }
+        public decimal? ServiceFee { get; set; }
+        public DateOnly? PaymentCutoffDate { get; set; }
         public List<QuoteLineInput> Lines { get; set; } = [];
     }
 
@@ -84,6 +95,7 @@ public class CustomRequestsModel(
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
         await ResolveActiveTabAsync(cancellationToken);
         await LoadAsync(cancellationToken);
 
@@ -210,6 +222,24 @@ public class CustomRequestsModel(
             ModelState.AddModelError("QuoteInput.ApprovedPickupWindow", "Pickup window must be 120 characters or fewer.");
         }
 
+        // Every quote needs a cutoff, otherwise an unpaid request would never cancel itself.
+        if (QuoteInput.PaymentCutoffDate is null && QuoteInput.ApprovedPickupDate is { } approvedDate)
+        {
+            QuoteInput.PaymentCutoffDate = DefaultPaymentCutoff(approvedDate);
+        }
+
+        if (QuoteInput.PaymentCutoffDate is { } payCutoff)
+        {
+            if (payCutoff < calendar.Today)
+            {
+                ModelState.AddModelError("QuoteInput.PaymentCutoffDate", "Payment cutoff date cannot be in the past.");
+            }
+            else if (QuoteInput.ApprovedPickupDate is { } pickupDt && payCutoff > pickupDt)
+            {
+                ModelState.AddModelError("QuoteInput.PaymentCutoffDate", "Payment cutoff date must be on or before the approved pickup date.");
+            }
+        }
+
         string? ownerResponse = Clean(QuoteInput.OwnerResponse);
         if (ownerResponse is { Length: > 2000 })
         {
@@ -217,7 +247,7 @@ public class CustomRequestsModel(
         }
 
         List<QuoteLineInput> rawLines = (QuoteInput.Lines ?? [])
-            .Take(MaxQuoteRows)
+            .Take(MaxQuoteLines)
             .Where(l => l.ProductId.HasValue || l.Quantity.HasValue || l.UnitPrice.HasValue)
             .ToList();
 
@@ -274,6 +304,28 @@ public class CustomRequestsModel(
             });
         }
 
+        int? serviceFeeCents = null;
+        if (QuoteInput.ServiceFee is { } rawFee && rawFee != 0m)
+        {
+            if (rawFee < 0m || rawFee > 10000m)
+            {
+                ModelState.AddModelError("QuoteInput.ServiceFee", "Service fee must be between $0 and $10,000.");
+            }
+            else
+            {
+                serviceFeeCents = (int)Math.Round(rawFee * 100m, MidpointRounding.AwayFromZero);
+                orderItems.Add(new OrderItem
+                {
+                    ProductId = null,
+                    ProductName = "Private pickup service fee",
+                    Quantity = 1,
+                    UnitPriceCents = serviceFeeCents.Value,
+                    LineTotalCents = serviceFeeCents.Value,
+                    UnitCostCents = null
+                });
+            }
+        }
+
         if (orderItems.Sum(i => i.GetLineTotalCents()) < 50 && ModelState.IsValid)
         {
             ModelState.AddModelError("QuoteInput.Lines", "Total order amount must be at least $0.50.");
@@ -315,6 +367,8 @@ public class CustomRequestsModel(
         req.OrderId = order.Id;
         req.ApprovedPickupDate = QuoteInput.ApprovedPickupDate!.Value;
         req.ApprovedPickupWindow = resolvedWindow;
+        req.ServiceFeeCents = serviceFeeCents;
+        req.PaymentCutoffDate = QuoteInput.PaymentCutoffDate;
         req.OwnerResponse = ownerResponse;
         req.QuotedAt = now;
         req.QuoteToken = token;
@@ -372,6 +426,16 @@ public class CustomRequestsModel(
         return RedirectToPage(new { tab = TabClosed });
     }
 
+    public async Task<IActionResult> OnPostArchiveTallyAsync(CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        int count = await db.NextOrderRequests
+            .Where(r => r.ArchivedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now), cancellationToken);
+        TempData.Success($"Archived {count} next-order request{(count == 1 ? "" : "s")}.");
+        return RedirectToPage(new { tab = TabTally });
+    }
+
     public async Task<IActionResult> OnPostDeleteAsync(int requestId, string? tab, CancellationToken cancellationToken)
     {
         CustomRequest? req = await db.CustomRequests
@@ -386,6 +450,12 @@ public class CustomRequestsModel(
         List<string> imagePaths = req.Images.Select(i => i.ImagePath).ToList();
         if (req.Order is { PaymentStatus: PaymentStatuses.Pending })
         {
+            if (!await stripe.TryCancelAsync(req.Order, cancellationToken))
+            {
+                TempData.Error("A payment for this request is already going through, so it can't be deleted yet.");
+                return RedirectToPage(new { tab = NormalizeTab(tab) });
+            }
+
             req.Order.PaymentStatus = PaymentStatuses.Expired;
         }
 
@@ -417,6 +487,7 @@ public class CustomRequestsModel(
         CustomRequestStatuses.Completed => "Completed",
         CustomRequestStatuses.Declined => "Declined",
         CustomRequestStatuses.RejectedByCustomer => "Declined by customer",
+        CustomRequestStatuses.Expired => "Expired (unpaid)",
         _ => status
     };
 
@@ -452,14 +523,40 @@ public class CustomRequestsModel(
             .ToListAsync(cancellationToken);
 
         NewCount = counts.Where(c => c.Status == CustomRequestStatuses.New).Sum(c => c.Count);
+        TallyCount = await db.NextOrderRequests.AsNoTracking().CountAsync(r => r.ArchivedAt == null, cancellationToken);
         QuotedCount = counts.Where(c => c.Status == CustomRequestStatuses.Quoted).Sum(c => c.Count);
         PaidCount = counts.Where(c => c.Status == CustomRequestStatuses.Paid).Sum(c => c.Count);
         ClosedCount = counts.Where(c =>
-            c.Status is CustomRequestStatuses.Completed or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer)
+            c.Status is CustomRequestStatuses.Completed or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired)
             .Sum(c => c.Count);
+
+        if (ActiveTab == TabTally)
+        {
+            TallyRequests = await db.NextOrderRequests.AsNoTracking()
+                .Include(r => r.Items)
+                .ThenInclude(i => i.Product)
+                .Include(r => r.TargetPickupDay)
+                .Where(r => r.ArchivedAt == null)
+                .OrderByDescending(r => r.Id)
+                .ToListAsync(cancellationToken);
+
+            TallySummary = TallyRequests
+                .Where(r => r.TargetPickupDayId == null)
+                .SelectMany(r => r.Items)
+                .GroupBy(i => i.Product.Name)
+                .Select(g => (
+                    ProductName: g.Key,
+                    TotalRolls: g.Sum(x => x.Quantity),
+                    RequesterCount: g.Select(x => x.NextOrderRequestId).Distinct().Count()))
+                .OrderByDescending(x => x.TotalRolls)
+                .ThenBy(x => x.ProductName)
+                .ToList();
+        }
 
         IQueryable<CustomRequest> query = db.CustomRequests.AsNoTracking()
             .Include(r => r.Images)
+            .Include(r => r.RequestedItems)
+            .ThenInclude(i => i.Product)
             .Include(r => r.Order)
             .ThenInclude(o => o!.Items);
 
@@ -470,7 +567,8 @@ public class CustomRequestsModel(
             TabClosed => query.Where(r =>
                     r.Status == CustomRequestStatuses.Completed ||
                     r.Status == CustomRequestStatuses.Declined ||
-                    r.Status == CustomRequestStatuses.RejectedByCustomer)
+                    r.Status == CustomRequestStatuses.RejectedByCustomer ||
+                    r.Status == CustomRequestStatuses.Expired)
                 .OrderByDescending(r => r.Id),
             _ => query.Where(r => r.Status == CustomRequestStatuses.New).OrderBy(r => r.Id)
         };
@@ -495,16 +593,34 @@ public class CustomRequestsModel(
 
     private void InitializeQuoteFormOnly(CustomRequest req)
     {
+        DateOnly pickup = req.ApproximateDate ?? calendar.Today.AddDays(7);
+
         QuoteInput = new QuoteOrderInput
         {
             RequestId = req.Id,
-            ApprovedPickupDate = req.ApproximateDate ?? calendar.Today.AddDays(7),
+            ApprovedPickupDate = pickup,
+            PaymentCutoffDate = req.PaymentCutoffDate ?? DefaultPaymentCutoff(pickup),
             StartTime = "10:00",
             EndTime = "12:00",
             Lines = []
         };
 
-        if (req.CatalogProductId is { } prodId && ProductsById.TryGetValue(prodId, out Product? linked))
+        if (req.RequestedItems.Count > 0)
+        {
+            foreach (CustomRequestItem ri in req.RequestedItems.Take(MaxQuoteLines))
+            {
+                if (ProductsById.TryGetValue(ri.ProductId, out Product? prod))
+                {
+                    QuoteInput.Lines.Add(new QuoteLineInput
+                    {
+                        ProductId = prod.Id,
+                        Quantity = Math.Max(1, ri.Quantity),
+                        UnitPrice = prod.PriceCents / 100m
+                    });
+                }
+            }
+        }
+        else if (req.CatalogProductId is { } prodId && ProductsById.TryGetValue(prodId, out Product? linked))
         {
             QuoteInput.Lines.Add(new QuoteLineInput
             {
@@ -515,6 +631,16 @@ public class CustomRequestsModel(
         }
 
         PadQuoteLines();
+    }
+
+    /// <summary>Three days to pay, but no later than two days before pickup.</summary>
+    private DateOnly DefaultPaymentCutoff(DateOnly pickup)
+    {
+        DateOnly today = calendar.Today;
+        DateOnly beforePickup = pickup.AddDays(-2);
+        DateOnly threeDays = today.AddDays(3);
+        DateOnly cutoff = beforePickup < threeDays ? beforePickup : threeDays;
+        return cutoff < today ? today : cutoff;
     }
 
     private void PadQuoteLines()
@@ -528,6 +654,7 @@ public class CustomRequestsModel(
 
     private static string NormalizeTab(string? tab) => tab?.ToLowerInvariant() switch
     {
+        TabTally => TabTally,
         TabQuoted => TabQuoted,
         TabPaid => TabPaid,
         TabClosed => TabClosed,
@@ -538,7 +665,7 @@ public class CustomRequestsModel(
     {
         CustomRequestStatuses.Quoted => TabQuoted,
         CustomRequestStatuses.Paid => TabPaid,
-        CustomRequestStatuses.Completed or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer => TabClosed,
+        CustomRequestStatuses.Completed or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired => TabClosed,
         _ => TabNew
     };
 

@@ -7,9 +7,9 @@
 
 <div class="row g-4">
     <div class="col-lg-5">
-        <form method="post" asp-page-handler="Create" class="panel">
+        <form method="post" asp-page-handler="Create" class="panel" id="promo-create-form">
             <h2 class="h4 mb-1">Create a promo code</h2>
-            <p class="text-muted small mb-3">Offer a percentage or dollar discount for repeat customers, holidays, or military appreciation days.</p>
+            <p class="text-muted small mb-3">Offer a percentage or dollar discount to everyone or specific customers.</p>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
             <div class="mb-3">
@@ -29,7 +29,7 @@
                 </div>
                 <div class="col-sm-6">
                     <label class="form-label" asp-for="Input.Value">Amount</label>
-                    <input class="form-control" asp-for="Input.Value" type="number" step="0.01" min="0.01"
+                    <input class="form-control tabular-nums" asp-for="Input.Value" type="number" step="0.01" min="0.01"
                            placeholder="e.g. 10"/>
                     <span asp-validation-for="Input.Value" class="text-danger small"></span>
                 </div>
@@ -42,7 +42,7 @@
                 </div>
                 <div class="col-sm-6">
                     <label class="form-label" asp-for="Input.MaxUses">Max uses (optional)</label>
-                    <input class="form-control" asp-for="Input.MaxUses" type="number" min="1" placeholder="Unlimited"/>
+                    <input class="form-control tabular-nums" asp-for="Input.MaxUses" type="number" min="1" placeholder="Unlimited"/>
                     <span asp-validation-for="Input.MaxUses" class="text-danger small"></span>
                 </div>
             </div>
@@ -53,7 +53,58 @@
                        placeholder="e.g. Military appreciation week"/>
             </div>
 
-            <button class="btn btn-primary" type="submit">Create promo code</button>
+            <!-- Recipients Scope -->
+            <div class="p-3 border mb-3" style="background: var(--color-surface-tint);">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <div>
+                        <label class="fw-bold small mb-0" for="promo-restrict-toggle">Limit to specific customers</label>
+                        <div class="small text-muted" id="promo-scope-hint">Default: anyone can use this promo code.</div>
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" asp-for="Input.RestrictToRecipients" role="switch" id="promo-restrict-toggle"/>
+                    </div>
+                </div>
+
+                <div id="promo-recipient-picker" class="mt-3 pt-3 border-top" hidden="@(!Model.Input.RestrictToRecipients)">
+                    <label class="form-label small mb-1" for="promo-user-search">Search customers by name or email</label>
+                    <input type="search"
+                           id="promo-user-search"
+                           class="form-control form-control-sm"
+                           placeholder="Type a name or email…"
+                           autocomplete="off"/>
+                    <div id="promo-user-results" class="list-group mt-1" hidden></div>
+                    <div id="promo-selected-chips" class="d-flex flex-wrap gap-2 mt-2"></div>
+                    <div id="promo-hidden-inputs"></div>
+                    <span asp-validation-for="Input.RecipientUserIds" class="text-danger small d-block mt-1"></span>
+                </div>
+            </div>
+
+            <!-- Email Notification Toggle -->
+            <div class="p-3 border mb-4" style="background: var(--color-surface-tint);">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <div>
+                        <label class="fw-bold small mb-0" for="promo-email-toggle">Send promo email</label>
+                        <div class="small text-muted" id="promo-email-hint">Emails subscribers &amp; customers (or only selected recipients).</div>
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" asp-for="Input.SendEmail" role="switch" id="promo-email-toggle"/>
+                    </div>
+                </div>
+
+                <div id="promo-email-fields" class="mt-3 pt-3 border-top" hidden="@(!Model.Input.SendEmail)">
+                    <div class="mb-2">
+                        <label class="form-label small mb-1" asp-for="Input.EmailSubject">Email subject</label>
+                        <input class="form-control form-control-sm" asp-for="Input.EmailSubject" id="promo-email-subject" maxlength="200"/>
+                    </div>
+                    <div>
+                        <label class="form-label small mb-1" asp-for="Input.EmailBody">Email message</label>
+                        <textarea class="form-control form-control-sm" asp-for="Input.EmailBody" id="promo-email-body" rows="5" maxlength="4000"></textarea>
+                        <div class="form-text">Supports <code>{{Name}}</code>, <code>{{Code}}</code>, <code>{{Discount}}</code>, and <code>{{Expiry}}</code>.</div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn btn-primary w-100" type="submit">Create promo code</button>
         </form>
     </div>
 
@@ -72,6 +123,7 @@
                         <tr>
                             <th scope="col">Code</th>
                             <th scope="col">Discount</th>
+                            <th scope="col">Recipients</th>
                             <th scope="col">Uses</th>
                             <th scope="col">Status</th>
                             <th scope="col" class="text-end">Actions</th>
@@ -92,14 +144,24 @@
                                         <div class="small text-muted">Expires @Format.LongDate(exp)</div>
                                     }
                                 </td>
-                                <td>
+                                <td class="tabular-nums">
                                     @(promo.PercentOff is { } pct
                                         ? $"{pct}% off"
                                         : promo.AmountOffCents is { } amt
                                             ? $"{Format.Money(amt)} off"
                                             : "—")
                                 </td>
-                                <td>
+                                <td class="small">
+                                    @if (promo.IsRestrictedToRecipients)
+                                    {
+                                        <span class="m-badge m-badge--accent tabular-nums">@promo.Recipients.Count @(promo.Recipients.Count == 1 ? "customer" : "customers")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">Everyone</span>
+                                    }
+                                </td>
+                                <td class="tabular-nums">
                                     @promo.TimesUsed@(promo.MaxUses is { } max ? $" / {max}" : string.Empty)
                                 </td>
                                 <td>
@@ -123,3 +185,117 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const restrictToggle = document.getElementById('promo-restrict-toggle');
+            const scopeHint = document.getElementById('promo-scope-hint');
+            const picker = document.getElementById('promo-recipient-picker');
+            const searchInput = document.getElementById('promo-user-search');
+            const resultsBox = document.getElementById('promo-user-results');
+            const chipsBox = document.getElementById('promo-selected-chips');
+            const hiddenBox = document.getElementById('promo-hidden-inputs');
+            const emailToggle = document.getElementById('promo-email-toggle');
+            const emailFields = document.getElementById('promo-email-fields');
+            const emailHint = document.getElementById('promo-email-hint');
+            const subjInput = document.getElementById('promo-email-subject');
+            const bodyInput = document.getElementById('promo-email-body');
+
+            const tplEveryone = {
+                subject: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(PromosModel.DefaultEveryoneSubject)),
+                body: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(PromosModel.DefaultEveryoneBody))
+            };
+            const tplIndividual = {
+                subject: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(PromosModel.DefaultIndividualSubject)),
+                body: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(PromosModel.DefaultIndividualBody))
+            };
+
+            let userEditedEmail = @(Model.ViewData.ModelState.IsValid ? "false" : "true");
+            subjInput?.addEventListener('input', () => userEditedEmail = true);
+            bodyInput?.addEventListener('input', () => userEditedEmail = true);
+
+            const selected = new Map();
+
+            function renderSelected() {
+                chipsBox.replaceChildren();
+                hiddenBox.replaceChildren();
+                selected.forEach((user, id) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'm-badge m-badge--dark d-inline-flex align-items-center gap-1';
+                    chip.textContent = user.name ? `${user.name} (${user.email})` : user.email;
+                    const rm = document.createElement('button');
+                    rm.type = 'button';
+                    rm.className = 'btn-close btn-close-white ms-1';
+                    rm.style.fontSize = '0.55rem';
+                    rm.setAttribute('aria-label', 'Remove ' + user.email);
+                    rm.addEventListener('click', () => { selected.delete(id); renderSelected(); });
+                    chip.appendChild(rm);
+                    chipsBox.appendChild(chip);
+
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'Input.RecipientUserIds';
+                    hidden.value = id;
+                    hiddenBox.appendChild(hidden);
+                });
+            }
+
+            function syncToggles() {
+                const restricted = !!restrictToggle?.checked;
+                if (picker) picker.hidden = !restricted;
+                if (scopeHint) scopeHint.textContent = restricted
+                    ? 'Only selected customers can redeem this code.'
+                    : 'Default: anyone can use this promo code.';
+                if (emailHint) emailHint.textContent = restricted
+                    ? 'Sends a personal email only to the selected customers.'
+                    : 'Emails active subscribers & registered customers.';
+                if (!userEditedEmail && subjInput && bodyInput) {
+                    const tpl = restricted ? tplIndividual : tplEveryone;
+                    subjInput.value = tpl.subject;
+                    bodyInput.value = tpl.body;
+                }
+                if (emailFields) emailFields.hidden = !emailToggle?.checked;
+            }
+
+            restrictToggle?.addEventListener('change', syncToggles);
+            emailToggle?.addEventListener('change', syncToggles);
+
+            let debounce = null;
+            searchInput?.addEventListener('input', () => {
+                clearTimeout(debounce);
+                const q = searchInput.value.trim();
+                debounce = setTimeout(() => {
+                    fetch('/Owner/Promos?handler=SearchUsers&q=' + encodeURIComponent(q))
+                        .then(r => r.json())
+                        .then(users => {
+                            resultsBox.replaceChildren();
+                            if (!users.length) {
+                                resultsBox.hidden = true;
+                                return;
+                            }
+                            users.forEach(u => {
+                                const btn = document.createElement('button');
+                                btn.type = 'button';
+                                btn.className = 'list-group-item list-group-item-action py-2 px-3 small text-start';
+                                btn.textContent = u.name ? `${u.name} — ${u.email}` : u.email;
+                                btn.addEventListener('click', () => {
+                                    selected.set(u.id, u);
+                                    renderSelected();
+                                    resultsBox.hidden = true;
+                                    searchInput.value = '';
+                                });
+                                resultsBox.appendChild(btn);
+                            });
+                            resultsBox.hidden = false;
+                        })
+                        .catch(() => { resultsBox.hidden = true; });
+                }, 180);
+            });
+
+            (@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectedRecipients))).forEach(u => selected.set(u.id, u));
+            renderSelected();
+            syncToggles();
+        })();
+    </script>
+}

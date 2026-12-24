@@ -24,9 +24,8 @@ public partial class StorefrontTests
             .And.Contain("$4.25")
             .And.NotContain("Hidden roll")
             .And.NotContain("Unpriced roll")
-            .And.Contain("Custom orders")
-            .And.Contain("facebook.com/p/Airbase-Bakery")
-            .And.Contain("at least 3 days");
+            .And.Contain("Request for next order")
+            .And.Contain("facebook.com/p/Airbase-Bakery");
     }
 
     [Test]
@@ -70,7 +69,10 @@ public partial class StorefrontTests
         using var factory = new StoreFactory();
         await factory.SeedProductAsync("Maple pecan", 500);
 
-        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Maple pecan");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should()
+            .Contain("Maple pecan")
+            .And.Contain("Request for next order")
+            .And.NotContain("Add to cart", "nothing can be ordered until a pickup date is open");
     }
 
     [Test]
@@ -79,7 +81,7 @@ public partial class StorefrontTests
         using var factory = new StoreFactory();
         await factory.SeedProductAsync("Roll", 400);
         HttpClient client = factory.CreateBrowser();
-        (await client.GetStringAsync("/Catalog")).Should().Contain("Add to cart").And.NotContain("Add a new bake");
+        (await client.GetStringAsync("/Catalog")).Should().Contain("Request this flavor").And.NotContain("Add to cart").And.NotContain("Add a new bake");
 
         await client.SignInAsOwnerAsync();
 

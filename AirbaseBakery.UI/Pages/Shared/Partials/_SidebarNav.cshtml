@@ -1,0 +1,239 @@
+@using AirbaseBakery.Core.Data
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Security
+@using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.Infrastructure
+@using AirbaseBakery.UI.Pages.Owner
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@inject SignInManager<IdentityUser> SignInManager
+@inject PickupScheduleService Schedule
+@inject StoreDbContext Db
+@inject StoreCalendar Calendar
+@model SiteCopy
+@{
+    string path = Context.Request.Path.Value ?? "/";
+    string queryTab = Context.Request.Query["tab"].ToString();
+    bool isOwnerArea = path.StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);
+
+    string? Current(string prefix)
+    {
+        bool match = prefix == "/"
+            ? string.Equals(path, "/", StringComparison.OrdinalIgnoreCase) || string.Equals(path, "/Index", StringComparison.OrdinalIgnoreCase)
+            : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        return match ? "page" : null;
+    }
+
+    string? CurrentExact(params string[] pages)
+    {
+        foreach (string p in pages)
+        {
+            if (path.Equals(p, StringComparison.OrdinalIgnoreCase))
+            {
+                return "page";
+            }
+        }
+        return null;
+    }
+}
+
+@if (isOwnerArea)
+{
+    bool isDashboard = path.Equals("/Owner", StringComparison.OrdinalIgnoreCase) || path.Equals("/Owner/Index", StringComparison.OrdinalIgnoreCase);
+    bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase);
+    bool isPlanner = path.Equals("/Owner/Planner", StringComparison.OrdinalIgnoreCase);
+    bool isOrdersQueue = (path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
+                          !string.Equals(queryTab, OrdersModel.Requests, StringComparison.OrdinalIgnoreCase) &&
+                          !string.Equals(queryTab, OrdersModel.HandledRequests, StringComparison.OrdinalIgnoreCase) &&
+                          !string.Equals(queryTab, OrdersModel.Messages, StringComparison.OrdinalIgnoreCase)) ||
+                         path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
+    bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase) ||
+                            (path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
+                             (string.Equals(queryTab, OrdersModel.Requests, StringComparison.OrdinalIgnoreCase) ||
+                              string.Equals(queryTab, OrdersModel.HandledRequests, StringComparison.OrdinalIgnoreCase)));
+    bool isMessages = path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
+                      string.Equals(queryTab, OrdersModel.Messages, StringComparison.OrdinalIgnoreCase);
+    bool isBakes = path.Equals("/Owner/Products", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/Owner/ProductEdit", StringComparison.OrdinalIgnoreCase);
+
+    int toPrepare = 0;
+    int newRequests = 0;
+    int unreadMessages = 0;
+    int subscriberCount = 0;
+    int upcomingDrops = 0;
+    bool isPaused = false;
+    try
+    {
+        toPrepare = await Db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
+        newRequests = await Db.CustomRequests.CountAsync(r => r.Status == CustomRequestStatuses.New || (r.Status == string.Empty && r.HandledAt == null));
+        unreadMessages = await Db.ContactMessages.CountAsync(m => m.HandledAt == null);
+        subscriberCount = await Db.PickupSubscribers.CountAsync(s => s.IsSubscribed);
+        DateOnly today = Calendar.Today;
+        upcomingDrops = await Db.PickupDays.CountAsync(d => d.Date >= today && d.IsPublished);
+        (isPaused, _) = await Calendar.GetOrderPauseAsync();
+    }
+    catch
+    {
+        // Keep rail clean if database isn't ready.
+    }
+
+    <nav class="nav__rail nav__rail--owner" id="nav-rail" aria-label="Owner tools" popover>
+        <div class="nav__groups">
+            <a class="m-btn nav__owner-cta" asp-area="" asp-page="/Owner/PickupDateWizard">
+                <span class="m-btn__label">+ Add pickup</span>
+            </a>
+
+            <div class="nav__group">
+                <p class="nav__group-label m-text-3">Overview</p>
+                <ul class="nav__list">
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Index" aria-current="@(isDashboard ? "page" : null)">Dashboard</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Financials" aria-current="@CurrentExact("/Owner/Financials")">Financials</a></li>
+                </ul>
+            </div>
+
+            <div class="nav__group">
+                <p class="nav__group-label m-text-3">Baking</p>
+                <ul class="nav__list">
+                    <li>
+                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/PickupDates" aria-current="@(isPickupDates ? "page" : null)">
+                            <span>Pickup dates</span>@if (upcomingDrops > 0) {<text> </text><span class="nav__count tabular-nums">(@upcomingDrops)</span>}
+                        </a>
+                    </li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Planner" aria-current="@(isPlanner ? "page" : null)">Bake planner</a></li>
+                    <li>
+                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" aria-current="@(isOrdersQueue ? "page" : null)">
+                            <span>Orders</span>@if (toPrepare > 0) {<text> </text><span class="nav__count tabular-nums">(@toPrepare)</span>}
+                        </a>
+                    </li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Products" aria-current="@(isBakes ? "page" : null)">Catalog</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Promos" aria-current="@CurrentExact("/Owner/Promos")">Promos</a></li>
+                </ul>
+            </div>
+
+            <div class="nav__group">
+                <p class="nav__group-label m-text-3">Customers</p>
+                <ul class="nav__list">
+                    <li>
+                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/CustomRequests" aria-current="@(isCustomRequests ? "page" : null)">
+                            <span>Custom requests</span>@if (newRequests > 0) {<text> </text><span class="nav__count tabular-nums">(@newRequests)</span>}
+                        </a>
+                    </li>
+                    <li>
+                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/Emails" aria-current="@CurrentExact("/Owner/Emails")">
+                            <span>Email Studio</span>@if (subscriberCount > 0) {<text> </text><span class="nav__count tabular-nums">(@subscriberCount)</span>}
+                        </a>
+                    </li>
+                    <li>
+                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Messages" aria-current="@(isMessages ? "page" : null)">
+                            <span>Contact messages</span>@if (unreadMessages > 0) {<text> </text><span class="nav__count tabular-nums">(@unreadMessages)</span>}
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="nav__group">
+                <p class="nav__group-label m-text-3">Brand</p>
+                <ul class="nav__list">
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Theme" aria-current="@CurrentExact("/Owner/Theme")">Theme &amp; Logos</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/SiteContent" aria-current="@CurrentExact("/Owner/SiteContent")">Site content &amp; photos</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Settings" aria-current="@CurrentExact("/Owner/Settings")">Store settings</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="nav__rail-foot">
+            <div class="nav__mobile-auth">
+                @if (SignInManager.IsSignedIn(User))
+                {
+                    <form asp-area="Identity"
+                          asp-page="/Account/Logout"
+                          asp-route-returnUrl="/"
+                          method="post"
+                          hx-boost="false">
+                        <button type="submit" class="m-btn-outline m-btn--block">Log out</button>
+                    </form>
+                }
+            </div>
+
+            <p class="nav__note m-text-4">
+                <a class="nav__back-storefront m-link" asp-area="" asp-page="/Index">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
+                        <path d="M19 12H5M11 6l-6 6 6 6"/>
+                    </svg>
+                    <span>Back to storefront</span>
+                </a>
+            </p>
+        </div>
+    </nav>
+}
+else
+{
+    PickupDaySnapshot? nextPickup = null;
+    try
+    {
+        List<PickupDaySnapshot> upcoming = await Schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
+        nextPickup = upcoming.FirstOrDefault(p => p.IsOrderable);
+    }
+    catch
+    {
+        // On error pages or before DB init, render clean fallback.
+    }
+
+    <nav class="nav__rail" id="nav-rail" aria-label="Main" popover>
+        <ul class="nav__list">
+            <li><a class="m-link m-text-4" asp-area="" asp-page="/Index" aria-current="@Current("/")">Home</a></li>
+            <li><a class="m-link m-text-4" asp-area="" asp-page="/Catalog" aria-current="@Current("/Catalog")">Order</a></li>
+            <li><a class="m-link m-text-4" asp-area="" asp-page="/CustomRequest" aria-current="@Current("/CustomRequest")">Custom orders</a></li>
+            <li><a class="m-link m-text-4" asp-area="" asp-page="/About" aria-current="@Current("/About")">About</a></li>
+            <li><a class="m-link m-text-4" asp-area="" asp-page="/Contact" aria-current="@Current("/Contact")">Contact</a></li>
+            @if (SignInManager.IsSignedIn(User))
+            {
+                <li><a class="m-link m-text-4" asp-area="" asp-page="/Orders" aria-current="@Current("/Orders")">My orders</a></li>
+                <li><a class="m-link m-text-4" asp-area="Identity" asp-page="/Account/Manage/Index" aria-current="@Current("/Identity/Account/Manage")">Account</a></li>
+                @if (User.IsInRole(Roles.Owner))
+                {
+                    <li><a class="m-link m-text-4 nav__owner-link" asp-area="" asp-page="/Owner/Index" aria-current="@Current("/Owner")">Owner tools</a></li>
+                }
+            }
+        </ul>
+
+        <div class="nav__rail-foot">
+            <div class="nav__mobile-auth">
+                @if (SignInManager.IsSignedIn(User))
+                {
+                    <form asp-area="Identity"
+                          asp-page="/Account/Logout"
+                          asp-route-returnUrl="/"
+                          method="post"
+                          hx-boost="false">
+                        <button type="submit" class="m-btn-outline m-btn--block">Log out</button>
+                    </form>
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="m-btn-outline" asp-area="Identity" asp-page="/Account/Login">Sign in</a>
+                        <a class="m-btn" asp-area="Identity" asp-page="/Account/Register">
+                            <span class="m-btn__label">Join</span>
+                        </a>
+                    </div>
+                }
+            </div>
+
+            <p class="nav__note m-text-4">
+                <strong>Next pickup</strong>
+                @if (nextPickup is not null)
+                {
+                    <span class="tabular-nums d-block">@nextPickup.PickupDay.Date.ToString("ddd, MMM d")</span>
+                    @if (!string.IsNullOrWhiteSpace(nextPickup.PickupDay.PickupWindow))
+                    {
+                        <span class="d-block nav__note-sub">@nextPickup.PickupDay.PickupWindow</span>
+                    }
+                }
+                else
+                {
+                    <span>Next date soon</span>
+                }
+            </p>
+        </div>
+    </nav>
+}

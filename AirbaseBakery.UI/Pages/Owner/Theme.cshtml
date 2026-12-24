@@ -8,14 +8,14 @@
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">Theme &amp; Logos</h1>
-        <p class="owner-page-subtitle">Configure all 14 Okapi Bakehouse color tokens, save custom palettes, and frame your site logos.</p>
+        <p class="owner-page-subtitle">Configure the 3 core Airbase Bakery colors, save custom palettes, and frame your site logos.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/SiteContent">Edit site text</a>
-        <form method="post" asp-page-handler="Reset" class="d-inline">
+    <div class="theme-header-actions">
+        <a class="m-btn-outline" asp-page="/Owner/SiteContent">Edit site text</a>
+        <form method="post" asp-page-handler="Reset" class="d-inline-flex m-0">
             <button type="submit"
-                    class="btn btn-outline-danger btn-sm"
-                    data-confirm="Reset active colors and logos back to Okapi Default? (Your saved palettes will stay.)">
+                    class="btn btn-outline-danger"
+                    data-confirm="Reset active colors and logos back to Airbase Default (#1E324A, #F5F3EE, #B87D3B)? (Your saved palettes will stay.)">
                 Reset to Defaults
             </button>
         </form>
@@ -36,9 +36,9 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
                     <h2 id="presets-heading" class="h5 mb-0">Saved palettes</h2>
-                    <p class="small text-muted mb-0">Select Okapi Default or any saved palette to load and edit its 14 color tokens.</p>
+                    <p class="small text-muted mb-0">Select Airbase Default or any saved 3-color palette to load and edit it.</p>
                 </div>
-                <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" id="btn-new-palette">
+                <button type="button" class="m-btn-outline btn-sm d-inline-flex align-items-center gap-1" id="btn-new-palette">
                     <icon name="plus" size="14"/>
                     <span>New palette</span>
                 </button>
@@ -48,7 +48,7 @@
                 @foreach (ThemeModel.PaletteView palette in Model.Palettes)
                 {
                     bool isActive = palette.IsBuiltIn
-                        ? Model.ActivePaletteId is null && (Model.Input.PresetName is null or "okapi-default" or "classic")
+                        ? Model.ActivePaletteId is null && (Model.Input.PresetName is null or "airbase-default" or "classic")
                         : Model.ActivePaletteId == palette.Id;
                     <div class="preset-card-wrap">
                         <button type="button"
@@ -57,35 +57,22 @@
                                 data-palette-id="@(palette.Id?.ToString() ?? string.Empty)"
                                 data-palette-name="@(palette.IsBuiltIn ? string.Empty : palette.Name)"
                                 data-primary="@palette.Primary"
-                                data-secondary="@palette.Secondary"
-                                data-tertiary="@palette.Tertiary"
-                                data-neutral="@palette.Neutral"
-                                data-sunflower="@palette.AccentSunflower"
-                                data-butter="@palette.AccentButter"
-                                data-orange="@palette.AccentOrange"
-                                data-fuchsia="@palette.AccentFuchsia"
-                                data-ice="@palette.AccentIce"
-                                data-cyan="@palette.AccentCyan"
-                                data-blush="@palette.AccentBlush"
-                                data-lavender="@palette.AccentLavender"
-                                data-wine="@palette.Wine"
-                                data-midnight="@palette.Midnight">
+                                data-surface="@palette.Surface"
+                                data-secondary="@palette.Secondary">
                             <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                                 <div class="preset-swatches mb-0" aria-hidden="true">
                                     <span style="background:@palette.Primary"></span>
-                                    <span style="background:@palette.AccentSunflower"></span>
-                                    <span style="background:@palette.AccentIce"></span>
-                                    <span style="background:@palette.AccentFuchsia"></span>
-                                    <span style="background:@palette.Tertiary"></span>
+                                    <span style="background:@palette.Surface"></span>
+                                    <span style="background:@palette.Secondary"></span>
                                 </div>
                                 @if (isActive)
                                 {
-                                    <span class="status-pill status-Published preset-active-pill">Active</span>
+                                    <span class="m-badge m-badge--accent">Active</span>
                                 }
                             </div>
                             <strong class="d-block small">@palette.Name</strong>
                             <span class="text-muted preset-sub-label">
-                                @(palette.IsBuiltIn ? "Built-in Okapi defaults" : "Saved palette · click to edit")
+                                @(palette.IsBuiltIn ? "#1E324A · #F5F3EE · #B87D3B" : $"{palette.Primary} · {palette.Surface} · {palette.Secondary}")
                             </span>
                         </button>
                         @if (!palette.IsBuiltIn && palette.Id is { } delId)
@@ -104,89 +91,62 @@
             </div>
         </section>
 
-        <!-- 2. All 14 Okapi Color Tokens + Save Palette -->
+        <!-- 2. The 3 Core Color Tokens -->
         <section class="panel" aria-labelledby="colors-heading">
             <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
                 <div>
-                    <h2 id="colors-heading" class="h5 mb-0">Site color tokens (14)</h2>
-                    <p class="small text-muted mb-0">Every color token defined in DESIGN.md — changes override tokens.css across the entire storefront.</p>
+                    <h2 id="colors-heading" class="h5 mb-0">Core 3-color system</h2>
+                    <p class="small text-muted mb-0">Three colors do all the work across every page, ticket, rule, and button.</p>
                 </div>
-                <span id="theme-contrast-badge" class="status-pill status-Sent">Contrast OK</span>
+                <span id="theme-contrast-badge" class="m-badge">Contrast AA</span>
             </div>
 
             @{
-                (string GroupTitle, (string Label, string Hint, string PropName, string Value, string VarKey)[] Tokens)[] groups =
+                (string Label, string Hint, string PropName, string Value, string VarKey)[] tokens =
                 [
-                    ("Surfaces & base", [
-                        ("Neutral / surface", "Page ground, frames, fields, white chips", "NeutralColor", Model.Input.NeutralColor, "neutral"),
-                        ("Midnight", "Morning shift backdrop & deep contrast panels", "MidnightColor", Model.Input.MidnightColor, "midnight")
-                    ]),
-                    ("Text & borders", [
-                        ("Secondary / ink", "Body text, headings, 2px borders, dark badges", "SecondaryColor", Model.Input.SecondaryColor, "secondary"),
-                        ("Tertiary", "Footer ground, handwritten notes, stripes & dots", "TertiaryColor", Model.Input.TertiaryColor, "tertiary")
-                    ]),
-                    ("Brand actions", [
-                        ("Primary", "Main CTA labels & flipping lids, focus ring", "PrimaryColor", Model.Input.PrimaryColor, "primary"),
-                        ("Accent orange", "Secondary buttons, starburst stickers, low stock", "AccentOrangeColor", Model.Input.AccentOrangeColor, "orange")
-                    ]),
-                    ("Section panels & cards", [
-                        ("Accent sunflower", "Logo tab, favorites & contact panels, yellow cards", "AccentSunflowerColor", Model.Input.AccentSunflowerColor, "sunflower"),
-                        ("Accent butter", "Nav pills, story panel, favorite photo frames", "AccentButterColor", Model.Input.AccentButterColor, "butter"),
-                        ("Accent fuchsia", "Menu spotlight, mobile menu, review ribbon 1", "AccentFuchsiaColor", Model.Input.AccentFuchsiaColor, "fuchsia"),
-                        ("Accent ice", "Opening hero panel, FAQ blobs, cool panels", "AccentIceColor", Model.Input.AccentIceColor, "ice"),
-                        ("Accent blush", "How-it-works steps panel, custom cake frame", "AccentBlushColor", Model.Input.AccentBlushColor, "blush"),
-                        ("Accent lavender", "Tray cards, step cards, reason stickers", "AccentLavenderColor", Model.Input.AccentLavenderColor, "lavender")
-                    ]),
-                    ("Badges & status", [
-                        ("Accent cyan", "Link fills, cyan badges, review ribbon 2, in-stock", "AccentCyanColor", Model.Input.AccentCyanColor, "cyan"),
-                        ("Wine", "Ring mark, ribbon 2 text, errors & sold-out alerts", "WineColor", Model.Input.WineColor, "wine")
-                    ])
+                    ("Primary / Ink", "Text, 1.5px hairline rules, hero & contact dark grounds (--color-primary)", "PrimaryColor", Model.Input.PrimaryColor, "primary"),
+                    ("Surface / Paper", "Page parchment ground, text on dark & accent grounds (--color-surface)", "SurfaceColor", Model.Input.SurfaceColor, "surface"),
+                    ("Secondary / Accent", "Kickers, outlined buttons, active nav link, step section ground (--color-secondary)", "SecondaryColor", Model.Input.SecondaryColor, "secondary")
                 ];
             }
 
-            @foreach (var grp in groups)
-            {
-                <div class="color-group mb-4">
-                    <h3 class="h6 text-muted mb-2">@grp.GroupTitle</h3>
-                    <div class="color-token-grid">
-                        @foreach (var tok in grp.Tokens)
-                        {
-                            <div class="color-token-row">
-                                <input type="color"
-                                       class="color-swatch-input"
-                                       value="@tok.Value"
-                                       data-color-picker="@tok.VarKey"
-                                       aria-label="@tok.Label color picker"/>
-                                <div class="min-w-0 flex-grow-1">
-                                    <div class="fw-semibold small text-truncate">@tok.Label</div>
-                                    <div class="text-muted text-truncate color-token-hint">@tok.Hint</div>
-                                </div>
-                                <input type="text"
-                                       class="form-control form-control-sm color-hex-input tabular-nums"
-                                       name="Input.@tok.PropName"
-                                       value="@tok.Value"
-                                       data-color-hex="@tok.VarKey"
-                                       maxlength="7"
-                                       pattern="#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"
-                                       aria-label="@tok.Label hex value"
-                                       required/>
-                            </div>
-                        }
+            <div class="color-token-list mb-4">
+                @foreach (var tok in tokens)
+                {
+                    <div class="color-token-row">
+                        <input type="color"
+                               class="color-swatch-input"
+                               value="@tok.Value"
+                               data-color-picker="@tok.VarKey"
+                               aria-label="@tok.Label color picker"/>
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="fw-semibold">@tok.Label</div>
+                            <div class="text-muted small">@tok.Hint</div>
+                        </div>
+                        <input type="text"
+                               class="form-control form-control-sm color-hex-input tabular-nums"
+                               name="Input.@tok.PropName"
+                               value="@tok.Value"
+                               data-color-hex="@tok.VarKey"
+                               maxlength="7"
+                               pattern="#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"
+                               aria-label="@tok.Label hex value"
+                               required/>
                     </div>
-                </div>
-            }
+                }
+            </div>
 
             <!-- Save / Update Named Palette Bar -->
             <div class="palette-save-bar mb-3">
-                <label class="form-label small mb-1" asp-for="Input.PaletteName">Save these colors to your palette list</label>
+                <label class="form-label small mb-1" asp-for="Input.PaletteName">Save these 3 colors as a palette</label>
                 <div class="d-flex flex-wrap gap-2">
                     <input class="form-control form-control-sm flex-grow-1 palette-name-input"
                            asp-for="Input.PaletteName"
                            id="theme-palette-name-input"
-                           placeholder="e.g. Holiday Crimson, Autumn Cinnamon"/>
+                           placeholder="e.g. Winter Slate, Squadron Gold"/>
                     <button type="submit"
                             asp-page-handler="SavePalette"
-                            class="btn btn-outline-primary btn-sm text-nowrap"
+                            class="m-btn-outline btn-sm text-nowrap"
                             id="btn-save-palette">
                         @(Model.Input.EditingPaletteId.HasValue ? "Update & apply palette" : "Save & apply palette")
                     </button>
@@ -194,20 +154,22 @@
                 <span asp-validation-for="Input.PaletteName" class="text-danger small d-block mt-1"></span>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-lg w-100">Apply theme &amp; logos to storefront</button>
+            <button type="submit" class="m-btn m-btn--block">
+                <span class="m-btn__label">Apply theme &amp; logos to storefront</span>
+            </button>
         </section>
 
         <!-- 3. Logos (Exact ViewBox Framing — Main Logo + Favicon) -->
         <section class="panel" aria-labelledby="logos-heading">
             <h2 id="logos-heading" class="h5 mb-1">Logos</h2>
-            <p class="small text-muted mb-3">Drop or choose a photo for each logo slot. Drag and zoom inside the frame to crop it to the exact shape shown across your site.</p>
+            <p class="small text-muted mb-3">Drop or choose a photo for each logo slot. Drag and zoom inside the frame to crop cleanly.</p>
 
             <div class="d-flex flex-column gap-3">
                 <div class="logo-slot" data-logo-slot="logo" data-aspect="1" data-shape="circle" data-export-size="512">
                     <div class="logo-slot-head">
                         <div>
                             <h3 class="h6 mb-0">Main brand logo</h3>
-                            <p class="small text-muted mb-0">Navbar, footer, and About emblem · framed as a <strong>1:1 circle</strong> (64×64 viewBox).</p>
+                            <p class="small text-muted mb-0">Top bar, footer, and About emblem · framed as a <strong>1:1 circle</strong>.</p>
                         </div>
                         @if (Model.CurrentTheme.LogoUrl is not null)
                         {
@@ -243,11 +205,11 @@
                     </div>
                 </div>
 
-                <div class="logo-slot" data-logo-slot="favicon" data-aspect="1" data-shape="rounded" data-export-size="256">
+                <div class="logo-slot" data-logo-slot="favicon" data-aspect="1" data-shape="square" data-export-size="256">
                     <div class="logo-slot-head">
                         <div>
                             <h3 class="h6 mb-0">Browser tab icon (favicon)</h3>
-                            <p class="small text-muted mb-0">Shown in browser tabs &amp; bookmarks · framed as a <strong>1:1 square</strong>. Uses your main logo if blank.</p>
+                            <p class="small text-muted mb-0">Shown in browser tabs &amp; bookmarks · framed as a <strong>1:1 square</strong>. Uses main logo if blank.</p>
                         </div>
                         @if (Model.CurrentTheme.FaviconUrl is not null && Model.CurrentTheme.FaviconUrl != Model.CurrentTheme.LogoUrl)
                         {
@@ -259,7 +221,7 @@
                     </div>
                     <div class="logo-slot-body">
                         <div class="logo-frame-wrap">
-                            <canvas class="logo-crop-canvas shape-rounded" width="192" height="192" data-slot-canvas
+                            <canvas class="logo-crop-canvas shape-square" width="192" height="192" data-slot-canvas
                                     data-current-url="@(Model.CurrentTheme.FaviconUrl ?? string.Empty)"
                                     aria-label="Favicon crop preview"></canvas>
                             <div class="logo-drop-hint" data-slot-empty hidden="@(Model.CurrentTheme.FaviconUrl is not null)">
@@ -286,28 +248,43 @@
         </section>
     </div>
 
-    <!-- Right Sticky Live Okapi Storefront Preview -->
+    <!-- Right Sticky Live Pairing Swatches & Miniature Preview -->
     <div class="col-lg-5">
-        <div class="theme-preview-sticky">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="small fw-semibold text-muted">Live Okapi storefront preview</span>
-                <span class="small text-muted">Updates as you pick</span>
-            </div>
-            <div class="theme-mock" id="theme-live-preview" data-prev-bg="neutral" data-prev-border="secondary">
-                <div class="mock-browser-bar">
-                    <div class="mock-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                    <div class="mock-tab" data-prev-bg="neutral" data-prev-color="secondary">
-                        <img id="mock-favicon-img"
-                             src="@(Model.CurrentTheme.FaviconUrl ?? Url.Content("~/img/brand-icon.svg"))"
-                             alt=""
-                             class="mock-favicon"/>
-                        <span>Airbase Bakery</span>
+        <div class="theme-preview-sticky d-flex flex-column gap-3">
+            <!-- Pairing Swatches -->
+            <section class="panel" aria-label="Color pairing swatches">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="m-text-3">Pairing swatches</span>
+                    <span class="small text-muted">Live contrast</span>
+                </div>
+                <div class="swatch-pair-grid" id="theme-pairing-swatches">
+                    <div class="swatch-pair" data-prev-bg="surface" data-prev-color="primary" data-prev-border="primary">
+                        <span class="swatch-pair__kicker">Primary on Surface</span>
+                        <strong class="swatch-pair__sample">Fresh From The Hangar</strong>
+                        <span class="swatch-pair__ratio tabular-nums" data-ratio-pair="primary-surface">—</span>
+                    </div>
+                    <div class="swatch-pair" data-prev-bg="primary" data-prev-color="surface" data-prev-border="primary">
+                        <span class="swatch-pair__kicker">Surface on Primary</span>
+                        <strong class="swatch-pair__sample">Next Pickup Ticket</strong>
+                        <span class="swatch-pair__ratio tabular-nums" data-ratio-pair="surface-primary">—</span>
+                    </div>
+                    <div class="swatch-pair" data-prev-bg="surface" data-prev-color="secondary" data-prev-border="secondary">
+                        <span class="swatch-pair__kicker">Secondary on Surface</span>
+                        <strong class="swatch-pair__sample">Add To Cart · $4.50</strong>
+                        <span class="swatch-pair__ratio tabular-nums" data-ratio-pair="secondary-surface">—</span>
+                    </div>
+                    <div class="swatch-pair" data-prev-bg="secondary" data-prev-color="surface" data-prev-border="secondary">
+                        <span class="swatch-pair__kicker">Surface on Secondary</span>
+                        <strong class="swatch-pair__sample">How Ordering Works</strong>
+                        <span class="swatch-pair__ratio tabular-nums" data-ratio-pair="surface-secondary">—</span>
                     </div>
                 </div>
+            </section>
 
-                <!-- Okapi Floating Pill Nav Preview -->
-                <div class="mock-nav" data-prev-bg="neutral">
-                    <span class="mock-logo-tab" data-prev-bg="sunflower" data-prev-color="secondary">
+            <!-- Miniature Storefront Preview -->
+            <div class="theme-mock" id="theme-live-preview" data-prev-bg="surface" data-prev-border="primary">
+                <div class="mock-topbar" data-prev-bg="surface" data-prev-border="primary" data-prev-color="primary">
+                    <div class="d-flex align-items-center gap-2">
                         <span class="mock-logo-circle" id="mock-logo-wrap">
                             @if (Model.CurrentTheme.LogoUrl is not null)
                             {
@@ -315,63 +292,44 @@
                             }
                             else
                             {
-                                <icon name="brand-mark" size="24"/>
+                                <icon name="brand-mark" size="20"/>
                             }
                         </span>
-                        <strong class="mock-brand-title">Airbase</strong>
-                    </span>
-                    <div class="d-flex align-items-center gap-1">
-                        <span class="mock-nav-pill" data-prev-bg="butter" data-prev-color="secondary">Order</span>
-                        <span class="mock-nav-pill" data-prev-bg="butter" data-prev-color="secondary">About</span>
-                        <span class="mock-nav-cta" data-prev-bg="orange" data-prev-color="secondary">Box</span>
+                        <strong class="mock-brand-title">AIRBASE BAKERY</strong>
                     </div>
+                    <span class="mock-bag-pill tabular-nums" data-prev-color="primary">CART 2</span>
                 </div>
 
-                <!-- Okapi Ice Opening + White Lid Panel + Tilted Tray Preview -->
-                <div class="mock-hero" id="mock-hero-surface" data-prev-bg="ice">
-                    <div class="mock-lid-panel" data-prev-bg="neutral" data-prev-color="secondary">
-                        <div class="mock-hero-h1">Warm rolls. <span class="mock-ink-chip" data-prev-bg="secondary" data-prev-color="neutral">Still glazed.</span></div>
-                        <div class="mock-hero-note" data-prev-color="tertiary">Small-batch pickup bakes.</div>
-                        <div class="mock-cta-row">
-                            <span class="mock-cta-btn" data-prev-bg="primary" data-prev-color="neutral">Order rolls</span>
-                            <span class="mock-cta-lid" data-prev-bg="primary" data-prev-color="neutral">&rarr;</span>
+                <div class="mock-shell">
+                    <div class="mock-rail" data-prev-bg="surface" data-prev-border="primary" data-prev-color="primary">
+                        <span class="mock-rail-link is-active" data-prev-color="secondary">HOME</span>
+                        <span class="mock-rail-link">ORDER</span>
+                        <span class="mock-rail-link">ABOUT</span>
+                        <span class="mock-rail-link">CONTACT</span>
+                        <div class="mock-rail-note">
+                            <span data-prev-color="secondary">NEXT PICKUP</span>
+                            <strong>Sat, May 16</strong>
                         </div>
                     </div>
-                    <div class="mock-tray-wrap" id="mock-tray-stripes">
-                        <div class="mock-tray-card" data-prev-bg="cyan" data-prev-color="secondary">
-                            <span class="mock-mini-badge" data-prev-bg="secondary" data-prev-color="neutral">Fav</span>
-                            <strong>Classic</strong>
-                            <span class="tabular-nums">$3.50</span>
-                        </div>
-                        <div class="mock-tray-card is-mid" data-prev-bg="sunflower" data-prev-color="secondary">
-                            <span class="mock-mini-badge" data-prev-bg="wine" data-prev-color="neutral">Sale</span>
-                            <strong>Maple</strong>
-                            <span class="tabular-nums">$4.00</span>
-                        </div>
-                        <div class="mock-tray-card" data-prev-bg="lavender" data-prev-color="secondary">
-                            <span class="mock-mini-badge" data-prev-bg="orange" data-prev-color="secondary">4 left</span>
-                            <strong>Berry</strong>
-                            <span class="tabular-nums">$4.25</span>
-                        </div>
-                    </div>
-                </div>
 
-                <!-- Okapi Blush Steps + Midnight/Fuchsia Ribbon Preview -->
-                <div class="mock-strip-stack" data-prev-bg="neutral">
-                    <div class="mock-band" data-prev-bg="blush" data-prev-color="secondary">
-                        <span class="fw-bold small">Pre-order online, collect warm</span>
-                        <span class="mock-burst-mini" data-prev-bg="orange" data-prev-color="secondary">Fresh</span>
+                    <div class="mock-main">
+                        <div class="mock-hero" data-prev-bg="primary" data-prev-color="surface">
+                            <div class="mock-hero-kicker" data-prev-border="surface">BAKED TO ORDER</div>
+                            <div class="mock-hero-h1">FRESH FROM THE HANGAR</div>
+                            <div class="mock-hero-btn" data-prev-border="surface" data-prev-color="surface">ORDER NOW</div>
+                        </div>
+                        <div class="mock-ledger" data-prev-bg="surface" data-prev-color="primary" data-prev-border="primary">
+                            <div class="mock-ledger-name" data-prev-color="secondary">CLASSIC ROLL</div>
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="small tabular-nums fw-bold">$4.50</span>
+                                <span class="mock-cta-outline" data-prev-border="secondary" data-prev-color="secondary">ADD TO CART</span>
+                            </div>
+                        </div>
+                        <div class="mock-accent-band" data-prev-bg="secondary" data-prev-color="surface">
+                            <span>STEP 01 · PICK DATE</span>
+                            <span class="mock-stamp-mini" data-prev-border="surface">PICKUP</span>
+                        </div>
                     </div>
-                    <div class="mock-band" data-prev-bg="fuchsia" data-prev-color="secondary">
-                        <span class="fw-bold small">&ldquo;Best cinnamon rolls in town.&rdquo;</span>
-                        <span class="mock-mini-badge" data-prev-bg="midnight" data-prev-color="neutral">4 am bake</span>
-                    </div>
-                </div>
-
-                <!-- Okapi Violet Footer Preview -->
-                <div class="mock-footer" data-prev-bg="tertiary" data-prev-color="neutral">
-                    <strong class="mock-footer-word" data-prev-color="sunflower">Airbase</strong>
-                    <span class="small">Contact · Privacy</span>
                 </div>
             </div>
         </div>

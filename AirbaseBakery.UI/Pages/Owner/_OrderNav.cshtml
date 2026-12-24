@@ -16,8 +16,7 @@
        asp-page="/Owner/Orders">Order queue</a>
     <a class="nav-link @(isCalendar ? "active" : null)" aria-current="@Current(isCalendar)"
        asp-page="/Owner/Calendar">Pickup calendar</a>
-    <a class="nav-link @(isRequests ? "active" : null)" aria-current="@Current(isRequests)"
-       asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Requests">Custom requests</a>
+    <a class="nav-link" asp-page="/Owner/CustomRequests">Custom requests</a>
     <a class="nav-link @(isMessages ? "active" : null)" aria-current="@Current(isMessages)"
        asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Messages">Contact messages</a>
     <a class="nav-link @(isPayments ? "active" : null)" aria-current="@Current(isPayments)"

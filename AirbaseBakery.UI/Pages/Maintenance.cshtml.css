@@ -11,8 +11,8 @@
     padding: var(--sp-4);
     text-align: center;
     font-family: var(--font-2);
-    color: var(--color-2);
-    background: var(--color-1);
+    color: var(--color-primary);
+    background: var(--color-surface);
     overflow-y: auto;
 }
 
@@ -25,10 +25,10 @@
     align-items: center;
     justify-content: center;
     padding: clamp(28px, 5vw, 56px) var(--sp-5);
-    background: var(--color-8);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-1);
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    box-shadow: none;
 }
 
 .sign-wrap {
@@ -43,8 +43,8 @@
     width: 14px;
     height: 14px;
     border-radius: var(--radius-pill);
-    background: var(--color-2);
-    border: 3px solid var(--color-5);
+    background: var(--color-primary);
+    border: 3px solid var(--color-secondary);
     z-index: 2;
 }
 
@@ -59,12 +59,12 @@
     position: relative;
     width: 100%;
     padding: clamp(24px, 4vw, 36px) clamp(20px, 4vw, 32px);
-    border: 3px solid var(--color-2);
-    border-radius: var(--radius-md);
+    border: 3px solid var(--color-primary);
+    border-radius: var(--radius-none);
     transform: rotate(-1.5deg);
-    box-shadow: var(--shadow-1);
-    background: var(--color-3);
-    color: var(--color-2);
+    box-shadow: none;
+    background: var(--color-surface);
+    color: var(--color-primary);
 }
 
 .sign-pill {
@@ -79,7 +79,7 @@ h1 {
     line-height: 0.96;
     letter-spacing: var(--ls-display);
     margin: 0 0 var(--sp-3);
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 .msg {
@@ -87,7 +87,7 @@ h1 {
     font-family: var(--font-2);
     font-size: var(--text-body);
     line-height: var(--lh-body);
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 .sign-note {
@@ -95,7 +95,7 @@ h1 {
     font-family: var(--font-3);
     font-size: var(--text-note);
     font-weight: 500;
-    color: var(--color-11);
+    color: var(--color-secondary);
     transform: rotate(-2deg);
 }
 
@@ -110,9 +110,9 @@ h1 {
     display: inline-block;
     padding: var(--sp-2) var(--sp-4);
     border-radius: var(--radius-pill);
-    border: 2px solid var(--color-2);
-    background: var(--color-4);
-    color: var(--color-2);
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface-tint);
+    color: var(--color-primary);
     font-family: var(--font-1);
     font-size: var(--text-label);
     font-weight: 700;
@@ -124,21 +124,21 @@ h1 {
 }
 
 .owner summary:hover {
-    background: var(--color-9);
+    background: var(--color-surface-tint);
 }
 
 .owner summary:focus-visible {
-    outline: 3px solid var(--color-6);
+    outline: 3px solid var(--color-secondary);
     outline-offset: 2px;
 }
 
 .owner-form-box {
     margin-top: var(--sp-3);
     padding: var(--sp-3);
-    background: var(--color-1);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-1);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    box-shadow: none;
 }
 
 .owner-form-box ::deep form {
@@ -154,20 +154,20 @@ h1 {
     font-family: var(--font-2);
     font-size: 16px;
     padding: var(--sp-3) var(--sp-4);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
-    background: var(--color-1);
-    color: var(--color-2);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    background: var(--color-surface);
+    color: var(--color-primary);
     outline: none;
     transition: border-color var(--transition-fast);
 }
 
 .owner-form-box ::deep input::placeholder {
-    color: var(--ok-muted);
+    color: var(--color-muted);
 }
 
 .owner-form-box ::deep input:focus {
-    outline: 3px solid var(--color-6);
+    outline: 3px solid var(--color-secondary);
     outline-offset: 2px;
 }
 
@@ -177,20 +177,20 @@ h1 {
     font-weight: 700;
     padding: var(--sp-3) var(--sp-5);
     cursor: pointer;
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
-    background: var(--color-6);
-    color: var(--color-1);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    background: var(--color-secondary);
+    color: var(--color-surface);
     flex: none;
     transition: background-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .owner-form-box ::deep button:hover {
-    background: var(--ok-primary-hover);
+    background: var(--color-primary);
 }
 
 .owner-form-box ::deep button:focus-visible {
-    outline: 3px solid var(--color-2);
+    outline: 3px solid var(--color-primary);
     outline-offset: 2px;
 }
 
@@ -199,10 +199,10 @@ h1 {
 }
 
 .owner .error {
-    color: var(--color-12);
-    background: var(--color-10);
-    border: 2px solid var(--color-12);
-    border-radius: var(--radius-sm);
+    color: var(--color-error);
+    background: var(--color-surface-brass);
+    border: 2px solid var(--color-error);
+    border-radius: var(--radius-none);
     padding: var(--sp-2) var(--sp-3);
     font-family: var(--font-1);
     font-size: var(--text-xs);

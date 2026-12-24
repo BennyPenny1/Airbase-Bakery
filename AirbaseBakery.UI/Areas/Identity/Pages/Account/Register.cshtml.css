@@ -3,22 +3,22 @@
 }
 
 .ok-auth-card {
-    background: var(--color-1);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-1);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    box-shadow: none;
     overflow: hidden;
 }
 
 .ok-auth-card ::deep .ok-auth-header {
-    background: var(--color-3);
-    color: var(--color-2);
+    background: var(--color-primary);
+    color: var(--color-surface);
     padding: clamp(22px, 3vw, 32px) clamp(20px, 3vw, 32px);
-    border-bottom: 2px solid var(--color-2);
+    border-bottom: var(--hairline) solid var(--color-primary);
 }
 
 .ok-auth-card ::deep .ok-auth-subtitle {
-    color: var(--color-2);
+    color: var(--color-primary);
     font-size: var(--text-sm);
 }
 

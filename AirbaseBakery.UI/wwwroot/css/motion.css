@@ -1,0 +1,392 @@
+/* ==========================================================================
+   Airbase Bakery — Little Drum Scroll-Driven Motion & Transitions
+   Served standalone (not passed through NUglify) so modern CSS @property,
+   linear(), animation-timeline: view(), and sibling-index() work natively.
+   ========================================================================== */
+
+@property --i {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+
+@property --n {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+
+@property --refills-p {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 0;
+}
+
+/* Dynamic Next-Pickup Tray Photo Cross-Reveal (works for any item count) */
+.beans__shot {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    clip-path: circle(0% at 50% 50%);
+    transition: clip-path 0.55s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.35s ease;
+    pointer-events: none;
+}
+
+.beans__shot.is-active {
+    opacity: 1;
+    clip-path: circle(71% at 50% 50%);
+    z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .beans__shot {
+        transition: none;
+        clip-path: none;
+    }
+    .beans__shot.is-active {
+        opacity: 1;
+        clip-path: none;
+    }
+}
+
+/* Motion rules active only when reduced-motion is off and scripting is enabled */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    :root {
+        --ease-power3-out: linear(
+            0, 0.0963 2.5%, 0.1855 5%, 0.2679 7.5%, 0.3439 10%, 0.4138 12.5%,
+            0.478 15%, 0.5367 17.5%, 0.5904 20%, 0.6392 22.5%, 0.6836 25%,
+            0.7237 27.5%, 0.7599 30%, 0.7924 32.5%, 0.8215 35%, 0.8474 37.5%,
+            0.8704 40%, 0.8907 42.5%, 0.9085 45%, 0.924 47.5%, 0.9375 50%,
+            0.9491 52.5%, 0.959 55%, 0.9674 57.5%, 0.9744 60%, 0.9802 62.5%,
+            0.985 65%, 0.9888 67.5%, 0.9919 70%, 0.9943 72.5%, 0.9961 75%,
+            0.9974 77.5%, 0.9984 80%, 0.9991 82.5%, 0.9995 85%, 0.9998 87.5%,
+            0.9999 90%, 1 92.5%, 1
+        );
+        --ease-power3-inout: linear(
+            0, 0.002 12.5%, 0.0058 16.4%, 0.0123 19.8%, 0.0228 23.1%, 0.0371 26.1%,
+            0.0558 28.9%, 0.0788 31.5%, 0.0949 33%, 0.112 34.4%, 0.1314 35.8%,
+            0.1516 37.1%, 0.1739 38.4%, 0.1987 39.7%, 0.2239 40.9%, 0.2513 42.1%,
+            0.2812 43.3%, 0.3109 44.4%, 0.3429 45.5%, 0.3773 46.6%, 0.4426 48.5%,
+            0.5426 51.1%, 0.5927 52.5%, 0.648 54.2%, 0.7002 56%, 0.729 57.1%,
+            0.7558 58.2%, 0.8033 60.4%, 0.8451 62.7%, 0.8827 65.2%, 0.9004 66.6%,
+            0.9172 68.1%, 0.9317 69.6%, 0.945 71.2%, 0.9662 74.5%, 0.9816 78.1%,
+            0.9912 81.8%, 0.9971 86.2%, 0.9995 91.3%, 1
+        );
+        --ease-power4-in: linear(
+            0, 0.0003 20%, 0.0024 29.9%, 0.0079 38%, 0.0178 44.7%, 0.0257 48.1%,
+            0.0352 51.2%, 0.0463 54.1%, 0.0596 56.9%, 0.0752 59.6%, 0.0924 62.1%,
+            0.1116 64.5%, 0.134 66.9%, 0.161 69.4%, 0.1922 71.9%, 0.2249 74.2%,
+            0.262 76.5%, 0.3019 78.7%, 0.3465 80.9%, 0.3939 83%, 0.4463 85.1%,
+            0.5013 87.1%, 0.5584 89%, 0.6206 90.9%, 0.6882 92.8%, 0.7616 94.7%,
+            0.8368 96.5%, 0.9178 98.3%, 1
+        );
+        --ease-power2-inout: linear(
+            0, 0.001 6.3%, 0.0052 10.9%, 0.0135 15%, 0.0266 18.8%, 0.0456 22.5%,
+            0.0703 26%, 0.1006 29.3%, 0.1373 32.5%, 0.1745 35.2%, 0.216 37.8%,
+            0.2638 40.4%, 0.3158 42.9%, 0.3645 45%, 0.4153 47%, 0.462 48.7%,
+            0.5521 51.8%, 0.6132 54.1%, 0.6753 56.7%, 0.7303 59.3%, 0.7822 62.1%,
+            0.8285 65%, 0.8689 68%, 0.9034 71.1%, 0.9289 73.9%, 0.9507 76.9%,
+            0.968 80%, 0.9814 83.3%, 0.9906 86.7%, 0.9965 90.4%, 0.9993 94.5%, 1
+        );
+    }
+
+    /* Hero load-in choreography (plays in all browsers supporting keyframes) */
+    #opening .opening__fill {
+        animation: opening-flood-y 0.75s cubic-bezier(0.6, 0, 0.2, 1) backwards;
+    }
+
+    #opening .opening__col:nth-child(2) .opening__fill {
+        animation-delay: 0.1s;
+    }
+
+    #opening .opening__col:nth-child(1) .opening__fill {
+        animation-delay: 0.2s;
+    }
+
+    #opening .opening__say h1 > span,
+    #opening .opening__say-foot > *,
+    #opening .opening__ticket > div,
+    #opening .opening__drop > p {
+        animation: opening-rise 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) 0.28s backwards;
+    }
+
+    #opening .opening__say h1 > span:nth-child(2) {
+        animation-delay: 0.36s;
+    }
+
+    #opening .opening__say h1 > span:nth-child(3),
+    #opening .opening__say-foot > * {
+        animation-delay: 0.44s;
+    }
+
+    @media (max-width: 1023.98px) {
+        #opening .opening__fill {
+            animation-name: opening-flood-x;
+        }
+        #opening .opening__col:nth-child(1) .opening__fill {
+            animation-delay: 0s;
+        }
+        #opening .opening__col:nth-child(3) .opening__fill {
+            animation-delay: 0.2s;
+        }
+    }
+
+    @keyframes opening-flood-y {
+        from { scale: 1 0; }
+    }
+
+    @keyframes opening-flood-x {
+        from { scale: 0 1; }
+    }
+
+    @keyframes opening-rise {
+        from { transform: translateY(0.55em); opacity: 0; }
+    }
+
+    /* Revealed rules, lockups, and stamps triggered by little-drum-motion.js.
+       Keep visible by default so full-page captures and fast scrolls never show blank headings. */
+    [data-8b-motion~="rule"].is-in {
+        animation-name: motion-rule-clippath;
+        animation-duration: 0.75s;
+        animation-timing-function: var(--ease-power3-inout);
+        animation-fill-mode: both;
+    }
+
+    [data-8b-motion~="stamp"].is-in {
+        animation-name: motion-stamp-scale, motion-stamp-rotate, motion-stamp-opacity;
+        animation-duration: 0.5s;
+        animation-timing-function: var(--ease-power4-in), var(--ease-power4-in), var(--ease-power4-in);
+        animation-fill-mode: both;
+    }
+
+    [data-8b-motion~="lockup"].is-in > * {
+        animation-name: motion-lockup-translate, motion-lockup-clippath;
+        animation-duration: 0.7s;
+        animation-timing-function: var(--ease-power3-out);
+        animation-fill-mode: both;
+    }
+
+    [data-8b-motion~="lockup"].is-in > *:nth-child(2) {
+        animation-delay: 0.08s;
+    }
+
+    [data-8b-motion~="lockup"].is-in > *:nth-child(3) {
+        animation-delay: 0.16s;
+    }
+
+    @keyframes motion-rule-clippath {
+        0% { clip-path: inset(0% 100% 0% 0%); }
+        100% { clip-path: inset(0%); }
+    }
+
+    @keyframes motion-stamp-scale {
+        0% { scale: 2.1; }
+        100% { scale: 1; }
+    }
+
+    @keyframes motion-stamp-rotate {
+        0% { rotate: var(--stamp-rotate-from, -42deg); }
+        100% { rotate: var(--stamp-rotate-to, -10deg); }
+    }
+
+    @keyframes motion-stamp-opacity {
+        0% { opacity: 0; }
+        100% { opacity: 1; }
+    }
+
+    @keyframes motion-lockup-translate {
+        0% { translate: 0 55%; }
+        100% { translate: 0 0; }
+    }
+
+    @keyframes motion-lockup-clippath {
+        0% { clip-path: inset(0% 0% 100% 0%); }
+        100% { clip-path: inset(0%); }
+    }
+}
+
+/* Native CSS scroll-driven scenes (progressive enhancement) */
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+        /* Band 2: Rotate sticky circular cinnamon-roll frame over the ledger list */
+        #beans {
+            timeline-scope: --beans-list-tl;
+        }
+        #beans .beans__list {
+            view-timeline: --beans-list-tl block;
+            view-timeline-inset: 0;
+        }
+        #beans .beans__turn {
+            animation-name: beans-turn-rotate;
+            animation-timeline: --beans-list-tl;
+            animation-range: cover 20vh cover calc(100% - 45vh);
+            animation-timing-function: linear;
+            animation-fill-mode: both;
+        }
+        @keyframes beans-turn-rotate {
+            0% { rotate: 0deg; }
+            100% { rotate: 360deg; }
+        }
+
+        /* Band 3: 4-step Bake Day stamp-dropping scroll scene (exact Little Drum choreography) */
+        @supports (timeline-scope: --roast-days-t1) {
+            #roast-days {
+                timeline-scope: --roast-days-t1, --roast-days-t2, --roast-days-t3, --roast-days-t4;
+            }
+            #roast-days .roast__steps > li {
+                view-timeline-inset: 0;
+            }
+            #roast-days .roast__steps > li:nth-of-type(1) {
+                view-timeline: --roast-days-item block, --roast-days-t1 block;
+            }
+            #roast-days .roast__steps > li:nth-of-type(2) {
+                view-timeline: --roast-days-item block, --roast-days-t2 block;
+            }
+            #roast-days .roast__steps > li:nth-of-type(3) {
+                view-timeline: --roast-days-item block, --roast-days-t3 block;
+            }
+            #roast-days .roast__steps > li:nth-of-type(4) {
+                view-timeline: --roast-days-item block, --roast-days-t4 block;
+            }
+            #roast-days .roast__cells > .roast__cell > .roast__mark > .m-stamp {
+                animation-name: roast-days-stamp-scale, roast-days-stamp-rotate, roast-days-stamp-opacity, roast-days-stamp-visibility;
+                animation-timing-function: var(--ease-power4-in), var(--ease-power4-in), var(--ease-power4-in), linear;
+                animation-fill-mode: both;
+                transform: none;
+            }
+            #roast-days .roast__cells > .roast__cell {
+                animation-name: roast-days-cell-scale;
+                animation-timing-function: cubic-bezier(0.3333, 1, 0.6667, 1);
+                animation-fill-mode: both;
+                transform: none;
+            }
+            #roast-days .roast__cells > div:nth-of-type(1) > .roast__mark > .m-stamp,
+            #roast-days .roast__cells > div:nth-of-type(1) {
+                animation-timeline: --roast-days-t1;
+            }
+            #roast-days .roast__cells > div:nth-of-type(2) > .roast__mark > .m-stamp,
+            #roast-days .roast__cells > div:nth-of-type(2) {
+                animation-timeline: --roast-days-t2;
+            }
+            #roast-days .roast__cells > div:nth-of-type(3) > .roast__mark > .m-stamp,
+            #roast-days .roast__cells > div:nth-of-type(3) {
+                animation-timeline: --roast-days-t3;
+            }
+            #roast-days .roast__cells > div:nth-of-type(4) > .roast__mark > .m-stamp,
+            #roast-days .roast__cells > div:nth-of-type(4) {
+                animation-timeline: --roast-days-t4;
+            }
+            @keyframes roast-days-stamp-scale {
+                0% { scale: 2.3; }
+                100% { scale: 1; }
+            }
+            @keyframes roast-days-stamp-rotate {
+                0% { rotate: -28deg; }
+                100% { rotate: 0deg; }
+            }
+            @keyframes roast-days-stamp-opacity {
+                0% { opacity: 0; }
+                100% { opacity: 1; }
+            }
+            @keyframes roast-days-stamp-visibility {
+                0% { visibility: hidden; }
+                0.002% { visibility: visible; }
+                100% { visibility: visible; }
+            }
+            @keyframes roast-days-cell-scale {
+                0% { scale: 1; }
+                33.3333% { scale: 0.955; }
+                100% { scale: 1; }
+            }
+            @media (min-width: 1024px) {
+                #roast-days .roast__cells > .roast__cell > .roast__mark > .m-stamp {
+                    animation-range: cover 36vh cover 55.6vh;
+                }
+                #roast-days .roast__cells > .roast__cell {
+                    animation-range: cover 55.6vh cover 64vh;
+                }
+            }
+            @media (max-width: 1023.98px) {
+                #roast-days .roast__cells > .roast__cell > .roast__mark > .m-stamp {
+                    animation-range: cover 14vh cover 29.4vh;
+                }
+                #roast-days .roast__cells > .roast__cell {
+                    animation-range: cover 29.4vh cover 36vh;
+                }
+            }
+        }
+
+        /* Band 4: Rolling circular photo + DROP stamp along bottom hairline rule */
+        #refills .refills__track {
+            view-timeline: --refills-t1 block;
+            view-timeline-inset: 0;
+            container-type: inline-size;
+        }
+        #refills .refills__lid {
+            --refills-travel: calc(100cqw - var(--refills-disc));
+            animation-name: refills-lid-roll;
+            animation-timeline: --refills-t1;
+            animation-range: cover 20vh cover calc(100% - 38vh);
+            animation-timing-function: linear;
+            animation-fill-mode: both;
+            translate: calc(var(--refills-p) * -1 * var(--refills-travel)) 0;
+            rotate: calc(var(--refills-p) * -2rad * var(--refills-travel) / var(--refills-disc));
+        }
+        @keyframes refills-lid-roll {
+            0% { --refills-p: 1; }
+            100% { --refills-p: 0; }
+        }
+
+        /* Band 5: Pickup window photo un-rotates from rounded circle to square (scroll-linked) */
+        #visit {
+            timeline-scope: --visit-t1;
+        }
+        #visit .visit__window-wrap {
+            view-timeline: --visit-t1 block;
+            view-timeline-inset: 0;
+        }
+        #visit .visit__window,
+        #visit .visit__window > img {
+            animation-timeline: --visit-t1;
+            animation-range: cover 8vh cover calc(50% - 14vh);
+            animation-fill-mode: both;
+        }
+        #visit .visit__window {
+            animation-timing-function: var(--ease-power2-inout);
+        }
+        #visit .visit__window > img {
+            animation-name: visit-img-scale;
+            animation-timing-function: cubic-bezier(0.3333, 1, 0.6667, 1);
+        }
+        @media (min-width: 1024px) {
+            #visit .visit__window {
+                animation-name: visit-win-translate-d, visit-win-rotate, visit-win-clip;
+            }
+        }
+        @media (max-width: 1023.98px) {
+            #visit .visit__window {
+                animation-name: visit-win-translate-m, visit-win-rotate, visit-win-clip;
+            }
+        }
+        @keyframes visit-win-translate-d {
+            0% { translate: -24% 16%; }
+            100% { translate: 0 0; }
+        }
+        @keyframes visit-win-translate-m {
+            0% { translate: 0 12%; }
+            100% { translate: 0 0; }
+        }
+        @keyframes visit-win-rotate {
+            0% { rotate: -18deg; }
+            100% { rotate: 0deg; }
+        }
+        @keyframes visit-win-clip {
+            0% { clip-path: inset(16% round 50%); }
+            100% { clip-path: inset(0% round 0%); }
+        }
+        @keyframes visit-img-scale {
+            0% { scale: 1.24; }
+            100% { scale: 1; }
+        }
+    }
+}

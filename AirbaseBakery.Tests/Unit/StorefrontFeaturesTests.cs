@@ -129,6 +129,7 @@ public class StorefrontFeaturesTests
 
         // Once the first order is confirmed paid via StripeWebhook, TimesUsed increments and blocks further use.
         await orders.AttachPaymentIntentAsync(order, "pi_promo_1");
+        var confirmations = new OrderConfirmationService(db);
         var webhook = new StripeWebhook(
             db,
             Options.Create(new StripeOptions { WebhookSecret = FakeStripe.WebhookSecret }),
@@ -138,7 +139,9 @@ public class StorefrontFeaturesTests
                 new RecordingEmailDelivery([]),
                 Options.Create(new EmailOptions { Owner = "owner@example.com" }),
                 TimeProvider.System,
-                NullLogger<OrderNotifications>.Instance));
+                confirmations,
+                NullLogger<OrderNotifications>.Instance),
+            confirmations);
         await webhook.HandleAsync(StripePayloads.Parse(
             StripePayloads.PaymentIntentEvent("evt_promo_1", "payment_intent.succeeded", "pi_promo_1", 800)));
 
@@ -182,6 +185,7 @@ public class StorefrontFeaturesTests
             delivery,
             Options.Create(new EmailOptions { Owner = "owner@example.com" }),
             TimeProvider.System,
+            new OrderConfirmationService(db),
             NullLogger<OrderNotifications>.Instance);
 
         bool result = await notifications.SendReadyForPickupAsync(order.Id);

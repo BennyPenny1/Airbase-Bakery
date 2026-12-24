@@ -5,8 +5,9 @@ public sealed class EmailOptions
 {
     public const string Section = "Email";
     public const string Resend = "Resend";
+    public const string Smtp = "Smtp";
 
-    /// <summary>"Smtp" or "AzureCommunicationServices". Empty disables sending; notifications are recorded as failed and can be retried.</summary>
+    /// <summary>"Resend" or "Smtp". Empty disables sending; notifications are recorded as failed and can be retried.</summary>
     public string? Provider { get; set; }
 
     public string? From { get; set; }

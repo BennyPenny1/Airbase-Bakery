@@ -100,6 +100,19 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "CustomerProfiles",
+                columns: table => new
+                {
+                    UserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: false),
+                    FullName = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CustomerProfiles", x => x.UserId);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "GalleryImages",
                 columns: table => new
                 {
@@ -161,7 +174,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     RefundedCents = table.Column<long>(type: "bigint", nullable: false),
                     StripeRefundId = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
                     RefundReason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    RefundedBy = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: true)
+                    RefundedBy = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: true),
+                    ConfirmationCode = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: true),
+                    CustomerConfirmationSentAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -182,7 +197,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     FreeRefundDeadlineDate = table.Column<DateOnly>(type: "date", nullable: true),
                     OrdersClosedManually = table.Column<bool>(type: "bit", nullable: false),
                     CutoffNotificationSentAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
-                    MaxTotalOrders = table.Column<int>(type: "int", nullable: true),
+                    MaxTotalRolls = table.Column<int>(type: "int", nullable: true),
                     IsPublished = table.Column<bool>(type: "bit", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     AnnouncementSentAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true)
@@ -229,6 +244,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     MinimumQuantity = table.Column<int>(type: "int", nullable: false),
                     IsAvailable = table.Column<bool>(type: "bit", nullable: false),
                     ImagePath = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    TopDownImagePath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                    IsSeasonal = table.Column<bool>(type: "bit", nullable: false, defaultValue: false),
+                    SeasonalStartDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    SeasonalEndDate = table.Column<DateOnly>(type: "date", nullable: true),
                     IsFavorite = table.Column<bool>(type: "bit", nullable: false),
                     DisplayOrder = table.Column<int>(type: "int", nullable: true),
                     NoticeDaysOverride = table.Column<int>(type: "int", nullable: true),
@@ -255,7 +274,8 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     MaxUses = table.Column<int>(type: "int", nullable: true),
                     TimesUsed = table.Column<int>(type: "int", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false)
+                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
+                    IsRestrictedToRecipients = table.Column<bool>(type: "bit", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -301,6 +321,17 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     BorderColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
                     SuccessColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
                     WarningColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    TertiaryColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    AccentSunflowerColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    AccentButterColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    AccentOrangeColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    AccentFuchsiaColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    AccentIceColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    AccentCyanColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    AccentBlushColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    AccentLavenderColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    WineColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                    MidnightColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false)
                 },
                 constraints: table =>
@@ -324,7 +355,38 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     FooterVerse = table.Column<string>(type: "nvarchar(600)", maxLength: 600, nullable: true),
                     FooterVerseReference = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     AnnouncementBar = table.Column<string>(type: "nvarchar(240)", maxLength: 240, nullable: true),
-                    PickupInstructions = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true)
+                    PickupInstructions = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    HeroKickerTop = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    HeroHeading = table.Column<string>(type: "nvarchar(160)", maxLength: 160, nullable: true),
+                    HeroKickerBottom = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    HeroDescription = table.Column<string>(type: "nvarchar(600)", maxLength: 600, nullable: true),
+                    MenuIntro = table.Column<string>(type: "nvarchar(600)", maxLength: 600, nullable: true),
+                    OrderingHeading = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    OrderingIntro = table.Column<string>(type: "nvarchar(600)", maxLength: 600, nullable: true),
+                    Step1Title = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    Step1Body = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
+                    Step2Title = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    Step2Body = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
+                    Step3Title = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    Step3Body = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
+                    Step4Title = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    Step4Body = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
+                    DropAlertsHeading = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    DropAlertsBody = table.Column<string>(type: "nvarchar(600)", maxLength: 600, nullable: true),
+                    CatalogHeading = table.Column<string>(type: "nvarchar(160)", maxLength: 160, nullable: true),
+                    CatalogSubtitle = table.Column<string>(type: "nvarchar(600)", maxLength: 600, nullable: true),
+                    HeroPhotoPath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                    DropAlertsPhotoPath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                    AboutPhotoPath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                    AboutPagePhotoPath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                    AboutKickerTop = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    AboutKickerBottom = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    Owner1Name = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    Owner1Title = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    Owner1Bio = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    Owner2Name = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    Owner2Title = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    Owner2Bio = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -349,6 +411,17 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     BorderColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
                     SuccessColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
                     WarningColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    TertiaryColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    AccentSunflowerColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    AccentButterColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    AccentOrangeColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    AccentFuchsiaColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    AccentIceColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    AccentCyanColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    AccentBlushColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    AccentLavenderColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    WineColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
+                    MidnightColor = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
                     LogoImagePath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
                     FaviconImagePath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
                     HeroImagePath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
@@ -378,7 +451,12 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     LocationMapUrl = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     PrivacyLastUpdated = table.Column<DateOnly>(type: "date", nullable: true),
                     MaintenanceEnabled = table.Column<bool>(type: "bit", nullable: true),
-                    MaintenanceBackDate = table.Column<DateTime>(type: "datetime2", nullable: true)
+                    MaintenanceBackDate = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    MaintenanceBadge = table.Column<string>(type: "nvarchar(80)", maxLength: 80, nullable: true),
+                    MaintenanceHeading = table.Column<string>(type: "nvarchar(160)", maxLength: 160, nullable: true),
+                    MaintenanceMessage = table.Column<string>(type: "nvarchar(600)", maxLength: 600, nullable: true),
+                    MaintenanceFooterNote = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    OrderVerificationSecret = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -538,6 +616,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     QuotedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     CustomerRespondedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     QuoteToken = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                    ServiceFeeCents = table.Column<int>(type: "int", nullable: true),
+                    TargetPickupDayId = table.Column<int>(type: "int", nullable: true),
+                    PaymentCutoffDate = table.Column<DateOnly>(type: "date", nullable: true),
                     HandledAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true)
                 },
                 constraints: table =>
@@ -610,6 +691,31 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "NextOrderRequests",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    CustomerId = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    Email = table.Column<string>(type: "nvarchar(254)", maxLength: 254, nullable: false),
+                    TargetPickupDayId = table.Column<int>(type: "int", nullable: true),
+                    CustomBakeNotes = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
+                    ArchivedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_NextOrderRequests", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_NextOrderRequests_PickupDays_TargetPickupDayId",
+                        column: x => x.TargetPickupDayId,
+                        principalTable: "PickupDays",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "PickupDayItems",
                 columns: table => new
                 {
@@ -617,7 +723,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .Annotation("SqlServer:Identity", "1, 1"),
                     PickupDayId = table.Column<int>(type: "int", nullable: false),
                     ProductId = table.Column<int>(type: "int", nullable: false),
-                    StockLimit = table.Column<int>(type: "int", nullable: false),
+                    StockLimit = table.Column<int>(type: "int", nullable: true),
                     MaxPerOrder = table.Column<int>(type: "int", nullable: true),
                     SalePriceCents = table.Column<int>(type: "int", nullable: true),
                     RollingPriceStartQuantityOverride = table.Column<int>(type: "int", nullable: true),
@@ -689,6 +795,28 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "PromoCodeRecipients",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    PromoCodeId = table.Column<int>(type: "int", nullable: false),
+                    UserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    Email = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
+                    CustomerName = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PromoCodeRecipients", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PromoCodeRecipients_PromoCodes_PromoCodeId",
+                        column: x => x.PromoCodeId,
+                        principalTable: "PromoCodes",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "CustomRequestImages",
                 columns: table => new
                 {
@@ -704,6 +832,60 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         name: "FK_CustomRequestImages_CustomRequests_CustomRequestId",
                         column: x => x.CustomRequestId,
                         principalTable: "CustomRequests",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "CustomRequestItems",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    CustomRequestId = table.Column<int>(type: "int", nullable: false),
+                    ProductId = table.Column<int>(type: "int", nullable: false),
+                    Quantity = table.Column<int>(type: "int", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CustomRequestItems", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_CustomRequestItems_CustomRequests_CustomRequestId",
+                        column: x => x.CustomRequestId,
+                        principalTable: "CustomRequests",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_CustomRequestItems_Products_ProductId",
+                        column: x => x.ProductId,
+                        principalTable: "Products",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "NextOrderRequestItems",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    NextOrderRequestId = table.Column<int>(type: "int", nullable: false),
+                    ProductId = table.Column<int>(type: "int", nullable: false),
+                    Quantity = table.Column<int>(type: "int", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_NextOrderRequestItems", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_NextOrderRequestItems_NextOrderRequests_NextOrderRequestId",
+                        column: x => x.NextOrderRequestId,
+                        principalTable: "NextOrderRequests",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_NextOrderRequestItems_Products_ProductId",
+                        column: x => x.ProductId,
+                        principalTable: "Products",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -774,6 +956,16 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 column: "ImagePath");
 
             migrationBuilder.CreateIndex(
+                name: "IX_CustomRequestItems_CustomRequestId",
+                table: "CustomRequestItems",
+                column: "CustomRequestId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CustomRequestItems_ProductId",
+                table: "CustomRequestItems",
+                column: "ProductId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_CustomRequests_OrderId",
                 table: "CustomRequests",
                 column: "OrderId");
@@ -811,9 +1003,34 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 column: "Date");
 
             migrationBuilder.CreateIndex(
+                name: "IX_NextOrderRequestItems_NextOrderRequestId",
+                table: "NextOrderRequestItems",
+                column: "NextOrderRequestId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_NextOrderRequestItems_ProductId",
+                table: "NextOrderRequestItems",
+                column: "ProductId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_NextOrderRequests_ArchivedAt",
+                table: "NextOrderRequests",
+                column: "ArchivedAt");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_NextOrderRequests_TargetPickupDayId",
+                table: "NextOrderRequests",
+                column: "TargetPickupDayId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_OrderItems_OrderId",
                 table: "OrderItems",
                 column: "OrderId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Orders_ConfirmationCode",
+                table: "Orders",
+                column: "ConfirmationCode");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Orders_StripePaymentIntentId",
@@ -872,6 +1089,17 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 column: "ProductId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_PromoCodeRecipients_PromoCodeId_Email",
+                table: "PromoCodeRecipients",
+                columns: new[] { "PromoCodeId", "Email" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PromoCodeRecipients_UserId",
+                table: "PromoCodeRecipients",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_PromoCodes_Code",
                 table: "PromoCodes",
                 column: "Code",
@@ -916,7 +1144,13 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 name: "ContactMessages");
 
             migrationBuilder.DropTable(
+                name: "CustomerProfiles");
+
+            migrationBuilder.DropTable(
                 name: "CustomRequestImages");
+
+            migrationBuilder.DropTable(
+                name: "CustomRequestItems");
 
             migrationBuilder.DropTable(
                 name: "EmailCampaigns");
@@ -926,6 +1160,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
             migrationBuilder.DropTable(
                 name: "ManualPayments");
+
+            migrationBuilder.DropTable(
+                name: "NextOrderRequestItems");
 
             migrationBuilder.DropTable(
                 name: "OrderItems");
@@ -943,7 +1180,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 name: "ProductIngredients");
 
             migrationBuilder.DropTable(
-                name: "PromoCodes");
+                name: "PromoCodeRecipients");
 
             migrationBuilder.DropTable(
                 name: "Purchases");
@@ -976,13 +1213,19 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 name: "CustomRequests");
 
             migrationBuilder.DropTable(
-                name: "PickupDays");
+                name: "NextOrderRequests");
 
             migrationBuilder.DropTable(
                 name: "Products");
 
             migrationBuilder.DropTable(
+                name: "PromoCodes");
+
+            migrationBuilder.DropTable(
                 name: "Orders");
+
+            migrationBuilder.DropTable(
+                name: "PickupDays");
         }
     }
 }

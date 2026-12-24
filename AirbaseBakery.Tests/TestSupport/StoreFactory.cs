@@ -257,12 +257,19 @@ public static partial class Browser
     public static async Task RegisterAsync(
         this HttpClient client,
         string email,
-        string password = StoreFactory.CustomerPassword)
+        string password = StoreFactory.CustomerPassword,
+        string? fullName = null)
     {
+        string resolvedName = fullName ?? email.Split('@')[0];
         HttpResponseMessage response = await client.PostFormAsync(
             "/Identity/Account/Register",
             new Dictionary<string, string>
-                { ["Input.Email"] = email, ["Input.Password"] = password, ["Input.ConfirmPassword"] = password, });
+            {
+                ["Input.FullName"] = resolvedName,
+                ["Input.Email"] = email,
+                ["Input.Password"] = password,
+                ["Input.ConfirmPassword"] = password,
+            });
         response.StatusCode.Should().Be(HttpStatusCode.Redirect, "registration should succeed");
     }
 

@@ -27,7 +27,8 @@ public sealed class StripeRefunds(
 
     /// <summary>
     /// Returns true if a customer is allowed to self-refund this order without owner approval:
-    /// order is Paid, not a custom order, not yet collected, and today is on or before the pickup day's FreeRefundDeadlineDate.
+    /// order is Paid, not a custom order, still Pending fulfillment (not Ready or Collected),
+    /// has a positive total and Stripe payment intent, and today is on or before the pickup day's FreeRefundDeadlineDate.
     /// </summary>
     public async Task<(bool Allowed, DateOnly? Deadline)> GetSelfRefundEligibilityAsync(
         Order order,
@@ -35,7 +36,9 @@ public sealed class StripeRefunds(
     {
         if (order.PaymentStatus != PaymentStatuses.Paid ||
             order.IsCustomOrder ||
-            order.FulfillmentStatus == FulfillmentStatuses.Collected)
+            order.FulfillmentStatus != FulfillmentStatuses.Pending ||
+            order.TotalCents <= 0 ||
+            string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
         {
             return (false, null);
         }
@@ -58,9 +61,11 @@ public sealed class StripeRefunds(
         int orderId,
         string refundedBy,
         string? reason = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? requestingCustomerId = null)
     {
         Order? order = await db.Orders
+            .AsNoTracking()
             .Include(o => o.Items)
             .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
 
@@ -69,9 +74,23 @@ public sealed class StripeRefunds(
             return new RefundResult(false, "Order not found.");
         }
 
+        bool isCustomer = string.Equals(refundedBy, ByCustomer, StringComparison.OrdinalIgnoreCase);
+        if (isCustomer)
+        {
+            if (string.IsNullOrWhiteSpace(requestingCustomerId) || !string.Equals(order.CustomerId, requestingCustomerId, StringComparison.Ordinal))
+            {
+                return new RefundResult(false, "You do not have permission to refund this order.");
+            }
+        }
+
         if (order.PaymentStatus == PaymentStatuses.Refunded)
         {
             return new RefundResult(false, "This order has already been refunded.");
+        }
+
+        if (order.PaymentStatus == PaymentStatuses.Refunding)
+        {
+            return new RefundResult(false, "A refund for this order is already being processed.");
         }
 
         if (order.PaymentStatus != PaymentStatuses.Paid)
@@ -79,16 +98,24 @@ public sealed class StripeRefunds(
             return new RefundResult(false, "Only paid orders can be refunded.");
         }
 
-        if (string.Equals(refundedBy, ByCustomer, StringComparison.OrdinalIgnoreCase))
+        if (isCustomer)
         {
-            (bool allowed, DateOnly? deadline) = await GetSelfRefundEligibilityAsync(order, cancellationToken);
+            (bool allowed, _) = await GetSelfRefundEligibilityAsync(order, cancellationToken);
             if (!allowed)
             {
-                string msg = deadline is { } d
-                    ? $"The free refund window closed on {d:MMMM d, yyyy}. All orders are final after that date — please contact us if you need help."
-                    : "Self-service refunds are not available for this order. Please contact us if you need help.";
-                return new RefundResult(false, msg);
+                return new RefundResult(false, "This order can no longer be cancelled online. Please contact us if you need help.");
             }
+        }
+
+        // Atomic lock so concurrent requests cannot double-refund the same order.
+        int claimed = await db.Orders
+            .Where(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Refunding),
+                cancellationToken);
+        if (claimed == 0)
+        {
+            return new RefundResult(false, "This order has already been refunded or is currently being processed.");
         }
 
         string? stripeRefundId = null;
@@ -96,6 +123,7 @@ public sealed class StripeRefunds(
         {
             if (!stripeOptions.Value.IsConfigured)
             {
+                await RevertClaimAsync(orderId, cancellationToken);
                 return new RefundResult(false, "Stripe is not configured on this server, so the card refund could not be processed.");
             }
 
@@ -121,18 +149,31 @@ public sealed class StripeRefunds(
             }
             catch (StripeException ex)
             {
+                await RevertClaimAsync(orderId, cancellationToken);
                 logger.LogError(ex, "Stripe refund failed for order {OrderId}", order.Id);
                 return new RefundResult(false, $"Stripe could not process the refund: {ex.StripeError?.Message ?? ex.Message}");
             }
+            catch (Exception ex)
+            {
+                await RevertClaimAsync(orderId, cancellationToken);
+                logger.LogError(ex, "Unexpected refund failure for order {OrderId}", order.Id);
+                return new RefundResult(false, "Could not process the refund right now. Please try again or contact us.");
+            }
         }
 
-        order.PaymentStatus = PaymentStatuses.Refunded;
-        order.RefundedAt = clock.GetUtcNow();
-        order.RefundedCents = order.TotalCents;
-        order.StripeRefundId = stripeRefundId;
-        order.RefundedBy = refundedBy;
-        order.RefundReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
-        await db.SaveChangesAsync(cancellationToken);
+        DateTimeOffset refundedAt = clock.GetUtcNow();
+        string? cleanReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        await db.Orders
+            .Where(o => o.Id == orderId)
+            .ExecuteUpdateAsync(
+                s => s
+                    .SetProperty(o => o.PaymentStatus, PaymentStatuses.Refunded)
+                    .SetProperty(o => o.RefundedAt, refundedAt)
+                    .SetProperty(o => o.RefundedCents, order.TotalCents)
+                    .SetProperty(o => o.StripeRefundId, stripeRefundId)
+                    .SetProperty(o => o.RefundedBy, refundedBy)
+                    .SetProperty(o => o.RefundReason, cleanReason),
+                cancellationToken);
 
         await notifications.SendRefundConfirmationAsync(order.Id, cancellationToken);
 
@@ -141,4 +182,11 @@ public sealed class StripeRefunds(
             $"Order #{order.Id} has been refunded ({order.TotalCents / 100m:C}) and its rolls were returned to stock.",
             stripeRefundId);
     }
+
+    private Task RevertClaimAsync(int orderId, CancellationToken cancellationToken) =>
+        db.Orders
+            .Where(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Refunding)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid),
+                cancellationToken);
 }

@@ -13,11 +13,16 @@ namespace AirbaseBakery.UI.Pages;
 [Authorize]
 public class OrdersModel(
     StoreDbContext db,
+    StoreCalendar calendar,
+    TimeProvider clock,
     SiteCopyReader siteCopyReader,
-    StripeRefunds stripeRefunds) : PageModel
+    StripeRefunds stripeRefunds,
+    StripePaymentIntents stripe,
+    OrderConfirmationService confirmations) : PageModel
 {
     public List<Order> Orders { get; private set; } = [];
     public Dictionary<int, (bool CanSelfRefund, DateOnly? Deadline)> RefundEligibility { get; private set; } = [];
+    public Dictionary<int, string> ConfirmationCodes { get; private set; } = [];
     public string? PickupInstructions { get; private set; }
 
     public async Task OnGetAsync(CancellationToken cancellationToken = default)
@@ -28,7 +33,9 @@ public class OrdersModel(
             return;
         }
 
-        Orders = (await db.Orders.AsNoTracking()
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
+
+        Orders = (await db.Orders
                 .Include(o => o.Items)
                 .Where(o => o.CustomerId == customerId)
                 .OrderByDescending(o => o.Id)
@@ -41,6 +48,10 @@ public class OrdersModel(
         foreach (Order order in Orders)
         {
             RefundEligibility[order.Id] = await stripeRefunds.GetSelfRefundEligibilityAsync(order, cancellationToken);
+            if (order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Refunded)
+            {
+                ConfirmationCodes[order.Id] = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
+            }
         }
 
         PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
@@ -65,7 +76,8 @@ public class OrdersModel(
             id,
             StripeRefunds.ByCustomer,
             "Cancelled by customer before free refund deadline",
-            cancellationToken);
+            cancellationToken,
+            requestingCustomerId: customerId);
 
         if (result.Succeeded)
         {

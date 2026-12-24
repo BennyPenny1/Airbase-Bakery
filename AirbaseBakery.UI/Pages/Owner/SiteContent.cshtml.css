@@ -1,0 +1,46 @@
+.site-content-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.site-photo-slot {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface-tint);
+}
+
+.site-photo-preview {
+    width: 100%;
+    border: var(--hairline) dashed var(--color-primary);
+    background: var(--color-surface);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+.site-photo-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.site-photo-preview--portrait {
+    aspect-ratio: 4 / 5;
+    max-height: 220px;
+}
+
+.site-photo-preview--circle {
+    width: 170px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+}
+
+.site-photo-preview--square {
+    width: 180px;
+    aspect-ratio: 1;
+    border-radius: 0px;
+}

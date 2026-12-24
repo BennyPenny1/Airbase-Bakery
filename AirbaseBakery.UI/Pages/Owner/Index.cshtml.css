@@ -3,9 +3,9 @@
 .owner-empty-pickups {
     text-align: center;
     padding: var(--sp-6) var(--sp-4);
-    border-radius: var(--radius-md);
-    background: var(--ok-surface-soft);
-    border: 2px dashed var(--ok-border-soft);
+    border-radius: 0px;
+    background: var(--color-surface-tint);
+    border: var(--hairline) dashed var(--color-border-soft);
 }
 
 .owner-pickup-row {
@@ -15,22 +15,21 @@
     justify-content: space-between;
     gap: var(--sp-4);
     padding: var(--sp-4);
-    border-radius: var(--radius-sm);
-    background: var(--ok-surface-soft);
-    border: 2px solid var(--color-2);
+    border-radius: 0px;
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
     text-decoration: none;
-    color: var(--color-2);
-    transition: background-color var(--transition-fast), transform var(--transition-fast);
+    color: var(--color-primary);
+    transition: background-color 0.2s ease;
 }
 
 .owner-pickup-row:hover {
-    background: var(--color-4);
-    color: var(--color-2);
-    transform: translateY(-1px);
+    background: var(--color-surface-brass);
+    color: var(--color-primary);
 }
 
 .owner-pickup-row:focus-visible {
-    outline: 3px solid var(--color-6);
+    outline: 2px solid var(--color-secondary);
     outline-offset: 2px;
 }
 
@@ -43,31 +42,30 @@
 .owner-pickup-track {
     height: 6px;
     margin-top: var(--sp-1);
-    border-radius: var(--radius-pill);
-    background: var(--ok-border-soft);
+    border-radius: 0px;
+    background: var(--color-border-soft);
     overflow: hidden;
 }
 
 .owner-pickup-fill {
     height: 100%;
-    border-radius: var(--radius-pill);
-    background: var(--color-6);
+    border-radius: 0px;
+    background: var(--color-secondary);
 }
 
 .owner-revenue-callout {
     padding: var(--sp-4);
-    border-radius: var(--radius-sm);
-    background: var(--color-4);
-    border: 2px solid var(--color-2);
+    border-radius: 0px;
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
     margin-bottom: var(--sp-4);
 }
 
 .owner-revenue-value {
     font-family: var(--font-1);
     font-size: 28px;
-    font-weight: 800;
+    font-weight: 500;
     line-height: 1.1;
-    letter-spacing: var(--ls-card);
     font-variant-numeric: tabular-nums;
-    color: var(--color-2);
+    color: var(--color-primary);
 }

@@ -24,6 +24,33 @@
     </div>
 </header>
 
+@if (Model.NextOrderTallyCount > 0)
+{
+    <section class="panel mb-4" style="background: var(--color-surface-brass);" aria-labelledby="tally-banner-heading">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <p class="m-text-3 mb-1">Next-order requests</p>
+                <h2 id="tally-banner-heading" class="h5 mb-1">
+                    @Model.NextOrderTallyCount customer request@(Model.NextOrderTallyCount == 1 ? "" : "s") waiting for the next pickup date
+                </h2>
+                @if (Model.DemandSummary.Count > 0)
+                {
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        @foreach (var d in Model.DemandSummary)
+                        {
+                            <span class="m-badge m-badge--surface tabular-nums">@d.ProductName · @d.TotalRolls rolls (@d.RequesterCount)</span>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/CustomRequests" asp-route-tab="tally">View tally</a>
+                <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard">Schedule next pickup</a>
+            </div>
+        </div>
+    </section>
+}
+
 @if (Model.Upcoming.Count == 0)
 {
     <section class="panel text-center py-5 mb-4">
@@ -44,8 +71,8 @@ else
         <div class="row g-3">
             @foreach (PickupDaySnapshot drop in Model.Upcoming)
             {
-                int pctSold = drop.TotalStockLimit > 0
-                    ? Math.Clamp((int)Math.Round(drop.TotalReserved * 100.0 / drop.TotalStockLimit), 0, 100)
+                int pctSold = drop.TotalStockLimit is > 0
+                    ? Math.Clamp((int)Math.Round(drop.TotalReserved * 100.0 / drop.TotalStockLimit.Value), 0, 100)
                     : 0;
                 <div class="col-xl-6">
                     <article class="panel h-100 d-flex flex-column gap-3">
@@ -110,7 +137,14 @@ else
                                 </div>
                             </div>
                             <div class="text-end tabular-nums">
-                                <div class="fw-bold">@drop.TotalRemaining <span class="text-muted fw-normal">/ @drop.TotalStockLimit left</span></div>
+                                @if (drop.TotalRemaining is int rem && drop.TotalStockLimit is int lim)
+                                {
+                                    <div class="fw-bold">@rem <span class="text-muted fw-normal">/ @lim left</span></div>
+                                }
+                                else
+                                {
+                                    <div class="fw-bold">@drop.TotalReserved <span class="text-muted fw-normal">rolls (no cap)</span></div>
+                                }
                                 <div class="small text-muted">@drop.PaidOrderCount paid order@(drop.PaidOrderCount == 1 ? "" : "s")</div>
                             </div>
                         </div>
@@ -140,7 +174,13 @@ else
                                             <span class="text-muted">max @item.Item.MaxPerOrder/order</span>
                                         }
                                         <span class="status-pill @(item.IsSoldOut ? "status-SoldOut" : item.IsLowStock ? "status-LowStock" : "status-InStock")">
-                                            @(item.IsSoldOut ? "Sold out" : $"{item.RemainingStock}/{item.Item.StockLimit} left")
+                                            @(item.IsSoldOut
+                                                ? "Sold out"
+                                                : item.RemainingStock is int itemRem && item.Item.StockLimit is int itemCap
+                                                    ? $"{itemRem}/{itemCap} left"
+                                                    : item.RemainingStock is int sharedRem
+                                                        ? $"{sharedRem} left (shared)"
+                                                        : $"{item.ReservedQuantity} ordered")
                                         </span>
                                     </div>
                                 </div>
@@ -174,7 +214,7 @@ else
                                     </button>
                                 </form>
                             }
-                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDateWizard" asp-route-id="@drop.PickupDay.Id">Edit menu &amp; stock</a>
+                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDateWizard" asp-route-id="@drop.PickupDay.Id">Edit lineup &amp; stock</a>
                             <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
                                asp-page="/Owner/Emails"
                                asp-route-pickupDayId="@drop.PickupDay.Id">
@@ -230,7 +270,7 @@ else
                             <td>@(drop.PickupDay.Title ?? "—")</td>
                             <td class="text-end">@drop.Items.Count</td>
                             <td class="text-end">@drop.PaidOrderCount</td>
-                            <td class="text-end">@drop.TotalReserved / @drop.TotalStockLimit</td>
+                            <td class="text-end">@(drop.TotalStockLimit is int pLim ? $"{drop.TotalReserved} / {pLim}" : $"{drop.TotalReserved} (no cap)")</td>
                             <td class="text-end pe-3 text-nowrap">
                                 <div class="d-inline-flex gap-1">
                                     <a class="btn btn-outline-primary btn-sm"

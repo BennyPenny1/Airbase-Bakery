@@ -21,6 +21,15 @@
                 <span class="pipeline-tab-count tabular-nums">@Model.NewCount</span>
             }
         </a>
+        <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabTally ? "active" : null)"
+           asp-page="/Owner/CustomRequests"
+           asp-route-tab="@CustomRequestsModel.TabTally">
+            Next Order Requests
+            @if (Model.TallyCount > 0)
+            {
+                <span class="pipeline-tab-count tabular-nums">@Model.TallyCount</span>
+            }
+        </a>
         <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabQuoted ? "active" : null)"
            asp-page="/Owner/CustomRequests"
            asp-route-tab="@CustomRequestsModel.TabQuoted">
@@ -56,7 +65,97 @@
     </div>
 </div>
 
-@if (Model.Requests.Count == 0)
+@if (Model.ActiveTab == CustomRequestsModel.TabTally)
+{
+    <section class="panel mb-4" aria-labelledby="tally-heading">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+            <div>
+                <h2 id="tally-heading" class="h5 mb-1">Next-order requests</h2>
+                <p class="small text-muted mb-0">Catalog flavors and quantities customers would like to see on the next pickup date. Not confirmed orders.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard">Schedule next pickup</a>
+                @if (Model.TallyRequests.Count > 0)
+                {
+                    <form method="post" asp-page-handler="ArchiveTally">
+                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Archive all active tally requests?">Archive / clear tally</button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        @if (Model.TallySummary.Count > 0)
+        {
+            <div class="table-responsive mb-4">
+                <table class="table table-sm align-middle mb-0 tabular-nums">
+                    <thead>
+                    <tr>
+                        <th scope="col">Flavor</th>
+                        <th scope="col" class="text-end">Total rolls requested</th>
+                        <th scope="col" class="text-end">Requests</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var row in Model.TallySummary)
+                    {
+                        <tr>
+                            <th scope="row">@row.ProductName</th>
+                            <td class="text-end fw-bold">@row.TotalRolls</td>
+                            <td class="text-end">@row.RequesterCount</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        @if (Model.TallyRequests.Count == 0)
+        {
+            <p class="text-muted text-center py-4 mb-0">No next-order requests right now.</p>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-2">
+                @foreach (var tr in Model.TallyRequests)
+                {
+                    <article class="p-3 border" style="background: var(--color-surface-tint);">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
+                            <div>
+                                <strong>@tr.Name</strong>
+                                <span class="text-muted small ms-2">@tr.Email</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                @if (tr.TargetPickupDay is { } td)
+                                {
+                                    <span class="m-badge m-badge--outline-accent">For @td.Date.ToString("MMM d")</span>
+                                }
+                                else
+                                {
+                                    <span class="m-badge">Next pickup tally</span>
+                                }
+                                <span class="small text-muted">@Format.Timestamp(tr.CreatedAt)</span>
+                            </div>
+                        </div>
+                        @if (tr.Items.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                @foreach (var item in tr.Items)
+                                {
+                                    <span class="m-badge m-badge--surface tabular-nums">@item.Quantity × @item.Product.Name</span>
+                                }
+                            </div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(tr.CustomBakeNotes))
+                        {
+                            <div class="small mt-2 pt-2 border-top preserve-linebreaks"><strong>Custom idea:</strong> @tr.CustomBakeNotes</div>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    </section>
+}
+else if (Model.Requests.Count == 0)
 {
     <div class="panel text-center py-5">
         <icon name="inbox" size="34" class="text-muted mb-2"/>
@@ -74,7 +173,7 @@
             {
                 CustomRequestsModel.TabQuoted => "Once you approve a request and send a quote, it will appear here until the customer pays.",
                 CustomRequestsModel.TabPaid => "Paid custom orders appear here automatically as soon as Stripe confirms payment.",
-                CustomRequestsModel.TabClosed => "Completed, declined, and customer-declined requests are archived here.",
+                CustomRequestsModel.TabClosed => "Completed, declined, expired, and customer-declined requests are archived here.",
                 _ => "You're all caught up! New custom bake and private pickup date requests will appear here."
             })
         </p>
@@ -96,7 +195,12 @@ else
                     <div class="min-w-0">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                             <span class="status-pill status-@req.RequestType">
-                                @(isCustomDate ? "Custom Date" : "Custom Bake")
+                                @(req.RequestType switch
+                                {
+                                    CustomRequestTypes.CustomDate => "Custom Date",
+                                    CustomRequestTypes.CatalogRequest => "Next Order Request",
+                                    _ => "Custom Bake"
+                                })
                             </span>
                             <span class="status-pill status-@req.Status">
                                 @CustomRequestsModel.StatusLabel(req.Status)
@@ -160,6 +264,16 @@ else
 
                 <div class="request-description mt-3 preserve-linebreaks">@req.Description</div>
 
+                @if (req.RequestedItems.Count > 0)
+                {
+                    <div class="d-flex flex-wrap gap-2 mt-2" aria-label="Requested catalog items">
+                        @foreach (CustomRequestItem ri in req.RequestedItems)
+                        {
+                            <span class="m-badge m-badge--accent tabular-nums">@ri.Quantity &times; @ri.Product.Name</span>
+                        }
+                    </div>
+                }
+
                 @if (req.Images.Count > 0)
                 {
                     <div class="d-flex flex-wrap gap-2 mt-3" aria-label="Inspiration photos from @req.Name">
@@ -193,6 +307,10 @@ else
                                         @if (!string.IsNullOrWhiteSpace(req.ApprovedPickupWindow))
                                         {
                                             <span class="text-muted">&middot; @req.ApprovedPickupWindow</span>
+                                        }
+                                        @if (req.PaymentCutoffDate is { } pc && req.Status == CustomRequestStatuses.Quoted)
+                                        {
+                                            <div class="text-danger fw-semibold mt-1">Payment cutoff: @Format.LongDate(pc) (auto-cancels if unpaid)</div>
                                         }
                                     </div>
                                     <ul class="list-unstyled small mb-0">
@@ -374,7 +492,7 @@ else
                                             <span>Fixed unit price ($)</span>
                                             <span class="text-end">Line total</span>
                                         </div>
-                                        @for (int i = 0; i < CustomRequestsModel.MaxQuoteRows; i++)
+                                        @for (int i = 0; i < Model.QuoteRowCount; i++)
                                         {
                                             CustomRequestsModel.QuoteLineInput line = i < Model.QuoteInput.Lines.Count
                                                 ? Model.QuoteInput.Lines[i]
@@ -477,7 +595,33 @@ else
                                                    maxlength="120"
                                                    placeholder="Overrides times"/>
                                         </div>
-                                        <div class="col-12">
+                                        <div class="col-md-4">
+                                            <label class="form-label small fw-semibold" for="q-paycutoff-@req.Id">Payment cutoff date</label>
+                                            <input class="form-control"
+                                                   id="q-paycutoff-@req.Id"
+                                                   name="QuoteInput.PaymentCutoffDate"
+                                                   type="date"
+                                                   value="@(Model.QuoteInput.PaymentCutoffDate is { } pcd ? Format.Iso(pcd) : string.Empty)"
+                                                   required/>
+                                            <div class="form-text">If they haven't paid by the end of this day, the request cancels itself.</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small fw-semibold" for="q-fee-@req.Id">
+                                                @(isCustomDate ? "Private pickup service fee ($)" : "Extra service fee ($)") <span class="text-muted fw-normal">(opt.)</span>
+                                            </label>
+                                            <input class="form-control tabular-nums"
+                                                   id="q-fee-@req.Id"
+                                                   name="QuoteInput.ServiceFee"
+                                                   type="number"
+                                                   step="0.01"
+                                                   min="0"
+                                                   max="10000"
+                                                   value="@(Model.QuoteInput.ServiceFee?.ToString("0.00", CultureInfo.InvariantCulture))"
+                                                   placeholder="0.00"
+                                                   data-quote-service-fee/>
+                                            <div class="form-text">Added as an itemized line on the customer's quote &amp; receipt.</div>
+                                        </div>
+                                        <div class="col-md-4">
                                             <label class="form-label small fw-semibold" for="q-msg-@req.Id">Friendly message to @req.Name <span class="text-muted fw-normal">(optional)</span></label>
                                             <textarea class="form-control"
                                                       id="q-msg-@req.Id"
@@ -556,6 +700,7 @@ else
             document.querySelectorAll('[data-quote-builder]').forEach(form => {
                 const rows = Array.from(form.querySelectorAll('[data-quote-row]'));
                 const addBtn = form.querySelector('[data-quote-add-row]');
+                const feeInput = form.querySelector('[data-quote-service-fee]');
                 const grandTotalEl = form.querySelector('[data-quote-grand-total]');
 
                 function syncAddButton() {
@@ -586,10 +731,19 @@ else
                         }
                     });
 
+                    if (feeInput) {
+                        const fee = parseFloat(feeInput.value);
+                        if (Number.isFinite(fee) && fee > 0) {
+                            grandCents += Math.round(fee * 100);
+                        }
+                    }
+
                     if (grandTotalEl) {
                         grandTotalEl.textContent = usd.format(grandCents / 100);
                     }
                 }
+
+                if (feeInput) feeInput.addEventListener('input', recalc);
 
                 rows.forEach(row => {
                     const prodSelect = row.querySelector('[data-quote-product]');

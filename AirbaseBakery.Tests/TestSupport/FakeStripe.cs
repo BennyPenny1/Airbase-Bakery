@@ -104,6 +104,18 @@ public sealed class FakeStripe : HttpMessageHandler
                 : Error(HttpStatusCode.NotFound, "invalid_request_error", "No such payment_intent");
         }
 
+        if (request.Method == HttpMethod.Post && path.EndsWith("/cancel", StringComparison.Ordinal))
+        {
+            string id = path["/v1/payment_intents/".Length..^"/cancel".Length];
+            if (!Intents.TryGetValue(id, out Intent? target) || target.Status is "succeeded" or "processing" or "canceled")
+            {
+                return Error(HttpStatusCode.BadRequest, "invalid_request_error", "This PaymentIntent can't be canceled");
+            }
+
+            target.Status = "canceled";
+            return Ok(target);
+        }
+
         if (request.Method == HttpMethod.Post && path == "/v1/refunds")
         {
             string pi = form.GetValueOrDefault("payment_intent", string.Empty);

@@ -53,6 +53,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PickupBroadcastService>();
         services.AddScoped<CartPricing>();
         services.AddScoped<PickupOrders>();
+        services.AddScoped<OrderConfirmationService>();
         services.AddScoped<OrderNotifications>();
         services.AddScoped<StripeRefunds>();
         services.AddScoped<StripeWebhook>();
@@ -85,6 +86,10 @@ public static class ServiceCollectionExtensions
             services.AddResend(options => { options.ApiToken = apiKey; });
 
             services.TryAddScoped<IEmailDelivery, ResendEmailDelivery>();
+        }
+        else if (string.Equals(emailProvider, EmailOptions.Smtp, StringComparison.OrdinalIgnoreCase))
+        {
+            services.TryAddScoped<IEmailDelivery, SmtpEmailDelivery>();
         }
         else
         {

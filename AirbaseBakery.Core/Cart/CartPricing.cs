@@ -140,11 +140,13 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
             }
         }
 
-        List<Product> products = await db.Products.AsNoTracking()
-            .Where(x => ids.Contains(x.Id) && x.IsAvailable && x.PriceCents > 0)
-            .OrderBy(x => x.Name)
-            .ToListAsync(cancellationToken);
         DateOnly today = resolvedCalendar.Today;
+        List<Product> products = (await db.Products.AsNoTracking()
+                .Where(x => ids.Contains(x.Id) && x.IsAvailable && x.PriceCents > 0)
+                .OrderBy(x => x.Name)
+                .ToListAsync(cancellationToken))
+            .Where(x => x.IsActiveInCatalog(today))
+            .ToList();
         // Quantities below a flavour's minimum order are raised to it.
         var lines = products.Select(x =>
             {

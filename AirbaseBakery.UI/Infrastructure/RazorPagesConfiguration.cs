@@ -15,11 +15,11 @@ internal sealed class RazorPagesConfiguration(IOptions<ImageStorageOptions> imag
     public void Configure(RazorPagesOptions pages)
     {
         pages.Conventions.AuthorizeFolder("/Owner", Policies.Owner);
-        AddPhotoLimits(pages, "/Owner/Gallery", GalleryModel.MaxSlides);
-        AddPhotoLimits(pages, "/Owner/ProductEdit", ProductEditModel.MaxPhotos);
+        AddPhotoLimits(pages, "/Owner/ProductEdit", ProductEditModel.MaxPhotos + 1);
         AddPhotoLimits(pages, "/Owner/PickupDateWizard", 2);
         AddPhotoLimits(pages, "/Owner/Emails", 2);
         AddPhotoLimits(pages, "/Owner/Theme", 4);
+        AddPhotoLimits(pages, "/Owner/SiteContent", 4);
         AddPhotoLimits(pages, "/CustomRequest", CustomRequestModel.MaxPhotos);
     }
 

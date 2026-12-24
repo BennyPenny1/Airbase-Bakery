@@ -232,7 +232,7 @@
 @{ string? pickupDate = Model.PickupDate is { } day ? Format.Iso(day) : null; }
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <h2 class="h4 mb-0">@(Model.PickupDate is { } selectedDate ? $"Pickups on {Format.LongDate(selectedDate)}" : Model.Tab == OrdersModel.All ? "All orders" : "To prepare")</h2>
-    <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="orders-toolbar d-flex flex-wrap align-items-center gap-2">
         <form method="get" class="d-flex flex-wrap align-items-center gap-1" aria-label="Filter by pickup date">
             <label for="pickupDateFilter" class="visually-hidden">Baking sheet date</label>
             <input id="pickupDateFilter"
@@ -240,8 +240,15 @@
                    type="date"
                    name="pickupDate"
                    value="@pickupDate"
+                   title="Choose a pickup date to view its printable baking sheet"
+                   required
                    style="width: auto;"/>
-            <button class="btn btn-outline-primary btn-sm" type="submit">Baking sheet</button>
+            <button class="btn btn-outline-primary btn-sm"
+                    type="submit"
+                    title="Filter orders for this pickup date and show a printable total-rolls summary">
+                Baking sheet
+            </button>
+            <a class="btn btn-primary btn-sm" asp-page="/Owner/VerifyOrder" title="Scan or enter a customer confirmation code">Verify confirmation</a>
             @if (Model.PickupDate is not null)
             {
                 <a class="btn btn-link btn-sm" asp-page="/Owner/Orders">Clear</a>

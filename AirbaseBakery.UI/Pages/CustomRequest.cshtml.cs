@@ -6,11 +6,14 @@ using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages;
 
 public class CustomRequestModel(
     StoreDbContext db,
+    StoreCalendar calendar,
+    PickupScheduleService schedule,
     ImageUploads images,
     OrderNotifications notifications,
     TimeProvider clock) : PageModel
@@ -22,29 +25,66 @@ public class CustomRequestModel(
     [BindProperty(SupportsGet = true)]
     public string? Reason { get; set; }
 
+    [BindProperty(SupportsGet = true)]
+    public int? ProductId { get; set; }
+
+    public List<Product> CatalogProducts { get; private set; } = [];
+    public List<PickupDaySnapshot> OpenUpcomingPickups { get; private set; } = [];
+
     public bool IsCustomDateRequest =>
         string.Equals(Reason, "date", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Input.RequestType, CustomRequestTypes.CustomDate, StringComparison.OrdinalIgnoreCase);
 
+    public bool IsNextOrderRequest => !IsCustomDateRequest;
+
     [BindProperty]
     public RequestInput Input { get; set; } = new();
 
-    public void OnGet()
+    public async Task OnGetAsync()
     {
+        await LoadContextAsync();
+
         Input.RequestType = string.Equals(Reason, "date", StringComparison.OrdinalIgnoreCase)
             ? CustomRequestTypes.CustomDate
-            : CustomRequestTypes.CustomBake;
+            : CustomRequestTypes.CatalogRequest;
 
-        if (User.Identity?.IsAuthenticated == true && string.IsNullOrWhiteSpace(Input.Email))
+        Input.RequestedItems = CatalogProducts.Select(p => new RequestedItemInput
         {
-            Input.Email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity.Name ?? string.Empty;
+            ProductId = p.Id,
+            Quantity = ProductId == p.Id ? Math.Max(1, p.MinimumQuantity) : 0
+        }).ToList();
+
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            if (string.IsNullOrWhiteSpace(Input.Email))
+            {
+                Input.Email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity.Name ?? string.Empty;
+            }
+            string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!string.IsNullOrWhiteSpace(userId) && string.IsNullOrWhiteSpace(Input.Name))
+            {
+                Input.Name = await db.CustomerProfiles.AsNoTracking()
+                    .Where(p => p.UserId == userId)
+                    .Select(p => p.FullName)
+                    .FirstOrDefaultAsync() ?? string.Empty;
+            }
         }
+    }
+
+    public class RequestedItemInput
+    {
+        public int ProductId { get; set; }
+
+        [Range(0, 500)]
+        public int Quantity { get; set; }
     }
 
     public class RequestInput
     {
         [StringLength(32)]
-        public string RequestType { get; set; } = CustomRequestTypes.CustomBake;
+        public string? RequestType { get; set; }
+
+        public int? TargetPickupDayId { get; set; }
 
         [Required]
         [StringLength(200)]
@@ -56,12 +96,13 @@ public class CustomRequestModel(
         [StringLength(254)]
         public string Email { get; set; } = string.Empty;
 
-        [Display(Name = "Approximate date")]
+        [Display(Name = "Requested pickup date")]
         public DateOnly? ApproximateDate { get; set; }
 
-        [Required]
         [StringLength(5000)]
-        public string Description { get; set; } = string.Empty;
+        public string? Description { get; set; }
+
+        public List<RequestedItemInput> RequestedItems { get; set; } = [];
 
         [Display(Name = "Inspiration photos")]
         public List<IFormFile> Photos { get; set; } = [];
@@ -69,11 +110,123 @@ public class CustomRequestModel(
 
     public async Task<IActionResult> OnPostAsync()
     {
-        string requestType = string.Equals(Input.RequestType, CustomRequestTypes.CustomDate, StringComparison.OrdinalIgnoreCase) ||
-                             (string.IsNullOrWhiteSpace(Input.RequestType) && string.Equals(Reason, "date", StringComparison.OrdinalIgnoreCase))
+        await LoadContextAsync();
+
+        Dictionary<int, Product> catalogById = CatalogProducts.ToDictionary(p => p.Id);
+        List<(Product Product, int Qty)> pickedItems = (Input.RequestedItems ?? [])
+            .Where(i => i.Quantity > 0 && catalogById.ContainsKey(i.ProductId))
+            .Select(i => (catalogById[i.ProductId], i.Quantity))
+            .ToList();
+
+        string trimmedDescription = Input.Description?.Trim() ?? string.Empty;
+
+        bool explicitLegacyCustomBake =
+            string.Equals(Input.RequestType, CustomRequestTypes.CustomBake, StringComparison.OrdinalIgnoreCase) ||
+            (string.IsNullOrWhiteSpace(Input.RequestType) && pickedItems.Count == 0 && !string.IsNullOrWhiteSpace(trimmedDescription) && !string.Equals(Reason, "catalog", StringComparison.OrdinalIgnoreCase) && !string.Equals(Reason, "next-order", StringComparison.OrdinalIgnoreCase));
+
+        bool isCustomDate =
+            string.Equals(Input.RequestType, CustomRequestTypes.CustomDate, StringComparison.OrdinalIgnoreCase) ||
+            (string.IsNullOrWhiteSpace(Input.RequestType) && string.Equals(Reason, "date", StringComparison.OrdinalIgnoreCase));
+
+        string resolvedType = isCustomDate
             ? CustomRequestTypes.CustomDate
-            : CustomRequestTypes.CustomBake;
-        Input.RequestType = requestType;
+            : explicitLegacyCustomBake
+                ? CustomRequestTypes.CustomBake
+                : CustomRequestTypes.CatalogRequest;
+        Input.RequestType = resolvedType;
+
+        if (resolvedType == CustomRequestTypes.CatalogRequest)
+        {
+            if (pickedItems.Count == 0 && string.IsNullOrWhiteSpace(trimmedDescription))
+            {
+                ModelState.AddModelError(
+                    "Input.Description",
+                    "Pick at least one catalog flavor quantity or share a custom bake idea.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return Page();
+            }
+
+            int? validTargetId = null;
+            PickupDaySnapshot? targetPickup = null;
+            if (Input.TargetPickupDayId is { } tid)
+            {
+                targetPickup = OpenUpcomingPickups.FirstOrDefault(p => p.PickupDay.Id == tid);
+                validTargetId = targetPickup?.PickupDay.Id;
+            }
+
+            DateTimeOffset now = clock.GetUtcNow();
+            string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var tally = new NextOrderRequest
+            {
+                CustomerId = customerId,
+                Name = Input.Name.Trim(),
+                Email = Input.Email.Trim(),
+                TargetPickupDayId = validTargetId,
+                CustomBakeNotes = string.IsNullOrWhiteSpace(trimmedDescription) ? null : trimmedDescription,
+                CreatedAt = now,
+                Items = pickedItems.Select(x => new NextOrderRequestItem
+                {
+                    ProductId = x.Product.Id,
+                    Quantity = x.Qty
+                }).ToList()
+            };
+            db.NextOrderRequests.Add(tally);
+
+            // If a customer attached a custom bake note to a scheduled pickup date, also create a reviewable CustomRequest linked to that date.
+            CustomRequest? linkedCustom = null;
+            if (targetPickup is not null && !string.IsNullOrWhiteSpace(trimmedDescription))
+            {
+                linkedCustom = new CustomRequest
+                {
+                    CustomerId = customerId,
+                    Name = Input.Name.Trim(),
+                    Email = Input.Email.Trim(),
+                    ApproximateDate = targetPickup.PickupDay.Date,
+                    TargetPickupDayId = targetPickup.PickupDay.Id,
+                    Description = pickedItems.Count > 0
+                        ? $"Requested for {targetPickup.PickupDay.Date:MMM d} pickup:\n" +
+                          string.Join("\n", pickedItems.Select(x => $"- {x.Qty} x {x.Product.Name}")) +
+                          $"\n\nCustom bake note:\n{trimmedDescription}"
+                        : trimmedDescription,
+                    RequestType = CustomRequestTypes.CustomBake,
+                    Status = CustomRequestStatuses.New,
+                    CreatedAt = now
+                };
+                db.CustomRequests.Add(linkedCustom);
+            }
+
+            await db.SaveChangesAsync();
+
+            if (linkedCustom is not null)
+            {
+                string adminUrl = Url.PageLink("/Owner/CustomRequests", values: new { reviewId = linkedCustom.Id })
+                                  ?? $"{Request.Scheme}://{Request.Host}/Owner/CustomRequests?reviewId={linkedCustom.Id}";
+                await notifications.SendCustomRequestSubmittedAsync(linkedCustom.Id, adminUrl, HttpContext.RequestAborted);
+            }
+
+            return RedirectToPage("/CustomRequestSent", new { mode = "tally" });
+        }
+
+        // CustomDate (free-flowing private pickup date with optional service fee) OR backwards-compatible CustomBake POST
+        if (pickedItems.Count == 0 && string.IsNullOrWhiteSpace(trimmedDescription))
+        {
+            ModelState.AddModelError("Input.Description", "Tell me what you would like.");
+        }
+
+        if (resolvedType == CustomRequestTypes.CustomDate)
+        {
+            if (Input.ApproximateDate is null)
+            {
+                ModelState.AddModelError("Input.ApproximateDate", "Choose the pickup date you'd like.");
+            }
+            else if (Input.ApproximateDate < calendar.Today)
+            {
+                ModelState.AddModelError("Input.ApproximateDate", "Choose a pickup date that hasn't passed.");
+            }
+        }
 
         var uploads = Input.Photos.Where(f => f.Length > 0).ToList();
         if (uploads.Count > MaxPhotos)
@@ -106,26 +259,61 @@ public class CustomRequestModel(
             }
         }
 
+        string finalDescription = trimmedDescription;
+        if (pickedItems.Count > 0)
+        {
+            string summaryBlock = "Requested flavors:\n" +
+                                  string.Join("\n", pickedItems.Select(x => $"- {x.Qty} x {x.Product.Name}"));
+            finalDescription = string.IsNullOrWhiteSpace(trimmedDescription)
+                ? summaryBlock
+                : $"{summaryBlock}\n\nNotes:\n{trimmedDescription}";
+        }
+
         var request = new CustomRequest
         {
             CustomerId = User.FindFirstValue(ClaimTypes.NameIdentifier),
             Name = Input.Name.Trim(),
             Email = Input.Email.Trim(),
             ApproximateDate = Input.ApproximateDate,
-            Description = Input.Description.Trim(),
-            RequestType = requestType,
+            Description = finalDescription,
+            RequestType = resolvedType,
             Status = CustomRequestStatuses.New,
             CreatedAt = clock.GetUtcNow(),
-            Images = saved.Select(name => new CustomRequestImage { ImagePath = name, }).ToList()
+            Images = saved.Select(name => new CustomRequestImage { ImagePath = name, }).ToList(),
+            RequestedItems = pickedItems.Select(x => new CustomRequestItem
+            {
+                ProductId = x.Product.Id,
+                Quantity = x.Qty
+            }).ToList()
         };
 
         db.CustomRequests.Add(request);
         await db.SaveChangesAsync();
 
-        string adminUrl = Url.PageLink("/Owner/CustomRequests", values: new { reviewId = request.Id })
+        string ownerUrl = Url.PageLink("/Owner/CustomRequests", values: new { reviewId = request.Id })
                           ?? $"{Request.Scheme}://{Request.Host}/Owner/CustomRequests?reviewId={request.Id}";
-        await notifications.SendCustomRequestSubmittedAsync(request.Id, adminUrl, HttpContext.RequestAborted);
+        await notifications.SendCustomRequestSubmittedAsync(request.Id, ownerUrl, HttpContext.RequestAborted);
 
         return RedirectToPage("/CustomRequestSent");
+    }
+
+    private async Task LoadContextAsync()
+    {
+        DateOnly today = calendar.Today;
+        CatalogProducts = (await db.Products.AsNoTracking()
+                .Include(p => p.Images)
+                .Where(p => p.IsAvailable && p.PriceCents > 0)
+                .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
+                .ThenBy(p => p.Name)
+                .ThenBy(p => p.Id)
+                .ToListAsync())
+            .Where(p => p.IsActiveInCatalog(today))
+            .ToList();
+
+        if (await schedule.UsesScheduledPickupDaysAsync())
+        {
+            List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
+            OpenUpcomingPickups = upcoming.Where(p => !p.IsOrderCutoffPassed).ToList();
+        }
     }
 }

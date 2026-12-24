@@ -1,25 +1,29 @@
-/* Status pills, thumbnails, and Okapi alerts — 100% token-driven */
+/* Status pills, thumbnails, and alerts — Little Drum 3-color + minimal error state */
 .thumb {
     width: 56px;
     height: 56px;
-    border-radius: var(--radius-sm);
-    border: 2px solid var(--color-2);
+    border-radius: 0px;
+    border: var(--hairline) solid var(--color-primary);
     object-fit: cover;
-    background: var(--color-4);
+    background: var(--color-surface-tint);
 }
 
 .status-pill {
     display: inline-flex;
     align-items: center;
-    gap: var(--sp-1);
-    border-radius: var(--radius-pill);
-    padding: 4px 10px;
-    font-family: var(--font-1);
-    font-size: var(--text-label);
-    font-weight: 700;
+    gap: 0.25rem;
+    border-radius: 0px;
+    padding: 0.2rem 0.5rem;
+    font-family: var(--font-2);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
-    border: 1.5px solid var(--color-2);
+    border: var(--hairline) solid var(--color-primary);
+    background: transparent;
+    color: var(--color-primary);
 }
 
 .status-Paid,
@@ -29,8 +33,9 @@
 .status-Published,
 .status-InStock,
 .status-Completed {
-    background: var(--color-9);
-    color: var(--color-2);
+    background: var(--color-primary);
+    color: var(--color-surface);
+    border-color: var(--color-primary);
 }
 
 .status-Pending,
@@ -38,8 +43,9 @@
 .status-PartialFailure,
 .status-LowStock,
 .status-Quoted {
-    background: var(--color-5);
-    color: var(--color-2);
+    background: var(--color-secondary);
+    color: var(--color-surface);
+    border-color: var(--color-secondary);
 }
 
 .status-Collected,
@@ -47,8 +53,9 @@
 .status-Draft,
 .status-CustomBake,
 .status-CustomDate {
-    background: var(--color-13);
-    color: var(--color-2);
+    background: var(--color-surface-tint);
+    color: var(--color-primary);
+    border-color: var(--color-primary);
 }
 
 .status-Failed,
@@ -58,35 +65,32 @@
 .status-Refunded,
 .status-Declined,
 .status-RejectedByCustomer {
-    background: var(--color-10);
-    color: var(--color-12);
-    border-color: var(--color-12);
+    background: var(--color-error-bg);
+    color: var(--color-error);
+    border-color: var(--color-error);
 }
 
-.ok-status-alert,
 .alert {
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
     font-family: var(--font-2);
+    box-shadow: none;
 }
 
-.alert-success {
-    background: var(--color-8);
-    color: var(--color-2);
-}
-
-.alert-danger {
-    background: var(--color-10);
-    color: var(--color-12);
-    border-color: var(--color-12);
+.alert-success,
+.alert-info {
+    background: var(--color-surface-tint);
+    color: var(--color-primary);
 }
 
 .alert-warning {
-    background: var(--color-4);
-    color: var(--color-2);
+    background: var(--color-surface-brass);
+    color: var(--color-primary);
+    border-color: var(--color-secondary);
 }
 
-.alert-info {
-    background: var(--color-8);
-    color: var(--color-2);
+.alert-danger {
+    background: var(--color-error-bg);
+    color: var(--color-error);
+    border-color: var(--color-error);
 }

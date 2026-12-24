@@ -32,6 +32,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     public sealed record MediaTile(string Key, string ImagePath, bool IsPending);
 
     public int DefaultNoticeDays { get; private set; }
+    public string? ExistingTopDownImagePath { get; private set; }
 
     public class ProductInput
     {
@@ -79,22 +80,32 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Minimum order")]
         public int? MinimumQuantity { get; set; } = 1;
 
-        [Display(Name = "Show in the shop")]
+        [Display(Name = "Active in catalog")]
         public bool IsAvailable { get; set; }
+
+        [Display(Name = "Seasonal item")]
+        public bool IsSeasonal { get; set; }
+
+        [Display(Name = "Active from")]
+        public DateOnly? SeasonalStartDate { get; set; }
+
+        [Display(Name = "Active through")]
+        public DateOnly? SeasonalEndDate { get; set; }
 
         [Display(Name = "Customer favorite (show on the homepage)")]
         public bool IsFavorite { get; set; }
 
-        [Range(0, 365, ErrorMessage = "Notice must be between 0 and 365 days.")]
-        [Display(Name = "Days' notice for this bake")]
-        public int? NoticeDaysOverride { get; set; }
+        [Display(Name = "Top-down photo (1:1 circle)")]
+        public IFormFile? TopDownPhoto { get; set; }
+
+        public bool RemoveTopDownPhoto { get; set; }
 
         [StringLength(200)]
         [Display(Name = "Serving size (optional)")]
         public string? ServingSize { get; set; }
 
         [StringLength(500)]
-        [Display(Name = "Allergens (optional)")]
+        [Display(Name = "Allergens")]
         public string? Allergens { get; set; }
 
         [StringLength(2000)]
@@ -158,8 +169,10 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             SaleStartDate = product.SaleStartDate,
             SaleEndDate = product.SaleEndDate,
             MinimumQuantity = product.MinimumQuantity, IsAvailable = product.IsAvailable,
+            IsSeasonal = product.IsSeasonal,
+            SeasonalStartDate = product.SeasonalStartDate,
+            SeasonalEndDate = product.SeasonalEndDate,
             IsFavorite = product.IsFavorite,
-            NoticeDaysOverride = product.NoticeDaysOverride,
             ServingSize = product.ServingSize,
             Allergens = product.Allergens,
             Ingredients = product.Ingredients,
@@ -176,6 +189,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
                 })
                 .ToList()
         };
+        ExistingTopDownImagePath = product.TopDownImagePath;
         Media = product.Images.OrderBy(i => i.SortOrder)
             .ThenBy(i => i.Id)
             .Select(i => new MediaTile(KeyOf(i), i.ImagePath, false))
@@ -212,8 +226,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         $"{nameof(Input)}.{nameof(ProductInput.Description)}",
         $"{nameof(Input)}.{nameof(ProductInput.Price)}",
         $"{nameof(Input)}.{nameof(ProductInput.MinimumQuantity)}",
-        $"{nameof(Input)}.{nameof(ProductInput.UnitCost)}",
-        $"{nameof(Input)}.{nameof(ProductInput.NoticeDaysOverride)}"
+        $"{nameof(Input)}.{nameof(ProductInput.UnitCost)}"
     ];
 
     /// <summary>
@@ -380,9 +393,52 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             }
         }
 
+        if (Input.IsSeasonal)
+        {
+            if (!Input.SeasonalStartDate.HasValue)
+            {
+                ModelState.AddModelError("Input.SeasonalStartDate", "Enter a seasonal start date.");
+            }
+
+            if (!Input.SeasonalEndDate.HasValue)
+            {
+                ModelState.AddModelError("Input.SeasonalEndDate", "Enter a seasonal end date.");
+            }
+
+            if (Input.SeasonalStartDate.HasValue && Input.SeasonalEndDate.HasValue && Input.SeasonalEndDate < Input.SeasonalStartDate)
+            {
+                ModelState.AddModelError("Input.SeasonalEndDate", "The end date must be on or after the start date.");
+            }
+        }
+        else
+        {
+            ModelState.Remove("Input.SeasonalStartDate");
+            ModelState.Remove("Input.SeasonalEndDate");
+        }
+
         // Files chosen but not sent with "Add files" are still added, at the end.
+        ExistingTopDownImagePath = product.TopDownImagePath;
+        string? newTopDownPath = null;
+        if (Input.TopDownPhoto is { Length: > 0 } topDownUpload)
+        {
+            try
+            {
+                await using Stream tdStream = topDownUpload.OpenReadStream();
+                newTopDownPath = await images.SaveAsync(tdStream, topDownUpload.Length, HttpContext.RequestAborted);
+            }
+            catch (InvalidDataException ex)
+            {
+                ModelState.AddModelError("Input.TopDownPhoto", ex.Message);
+            }
+        }
+
         if (!ModelState.IsValid || await StoreUploadsAsync(product) is not { } added)
         {
+            if (newTopDownPath is not null)
+            {
+                await images.DeleteAsync(newTopDownPath);
+            }
+
             Media = BuildTiles(product);
             return Page();
         }
@@ -409,11 +465,25 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             : null;
         product.MinimumQuantity = Input.MinimumQuantity!.Value;
         product.IsAvailable = Input.IsAvailable;
+        product.IsSeasonal = Input.IsSeasonal;
+        product.SeasonalStartDate = Input.IsSeasonal ? Input.SeasonalStartDate : null;
+        product.SeasonalEndDate = Input.IsSeasonal ? Input.SeasonalEndDate : null;
         product.IsFavorite = Input.IsFavorite;
-        product.NoticeDaysOverride = Input.NoticeDaysOverride;
         product.ServingSize = string.IsNullOrWhiteSpace(Input.ServingSize) ? null : Input.ServingSize.Trim();
         product.Allergens = string.IsNullOrWhiteSpace(Input.Allergens) ? null : Input.Allergens.Trim();
         product.Ingredients = string.IsNullOrWhiteSpace(Input.Ingredients) ? null : Input.Ingredients.Trim();
+
+        string? oldTopDownToDelete = null;
+        if (newTopDownPath is not null)
+        {
+            oldTopDownToDelete = product.TopDownImagePath;
+            product.TopDownImagePath = newTopDownPath;
+        }
+        else if (Input.RemoveTopDownPhoto && product.TopDownImagePath is not null)
+        {
+            oldTopDownToDelete = product.TopDownImagePath;
+            product.TopDownImagePath = null;
+        }
 
         if (product.RecipeIngredients.Count > 0)
         {
@@ -462,6 +532,10 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
         IEnumerable<string> discarded = removedSaved.Select(p => p.ImagePath)
             .Concat(Media.Where(t => t.IsPending && IsRemoved(t.Key)).Select(t => t.ImagePath));
+        if (oldTopDownToDelete is not null)
+        {
+            discarded = discarded.Append(oldTopDownToDelete);
+        }
         foreach (string name in discarded)
         {
             await images.DeleteAsync(name);

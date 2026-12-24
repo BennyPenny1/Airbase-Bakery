@@ -121,6 +121,14 @@ else
                             <span class="status-pill status-@(product.IsAvailable ? "Visible" : "Hidden")">@(product.IsAvailable ? "Active" : "Archived")</span>
                             <button class="btn btn-link btn-sm p-0">@(product.IsAvailable ? "Hide" : "Show")</button>
                         </form>
+                        @if (product.IsSeasonal)
+                        {
+                            <div class="mt-1">
+                                <span class="m-badge m-badge--outline-accent">
+                                    Seasonal@(product.SeasonalStartDate is { } ss && product.SeasonalEndDate is { } se ? $" {ss:MMM d}–{se:MMM d}" : string.Empty)
+                                </span>
+                            </div>
+                        }
                     </td>
                     <td class="text-nowrap">
                         <form method="post" asp-page-handler="Favorite" asp-route-id="@product.Id">

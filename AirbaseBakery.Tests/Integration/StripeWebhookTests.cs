@@ -31,8 +31,10 @@ public class StripeWebhookTests
     [TearDown]
     public async Task TearDown() => await store.DisposeAsync();
 
-    private StripeWebhook Webhook(string? secret = FakeStripe.WebhookSecret) =>
-        new(
+    private StripeWebhook Webhook(string? secret = FakeStripe.WebhookSecret)
+    {
+        var confirmations = new OrderConfirmationService(store.Db);
+        return new(
             store.Db,
             MsOptions.Create(new StripeOptions { WebhookSecret = secret, }),
             clock,
@@ -41,7 +43,10 @@ public class StripeWebhookTests
                 email,
                 MsOptions.Create(new EmailOptions { Owner = "owner@example.com", }),
                 clock,
-                NullLogger<OrderNotifications>.Instance));
+                confirmations,
+                NullLogger<OrderNotifications>.Instance),
+            confirmations);
+    }
 
     private async Task<Order> AddOrderAsync(string? intentId = null, int quantity = 2, bool isCustomOrder = false)
     {

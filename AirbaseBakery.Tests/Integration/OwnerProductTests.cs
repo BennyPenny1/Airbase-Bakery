@@ -189,33 +189,43 @@ public class OwnerProductTests
     }
 
     [Test]
-    public async Task OnlyThreeBakesCanBeFavoritesAndOnlyFavoritesLeadTheHomepage()
+    public async Task UpToFiveBakesCanBeFavoritesAndOnlyFavoritesLeadTheHomepage()
     {
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
         List<Product> products = await SeedReorderedBunsAsync(factory, client);
+        Product echo = new() { Name = "Echo bun", IsAvailable = true, PriceCents = 450, MinimumQuantity = 1, DisplayOrder = 4 };
+        Product foxtrot = new() { Name = "Foxtrot bun", IsAvailable = true, PriceCents = 450, MinimumQuantity = 1, DisplayOrder = 5 };
+        await factory.WithDbAsync(async db =>
+        {
+            db.Products.AddRange(echo, foxtrot);
+            await db.SaveChangesAsync();
+        });
+        products.Add(echo);
+        products.Add(foxtrot);
+
         foreach (Product product in products)
         {
             await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Favorite&id={product.Id}");
         }
 
-        (await factory.QueryDbAsync(db => db.Products.CountAsync(p => p.IsFavorite))).Should().Be(3);
-        Product delta = products[3];
-        string editor = $"/Owner/ProductEdit/{delta.Id}";
+        (await factory.QueryDbAsync(db => db.Products.CountAsync(p => p.IsFavorite))).Should().Be(5);
+        Product sixth = products[5];
+        string editor = $"/Owner/ProductEdit/{sixth.Id}";
         await client.PostFormAsync(
             editor,
             new Dictionary<string, string>
             {
-                ["Input.Id"] = delta.Id.ToString(), ["Input.Name"] = delta.Name, ["Input.Price"] = "4.50",
+                ["Input.Id"] = sixth.Id.ToString(), ["Input.Name"] = sixth.Name, ["Input.Price"] = "4.50",
                 ["Input.MinimumQuantity"] = "1", ["Input.IsAvailable"] = "true", ["Input.IsFavorite"] = "true"
             },
             editor);
-        (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id == delta.Id))).IsFavorite.Should()
-            .BeFalse("the editor cannot exceed three favorites either");
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id == sixth.Id))).IsFavorite.Should()
+            .BeFalse("the editor cannot exceed five favorites either");
 
         string home = await client.GetStringAsync("/");
 
-        home.Should().Contain("Charlie bun").And.Contain("Alpha bun").And.NotContain("Delta bun");
+        home.Should().Contain("Charlie bun").And.Contain("Alpha bun").And.NotContain("Foxtrot bun");
         home.IndexOf("Charlie bun", StringComparison.Ordinal)
             .Should()
             .BeLessThan(home.IndexOf("Alpha bun", StringComparison.Ordinal));

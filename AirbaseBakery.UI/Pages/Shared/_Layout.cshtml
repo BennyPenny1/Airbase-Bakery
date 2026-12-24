@@ -1,14 +1,19 @@
 ﻿@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Security
 @using AirbaseBakery.UI.Infrastructure
+@using Microsoft.AspNetCore.Antiforgery
 @using Microsoft.Extensions.Options
 @inject IOptions<BrandingOptions> Branding
 @inject SiteCopyReader SiteCopyReader
 @inject SiteThemeReader SiteThemeReader
+@inject IAntiforgery Antiforgery
 @{
     bool isErrorPage = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Error", StringComparison.OrdinalIgnoreCase);
     SiteCopy siteCopy = isErrorPage ? new SiteCopy() : await SiteCopyReader.GetAsync();
     ResolvedTheme theme = isErrorPage ? SiteThemeReader.GetDefault() : await SiteThemeReader.GetAsync();
     bool isOwnerArea = (Context.Request.Path.Value ?? string.Empty).StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);
+    bool enableInlineEditor = !isErrorPage && User.IsInRole(Roles.Owner);
+    string? afToken = enableInlineEditor ? Antiforgery.GetAndStoreTokens(Context).RequestToken : null;
 }
 <!DOCTYPE html>
 <html lang="en-US">
@@ -21,13 +26,18 @@
     <meta name="theme-color" content="@theme.Primary"/>
     <link rel="icon" href="@(theme.FaviconUrl ?? "~/img/brand-icon.svg")" asp-append-version="true"/>
     <meta name="color-scheme" content="light"/>
+    @if (afToken is not null)
+    {
+        <meta name="request-verification-token" content="@afToken"/>
+    }
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Host+Grotesk:wght@400..700&family=Playpen+Sans:wght@500;600&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Brygada+1918:wght@400..600&family=Instrument+Sans:wdth,wght@75,600..700&family=Radio+Canada+Big:wght@400..700&display=swap"/>
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/site.min.css" asp-append-version="true"/>
+    <link rel="stylesheet" href="~/css/motion.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/AirbaseBakery.UI.styles.css" asp-append-version="true"/>
-    <style>@Html.Raw(theme.ThemeCss())html { color-scheme: light; background-color: var(--color-1); } @@view-transition { navigation: auto; }</style>
+    <style>@Html.Raw(theme.ThemeCss())html { color-scheme: light; background-color: var(--color-surface); } @@view-transition { navigation: auto; }</style>
     @await RenderSectionAsync("Head", false)
 </head>
 <body class="@(isOwnerArea ? "is-owner-body" : string.Empty)">
@@ -35,7 +45,12 @@
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/lib/htmx/htmx.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
-<script src="~/js/okapi-motion.js" asp-append-version="true"></script>
+<script src="~/js/date-picker.js" asp-append-version="true"></script>
+<script src="~/js/little-drum-motion.js" asp-append-version="true"></script>
+@if (enableInlineEditor)
+{
+    <script src="~/js/inline-editor.js" asp-append-version="true"></script>
+}
 <div id="page-shell"
      hx-target="#page-shell"
      hx-select="#page-shell"
@@ -44,16 +59,28 @@
      hx-history="false">
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <partial name="/Pages/Shared/Partials/_Navbar.cshtml" model="siteCopy"/>
+    <header id="nav" class="site-header @(isOwnerArea ? "site-header--owner" : string.Empty)" hx-boost="true">
+        <partial name="/Pages/Shared/Partials/_TopBar.cshtml" model="siteCopy"/>
+        <partial name="/Pages/Shared/Partials/_SidebarNav.cshtml" model="siteCopy"/>
+    </header>
 
-    <main id="main" tabindex="-1" class="@(ViewData["FullWidth"] is true ? "main-fullwidth" : "main-contained")">
+    <main id="main" tabindex="-1" class="page @(isOwnerArea ? "page--owner" : string.Empty) @(ViewData["FullWidth"] is true ? "main-fullwidth" : "main-contained")">
+        @if (!isOwnerArea && !string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar))
+        {
+            <div class="announcement" hx-boost="true">
+                <span data-inline-field="AnnouncementBar">@siteCopy.AnnouncementBar</span>
+                <span aria-hidden="true">·</span>
+                <a class="m-link announcement__link" asp-area="" asp-page="/CustomRequest">Custom orders welcome</a>
+            </div>
+        }
+
         @if (ViewData["FullWidth"] is true)
         {
             @RenderBody()
         }
         else
         {
-            <div class="container ok-page-container">
+            <div class="ld-page-container">
                 <partial name="/Pages/Shared/_StatusMessage.cshtml"/>
                 @RenderBody()
             </div>

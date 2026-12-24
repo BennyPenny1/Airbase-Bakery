@@ -1,38 +1,36 @@
 .contact-hero {
-    background: var(--color-8);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-lg);
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     padding: clamp(24px, 4vw, 48px);
-    box-shadow: var(--shadow-1);
+    box-shadow: none;
 }
 
 .contact-hero-note {
     display: inline-block;
-    transform: rotate(-2.5deg);
-    transform-origin: 0 50%;
 }
 
 .contact-form-panel {
-    background: var(--color-3);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-1);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    box-shadow: none;
     padding: clamp(22px, 3vw, 36px);
 }
 
 .contact-form-lead {
-    font-size: var(--text-sm);
-    color: var(--color-2);
+    font-size: 0.92rem;
+    color: var(--color-muted);
 }
 
 .contact-sent-icon {
-    width: 60px;
-    height: 60px;
-    border-radius: var(--radius-pill);
-    background: var(--color-9);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--color-secondary);
+    color: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -40,7 +38,7 @@
 
 .contact-sent-copy {
     max-width: 44ch;
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 .contact-channel-row {
@@ -50,18 +48,18 @@
     justify-content: space-between;
     gap: var(--sp-3);
     padding: var(--sp-3);
-    border-radius: var(--radius-sm);
-    background: var(--ok-surface-soft);
-    border: 2px solid var(--color-2);
+    border-radius: var(--radius-none);
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
 }
 
 .contact-channel-icon {
     width: 40px;
     height: 40px;
-    border-radius: var(--radius-sm);
-    background: var(--color-3);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
+    border-radius: 0px;
+    background: var(--color-primary);
+    color: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -69,37 +67,37 @@
 }
 
 .contact-pickup-panel {
-    background: var(--color-4);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-1);
+    background: var(--color-surface-tint);
+    color: var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    box-shadow: none;
     padding: clamp(20px, 3vw, 28px);
 }
 
 .contact-next-drop {
     padding: var(--sp-4);
-    border-radius: var(--radius-sm);
-    background: var(--color-1);
-    border: 2px solid var(--color-2);
+    border-radius: var(--radius-none);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
 }
 
 .contact-alerts-panel {
-    background: var(--color-10);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-1);
+    background: var(--color-surface-brass);
+    color: var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    box-shadow: none;
     padding: clamp(20px, 3vw, 28px);
 }
 
-/* Okapi #faq band */
+/* Common questions band */
 .contact-faq-section {
-    background: var(--color-8);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-lg);
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     padding: clamp(24px, 4vw, 52px);
-    box-shadow: var(--shadow-1);
+    box-shadow: none;
 }
 
 .contact-faq-inner {
@@ -114,9 +112,9 @@
 }
 
 .contact-faq-item {
-    background: var(--color-1);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     overflow: hidden;
     transition: background-color var(--transition-fast);
 }
@@ -132,7 +130,7 @@
     font-family: var(--font-1);
     font-size: 18px;
     font-weight: 800;
-    color: var(--color-2);
+    color: var(--color-primary);
     transition: background-color var(--transition-fast);
 }
 
@@ -141,23 +139,23 @@
 }
 
 .contact-faq-item summary:hover {
-    background: var(--color-9);
+    background: var(--color-surface-tint);
 }
 
 .contact-faq-item summary:focus-visible {
-    outline: 3px solid var(--color-6);
-    outline-offset: -3px;
+    outline: 2px solid var(--color-secondary);
+    outline-offset: -2px;
 }
 
 .contact-faq-plus {
     position: relative;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-pill);
-    background: var(--color-3);
-    border: 2px solid var(--color-2);
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: transparent;
+    border: var(--hairline) solid var(--color-secondary);
     flex: none;
-    transition: background-color var(--transition-fast), transform var(--transition-fast);
+    transition: rotate 0.35s cubic-bezier(0.6, 0, 0.2, 1);
 }
 
 .contact-faq-plus::before,
@@ -166,12 +164,11 @@
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 12px;
-    height: 2.5px;
-    border-radius: var(--radius-pill);
-    background: var(--color-2);
+    width: 11px;
+    height: 1.5px;
+    background: var(--color-secondary);
     transform: translate(-50%, -50%);
-    transition: transform var(--transition-fast), opacity var(--transition-fast);
+    transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
 .contact-faq-plus::after {
@@ -179,15 +176,16 @@
 }
 
 .contact-faq-item[open] .contact-faq-plus {
-    background: var(--color-6);
+    background: var(--color-secondary);
+    rotate: 180deg;
 }
 
 .contact-faq-item[open] .contact-faq-plus::before {
-    background: var(--color-1);
+    background: var(--color-surface);
 }
 
 .contact-faq-item[open] .contact-faq-plus::after {
-    background: var(--color-1);
+    background: var(--color-surface);
     transform: translate(-50%, -50%) rotate(0deg);
     opacity: 0;
 }
@@ -197,5 +195,5 @@
     font-family: var(--font-2);
     font-size: var(--text-sm);
     line-height: var(--lh-body);
-    color: var(--color-2);
+    color: var(--color-primary);
 }

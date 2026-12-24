@@ -101,16 +101,44 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
 
     public void Remove(int productId) => Set(productId, 0);
 
+    /// <summary>Reconciles the encrypted cookie with validated live items (no-op if response already started).</summary>
+    public void Sync(DateOnly? pickupDate, IReadOnlyDictionary<int, int> validItems)
+    {
+        Dictionary<int, int> normalized = CartLimits.Normalize(validItems);
+        DateOnly? effectiveDate = normalized.Count == 0 ? null : pickupDate;
+        cached = new CartState(effectiveDate, normalized);
+        if (Http.Response.HasStarted)
+        {
+            return;
+        }
+
+        if (cached.Items.Count == 0)
+        {
+            Http.Response.Cookies.Delete(CookieName);
+            return;
+        }
+
+        Write(cached);
+    }
+
     public void Clear()
     {
         cached = new CartState(null, []);
-        Http.Response.Cookies.Delete(CookieName);
+        if (!Http.Response.HasStarted)
+        {
+            Http.Response.Cookies.Delete(CookieName);
+        }
     }
 
     private void Write(CartState state)
     {
         Dictionary<int, int> normalized = CartLimits.Normalize(state.Items);
         cached = new CartState(normalized.Count == 0 ? null : state.PickupDate, normalized);
+        if (Http.Response.HasStarted)
+        {
+            return;
+        }
+
         if (cached.Items.Count == 0)
         {
             Http.Response.Cookies.Delete(CookieName);

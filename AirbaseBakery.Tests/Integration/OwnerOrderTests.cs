@@ -208,19 +208,28 @@ public class OwnerOrderTests
             await db.SaveChangesAsync();
         });
         HttpClient client = await factory.CreateOwnerBrowserAsync();
-        (await client.GetStringAsync("/Owner/Orders?tab=requests")).Should()
+        using HttpResponseMessage legacyRedirect = await client.GetAsync("/Owner/Orders?tab=requests");
+        legacyRedirect.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        legacyRedirect.Location().Should().Contain("/Owner/CustomRequests");
+
+        (await client.GetStringAsync("/Owner/CustomRequests")).Should()
             .Contain("guest@example.com")
             .And.Contain("&lt;cake&gt;");
         int id = await factory.QueryDbAsync(db => db.CustomRequests.Select(r => r.Id).SingleAsync());
 
-        await client.PostEmptyFormAsync(
-            "/Owner/Orders?tab=requests",
-            $"/Owner/Orders?handler=HandleRequest&id={id}&handled=true");
+        await client.PostFormAsync(
+            "/Owner/CustomRequests",
+            new Dictionary<string, string>
+            {
+                ["requestId"] = id.ToString(),
+                ["declineMessage"] = "Booked up that weekend."
+            },
+            "/Owner/CustomRequests?handler=Decline");
 
-        (await client.GetStringAsync("/Owner/Orders?tab=requests")).Should().Contain("all caught up");
-        (await client.GetStringAsync("/Owner/Orders?tab=handled")).Should().Contain("guest@example.com");
+        (await client.GetStringAsync("/Owner/CustomRequests")).Should().Contain("all caught up");
+        (await client.GetStringAsync("/Owner/CustomRequests?tab=closed")).Should().Contain("guest@example.com");
         (await client.GetStringAsync("/Owner/Orders")).Should()
-            .NotContain("guest@example.com", "requests have their own tab");
+            .NotContain("guest@example.com", "requests have their own page");
     }
 
     [Test]
@@ -235,7 +244,8 @@ public class OwnerOrderTests
             "/Owner/Calendar?handler=Notice");
 
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await client.GetStringAsync("/Catalog")).Should().Contain("at least 7 days");
+        (await client.GetStringAsync("/Owner/Calendar")).Should().Contain("value=\"7\"");
+        (await client.GetStringAsync("/Catalog")).Should().NotContain("Please order at least");
     }
 
     [Test]
@@ -250,7 +260,8 @@ public class OwnerOrderTests
             "/Owner/Calendar?handler=Notice");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, "the form is shown again with the error");
-        (await client.GetStringAsync("/Catalog")).Should().Contain("at least 3 days");
+        (await client.GetStringAsync("/Owner/Calendar")).Should().Contain("value=\"3\"");
+        (await client.GetStringAsync("/Catalog")).Should().NotContain("Please order at least");
     }
 
     [Test]

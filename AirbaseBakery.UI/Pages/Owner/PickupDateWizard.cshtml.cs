@@ -72,6 +72,9 @@ public class PickupDateWizardModel(
     public int SubscriberCount { get; private set; }
     public bool EmailConfigured => broadcast.IsEmailConfigured;
     public bool IsEditing => Input.Id.HasValue;
+    public List<NextOrderRequest> ActiveDemandRequests { get; private set; } = [];
+    public Dictionary<int, (int TotalRolls, int RequesterCount)> DemandByProductId { get; private set; } = [];
+    public List<(string ProductName, int TotalRolls, int RequesterCount)> DemandSummary { get; private set; } = [];
 
     public sealed record PhotoChoice(string ImagePath, string Label);
 
@@ -101,8 +104,8 @@ public class PickupDateWizardModel(
 
         public DateOnly? FreeRefundDeadlineDate { get; set; }
 
-        [Range(1, 500)]
-        public int? MaxTotalOrders { get; set; }
+        [Range(1, 5000)]
+        public int? MaxTotalRolls { get; set; }
 
         [StringLength(1000)]
         public string? Notes { get; set; }
@@ -133,6 +136,7 @@ public class PickupDateWizardModel(
 
         public bool EmailIncludeMenu { get; set; } = true;
         public bool EmailIncludePickupInfo { get; set; } = true;
+        public bool ClearNextOrderTally { get; set; } = true;
     }
 
     public class ProductSelectionInput
@@ -140,11 +144,11 @@ public class PickupDateWizardModel(
         public int ProductId { get; set; }
         public bool Selected { get; set; }
 
-        [Range(1, 1000)]
-        public int StockLimit { get; set; } = 24;
+        [Range(1, 5000)]
+        public int? StockLimit { get; set; }
 
         [Range(1, 100)]
-        public int? MaxPerOrder { get; set; } = 6;
+        public int? MaxPerOrder { get; set; }
 
         public bool OnSale { get; set; }
 
@@ -185,7 +189,7 @@ public class PickupDateWizardModel(
             Input.OrderCutoffDate = existing.OrderCutoffDate;
             Input.FreeRefundDeadlineDate = existing.FreeRefundDeadlineDate;
             Input.AllowFreeRefunds = existing.FreeRefundDeadlineDate.HasValue;
-            Input.MaxTotalOrders = existing.MaxTotalOrders;
+            Input.MaxTotalRolls = existing.MaxTotalRolls;
             Input.Notes = existing.Notes;
             Input.IsPublished = existing.IsPublished;
             Input.SendAnnouncement = false;
@@ -218,8 +222,8 @@ public class PickupDateWizardModel(
                 {
                     ProductId = p.Id,
                     Selected = false,
-                    StockLimit = 24,
-                    MaxPerOrder = 6,
+                    StockLimit = null,
+                    MaxPerOrder = null,
                     RollingStartOverride = p.RollingPriceStartQuantity,
                     RollingAdditionalPriceOverride = p.RollingAdditionalPriceCents / 100m
                 };
@@ -230,18 +234,20 @@ public class PickupDateWizardModel(
             DateOnly suggested = QuickDateSuggestions.FirstOrDefault();
             if (suggested == default)
             {
-                suggested = Today.AddDays(Math.Max(3, await calendar.GetNoticeDaysAsync()));
+                suggested = Today.AddDays(Math.Max(7, await calendar.GetNoticeDaysAsync()));
+            }
+
+            DateOnly defaultCutoff = suggested.AddDays(-2) >= Today ? suggested.AddDays(-2) : Today;
+            DateOnly defaultRefund = defaultCutoff.AddDays(-3) >= Today ? defaultCutoff.AddDays(-3) : Today;
+            if (defaultRefund > defaultCutoff)
+            {
+                defaultRefund = defaultCutoff;
             }
 
             Input.Date = suggested;
             Input.StartTime = "09:00";
             Input.EndTime = "12:00";
-            Input.OrderCutoffDate = suggested.AddDays(-2) >= Today ? suggested.AddDays(-2) : Today;
-            DateOnly defaultRefund = suggested.AddDays(-3) >= Today ? suggested.AddDays(-3) : Today;
-            if (Input.OrderCutoffDate is { } c && defaultRefund > c)
-            {
-                defaultRefund = c;
-            }
+            Input.OrderCutoffDate = defaultCutoff;
             Input.AllowFreeRefunds = true;
             Input.FreeRefundDeadlineDate = defaultRefund;
             Input.Title = $"{suggested.ToString("dddd", CultureInfo.GetCultureInfo("en-US"))} Bake";
@@ -249,9 +255,9 @@ public class PickupDateWizardModel(
             Input.Products = CatalogProducts.Select(p => new ProductSelectionInput
             {
                 ProductId = p.Id,
-                Selected = p.IsAvailable,
-                StockLimit = 24,
-                MaxPerOrder = 6,
+                Selected = p.IsActiveInCatalog(suggested),
+                StockLimit = null,
+                MaxPerOrder = null,
                 RollingStartOverride = p.RollingPriceStartQuantity,
                 RollingAdditionalPriceOverride = p.RollingAdditionalPriceCents / 100m
             }).ToList();
@@ -333,9 +339,15 @@ public class PickupDateWizardModel(
         foreach (ProductSelectionInput sel in selectedItems)
         {
             Product product = catalogById[sel.ProductId];
-            if (sel.StockLimit < 1)
+            if (sel.StockLimit is <= 0)
             {
-                ModelState.AddModelError(string.Empty, $"{product.Name}: set a stock limit of at least 1 roll.");
+                ModelState.AddModelError(string.Empty, $"{product.Name}: flavor roll cap must be at least 1 or left blank for no cap.");
+            }
+            else if (Input.MaxTotalRolls is > 0 && sel.StockLimit is > 0 && sel.StockLimit.Value > Input.MaxTotalRolls.Value)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    $"{product.Name}: flavor roll cap ({sel.StockLimit.Value}) cannot exceed the pickup date's max total rolls ({Input.MaxTotalRolls.Value}).");
             }
 
             if (sel.MaxPerOrder is < 1)
@@ -423,7 +435,7 @@ public class PickupDateWizardModel(
             pickupDay.PickupWindow = formattedWindow;
             pickupDay.OrderCutoffDate = Input.OrderCutoffDate;
             pickupDay.FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate;
-            pickupDay.MaxTotalOrders = Input.MaxTotalOrders is > 0 ? Input.MaxTotalOrders : null;
+            pickupDay.MaxTotalRolls = Input.MaxTotalRolls is > 0 ? Input.MaxTotalRolls : null;
             pickupDay.Notes = Clean(Input.Notes);
             pickupDay.IsPublished = Input.IsPublished;
 
@@ -439,7 +451,7 @@ public class PickupDateWizardModel(
                 PickupWindow = formattedWindow,
                 OrderCutoffDate = Input.OrderCutoffDate,
                 FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate,
-                MaxTotalOrders = Input.MaxTotalOrders is > 0 ? Input.MaxTotalOrders : null,
+                MaxTotalRolls = Input.MaxTotalRolls is > 0 ? Input.MaxTotalRolls : null,
                 Notes = Clean(Input.Notes),
                 IsPublished = Input.IsPublished,
                 CreatedAt = clock.GetUtcNow()
@@ -465,7 +477,7 @@ public class PickupDateWizardModel(
             pickupDay.Items.Add(new PickupDayItem
             {
                 ProductId = sel.ProductId,
-                StockLimit = sel.StockLimit,
+                StockLimit = sel.StockLimit is > 0 ? sel.StockLimit : null,
                 MaxPerOrder = sel.MaxPerOrder is > 0 ? sel.MaxPerOrder : null,
                 SalePriceCents = saleCents,
                 DisableRollingPricing = disableRolling,
@@ -478,6 +490,14 @@ public class PickupDateWizardModel(
         }
 
         await db.SaveChangesAsync();
+
+        if (!IsEditing && pickupDay.IsPublished && Input.ClearNextOrderTally)
+        {
+            DateTimeOffset now = clock.GetUtcNow();
+            await db.NextOrderRequests
+                .Where(r => r.ArchivedAt == null && r.TargetPickupDayId == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now));
+        }
 
         string successMsg = IsEditing
             ? $"Updated pickup date for {Format.LongDate(pickupDay.Date)}."
@@ -540,7 +560,7 @@ public class PickupDateWizardModel(
 
         HashSet<DateOnly> taken = ExistingDates.ToHashSet();
         var suggestions = new List<DateOnly>();
-        for (int offset = 2; offset <= 35 && suggestions.Count < 6; offset++)
+        for (int offset = 7; offset <= 42 && suggestions.Count < 6; offset++)
         {
             DateOnly candidate = Today.AddDays(offset);
             if ((candidate.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Friday or DayOfWeek.Sunday) &&
@@ -553,20 +573,37 @@ public class PickupDateWizardModel(
 
         SubscriberCount = await broadcast.GetActiveSubscriberCountAsync();
 
+        ActiveDemandRequests = await db.NextOrderRequests.AsNoTracking()
+            .Include(r => r.Items)
+            .ThenInclude(i => i.Product)
+            .Where(r => r.ArchivedAt == null && r.TargetPickupDayId == null)
+            .OrderByDescending(r => r.Id)
+            .ToListAsync();
+
+        var demandDict = new Dictionary<int, (int TotalRolls, int RequesterCount)>();
+        var demandNames = new Dictionary<int, string>();
+        foreach (NextOrderRequest req in ActiveDemandRequests)
+        {
+            foreach (NextOrderRequestItem item in req.Items)
+            {
+                (int rolls, int count) = demandDict.GetValueOrDefault(item.ProductId);
+                demandDict[item.ProductId] = (rolls + item.Quantity, count + 1);
+                demandNames[item.ProductId] = item.Product.Name;
+            }
+        }
+        DemandByProductId = demandDict;
+        DemandSummary = demandDict
+            .Select(kv => (ProductName: demandNames[kv.Key], TotalRolls: kv.Value.TotalRolls, RequesterCount: kv.Value.RequesterCount))
+            .OrderByDescending(x => x.TotalRolls)
+            .ThenBy(x => x.ProductName)
+            .ToList();
+
         var photos = new List<PhotoChoice>();
         foreach (Product p in CatalogProducts.Where(p => !string.IsNullOrWhiteSpace(p.ImagePath)))
         {
             photos.Add(new PhotoChoice(p.ImagePath!, p.Name));
         }
 
-        List<GalleryImage> gallery = await db.GalleryImages.AsNoTracking().OrderBy(g => g.SortOrder).ToListAsync();
-        foreach (GalleryImage g in gallery)
-        {
-            if (photos.All(x => x.ImagePath != g.ImagePath))
-            {
-                photos.Add(new PhotoChoice(g.ImagePath, string.IsNullOrWhiteSpace(g.Caption) ? g.AltText : g.Caption));
-            }
-        }
         AvailablePhotos = photos;
     }
 

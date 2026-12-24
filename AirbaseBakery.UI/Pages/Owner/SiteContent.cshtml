@@ -1,32 +1,264 @@
 @page
 @using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Controllers
 @model SiteContentModel
 @{
-    ViewData["Title"] = "Site content";
-    ViewData["OwnerSubtitle"] = "Edit the written copy across your homepage, About page, pickup instructions, footer, and customer testimonials.";
+    ViewData["Title"] = "Site content & photos";
+    ViewData["OwnerSubtitle"] = "Customize the homepage photos, headlines, instructions, and story text across your storefront.";
     ViewData["OwnerPrimaryActionUrl"] = Url.Page("/Owner/Theme");
     ViewData["OwnerPrimaryActionText"] = "Theme & Logos";
 }
 <partial name="_OwnerNav"/>
 
-<form method="post" asp-page-handler="Copy" class="panel mb-4">
-    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
-    <fieldset class="mb-4 pb-4 border-bottom">
-        <legend class="h4">Storefront banner &amp; pickup info</legend>
+<div class="alert alert-info mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="small">
+        <strong>Tip:</strong> You can also edit text directly on the storefront — visit <a class="fw-bold" asp-page="/Index">Home</a>, <a class="fw-bold" asp-page="/About">About Us</a>, or <a class="fw-bold" asp-page="/Catalog">Order</a> and click <strong>Edit page content</strong> in the bottom-right corner.
+    </div>
+</div>
+
+<nav class="site-content-jump mb-4" aria-label="Jump to section">
+    <a class="m-btn-outline btn-sm" href="#site-photos">Storefront Photos</a>
+    <a class="m-btn-outline btn-sm" href="#copy-banner">Banner &amp; Pickup</a>
+    <a class="m-btn-outline btn-sm" href="#copy-hero">Hero Text</a>
+    <a class="m-btn-outline btn-sm" href="#copy-steps">Lineup &amp; Steps</a>
+    <a class="m-btn-outline btn-sm" href="#copy-alerts">Alerts &amp; Order Page</a>
+    <a class="m-btn-outline btn-sm" href="#copy-about">About &amp; Footer</a>
+    <a class="m-btn-outline btn-sm" href="#testimonials">Testimonials</a>
+</nav>
+
+<!-- 1. Homepage Photos (Top-level, super visual & intuitive) -->
+<form method="post" asp-page-handler="Photos" enctype="multipart/form-data" id="site-photos" class="panel mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <p class="m-text-3 mb-1">Visual slots</p>
+            <h2 class="h4 mb-1">Homepage photos</h2>
+            <p class="small text-muted mb-0">
+                Choose exactly which photo appears in each slot on the homepage. Leave a slot blank to automatically reuse a product photo.
+                (Each cinnamon roll's circular lineup photo is set on its <a asp-page="/Owner/Products">Catalog</a> page.)
+            </p>
+        </div>
+        <a class="m-link m-text-4" asp-page="/Index" target="_blank" rel="noopener">View homepage &rarr;</a>
+    </div>
+
+    <div class="row g-4">
+        <!-- Slot 1: Hero Photo -->
+        <div class="col-md-6 col-lg-3" id="site-photos-hero">
+            <div class="site-photo-slot h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <h3 class="h6 mb-0">Hero right panel</h3>
+                    <span class="m-badge">4:5 portrait</span>
+                </div>
+                <p class="small text-muted mb-3">Top banner beside the main headline.</p>
+
+                <div class="site-photo-preview site-photo-preview--portrait mb-3">
+                    @if (!string.IsNullOrWhiteSpace(Model.Copy.HeroPhotoPath))
+                    {
+                        <img src="@MediaController.MediaUrl(Model.Copy.HeroPhotoPath)" alt="Current hero photo" id="preview-hero-slot"/>
+                    }
+                    else
+                    {
+                        <img src="" alt="" id="preview-hero-slot" hidden/>
+                        <span class="small text-muted text-center px-2" id="empty-hero-slot">Auto-uses first roll photo</span>
+                    }
+                </div>
+
+                <label class="form-label small mb-1" asp-for="Photos.HeroUpload">Upload new photo</label>
+                <input class="form-control form-control-sm mb-2" asp-for="Photos.HeroUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-hero-slot" data-slot-empty="#empty-hero-slot"/>
+                <span asp-validation-for="Photos.HeroUpload" class="text-danger small d-block mb-2"></span>
+
+                @if (Model.CatalogPhotoChoices.Count > 0)
+                {
+                    <label class="form-label small mb-1" asp-for="Photos.HeroPick">Or pick an existing roll photo</label>
+                    <select class="form-select form-select-sm mb-2" asp-for="Photos.HeroPick">
+                        <option value="">Keep current / uploaded</option>
+                        @foreach (var choice in Model.CatalogPhotoChoices)
+                        {
+                            <option value="@choice.ImagePath">@choice.Label</option>
+                        }
+                    </select>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.Copy.HeroPhotoPath))
+                {
+                    <label class="form-check small text-danger mt-auto pt-2">
+                        <input class="form-check-input" asp-for="Photos.RemoveHero"/>
+                        <span class="form-check-label">Reset to automatic</span>
+                    </label>
+                }
+            </div>
+        </div>
+
+        <!-- Slot 2: Never Miss a Drop Circular Photo -->
+        <div class="col-md-6 col-lg-3" id="site-photos-drop">
+            <div class="site-photo-slot h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <h3 class="h6 mb-0">Never miss a pickup</h3>
+                    <span class="m-badge m-badge--outline-accent">1:1 circle</span>
+                </div>
+                <p class="small text-muted mb-3">Rolling circle next to the email signup stamp.</p>
+
+                <div class="site-photo-preview site-photo-preview--circle mb-3 mx-auto">
+                    @if (!string.IsNullOrWhiteSpace(Model.Copy.DropAlertsPhotoPath))
+                    {
+                        <img src="@MediaController.MediaUrl(Model.Copy.DropAlertsPhotoPath)" alt="Current drop alerts photo" id="preview-drop-slot"/>
+                    }
+                    else
+                    {
+                        <img src="" alt="" id="preview-drop-slot" hidden/>
+                        <span class="small text-muted text-center px-2" id="empty-drop-slot">Auto-uses roll photo</span>
+                    }
+                </div>
+
+                <label class="form-label small mb-1" asp-for="Photos.DropUpload">Upload new photo</label>
+                <input class="form-control form-control-sm mb-2" asp-for="Photos.DropUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-drop-slot" data-slot-empty="#empty-drop-slot"/>
+                <span asp-validation-for="Photos.DropUpload" class="text-danger small d-block mb-2"></span>
+
+                @if (Model.CatalogPhotoChoices.Count > 0)
+                {
+                    <label class="form-label small mb-1" asp-for="Photos.DropPick">Or pick an existing roll photo</label>
+                    <select class="form-select form-select-sm mb-2" asp-for="Photos.DropPick">
+                        <option value="">Keep current / uploaded</option>
+                        @foreach (var choice in Model.CatalogPhotoChoices)
+                        {
+                            <option value="@choice.ImagePath">@choice.Label</option>
+                        }
+                    </select>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.Copy.DropAlertsPhotoPath))
+                {
+                    <label class="form-check small text-danger mt-auto pt-2">
+                        <input class="form-check-input" asp-for="Photos.RemoveDrop"/>
+                        <span class="form-check-label">Reset to automatic</span>
+                    </label>
+                }
+            </div>
+        </div>
+
+        <!-- Slot 3: About Me & Pickup Photo -->
+        <div class="col-md-6 col-lg-3" id="site-photos-about">
+            <div class="site-photo-slot h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <h3 class="h6 mb-0">About &amp; pickup</h3>
+                    <span class="m-badge">1:1 square</span>
+                </div>
+                <p class="small text-muted mb-3">Framed photo beside "A little bit about me and my bakery."</p>
+
+                <div class="site-photo-preview site-photo-preview--square mb-3 mx-auto">
+                    @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutPhotoPath))
+                    {
+                        <img src="@MediaController.MediaUrl(Model.Copy.AboutPhotoPath)" alt="Current about section photo" id="preview-about-slot"/>
+                    }
+                    else
+                    {
+                        <img src="" alt="" id="preview-about-slot" hidden/>
+                        <span class="small text-muted text-center px-2" id="empty-about-slot">Auto-uses roll photo</span>
+                    }
+                </div>
+
+                <label class="form-label small mb-1" asp-for="Photos.AboutUpload">Upload new photo</label>
+                <input class="form-control form-control-sm mb-2" asp-for="Photos.AboutUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-about-slot" data-slot-empty="#empty-about-slot"/>
+                <span asp-validation-for="Photos.AboutUpload" class="text-danger small d-block mb-2"></span>
+
+                @if (Model.CatalogPhotoChoices.Count > 0)
+                {
+                    <label class="form-label small mb-1" asp-for="Photos.AboutPick">Or pick an existing roll photo</label>
+                    <select class="form-select form-select-sm mb-2" asp-for="Photos.AboutPick">
+                        <option value="">Keep current / uploaded</option>
+                        @foreach (var choice in Model.CatalogPhotoChoices)
+                        {
+                            <option value="@choice.ImagePath">@choice.Label</option>
+                        }
+                    </select>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutPhotoPath))
+                {
+                    <label class="form-check small text-danger mt-auto pt-2">
+                        <input class="form-check-input" asp-for="Photos.RemoveAbout"/>
+                        <span class="form-check-label">Reset to automatic</span>
+                    </label>
+                }
+            </div>
+        </div>
+
+        <!-- Slot 4: About Us Page Team Photo -->
+        <div class="col-md-6 col-lg-3" id="site-photos-aboutpage">
+            <div class="site-photo-slot h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <h3 class="h6 mb-0">About Us page</h3>
+                    <span class="m-badge m-badge--outline-accent">Wide photo</span>
+                </div>
+                <p class="small text-muted mb-3">Team photo shown on the About Us page above Carmen &amp; Jason's bios.</p>
+
+                <div class="site-photo-preview site-photo-preview--square mb-3 mx-auto">
+                    @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutPagePhotoPath))
+                    {
+                        <img src="@MediaController.MediaUrl(Model.Copy.AboutPagePhotoPath)" alt="Current About Us page photo" id="preview-aboutpage-slot"/>
+                    }
+                    else
+                    {
+                        <img src="" alt="" id="preview-aboutpage-slot" hidden/>
+                        <span class="small text-muted text-center px-2" id="empty-aboutpage-slot">Auto-uses About photo</span>
+                    }
+                </div>
+
+                <label class="form-label small mb-1" asp-for="Photos.AboutPageUpload">Upload new photo</label>
+                <input class="form-control form-control-sm mb-2" asp-for="Photos.AboutPageUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-aboutpage-slot" data-slot-empty="#empty-aboutpage-slot"/>
+                <span asp-validation-for="Photos.AboutPageUpload" class="text-danger small d-block mb-2"></span>
+
+                @if (Model.CatalogPhotoChoices.Count > 0)
+                {
+                    <label class="form-label small mb-1" asp-for="Photos.AboutPagePick">Or pick an existing roll photo</label>
+                    <select class="form-select form-select-sm mb-2" asp-for="Photos.AboutPagePick">
+                        <option value="">Keep current / uploaded</option>
+                        @foreach (var choice in Model.CatalogPhotoChoices)
+                        {
+                            <option value="@choice.ImagePath">@choice.Label</option>
+                        }
+                    </select>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutPagePhotoPath))
+                {
+                    <label class="form-check small text-danger mt-auto pt-2">
+                        <input class="form-check-input" asp-for="Photos.RemoveAboutPage"/>
+                        <span class="form-check-label">Reset to automatic</span>
+                    </label>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 pt-3 border-top">
+        <span class="small text-muted">PNG or JPEG, up to @Model.PhotoSizeLimit each.</span>
+        <button type="submit" class="btn btn-primary">Save storefront photos</button>
+    </div>
+</form>
+
+<!-- 2–6. Written Copy Form -->
+<form method="post" asp-page-handler="Copy" class="d-flex flex-column gap-4 mb-4">
+    <div asp-validation-summary="All" class="alert alert-danger mb-0" role="alert"></div>
+
+    <!-- Banner, Pickup Info & Privacy -->
+    <section id="copy-banner" class="panel" aria-labelledby="copy-banner-heading">
+        <p class="m-text-3 mb-1">Every page</p>
+        <h2 id="copy-banner-heading" class="h4 mb-1">Storefront banner &amp; pickup info</h2>
+        <p class="small text-muted mb-3">Site-wide messages shown at the top of every page, during checkout, and on the Privacy page.</p>
         <div class="row g-3">
             <div class="col-lg-6">
                 <label class="form-label" asp-for="Copy.AnnouncementBar">Top announcement bar</label>
                 <input class="form-control" asp-for="Copy.AnnouncementBar" maxlength="240"
-                       placeholder="e.g. Holiday pre-orders open! Order by Dec 20 for Christmas Eve pickup"/>
-                <div class="form-text">Shown at the very top of every page. Leave blank to hide the banner.</div>
+                       placeholder="e.g. Homemade cinnamon rolls made to order — order online for local pickup"/>
+                <div class="form-text">Leave blank to hide the banner.</div>
             </div>
             <div class="col-lg-6">
-                <label class="form-label" asp-for="Copy.PickupInstructions">Pickup instructions (optional)</label>
+                <label class="form-label" asp-for="Copy.PickupInstructions">Pickup instructions <span class="text-muted fw-normal">(optional)</span></label>
                 <textarea class="form-control" asp-for="Copy.PickupInstructions" rows="2" maxlength="1000"
-                          placeholder="e.g. Porch pickup near the main gate between 9am–5pm. I'll text you when your rolls are warm!"></textarea>
+                          placeholder="e.g. Porch pickup near the main gate during your window. Exact details sent when confirmed."></textarea>
                 <div class="form-text">Shown in the cart, on order confirmation, and on customers' order receipts.</div>
             </div>
-            <div class="col-lg-4">
+            <div class="col-md-4">
                 <label class="form-label" for="privacy-last-updated">Privacy notice last updated</label>
                 <input class="form-control"
                        id="privacy-last-updated"
@@ -36,60 +268,238 @@
                 <div class="form-text">Displayed at the bottom of your <a asp-page="/Privacy">Privacy page</a>.</div>
             </div>
         </div>
-    </fieldset>
-    <div class="row g-4">
-        <fieldset class="col-lg-6">
-            <legend class="h4">Home page &amp; footer</legend>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Copy.HomeAboutHeading">About Me heading</label>
-                <input class="form-control" asp-for="Copy.HomeAboutHeading" required/>
+    </section>
+
+    <!-- Homepage Hero -->
+    <section id="copy-hero" class="panel" aria-labelledby="copy-hero-heading">
+        <p class="m-text-3 mb-1">Homepage · Band 1</p>
+        <h2 id="copy-hero-heading" class="h4 mb-1">Hero text</h2>
+        <p class="small text-muted mb-3">Leave any field blank to use the built-in default copy.</p>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Copy.HeroKickerTop">Top kicker line</label>
+                <input class="form-control" asp-for="Copy.HeroKickerTop" maxlength="120" placeholder="Homemade to order"/>
             </div>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Copy.HomeAboutBody">About Me preview</label>
-                <textarea class="form-control" asp-for="Copy.HomeAboutBody" rows="6" required></textarea>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Copy.HeroKickerBottom">Bottom kicker line</label>
+                <input class="form-control" asp-for="Copy.HeroKickerBottom" maxlength="120" placeholder="Homemade cinnamon rolls"/>
             </div>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Copy.FooterAbout">Footer description</label>
-                <textarea class="form-control" asp-for="Copy.FooterAbout" rows="2" required></textarea>
+            <div class="col-12">
+                <label class="form-label" asp-for="Copy.HeroHeading">Main hero headline</label>
+                <input class="form-control" asp-for="Copy.HeroHeading" maxlength="160" placeholder="Fresh from the hangar"/>
             </div>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Copy.FooterVerse">Footer verse</label>
-                <textarea class="form-control" asp-for="Copy.FooterVerse" rows="2"></textarea>
+            <div class="col-12">
+                <label class="form-label" asp-for="Copy.HeroDescription">Hero description</label>
+                <textarea class="form-control" asp-for="Copy.HeroDescription" rows="3" maxlength="600"
+                          placeholder="Soft, generously swirled homemade cinnamon rolls prepared for scheduled pickup dates. Reserve your box online and collect during your scheduled window."></textarea>
             </div>
-            <div>
-                <label class="form-label" asp-for="Copy.FooterVerseReference">Footer verse reference</label>
-                <input class="form-control" asp-for="Copy.FooterVerseReference"/>
+        </div>
+    </section>
+
+    <!-- Next Pickup Menu & How Ordering Works (4 Steps) -->
+    <section id="copy-steps" class="panel" aria-labelledby="copy-steps-heading">
+        <p class="m-text-3 mb-1">Homepage · Bands 2 &amp; 3</p>
+        <h2 id="copy-steps-heading" class="h4 mb-1">Next pickup lineup &amp; 4-step ordering guide</h2>
+        <p class="small text-muted mb-3">Customize the intro next to the lineup and the four steps on the brass ordering band.</p>
+        <div class="row g-3 mb-4 pb-4 border-bottom">
+            <div class="col-12">
+                <label class="form-label" asp-for="Copy.MenuIntro">Next pickup lineup intro</label>
+                <textarea class="form-control" asp-for="Copy.MenuIntro" rows="2" maxlength="600"
+                          placeholder="Every roll is homemade from scratch for pickup. Add your favorites straight to your cart or view the full pickup schedule."></textarea>
             </div>
-        </fieldset>
-        <fieldset class="col-lg-6">
-            <legend class="h4">About Me page</legend>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Copy.AboutHeading">Page heading</label>
-                <input class="form-control" asp-for="Copy.AboutHeading" required/>
+            <div class="col-md-5">
+                <label class="form-label" asp-for="Copy.OrderingHeading">Ordering section heading</label>
+                <input class="form-control" asp-for="Copy.OrderingHeading" maxlength="120" placeholder="Bake day"/>
             </div>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Copy.AboutIntro">Introduction</label>
-                <textarea class="form-control" asp-for="Copy.AboutIntro" rows="2" required></textarea>
+            <div class="col-md-7">
+                <label class="form-label" asp-for="Copy.OrderingIntro">Ordering section intro</label>
+                <textarea class="form-control" asp-for="Copy.OrderingIntro" rows="2" maxlength="600"
+                          placeholder="Reserve your homemade rolls online ahead of order cutoff and collect them during your scheduled pickup window."></textarea>
             </div>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Copy.AboutBody">Story</label>
-                <textarea class="form-control" asp-for="Copy.AboutBody" rows="8" required></textarea>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="p-3 border h-100" style="background: var(--color-surface-tint);">
+                    <p class="m-text-3 mb-2">Step 01</p>
+                    <div class="mb-2">
+                        <label class="form-label small" asp-for="Copy.Step1Title">Title</label>
+                        <input class="form-control form-control-sm" asp-for="Copy.Step1Title" maxlength="120" placeholder="Pick a pickup date"/>
+                    </div>
+                    <div>
+                        <label class="form-label small" asp-for="Copy.Step1Body">Description</label>
+                        <textarea class="form-control form-control-sm" asp-for="Copy.Step1Body" rows="2" maxlength="400" placeholder="Choose an upcoming pickup date from the schedule to see which flavors and boxes are open."></textarea>
+                    </div>
+                </div>
             </div>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Copy.AboutVerse">About Me verse</label>
-                <textarea class="form-control" asp-for="Copy.AboutVerse" rows="2"></textarea>
+            <div class="col-md-6">
+                <div class="p-3 border h-100" style="background: var(--color-surface-tint);">
+                    <p class="m-text-3 mb-2">Step 02</p>
+                    <div class="mb-2">
+                        <label class="form-label small" asp-for="Copy.Step2Title">Title</label>
+                        <input class="form-control form-control-sm" asp-for="Copy.Step2Title" maxlength="120" placeholder="Choose rolls &amp; checkout"/>
+                    </div>
+                    <div>
+                        <label class="form-label small" asp-for="Copy.Step2Body">Description</label>
+                        <textarea class="form-control form-control-sm" asp-for="Copy.Step2Body" rows="2" maxlength="400" placeholder="Pick your cinnamon rolls from that lineup and reserve your box online securely."></textarea>
+                    </div>
+                </div>
             </div>
-            <div>
-                <label class="form-label" asp-for="Copy.AboutVerseReference">About Me verse reference</label>
-                <input class="form-control" asp-for="Copy.AboutVerseReference"/>
+            <div class="col-md-6">
+                <div class="p-3 border h-100" style="background: var(--color-surface-tint);">
+                    <p class="m-text-3 mb-2">Step 03</p>
+                    <div class="mb-2">
+                        <label class="form-label small" asp-for="Copy.Step3Title">Title</label>
+                        <input class="form-control form-control-sm" asp-for="Copy.Step3Title" maxlength="120" placeholder="Pull up your confirmation"/>
+                    </div>
+                    <div>
+                        <label class="form-label small" asp-for="Copy.Step3Body">Description</label>
+                        <textarea class="form-control form-control-sm" asp-for="Copy.Step3Body" rows="2" maxlength="400" placeholder="Head to the pickup location during your window with your order confirmation ready."></textarea>
+                    </div>
+                </div>
             </div>
-        </fieldset>
-    </div>
-    <div class="form-text mt-3">Leave a verse blank to hide it.</div>
-    <button type="submit" class="btn btn-primary mt-3">Save site copy</button>
+            <div class="col-md-6">
+                <div class="p-3 border h-100" style="background: var(--color-surface-tint);">
+                    <p class="m-text-3 mb-2">Step 04</p>
+                    <div class="mb-2">
+                        <label class="form-label small" asp-for="Copy.Step4Title">Title</label>
+                        <input class="form-control form-control-sm" asp-for="Copy.Step4Title" maxlength="120" placeholder="Enjoy"/>
+                    </div>
+                    <div>
+                        <label class="form-label small" asp-for="Copy.Step4Body">Description</label>
+                        <textarea class="form-control form-control-sm" asp-for="Copy.Step4Body" rows="2" maxlength="400" placeholder="Take them home and enjoy with family, friends, or the whole squadron."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Drop Alerts & Order Page Header -->
+    <section id="copy-alerts" class="panel" aria-labelledby="copy-alerts-heading">
+        <p class="m-text-3 mb-1">Homepage · Band 4 &amp; Order Page</p>
+        <h2 id="copy-alerts-heading" class="h4 mb-1">Pickup alerts &amp; Order page header</h2>
+        <p class="small text-muted mb-3">Text for the "Never miss a pickup" email signup band and the Order page intro.</p>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Copy.DropAlertsHeading">Pickup alerts heading</label>
+                <input class="form-control" asp-for="Copy.DropAlertsHeading" maxlength="120" placeholder="Never miss a pickup"/>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Copy.CatalogHeading">Order page heading</label>
+                <input class="form-control" asp-for="Copy.CatalogHeading" maxlength="160" placeholder="Order cinnamon rolls"/>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Copy.DropAlertsBody">Pickup alerts body</label>
+                <textarea class="form-control" asp-for="Copy.DropAlertsBody" rows="2" maxlength="600"
+                          placeholder="Subscribers get an email the moment new pickup dates and seasonal flavors open for ordering. Unsubscribe in one click anytime."></textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Copy.CatalogSubtitle">Order page subtitle</label>
+                <textarea class="form-control" asp-for="Copy.CatalogSubtitle" rows="2" maxlength="600"
+                          placeholder="Homemade from scratch for scheduled pickup dates. Pick a date below to reserve yours."></textarea>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Preview, Footer & About Page -->
+    <section id="copy-about" class="panel" aria-labelledby="copy-about-heading">
+        <p class="m-text-3 mb-1">Homepage · Band 5, About Page &amp; Footer</p>
+        <h2 id="copy-about-heading" class="h4 mb-1">About section, About page &amp; footer</h2>
+        <div class="row g-4 mt-1">
+            <fieldset class="col-lg-6">
+                <legend class="h5">Home page &amp; footer</legend>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Copy.HomeAboutHeading">About Me heading</label>
+                    <input class="form-control" asp-for="Copy.HomeAboutHeading" required/>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Copy.HomeAboutBody">About Me preview</label>
+                    <textarea class="form-control" asp-for="Copy.HomeAboutBody" rows="5" required></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Copy.FooterAbout">Footer description</label>
+                    <textarea class="form-control" asp-for="Copy.FooterAbout" rows="2" required></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Copy.FooterVerse">Footer verse</label>
+                    <textarea class="form-control" asp-for="Copy.FooterVerse" rows="2"></textarea>
+                </div>
+                <div>
+                    <label class="form-label" asp-for="Copy.FooterVerseReference">Footer verse reference</label>
+                    <input class="form-control" asp-for="Copy.FooterVerseReference"/>
+                </div>
+            </fieldset>
+            <fieldset class="col-lg-6">
+                <legend class="h5">About Us page</legend>
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small" asp-for="Copy.AboutKickerTop">Top kicker</label>
+                        <input class="form-control form-control-sm" asp-for="Copy.AboutKickerTop" placeholder="Two people"/>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small" asp-for="Copy.AboutKickerBottom">Bottom kicker</label>
+                        <input class="form-control form-control-sm" asp-for="Copy.AboutKickerBottom" placeholder="Homemade from scratch"/>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Copy.AboutHeading">Page heading</label>
+                    <input class="form-control" asp-for="Copy.AboutHeading" required/>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Copy.AboutIntro">Introduction</label>
+                    <textarea class="form-control" asp-for="Copy.AboutIntro" rows="2" required></textarea>
+                </div>
+                <div class="p-3 border mb-3" style="background: var(--color-surface-tint);">
+                    <p class="m-text-3 mb-2">Person 1</p>
+                    <div class="row g-2 mb-2">
+                        <div class="col-sm-6">
+                            <label class="form-label small" asp-for="Copy.Owner1Name">Name</label>
+                            <input class="form-control form-control-sm" asp-for="Copy.Owner1Name" placeholder="Carmen Raines"/>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small" asp-for="Copy.Owner1Title">Title</label>
+                            <input class="form-control form-control-sm" asp-for="Copy.Owner1Title" placeholder="The Baker"/>
+                        </div>
+                    </div>
+                    <label class="form-label small" asp-for="Copy.Owner1Bio">Description</label>
+                    <textarea class="form-control form-control-sm" asp-for="Copy.Owner1Bio" rows="2"></textarea>
+                </div>
+                <div class="p-3 border mb-3" style="background: var(--color-surface-tint);">
+                    <p class="m-text-3 mb-2">Person 2</p>
+                    <div class="row g-2 mb-2">
+                        <div class="col-sm-6">
+                            <label class="form-label small" asp-for="Copy.Owner2Name">Name</label>
+                            <input class="form-control form-control-sm" asp-for="Copy.Owner2Name" placeholder="Jason Raines"/>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small" asp-for="Copy.Owner2Title">Title</label>
+                            <input class="form-control form-control-sm" asp-for="Copy.Owner2Title" placeholder="Chief Financial Officer (CFO)"/>
+                        </div>
+                    </div>
+                    <label class="form-label small" asp-for="Copy.Owner2Bio">Description</label>
+                    <textarea class="form-control form-control-sm" asp-for="Copy.Owner2Bio" rows="2"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Copy.AboutBody">Story</label>
+                    <textarea class="form-control" asp-for="Copy.AboutBody" rows="5" required></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Copy.AboutVerse">About Us verse</label>
+                    <textarea class="form-control" asp-for="Copy.AboutVerse" rows="2"></textarea>
+                </div>
+                <div>
+                    <label class="form-label" asp-for="Copy.AboutVerseReference">About Us verse reference</label>
+                    <input class="form-control" asp-for="Copy.AboutVerseReference"/>
+                </div>
+            </fieldset>
+        </div>
+        <div class="form-text mt-3">Leave a verse blank to hide it.</div>
+        <button type="submit" class="btn btn-primary btn-lg mt-3">Save site copy</button>
+    </section>
 </form>
 
 <section id="testimonials" class="panel" aria-labelledby="testimonials-title">
+    <p class="m-text-3 mb-1">Homepage · Social proof</p>
     <h2 id="testimonials-title" class="h4">Homepage testimonials</h2>
     <partial name="_TestimonialForm" model="new Testimonial()"/>
     @foreach (Testimonial testimonial in Model.Testimonials)
@@ -108,3 +518,18 @@
         </details>
     }
 </section>
+
+@section Scripts {
+    <script>
+        (function () {
+            document.querySelectorAll('input[type="file"][data-slot-empty]').forEach(function (input) {
+                input.addEventListener('change', function () {
+                    var empty = document.querySelector(input.dataset.slotEmpty);
+                    if (empty && input.files && input.files[0]) {
+                        empty.hidden = true;
+                    }
+                });
+            });
+        })();
+    </script>
+}

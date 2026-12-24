@@ -55,7 +55,7 @@
                     <div class="d-flex align-items-start justify-content-between gap-3">
                         <div>
                             <label class="fw-semibold d-block mb-0" asp-for="Input.IsFavorite">Customer favorite</label>
-                            <span class="small text-muted">Highlight this flavor in the homepage showcase (up to 3 favorites).</span>
+                            <span class="small text-muted">Highlight this flavor in the homepage showcase (up to 5 favorites).</span>
                             <div class="text-danger small" asp-validation-for="Input.IsFavorite"></div>
                         </div>
                         <div class="form-check form-switch fs-5 mb-0">
@@ -147,6 +147,43 @@
                             <div class="rolling-preview-title">Default customer pricing preview</div>
                             <p id="rolling-preview-summary" class="small mb-2"></p>
                             <ul id="rolling-preview-tiers" class="rolling-preview-tiers list-unstyled mb-0"></ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Active in Catalog & Seasonal Date Range -->
+                <div class="pt-3 mt-3 border-top">
+                    <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
+                        <div>
+                            <label class="fw-semibold d-block mb-0" asp-for="Input.IsAvailable">Active in catalog</label>
+                            <span class="small text-muted">Turn off to archive this recipe without deleting past orders.</span>
+                        </div>
+                        <div class="form-check form-switch fs-5 mb-0">
+                            <input class="form-check-input" asp-for="Input.IsAvailable" role="switch"/>
+                        </div>
+                    </div>
+
+                    <div class="catalog-seasonal-box mt-3">
+                        <div class="d-flex align-items-start justify-content-between gap-3">
+                            <div>
+                                <label class="fw-semibold d-block mb-0" asp-for="Input.IsSeasonal">Seasonal item</label>
+                                <span class="small text-muted">Limit when this bake is active in the catalog using a date range.</span>
+                            </div>
+                            <div class="form-check form-switch fs-5 mb-0">
+                                <input class="form-check-input" asp-for="Input.IsSeasonal" role="switch" id="seasonal-toggle"/>
+                            </div>
+                        </div>
+                        <div class="row g-3 mt-1" id="seasonal-dates" hidden="@(!Model.Input.IsSeasonal)">
+                            <div class="col-sm-6">
+                                <label class="form-label small" asp-for="Input.SeasonalStartDate">Active from</label>
+                                <input class="form-control form-control-sm" asp-for="Input.SeasonalStartDate" type="date"/>
+                                <span asp-validation-for="Input.SeasonalStartDate" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small" asp-for="Input.SeasonalEndDate">Active through</label>
+                                <input class="form-control form-control-sm" asp-for="Input.SeasonalEndDate" type="date"/>
+                                <span asp-validation-for="Input.SeasonalEndDate" class="text-danger small"></span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -374,54 +411,82 @@
                 </template>
             </section>
 
-            <!-- 4. Optional Nutrition, Allergens & Advanced Settings -->
-            <details class="panel" open="@(!string.IsNullOrWhiteSpace(Model.Input.Allergens) || !string.IsNullOrWhiteSpace(Model.Input.Ingredients) || !string.IsNullOrWhiteSpace(Model.Input.ServingSize))">
-                <summary class="h6 mb-0" style="cursor:pointer;">Ingredients, allergens &amp; advanced options <span class="text-muted fw-normal small">(optional)</span></summary>
-                <div class="mt-3 pt-3 border-top">
-                    <div class="row g-3 mb-3">
-                        <div class="col-sm-6">
-                            <label class="form-label small" asp-for="Input.ServingSize"></label>
-                            <input class="form-control" asp-for="Input.ServingSize" maxlength="200" placeholder="e.g. 1 large roll (~140g)"/>
-                            <span asp-validation-for="Input.ServingSize" class="text-danger small"></span>
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label small" asp-for="Input.Allergens"></label>
-                            <input class="form-control" asp-for="Input.Allergens" maxlength="500" placeholder="e.g. Wheat, Milk, Eggs"/>
-                            <span asp-validation-for="Input.Allergens" class="text-danger small"></span>
-                        </div>
+            <!-- 4. Allergens & Product Details (always visible — no dropdown) -->
+            <section class="panel" aria-labelledby="cat-allergens-heading">
+                <h2 id="cat-allergens-heading" class="h5 mb-1">Allergens &amp; product details</h2>
+                <p class="small text-muted mb-3">Allergens are important food-safety info for customers. Ingredients and serving size are optional.</p>
+
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Input.Allergens">Allergens</label>
+                    <input class="form-control" asp-for="Input.Allergens" maxlength="500" placeholder="e.g. Wheat, Milk, Eggs, Tree Nuts (or None)"/>
+                    <div class="form-text">Displayed clearly to customers on the lineup and product cards.</div>
+                    <span asp-validation-for="Input.Allergens" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.ServingSize">Serving size <span class="text-muted fw-normal">(optional)</span></label>
+                        <input class="form-control" asp-for="Input.ServingSize" maxlength="200" placeholder="e.g. 1 large roll (~140g)"/>
+                        <span asp-validation-for="Input.ServingSize" class="text-danger small"></span>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small" asp-for="Input.Ingredients"></label>
+                    <div class="col-12">
+                        <label class="form-label" asp-for="Input.Ingredients">Ingredients list <span class="text-muted fw-normal">(optional)</span></label>
                         <textarea class="form-control" asp-for="Input.Ingredients" rows="2" maxlength="2000"
                                   placeholder="e.g. Unbleached flour, butter, brown sugar, milk, eggs, cinnamon, cream cheese..."></textarea>
                         <span asp-validation-for="Input.Ingredients" class="text-danger small"></span>
                     </div>
-                    <div class="row g-3 align-items-center pt-2 border-top">
-                        <div class="col-sm-6">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" asp-for="Input.IsAvailable" role="switch"/>
-                                <label class="form-check-label small fw-semibold" asp-for="Input.IsAvailable">Active in catalog</label>
-                            </div>
-                            <div class="form-text">Turn off to archive this recipe without deleting past orders.</div>
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label small" asp-for="Input.NoticeDaysOverride">Custom lead time (days)</label>
-                            <input class="form-control form-control-sm"
-                                   asp-for="Input.NoticeDaysOverride"
-                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#notice-error"
-                                   type="number" min="0" max="365" placeholder="@Model.DefaultNoticeDays"/>
-                            <span id="notice-error" asp-validation-for="Input.NoticeDaysOverride" class="text-danger small"></span>
-                        </div>
-                    </div>
                 </div>
-            </details>
+            </section>
         </div>
 
-        <!-- Right column: Photos & Interactive 4:3 Framing -->
-        <div class="col-lg-5">
+        <!-- Right column: Homepage Top-Down Photo + Storefront Card Photos -->
+        <div class="col-lg-5 d-flex flex-column gap-4">
+            <section class="panel" aria-labelledby="cat-topdown-heading">
+                <h2 id="cat-topdown-heading" class="h5 mb-1">Homepage top-down photo <span class="m-badge m-badge--outline-accent ms-1">1:1 circle</span></h2>
+                <p class="small text-muted mb-3">
+                    Every cinnamon roll ought to have a top-down photo for the rotating circle in the homepage <strong>Next pickup lineup</strong>.
+                    If left blank, the homepage automatically reuses the previous roll's top-down photo.
+                </p>
+
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="topdown-preview-ring flex-shrink-0">
+                        @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
+                        {
+                            <img src="@MediaController.MediaUrl(Model.ExistingTopDownImagePath)"
+                                 alt="Current top-down photo"
+                                 id="topdown-preview-img"
+                                 width="96"
+                                 height="96"/>
+                        }
+                        else
+                        {
+                            <img src="" alt="" id="topdown-preview-img" width="96" height="96" hidden/>
+                            <span class="small text-muted text-center px-1" id="topdown-placeholder">No photo yet</span>
+                        }
+                    </div>
+                    <div class="min-w-0 flex-grow-1">
+                        <label class="form-label small mb-1" asp-for="Input.TopDownPhoto">Upload top-down photo</label>
+                        <input class="form-control form-control-sm"
+                               asp-for="Input.TopDownPhoto"
+                               type="file"
+                               accept="image/png,image/jpeg"
+                               id="topdown-file-input"
+                               data-preview="#topdown-preview-img"/>
+                        <span asp-validation-for="Input.TopDownPhoto" class="text-danger small"></span>
+                        @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
+                        {
+                            <label class="form-check mt-2 small text-danger">
+                                <input class="form-check-input" asp-for="Input.RemoveTopDownPhoto"/>
+                                <span class="form-check-label">Remove top-down photo on save</span>
+                            </label>
+                        }
+                    </div>
+                </div>
+            </section>
+
             <section class="panel catalog-photos-sticky" aria-labelledby="cat-photos-heading">
-                <h2 id="cat-photos-heading" class="h5 mb-1">Photos</h2>
-                <p class="small text-muted mb-3">First photo becomes the cover card across the storefront and pickup announcements.</p>
+                <h2 id="cat-photos-heading" class="h5 mb-1">Storefront card photos <span class="m-badge ms-1">4:3</span></h2>
+                <p class="small text-muted mb-3">Used on Order/Catalog cards and pickup announcements. First photo becomes the cover.</p>
 
                 @if (Model.Media.Count > 0)
                 {
@@ -512,4 +577,24 @@
     <script src="~/js/product-rolling-pricing.js" asp-append-version="true"></script>
     <script src="~/js/product-photo-preview.js" asp-append-version="true"></script>
     <script src="~/js/product-ingredients.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            var toggle = document.getElementById("seasonal-toggle");
+            var dates = document.getElementById("seasonal-dates");
+            if (toggle && dates) {
+                toggle.addEventListener("change", function () {
+                    dates.hidden = !toggle.checked;
+                });
+            }
+            var tdInput = document.getElementById("topdown-file-input");
+            var tdPlaceholder = document.getElementById("topdown-placeholder");
+            if (tdInput && tdPlaceholder) {
+                tdInput.addEventListener("change", function () {
+                    if (tdInput.files && tdInput.files[0]) {
+                        tdPlaceholder.hidden = true;
+                    }
+                });
+            }
+        })();
+    </script>
 }

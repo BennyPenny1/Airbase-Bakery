@@ -23,15 +23,18 @@ public class MediaController(StoreDbContext db, ImageUploads images) : Controlle
         }
 
         bool isPublic = await db.GalleryImages.AnyAsync(x => x.ImagePath == name, cancellationToken) ||
-                        await db.Products.AnyAsync(x => x.ImagePath == name && x.IsAvailable, cancellationToken) ||
+                        await db.Products.AnyAsync(x => (x.ImagePath == name || x.TopDownImagePath == name) && x.IsAvailable, cancellationToken) ||
                         await db.ProductImages.AnyAsync(
                             x => x.ImagePath == name && x.Product.IsAvailable,
                             cancellationToken) ||
                         await db.PickupDayItems.AnyAsync(
                             x => x.PickupDay.IsPublished &&
-                                 (x.Product.ImagePath == name || x.Product.Images.Any(img => img.ImagePath == name)),
+                                 (x.Product.ImagePath == name || x.Product.TopDownImagePath == name || x.Product.Images.Any(img => img.ImagePath == name)),
                             cancellationToken) ||
                         await db.EmailCampaigns.AnyAsync(x => x.HeroImagePath == name, cancellationToken) ||
+                        await db.SiteCopy.AnyAsync(
+                            x => x.HeroPhotoPath == name || x.DropAlertsPhotoPath == name || x.AboutPhotoPath == name || x.AboutPagePhotoPath == name,
+                            cancellationToken) ||
                         await db.SiteThemes.AnyAsync(
                             x => x.LogoImagePath == name || x.FaviconImagePath == name || x.HeroImagePath == name,
                             cancellationToken);

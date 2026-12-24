@@ -1,123 +1,197 @@
-/* Bootstrap button overrides aligned with Okapi Bakehouse tokens, radii & states */
+/* Bootstrap button overrides aligned with Little Drum 0px square corners & 1.5px hairlines */
 .btn {
-    font-family: var(--font-1);
-    font-weight: 700;
-    font-size: var(--text-sm);
-    border-radius: var(--radius-sm);
-    border-width: 2px;
-    padding: 10px 18px;
+    font-family: var(--font-2);
+    font-weight: 500;
+    font-size: 0.875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 0px;
+    border-width: var(--hairline);
+    padding: 0.6rem 1rem;
     line-height: 1.15;
-    transition: transform var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
-}
-
-.btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-}
-
-.btn:active:not(:disabled) {
-    transform: translateY(1px);
+    box-shadow: none;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .btn:focus-visible {
-    outline: 3px solid var(--color-2);
+    outline: 2px solid var(--color-secondary);
     outline-offset: 2px;
     box-shadow: none;
 }
 
 .btn:disabled {
-    opacity: 0.55;
+    opacity: 0.48;
     cursor: not-allowed;
 }
 
 .btn-sm {
-    padding: 6px 12px;
-    font-size: var(--text-xs);
+    padding: 0.4rem 0.75rem;
+    font-size: 0.78rem;
 }
 
 .btn-lg {
-    padding: 14px 24px;
-    font-size: var(--text-btn);
+    padding: 0.8rem 1.4rem;
+    font-size: 0.95rem;
 }
 
 .btn-primary {
-    --bs-btn-color: var(--color-1);
-    --bs-btn-bg: var(--color-6);
-    --bs-btn-border-color: var(--color-2);
-    --bs-btn-hover-color: var(--color-1);
-    --bs-btn-hover-bg: var(--ok-primary-hover);
-    --bs-btn-hover-border-color: var(--color-2);
-    --bs-btn-active-color: var(--color-1);
-    --bs-btn-active-bg: var(--ok-primary-active);
-    --bs-btn-active-border-color: var(--color-2);
-    --bs-btn-disabled-color: var(--color-1);
-    --bs-btn-disabled-bg: var(--ok-primary-disabled);
-    --bs-btn-disabled-border-color: var(--ok-border-soft);
+    --bs-btn-color: var(--color-surface);
+    --bs-btn-bg: var(--color-primary);
+    --bs-btn-border-color: var(--color-primary);
+    --bs-btn-hover-color: var(--color-surface);
+    --bs-btn-hover-bg: var(--color-secondary);
+    --bs-btn-hover-border-color: var(--color-secondary);
+    --bs-btn-active-color: var(--color-surface);
+    --bs-btn-active-bg: var(--color-secondary);
+    --bs-btn-active-border-color: var(--color-secondary);
+    --bs-btn-disabled-color: var(--color-surface);
+    --bs-btn-disabled-bg: var(--color-muted);
+    --bs-btn-disabled-border-color: var(--color-muted);
 }
 
 .btn-accent,
 .btn-warning {
-    --bs-btn-color: var(--color-2);
-    --bs-btn-bg: var(--color-5);
-    --bs-btn-border-color: var(--color-2);
-    --bs-btn-hover-color: var(--color-2);
-    --bs-btn-hover-bg: var(--color-3);
-    --bs-btn-hover-border-color: var(--color-2);
-    --bs-btn-active-color: var(--color-2);
-    --bs-btn-active-bg: var(--ok-orange-hover);
-    --bs-btn-active-border-color: var(--color-2);
+    --bs-btn-color: var(--color-surface);
+    --bs-btn-bg: var(--color-secondary);
+    --bs-btn-border-color: var(--color-secondary);
+    --bs-btn-hover-color: var(--color-surface);
+    --bs-btn-hover-bg: var(--color-primary);
+    --bs-btn-hover-border-color: var(--color-primary);
+    --bs-btn-active-color: var(--color-surface);
+    --bs-btn-active-bg: var(--color-primary);
+    --bs-btn-active-border-color: var(--color-primary);
 }
 
 .btn-outline-primary {
-    --bs-btn-color: var(--color-2);
-    --bs-btn-bg: var(--color-1);
-    --bs-btn-border-color: var(--color-2);
-    --bs-btn-hover-color: var(--color-2);
-    --bs-btn-hover-bg: var(--color-4);
-    --bs-btn-hover-border-color: var(--color-2);
-    --bs-btn-active-color: var(--color-1);
-    --bs-btn-active-bg: var(--color-2);
-    --bs-btn-active-border-color: var(--color-2);
+    --bs-btn-color: var(--color-primary);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: var(--color-primary);
+    --bs-btn-hover-color: var(--color-surface);
+    --bs-btn-hover-bg: var(--color-primary);
+    --bs-btn-hover-border-color: var(--color-primary);
+    --bs-btn-active-color: var(--color-surface);
+    --bs-btn-active-bg: var(--color-primary);
+    --bs-btn-active-border-color: var(--color-primary);
 }
 
 .btn-outline-secondary,
 .btn-secondary {
-    --bs-btn-color: var(--color-2);
-    --bs-btn-bg: var(--ok-surface-soft);
-    --bs-btn-border-color: var(--color-2);
-    --bs-btn-hover-color: var(--color-2);
-    --bs-btn-hover-bg: var(--color-9);
-    --bs-btn-hover-border-color: var(--color-2);
-    --bs-btn-active-color: var(--color-1);
-    --bs-btn-active-bg: var(--color-2);
-    --bs-btn-active-border-color: var(--color-2);
+    --bs-btn-color: var(--color-primary);
+    --bs-btn-bg: var(--color-surface);
+    --bs-btn-border-color: var(--color-border-soft);
+    --bs-btn-hover-color: var(--color-primary);
+    --bs-btn-hover-bg: var(--color-surface-tint);
+    --bs-btn-hover-border-color: var(--color-primary);
+    --bs-btn-active-color: var(--color-surface);
+    --bs-btn-active-bg: var(--color-primary);
+    --bs-btn-active-border-color: var(--color-primary);
 }
 
 .btn-outline-danger,
 .btn-danger {
-    --bs-btn-color: var(--color-12);
-    --bs-btn-bg: var(--color-10);
-    --bs-btn-border-color: var(--color-12);
-    --bs-btn-hover-color: var(--color-1);
-    --bs-btn-hover-bg: var(--color-12);
-    --bs-btn-hover-border-color: var(--color-12);
-    --bs-btn-active-color: var(--color-1);
-    --bs-btn-active-bg: var(--color-2);
-    --bs-btn-active-border-color: var(--color-2);
+    --bs-btn-color: var(--color-error);
+    --bs-btn-bg: var(--color-error-bg);
+    --bs-btn-border-color: var(--color-error);
+    --bs-btn-hover-color: var(--color-surface);
+    --bs-btn-hover-bg: var(--color-error);
+    --bs-btn-hover-border-color: var(--color-error);
+    --bs-btn-active-color: var(--color-surface);
+    --bs-btn-active-bg: var(--color-error);
+    --bs-btn-active-border-color: var(--color-error);
 }
 
 .btn-light {
-    --bs-btn-color: var(--color-2);
-    --bs-btn-bg: var(--color-3);
-    --bs-btn-border-color: var(--color-2);
-    --bs-btn-hover-color: var(--color-2);
-    --bs-btn-hover-bg: var(--color-9);
-    --bs-btn-hover-border-color: var(--color-2);
+    --bs-btn-color: var(--color-primary);
+    --bs-btn-bg: var(--color-surface);
+    --bs-btn-border-color: var(--color-primary);
+    --bs-btn-hover-color: var(--color-surface);
+    --bs-btn-hover-bg: var(--color-primary);
+    --bs-btn-hover-border-color: var(--color-primary);
 }
 
 .btn-link {
-    --bs-btn-color: var(--color-2);
-    --bs-btn-hover-color: var(--color-6);
-    --bs-btn-active-color: var(--color-11);
+    --bs-btn-color: var(--color-primary);
+    --bs-btn-hover-color: var(--color-secondary);
+    --bs-btn-active-color: var(--color-secondary);
     border-width: 0;
-    text-underline-offset: 0.2em;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* Matching height for header action bars mixing .m-btn-outline and Bootstrap .btn */
+.theme-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.theme-header-actions .m-btn-outline,
+.theme-header-actions .btn {
+    height: 2.75rem;
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 1rem;
+    line-height: 1;
+    box-sizing: border-box;
+}
+
+/* Owner-only inline "Change photo" shortcuts on storefront bands (global so Tag Helpers keep styling) */
+.owner-photo-edit-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.28rem 0.6rem;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    line-height: 1.2;
+    margin-top: 0.5rem;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.owner-photo-edit-link:hover {
+    background: var(--color-secondary);
+    border-color: var(--color-secondary);
+    color: var(--color-surface);
+}
+
+.owner-photo-edit-link--light {
+    border-color: var(--color-surface);
+    background: transparent;
+    color: var(--color-surface);
+}
+
+.owner-photo-edit-link--light:hover {
+    background: var(--color-surface);
+    color: var(--color-primary);
+}
+
+/* Uniform button alignment in Catalog notice bar (mixes .m-btn-outline and _ContactOptions .btn) */
+.catalog-notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.catalog-notice-actions .btn,
+.catalog-notice-actions .m-btn-outline {
+    height: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    box-sizing: border-box;
+    font-size: 0.78rem;
 }

@@ -140,8 +140,17 @@ public class DynamicPricingTests
     public async Task CatalogShowsRollingPricingOfferAndSubtleNudge()
     {
         using var factory = new StoreFactory();
-        await SeedRollingProductAsync(factory, name: "Four-Pack Swirl", minimumQuantity: 4, startQty: 4, extraCents: 350);
-        await SeedRollingProductAsync(factory, name: "Single Swirl", minimumQuantity: 2, startQty: 4, extraCents: 350);
+        int fourPack = await SeedRollingProductAsync(factory, name: "Four-Pack Swirl", minimumQuantity: 4, startQty: 4, extraCents: 350);
+        int single = await SeedRollingProductAsync(factory, name: "Single Swirl", minimumQuantity: 2, startQty: 4, extraCents: 350);
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.Add(new PickupDay
+            {
+                Date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(10), IsPublished = true, CreatedAt = DateTimeOffset.UtcNow,
+                Items = [new PickupDayItem { ProductId = fourPack }, new PickupDayItem { ProductId = single }]
+            });
+            await db.SaveChangesAsync();
+        });
         HttpClient client = factory.CreateBrowser();
 
         string catalog = WebUtility.HtmlDecode(await client.GetStringAsync("/Catalog"));
@@ -150,9 +159,9 @@ public class DynamicPricingTests
             .Contain("4 rolls for $20.00")
             .And.Contain("$3.50/roll")
             .And.Contain("data-rolling-pricing")
-            .And.Contain("Add 1 more for just $3.50 (save $1.50)")
+            .And.Contain("Add 1 more for $3.50 (save $1.50)")
             .And.Contain("First 4 at $5.00/roll")
-            .And.Contain("Add 3 more to get $3.50/roll on extras");
+            .And.Contain("Add 3 more for $3.50/roll extras");
     }
 
     [Test]

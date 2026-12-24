@@ -1,7 +1,10 @@
+/* Base reset — Little Drum parchment paper, slate-navy ink, 0px square corners */
 html {
     font-size: 16px;
     scroll-behavior: smooth;
     color-scheme: light;
+    background: var(--color-surface);
+    color: var(--color-primary);
     -webkit-text-size-adjust: 100%;
 }
 
@@ -21,11 +24,11 @@ body {
     flex-direction: column;
     min-height: 100vh;
     margin: 0;
-    background: var(--color-1);
-    color: var(--color-2);
+    background: var(--color-surface);
+    color: var(--color-primary);
     font-family: var(--font-2);
-    font-size: var(--text-body);
-    line-height: var(--lh-body);
+    font-size: 1rem;
+    line-height: 1.55;
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -38,19 +41,55 @@ body {
     flex: 1 0 auto;
 }
 
-main {
+main.page {
     position: relative;
     z-index: 1;
     flex: 1 0 auto;
-    background: var(--color-1);
-    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    padding-top: var(--bar-height);
+    background: var(--color-surface);
+}
+
+main.page > section {
+    overflow-x: clip;
+}
+
+@media (min-width: 1024px) {
+    main.page,
+    #footer.page-foot {
+        margin-left: var(--rail-width);
+    }
+}
+
+.ld-page-container {
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: clamp(28px, 4.5vh, 56px) var(--gutter) clamp(48px, 7vh, 84px);
 }
 
 :focus-visible {
-    outline: 3px solid var(--color-2);
+    outline: 2px solid var(--color-secondary);
     outline-offset: 3px;
 }
 
 img {
     max-width: 100%;
+}
+
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 2000;
+    background: var(--color-primary);
+    color: var(--color-surface);
+    padding: 10px 16px;
+    font-family: var(--font-2);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.skip-link:focus {
+    left: 12px;
+    top: 12px;
 }

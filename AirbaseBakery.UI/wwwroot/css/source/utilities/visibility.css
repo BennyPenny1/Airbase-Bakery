@@ -3,13 +3,13 @@
     left: var(--sp-4);
     top: -64px;
     z-index: 2000;
-    background: var(--color-2);
-    color: var(--color-1);
+    background: var(--color-primary);
+    color: var(--color-surface);
     font-family: var(--font-1);
     font-weight: 700;
     padding: var(--sp-2) var(--sp-4);
-    border-radius: var(--radius-sm);
-    border: 2px solid var(--color-3);
+    border-radius: var(--radius-none);
+    border: var(--hairline) solid var(--color-secondary);
 }
 
 .skip-link:focus {

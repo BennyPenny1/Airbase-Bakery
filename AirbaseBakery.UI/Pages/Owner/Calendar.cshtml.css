@@ -1,28 +1,28 @@
 .calendar-legend-closed {
     background: repeating-linear-gradient(
         45deg,
-        color-mix(in srgb, var(--color-12) 26%, var(--color-1)) 0 4px,
-        color-mix(in srgb, var(--color-10) 65%, var(--color-1)) 4px 8px
+        color-mix(in srgb, var(--color-error) 26%, var(--color-surface)) 0 4px,
+        color-mix(in srgb, var(--color-surface-brass) 65%, var(--color-surface)) 4px 8px
     );
-    border: 1.5px solid var(--color-12);
+    border: 1.5px solid var(--color-error);
 }
 
 .calendar-legend-pickups {
-    background: var(--color-6);
-    border: 1.5px solid var(--color-2);
+    background: var(--color-secondary);
+    border: 1.5px solid var(--color-primary);
 }
 
 .owner-calendar {
-    --fc-border-color: var(--ok-border-soft);
-    --fc-button-bg-color: var(--color-6);
-    --fc-button-border-color: var(--color-2);
-    --fc-button-text-color: var(--color-1);
-    --fc-button-hover-bg-color: var(--ok-primary-hover);
-    --fc-button-hover-border-color: var(--color-2);
-    --fc-button-active-bg-color: var(--color-2);
-    --fc-button-active-border-color: var(--color-2);
-    --fc-today-bg-color: color-mix(in srgb, var(--color-3) 30%, var(--color-1));
-    --fc-highlight-color: color-mix(in srgb, var(--color-10) 75%, transparent);
+    --fc-border-color: var(--color-border-soft);
+    --fc-button-bg-color: var(--color-secondary);
+    --fc-button-border-color: var(--color-primary);
+    --fc-button-text-color: var(--color-surface);
+    --fc-button-hover-bg-color: var(--color-primary);
+    --fc-button-hover-border-color: var(--color-primary);
+    --fc-button-active-bg-color: var(--color-primary);
+    --fc-button-active-border-color: var(--color-primary);
+    --fc-today-bg-color: color-mix(in srgb, var(--color-secondary) 30%, var(--color-surface));
+    --fc-highlight-color: color-mix(in srgb, var(--color-surface-brass) 75%, transparent);
     font-family: var(--font-2);
 }
 
@@ -30,20 +30,20 @@
     font-family: var(--font-1);
     font-weight: 800;
     letter-spacing: var(--ls-card);
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 .owner-calendar ::deep .fc-button {
     font-family: var(--font-1);
     font-weight: 700;
     border-width: 2px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-none);
 }
 
 .owner-calendar ::deep .fc-col-header-cell-cushion {
     font-family: var(--font-1);
     font-weight: 700;
-    color: var(--color-2);
+    color: var(--color-primary);
     text-decoration: none;
 }
 
@@ -51,7 +51,7 @@
     font-family: var(--font-2);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
-    color: var(--color-2);
+    color: var(--color-primary);
     text-decoration: none;
 }
 
@@ -88,14 +88,14 @@
 .owner-calendar ::deep .fc-bg-event.closed-day {
     background: repeating-linear-gradient(
         45deg,
-        color-mix(in srgb, var(--color-12) 20%, transparent) 0 6px,
-        color-mix(in srgb, var(--color-10) 45%, transparent) 6px 12px
+        color-mix(in srgb, var(--color-error) 20%, transparent) 0 6px,
+        color-mix(in srgb, var(--color-surface-brass) 45%, transparent) 6px 12px
     );
     opacity: 1;
 }
 
 .owner-calendar ::deep .fc-bg-event.closed-day .fc-event-title {
-    color: var(--color-12);
+    color: var(--color-error);
     font-family: var(--font-1);
     font-weight: 700;
     font-style: normal;
@@ -103,10 +103,10 @@
 }
 
 .owner-calendar ::deep .fc-event.pickup {
-    background: var(--color-6);
-    border: 1.5px solid var(--color-2);
-    color: var(--color-1);
-    border-radius: var(--radius-sm);
+    background: var(--color-secondary);
+    border: 1.5px solid var(--color-primary);
+    color: var(--color-surface);
+    border-radius: var(--radius-none);
     font-family: var(--font-1);
     font-weight: 700;
     font-variant-numeric: tabular-nums;

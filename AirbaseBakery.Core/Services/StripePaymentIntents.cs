@@ -32,6 +32,39 @@ public class StripePaymentIntents(StripeClients clients, IOptions<StripeOptions>
             cancellationToken);
     }
 
+    /// <summary>
+    /// Closes the order's payment session so it can no longer be paid. Returns false when a payment already
+    /// succeeded or is in flight (or Stripe can't be reached), in which case the order must not be cancelled yet.
+    /// </summary>
+    public async Task<bool> TryCancelAsync(Order order, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(order.StripePaymentIntentId) || !options.Value.IsConfigured)
+        {
+            return true;
+        }
+
+        var service = new PaymentIntentService(clients.Create());
+        try
+        {
+            await service.CancelAsync(order.StripePaymentIntentId, cancellationToken: cancellationToken);
+            return true;
+        }
+        catch (Exception ex) when (ex is StripeException or HttpRequestException)
+        {
+            try
+            {
+                PaymentIntent intent = await service.GetAsync(
+                    order.StripePaymentIntentId,
+                    cancellationToken: cancellationToken);
+                return intent.Status == "canceled";
+            }
+            catch (Exception inner) when (inner is StripeException or HttpRequestException)
+            {
+                return false;
+            }
+        }
+    }
+
     public Task<PaymentIntent> GetAsync(string paymentIntentId, CancellationToken cancellationToken = default)
     {
         if (!options.Value.IsConfigured)

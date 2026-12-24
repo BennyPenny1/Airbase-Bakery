@@ -1,224 +1,193 @@
 ---
 version: alpha
-name: "Bakery template by 8B"
-description: "A bright, sticker-and-tray design for a pre-order neighbourhood bakery: heavy grotesque headlines, coloured card panels and handwritten notes on white. Free HTML template by 8B, MIT."
+name: "Airbase Bakery — Little Drum design system"
+description: "Multi-page bakery storefront in a printed-ticket look: warm parchment paper, heritage Air Force slate-navy ink, aviation wing brass stamps and hairline rules. Adapted from Little Drum by 8B."
 colors:
-  primary: "#e0007a"
-  secondary: "#0e0b16"
-  tertiary: "#3b308f"
-  neutral: "#ffffff"
-  surface: "#ffffff"
-  on-surface: "#0e0b16"
-  accent-sunflower: "#ffd24a"
-  accent-butter: "#faed8f"
-  accent-orange: "#f9a220"
-  accent-fuchsia: "#fd48f2"
-  accent-ice: "#a6f6f8"
-  accent-cyan: "#1ce8ed"
-  accent-blush: "#ffdbfd"
-  accent-lavender: "#a58bf0"
-  wine: "#670a2e"
-  midnight: "#1b1545"
+  primary: "#1E324A"
+  secondary: "#B87D3B"
+  surface: "#F5F3EE"
+  on-surface: "#1E324A"
+  on-primary: "#F5F3EE"
+  on-secondary: "#F5F3EE"
 typography:
   headline-display:
-    fontFamily: Bricolage Grotesque
-    fontSize: 96px
-    fontWeight: 800
-    lineHeight: 0.9
-    letterSpacing: -0.035em
-  headline-lg:
-    fontFamily: Bricolage Grotesque
-    fontSize: 80px
-    fontWeight: 800
-    lineHeight: 0.9
-    letterSpacing: -0.035em
-  headline-md:
-    fontFamily: Bricolage Grotesque
-    fontSize: 54px
-    fontWeight: 800
-    lineHeight: 0.9
-    letterSpacing: -0.035em
-  title-card:
-    fontFamily: Bricolage Grotesque
-    fontSize: 24px
-    fontWeight: 800
-    lineHeight: 1
-    letterSpacing: -0.015em
-  body-lg:
-    fontFamily: Host Grotesk
-    fontSize: 18px
-    fontWeight: 400
-    lineHeight: 1.45
-  body-md:
-    fontFamily: Host Grotesk
-    fontSize: 17px
-    fontWeight: 400
-    lineHeight: 1.45
-  note-hand:
-    fontFamily: Playpen Sans
-    fontSize: 19px
+    fontFamily: Brygada 1918
+    fontSize: 86.4px
     fontWeight: 500
-    lineHeight: 1.18
-  button:
-    fontFamily: Bricolage Grotesque
+    lineHeight: 0.94
+    letterSpacing: 0.005em
+  headline-lg:
+    fontFamily: Brygada 1918
+    fontSize: 76.8px
+    fontWeight: 500
+    lineHeight: 0.94
+    letterSpacing: 0.005em
+  headline-md:
+    fontFamily: Brygada 1918
+    fontSize: 30.4px
+    fontWeight: 500
+    lineHeight: 0.94
+    letterSpacing: 0.005em
+  title-md:
+    fontFamily: Brygada 1918
+    fontSize: 21.6px
+    fontWeight: 500
+    lineHeight: 1.3
+  body-md:
+    fontFamily: Radio Canada Big
     fontSize: 16px
-    fontWeight: 700
-    lineHeight: 1
-  label-sm:
-    fontFamily: Bricolage Grotesque
-    fontSize: 12.5px
+    fontWeight: 400
+    lineHeight: 1.55
+  label-kicker:
+    fontFamily: Radio Canada Big
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 1.3
+    letterSpacing: 0.16em
+  label-md:
+    fontFamily: Radio Canada Big
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 1.35
+    letterSpacing: 0.1em
+  price:
+    fontFamily: Radio Canada Big
+    fontSize: 24px
     fontWeight: 700
     lineHeight: 1.1
+    letterSpacing: 0.07em
+  button:
+    fontFamily: Radio Canada Big
+    fontSize: 15px
+    fontWeight: 500
+    lineHeight: 1.1
+    letterSpacing: 0.06em
+  wordmark:
+    fontFamily: Instrument Sans
+    fontSize: 38.4px
+    fontWeight: 700
+    lineHeight: 0.9
+    letterSpacing: 0.01em
 rounded:
-  sm: 10px
-  md: 18px
-  lg: 52px
+  none: 0px
   full: 9999px
 spacing:
-  panel-gap: 12px
-  panel-padding: 64px
-  tray-gap: 16px
-  card-padding: 10px
-  nav-inset: 14px
-  max-tray: 1180px
-  max-text: 760px
+  hairline: 1.5px
+  rail: 220px
+  bar: 68px
+  gutter: 56px
+  section-gap: 120px
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.neutral}"
-    typography: "{typography.button}"
-    rounded: "{rounded.sm}"
-    padding: 15px 20px
-    height: 46px
-  button-primary-lid:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.neutral}"
-    rounded: "{rounded.sm}"
-    width: 48px
-  button-secondary:
-    backgroundColor: "{colors.accent-orange}"
+    backgroundColor: transparent
     textColor: "{colors.secondary}"
     typography: "{typography.button}"
-    rounded: "{rounded.sm}"
-    padding: 12px 16px
-  nav-pill:
-    backgroundColor: "{colors.accent-butter}"
-    textColor: "{colors.secondary}"
+    rounded: "{rounded.none}"
+    padding: 9px 16px 8px
+    height: 44px
+  button-on-ink:
+    backgroundColor: transparent
+    textColor: "{colors.on-primary}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
+    padding: 9px 16px 8px
+    height: 44px
+  icon-button:
+    backgroundColor: transparent
+    textColor: "{colors.primary}"
+    typography: "{typography.label-md}"
     rounded: "{rounded.full}"
-    padding: 10px 15px
-  card-bake:
-    backgroundColor: "{colors.accent-sunflower}"
-    textColor: "{colors.secondary}"
+    height: 44px
+  nav-link:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.primary}"
+    typography: "{typography.label-md}"
+  drink-row:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.title-md}"
+    padding: 14px 0 11px
+  bean-row:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.primary}"
     typography: "{typography.body-md}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.card-padding}"
-  badge-cyan:
-    backgroundColor: "{colors.accent-cyan}"
-    textColor: "{colors.secondary}"
-    typography: "{typography.label-sm}"
-    rounded: "{rounded.full}"
-    padding: 5px 9px
-  badge-dark:
-    backgroundColor: "{colors.secondary}"
-    textColor: "{colors.neutral}"
-    typography: "{typography.label-sm}"
-    rounded: "{rounded.full}"
-    padding: 5px 9px
-  sticker-burst:
-    backgroundColor: "{colors.accent-orange}"
-    textColor: "{colors.secondary}"
-    size: 92px
-  input-field:
-    backgroundColor: "{colors.neutral}"
-    textColor: "{colors.secondary}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.sm}"
-    padding: 14px 16px
+    padding: 32px 56px 35px
+  stamp-word:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.primary}"
+    typography: "{typography.wordmark}"
+    rounded: "{rounded.none}"
 ---
 
-# Okapi Bakehouse design system
+# Coffee roaster template by 8B
 
 ## Overview
 
-Okapi is the look of a neighbourhood bakery that sells a monthly box of six bakes by pre-order. The one idea is a stack of loud colour panels on a white page, each holding tilted cards, starburst stickers and a handwritten note, like a bakery counter covered in labels. Friendly, a little cheeky and very legible: heavy headlines, flat colour, no photo filters. It suits a bakery, cafe or cake shop that wants to feel hand-made and cheerful. The shop name and every price are invented demo content.
+A small roastery with a counter, drawn as paper that has been through a print shop. Every section is a ruled ticket: hairlines divide it into cells, kicker labels sit above big serif capitals, and round rubber stamps carry a single word. The idea is that the coffee is dated, numbered and handled by two people, so the page looks stamped by hand. It suits micro-roasters, cafes that sell their own beans and small food makers with weekly batches. The feeling is warm, exact and a little old-fashioned, never glossy.
 
 ## Colors
 
-The page is white; colour comes in large flat fields, one per section.
+Three colours do all the work, and the page never adds a fourth.
 
-- **Primary, magenta (#e0007a):** the main button label and lid cover, the favicon, the morning shift times.
-- **Secondary, ink (#0e0b16):** body text, the face under the button lids, dark badges, field borders, the cake card.
-- **Neutral and surface, white (#ffffff):** page ground, photo frames, fields, chips, footer text.
-- **Accent sunflower (#ffd24a):** the logo tab, the favourites panel, the order form, yellow cards and the footer wordmark.
-- **Accent butter (#faed8f):** the nav pills, the reasons panel and the photo frames in the favourites panel.
-- **Accent orange (#f9a220):** starbursts, the secondary button and the sun's rim.
-- **Accent fuchsia (#fd48f2):** the oven list panel, the phone menu overlay, the first review ribbon and the striped band behind the tray.
-- **Accent ice (#a6f6f8):** the opening panel and the FAQ blobs.
-- **Accent cyan (#1ce8ed):** link underlines and fills, cyan badges, the gift panel and the second review ribbon.
-- **Accent blush (#ffdbfd):** the pre-order steps panel, the cake frame fill and the pale end of the oven list fade.
-- **Tertiary, violet (#3b308f):** the footer ground, handwritten notes, the dot print and the stripes.
-- **Accent lavender (#a58bf0):** lavender cards in the tray, the steps fan and the reasons.
-- **Wine (#670a2e):** the ring and mark of the reasons section and the text of the second review ribbon.
-- **Midnight (#1b1545):** the starting ground of the morning shift section.
+- **Heritage Air Force Slate-Navy `#1E324A` (`--color-primary`, `--color-on-surface`)**: text and hairlines on parchment, the ground of the 3-panel hero and contact/pickup footer band, and the fill of the bag and Menu buttons on hover.
+- **Warm Flight-Log Parchment `#F5F3EE` (`--color-surface`, `--color-on-primary`, `--color-on-secondary`)**: the paper ground of the site, plus text and rules on navy and brass, and the hover fill of light buttons.
+- **Aviation Wing Brass `#B87D3B` (`--color-secondary`)**: kicker labels, outlined buttons, highlight figures, the ground of the 4-step ordering section, the active cinnamon roll row, and the active sidebar navigation link.
+
+Sections alternate parchment, navy, and brass, so scrolling reads as a stack of ruled bakery tickets. Minimal system error styling is reserved strictly for form validation errors and destructive alerts.
 
 ## Typography
 
-Three open source Google Fonts families.
+- **Brygada 1918**, a serif loaded at weights 400 to 600 and used at 500. It sets uppercase display headings and coffee, farm and owner names with a line height of 0.94 and a slight positive tracking. At 500 it also sets drink names, ticket values, FAQ questions, tasting dates and the text that runs round each stamp. Heading sizes use `clamp()`: from about 42px on a phone to 77px on a wide screen, and up to 86px for the first-screen headline.
+- **Radio Canada Big**, loaded at 400 to 700, for body text at 400, uppercase tracked labels and buttons at 500, and prices and step titles at 700.
+- **Instrument Sans**, condensed (stretch 75%) at 700, only for the wordmark, the ticket heading and the words inside stamps.
 
-- **Bricolage Grotesque** carries headings, the wordmark, the oven list, reasons, quotes, buttons and badges. Headings are weight 800, tight (-0.035em), mostly at 0.9 line height. The hero heading scales up to 96px (40px on a phone); section headings run from about 30px to 92px. Buttons use 700, nav pills 600 at 15px. Text is sentence case, except the 11px tracked capitals of "Bakehouse" beside the wordmark.
-- **Host Grotesk** is the reading face: 17px regular at 1.45 line height, 18px for the hero lead, 16px in fields, 14.5px on cards.
-- **Playpen Sans** at weight 500 is the handwritten voice: short notes beside headings (mostly violet), the step labels, reviewer names, the two cake quotes and the sleeve note, often rotated a few degrees.
-
-Do not add a fourth family; a highlighted phrase sits on a solid chip.
+Labels are always uppercase with wide tracking; body text is sentence case. Do not add a fourth face.
 
 ## Layout
 
-A column of full-width rounded panels, each with its own colour, separated by a 12px white gap. Panel padding is fluid, from 20px on a phone to 64px on a wide screen. Content sits in centred blocks 740px to 1200px wide (tray 1180px, FAQ 740px). The tray overlaps the bottom of the white print card above it by 110 to 150px, so the cards seem pulled up.
-
-At 1100px and below the tray goes from six columns to three, and to two under 760px. Under 900px a menu button opens a full-screen fuchsia overlay with 44px links, the step cards stack in one column of at most 420px, and the morning shift column stops being sticky.
+Sections run full width with no centred container. Cells are separated by 1.5px indigo (or cream, on dark grounds) rules rather than gaps. Side padding is `clamp(18px, 4.5vw, 56px)` and large sections open with up to 120px of space above them. From 1024px a rail 220px wide is fixed to the left edge with seven links and a roast-day note, and the page shifts right by the same amount; a 68px bar with wordmark, bag, phone and, on narrower screens, a Menu button stays at the top. Below 1024px the rail becomes a full-width list opened by the Menu button, two- and three-column sections stack, the round bean frame shrinks to a narrow column beside the list, and the sticky roast ticket sticks under the bar.
 
 ## Elevation & Depth
 
-Depth comes from colour fields, tilt and overlap more than from shadow. Cards and photo frames are rotated one to four degrees, as if dropped on a table. The one shadow is long and soft (0 22px 40px -22px, ink at 55%) under cards and photo frames. A striped fuchsia and violet band covers the lower part of the tray.
+There are no shadows. Depth comes from colour fields that change from section to section, from sticky layers (the round bean frame and the roast ticket stay in view while the list moves past them), and from offset outlines: the bean frame carries a 12px outline gap and the ticket a 7px one, which reads like a die-cut border.
 
 ## Shapes
 
-Section panels use a large radius that scales from 28px to 52px. Cards and photo frames use 18px, with photos inside cropped to 4:5 (4:3 in the steps) at 10 to 12px. Buttons, fields and lids use 10px. Badges and pills are fully round, icon buttons are circles. Starbursts are a 12-point star clip, and review quotes are separated by a small four-point star. Stripes run at 118 degrees.
+Corners are square: buttons, panels and photos have no radius, apart from the pill-shaped bag and Menu buttons. Circles are the exception and the signature: the round bean frame, the tin and its lid, the tasting photo, and the seven ring stamps with a word in a ruled box at the centre. The shop-window photo starts as a rounded shape and ends as a square.
 
 ## Motion
 
-The page loads no animation library. The scroll scenes are CSS scroll-driven animations (`animation-timeline: view()`); they sit in the `<style data-8b-part="motion">` block and the per-section `scene:...` blocks, which apply only when the browser supports them, the visitor has not asked for reduced motion and scripting is on, and a small inline motion script (`data-8b-part="8b"`) on the same conditions measures offsets, splits headings into letters, starts entrances and smooths the mouse wheel. The idea: things dealt, dropped and stamped onto the counter with a bounce. Entrances use overshooting CSS `linear()` easings; the larger scenes follow the scroll.
+The page loads no animation library. Scroll motion is CSS scroll-driven animation (named view timelines), written per section in `<style data-8b-part="scene:...">` blocks. A small inline motion kit at the end of the body numbers items, adds `is-in` to `data-8b-motion` elements as they arrive, measures the lid's roll, builds the owners' slats, marks the current coffee and smooths the mouse wheel (fine pointers only; touch scrolls natively). The scroll rules sit in the `<style data-8b-part="motion">` block and the per-section `scene:...` blocks, wrapped in `@supports (animation-timeline: view()) and (order: sibling-index())` and limited to visitors with no reduced-motion preference and scripting on; the inline `data-8b-part="8b"` script runs on the same conditions. The one idea is things being stamped, stacked and turned as the ticket is filled in.
 
-- **Opening:** on load the heading, text, button and note rise in one after another, and the six bake cards jump up from below in turn and land tilted.
-- **Oven list:** the line nearest the screen's middle is full width, heavy and dark; the others narrow, thin and fade to pale pink.
-- **Steps:** on wide screens the four cards are dealt out from a stack; on phones they slide in from alternating sides. CSS rules address the four cards by `:nth-of-type`, so keep four.
-- **Favourites:** photo cards drop in with an elastic bounce and year stickers stamp on, turned and large.
-- **Morning shift:** the ground runs from midnight to sunflower while the sun disc climbs and grows.
-- **Reasons:** six stickers fly from the round mark to their places, and the ring of text turns with the scroll.
-- **Reviews:** two tilted ribbons open like scissors and each row loops sideways, pausing off screen, on hover and on focus.
-- **Cakes:** a pink field widens from the cake card to the whole frame while the quotes and the platter photo slide out.
-- **Gift:** the card slides up out of its sleeve and turns to its resting tilt while the photo drifts up.
-- **Headings, notes, photos:** headings and the footer wordmark pop in letter by letter, notes write themselves in, the counter photo tumbles in.
+- **First screen**: on load (CSS keyframes) the three indigo panels fill from the bottom, one after another (from the left on phones), then the headline and ticket lines rise.
+- **Headings**: each three-line lockup rises line by line, 0.85s with a 0.12s stagger, once.
+- **Rules**: farm rows and FAQ items draw their clip from the left in 0.9s.
+- **Stamps**: the tasting and visit stamps drop in from 2.2 times their size, turned, in 0.55s.
+- **Beans**: the photos in the sticky round frame turn 360 degrees over the list, and each next photo opens from a circle as its row nears the middle while that coffee's name turns rust. The five rows and five photos are matched by `:nth-of-type`, so the list stays at five.
+- **Roast days**: each step presses its stamp onto the ticket cell as it passes, from 2.3 times its size and turned, and the cell dips; four steps and four cells, matched by position.
+- **Counter**: drink rows fan down from the first row while each row's text opens from the top; the start offsets are fixed per row for seven rows.
+- **Refills**: the lid rolls along the baseline.
+- **Owners**: the photo slides together from four slats (three on narrow screens).
+- **Visit**: the window photo turns upright and opens into a square.
 
-Without scroll-driven animation support (older browsers) each section shows its finished layout: the cards rest in their fan, the oven list stands at full weight, the morning shift stays on its night ground and the ribbons stand still with their quotes wrapped; only the opening text still rises on load. With reduced motion nothing moves on load either. In both cases the nav bar still slides away on scroll down and hover transitions remain. Keep the ids, the `data-8b-part="motion"` and `scene:...` style blocks, the `data-8b-part="8b"` script, `data-8b-section`, `data-8b-motion`, `data-8b-items` and the classes AGENTS.md lists, and add no animation library.
+With reduced motion on, and in browsers without CSS scroll-driven animations (older browsers), the motion style block and the motion script do not apply: the scroll animations, stamps, rules, lockups and smooth wheel are off, scrolling is the browser's own and every section shows its finished layout; the round frame then shows only the last coffee's photo. The first screen's load-in is CSS under `prefers-reduced-motion: no-preference`, so it still plays in older browsers and stops with reduced motion. Hover fills and the FAQ plus sign still move.
 
 ## Components
 
-- **button-primary:** a magenta label and a square lid 3px apart; on hover the lid's magenta cover flips open to show the ink face and the arrow moves right.
-- **button-secondary:** the same pattern, smaller, in orange.
-- **nav-pill:** a pale yellow pill that fills with cyan from the bottom on hover. The logo is a sunflower tab with the wordmark at 28px.
-- **card-bake:** 10px padding, a photo, a 24px title, a 14.5px line, tag badges and a price, each card on a different ground.
-- **badge-cyan and badge-dark:** 12.5px bold pills for tags.
-- **sticker-burst:** an orange starburst carrying a year or a notice.
-- **input-field:** white, 2px ink border, 10px corners; focus shows a 3px magenta outline.
+- **button-primary**: transparent with a 1.5px rust border and rust text; on hover a rust fill rises from the bottom in 0.45s. **button-on-ink** is the cream version for indigo grounds.
+- **icon-button**: pill buttons for the bag and Menu; a circle of indigo rises from the bottom edge on hover.
+- **nav-link**: small uppercase label with an underline that draws; the current section turns rust and bold.
+- **drink-row** and **bean-row**: ruled rows with a name, a note and a bold price.
+- **stamp-word**: the boxed word inside each stamp, in the condensed face.
+- The batch ticket, tasting dates, FAQ items and the visit list reuse the same rules and kicker labels.
 
 ## Do's and Don'ts
 
-- Do keep a white page with one saturated field per section and the 12px gap.
-- Do tilt cards and stickers a few degrees, and keep the soft long shadow.
-- Do set headings in Bricolage Grotesque 800 with tight tracking, in sentence case.
-- Do keep handwritten notes short and in Playpen Sans.
-- Do give the primary action the magenta label with the flipping lid.
-- Don't add soft gradients, glass blur or a dark theme; flat colour is the style.
-- Don't square off the corners or use thin hairline borders.
-- Don't use stock icons or emoji; bursts are CSS and SVG.
+- Do keep to cream, indigo and rust; recolour only through the three CSS variables.
+- Do keep corners square and rules 1.5px.
+- Do keep headings as three-line lockups with a small kicker above and below.
+- Do keep stamps to one short word so it stays inside the ring.
+- Don't add shadows, gradients or rounded cards.
+- Don't add a second display face or lowercase tracked labels.
+- Don't add scroll effects that the page does not already have.
+- Don't add an animation library: new motion goes into CSS in the `data-8b-part="motion"` or the section's `scene:...` style block.

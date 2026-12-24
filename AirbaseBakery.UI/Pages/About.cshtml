@@ -1,113 +1,86 @@
 @page
-@{ ViewData["Title"] = "About Me"; }
-@using AirbaseBakery.Core.Models
+@{
+    ViewData["Title"] = "About Us";
+    bool isOwner = User.IsInRole(AirbaseBakery.Core.Security.Roles.Owner);
+}
 @using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.UI.ViewModels
 @model AboutModel
 
-<section class="about-hero mb-5">
-    <div class="row g-4 g-lg-5 align-items-center">
-        <div class="col-lg-7">
-            <span class="m-badge m-badge--sunflower mb-3">Our story</span>
-            <h1 class="m-text-6 mb-4">@Model.Copy.AboutHeading</h1>
-            <p class="lead mb-3">@Model.Copy.AboutIntro</p>
-            <p class="preserve-linebreaks about-body mb-4">@Model.Copy.AboutBody</p>
-            <div class="d-flex flex-wrap align-items-center gap-3 mt-4">
-                <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                         model='new ButtonModel("Explore my bakes", Variant: "primary", AspPage: "/Catalog")'/>
-                <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                         model='new ButtonModel("Contact me", Variant: "secondary", AspPage: "/Contact")'/>
-                <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                         model='new ButtonModel("Ask about a custom order", Variant: "outline", AspPage: "/CustomRequest")'/>
+<article class="about-editorial">
+    <header class="about-head">
+        <p class="m-text-3 about-kicker-top mb-1" data-inline-field="AboutKickerTop">@Model.Copy.EffectiveAboutKickerTop</p>
+        <h1 class="m-text-2 about-display mb-2" data-inline-field="AboutHeading">@Model.Copy.AboutHeading</h1>
+        <p class="m-text-3 about-kicker-bottom mb-4" data-inline-field="AboutKickerBottom">@Model.Copy.EffectiveAboutKickerBottom</p>
+        <p class="about-intro mb-0" data-inline-field="AboutIntro" data-inline-multiline="true">@Model.Copy.AboutIntro</p>
+    </header>
+
+    <figure class="about-photo-frame">
+        @if (!string.IsNullOrWhiteSpace(Model.PhotoPath))
+        {
+            <img src="@MediaController.MediaUrl(Model.PhotoPath)"
+                 alt="Airbase Bakery founders Carmen and Jason Raines"
+                 class="about-photo-img"
+                 loading="eager"/>
+        }
+        else
+        {
+            <div class="about-photo-placeholder" aria-hidden="true">
+                <icon name="brand-mark" size="96"/>
             </div>
+        }
+        @if (isOwner)
+        {
+            <figcaption class="about-photo-caption">
+                <a class="owner-photo-edit-link" asp-page="/Owner/SiteContent" asp-fragment="site-photos-aboutpage">
+                    <icon name="edit" size="13"/>
+                    <span>Change about page photo</span>
+                </a>
+            </figcaption>
+        }
+    </figure>
+
+    <section class="about-team" aria-label="Meet the team">
+        <div class="about-person">
+            <h2 class="about-person-name m-text-2" data-inline-field="Owner1Name">@Model.Copy.EffectiveOwner1Name</h2>
+            <p class="about-person-role m-text-3" data-inline-field="Owner1Title">@Model.Copy.EffectiveOwner1Title</p>
+            <p class="about-person-bio preserve-linebreaks mb-0" data-inline-field="Owner1Bio" data-inline-multiline="true">@Model.Copy.EffectiveOwner1Bio</p>
         </div>
-        <div class="col-lg-5">
-            <div class="about-verse-card text-center">
-                <span class="m-badge-2 about-verse-badge">Baked with heart</span>
-                <div class="about-brand-wrap my-3">
-                    <icon name="brand-mark" class="about-brand-mark"/>
+
+        <div class="about-person">
+            <h2 class="about-person-name m-text-2" data-inline-field="Owner2Name">@Model.Copy.EffectiveOwner2Name</h2>
+            <p class="about-person-role m-text-3" data-inline-field="Owner2Title">@Model.Copy.EffectiveOwner2Title</p>
+            <p class="about-person-bio preserve-linebreaks mb-0" data-inline-field="Owner2Bio" data-inline-multiline="true">@Model.Copy.EffectiveOwner2Bio</p>
+        </div>
+    </section>
+
+    <section class="about-story-band">
+        <div class="row g-4 g-lg-5 align-items-start">
+            <div class="col-lg-7">
+                <p class="m-text-3 mb-2">Our story</p>
+                <p class="preserve-linebreaks about-story-body mb-4" data-inline-field="AboutBody" data-inline-multiline="true">@Model.Copy.AboutBody</p>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                             model='new ButtonModel("View pickup lineup", Variant: "primary", AspPage: "/Catalog")'/>
+                    <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                             model='new ButtonModel("Contact us", Variant: "outline", AspPage: "/Contact")'/>
+                    <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                             model='new ButtonModel("Request a bake", Variant: "outline", AspPage: "/CustomRequest")'/>
                 </div>
+            </div>
+            <div class="col-lg-5">
                 @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerse))
                 {
-                    <blockquote class="about-verse-quote mb-2">&ldquo;@Model.Copy.AboutVerse&rdquo;</blockquote>
-                    @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerseReference))
-                    {
-                        <p class="about-verse-ref mb-0">@Model.Copy.AboutVerseReference</p>
-                    }
-                }
-            </div>
-        </div>
-    </div>
-</section>
-
-@if (Model.Slides.Count > 0)
-{
-    <section class="about-gallery-section gallery" aria-labelledby="gallery-heading">
-        <div class="mb-4">
-            <partial name="/Pages/Shared/Partials/_SectionHeader.cshtml"
-                     model='new SectionHeaderModel(
-                         Title: "Fresh bakes gallery",
-                         Note: "straight from the oven",
-                         TitleId: "gallery-heading",
-                         Centered: true)'/>
-        </div>
-        <div class="about-gallery-frame">
-            <div id="gallery"
-                 class="carousel slide"
-                 data-slideshow
-                 aria-roledescription="carousel"
-                 aria-label="Photos of my bakes">
-                @if (Model.Slides.Count > 1)
-                {
-                    <button type="button"
-                            class="btn btn-light btn-sm carousel-pause"
-                            data-slideshow-toggle
-                            aria-pressed="false">Pause slideshow
-                    </button>
-                    <div class="carousel-indicators">
-                        @for (int i = 0; i < Model.Slides.Count; i++)
+                    <div class="about-verse-panel">
+                        <p class="m-text-3 mb-3">Baked with heart</p>
+                        <blockquote class="about-verse-quote mb-2">&ldquo;<span data-inline-field="AboutVerse">@Model.Copy.AboutVerse</span>&rdquo;</blockquote>
+                        @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerseReference))
                         {
-                            <button type="button"
-                                    data-bs-target="#gallery"
-                                    data-bs-slide-to="@i"
-                                    class="@(i == 0 ? "active" : string.Empty)"
-                                    aria-current="@(i == 0 ? "true" : null)"
-                                    aria-label="Show photo @(i + 1) of @Model.Slides.Count"></button>
+                            <p class="m-text-3 mb-0" data-inline-field="AboutVerseReference">@Model.Copy.AboutVerseReference</p>
                         }
                     </div>
-                }
-                <div class="carousel-inner">
-                    @for (int i = 0; i < Model.Slides.Count; i++)
-                    {
-                        GalleryImage slide = Model.Slides[i];
-                        <div class="carousel-item @(i == 0 ? "active" : string.Empty)"
-                             role="group"
-                             aria-roledescription="slide"
-                             aria-label="@(i + 1) of @Model.Slides.Count">
-                            <img src="@MediaController.MediaUrl(slide.ImagePath)"
-                                 alt="@slide.AltText"
-                                 loading="@(i == 0 ? "eager" : "lazy")"
-                                 width="1600"
-                                 height="900"/>
-                            @if (!string.IsNullOrWhiteSpace(slide.Caption))
-                            {
-                                <div class="carousel-caption"><p class="mb-0">@slide.Caption</p></div>
-                            }
-                        </div>
-                    }
-                </div>
-                @if (Model.Slides.Count > 1)
-                {
-                    <button class="carousel-control-prev" type="button" data-bs-target="#gallery" data-bs-slide="prev">
-                        <span class="carousel-control-prev-icon"
-                              aria-hidden="true"></span><span class="visually-hidden">Previous photo</span>
-                    </button>
-                    <button class="carousel-control-next" type="button" data-bs-target="#gallery" data-bs-slide="next">
-                        <span class="carousel-control-next-icon"
-                              aria-hidden="true"></span><span class="visually-hidden">Next photo</span>
-                    </button>
                 }
             </div>
         </div>
     </section>
-}
+</article>

@@ -11,12 +11,13 @@ public sealed record PickupDayItemSnapshot(
     int EffectiveUnitPriceCents,
     bool IsOnSale,
     int ReservedQuantity,
-    int RemainingStock,
+    int? RemainingStock,
+    int? EffectiveCap,
     int MaxOrderableQuantity)
 {
-    public bool IsSoldOut => RemainingStock <= 0;
-    public bool IsLowStock => !IsSoldOut && (RemainingStock <= 6 || (Item.StockLimit > 0 && RemainingStock * 4 <= Item.StockLimit));
-    public int PercentRemaining => Item.StockLimit <= 0 ? 0 : Math.Clamp((int)Math.Round(RemainingStock * 100.0 / Item.StockLimit), 0, 100);
+    public bool IsSoldOut => RemainingStock is <= 0;
+    public bool IsLowStock => !IsSoldOut && RemainingStock is > 0 && (RemainingStock.Value <= 6 || (EffectiveCap is > 0 && RemainingStock.Value * 4 <= EffectiveCap.Value));
+    public int PercentRemaining => EffectiveCap is not > 0 ? 100 : Math.Clamp((int)Math.Round((RemainingStock ?? EffectiveCap.Value) * 100.0 / EffectiveCap.Value), 0, 100);
 
     public int? EffectiveRollingStartQuantity =>
         Item.DisableRollingPricing
@@ -61,10 +62,56 @@ public sealed record PickupDaySnapshot(
     bool IsOrderCutoffPassed,
     bool IsAtOrderCapacity)
 {
-    public int TotalStockLimit => Items.Sum(x => x.Item.StockLimit);
     public int TotalReserved => Items.Sum(x => x.ReservedQuantity);
-    public int TotalRemaining => Items.Sum(x => x.RemainingStock);
-    public bool IsSoldOut => Items.Count == 0 || TotalRemaining <= 0 || IsAtOrderCapacity;
+
+    public int? TotalStockLimit
+    {
+        get
+        {
+            if (PickupDay.MaxTotalRolls is > 0)
+            {
+                if (Items.Count > 0 && Items.All(x => x.Item.StockLimit is > 0))
+                {
+                    return Math.Min(PickupDay.MaxTotalRolls.Value, Items.Sum(x => x.Item.StockLimit!.Value));
+                }
+
+                return PickupDay.MaxTotalRolls.Value;
+            }
+
+            if (Items.Count > 0 && Items.All(x => x.Item.StockLimit is > 0))
+            {
+                return Items.Sum(x => x.Item.StockLimit!.Value);
+            }
+
+            return null;
+        }
+    }
+
+    public int? TotalRemaining
+    {
+        get
+        {
+            if (PickupDay.MaxTotalRolls is > 0)
+            {
+                int dayRemaining = Math.Max(0, PickupDay.MaxTotalRolls.Value - TotalReserved);
+                if (Items.Count > 0 && Items.All(x => x.Item.StockLimit is > 0))
+                {
+                    return Math.Min(dayRemaining, Items.Sum(x => Math.Max(0, x.Item.StockLimit!.Value - x.ReservedQuantity)));
+                }
+
+                return dayRemaining;
+            }
+
+            if (Items.Count > 0 && Items.All(x => x.Item.StockLimit is > 0))
+            {
+                return Items.Sum(x => x.RemainingStock ?? 0);
+            }
+
+            return null;
+        }
+    }
+
+    public bool IsSoldOut => Items.Count == 0 || IsAtOrderCapacity || TotalRemaining is <= 0 || Items.All(x => x.IsSoldOut);
     public bool IsOrderable => PickupDay.IsPublished && !IsOrderCutoffPassed && !IsSoldOut;
     public bool IsFreeRefundOpen(DateOnly today) =>
         PickupDay.FreeRefundDeadlineDate is { } deadline && today <= deadline && today <= PickupDay.Date;
@@ -193,12 +240,24 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             return "That pickup date is closed.";
         }
 
+        if (snapshot.PickupDay.MaxTotalRolls is > 0)
+        {
+            int requestedTotalRolls = quantities.Values.Sum();
+            int dayRemaining = Math.Max(0, snapshot.PickupDay.MaxTotalRolls.Value - snapshot.TotalReserved);
+            if (requestedTotalRolls > dayRemaining)
+            {
+                return dayRemaining == 0
+                    ? $"Pickup for {pickupDate:dddd, MMMM d} is sold out. Please choose another pickup date."
+                    : $"Only {dayRemaining} total {(dayRemaining == 1 ? "roll" : "rolls")} left for {pickupDate:MMMM d}.";
+            }
+        }
+
         Dictionary<int, PickupDayItemSnapshot> byProduct = snapshot.Items.ToDictionary(x => x.Product.Id);
         foreach ((int productId, int qty) in quantities)
         {
             if (!byProduct.TryGetValue(productId, out PickupDayItemSnapshot? item))
             {
-                return "One or more items in your cart are not on the menu for that pickup date.";
+                return "One or more items in your cart are not on the lineup for that pickup date.";
             }
 
             int minimum = Math.Clamp(item.Product.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
@@ -217,9 +276,9 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 return $"{item.Product.Name} is limited to {item.Item.MaxPerOrder.Value} rolls per order on {pickupDate:MMMM d}.";
             }
 
-            if (qty > item.RemainingStock)
+            if (item.RemainingStock is int rem && qty > rem)
             {
-                return $"Only {item.RemainingStock} {(item.RemainingStock == 1 ? "roll" : "rolls")} of {item.Product.Name} left for {pickupDate:MMMM d}.";
+                return $"Only {rem} {(rem == 1 ? "roll" : "rolls")} of {item.Product.Name} left for {pickupDate:MMMM d}.";
             }
         }
 
@@ -237,7 +296,6 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         DateOnly today = calendar.Today;
         List<DateOnly> dates = days.Select(d => d.Date).Distinct().ToList();
-        int? globalMaxOrders = await calendar.GetMaxOrdersPerDayAsync(cancellationToken);
 
         var paidOrders = await db.Orders.AsNoTracking()
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && !o.IsCustomOrder && dates.Contains(o.PickupDate))
@@ -264,9 +322,11 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         foreach (PickupDay day in days)
         {
             int paidCount = orderCountsByDate.GetValueOrDefault(day.Date);
-            int? effectiveMaxOrders = day.MaxTotalOrders is > 0 ? day.MaxTotalOrders : globalMaxOrders;
-            bool isAtCapacity = effectiveMaxOrders is > 0 && paidCount >= effectiveMaxOrders.Value;
+            const bool isAtCapacity = false;
             bool cutoffPassed = day.OrdersClosedManually || day.Date < today || (day.OrderCutoffDate is { } cutoff && today > cutoff);
+
+            int dayReservedTotal = day.Items.Sum(i => reservedByDateAndProduct.GetValueOrDefault((day.Date, i.ProductId)));
+            int? dayRemainingRolls = day.MaxTotalRolls is > 0 ? Math.Max(0, day.MaxTotalRolls.Value - dayReservedTotal) : null;
 
             var itemSnapshots = day.Items
                 .OrderBy(i => i.SortOrder)
@@ -275,11 +335,25 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 .Select(item =>
                 {
                     int reserved = reservedByDateAndProduct.GetValueOrDefault((day.Date, item.ProductId));
-                    int remaining = Math.Max(0, item.StockLimit - reserved);
+                    int? flavorRemaining = item.StockLimit is > 0 ? Math.Max(0, item.StockLimit.Value - reserved) : null;
+                    int? remaining = (dayRemainingRolls, flavorRemaining) switch
+                    {
+                        (int d, int f) => Math.Min(d, f),
+                        (int d, null) => d,
+                        (null, int f) => f,
+                        _ => null
+                    };
+                    int? effectiveCap = (day.MaxTotalRolls is > 0 ? day.MaxTotalRolls : null, item.StockLimit is > 0 ? item.StockLimit : null) switch
+                    {
+                        (int dCap, int fCap) => Math.Min(dCap, fCap),
+                        (int dCap, null) => dCap,
+                        (null, int fCap) => fCap,
+                        _ => null
+                    };
                     int perOrderCap = item.MaxPerOrder is > 0
                         ? Math.Min(item.MaxPerOrder.Value, CartLimits.MaxQuantityPerProduct)
                         : CartLimits.MaxQuantityPerProduct;
-                    int maxOrderable = Math.Min(remaining, perOrderCap);
+                    int maxOrderable = remaining is int rem ? Math.Min(rem, perOrderCap) : perOrderCap;
                     bool isOnSale = item.IsOnSale(item.Product);
                     int effectivePrice = item.GetEffectiveUnitPriceCents(item.Product);
 
@@ -290,6 +364,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                         isOnSale,
                         reserved,
                         remaining,
+                        effectiveCap,
                         maxOrderable);
                 })
                 .ToList();

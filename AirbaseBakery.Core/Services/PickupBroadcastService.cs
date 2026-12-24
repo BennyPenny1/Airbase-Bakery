@@ -356,7 +356,7 @@ public class PickupBroadcastService(
                   <tr>
                     <td style="background-color:#16284a;padding:22px 28px;color:#ffffff;">
                       <div style="font-family:Georgia,'Iowan Old Style',serif;font-size:22px;font-weight:700;letter-spacing:-0.01em;">Airbase Bakery</div>
-                      <div style="font-size:12px;color:#c9d3de;margin-top:3px;">Faith · Family · Fresh-baked cinnamon rolls</div>
+                      <div style="font-size:12px;color:#c9d3de;margin-top:3px;">Faith · Family · Homemade cinnamon rolls</div>
                     </td>
                   </tr>
             """);
@@ -414,7 +414,7 @@ public class PickupBroadcastService(
         if (pickupDay is not null && draft.IncludeMenu && pickupDay.Items.Count > 0)
         {
             sb.Append("""
-                      <div style="font-size:14px;font-weight:700;color:#16284a;margin:0 0 10px;">On the menu for this bake</div>
+                      <div style="font-size:14px;font-weight:700;color:#16284a;margin:0 0 10px;">On the lineup for this pickup</div>
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-bottom:22px;">
             """);
             foreach (PickupDayItemSnapshot item in pickupDay.Items)
@@ -424,7 +424,7 @@ public class PickupBroadcastService(
                     : $"<strong>{(item.EffectiveUnitPriceCents / 100m).ToString("C", usd)}</strong>/roll";
                 string stockText = item.IsSoldOut
                     ? "Sold out"
-                    : $"{item.RemainingStock} rolls available" + (item.Item.MaxPerOrder is > 0 ? $" · max {item.Item.MaxPerOrder}/order" : string.Empty);
+                    : (item.RemainingStock is int rem ? $"{rem} rolls available" : "Available") + (item.Item.MaxPerOrder is > 0 ? $" · max {item.Item.MaxPerOrder}/order" : string.Empty);
 
                 sb.Append($"""
                         <tr>
@@ -516,13 +516,14 @@ public class PickupBroadcastService(
 
         if (pickupDay is not null && draft.IncludeMenu && pickupDay.Items.Count > 0)
         {
-            lines.Add("On the menu:");
+            lines.Add("On the lineup:");
             foreach (PickupDayItemSnapshot item in pickupDay.Items)
             {
                 string saleNote = item.IsOnSale
                     ? $" (SALE! Was {(item.Product.PriceCents / 100m).ToString("C", usd)})"
                     : string.Empty;
-                lines.Add($"- {item.Product.Name}: {(item.EffectiveUnitPriceCents / 100m).ToString("C", usd)}/roll{saleNote} — {item.RemainingStock} available");
+                string availText = item.RemainingStock is int rem ? $"{rem} available" : "available";
+                lines.Add($"- {item.Product.Name}: {(item.EffectiveUnitPriceCents / 100m).ToString("C", usd)}/roll{saleNote} — {availText}");
             }
 
             lines.Add(string.Empty);

@@ -1,205 +1,63 @@
-/* Owner pill, Owner workspace shell, subnav pills, and dropdowns — 100% Okapi tokens */
-
-#navigation .nav-link-owner {
-    background-color: var(--color-6);
-    background-image: linear-gradient(var(--color-2), var(--color-2));
-    color: var(--color-1);
-}
-
-#navigation .nav-link-owner:hover,
-#navigation .nav-link-owner.active {
-    background-size: 100% 100%;
-    color: var(--color-1);
-}
-
-.ok-dropdown,
+/* Owner workspace layout, page headers, subnav pills & dropdowns — unified with Little Drum */
+.ld-dropdown,
 .dropdown-menu {
-    --bs-dropdown-bg: var(--color-1);
-    --bs-dropdown-color: var(--color-2);
-    --bs-dropdown-border-color: var(--color-2);
-    --bs-dropdown-link-color: var(--color-2);
-    --bs-dropdown-link-hover-bg: var(--color-4);
-    --bs-dropdown-link-hover-color: var(--color-2);
-    --bs-dropdown-link-active-bg: var(--color-6);
-    --bs-dropdown-link-active-color: var(--color-1);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-1);
-    padding: var(--sp-2);
+    --bs-dropdown-bg: var(--color-surface);
+    --bs-dropdown-color: var(--color-primary);
+    --bs-dropdown-border-color: var(--color-primary);
+    --bs-dropdown-link-color: var(--color-primary);
+    --bs-dropdown-link-hover-bg: var(--color-surface-tint);
+    --bs-dropdown-link-hover-color: var(--color-primary);
+    --bs-dropdown-link-active-bg: var(--color-primary);
+    --bs-dropdown-link-active-color: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    box-shadow: none;
+    padding: 0.4rem;
 }
 
-.ok-dropdown-user {
+.ld-dropdown-user {
     max-width: 240px;
 }
 
-/* Account & Owner horizontal nav */
 .owner-nav {
-    gap: var(--sp-2);
+    gap: 0.5rem;
     flex-wrap: wrap;
 }
 
 .owner-nav .nav-link {
-    background: var(--color-1);
-    border: 2px solid var(--ok-border-soft);
-    color: var(--color-2);
-    font-family: var(--font-1);
-    font-weight: 700;
-    border-radius: var(--radius-sm);
-    padding: var(--sp-2) var(--sp-4);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-radius: 0px;
+    padding: 0.5rem 0.9rem;
     display: inline-flex;
     align-items: center;
-    gap: var(--sp-2);
-    transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+    gap: 0.45rem;
 }
 
 .owner-nav .nav-link:hover {
-    background: var(--color-4);
-    border-color: var(--color-2);
+    background: var(--color-surface-tint);
 }
 
 .owner-nav .nav-link.active {
-    background: var(--color-2);
-    border-color: var(--color-2);
-    color: var(--color-1);
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-surface);
 }
 
 .owner-nav .badge {
-    background: var(--color-6);
-    color: var(--color-1);
-}
-
-/* Owner Workspace Shell */
-.owner-shell {
-    display: grid;
-    grid-template-columns: 260px minmax(0, 1fr);
-    min-height: calc(100vh - 64px);
-    background: var(--color-1);
-}
-
-.owner-sidebar {
-    background: var(--ok-surface-soft);
-    border-right: 2px solid var(--color-2);
-    padding: var(--sp-5) var(--sp-3) var(--sp-6);
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-4);
-    position: sticky;
-    top: 64px;
-    height: calc(100vh - 64px);
-    overflow-y: auto;
-}
-
-.owner-sidebar-cta {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--sp-2);
-    width: 100%;
-    padding: var(--sp-3) var(--sp-4);
-    border-radius: var(--radius-sm);
-    background: var(--color-6);
-    color: var(--color-1);
-    font-family: var(--font-1);
-    font-weight: 700;
-    font-size: var(--text-sm);
-    text-decoration: none;
-    border: 2px solid var(--color-2);
-    transition: background-color var(--transition-fast), transform var(--transition-fast);
-}
-
-.owner-sidebar-cta:hover {
-    background: var(--ok-primary-hover);
-    color: var(--color-1);
-    transform: translateY(-1px);
-}
-
-.owner-sidebar-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-1);
-}
-
-.owner-sidebar-label {
-    font-family: var(--font-1);
-    font-size: var(--text-label);
-    font-weight: 800;
-    color: var(--color-11);
-    padding: var(--sp-1) var(--sp-3);
-    letter-spacing: 0.02em;
-}
-
-.owner-sidebar-link {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--radius-sm);
-    color: var(--color-2);
-    text-decoration: none;
-    font-family: var(--font-2);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    border: 2px solid transparent;
-    transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
-}
-
-.owner-sidebar-link:hover {
-    background: var(--color-4);
-    color: var(--color-2);
-}
-
-.owner-sidebar-link.active {
-    background: var(--color-1);
-    color: var(--color-2);
-    font-weight: 700;
-    border-color: var(--color-2);
-    box-shadow: var(--ab-shadow-xs);
-}
-
-.owner-sidebar-link .icon {
-    width: 18px;
-    height: 18px;
-    flex: none;
-    color: var(--ok-muted);
-}
-
-.owner-sidebar-link.active .icon {
-    color: var(--color-6);
-}
-
-.owner-sidebar-badge {
-    margin-left: auto;
-    min-width: 22px;
-    height: 22px;
-    padding: 0 6px;
-    border-radius: var(--radius-pill);
-    background: var(--color-6);
-    color: var(--color-1);
-    font-family: var(--font-1);
-    font-size: 12px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.owner-sidebar-badge.neutral {
-    background: var(--color-9);
-    color: var(--color-2);
-}
-
-.owner-sidebar-footer {
-    margin-top: auto;
-    padding-top: var(--sp-4);
-    border-top: 2px solid var(--ok-border-soft);
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
+    background: var(--color-secondary);
+    color: var(--color-surface);
+    border-radius: 0px;
 }
 
 .owner-main {
-    padding: var(--sp-8) clamp(16px, 3vw, 44px) var(--sp-12);
+    padding: clamp(24px, 3vw, 44px) var(--gutter) 3.5rem;
     max-width: 1360px;
     width: 100%;
     min-width: 0;
@@ -210,100 +68,51 @@
 .owner-page-header {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: var(--sp-4);
-    padding-bottom: var(--sp-5);
-    margin-bottom: var(--sp-6);
-    border-bottom: 2px solid var(--color-2);
+    gap: 1rem;
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.5rem;
+    border-bottom: var(--hairline) solid var(--color-primary);
 }
 
 .owner-page-title {
-    font-size: clamp(26px, 3vw, 34px);
+    font-family: var(--font-1);
+    font-size: clamp(1.9rem, 3.2vw, 2.8rem);
+    font-weight: 500;
+    text-transform: uppercase;
+    line-height: 0.96;
     margin: 0;
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 .owner-page-subtitle {
-    margin: var(--sp-1) 0 0;
-    font-size: var(--text-sm);
-    color: var(--ok-muted);
+    margin: 0.35rem 0 0;
+    font-size: 0.92rem;
+    color: var(--color-muted);
 }
 
-.owner-mobile-bar,
-.owner-drawer-close-btn,
-.owner-sidebar-backdrop {
-    display: none;
-}
-
-@media (max-width: 991.98px) {
-    .owner-shell {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto 1fr;
-    }
-
-    .owner-mobile-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--sp-3);
-        padding: var(--sp-3) var(--sp-4);
-        background: var(--color-4);
-        border-bottom: 2px solid var(--color-2);
-        min-width: 0;
-    }
-
-    .owner-drawer-close-btn {
-        display: inline-flex;
-    }
-
-    .owner-sidebar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        bottom: 0;
-        width: 280px;
-        height: 100vh;
-        z-index: 1060;
-        transform: translateX(-100%);
-        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-        box-shadow: var(--shadow-1);
-    }
-
-    .owner-shell.is-drawer-open .owner-sidebar {
-        transform: translateX(0);
-    }
-
-    .owner-shell.is-drawer-open .owner-sidebar-backdrop {
-        display: block;
-        position: fixed;
-        inset: 0;
-        background: var(--ok-scrim);
-        z-index: 1055;
-    }
-}
-
-/* Order sub-navigation pills */
 .owner-subnav .nav-link {
-    background: var(--color-1);
-    border: 2px solid var(--ok-border-soft);
-    color: var(--color-2);
-    font-family: var(--font-1);
-    font-weight: 700;
-    font-size: var(--text-sm);
-    border-radius: var(--radius-pill);
-    padding: var(--sp-2) var(--sp-4);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-weight: 500;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-radius: 0px;
+    padding: 0.45rem 0.85rem;
 }
 
 .owner-subnav .nav-link:hover {
-    background: var(--color-4);
-    border-color: var(--color-2);
+    background: var(--color-surface-tint);
 }
 
 .owner-subnav .nav-link.active {
-    background: var(--color-2);
-    border-color: var(--color-2);
-    color: var(--color-1);
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-surface);
 }
 
 .min-w-0 {

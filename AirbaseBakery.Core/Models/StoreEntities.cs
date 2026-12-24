@@ -72,6 +72,41 @@ public class Product
     /// <summary>Cover photo: always the first of <see cref="Images"/> (kept in sync when photos change).</summary>
     public string? ImagePath { get; set; }
 
+    /// <summary>Top-down photo used in the circular frame on the homepage next pickup menu.</summary>
+    [MaxLength(64)]
+    public string? TopDownImagePath { get; set; }
+
+    /// <summary>When true, the bake is only active in the catalog during <see cref="SeasonalStartDate"/>–<see cref="SeasonalEndDate"/>.</summary>
+    public bool IsSeasonal { get; set; }
+
+    public DateOnly? SeasonalStartDate { get; set; }
+    public DateOnly? SeasonalEndDate { get; set; }
+
+    public bool IsActiveInCatalog(DateOnly date)
+    {
+        if (!IsAvailable)
+        {
+            return false;
+        }
+
+        if (!IsSeasonal)
+        {
+            return true;
+        }
+
+        if (SeasonalStartDate is { } start && date < start)
+        {
+            return false;
+        }
+
+        if (SeasonalEndDate is { } end && date > end)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
     /// <summary>Shown in the homepage "Customer favorites" section.</summary>
     public bool IsFavorite { get; set; }
 
@@ -187,6 +222,22 @@ public class StoreSettings
 
     /// <summary>Expected return date displayed on the maintenance page.</summary>
     public DateTime? MaintenanceBackDate { get; set; }
+
+    [MaxLength(80)]
+    public string? MaintenanceBadge { get; set; }
+
+    [MaxLength(160)]
+    public string? MaintenanceHeading { get; set; }
+
+    [MaxLength(600)]
+    public string? MaintenanceMessage { get; set; }
+
+    [MaxLength(120)]
+    public string? MaintenanceFooterNote { get; set; }
+
+    /// <summary>Auto-generated 256-bit secret (Base64) for HMAC-SHA256 order confirmation verification codes and QR signatures.</summary>
+    [MaxLength(128)]
+    public string? OrderVerificationSecret { get; set; }
 }
 
 public static class ContactChannelTypes
@@ -251,6 +302,7 @@ public static class PaymentStatuses
     public const string Paid = "Paid";
     public const string Failed = "Failed";
     public const string Expired = "Expired";
+    public const string Refunding = "Refunding";
     public const string Refunded = "Refunded";
 }
 
@@ -300,6 +352,13 @@ public class Order
     [MaxLength(32)]
     public string? RefundedBy { get; set; }
 
+    /// <summary>HMAC-SHA256 derived human-readable confirmation code (e.g. AB-K7X2-9QMP) for proof of purchase at pickup.</summary>
+    [MaxLength(32)]
+    public string? ConfirmationCode { get; set; }
+
+    /// <summary>Timestamp when the customer's order confirmation email was sent.</summary>
+    public DateTimeOffset? CustomerConfirmationSentAt { get; set; }
+
     public List<OrderItem> Items { get; set; } = [];
     public long SubtotalCents => Items.Sum(x => x.GetLineTotalCents());
     public long TotalCents => Math.Max(0, SubtotalCents - DiscountCents);
@@ -327,6 +386,11 @@ public class PromoCode
     public int TimesUsed { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>When true, only users listed in <see cref="Recipients"/> may redeem this promo code.</summary>
+    public bool IsRestrictedToRecipients { get; set; }
+
+    public List<PromoCodeRecipient> Recipients { get; set; } = [];
 
     /// <summary>
     /// Computes the discount in cents for a given subtotal, leaving at least 50 cents
@@ -377,6 +441,7 @@ public static class CustomRequestTypes
 {
     public const string CustomBake = "CustomBake";
     public const string CustomDate = "CustomDate";
+    public const string CatalogRequest = "CatalogRequest";
 }
 
 public static class CustomRequestStatuses
@@ -387,6 +452,7 @@ public static class CustomRequestStatuses
     public const string Completed = "Completed";
     public const string Declined = "Declined";
     public const string RejectedByCustomer = "RejectedByCustomer";
+    public const string Expired = "Expired";
 }
 
 public class CustomRequest
@@ -427,10 +493,98 @@ public class CustomRequest
     [MaxLength(64)]
     public string? QuoteToken { get; set; }
 
+    /// <summary>Optional extra service fee in cents attached when quoting a private custom pickup date.</summary>
+    public int? ServiceFeeCents { get; set; }
+
+    /// <summary>Optional pickup day this custom bake request is targeting.</summary>
+    public int? TargetPickupDayId { get; set; }
+
+    /// <summary>Last calendar day the customer may pay an approved quote before it cancels automatically.</summary>
+    public DateOnly? PaymentCutoffDate { get; set; }
+
     /// <summary>Set when the owner marks the request as dealt with.</summary>
     public DateTimeOffset? HandledAt { get; set; }
 
     public List<CustomRequestImage> Images { get; set; } = [];
+    public List<CustomRequestItem> RequestedItems { get; set; } = [];
+}
+
+/// <summary>A catalog flavor and quantity requested as part of a custom pickup date request.</summary>
+public class CustomRequestItem
+{
+    public int Id { get; set; }
+    public int CustomRequestId { get; set; }
+    public CustomRequest CustomRequest { get; set; } = null!;
+    public int ProductId { get; set; }
+    public Product Product { get; set; } = null!;
+    public int Quantity { get; set; }
+}
+
+/// <summary>Stores a customer's display name alongside their ASP.NET Identity account.</summary>
+public class CustomerProfile
+{
+    [Key]
+    [MaxLength(450)]
+    public string UserId { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(120)]
+    public string FullName { get; set; } = string.Empty;
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>An allowed recipient for a targeted <see cref="PromoCode"/>.</summary>
+public class PromoCodeRecipient
+{
+    public int Id { get; set; }
+    public int PromoCodeId { get; set; }
+    public PromoCode PromoCode { get; set; } = null!;
+
+    [MaxLength(450)]
+    public string? UserId { get; set; }
+
+    [Required]
+    [MaxLength(256)]
+    public string Email { get; set; } = string.Empty;
+
+    [MaxLength(120)]
+    public string? CustomerName { get; set; }
+}
+
+/// <summary>A customer's demand tally / wishlist request for the next pickup date (or a custom bake idea for a scheduled pickup).</summary>
+public class NextOrderRequest
+{
+    public int Id { get; set; }
+    public string? CustomerId { get; set; }
+
+    [Required, MaxLength(200)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required, MaxLength(254)]
+    public string Email { get; set; } = string.Empty;
+
+    /// <summary>Null = demand tally for the next unscheduled pickup; set = linked to a specific upcoming pickup date.</summary>
+    public int? TargetPickupDayId { get; set; }
+    public PickupDay? TargetPickupDay { get; set; }
+
+    [MaxLength(2000)]
+    public string? CustomBakeNotes { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ArchivedAt { get; set; }
+
+    public List<NextOrderRequestItem> Items { get; set; } = [];
+}
+
+public class NextOrderRequestItem
+{
+    public int Id { get; set; }
+    public int NextOrderRequestId { get; set; }
+    public NextOrderRequest NextOrderRequest { get; set; } = null!;
+    public int ProductId { get; set; }
+    public Product Product { get; set; } = null!;
+    public int Quantity { get; set; }
 }
 
 /// <summary>Inspiration photo attached to a custom request. Only the owner can view these.</summary>
@@ -576,8 +730,8 @@ public class PickupDay
     /// <summary>Timestamp when the owner's "ordering window closed" summary email was sent.</summary>
     public DateTimeOffset? CutoffNotificationSentAt { get; set; }
 
-    /// <summary>Optional cap on total paid orders accepted for this pickup date.</summary>
-    public int? MaxTotalOrders { get; set; }
+    /// <summary>Optional cap on total rolls across all flavors for this pickup date. Null means uncapped.</summary>
+    public int? MaxTotalRolls { get; set; }
 
     public bool IsPublished { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
@@ -595,8 +749,8 @@ public class PickupDayItem
     public int ProductId { get; set; }
     public Product Product { get; set; } = null!;
 
-    /// <summary>Total rolls available across all orders for this pickup date.</summary>
-    public int StockLimit { get; set; } = 24;
+    /// <summary>Optional max rolls for this flavor across all orders on this pickup date. Null means no flavor-specific cap.</summary>
+    public int? StockLimit { get; set; }
 
     /// <summary>Optional maximum rolls a single customer order may include.</summary>
     public int? MaxPerOrder { get; set; }
@@ -721,7 +875,8 @@ public class ContactMessage
 }
 
 /// <summary>
-/// Owner-editable theme colors and logo uploads. Null fields fall back to Okapi Bakehouse defaults.
+/// Owner-editable 3-color Little Drum theme tokens and logo uploads.
+/// Null fields fall back to Airbase Bakery defaults (#1E324A, #F5F3EE, #B87D3B).
 /// Always stored as a single row (Id = 1).
 /// </summary>
 public class SiteTheme
@@ -730,7 +885,8 @@ public class SiteTheme
 
     public int Id { get; set; } = SettingsId;
 
-    // 14 Okapi Bakehouse color tokens (PrimaryColor, TextColor=Secondary/Ink, BackgroundColor=Neutral/Surface + 11 Okapi accents)
+    // 3 core Little Drum tokens: PrimaryColor (Primary/Ink), BackgroundColor (Surface/Paper), AccentColor (Secondary/Accent).
+    // Additional columns are retained for EF Core schema compatibility with existing migrations.
     [MaxLength(16)] public string? PrimaryColor { get; set; }
     [MaxLength(16)] public string? PrimaryDarkColor { get; set; }
     [MaxLength(16)] public string? AccentColor { get; set; }
@@ -768,11 +924,11 @@ public class SiteTheme
 
     [MaxLength(64)] public string? PresetName { get; set; }
 
-    /// <summary>Optional active saved palette Id (null = Okapi default).</summary>
+    /// <summary>Optional active saved palette Id (null = Airbase Default).</summary>
     public int? ActivePaletteId { get; set; }
 }
 
-/// <summary>An owner-saved color palette in Theme Studio (in addition to the built-in Okapi default palette).</summary>
+/// <summary>An owner-saved 3-color palette in Theme Studio (in addition to the built-in Airbase Default palette).</summary>
 public class SavedThemePalette
 {
     public int Id { get; set; }
@@ -781,31 +937,31 @@ public class SavedThemePalette
     [MaxLength(80)]
     public string Name { get; set; } = string.Empty;
 
-    [Required, MaxLength(16)] public string PrimaryColor { get; set; } = "#e0007a";
-    [Required, MaxLength(16)] public string PrimaryDarkColor { get; set; } = "#3b308f";
-    [Required, MaxLength(16)] public string AccentColor { get; set; } = "#fd48f2";
-    [Required, MaxLength(16)] public string AccentTextColor { get; set; } = "#670a2e";
-    [Required, MaxLength(16)] public string HighlightColor { get; set; } = "#ffd24a";
-    [Required, MaxLength(16)] public string SandColor { get; set; } = "#faed8f";
-    [Required, MaxLength(16)] public string BackgroundColor { get; set; } = "#ffffff";
-    [Required, MaxLength(16)] public string SurfaceColor { get; set; } = "#ffffff";
-    [Required, MaxLength(16)] public string TextColor { get; set; } = "#0e0b16";
-    [Required, MaxLength(16)] public string MutedTextColor { get; set; } = "#5a5468";
-    [Required, MaxLength(16)] public string BorderColor { get; set; } = "#d6d1df";
-    [Required, MaxLength(16)] public string SuccessColor { get; set; } = "#1ce8ed";
-    [Required, MaxLength(16)] public string WarningColor { get; set; } = "#f9a220";
+    [Required, MaxLength(16)] public string PrimaryColor { get; set; } = "#1E324A";
+    [Required, MaxLength(16)] public string PrimaryDarkColor { get; set; } = "#1E324A";
+    [Required, MaxLength(16)] public string AccentColor { get; set; } = "#B87D3B";
+    [Required, MaxLength(16)] public string AccentTextColor { get; set; } = "#B87D3B";
+    [Required, MaxLength(16)] public string HighlightColor { get; set; } = "#B87D3B";
+    [Required, MaxLength(16)] public string SandColor { get; set; } = "#F5F3EE";
+    [Required, MaxLength(16)] public string BackgroundColor { get; set; } = "#F5F3EE";
+    [Required, MaxLength(16)] public string SurfaceColor { get; set; } = "#F5F3EE";
+    [Required, MaxLength(16)] public string TextColor { get; set; } = "#1E324A";
+    [Required, MaxLength(16)] public string MutedTextColor { get; set; } = "#4B5D73";
+    [Required, MaxLength(16)] public string BorderColor { get; set; } = "#1E324A";
+    [Required, MaxLength(16)] public string SuccessColor { get; set; } = "#1E324A";
+    [Required, MaxLength(16)] public string WarningColor { get; set; } = "#B87D3B";
 
-    [Required, MaxLength(16)] public string TertiaryColor { get; set; } = "#3b308f";
-    [Required, MaxLength(16)] public string AccentSunflowerColor { get; set; } = "#ffd24a";
-    [Required, MaxLength(16)] public string AccentButterColor { get; set; } = "#faed8f";
-    [Required, MaxLength(16)] public string AccentOrangeColor { get; set; } = "#f9a220";
-    [Required, MaxLength(16)] public string AccentFuchsiaColor { get; set; } = "#fd48f2";
-    [Required, MaxLength(16)] public string AccentIceColor { get; set; } = "#a6f6f8";
-    [Required, MaxLength(16)] public string AccentCyanColor { get; set; } = "#1ce8ed";
-    [Required, MaxLength(16)] public string AccentBlushColor { get; set; } = "#ffdbfd";
-    [Required, MaxLength(16)] public string AccentLavenderColor { get; set; } = "#a58bf0";
-    [Required, MaxLength(16)] public string WineColor { get; set; } = "#670a2e";
-    [Required, MaxLength(16)] public string MidnightColor { get; set; } = "#1b1545";
+    [Required, MaxLength(16)] public string TertiaryColor { get; set; } = "#1E324A";
+    [Required, MaxLength(16)] public string AccentSunflowerColor { get; set; } = "#B87D3B";
+    [Required, MaxLength(16)] public string AccentButterColor { get; set; } = "#F5F3EE";
+    [Required, MaxLength(16)] public string AccentOrangeColor { get; set; } = "#B87D3B";
+    [Required, MaxLength(16)] public string AccentFuchsiaColor { get; set; } = "#B87D3B";
+    [Required, MaxLength(16)] public string AccentIceColor { get; set; } = "#F5F3EE";
+    [Required, MaxLength(16)] public string AccentCyanColor { get; set; } = "#B87D3B";
+    [Required, MaxLength(16)] public string AccentBlushColor { get; set; } = "#F5F3EE";
+    [Required, MaxLength(16)] public string AccentLavenderColor { get; set; } = "#1E324A";
+    [Required, MaxLength(16)] public string WineColor { get; set; } = "#8C2D2D";
+    [Required, MaxLength(16)] public string MidnightColor { get; set; } = "#1E324A";
 
     public DateTimeOffset CreatedAt { get; set; }
 }

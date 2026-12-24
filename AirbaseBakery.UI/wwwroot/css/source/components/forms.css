@@ -1,46 +1,83 @@
-/* Forms & Account layout — Okapi 2px ink fields with 3px primary focus outline */
+/* Forms & Account layout — Little Drum 1.5px hairline inputs, 0px square corners */
+/* Little Drum standalone text input atom (matches .m-btn height & 1.5px hairline) */
+.m-field {
+    font-family: var(--font-2);
+    font-size: 1rem;
+    line-height: 1.2;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.85rem;
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    background-color: var(--color-surface);
+    color: var(--color-primary);
+    box-shadow: none;
+    box-sizing: border-box;
+}
+
+.m-field::placeholder {
+    color: var(--color-muted);
+    opacity: 0.85;
+}
+
+.m-field:focus {
+    background-color: var(--color-surface);
+    border-color: var(--color-secondary);
+    outline: 2px solid var(--color-secondary);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
 .form-control,
 .form-select {
     font-family: var(--font-2);
-    font-size: 16px;
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-1);
-    color: var(--color-2);
-    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    font-size: 1rem;
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    background-color: var(--color-surface);
+    color: var(--color-primary);
+    box-shadow: none;
 }
 
 .form-control:not(.form-control-sm):not(.form-control-lg) {
-    padding: 12px 14px;
+    padding: 0.65rem 0.85rem;
 }
 
 .form-select:not(.form-select-sm):not(.form-select-lg) {
-    padding: 12px 36px 12px 14px;
+    padding: 0.65rem 2.2rem 0.65rem 0.85rem;
 }
 
 .form-control:focus,
 .form-select:focus,
 .form-check-input:focus {
-    background-color: var(--color-1);
-    border-color: var(--color-2);
-    outline: 3px solid var(--color-6);
+    background-color: var(--color-surface);
+    border-color: var(--color-secondary);
+    outline: 2px solid var(--color-secondary);
     outline-offset: 2px;
     box-shadow: none;
 }
 
 .form-check-input {
-    border: 2px solid var(--color-2);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+}
+
+.form-check-input[type="radio"] {
+    border-radius: 50%;
 }
 
 .form-check-input:checked {
-    background-color: var(--color-6);
-    border-color: var(--color-2);
+    background-color: var(--color-secondary);
+    border-color: var(--color-secondary);
 }
 
 .form-label {
-    font-family: var(--font-1);
-    font-weight: 700;
-    color: var(--color-2);
+    font-family: var(--font-2);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-primary);
 }
 
 .validation-summary-valid {
@@ -48,20 +85,33 @@
 }
 
 .input-group-text {
-    background: var(--color-4);
-    border: 2px solid var(--color-2);
-    color: var(--color-2);
-    font-family: var(--font-1);
-    font-weight: 700;
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-weight: 600;
+}
+
+.input-group > .form-control,
+.input-group > .btn {
+    border-radius: 0px;
+}
+
+.input-group > .password-toggle {
+    min-width: 4.75rem;
+    padding-inline: 0.9rem;
+    font-size: 0.78rem;
 }
 
 /* Account management shell */
 .account-panel h3 {
     font-family: var(--font-1);
-    font-size: 22px;
-    font-weight: 800;
-    margin-bottom: var(--sp-2);
-    color: var(--color-2);
+    font-size: 1.4rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+    color: var(--color-primary);
 }
 
 .account-panel .row > .col-md-6 {
@@ -70,16 +120,72 @@
 }
 
 .account-panel .form-floating {
-    margin-bottom: var(--sp-4) !important;
+    margin-bottom: 1rem !important;
 }
 
-.account-panel .form-floating > .form-control {
-    border-radius: var(--radius-sm);
-    background-color: var(--color-1);
+/* Clean Little Drum floating labels (removes Bootstrap grey backdrop pill behind floating label) */
+.form-floating > .form-control,
+.form-floating > .form-select {
+    height: calc(3.65rem + 3px);
+    min-height: calc(3.65rem + 3px);
+    padding: 1.7rem 0.85rem 0.55rem;
+    border-radius: 0px;
+    background-color: var(--color-surface);
+    color: var(--color-primary);
 }
 
-.account-panel .form-floating > label {
-    color: var(--ok-muted);
+.form-floating > .form-control:disabled,
+.form-floating > .form-control[readonly] {
+    background-color: var(--color-surface-tint);
+    color: var(--color-primary);
+    opacity: 1;
+}
+
+.form-floating > label {
+    padding: 1rem 0.85rem;
+    color: var(--color-muted);
+    font-family: var(--font-2);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.form-floating > .form-control:focus ~ label,
+.form-floating > .form-control:not(:placeholder-shown) ~ label,
+.form-floating > .form-control:disabled ~ label,
+.form-floating > .form-select ~ label {
+    color: var(--color-muted);
+    transform: scale(0.82) translateY(-0.55rem) translateX(0.15rem);
+}
+
+.form-floating > .form-control:focus ~ label::after,
+.form-floating > .form-control:not(:placeholder-shown) ~ label::after,
+.form-floating > .form-control:disabled ~ label::after,
+.form-floating > .form-select ~ label::after,
+.form-floating > :disabled ~ label::after {
+    background-color: transparent !important;
+    border-radius: 0px !important;
+}
+
+/* Owner Orders toolbar: align date picker, Baking sheet button, and segmented buttons pixel-even */
+.orders-toolbar .form-control-sm,
+.orders-toolbar .btn-sm,
+.orders-toolbar .btn-group > .btn {
+    height: 2.35rem;
+    min-height: 2.35rem;
+    padding-top: 0;
+    padding-bottom: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    box-sizing: border-box;
+}
+
+.orders-toolbar .form-control-sm {
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
 }
 
 .account-panel hr {
@@ -87,22 +193,27 @@
 }
 
 .account-header {
-    padding: var(--sp-5) var(--sp-6);
-    background: var(--color-3);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-1);
+    padding: 1.25rem 1.5rem;
+    background: var(--color-primary);
+    color: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+}
+
+.account-header h1,
+.account-header .text-muted {
+    color: var(--color-surface) !important;
 }
 
 .account-avatar {
     width: 48px;
     height: 48px;
-    border-radius: var(--radius-pill);
-    background: var(--color-2);
-    color: var(--color-3);
+    border-radius: 50%;
+    background: var(--color-secondary);
+    color: var(--color-surface);
     font-family: var(--font-1);
-    font-size: 22px;
-    font-weight: 800;
+    font-size: 1.35rem;
+    font-weight: 500;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -110,82 +221,90 @@
 }
 
 .account-sidebar {
-    background: var(--color-4);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
-    padding: var(--sp-3);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    padding: 1.75rem 1.4rem 1.65rem;
 }
 
 .account-nav-list {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-1);
+    gap: 0.9rem;
+}
+
+.account-nav-heading {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--color-secondary);
+    margin: 0 0 0.15rem;
+    padding-bottom: 0.35rem;
+    border-bottom: var(--hairline) solid var(--color-primary);
 }
 
 .account-nav-link {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: var(--sp-3);
-    padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--radius-sm);
-    color: var(--color-2);
+    gap: 0.65rem;
+    padding: 0.1rem 0 0.25rem;
+    border-radius: 0px;
+    color: var(--color-primary);
     text-decoration: none;
-    font-family: var(--font-1);
-    font-weight: 600;
-    font-size: var(--text-sm);
-    border: 2px solid transparent;
-    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+    font-family: var(--font-2);
+    font-weight: 500;
+    font-size: 0.8125rem;
+    letter-spacing: 0.1em;
+    line-height: 1.35;
+    text-transform: uppercase;
+    border: 0;
+    background-size: 0 var(--hairline);
+    align-self: flex-start;
 }
 
 .account-nav-link:hover {
-    background: var(--color-9);
-    color: var(--color-2);
+    background-size: 100% var(--hairline);
+    color: var(--color-primary);
+    animation: none;
 }
 
 .account-nav-link.active {
-    background: var(--color-1);
-    color: var(--color-2);
-    font-weight: 800;
-    border-color: var(--color-2);
+    background: transparent;
+    color: var(--color-secondary);
+    font-weight: 700;
+    background-size: 100% var(--hairline);
 }
 
 .account-nav-link .icon {
-    color: var(--color-2);
+    color: currentColor;
     flex: none;
 }
 
 .account-nav-divider {
-    height: 2px;
-    background: var(--ok-border-soft);
-    margin: var(--sp-2) var(--sp-1);
+    height: var(--hairline);
+    background: var(--color-border-soft);
+    margin: 0.25rem 0;
 }
 
 .account-nav-owner {
-    color: var(--color-6);
+    color: var(--color-secondary);
     font-weight: 700;
 }
 
-.account-pref-card {
-    padding: var(--sp-4) var(--sp-5);
-    border-radius: var(--radius-sm);
-    background: var(--color-8);
-    border: 2px solid var(--color-2);
-}
-
+.account-pref-card,
 .register-notify-card {
-    padding: var(--sp-4);
-    border-radius: var(--radius-sm);
-    background: var(--color-8);
-    border: 2px solid var(--color-2);
+    padding: 1rem 1.25rem;
+    border-radius: 0px;
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
 }
 
 .register-notify-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-sm);
-    background: var(--color-3);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
+    width: 34px;
+    height: 34px;
+    border-radius: 0px;
+    background: var(--color-secondary);
+    color: var(--color-surface);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -194,5 +313,483 @@
 
 .password-toggle {
     min-width: 72px;
-    font-size: var(--text-sm);
+    font-size: 0.8rem;
+}
+
+/* Hide unstyled white native number spinner arrows globally */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+/* Styled scrollbars across textareas and scrollable containers (Little Drum palette) */
+textarea,
+.form-control,
+.ld-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-primary) var(--color-surface-tint);
+}
+
+textarea::-webkit-scrollbar,
+.form-control::-webkit-scrollbar,
+.ld-scroll::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+textarea::-webkit-scrollbar-track,
+.form-control::-webkit-scrollbar-track,
+.ld-scroll::-webkit-scrollbar-track {
+    background: var(--color-surface-tint);
+    border-left: 1px solid var(--color-border-soft);
+}
+
+textarea::-webkit-scrollbar-thumb,
+.form-control::-webkit-scrollbar-thumb,
+.ld-scroll::-webkit-scrollbar-thumb {
+    background: var(--color-primary);
+    border: 2px solid var(--color-surface-tint);
+    border-radius: 0px;
+}
+
+textarea::-webkit-scrollbar-thumb:hover,
+.form-control::-webkit-scrollbar-thumb:hover,
+.ld-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--color-secondary);
+}
+
+textarea::-webkit-resizer {
+    background: linear-gradient(135deg, transparent 50%, var(--color-primary) 50%, var(--color-primary) 62%, transparent 62%, transparent 76%, var(--color-primary) 76%, var(--color-primary) 88%, transparent 88%);
+}
+
+/* Custom Little Drum calendar popover for date inputs */
+.ld-dp-wrap {
+    position: relative;
+    display: flex;
+    width: 100%;
+}
+
+.ld-dp-native {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.ld-dp-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    background: var(--color-surface);
+    color: var(--color-primary);
+}
+
+.ld-dp-trigger:disabled {
+    background: var(--color-surface-tint);
+    color: var(--color-muted);
+    cursor: not-allowed;
+    opacity: 0.72;
+}
+
+.ld-dp-value.is-placeholder {
+    color: var(--color-muted);
+}
+
+.ld-dp-icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--color-primary);
+    flex: none;
+}
+
+.ld-date-picker {
+    position: absolute;
+    z-index: 1090;
+    width: 280px;
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    padding: 0.75rem;
+    color: var(--color-primary);
+}
+
+.ld-dp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.4rem;
+    border-bottom: var(--hairline) solid var(--color-border-soft);
+}
+
+.ld-dp-title {
+    font-family: var(--font-2);
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.ld-dp-nav {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.ld-dp-nav-btn {
+    width: 28px;
+    height: 28px;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-size: 0.85rem;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ld-dp-nav-btn:hover {
+    background: var(--color-primary);
+    color: var(--color-surface);
+}
+
+.ld-dp-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+.ld-dp-dow {
+    margin-bottom: 4px;
+    text-align: center;
+    font-family: var(--font-2);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+
+.ld-dp-day {
+    height: 32px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    padding: 0;
+}
+
+.ld-dp-day:hover:not(:disabled) {
+    background: var(--color-surface-tint);
+    border-color: var(--color-primary);
+}
+
+.ld-dp-day.is-outside {
+    color: var(--color-muted);
+    opacity: 0.55;
+}
+
+.ld-dp-day.is-today:not(.is-selected) {
+    border-color: var(--color-secondary);
+    font-weight: 700;
+}
+
+.ld-dp-day.is-selected {
+    background: var(--color-secondary);
+    color: var(--color-surface);
+    border-color: var(--color-primary);
+    font-weight: 700;
+}
+
+.ld-dp-day:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.ld-dp-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+    padding-top: 0.45rem;
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.ld-dp-action {
+    border: 0;
+    background: transparent;
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 0.2rem 0.35rem;
+}
+
+.ld-dp-action:hover {
+    color: var(--color-secondary);
+    text-decoration: underline;
+}
+
+/* Owner inline storefront content editor */
+.ld-inline-editing [data-inline-field] {
+    outline: 1.5px dashed var(--color-secondary);
+    outline-offset: 4px;
+    cursor: text;
+    position: relative;
+    /* The scroll-reveal animation clips the element, which would hide the outline. */
+    animation: none !important;
+    clip-path: none !important;
+}
+
+/* Brass on brass would hide the outline on the announcement banner and the ordering band. */
+.ld-inline-editing [data-inline-field="AnnouncementBar"],
+.ld-inline-editing [data-inline-field^="Ordering"],
+.ld-inline-editing [data-inline-field^="Step"] {
+    outline-color: currentColor;
+}
+
+.ld-inline-editing [data-inline-field]:hover {
+    outline-style: solid;
+    background-color: color-mix(in srgb, var(--color-secondary) 14%, transparent);
+}
+
+.ld-inline-bar {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1080;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem;
+    background: var(--color-primary);
+    border: var(--hairline) solid var(--color-surface);
+}
+
+.ld-inline-bar-btn {
+    padding: 0.45rem 0.75rem;
+    border: var(--hairline) solid var(--color-surface);
+    background: transparent;
+    color: var(--color-surface);
+    font-family: var(--font-2);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.ld-inline-bar-btn.is-primary {
+    background: var(--color-secondary);
+    border-color: var(--color-secondary);
+}
+
+.ld-inline-bar-btn:hover {
+    background: var(--color-surface);
+    color: var(--color-primary);
+}
+
+.ld-inline-edit-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    border: var(--hairline) solid var(--color-secondary);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    width: 100%;
+    max-width: 68ch;
+    z-index: 20;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.ld-inline-edit-input {
+    width: 100%;
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    padding: 0.5rem 0.65rem;
+    font-family: var(--font-2);
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: var(--color-primary);
+    background: var(--color-surface);
+}
+
+.ld-inline-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.ld-inline-edit-hint {
+    margin-right: auto;
+    font-family: var(--font-2);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+
+.ld-inline-save-btn,
+.ld-inline-cancel-btn {
+    padding: 0.35rem 0.7rem;
+    border: var(--hairline) solid var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.ld-inline-save-btn {
+    background: var(--color-primary);
+    color: var(--color-surface);
+}
+
+.ld-inline-save-btn:hover {
+    background: var(--color-secondary);
+    border-color: var(--color-secondary);
+}
+
+.ld-inline-cancel-btn {
+    background: var(--color-surface);
+    color: var(--color-primary);
+}
+
+.ld-inline-toast {
+    position: fixed;
+    right: 16px;
+    bottom: 68px;
+    z-index: 1085;
+    padding: 0.5rem 0.9rem;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ld-inline-toast.is-error {
+    background: var(--color-error-bg);
+    border-color: var(--color-error);
+    color: var(--color-error);
+}
+
+/* Shared Little Drum auth card styling (Login, Register, Forgot/Reset Password) */
+.ok-auth-wrap,
+.account-form-width {
+    max-width: 32rem;
+}
+
+.ok-auth-card {
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    box-shadow: none;
+    overflow: hidden;
+}
+
+.ok-auth-header {
+    background: var(--color-primary);
+    color: var(--color-surface);
+    padding: clamp(28px, 4vw, 40px) clamp(24px, 3.5vw, 36px);
+    border-bottom: var(--hairline) solid var(--color-primary);
+}
+
+.ok-auth-header .auth-mark {
+    width: 52px;
+    height: 52px;
+    color: var(--color-surface);
+    display: inline-block;
+}
+
+.ok-auth-eyebrow {
+    font-family: var(--font-3);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-secondary);
+}
+
+.ok-auth-title {
+    font-family: var(--font-1);
+    font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+    font-weight: 500;
+    line-height: 1.05;
+    text-transform: uppercase;
+    color: var(--color-surface);
+}
+
+.ok-auth-subtitle {
+    font-family: var(--font-2);
+    color: var(--color-surface);
+    opacity: 0.92;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    max-width: 36ch;
+    margin: 0 auto;
+}
+
+.ok-auth-body {
+    padding: clamp(26px, 3.5vw, 38px);
+}
+
+.ok-auth-body .form-control-lg {
+    min-height: 3rem;
+    font-size: 1rem;
+}
+
+.ok-auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1.5rem 0 1rem;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+
+.ok-auth-divider::before,
+.ok-auth-divider::after {
+    content: "";
+    flex: 1;
+    height: var(--hairline);
+    background: var(--color-border-soft);
+}
+
+.ok-auth-footer {
+    text-align: center;
+    margin-top: 1.5rem;
+    font-family: var(--font-2);
+    font-size: 0.95rem;
+    color: var(--color-primary);
 }

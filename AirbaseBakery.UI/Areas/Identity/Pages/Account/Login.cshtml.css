@@ -1,32 +1,95 @@
 .account-form-width {
-    max-width: 30rem;
+    max-width: 32rem;
 }
 
 .ok-auth-card {
-    background: var(--color-1);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-1);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    box-shadow: none;
     overflow: hidden;
 }
 
 .ok-auth-card ::deep .ok-auth-header {
-    background: var(--color-3);
-    color: var(--color-2);
-    padding: clamp(22px, 3vw, 32px) clamp(20px, 3vw, 32px);
-    border-bottom: 2px solid var(--color-2);
+    background: var(--color-primary);
+    color: var(--color-surface);
+    padding: clamp(28px, 4vw, 40px) clamp(24px, 3.5vw, 36px);
+    border-bottom: var(--hairline) solid var(--color-primary);
+}
+
+.ok-auth-card ::deep .auth-mark {
+    width: 52px;
+    height: 52px;
+    color: var(--color-surface);
+    display: inline-block;
+}
+
+.ok-auth-card ::deep .ok-auth-eyebrow {
+    font-family: var(--font-3);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-secondary);
+}
+
+.ok-auth-card ::deep .ok-auth-title {
+    font-family: var(--font-1);
+    font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+    font-weight: 500;
+    line-height: 1.05;
+    text-transform: uppercase;
+    color: var(--color-surface);
 }
 
 .ok-auth-card ::deep .ok-auth-subtitle {
-    color: var(--color-2);
-    font-size: var(--text-sm);
+    font-family: var(--font-2);
+    color: var(--color-surface);
+    opacity: 0.9;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    max-width: 36ch;
+    margin: 0 auto;
 }
 
 .ok-auth-body {
-    padding: clamp(22px, 3vw, 32px);
+    padding: clamp(26px, 3.5vw, 38px);
+}
+
+.ok-auth-body .form-control-lg {
+    min-height: 3rem;
+    font-size: 1rem;
+}
+
+.ok-auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1.5rem 0 1rem;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+
+.ok-auth-divider::before,
+.ok-auth-divider::after {
+    content: "";
+    flex: 1;
+    height: var(--hairline);
+    background: var(--color-border-soft);
 }
 
 .ok-auth-help {
-    border-top: 2px solid var(--ok-border-soft);
-    color: var(--ok-muted);
+    border-top: var(--hairline) solid var(--color-border-soft);
+    color: var(--color-muted);
+}
+
+.ok-auth-footer {
+    text-align: center;
+    margin-top: 1.5rem;
+    font-family: var(--font-2);
+    font-size: 0.95rem;
+    color: var(--color-primary);
 }

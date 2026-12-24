@@ -191,21 +191,85 @@
                 You stay able to browse the full storefront while signed in as owner, and Stripe webhooks and the surprise page continue working.
             </p>
 
-            <form method="post" asp-page-handler="SaveMaintenance">
-                <div class="d-flex align-items-center justify-content-between gap-3 mb-3 p-3 rounded-3 border" style="background: var(--ab-surface-subtle);">
+            <form method="post" asp-page-handler="SaveMaintenance" id="maintenance-form">
+                <div class="d-flex align-items-center justify-content-between gap-3 mb-3 p-3 border" style="background: var(--color-surface-tint);">
                     <label class="fw-semibold small mb-0" for="maint-enabled">Show Back Soon maintenance page to visitors</label>
                     <div class="form-check form-switch fs-5 mb-0 flex-shrink-0">
                         <input class="form-check-input" asp-for="Maintenance.Enabled" role="switch" id="maint-enabled"/>
                     </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label small" asp-for="Maintenance.BackDate">Expected reopen date</label>
-                    <input class="form-control" asp-for="Maintenance.BackDate" type="date"/>
-                    <div class="form-text">Displayed on the wooden "Back Soon" sign.</div>
-                    <span asp-validation-for="Maintenance.BackDate" class="text-danger small"></span>
+                <div class="mb-2">
+                    <label class="form-label small" asp-for="Maintenance.Badge">Sign badge</label>
+                    <input class="form-control form-control-sm" asp-for="Maintenance.Badge" id="maint-badge" maxlength="80" placeholder="Oven warming up"/>
                 </div>
+                <div class="mb-2">
+                    <label class="form-label small" asp-for="Maintenance.Heading">Sign headline</label>
+                    <input class="form-control form-control-sm" asp-for="Maintenance.Heading" id="maint-heading" maxlength="160" placeholder="We'll be back soon"/>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small" asp-for="Maintenance.Message">Sign message</label>
+                    <textarea class="form-control form-control-sm" asp-for="Maintenance.Message" id="maint-message" rows="2" maxlength="600" placeholder="We are undergoing a little maintenance. Thanks for your patience."></textarea>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small" asp-for="Maintenance.BackDate">Expected reopen date</label>
+                        <input class="form-control form-control-sm" asp-for="Maintenance.BackDate" id="maint-date" type="date"/>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small" asp-for="Maintenance.FooterNote">Bottom sign note</label>
+                        <input class="form-control form-control-sm" asp-for="Maintenance.FooterNote" id="maint-footer" maxlength="120" placeholder="see you next pickup day!"/>
+                    </div>
+                </div>
+
+                <!-- Live Hanging Sign Preview -->
+                <div class="p-3 mb-3 border text-center" style="background: var(--color-surface-brass);">
+                    <div class="small fw-bold text-uppercase mb-2" style="letter-spacing: 0.1em; color: var(--color-secondary);">Live sign preview</div>
+                    <div class="d-inline-block position-relative pt-3" style="max-width: 100%; width: 320px;">
+                        <svg viewBox="0 0 100 22" style="width: 84px; height: 18px; display: block; margin: -12px auto 0;" aria-hidden="true">
+                            <circle cx="50" cy="4" r="3" fill="var(--color-primary)"/>
+                            <path d="M50 4 L12 22 M50 4 L88 22" fill="none" stroke="var(--color-primary)" stroke-width="2"/>
+                        </svg>
+                        <div class="p-3 border text-center" style="background: var(--color-surface); border-color: var(--color-primary) !important;">
+                            <span class="m-badge m-badge--dark mb-2" id="maint-prev-badge">@(Model.Maintenance.Badge ?? "Oven warming up")</span>
+                            <div class="h5 mb-1" style="font-family: var(--font-1);" id="maint-prev-heading">@(Model.Maintenance.Heading ?? "We'll be back soon")</div>
+                            <p class="small mb-2" id="maint-prev-message">@(Model.Maintenance.Message ?? "We are undergoing a little maintenance. Thanks for your patience.")</p>
+                            <div class="small fw-bold mb-2" id="maint-prev-date">
+                                @(Model.Maintenance.BackDate is { } bd ? $"Reopening {bd:MMMM d, yyyy}" : "")
+                            </div>
+                            <div class="small fst-italic" style="color: var(--color-secondary);" id="maint-prev-footer">@(Model.Maintenance.FooterNote ?? "see you next pickup day!")</div>
+                        </div>
+                    </div>
+                </div>
+
+                <span asp-validation-for="Maintenance.BackDate" class="text-danger small d-block mb-2"></span>
                 <button type="submit" class="btn btn-primary w-100">Save maintenance settings</button>
             </form>
+            <script>
+                (function () {
+                    const bind = (id, prevId, fallback) => {
+                        const el = document.getElementById(id);
+                        const prev = document.getElementById(prevId);
+                        if (!el || !prev) return;
+                        el.addEventListener('input', () => { prev.textContent = el.value.trim() || fallback; });
+                    };
+                    bind('maint-badge', 'maint-prev-badge', 'Oven warming up');
+                    bind('maint-heading', 'maint-prev-heading', "We'll be back soon");
+                    bind('maint-message', 'maint-prev-message', 'We are undergoing a little maintenance. Thanks for your patience.');
+                    bind('maint-footer', 'maint-prev-footer', 'see you next pickup day!');
+                    const dateEl = document.getElementById('maint-date');
+                    const datePrev = document.getElementById('maint-prev-date');
+                    if (dateEl && datePrev) {
+                        const syncDate = () => {
+                            if (!dateEl.value) { datePrev.textContent = ''; return; }
+                            const p = dateEl.value.split('-').map(Number);
+                            const dt = new Date(p[0], p[1] - 1, p[2]);
+                            datePrev.textContent = 'Reopening ' + dt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+                        };
+                        dateEl.addEventListener('input', syncDate);
+                        dateEl.addEventListener('change', syncDate);
+                    }
+                })();
+            </script>
         </section>
 
         <section class="panel" aria-labelledby="settings-live-contact-heading">

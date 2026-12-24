@@ -22,10 +22,6 @@
     bool hasRolling = Model.HasRollingPricing(today);
     int rollingThreshold = hasRolling ? Model.RollingPriceStartQuantity!.Value : 0;
     int rollingExtraCents = hasRolling ? Model.RollingAdditionalPriceCents!.Value : 0;
-    int perExtraSavingsCents = hasRolling ? unitPriceCents - rollingExtraCents : 0;
-    long initialTotalCents = hasRolling ? Model.CalculateLineTotalCents(minimum, today) : (long)unitPriceCents * minimum;
-    long initialSavingsCents = hasRolling ? Model.CalculateSavingsCents(minimum, today) : 0;
-    long initialAvgCents = minimum > 0 ? (long)Math.Round((decimal)initialTotalCents / minimum, MidpointRounding.AwayFromZero) : unitPriceCents;
 }
 <article class="bake-card">
     <div class="media">
@@ -140,10 +136,6 @@
                 <p class="mb-0 mt-1">@Model.Ingredients</p>
             </details>
         }
-        @if (Model.NoticeDaysOverride is int notice)
-        {
-            <p class="bake-meta mb-0">Needs @notice @(notice == 1 ? "day's" : "days'") notice</p>
-        }
         @if (isOwner)
         {
             <div class="mt-auto pt-2">
@@ -152,57 +144,11 @@
         }
         else
         {
-            <form method="post"
-                  asp-page="/Cart"
-                  asp-page-handler="Add"
-                  class="mt-auto pt-2 bake-card-form"
-                  data-rolling-pricing="@(hasRolling ? "true" : null)"
-                  data-base-cents="@(hasRolling ? unitPriceCents : null)"
-                  data-threshold="@(hasRolling ? rollingThreshold : null)"
-                  data-extra-cents="@(hasRolling ? rollingExtraCents : null)">
-                <input type="hidden" name="productId" value="@Model.Id"/>
-                <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)"/>
-                <div class="bake-card-actions">
-                    <div class="qty" data-qty>
-                        <button type="button" data-step="-1" aria-label="Fewer @Model.Name">&minus;</button>
-                        <input type="number"
-                               name="quantity"
-                               value="@minimum"
-                               min="@minimum"
-                               max="100"
-                               inputmode="numeric"
-                               aria-label="Quantity of @Model.Name"/>
-                        <button type="button" data-step="1" aria-label="More @Model.Name">+</button>
-                    </div>
-                    <button type="submit" class="m-btn bake-add-btn">
-                        <span class="m-btn__label">Add to cart</span>
-                        <span class="m-btn__lid" aria-hidden="true">
-                            <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
-                        </span>
-                    </button>
-                </div>
-                @if (hasRolling)
-                {
-                    <div class="rolling-nudge @(initialSavingsCents > 0 ? "is-saving" : string.Empty)"
-                         data-rolling-nudge
-                         role="status"
-                         aria-live="polite">
-                        @if (initialSavingsCents > 0)
-                        {
-                            <span>Total @Format.Money(initialTotalCents) &middot; Saving @Format.Money(initialSavingsCents) (@Format.Money(initialAvgCents)/roll avg)</span>
-                        }
-                        else if (minimum == rollingThreshold)
-                        {
-                            <span>Total @Format.Money(initialTotalCents) &middot; Add 1 more for just @Format.Money(rollingExtraCents) (save @Format.Money(perExtraSavingsCents))</span>
-                        }
-                        else
-                        {
-                            int toUnlock = rollingThreshold - minimum + 1;
-                            <span>Total @Format.Money(initialTotalCents) &middot; Add @toUnlock more to get @Format.Money(rollingExtraCents)/roll on extras</span>
-                        }
-                    </div>
-                }
-            </form>
+            <div class="mt-auto pt-2">
+                <a class="m-btn m-btn--block" asp-page="/CustomRequest" asp-route-reason="catalog" asp-route-productId="@Model.Id">
+                    <span class="m-btn__label">Request this flavor</span>
+                </a>
+            </div>
         }
     </div>
 </article>

@@ -74,7 +74,9 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         if (!string.IsNullOrWhiteSpace(promoCode))
         {
             string normalized = promoCode.Trim().ToUpperInvariant();
-            appliedPromo = await db.PromoCodes.FirstOrDefaultAsync(x => x.Code == normalized, cancellationToken);
+            appliedPromo = await db.PromoCodes
+                .Include(x => x.Recipients)
+                .FirstOrDefaultAsync(x => x.Code == normalized, cancellationToken);
             if (appliedPromo is null || !appliedPromo.IsActive)
             {
                 throw new ArgumentException("That promo code is not valid.");
@@ -88,6 +90,21 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             if (appliedPromo.MaxUses is > 0 && appliedPromo.TimesUsed >= appliedPromo.MaxUses.Value)
             {
                 throw new ArgumentException("That promo code has reached its usage limit.");
+            }
+
+            if (appliedPromo.IsRestrictedToRecipients)
+            {
+                string? userEmail = await db.Users.AsNoTracking()
+                    .Where(u => u.Id == customerId)
+                    .Select(u => u.Email)
+                    .FirstOrDefaultAsync(cancellationToken);
+                bool allowed = appliedPromo.Recipients.Any(r =>
+                    (!string.IsNullOrEmpty(r.UserId) && string.Equals(r.UserId, customerId, StringComparison.Ordinal)) ||
+                    (!string.IsNullOrWhiteSpace(userEmail) && string.Equals(r.Email, userEmail, StringComparison.OrdinalIgnoreCase)));
+                if (!allowed)
+                {
+                    throw new ArgumentException("This promo code is reserved for specific customers.");
+                }
             }
 
             discountCents = appliedPromo.CalculateDiscountCents(cart.TotalCents);

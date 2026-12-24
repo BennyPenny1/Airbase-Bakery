@@ -21,35 +21,40 @@
     const rootStyles = getComputedStyle(document.documentElement);
     const readToken = name => rootStyles.getPropertyValue(name).trim();
 
-    const colorPrimary = readToken('--color-6');
-    const colorBackground = readToken('--color-1');
-    const colorText = readToken('--color-2');
-    const colorDanger = readToken('--color-12');
+    const colorPrimary = readToken('--color-primary');
+    const colorSurface = readToken('--color-surface');
+    const colorSecondary = readToken('--color-secondary');
+    const colorDanger = readToken('--color-error');
     const fontFamily = readToken('--font-2') || 'system-ui, -apple-system, sans-serif';
-    const borderRadius = readToken('--radius-sm') || '10px';
 
     const variables = {
-        borderRadius,
+        borderRadius: '0px',
         fontFamily
     };
-    if (colorPrimary) variables.colorPrimary = colorPrimary;
-    if (colorBackground) variables.colorBackground = colorBackground;
-    if (colorText) variables.colorText = colorText;
+    if (colorPrimary) {
+        variables.colorPrimary = colorPrimary;
+        variables.colorText = colorPrimary;
+    }
+    if (colorSurface) variables.colorBackground = colorSurface;
     if (colorDanger) variables.colorDanger = colorDanger;
 
     const rules = {};
-    if (colorText) {
+    if (colorPrimary) {
         rules['.Input'] = {
-            border: `2px solid ${colorText}`,
+            border: `1.5px solid ${colorPrimary}`,
+            borderRadius: '0px',
             boxShadow: 'none'
         };
         rules['.Input:focus'] = {
-            border: `2px solid ${colorText}`,
-            boxShadow: colorPrimary ? `0 0 0 3px ${colorPrimary}` : 'none'
+            border: `1.5px solid ${colorSecondary || colorPrimary}`,
+            boxShadow: 'none'
         };
         rules['.Label'] = {
-            color: colorText,
-            fontWeight: '700'
+            color: colorPrimary,
+            fontWeight: '600',
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+            fontSize: '0.78rem'
         };
     }
 

@@ -31,11 +31,11 @@
     width: 50%;
     height: auto;
     max-height: 85%;
-    color: var(--color-10);
+    color: var(--color-surface-brass);
 }
 
 .custom-roll-art.add-bake {
-    color: var(--color-6);
+    color: var(--color-secondary);
 }
 
 .cinnamon-roll {

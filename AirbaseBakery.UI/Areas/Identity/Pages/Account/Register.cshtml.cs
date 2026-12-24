@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -12,7 +14,9 @@ public class RegisterModel(
     UserManager<IdentityUser> userManager,
     IUserStore<IdentityUser> userStore,
     SignInManager<IdentityUser> signInManager,
+    StoreDbContext db,
     PickupBroadcastService broadcast,
+    TimeProvider clock,
     ILogger<RegisterModel> logger) : PageModel
 {
     private readonly IUserEmailStore<IdentityUser> emailStore = (IUserEmailStore<IdentityUser>)userStore;
@@ -24,6 +28,11 @@ public class RegisterModel(
 
     public class InputModel
     {
+        [Required(ErrorMessage = "Enter your name.")]
+        [StringLength(120)]
+        [Display(Name = "Your name")]
+        public string FullName { get; set; } = string.Empty;
+
         [Required]
         [EmailAddress]
         [Display(Name = "Email")]
@@ -67,6 +76,14 @@ public class RegisterModel(
         if (result.Succeeded)
         {
             logger.LogInformation("User created a new account with password.");
+
+            db.CustomerProfiles.Add(new CustomerProfile
+            {
+                UserId = user.Id,
+                FullName = Input.FullName.Trim(),
+                UpdatedAt = clock.GetUtcNow()
+            });
+            await db.SaveChangesAsync();
 
             if (Input.NotifyNewPickupDates && !string.IsNullOrWhiteSpace(user.Email))
             {

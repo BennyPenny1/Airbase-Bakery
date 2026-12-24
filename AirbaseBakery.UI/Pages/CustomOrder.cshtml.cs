@@ -18,9 +18,11 @@ namespace AirbaseBakery.UI.Pages;
 /// </summary>
 public class CustomOrderModel(
     StoreDbContext db,
+    StoreCalendar calendar,
     StripePaymentIntents stripe,
     IOptions<StripeOptions> stripeOptions,
     SiteCopyReader siteCopyReader,
+    OrderConfirmationService confirmations,
     TimeProvider clock,
     ILogger<CustomOrderModel> logger) : PageModel
 {
@@ -36,6 +38,9 @@ public class CustomOrderModel(
     public string CustomerEmail { get; private set; } = string.Empty;
     public string? PaymentErrorMessage { get; private set; }
 
+    public string? VerificationCode { get; private set; }
+    public string? QrSvg { get; private set; }
+
     public bool JustPaid { get; private set; }
     public bool PaymentIntentProcessing { get; private set; }
 
@@ -45,9 +50,11 @@ public class CustomOrderModel(
 
     public bool IsDeclinedByOwner => CustomRequest.Status == CustomRequestStatuses.Declined;
 
+    public bool IsExpired => CustomRequest.Status == CustomRequestStatuses.Expired;
+
     public bool IsCancelled =>
         !IsPaid &&
-        (CustomRequest.Status == CustomRequestStatuses.RejectedByCustomer ||
+        (CustomRequest.Status is CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired ||
          Order.PaymentStatus is PaymentStatuses.Expired or PaymentStatuses.Failed or PaymentStatuses.Refunded);
 
     public bool IsAwaitingPayment =>
@@ -74,6 +81,8 @@ public class CustomOrderModel(
         {
             return NotFound();
         }
+
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
 
         CustomRequest? req = await db.CustomRequests
             .Include(r => r.Order)
@@ -105,8 +114,20 @@ public class CustomOrderModel(
 
         PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
 
+        if (Order.PaymentStatus == PaymentStatuses.Paid)
+        {
+            VerificationCode = await confirmations.EnsureConfirmationCodeAsync(Order, cancellationToken);
+            QrSvg = await confirmations.RenderQrSvgAsync(Order, $"{Request.Scheme}://{Request.Host}", cancellationToken);
+        }
+
         if (!IsAwaitingPayment)
         {
+            return Page();
+        }
+
+        if (req.PaymentCutoffDate < calendar.Today)
+        {
+            PaymentErrorMessage = "The payment cutoff for this quote has passed. If you already paid, your confirmation will arrive shortly.";
             return Page();
         }
 
@@ -142,6 +163,8 @@ public class CustomOrderModel(
             return NotFound();
         }
 
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
+
         CustomRequest? req = await db.CustomRequests
             .Include(r => r.Order)
             .FirstOrDefaultAsync(r => r.QuoteToken == token, cancellationToken);
@@ -153,6 +176,12 @@ public class CustomOrderModel(
         if (req.Status != CustomRequestStatuses.Quoted || req.Order.PaymentStatus != PaymentStatuses.Pending)
         {
             TempData.Error("This custom order quote can no longer be declined.");
+            return RedirectToPage("/CustomOrder", new { token });
+        }
+
+        if (!await stripe.TryCancelAsync(req.Order, cancellationToken))
+        {
+            TempData.Error("A payment for this order is already going through, so it can't be declined here. Please contact us for help.");
             return RedirectToPage("/CustomOrder", new { token });
         }
 

@@ -62,8 +62,13 @@ public class OrdersModel(
     public int UnreadMessageCount { get; private set; }
     public Dictionary<string, string?> CustomerEmails { get; private set; } = [];
 
-    public async Task OnGetAsync()
+    public async Task<IActionResult> OnGetAsync()
     {
+        if (Tab is Requests or HandledRequests)
+        {
+            return RedirectToPage("/Owner/CustomRequests");
+        }
+
         ToPrepareCount = await db.Orders.CountAsync(x =>
             x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus != FulfillmentStatuses.Collected);
         NewRequestCount = await db.CustomRequests.CountAsync(x => x.HandledAt == null);
@@ -73,16 +78,7 @@ public class OrdersModel(
         {
             Input.Date = calendar.Today;
             await LoadPaymentsAsync();
-            return;
-        }
-
-        if (Tab is Requests or HandledRequests)
-        {
-            IQueryable<CustomRequest> requests = db.CustomRequests.AsNoTracking().Include(x => x.Images);
-            CustomRequests = Tab == HandledRequests
-                ? await requests.Where(x => x.HandledAt != null).OrderByDescending(x => x.Id).Take(200).ToListAsync()
-                : await requests.Where(x => x.HandledAt == null).OrderBy(x => x.Id).ToListAsync();
-            return;
+            return Page();
         }
 
         if (Tab is Messages or HandledMessages)
@@ -91,7 +87,7 @@ public class OrdersModel(
             ContactMessages = Tab == HandledMessages
                 ? await messages.Where(x => x.HandledAt != null).OrderByDescending(x => x.Id).Take(200).ToListAsync()
                 : await messages.Where(x => x.HandledAt == null).OrderByDescending(x => x.Id).ToListAsync();
-            return;
+            return Page();
         }
 
         IQueryable<Order> query = db.Orders.AsNoTracking().Include(x => x.Items).AsQueryable();
@@ -125,6 +121,7 @@ public class OrdersModel(
 
         var ids = Orders.Select(x => x.CustomerId).Distinct().ToList();
         CustomerEmails = await db.Users.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Email);
+        return Page();
     }
 
     public async Task<IActionResult> OnPostStatusAsync(int id, string status)

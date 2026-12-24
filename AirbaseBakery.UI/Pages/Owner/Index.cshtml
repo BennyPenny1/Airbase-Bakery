@@ -47,7 +47,7 @@ else if (Model.StripeTestMode)
     <div class="col-sm-6 col-xl-3">
         <a class="stat-card" asp-page="/Owner/Emails">
             <span class="value tabular-nums">@Model.SubscriberCount</span>
-            <span class="label">Drop alert subscribers</span>
+            <span class="label">Pickup alert subscribers</span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-3">
@@ -89,7 +89,7 @@ else if (Model.StripeTestMode)
                 <div class="d-flex flex-column gap-2">
                     @foreach (PickupDaySnapshot drop in Model.UpcomingPickups)
                     {
-                        int pctSold = drop.TotalStockLimit > 0 ? Math.Clamp((int)Math.Round(drop.TotalReserved * 100.0 / drop.TotalStockLimit), 0, 100) : 0;
+                        int pctSold = drop.TotalStockLimit is > 0 ? Math.Clamp((int)Math.Round(drop.TotalReserved * 100.0 / drop.TotalStockLimit.Value), 0, 100) : 0;
                         <a class="owner-pickup-row"
                            asp-page="/Owner/PickupDateWizard"
                            asp-route-id="@drop.PickupDay.Id">
@@ -123,10 +123,18 @@ else if (Model.StripeTestMode)
                                 </div>
                             </div>
                             <div class="owner-pickup-progress">
-                                <div class="small fw-semibold">@drop.TotalRemaining of @drop.TotalStockLimit rolls left</div>
-                                <div class="owner-pickup-track">
-                                    <div class="owner-pickup-fill" style="width: @pctSold%;"></div>
-                                </div>
+                                @if (drop.TotalRemaining is int rem && drop.TotalStockLimit is int lim)
+                                {
+                                    <div class="small fw-semibold">@rem of @lim rolls left</div>
+                                    <div class="owner-pickup-track">
+                                        <div class="owner-pickup-fill" style="width: @pctSold%;"></div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="small fw-semibold">@drop.TotalReserved rolls ordered</div>
+                                    <div class="small text-muted">No roll cap</div>
+                                }
                             </div>
                         </a>
                     }
@@ -151,25 +159,17 @@ else if (Model.StripeTestMode)
             </div>
             <div class="d-flex flex-column gap-2">
                 <a class="btn btn-outline-primary w-100" asp-page="/Owner/Financials">Open Financials</a>
-                <a class="btn btn-outline-primary w-100" asp-page="/Owner/Emails">Open Email Studio</a>
             </div>
         </section>
     </div>
 </div>
 
-@if (!Model.HasProducts || !Model.HasSlides)
+@if (!Model.HasProducts)
 {
     <div class="panel">
         <h2 class="h5">Getting started</h2>
         <ol class="mb-0">
-            @if (!Model.HasProducts)
-            {
-                <li><a asp-page="/Owner/ProductEdit">Add your first bake</a> to your recipe library.</li>
-            }
-            @if (!Model.HasSlides)
-            {
-                <li><a asp-page="/Owner/Gallery">Add photos to the About page slideshow</a>.</li>
-            }
+            <li><a asp-page="/Owner/ProductEdit">Add your first bake</a> to your recipe library.</li>
             <li><a asp-page="/Owner/PickupDateWizard">Schedule your first pickup date</a> to put bakes in the storefront.</li>
         </ol>
     </div>

@@ -277,9 +277,13 @@
             {
                 <span class="planner-kpi-sub">@Model.RegularRollsToBake regular · @Model.CustomRollsToBake custom</span>
             }
+            else if (selected.TotalStockLimit is int lim)
+            {
+                <span class="planner-kpi-sub">of @lim lineup cap</span>
+            }
             else
             {
-                <span class="planner-kpi-sub">of @selected.TotalStockLimit menu stock</span>
+                <span class="planner-kpi-sub">no roll cap set</span>
             }
         </div>
         <div class="planner-kpi">
@@ -295,9 +299,9 @@
             }
         </div>
         <div class="planner-kpi">
-            <span class="planner-kpi-label">Menu remaining</span>
-            <strong class="planner-kpi-value">@selected.TotalRemaining</strong>
-            <span class="planner-kpi-sub">rolls still available</span>
+            <span class="planner-kpi-label">Lineup remaining</span>
+            <strong class="planner-kpi-value">@(selected.TotalRemaining is int rem ? rem.ToString() : "∞")</strong>
+            <span class="planner-kpi-sub">@(selected.TotalRemaining.HasValue ? "rolls still available" : "uncapped")</span>
         </div>
         <div class="planner-kpi">
             <span class="planner-kpi-label">Grocery items</span>
@@ -376,15 +380,19 @@
                             }
                         </td>
                         <td class="text-end tabular-nums text-nowrap">
-                            @if (row.StockLimit is int limit && row.RemainingStock is int rem)
+                            @if (row.StockLimit is int limit && row.RemainingStock is int rowRem)
                             {
-                                <span class="status-pill @(rem <= 0 ? "status-SoldOut" : rem <= 6 ? "status-LowStock" : "status-InStock")">
-                                    @(rem <= 0 ? "Sold out" : $"{rem} / {limit} left")
+                                <span class="status-pill @(rowRem <= 0 ? "status-SoldOut" : rowRem <= 6 ? "status-LowStock" : "status-InStock")">
+                                    @(rowRem <= 0 ? "Sold out" : $"{rowRem} / {limit} left")
                                 </span>
+                            }
+                            else if (row.IsOnMenu)
+                            {
+                                <span class="text-muted small">No flavor cap</span>
                             }
                             else
                             {
-                                <span class="text-muted small">Off-menu</span>
+                                <span class="text-muted small">Off-lineup</span>
                             }
                         </td>
                         <td class="text-end text-nowrap d-print-none">

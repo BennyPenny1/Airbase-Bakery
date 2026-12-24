@@ -1,17 +1,29 @@
 @page
 @using AirbaseBakery.UI.ViewModels
-@{ ViewData["Title"] = "Request sent"; }
+@{
+    bool isTally = string.Equals(Request.Query["mode"], "tally", StringComparison.OrdinalIgnoreCase);
+    ViewData["Title"] = isTally ? "Added to next-order requests" : "Request sent";
+}
 
 <div class="request-sent-panel text-center mx-auto my-4">
     <div class="mb-3">
         <partial name="/Pages/Shared/Partials/_Badge.cshtml"
-                 model='new BadgeModel("Request received", Variant: "cyan")'/>
+                 model='new BadgeModel(isTally ? "Request added" : "Request received", Variant: "cyan")'/>
     </div>
     <div class="request-sent-mark mb-3">
         <icon name="brand-mark" class="brand-mark"/>
     </div>
-    <h1 class="m-text-6 mb-3">Request sent. Thank you!</h1>
-    <p class="request-sent-copy mx-auto mb-4">Your request has been saved and I'll be in touch soon. It isn't a confirmed order yet.</p>
+    <h1 class="m-text-6 mb-3">@(isTally ? "You're on the list for the next order!" : "Request sent. Thank you!")</h1>
+    <p class="request-sent-copy mx-auto mb-4">
+        @if (isTally)
+        {
+            <text>Your flavor request has been counted toward the next pickup date. This isn't a confirmed order or payment, and the final lineup may vary based on demand — I'll email subscribers when ordering opens!</text>
+        }
+        else
+        {
+            <text>Your request is in, but it isn't a confirmed order yet. I'll check my availability and email you a quote. Approve and pay it by the cutoff date to lock in your order. I only start baking once it's paid.</text>
+        }
+    </p>
     <div class="d-flex flex-wrap justify-content-center gap-3">
         <partial name="/Pages/Shared/Partials/_Button.cshtml"
                  model='new ButtonModel("Browse my bakes", Variant: "primary", AspPage: "/Catalog")'/>

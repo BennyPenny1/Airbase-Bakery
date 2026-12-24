@@ -34,6 +34,7 @@ public class OrderNotificationTests
             email,
             MsOptions.Create(new EmailOptions { Owner = owner, }),
             clock,
+            new OrderConfirmationService(store.Db),
             NullLogger<OrderNotifications>.Instance);
 
     private async Task<Order> AddOrderAsync(string paymentStatus = PaymentStatuses.Paid)

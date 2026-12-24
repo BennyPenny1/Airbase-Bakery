@@ -1,131 +1,100 @@
 /* ==========================================================================
-   Airbase Bakery — Okapi Bakehouse Design System Tokens & Primitives
-   Single source of truth for colors, typography, spacing, radii, and atoms.
-   All 14 color tokens (--color-1 .. --color-14) are overridden dynamically
-   at runtime by Owner Tools -> Theme & Logos (/Owner/Theme).
+   Airbase Bakery — Little Drum 3-Color Design System Tokens & Core Atoms
+   Single source of truth for colors, typography, spacing, hairlines, & atoms.
+   The 3 core colors (--color-primary, --color-surface, --color-secondary)
+   are overridden dynamically at runtime by Owner Tools -> Theme & Logos (/Owner/Theme).
    ========================================================================== */
 
 /* Metric-matched fallback fonts to prevent layout shift while Google Fonts load */
 @font-face {
-    font-family: "Bricolage Grotesque Fallback";
-    src: local("Arial Black"), local("Arial-Black"), local("Arial Bold");
-    font-weight: 800 1000;
-    size-adjust: 82.4%;
-    ascent-override: 112.9%;
-    descent-override: 32.8%;
+    font-family: "Brygada 1918 Fallback";
+    src: local("Georgia");
+    font-weight: 100 549;
+    size-adjust: 101.3%;
+    ascent-override: 90.8%;
+    descent-override: 24.7%;
     line-gap-override: 0%;
 }
 
 @font-face {
-    font-family: "Bricolage Grotesque Fallback";
+    font-family: "Brygada 1918 Fallback";
+    src: local("Georgia Bold"), local("Georgia-Bold");
+    font-weight: 550 1000;
+    size-adjust: 86.9%;
+    ascent-override: 105.9%;
+    descent-override: 28.8%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: "Radio Canada Big Fallback";
     src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Bold");
     font-weight: 550 799;
-    size-adjust: 101%;
-    ascent-override: 92.1%;
-    descent-override: 26.7%;
+    size-adjust: 94.3%;
+    ascent-override: 106.1%;
+    descent-override: 32.9%;
     line-gap-override: 0%;
 }
 
 @font-face {
-    font-family: "Host Grotesk Fallback";
+    font-family: "Radio Canada Big Fallback";
     src: local("Arial"), local("ArialMT"), local("Helvetica");
     font-weight: 100 549;
-    size-adjust: 105.3%;
-    ascent-override: 96.9%;
-    descent-override: 30.4%;
+    size-adjust: 94%;
+    ascent-override: 106.4%;
+    descent-override: 33%;
     line-gap-override: 0%;
 }
 
 @font-face {
-    font-family: "Playpen Sans Fallback";
-    src: local("Arial"), local("ArialMT"), local("Helvetica");
-    font-weight: 100 549;
-    size-adjust: 108.5%;
-    ascent-override: 107.9%;
-    descent-override: 31.3%;
+    font-family: "Instrument Sans Fallback";
+    src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Bold");
+    font-weight: 550 799;
+    size-adjust: 69.9%;
+    ascent-override: 138.9%;
+    descent-override: 35.8%;
     line-gap-override: 0%;
 }
 
 :root {
-    /* 14 Okapi Bakehouse color tokens (admin-configurable defaults) */
-    --color-1: #ffffff;   /* Neutral / Surface */
-    --color-2: #0e0b16;   /* Secondary / Ink / On-surface */
-    --color-3: #ffd24a;   /* Accent sunflower */
-    --color-4: #faed8f;   /* Accent butter */
-    --color-5: #f9a220;   /* Accent orange */
-    --color-6: #e0007a;   /* Primary */
-    --color-7: #fd48f2;   /* Accent fuchsia */
-    --color-8: #a6f6f8;   /* Accent ice */
-    --color-9: #1ce8ed;   /* Accent cyan */
-    --color-10: #ffdbfd;  /* Accent blush */
-    --color-11: #3b308f;  /* Tertiary */
-    --color-12: #670a2e;  /* Wine */
-    --color-13: #a58bf0;  /* Accent lavender */
-    --color-14: #1b1545;  /* Midnight */
+    /* Core 3-Color System (Admin Configurable) */
+    --color-primary: #1E324A;       /* Heritage Air Force Slate-Navy (ink, hairlines, dark grounds) */
+    --color-surface: #F5F3EE;       /* Warm Flight-Log Parchment (paper ground, text on dark/accent) */
+    --color-secondary: #B87D3B;     /* Aviation Wing Brass (kickers, outlined buttons, active nav, accent grounds) */
 
-    /* Semantic Okapi aliases */
-    --ok-primary: var(--color-6);
-    --ok-secondary: var(--color-2);
-    --ok-tertiary: var(--color-11);
-    --ok-neutral: var(--color-1);
-    --ok-surface: var(--color-1);
-    --ok-on-surface: var(--color-2);
-    --ok-sunflower: var(--color-3);
-    --ok-butter: var(--color-4);
-    --ok-orange: var(--color-5);
-    --ok-fuchsia: var(--color-7);
-    --ok-ice: var(--color-8);
-    --ok-cyan: var(--color-9);
-    --ok-blush: var(--color-10);
-    --ok-lavender: var(--color-13);
-    --ok-wine: var(--color-12);
-    --ok-midnight: var(--color-14);
+    /* Derived Aliases (match DESIGN.md & Little Drum) */
+    --color-on-surface: var(--color-primary);
+    --color-on-primary: var(--color-surface);
+    --color-on-secondary: var(--color-surface);
+    --color-1: var(--color-surface);
+    --color-2: var(--color-primary);
+    --color-3: var(--color-secondary);
 
-    /* Derived tonal & status utilities (computed purely from the 14 tokens) */
-    --ok-muted: color-mix(in srgb, var(--color-2) 66%, var(--color-1));
-    --ok-border: var(--color-2);
-    --ok-border-soft: color-mix(in srgb, var(--color-2) 18%, var(--color-1));
-    --ok-surface-soft: color-mix(in srgb, var(--color-4) 24%, var(--color-1));
-    --ok-surface-tint: color-mix(in srgb, var(--color-8) 28%, var(--color-1));
-    --ok-primary-hover: color-mix(in srgb, var(--color-6) 86%, var(--color-2));
-    --ok-primary-active: color-mix(in srgb, var(--color-6) 74%, var(--color-2));
-    --ok-primary-disabled: color-mix(in srgb, var(--color-6) 35%, var(--color-1));
-    --ok-orange-hover: color-mix(in srgb, var(--color-5) 88%, var(--color-2));
-    --ok-success: color-mix(in srgb, var(--color-9) 34%, var(--color-2));
-    --ok-success-soft: color-mix(in srgb, var(--color-8) 65%, var(--color-1));
-    --ok-warning: color-mix(in srgb, var(--color-5) 56%, var(--color-2));
-    --ok-warning-soft: color-mix(in srgb, var(--color-4) 68%, var(--color-1));
-    --ok-error: var(--color-12);
-    --ok-error-soft: color-mix(in srgb, var(--color-10) 75%, var(--color-1));
-    --ok-scrim: color-mix(in srgb, var(--color-2) 55%, transparent);
+    /* Subtle tonal derivations purely from the 3 colors + minimal system error status */
+    --color-muted: color-mix(in srgb, var(--color-primary) 70%, var(--color-surface));
+    --color-surface-tint: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface));
+    --color-surface-brass: color-mix(in srgb, var(--color-secondary) 11%, var(--color-surface));
+    --color-border-soft: color-mix(in srgb, var(--color-primary) 26%, var(--color-surface));
+    --color-scrim: color-mix(in srgb, var(--color-primary) 58%, transparent);
+    --color-error: #8C2D2D;
+    --color-error-bg: color-mix(in srgb, #8C2D2D 8%, var(--color-surface));
 
-    /* Locked Okapi Typography Families (3 families max) */
-    --font-1: "Bricolage Grotesque", "Bricolage Grotesque Fallback", "Arial Black", Arial, sans-serif;
-    --font-2: "Host Grotesk", "Host Grotesk Fallback", Arial, sans-serif;
-    --font-3: "Playpen Sans", "Playpen Sans Fallback", "Comic Sans MS", Arial, cursive;
+    /* Locked Typography (Little Drum — 3 families max) */
+    --font-1: "Brygada 1918", "Brygada 1918 Fallback", Georgia, serif;
+    --font-2: "Radio Canada Big", "Radio Canada Big Fallback", Arial, sans-serif;
+    --font-3: "Instrument Sans", "Instrument Sans Fallback", "Arial Narrow", Arial, sans-serif;
 
-    /* Locked Type Scale */
-    --text-display: clamp(44px, 7.4vw, 96px);
-    --text-h1: clamp(36px, 5.6vw, 80px);
-    --text-h2: clamp(28px, 4vw, 54px);
-    --text-h3: clamp(20px, 2.4vw, 28px);
-    --text-card: 24px;
-    --text-body-lg: 18px;
-    --text-body: 17px;
-    --text-sm: 15px;
-    --text-xs: 13px;
-    --text-note: 19px;
-    --text-btn: 16px;
-    --text-label: 12.5px;
+    /* Layout & Structure */
+    --hairline: 1.5px;
+    --rail-width: 220px;
+    --bar-height: 68px;
+    --gutter: clamp(18px, 4.5vw, 56px);
+    --space-1: var(--rail-width);
+    --space-2: var(--bar-height);
+    --radius-none: 0px;
+    --radius-pill: 9999px;
 
-    --lh-tight: 0.92;
-    --lh-snug: 1.08;
-    --lh-note: 1.18;
-    --lh-body: 1.45;
-    --ls-display: -0.035em;
-    --ls-card: -0.015em;
-
-    /* Strict 4px / 8px Spacing Scale */
+    /* Spacing helpers */
     --sp-1: 4px;
     --sp-2: 8px;
     --sp-3: 12px;
@@ -136,78 +105,40 @@
     --sp-10: 40px;
     --sp-12: 48px;
     --sp-16: 64px;
-    --space-1: var(--sp-3);
-    --space-2: clamp(20px, 4.4vw, 64px);
-    --max-tray: 1180px;
-    --max-text: 760px;
 
-    /* Locked Radii (3 core radii + pill) */
-    --radius-sm: 10px;
-    --radius-md: 18px;
-    --radius-lg: clamp(28px, 4vw, 52px);
-    --radius-pill: 9999px;
-    --radius-1: var(--radius-lg);
-    --radius-2: var(--radius-md);
-    --radius-3: var(--radius-pill);
-    --radius-4: var(--radius-sm);
-
-    /* Single Okapi Shadow & Motion Curves */
-    --shadow-1: 0 22px 40px -22px color-mix(in srgb, var(--color-2) 55%, transparent);
-    --transition-fast: 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-    --transition-pop: 0.45s cubic-bezier(0.3, 1.35, 0.5, 1);
-
-    /* Compatibility bridge for existing --ab-* & Bootstrap classes */
-    --ab-radius: var(--radius-md);
-    --ab-radius-sm: var(--radius-sm);
-    --ab-radius-lg: var(--radius-md);
-    --ab-shadow-xs: 0 6px 16px -8px color-mix(in srgb, var(--color-2) 25%, transparent);
-    --ab-shadow: var(--shadow-1);
-    --ab-shadow-lg: 0 26px 48px -22px color-mix(in srgb, var(--color-2) 60%, transparent);
-    --ab-transition: var(--transition-fast);
+    /* Bootstrap & legacy --ab-* compatibility bridge */
+    --ab-blue-700: var(--color-primary);
+    --ab-blue-900: var(--color-primary);
+    --ab-cream: var(--color-surface);
+    --ab-surface: var(--color-surface);
+    --ab-ink: var(--color-primary);
+    --ab-muted: var(--color-muted);
+    --ab-border: var(--color-primary);
+    --ab-radius: 0px;
+    --ab-radius-sm: 0px;
+    --ab-radius-lg: 0px;
+    --ab-shadow: none;
     --ab-serif: var(--font-1);
     --ab-sans: var(--font-2);
 
-    --ab-blue-700: var(--color-6);
-    --ab-blue-900: var(--color-2);
-    --ab-blue-950: var(--color-11);
-    --ab-blue-800: var(--ok-primary-hover);
-    --ab-blue-600: var(--ok-primary-disabled);
-    --ab-blue-200: color-mix(in srgb, var(--color-11) 35%, var(--color-1));
-    --ab-blue-100: var(--color-4);
-    --ab-red: var(--color-6);
-    --ab-red-700: var(--color-12);
-    --ab-red-soft: var(--ok-error-soft);
-    --ab-gold: var(--color-3);
-    --ab-silver: var(--color-13);
-    --ab-silver-100: var(--color-10);
-    --ab-cream: var(--color-1);
-    --ab-surface: var(--color-1);
-    --ab-surface-rail: var(--ok-surface-soft);
-    --ab-surface-subtle: color-mix(in srgb, var(--color-4) 16%, var(--color-1));
-    --ab-ink: var(--color-2);
-    --ab-muted: var(--ok-muted);
-    --ab-border: var(--ok-border-soft);
-    --ab-sage: var(--ok-success);
-    --ab-sage-soft: var(--ok-success-soft);
-    --ab-amber: var(--ok-warning);
-    --ab-amber-soft: var(--ok-warning-soft);
-
     --bs-body-font-family: var(--font-2);
-    --bs-body-bg: var(--color-1);
-    --bs-body-color: var(--color-2);
-    --bs-secondary-color: var(--ok-muted);
-    --bs-link-color: var(--color-2);
-    --bs-link-hover-color: var(--color-6);
-    --bs-primary: var(--color-6);
-    --bs-border-color: var(--ok-border-soft);
-    --bs-border-radius: var(--radius-sm);
-    --bs-focus-ring-color: color-mix(in srgb, var(--color-6) 35%, transparent);
-    accent-color: var(--color-6);
+    --bs-body-bg: var(--color-surface);
+    --bs-body-color: var(--color-primary);
+    --bs-secondary-color: var(--color-muted);
+    --bs-link-color: var(--color-primary);
+    --bs-link-hover-color: var(--color-secondary);
+    --bs-primary: var(--color-primary);
+    --bs-border-color: var(--color-primary);
+    --bs-border-radius: 0px;
+    --bs-border-radius-sm: 0px;
+    --bs-border-radius-lg: 0px;
+    --bs-focus-ring-color: color-mix(in srgb, var(--color-secondary) 35%, transparent);
+    accent-color: var(--color-secondary);
 }
 
 /* ==========================================================================
-   Okapi Core Atomic Primitives
-   Explicit default, hover, focus-visible, active, and disabled states
+   Little Drum Core Atomic Primitives
+   Square 0px corners, 1.5px hairline rules, zero drop shadows
    ========================================================================== */
 
 .tabular-nums {
@@ -216,586 +147,523 @@
 
 .m-text {
     font-family: var(--font-2);
-    font-size: var(--text-body);
+    font-size: 1rem;
     font-weight: 400;
-    line-height: var(--lh-body);
+    line-height: 1.55;
     letter-spacing: 0;
+    text-transform: none;
+    font-style: normal;
 }
 
 .m-text-2 {
     font-family: var(--font-1);
-    font-size: var(--text-display);
-    font-weight: 800;
-    line-height: var(--lh-tight);
-    letter-spacing: var(--ls-display);
+    font-size: clamp(2.2rem, 4.8vw, 4rem);
+    font-weight: 500;
+    line-height: 0.94;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
+    font-style: normal;
 }
 
 .m-text-3 {
-    font-family: var(--font-1);
-    font-size: var(--text-card);
-    font-weight: 800;
-    line-height: 1.05;
-    letter-spacing: var(--ls-card);
+    font-family: var(--font-2);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-style: normal;
+    color: var(--color-secondary);
 }
 
 .m-text-4 {
-    font-family: var(--font-3);
-    font-size: var(--text-note);
+    font-family: var(--font-2);
+    font-size: 0.8125rem;
     font-weight: 500;
-    line-height: var(--lh-note);
-    color: var(--color-11);
+    line-height: 1.35;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-style: normal;
 }
 
 .m-text-5 {
-    font-family: var(--font-1);
-    font-size: var(--text-sm);
+    font-family: var(--font-2);
+    font-size: 1.5rem;
     font-weight: 700;
-    line-height: 1.2;
+    line-height: 1.1;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    font-style: normal;
 }
 
 .m-text-6 {
     font-family: var(--font-1);
-    font-size: var(--text-h2);
-    font-weight: 800;
-    line-height: 0.98;
-    letter-spacing: var(--ls-display);
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-transform: none;
+    font-style: normal;
 }
 
-/* Primary flipping-lid button */
-.m-btn {
-    display: inline-flex;
-    align-items: stretch;
-    gap: 3px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-1);
-    text-decoration: none;
-    cursor: pointer;
-    font-family: var(--font-1);
-    font-size: var(--text-btn);
+.m-text-7 {
+    font-family: var(--font-3);
+    font-size: 2.5rem;
     font-weight: 700;
-    line-height: 1;
-    transition: transform var(--transition-fast), opacity var(--transition-fast);
+    font-stretch: 75%;
+    line-height: 0.9;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    font-style: normal;
 }
 
-.m-btn__label {
+/* Primary outlined brass button — fills from bottom on hover */
+.m-btn {
+    position: relative;
     display: inline-flex;
+    white-space: nowrap;
     align-items: center;
     justify-content: center;
-    gap: var(--sp-2);
-    min-height: 46px;
-    padding: var(--sp-3) var(--sp-5);
-    border-radius: var(--radius-sm);
-    background: var(--color-6);
-    color: var(--color-1);
-    transition: background-color var(--transition-fast);
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 1rem 0.5rem;
+    border: var(--hairline) solid var(--color-secondary);
+    border-radius: var(--radius-none);
+    background: transparent;
+    color: var(--color-secondary);
+    font-family: var(--font-2);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    isolation: isolate;
+    overflow: hidden;
+    transition: opacity 0.2s ease, border-color 0.2s ease;
 }
 
-.m-btn__lid {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 48px;
-    min-height: 46px;
-    border-radius: var(--radius-sm);
-    background: var(--color-2);
-    color: var(--color-1);
-    perspective: 140px;
-    flex: none;
-}
-
-.m-btn__lid::before {
+.m-btn::before {
     content: "";
     position: absolute;
     inset: 0;
-    border-radius: inherit;
-    background: var(--color-6);
-    transform-origin: 50% 0;
-    transition: transform 0.55s cubic-bezier(0.3, 1.45, 0.5, 1);
+    z-index: -1;
+    background: var(--color-secondary);
+    transform: scaleY(0);
+    transform-origin: 50% 100%;
+    transition: transform 0.45s cubic-bezier(0.6, 0, 0.2, 1);
 }
 
-.m-btn__lid svg {
+.m-btn__label {
     position: relative;
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform 0.45s cubic-bezier(0.3, 1.45, 0.5, 1);
-}
-
-.m-btn:hover:not(:disabled):not(.is-disabled) {
-    color: var(--color-1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    transition: color 0.3s ease;
 }
 
 @media (hover: hover) {
-    .m-btn:hover:not(:disabled):not(.is-disabled) .m-btn__lid::before {
-        transform: rotateX(-118deg);
+    .m-btn:hover:not(:disabled):not(.is-disabled)::before {
+        transform: scaleY(1);
     }
 
-    .m-btn:hover:not(:disabled):not(.is-disabled) .m-btn__lid svg {
-        transform: translateX(3px);
+    .m-btn:hover:not(:disabled):not(.is-disabled) {
+        color: var(--color-surface);
+    }
+
+    .m-btn:hover:not(:disabled):not(.is-disabled) .m-btn__label {
+        color: var(--color-surface);
     }
 }
 
 .m-btn:focus-visible {
-    outline: 3px solid var(--color-2);
+    outline: 2px solid var(--color-primary);
     outline-offset: 3px;
-    border-radius: var(--radius-sm);
-}
-
-.m-btn:active:not(:disabled):not(.is-disabled) {
-    transform: translateY(1px);
-}
-
-.m-btn:active:not(:disabled):not(.is-disabled) .m-btn__label {
-    background: var(--ok-primary-active);
 }
 
 .m-btn:disabled,
 .m-btn.is-disabled {
+    opacity: 0.48;
     cursor: not-allowed;
-    opacity: 0.55;
     pointer-events: none;
 }
 
-.m-btn.m-btn--block {
+.m-btn--block {
     display: flex;
     width: 100%;
 }
 
-.m-btn.m-btn--block .m-btn__label {
-    flex: 1 1 auto;
-}
-
-/* Secondary orange flipping-lid button */
+/* Light outlined button for dark (primary / secondary) grounds */
 .m-btn-2 {
+    position: relative;
     display: inline-flex;
-    align-items: stretch;
-    gap: 3px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-2);
-    text-decoration: none;
-    cursor: pointer;
-    font-family: var(--font-1);
-    font-size: var(--text-sm);
-    font-weight: 700;
-    line-height: 1;
-    transition: transform var(--transition-fast), opacity var(--transition-fast);
-}
-
-.m-btn-2__label {
-    display: inline-flex;
+    white-space: nowrap;
     align-items: center;
     justify-content: center;
-    gap: var(--sp-2);
-    min-height: 40px;
-    padding: var(--sp-3) var(--sp-4);
-    border-radius: var(--radius-sm);
-    background: var(--color-5);
-    color: var(--color-2);
-    transition: background-color var(--transition-fast);
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 1rem 0.5rem;
+    border: var(--hairline) solid currentColor;
+    border-radius: var(--radius-none);
+    background: transparent;
+    color: var(--color-surface);
+    font-family: var(--font-2);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    isolation: isolate;
+    overflow: hidden;
 }
 
-.m-btn-2__lid {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 40px;
-    min-height: 40px;
-    border-radius: var(--radius-sm);
-    background: var(--color-2);
-    color: var(--color-2);
-    perspective: 120px;
-    flex: none;
-    transition: color 0.3s;
-}
-
-.m-btn-2__lid::before {
+.m-btn-2::before {
     content: "";
     position: absolute;
     inset: 0;
-    border-radius: inherit;
-    background: var(--color-5);
-    transform-origin: 50% 0;
-    transition: transform 0.55s cubic-bezier(0.3, 1.45, 0.5, 1);
+    z-index: -1;
+    background: var(--color-surface);
+    transform: scaleY(0);
+    transform-origin: 50% 100%;
+    transition: transform 0.45s cubic-bezier(0.6, 0, 0.2, 1);
 }
 
-.m-btn-2__lid svg {
+.m-btn-2__label {
     position: relative;
-    width: 15px;
-    height: 15px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform 0.45s cubic-bezier(0.3, 1.45, 0.5, 1);
-}
-
-.m-btn-2:hover:not(:disabled):not(.is-disabled) {
-    color: var(--color-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    transition: color 0.3s ease;
 }
 
 @media (hover: hover) {
-    .m-btn-2:hover:not(:disabled):not(.is-disabled) .m-btn-2__lid {
-        color: var(--color-3);
+    .m-btn-2:hover:not(:disabled):not(.is-disabled)::before {
+        transform: scaleY(1);
     }
 
-    .m-btn-2:hover:not(:disabled):not(.is-disabled) .m-btn-2__lid::before {
-        transform: rotateX(-118deg);
+    .m-btn-2:hover:not(:disabled):not(.is-disabled) {
+        color: var(--color-primary);
     }
 
-    .m-btn-2:hover:not(:disabled):not(.is-disabled) .m-btn-2__lid svg {
-        transform: translateX(3px);
+    .m-btn-2:hover:not(:disabled):not(.is-disabled) .m-btn-2__label {
+        color: var(--color-primary);
     }
 }
 
 .m-btn-2:focus-visible {
-    outline: 3px solid var(--color-2);
+    outline: 2px solid var(--color-surface);
     outline-offset: 3px;
-    border-radius: var(--radius-sm);
-}
-
-.m-btn-2:active:not(:disabled):not(.is-disabled) {
-    transform: translateY(1px);
 }
 
 .m-btn-2:disabled,
 .m-btn-2.is-disabled {
+    opacity: 0.48;
     cursor: not-allowed;
-    opacity: 0.55;
     pointer-events: none;
 }
 
-/* Ink outline button variant */
+/* Primary navy outlined button */
 .m-btn-outline {
+    position: relative;
     display: inline-flex;
+    white-space: nowrap;
     align-items: center;
     justify-content: center;
-    gap: var(--sp-2);
-    min-height: 44px;
-    padding: var(--sp-2) var(--sp-5);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
-    background: var(--color-1);
-    color: var(--color-2);
-    font-family: var(--font-1);
-    font-size: var(--text-sm);
-    font-weight: 700;
-    line-height: 1;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
-}
-
-.m-btn-outline:hover:not(:disabled) {
-    background: var(--color-2);
-    color: var(--color-1);
-}
-
-.m-btn-outline:focus-visible {
-    outline: 3px solid var(--color-6);
-    outline-offset: 2px;
-}
-
-.m-btn-outline:active:not(:disabled) {
-    transform: translateY(1px);
-}
-
-.m-btn-outline:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-/* Cyan rising-underline text link */
-.m-link {
-    color: inherit;
-    text-decoration: none;
-    background-image: linear-gradient(var(--color-9), var(--color-9));
-    background-repeat: no-repeat;
-    background-position: 0 100%;
-    background-size: 100% 0.22em;
-    padding: 0 0.12em;
-    transition: background-size var(--transition-pop), color 0.25s;
-}
-
-.m-link:hover {
-    background-size: 100% 100%;
-    color: var(--color-2);
-}
-
-.m-link:focus-visible {
-    outline: 3px solid var(--color-6);
-    outline-offset: 2px;
-    border-radius: 4px;
-}
-
-/* Butter-to-cyan pill nav link */
-.m-link-2 {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--sp-2);
-    padding: 10px 15px;
-    border: 0;
-    border-radius: var(--radius-pill);
-    color: var(--color-2);
-    text-decoration: none;
-    cursor: pointer;
-    background-color: var(--color-4);
-    background-image: linear-gradient(var(--color-9), var(--color-9));
-    background-repeat: no-repeat;
-    background-position: 0 100%;
-    background-size: 100% 0;
-    font-family: var(--font-1);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    line-height: 1;
-    transition: background-size var(--transition-pop), color 0.25s, transform var(--transition-fast);
-}
-
-.m-link-2:hover,
-.m-link-2.active {
-    background-size: 100% 100%;
-    color: var(--color-2);
-}
-
-.m-link-2:focus-visible {
-    outline: 3px solid var(--color-2);
-    outline-offset: 2px;
-}
-
-.m-link-2:active {
-    transform: translateY(1px);
-}
-
-/* Circular ink icon button */
-.m-icon {
-    display: inline-grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-    border-radius: 50%;
-    border: 2px solid var(--color-1);
-    background: var(--color-2);
-    color: var(--color-1);
-    text-decoration: none;
-    cursor: pointer;
-    padding: 0;
-    transition: background-color 0.25s, transform var(--transition-fast);
-}
-
-.m-icon svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-
-.m-icon:hover {
-    background: var(--color-6);
-    color: var(--color-1);
-}
-
-.m-icon:hover svg {
-    transform: rotate(-14deg) scale(1.1);
-}
-
-.m-icon:focus-visible {
-    outline: 3px solid var(--color-3);
-    outline-offset: 2px;
-}
-
-.m-icon:active {
-    transform: scale(0.96);
-}
-
-/* Badges & Stickers */
-.m-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-    padding: 5px 10px 4px;
-    border-radius: var(--radius-pill);
-    background: var(--color-9);
-    color: var(--color-2);
-    font-family: var(--font-1);
-    font-size: var(--text-label);
-    font-weight: 700;
-    line-height: 1.1;
-}
-
-.m-badge-2 {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-    padding: 5px 10px 4px;
-    border-radius: var(--radius-pill);
-    background: var(--color-2);
-    color: var(--color-1);
-    font-family: var(--font-1);
-    font-size: var(--text-label);
-    font-weight: 700;
-    line-height: 1.1;
-}
-
-.m-badge--primary {
-    background: var(--color-6);
-    color: var(--color-1);
-}
-
-.m-badge--sunflower {
-    background: var(--color-3);
-    color: var(--color-2);
-}
-
-.m-badge--orange {
-    background: var(--color-5);
-    color: var(--color-2);
-}
-
-.m-badge--wine {
-    background: var(--color-12);
-    color: var(--color-1);
-}
-
-.m-badge--blush {
-    background: var(--color-10);
-    color: var(--color-12);
-}
-
-.m-burst {
-    display: grid;
-    place-items: center;
-    width: 92px;
-    height: 92px;
-    padding: var(--sp-3);
-    background: var(--color-5);
-    color: var(--color-2);
-    text-align: center;
-    clip-path: polygon(
-        50% 0, 59% 13%, 75% 7%, 77% 23%, 93% 25%, 87% 41%,
-        100% 50%, 87% 59%, 93% 75%, 77% 77%, 75% 93%, 59% 87%,
-        50% 100%, 41% 87%, 25% 93%, 23% 77%, 7% 75%, 13% 59%,
-        0 50%, 13% 41%, 7% 25%, 23% 23%, 25% 7%, 41% 13%
-    );
-    font-family: var(--font-1);
-    font-size: 19px;
-    font-weight: 800;
-    line-height: 0.9;
-    letter-spacing: -0.02em;
-}
-
-/* Okapi Card & Section Surface */
-.m-card {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 10px 10px 18px;
-    border-radius: var(--radius-md);
-    background: var(--color-3);
-    color: var(--color-2);
-    box-shadow: var(--shadow-1);
-}
-
-.m-card__photo {
-    aspect-ratio: 4 / 5;
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    background: var(--color-2);
-}
-
-.m-card__photo img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.m-card__tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.m-card .m-text-3 {
-    padding: 0 var(--sp-1);
-    margin: 0;
-}
-
-.m-card__copy {
-    padding: 0 var(--sp-1);
-    font-size: 14.5px;
-    line-height: 1.35;
-    margin: 0;
-}
-
-.m-field {
-    display: block;
-    width: 100%;
-    padding: 14px 16px;
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
-    background: var(--color-1);
-    color: var(--color-2);
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 1rem 0.5rem;
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    background: transparent;
+    color: var(--color-primary);
     font-family: var(--font-2);
-    font-size: 16px;
-    font-weight: 400;
-    line-height: 1.3;
-    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.m-field:focus-visible,
-.m-field:focus {
-    outline: 3px solid var(--color-6);
-    outline-offset: 2px;
-    border-color: var(--color-2);
-}
-
-.m-field:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-    background: var(--ok-surface-soft);
-}
-
-.m-surface {
-    position: relative;
-    margin: 0 var(--space-1);
-    padding: var(--space-2);
-    border-radius: var(--radius-lg);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    isolation: isolate;
     overflow: hidden;
+    transition: color 0.3s ease, background-color 0.3s ease;
 }
 
-/* Okapi dot-print helper (shared with hero lid panel) */
-.o-print {
-    position: relative;
-    background-color: var(--color-1);
-}
-
-.o-print::before {
+.m-btn-outline::before {
     content: "";
     position: absolute;
     inset: 0;
+    z-index: -1;
+    background: var(--color-primary);
+    transform: scaleY(0);
+    transform-origin: 50% 100%;
+    transition: transform 0.45s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+@media (hover: hover) {
+    .m-btn-outline:hover:not(:disabled):not(.is-disabled)::before {
+        transform: scaleY(1);
+    }
+
+    .m-btn-outline:hover:not(:disabled):not(.is-disabled) {
+        color: var(--color-surface);
+    }
+}
+
+.m-btn-outline:focus-visible {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: 3px;
+}
+
+.m-btn-outline:disabled,
+.m-btn-outline.is-disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
     pointer-events: none;
-    background-image: radial-gradient(circle, var(--color-11) 30%, transparent 35%);
-    background-size: 10px 10px;
-    -webkit-mask-image:
-        radial-gradient(42% 34% at 8% 14%, var(--color-2) 30%, transparent 78%),
-        radial-gradient(40% 40% at 96% 86%, var(--color-2) 25%, transparent 75%);
-    mask-image:
-        radial-gradient(42% 34% at 8% 14%, var(--color-2) 30%, transparent 78%),
-        radial-gradient(40% 40% at 96% 86%, var(--color-2) 25%, transparent 75%);
+}
+
+/* Underlined hairline link */
+.m-link {
+    color: inherit;
+    text-decoration: none;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-position: 100% 100%;
+    background-size: 100% var(--hairline);
+    padding-bottom: 0.15em;
+    transition: background-size 0.45s cubic-bezier(0.6, 0, 0.2, 1), color 0.25s ease;
+}
+
+@media (hover: hover) {
+    .m-link:hover {
+        background-size: 0% var(--hairline);
+        animation: m-link-draw 0.5s cubic-bezier(0.6, 0, 0.2, 1) 0.45s forwards;
+    }
+}
+
+@keyframes m-link-draw {
+    from {
+        background-position: 0 100%;
+        background-size: 0% var(--hairline);
+    }
+    to {
+        background-position: 0 100%;
+        background-size: 100% var(--hairline);
+    }
+}
+
+/* Pill icon button (only allowed rounded pill element in Little Drum) */
+.m-icon-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.65rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0;
+    text-decoration: none;
+    cursor: pointer;
+    isolation: isolate;
+}
+
+.m-icon-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--color-primary);
+    clip-path: circle(0% at 50% 100%);
+    transition: clip-path 0.45s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+.m-icon-btn__icon {
+    width: 1.35rem;
+    height: 1.35rem;
+    flex: none;
+    transition: color 0.3s ease;
+}
+
+.m-icon-btn > span {
+    transition: color 0.3s ease;
+}
+
+@media (hover: hover) {
+    .m-icon-btn:hover::before {
+        clip-path: circle(75% at 50% 100%);
+    }
+
+    .m-icon-btn:hover {
+        color: var(--color-surface);
+    }
+}
+
+/* Ruled inline badge (square 0px corners, 1.5px hairline) */
+.m-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.55rem 0.18rem;
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    background: transparent;
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.m-badge--dark {
+    background: var(--color-primary);
+    color: var(--color-surface);
+    border-color: var(--color-primary);
+}
+
+.m-badge--accent {
+    background: var(--color-secondary);
+    color: var(--color-surface);
+    border-color: var(--color-secondary);
+}
+
+.m-badge--outline-accent {
+    background: transparent;
+    color: var(--color-secondary);
+    border-color: var(--color-secondary);
+}
+
+.m-badge--surface {
+    background: var(--color-surface);
+    color: var(--color-primary);
+    border-color: var(--color-surface);
+}
+
+.m-badge--error {
+    background: var(--color-error-bg);
+    color: var(--color-error);
+    border-color: var(--color-error);
+}
+
+/* Signature round rubber stamp */
+.m-stamp {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 12rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    color: inherit;
+}
+
+.m-stamp__ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: currentColor;
+    font-family: var(--font-1);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+}
+
+.m-stamp::before {
+    content: "";
+    position: absolute;
+    inset: 22%;
+    border: var(--hairline) solid currentColor;
+    border-radius: 50%;
+}
+
+.m-stamp__word {
+    position: relative;
+    padding: 0.2em 0.35em 0.12em;
+    border: 2px solid currentColor;
+    background: inherit;
+    font-family: var(--font-3);
+    font-weight: 700;
+    font-stretch: 75%;
+    font-size: 1.5rem;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* Three-line ruled heading lockup */
+.lockup {
+    display: inline-grid;
+    justify-items: stretch;
+    text-align: center;
+    font-weight: inherit;
+    margin: 0;
+}
+
+.lockup > * {
+    display: block;
+    padding: 0.5rem 0 0.45rem;
+}
+
+.lockup > .m-text-2 {
+    padding: 0.6rem 0 0.5rem;
+}
+
+.lockup > :not(:last-child) {
+    border-bottom: var(--hairline) solid var(--color-primary);
+}
+
+.lockup--flood > :not(:last-child) {
+    border-bottom-color: var(--color-surface);
+}
+
+.lockup--flood > .m-text-3,
+.lockup--flood > .m-text-4 {
+    color: var(--color-surface);
+}
+
+.lockup--left {
+    text-align: left;
+}
+
+/* Shared ruled ledger card */
+.ld-card {
+    background: var(--color-surface);
+    color: var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    padding: var(--sp-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+.ld-card--primary {
+    background: var(--color-primary);
+    color: var(--color-surface);
+    border-color: var(--color-surface);
+}
+
+.ld-card--secondary {
+    background: var(--color-secondary);
+    color: var(--color-surface);
+    border-color: var(--color-surface);
 }

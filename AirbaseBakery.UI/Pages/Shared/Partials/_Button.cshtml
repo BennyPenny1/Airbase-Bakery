@@ -2,7 +2,8 @@
 @{
     string baseClass = Model.Variant switch
     {
-        "secondary" => "m-btn-2",
+        "light" => "m-btn-2",
+        "secondary" => "m-btn-outline",
         "outline" => "m-btn-outline",
         _ => "m-btn"
     };
@@ -15,9 +16,7 @@
     }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
     bool isLink = !string.IsNullOrWhiteSpace(Model.AspPage) || !string.IsNullOrWhiteSpace(Model.Href);
-    bool hasLid = Model.Variant is "primary" or "secondary";
-    string labelClass = Model.Variant == "secondary" ? "m-btn-2__label" : "m-btn__label";
-    string lidClass = Model.Variant == "secondary" ? "m-btn-2__lid" : "m-btn__lid";
+    string labelClass = Model.Variant == "light" ? "m-btn-2__label" : "m-btn__label";
 }
 @if (isLink)
 {
@@ -31,17 +30,7 @@
            asp-all-route-data="@Model.RouteValues"
            aria-label="@Model.AriaLabel"
            aria-disabled="@(Model.Disabled ? "true" : null)">
-            @if (hasLid)
-            {
-                <span class="@labelClass">@Model.Label</span>
-                <span class="@lidClass" aria-hidden="true">
-                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
-                </span>
-            }
-            else
-            {
-                @Model.Label
-            }
+            <span class="@labelClass">@Model.Label</span>
         </a>
     }
     else
@@ -51,17 +40,7 @@
            href="@Model.Href"
            aria-label="@Model.AriaLabel"
            aria-disabled="@(Model.Disabled ? "true" : null)">
-            @if (hasLid)
-            {
-                <span class="@labelClass">@Model.Label</span>
-                <span class="@lidClass" aria-hidden="true">
-                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
-                </span>
-            }
-            else
-            {
-                @Model.Label
-            }
+            <span class="@labelClass">@Model.Label</span>
         </a>
     }
 }
@@ -74,16 +53,6 @@ else
             disabled="@(Model.Disabled ? "disabled" : null)"
             data-confirm="@Model.ConfirmMessage"
             aria-label="@Model.AriaLabel">
-        @if (hasLid)
-        {
-            <span class="@labelClass">@Model.Label</span>
-            <span class="@lidClass" aria-hidden="true">
-                <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
-            </span>
-        }
-        else
-        {
-            @Model.Label
-        }
+        <span class="@labelClass">@Model.Label</span>
     </button>
 }

@@ -13,7 +13,7 @@
     <icon name="chevron-right" size="14"/>
     <a class="checkout-step is-done text-decoration-none" asp-page="/Cart">
         <span class="checkout-step-num"><icon name="check" size="12"/></span>
-        <span>Review bag</span>
+        <span>Review cart</span>
     </a>
     <icon name="chevron-right" size="14"/>
     <span class="checkout-step is-active" aria-current="step">
@@ -31,9 +31,6 @@
         <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
         <a class="m-btn" asp-page="/Cart">
             <span class="m-btn__label">Return to your cart</span>
-            <span class="m-btn__lid" aria-hidden="true">
-                <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
-            </span>
         </a>
     </div>
 }
@@ -116,9 +113,6 @@ else
                          aria-live="polite"></div>
                     <button id="submit-payment" type="submit" class="m-btn m-btn--block mt-4 tabular-nums" disabled>
                         <span class="m-btn__label">Pay @Format.Money(Model.Order.TotalCents)</span>
-                        <span class="m-btn__lid" aria-hidden="true">
-                            <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
-                        </span>
                     </button>
                 </form>
                 <div class="checkout-trust mt-3 d-inline-flex align-items-center justify-content-center gap-2 w-100">

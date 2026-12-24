@@ -125,35 +125,6 @@
         preview.hidden = false;
     });
 
-    // Gallery slideshow: start automatically unless reduced motion is preferred, and let the button control playback.
-    var initializedSlideshows = new WeakSet();
-
-    function initializePage() {
-        document.querySelectorAll("[data-slideshow]").forEach(function (element) {
-            if (!window.bootstrap) return;
-            var toggle = element.querySelector("[data-slideshow-toggle]");
-            if (!toggle || initializedSlideshows.has(element)) return;
-            initializedSlideshows.add(element);
-            var carousel = window.bootstrap.Carousel.getOrCreateInstance(element, {
-                interval: 6000,
-                ride: false,
-                pause: false
-            });
-            var playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            var render = function () {
-                toggle.textContent = playing ? "Pause slideshow" : "Play slideshow";
-                toggle.setAttribute("aria-pressed", String(!playing));
-            };
-            if (playing) carousel.cycle();
-            render();
-            toggle.addEventListener("click", function () {
-                playing = !playing;
-                playing ? carousel.cycle() : carousel.pause();
-                render();
-            });
-        });
-    }
-
     // Multi-photo upload previews: <input type="file" multiple data-preview-list="#containerId">
     document.addEventListener("change", function (event) {
         var input = event.target;
@@ -288,7 +259,6 @@
     });
 
     function initialize() {
-        initializePage();
         initializePasswords();
         initializeUploads();
         initializeSortable();

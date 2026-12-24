@@ -46,10 +46,10 @@ To add a global stylesheet, create it in the appropriate `css/source` subfolder 
 
 - **Dashboard** shows what needs attention and summarizes sales over the last 30 days.
 - **Orders** contains the preparation queue, pickup calendar, custom requests, and recorded payments. The calendar links to paid pickups by date and offers a private `.ics` subscription. Use **Edit availability** to close or reopen pickup days.
-- **My Bakes** manages prices, photos, visibility, minimum quantities, and optional per-roll production costs. Drag rows or use the arrows and save the order to change the shop and homepage display. Up to three bakes can be marked as favorites.
+- **My Bakes** manages prices, photos, visibility, minimum quantities, and optional per-roll production costs. Drag rows or use the arrows and save the order to change the shop and homepage display. Up to five bakes can be marked as favorites.
 - **Financials** shows sales, recorded costs, and estimated net, with an income-and-expense chart, product margins, and a purchase log. A sale copies the bake's cost when created. Adjust the cost on the order or recorded payment. Older sales can have unknown costs. Flag purchases already included in bake costs to avoid deducting them twice.
-- **Site content** edits the About Me copy, footer, and their verses, and manages homepage testimonials.
-- **Gallery photos** controls the slideshow on the About page.
+- **Site content** manages photos, page copy and testimonials. Signed in as owner, you can also use **Edit page content** on the storefront to edit text in place.
+- **Verify confirmation** (from Orders) checks a customer's confirmation code or pickup QR code against the live order.
 
 ## Configuration
 
@@ -61,7 +61,7 @@ Keep production credentials in Azure Key Vault or another deployment secret stor
 | `OwnerSeed:Email`, `OwnerSeed:Password` | Create the first owner when none exists. An existing customer account with that email is never promoted. Keep `OwnerSeed:SyncExistingOwner` disabled outside development. |
 | `Images:Provider`, `Images:LocalDirectory` | Local images default to `product-images` under the content root. Use `AzureBlob` for hosted storage. |
 | `Images:BlobServiceUri`, `Images:ContainerName`, `Images:MaxPhotoBytes` | Azure Blob endpoint, private container (default `images`), and upload limit. |
-| `Email:Provider`, `Email:Resend:ApiKey`, `Email:From`, `Email:Owner` | Set the provider to `Resend`, use a verified sender, and set the inbox for paid-order notifications. The Orders view shows email failures and offers a retry. |
+| `Email:Provider`, `Email:Resend:ApiKey`, `Email:From`, `Email:Owner` | Set the provider to `Resend` (or `Smtp` with `Email:Host`, `Email:Port`, `Email:Username` and `Email:Password`), use a verified sender, and set the inbox for owner notifications. Order confirmations, quotes, promos and password resets all need this. The Orders view shows email failures and offers a retry. |
 | `Stripe:SecretKey`, `Stripe:PublishableKey`, `Stripe:WebhookSecret`, `Stripe:PublicOrigin` | Matching Stripe keys, webhook signing secret, and public HTTPS site origin without a path. The publishable key is public; keep the secret and webhook keys private. |
 | `Maintenance:Enabled`, `Maintenance:BackDate`, `Maintenance:OwnerAccessCode` | Public maintenance page, return date, and optional bypass code. Store the code as a secret. |
 | `Store:TimeZoneId` | Store calendar time zone for sale and pickup dates; defaults to `Europe/London`. Use a server-supported time zone ID and restart the app after changing it. The environment variable is `Store__TimeZoneId`. |

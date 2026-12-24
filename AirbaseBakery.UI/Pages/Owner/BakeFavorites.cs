@@ -8,8 +8,8 @@ namespace AirbaseBakery.UI.Pages.Owner;
 
 internal static class BakeFavorites
 {
-    public const int Limit = 3;
-    public const string LimitMessage = "You can have up to three favorites. Unmark one before adding another.";
+    public const int Limit = 5;
+    public const string LimitMessage = "You can have up to five favorites. Unmark one before adding another.";
 
     public static async Task<bool> SaveAsync(StoreDbContext db, Product product)
     {

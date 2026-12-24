@@ -110,6 +110,9 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
             ServingSize = source.ServingSize,
             Allergens = source.Allergens,
             Ingredients = source.Ingredients,
+            IsSeasonal = source.IsSeasonal,
+            SeasonalStartDate = source.SeasonalStartDate,
+            SeasonalEndDate = source.SeasonalEndDate,
             IsAvailable = false,
             IsFavorite = false
         };
@@ -133,6 +136,8 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
         // Past orders keep their own copy of the name and price, so deleting a listing never changes order history.
         foreach (string path in product.Images.Select(i => i.ImagePath)
                      .Append(product.ImagePath ?? string.Empty)
+                     .Append(product.TopDownImagePath ?? string.Empty)
+                     .Where(p => !string.IsNullOrWhiteSpace(p))
                      .Distinct())
         {
             await images.DeleteAsync(path);

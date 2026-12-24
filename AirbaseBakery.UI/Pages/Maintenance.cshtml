@@ -17,7 +17,7 @@
     <link rel="icon" href="@(theme.FaviconUrl ?? "~/img/brand-icon.svg")" asp-append-version="true"/>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Host+Grotesk:wght@400..700&family=Playpen+Sans:wght@500;600&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Brygada+1918:wght@400..600&family=Instrument+Sans:wdth,wght@75,600..700&family=Radio+Canada+Big:wght@400..700&display=swap"/>
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/AirbaseBakery.UI.styles.css" asp-append-version="true"/>
     <style>@Html.Raw(theme.ThemeCss())</style>
@@ -28,20 +28,22 @@
         <div class="sign-wrap">
             <span class="nail" aria-hidden="true"></span>
             <svg class="string" viewBox="0 0 100 40" aria-hidden="true" focusable="false">
-                <path d="M50 2 L14 38 M50 2 L86 38" fill="none" stroke="var(--color-2)" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M50 2 L14 38 M50 2 L86 38" fill="none" stroke="var(--color-primary)" stroke-width="2.5" stroke-linecap="round"/>
             </svg>
             <section class="sign">
-                <span class="m-badge-2 sign-pill">Oven warming up</span>
-                <h1>We&rsquo;ll be back soon</h1>
+                <span class="m-badge m-badge--dark sign-pill">@Model.SignBadge</span>
+                <h1>@Model.SignHeading</h1>
                 <p class="msg">
-                    We are undergoing a little maintenance.
+                    @Model.SignMessage
                     @if (Model.BackDate != default)
                     {
-                        <text>We expect to reopen on <strong>@Model.BackDate.ToString("MMMM d, yyyy")</strong>.</text>
+                        <br /><text>We expect to reopen on <strong>@Model.BackDate.ToString("MMMM d, yyyy")</strong>.</text>
                     }
-                    Thanks for your patience.
                 </p>
-                <p class="sign-note">see you next bake day!</p>
+                @if (!string.IsNullOrWhiteSpace(Model.SignFooterNote))
+                {
+                    <p class="sign-note">@Model.SignFooterNote</p>
+                }
             </section>
         </div>
 

@@ -1,10 +1,10 @@
 .catalog-hero {
-    background: var(--color-8);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-lg);
+    background: var(--color-surface-tint);
+    color: var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     padding: clamp(24px, 4vw, 44px);
-    box-shadow: var(--shadow-1);
+    box-shadow: none;
 }
 
 .catalog-hero__inner {
@@ -19,28 +19,26 @@
     max-width: 44rem;
 }
 
+.catalog-hero__title {
+    font-family: var(--font-1);
+    font-size: clamp(2.1rem, 4.4vw, 3.6rem);
+    font-weight: 500;
+    line-height: 0.96;
+    text-transform: uppercase;
+    color: var(--color-primary);
+    margin: 0 0 var(--sp-3);
+}
+
 .catalog-hero__note {
     display: inline-block;
     margin: 0 0 var(--sp-2);
-    transform: rotate(-2deg);
-    transform-origin: 0 50%;
-}
-
-.catalog-hero__title {
-    font-family: var(--font-1);
-    font-size: var(--text-h1);
-    font-weight: 800;
-    line-height: var(--lh-tight);
-    letter-spacing: var(--ls-display);
-    color: var(--color-2);
-    margin: 0 0 var(--sp-3);
 }
 
 .catalog-hero__lead {
     font-family: var(--font-2);
-    font-size: var(--text-body-lg);
-    line-height: var(--lh-body);
-    color: var(--color-2);
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--color-muted);
     max-width: 56ch;
 }
 
@@ -52,7 +50,7 @@
 }
 
 .catalog-empty {
-    background: var(--color-4);
+    background: var(--color-surface-tint);
 }
 
 .catalog-step-heading {
@@ -60,19 +58,19 @@
     font-size: var(--text-h3);
     font-weight: 800;
     letter-spacing: var(--ls-card);
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 .step-badge {
     width: 34px;
     height: 34px;
-    border-radius: var(--radius-pill);
-    background: var(--color-6);
-    color: var(--color-1);
-    border: 2px solid var(--color-2);
-    font-family: var(--font-1);
-    font-size: var(--text-sm);
-    font-weight: 800;
+    border-radius: 0px;
+    background: var(--color-primary);
+    color: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.85rem;
+    font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -80,17 +78,18 @@
 }
 
 .step-badge.is-step-two {
-    background: var(--color-3);
-    color: var(--color-2);
+    background: var(--color-secondary);
+    border-color: var(--color-secondary);
+    color: var(--color-surface);
 }
 
 .drop-alert-band {
-    background: var(--color-9);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-lg);
+    background: var(--color-surface-brass);
+    color: var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
     padding: clamp(24px, 4vw, 44px);
-    box-shadow: var(--shadow-1);
+    box-shadow: none;
 }
 
 .drop-alert-band__title {
@@ -99,13 +98,13 @@
     font-weight: 800;
     line-height: 1.02;
     letter-spacing: var(--ls-card);
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 .drop-alert-band__copy {
     font-family: var(--font-2);
     font-size: var(--text-body);
-    color: var(--color-2);
+    color: var(--color-primary);
     max-width: 52ch;
 }
 
@@ -115,15 +114,22 @@
     gap: var(--sp-2);
 }
 
+.drop-alert-form .m-field,
+.drop-alert-form .m-btn {
+    height: 2.75rem;
+    min-height: 2.75rem;
+    box-sizing: border-box;
+}
+
 @media (min-width: 576px) {
     .drop-alert-form {
         flex-direction: row;
-        align-items: stretch;
+        align-items: center;
     }
 }
 
 .drop-alert-error {
-    color: var(--color-12);
+    color: var(--color-error);
     font-weight: 700;
 }
 
@@ -131,24 +137,24 @@
     position: sticky;
     bottom: var(--sp-4);
     z-index: 40;
-    background: var(--color-2);
-    color: var(--color-1);
-    border: 2px solid var(--color-1);
+    background: var(--color-primary);
+    color: var(--color-surface);
+    border: 2px solid var(--color-surface);
     padding: var(--sp-4) var(--sp-5);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-1);
+    border-radius: var(--radius-none);
+    box-shadow: none;
 }
 
 .sticky-bag-count {
     width: 40px;
     height: 40px;
-    border-radius: var(--radius-pill);
-    background: var(--color-3);
-    color: var(--color-2);
-    border: 2px solid var(--color-1);
-    font-family: var(--font-1);
-    font-size: var(--text-btn);
-    font-weight: 800;
+    border-radius: 0px;
+    background: var(--color-secondary);
+    color: var(--color-surface);
+    border: var(--hairline) solid var(--color-surface);
+    font-family: var(--font-2);
+    font-size: 1rem;
+    font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -157,85 +163,81 @@
 
 .sticky-bag-title {
     font-family: var(--font-1);
-    font-weight: 800;
-    font-size: var(--text-btn);
-    color: var(--color-1);
+    font-weight: 500;
+    font-size: 1.05rem;
+    color: var(--color-surface);
 }
 
 .sticky-bag-sub {
-    font-size: var(--text-xs);
-    color: var(--color-4);
-}
-
-.sticky-bag-cta ::deep .m-btn-2__lid,
-.sticky-bag-cta .m-btn-2__lid {
-    box-shadow: inset 0 0 0 2px var(--color-3);
+    font-size: 0.78rem;
+    color: var(--color-surface);
+    opacity: 0.85;
 }
 
 .notice {
-    background: var(--color-4);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
+    background: var(--color-surface-tint);
+    color: var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     padding: var(--sp-4) var(--sp-5);
-    box-shadow: var(--ab-shadow-xs);
+    box-shadow: none;
 }
 
 .notice-sub {
-    color: var(--color-2);
+    color: var(--color-primary);
     font-size: var(--text-sm);
     margin-top: var(--sp-1);
 }
 
 .bake-card.custom {
-    background: var(--color-10);
-    border: 2px dashed var(--color-2);
+    background: var(--color-surface-brass);
+    border: 2px dashed var(--color-primary);
 }
 
 .bake-card.custom .media {
-    background: var(--color-1);
-    border: 2px solid var(--color-2);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
 }
 
 .bake-card.custom ::deep .custom-roll-art {
     width: 5.5rem;
     height: 5.5rem;
-    color: var(--color-6);
+    color: var(--color-secondary);
 }
 
 /* Scoped styling for _PickupBakeCard elements rendered inside the pickup grid */
 .catalog-pickup-grid ::deep .pickup-price-tag {
-    background: var(--color-3);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
     padding: var(--sp-1) var(--sp-2);
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 .catalog-pickup-grid ::deep .pickup-sale-price {
-    color: var(--color-6);
+    color: var(--color-secondary);
 }
 
 .catalog-pickup-grid ::deep .pickup-stock-empty {
-    color: var(--color-12);
+    color: var(--color-error);
 }
 
 .catalog-pickup-grid ::deep .pickup-stock-low {
-    color: var(--ok-warning);
+    color: var(--color-secondary);
 }
 
 .catalog-pickup-grid ::deep .pickup-stock-ok {
-    color: var(--ok-success);
+    color: var(--color-secondary);
 }
 
 .catalog-pickup-grid ::deep .pickup-min-note {
     font-family: var(--font-1);
-    color: var(--color-2);
+    color: var(--color-primary);
 }
 
 .catalog-pickup-grid ::deep .pickup-details summary {
     font-family: var(--font-1);
-    color: var(--color-2);
+    color: var(--color-primary);
     cursor: pointer;
 }
 
@@ -254,12 +256,6 @@
     flex: 1 1 auto;
     min-height: 44px;
     padding: var(--sp-2) var(--sp-3);
-    font-size: var(--text-sm);
-}
-
-.catalog-pickup-grid ::deep .pickup-add-btn .m-btn__lid {
-    width: 44px;
-    min-height: 44px;
 }
 
 .catalog-pickup-grid ::deep .carousel-control-prev,
@@ -269,8 +265,8 @@
     top: 50%;
     transform: translateY(-50%);
     border-radius: var(--radius-pill);
-    background: var(--color-2);
-    border: 2px solid var(--color-1);
+    background: var(--color-primary);
+    border: 2px solid var(--color-surface);
     opacity: 0.92;
     margin: 0 var(--sp-2);
 }
@@ -279,7 +275,7 @@
 .catalog-pickup-grid ::deep .carousel-control-next:hover,
 .catalog-pickup-grid ::deep .carousel-control-prev:focus-visible,
 .catalog-pickup-grid ::deep .carousel-control-next:focus-visible {
-    background: var(--color-6);
+    background: var(--color-secondary);
     opacity: 1;
 }
 

@@ -1,4 +1,4 @@
-﻿@page
+@page
 @using AirbaseBakery.UI.ViewModels
 @model ErrorModel
 @{
@@ -6,7 +6,7 @@
 }
 
 <div class="mx-auto my-4" style="max-width: 36rem;">
-    <div class="panel ok-card--blush text-center py-5 px-4">
+    <div class="panel ld-card text-center py-5 px-4">
         <div class="mb-3">
             <partial name="/Pages/Shared/Partials/_Badge.cshtml"
                      model='new BadgeModel("Oops", Variant: "wine")'/>
@@ -16,7 +16,7 @@
         @if (Model.ShowRequestId)
         {
             <p class="small mb-4">
-                Reference: <code class="m-badge-2">@Model.RequestId</code>
+                Reference: <code class="m-badge m-badge--dark">@Model.RequestId</code>
             </p>
         }
         <div class="d-flex justify-content-center">

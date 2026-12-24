@@ -7,11 +7,11 @@
 
 .photo-tile {
     position: relative;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-none);
     overflow: hidden;
-    background: var(--color-4);
+    background: var(--color-surface-tint);
     cursor: grab;
-    border: 2px solid var(--color-2);
+    border: var(--hairline) solid var(--color-primary);
 }
 
 .photo-tile img {
@@ -23,7 +23,7 @@
 }
 
 .photo-tile:first-child {
-    border-color: var(--color-6);
+    border-color: var(--color-secondary);
 }
 
 .photo-tile .tile-badges {
@@ -39,9 +39,9 @@
 
 .photo-tile .cover-badge {
     display: none;
-    background: var(--color-6);
-    color: var(--color-1);
-    border: 1.5px solid var(--color-2);
+    background: var(--color-secondary);
+    color: var(--color-surface);
+    border: 1.5px solid var(--color-primary);
     font-family: var(--font-1);
     font-size: var(--text-label);
     font-weight: 700;
@@ -57,18 +57,18 @@
     position: absolute;
     top: var(--sp-1);
     right: var(--sp-2);
-    color: var(--color-1);
-    text-shadow: 0 1px 3px color-mix(in srgb, var(--color-2) 85%, transparent);
+    color: var(--color-surface);
+    text-shadow: 0 1px 3px color-mix(in srgb, var(--color-primary) 85%, transparent);
 }
 
 .photo-tile .remove {
     display: block;
     margin: var(--sp-2);
     padding: var(--sp-1) var(--sp-2);
-    border: 2px solid var(--color-12);
+    border: 2px solid var(--color-error);
     border-radius: var(--radius-pill);
-    background: var(--color-10);
-    color: var(--color-12);
+    background: var(--color-surface-brass);
+    color: var(--color-error);
     font-family: var(--font-1);
     font-size: var(--text-label);
     font-weight: 700;
@@ -80,8 +80,8 @@
 }
 
 .photo-tile .remove:hover {
-    background: var(--color-12);
-    color: var(--color-1);
+    background: var(--color-error);
+    color: var(--color-surface);
 }
 
 .photo-tile .remove input {
@@ -93,7 +93,7 @@
 }
 
 .photo-tile .remove:has(input:focus-visible) {
-    outline: 3px solid var(--color-6);
+    outline: 3px solid var(--color-secondary);
     outline-offset: 2px;
 }
 
@@ -102,9 +102,9 @@
 }
 
 .photo-tile .remove:has(input:checked) {
-    border-color: var(--color-2);
-    color: var(--color-2);
-    background: var(--color-9);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    background: var(--color-secondary);
 }
 
 .photo-tile .remove:has(input:checked) .remove-label {
@@ -124,9 +124,9 @@
 }
 
 .photo-tile .new-badge {
-    background: var(--color-2);
-    color: var(--color-3);
-    border: 1.5px solid var(--color-2);
+    background: var(--color-primary);
+    color: var(--color-secondary);
+    border: 1.5px solid var(--color-primary);
     font-family: var(--font-1);
     font-size: var(--text-label);
     font-weight: 700;

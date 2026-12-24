@@ -3,16 +3,16 @@
 }
 
 .privacy-header {
-    background: var(--color-4);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-lg);
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     padding: clamp(22px, 3.5vw, 40px);
-    box-shadow: var(--shadow-1);
+    box-shadow: none;
 }
 
 .privacy-body h2 {
     padding-top: var(--sp-2);
-    border-top: 2px solid var(--ok-border-soft);
+    border-top: 2px solid var(--color-border-soft);
 }
 
 .privacy-body h2:first-of-type {
@@ -21,24 +21,27 @@
 }
 
 .privacy-table-wrap {
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-sm);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     overflow: hidden;
     margin: var(--sp-3) 0;
 }
 
 .privacy-table {
-    --bs-table-bg: var(--color-1);
-    --bs-table-color: var(--color-2);
-    --bs-table-border-color: var(--ok-border-soft);
+    --bs-table-bg: var(--color-surface);
+    --bs-table-color: var(--color-primary);
+    --bs-table-border-color: var(--color-border-soft);
 }
 
 .privacy-table thead th {
-    background: var(--color-3);
-    color: var(--color-2);
-    font-family: var(--font-1);
-    font-weight: 800;
-    border-bottom: 2px solid var(--color-2);
+    background: var(--color-primary);
+    color: var(--color-surface);
+    font-family: var(--font-2);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 0.78rem;
+    border-bottom: var(--hairline) solid var(--color-primary);
     padding: var(--sp-3) var(--sp-4);
 }
 
@@ -47,10 +50,10 @@
 }
 
 .privacy-contact-box {
-    background: var(--color-10);
-    color: var(--color-2);
-    border: 2px solid var(--color-2);
-    border-radius: var(--radius-md);
+    background: var(--color-surface-brass);
+    color: var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
     padding: clamp(20px, 3vw, 32px);
-    box-shadow: var(--shadow-1);
+    box-shadow: none;
 }

@@ -18,6 +18,10 @@ public class MaintenanceModel(
     ILogger<MaintenanceModel> logger) : PageModel
 {
     public DateTime BackDate { get; private set; }
+    public string SignBadge { get; private set; } = "Oven warming up";
+    public string SignHeading { get; private set; } = "We'll be back soon";
+    public string SignMessage { get; private set; } = "We are undergoing a little maintenance. Thanks for your patience.";
+    public string SignFooterNote { get; private set; } = "see you next pickup day!";
 
     [BindProperty]
     public string? AccessCode { get; set; }
@@ -33,6 +37,10 @@ public class MaintenanceModel(
         }
 
         BackDate = config.MaintenanceBackDate;
+        SignBadge = config.MaintenanceBadge;
+        SignHeading = config.MaintenanceHeading;
+        SignMessage = config.MaintenanceMessage;
+        SignFooterNote = config.MaintenanceFooterNote;
         return Page();
     }
 
@@ -45,6 +53,10 @@ public class MaintenanceModel(
         }
 
         BackDate = config.MaintenanceBackDate;
+        SignBadge = config.MaintenanceBadge;
+        SignHeading = config.MaintenanceHeading;
+        SignMessage = config.MaintenanceMessage;
+        SignFooterNote = config.MaintenanceFooterNote;
 
         // Key Vault secrets uploaded from a file can include a UTF-8 BOM and trailing whitespace.
         string? expected = maintenanceOptions.CurrentValue.OwnerAccessCode?.Trim().TrimStart('\uFEFF').Trim();

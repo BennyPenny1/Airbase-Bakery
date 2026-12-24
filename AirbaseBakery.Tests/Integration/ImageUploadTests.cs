@@ -10,7 +10,6 @@ public class ImageUploadTests
 {
     [Category("Integration")]
     [TestCase("/Owner/ProductEdit", "Input.NewMedia", "?handler=Upload")]
-    [TestCase("/Owner/Gallery", "Input.NewMedia", "?handler=Upload")]
     [TestCase("/CustomRequest", "Input.Photos", "")]
     public async Task PhotoFormsDisplayAndEnforceTheConfiguredLimit(string path, string field, string handler)
     {

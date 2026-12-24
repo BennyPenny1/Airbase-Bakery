@@ -64,6 +64,18 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
     {
         public bool Enabled { get; set; }
         public DateOnly? BackDate { get; set; }
+
+        [StringLength(80)]
+        public string? Badge { get; set; }
+
+        [StringLength(160)]
+        public string? Heading { get; set; }
+
+        [StringLength(600)]
+        public string? Message { get; set; }
+
+        [StringLength(120)]
+        public string? FooterNote { get; set; }
     }
 
     public class ChannelInput
@@ -100,7 +112,11 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
         Maintenance = new MaintenanceInput
         {
             Enabled = cfg.MaintenanceEnabled,
-            BackDate = DateOnly.FromDateTime(cfg.MaintenanceBackDate)
+            BackDate = DateOnly.FromDateTime(cfg.MaintenanceBackDate),
+            Badge = cfg.MaintenanceBadge,
+            Heading = cfg.MaintenanceHeading,
+            Message = cfg.MaintenanceMessage,
+            FooterNote = cfg.MaintenanceFooterNote
         };
     }
 
@@ -163,6 +179,10 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
         {
             settings.MaintenanceBackDate = d.ToDateTime(TimeOnly.MinValue);
         }
+        settings.MaintenanceBadge = string.IsNullOrWhiteSpace(Maintenance.Badge) ? null : Maintenance.Badge.Trim();
+        settings.MaintenanceHeading = string.IsNullOrWhiteSpace(Maintenance.Heading) ? null : Maintenance.Heading.Trim();
+        settings.MaintenanceMessage = string.IsNullOrWhiteSpace(Maintenance.Message) ? null : Maintenance.Message.Trim();
+        settings.MaintenanceFooterNote = string.IsNullOrWhiteSpace(Maintenance.FooterNote) ? null : Maintenance.FooterNote.Trim();
 
         await db.SaveChangesAsync();
         TempData.Success(Maintenance.Enabled

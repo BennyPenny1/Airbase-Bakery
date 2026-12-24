@@ -2,13 +2,13 @@
 @{
     string variantClass = Model.Variant switch
     {
-        "dark" => "m-badge-2",
-        "primary" => "m-badge m-badge--primary",
-        "sunflower" => "m-badge m-badge--sunflower",
-        "orange" => "m-badge m-badge--orange",
-        "wine" => "m-badge m-badge--wine",
-        "blush" => "m-badge m-badge--blush",
-        "burst" => "m-burst",
+        "dark" => "m-badge m-badge--dark",
+        "primary" => "m-badge m-badge--dark",
+        "accent" => "m-badge m-badge--accent",
+        "orange" => "m-badge m-badge--accent",
+        "wine" => "m-badge m-badge--error",
+        "blush" => "m-badge m-badge--outline-accent",
+        "surface" => "m-badge m-badge--surface",
         _ => "m-badge"
     };
     string css = string.IsNullOrWhiteSpace(Model.CssClass) ? variantClass : $"{variantClass} {Model.CssClass}";

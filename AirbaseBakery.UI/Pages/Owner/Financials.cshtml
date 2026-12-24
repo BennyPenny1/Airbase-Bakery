@@ -114,8 +114,8 @@
     }
     else
     {
-        string[] sankeyInTokens = ["var(--color-6)", "var(--color-11)", "var(--color-13)", "var(--color-9)", "var(--color-3)", "var(--color-14)"];
-        string[] sankeyOutTokens = ["var(--color-5)", "var(--color-12)", "var(--color-7)", "var(--color-3)", "var(--color-13)", "var(--color-11)", "var(--color-14)"];
+        string[] sankeyInTokens = ["var(--color-secondary)", "var(--color-secondary)", "var(--color-surface-tint)", "var(--color-secondary)", "var(--color-secondary)", "var(--color-primary)"];
+        string[] sankeyOutTokens = ["var(--color-secondary)", "var(--color-error)", "var(--color-secondary)", "var(--color-secondary)", "var(--color-surface-tint)", "var(--color-secondary)", "var(--color-primary)"];
         <div class="row g-3 align-items-center">
             <div class="col-6 col-md-3">
                 <h3 class="h6 text-muted mb-2">@(Model.EstimatedNet < 0 ? "Sales & shortfall" : "Revenue sources")</h3>
@@ -124,7 +124,7 @@
                     {
                         (string label, long cents, string _) = Model.SankeyIn[i];
                         string token = string.Equals(label, "Uncovered costs", StringComparison.OrdinalIgnoreCase)
-                            ? "var(--color-12)"
+                            ? "var(--color-error)"
                             : sankeyInTokens[i % sankeyInTokens.Length];
                         <li data-cents="@cents" data-color="@token">
                             <span class="legend-dot" style="background: @token"></span>
@@ -143,7 +143,7 @@
                     {
                         (string label, long cents, string _) = Model.SankeyOut[i];
                         string token = label.StartsWith("Estimated net", StringComparison.OrdinalIgnoreCase)
-                            ? "var(--color-9)"
+                            ? "var(--color-secondary)"
                             : sankeyOutTokens[i % sankeyOutTokens.Length];
                         <li data-cents="@cents" data-color="@token">
                             <span class="legend-dot" style="background: @token"></span>

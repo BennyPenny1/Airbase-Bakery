@@ -67,7 +67,7 @@
         const scale = baseScale * item.zoom;
 
         targetCtx.clearRect(0, 0, width, height);
-        targetCtx.fillStyle = '#edf3f8';
+        targetCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--color-surface').trim() || 'Canvas';
         targetCtx.fillRect(0, 0, width, height);
 
         targetCtx.save();

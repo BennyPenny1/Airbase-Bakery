@@ -26,20 +26,26 @@ public class OwnerSiteContentTests
             ["Copy.AboutVerseReference"] = "1 Corinthians 16:14",
             ["Copy.FooterAbout"] = "A neighborhood bakery.",
             ["Copy.FooterVerse"] = string.Empty,
-            ["Copy.FooterVerseReference"] = string.Empty
+            ["Copy.FooterVerseReference"] = string.Empty,
+            ["Copy.HeroHeading"] = "Custom hangar headline",
+            ["Copy.DropAlertsHeading"] = "Get roll alerts",
+            ["Copy.CatalogHeading"] = "Weekend bake menu"
         };
 
         (await client.PostFormAsync(Editor, copy, Editor + "?handler=Copy")).Location().Should().Be(Editor);
 
         (await client.GetStringAsync("/")).Should()
             .Contain("About our kitchen")
-            .And.Contain("I bake every batch by hand.");
+            .And.Contain("I bake every batch by hand.")
+            .And.Contain("Custom hangar headline")
+            .And.Contain("Get roll alerts");
         (await client.GetStringAsync("/About")).Should()
             .Contain("Meet the baker")
             .And.Contain("My updated story.")
             .And.Contain("1 Corinthians 16:14");
         (await client.GetStringAsync("/Catalog")).Should()
             .Contain("A neighborhood bakery.")
+            .And.Contain("Weekend bake menu")
             .And.NotContain("Psalm 34:8", "the footer verse was cleared");
     }
 

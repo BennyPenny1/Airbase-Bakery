@@ -18,25 +18,18 @@
 
     function contrastRatio(hexA, hexB) {
         var a = hexToRgb(hexA), b = hexToRgb(hexB);
-        if (!a || !b) return 21;
+        if (!a || !b) return null;
         var l1 = luminance(a), l2 = luminance(b);
         return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     }
 
-    var TOKEN_KEYS = [
-        "primary", "secondary", "tertiary", "neutral",
-        "sunflower", "butter", "orange", "fuchsia",
-        "ice", "cyan", "blush", "lavender",
-        "wine", "midnight"
-    ];
+    var TOKEN_KEYS = ["primary", "surface", "secondary"];
 
     function initThemeStudio() {
         var form = document.getElementById("theme-studio-form");
         if (!form || form.dataset.themeStudioBound) return;
         form.dataset.themeStudioBound = "true";
 
-        var preview = document.getElementById("theme-live-preview");
-        var trayStripes = document.getElementById("mock-tray-stripes");
         var contrastBadge = document.getElementById("theme-contrast-badge");
         var presetHidden = document.getElementById("theme-preset-name");
         var editingPaletteId = document.getElementById("theme-editing-palette-id");
@@ -57,38 +50,44 @@
             savePaletteBtn.textContent = editingPaletteId.value ? "Update & apply palette" : "Save & apply palette";
         }
 
+        function setRatioLabel(pairKey, ratio) {
+            var el = document.querySelector('[data-ratio-pair="' + pairKey + '"]');
+            if (!el || ratio === null) return;
+            var grade = ratio >= 7 ? "AAA" : ratio >= 4.5 ? "AA" : ratio >= 3 ? "AA Large" : "Low";
+            el.textContent = ratio.toFixed(1) + ":1 · " + grade;
+        }
+
         function applyPreview() {
-            if (!preview) return;
             var colors = getColors();
 
-            preview.querySelectorAll("[data-prev-bg]").forEach(function (el) {
+            document.querySelectorAll("#theme-live-preview [data-prev-bg], #theme-pairing-swatches [data-prev-bg]").forEach(function (el) {
                 var val = colors[el.dataset.prevBg];
                 if (val && hexToRgb(val)) el.style.backgroundColor = val;
             });
-            preview.querySelectorAll("[data-prev-color]").forEach(function (el) {
+            document.querySelectorAll("#theme-live-preview [data-prev-color], #theme-pairing-swatches [data-prev-color]").forEach(function (el) {
                 var val = colors[el.dataset.prevColor];
                 if (val && hexToRgb(val)) el.style.color = val;
             });
-            preview.querySelectorAll("[data-prev-border]").forEach(function (el) {
+            document.querySelectorAll("#theme-live-preview [data-prev-border], #theme-pairing-swatches [data-prev-border]").forEach(function (el) {
                 var val = colors[el.dataset.prevBorder];
                 if (val && hexToRgb(val)) el.style.borderColor = val;
             });
 
-            if (trayStripes && hexToRgb(colors.fuchsia) && hexToRgb(colors.tertiary)) {
-                trayStripes.style.backgroundColor = colors.fuchsia;
-                trayStripes.style.backgroundImage =
-                    "repeating-linear-gradient(118deg, " + colors.tertiary + " 0 8px, transparent 8px 20px)";
-            }
+            var primaryOnSurface = contrastRatio(colors.primary, colors.surface);
+            var secondaryOnSurface = contrastRatio(colors.secondary, colors.surface);
 
-            if (contrastBadge) {
-                var bodyRatio = contrastRatio(colors.secondary, colors.neutral);
-                var btnRatio = contrastRatio(colors.neutral, colors.primary);
-                if (bodyRatio < 4.5 || btnRatio < 3.5) {
-                    contrastBadge.className = "status-pill status-LowStock";
-                    contrastBadge.textContent = "Low contrast (" + Math.min(bodyRatio, btnRatio).toFixed(1) + ":1)";
+            setRatioLabel("primary-surface", primaryOnSurface);
+            setRatioLabel("surface-primary", primaryOnSurface);
+            setRatioLabel("secondary-surface", secondaryOnSurface);
+            setRatioLabel("surface-secondary", secondaryOnSurface);
+
+            if (contrastBadge && primaryOnSurface !== null) {
+                if (primaryOnSurface < 4.5) {
+                    contrastBadge.className = "m-badge m-badge--error";
+                    contrastBadge.textContent = "Low contrast (" + primaryOnSurface.toFixed(1) + ":1)";
                 } else {
-                    contrastBadge.className = "status-pill status-Sent";
-                    contrastBadge.textContent = "Contrast AA (" + bodyRatio.toFixed(1) + ":1)";
+                    contrastBadge.className = "m-badge m-badge--dark";
+                    contrastBadge.textContent = "Contrast AA (" + primaryOnSurface.toFixed(1) + ":1)";
                 }
             }
         }
@@ -110,7 +109,7 @@
             if (e.target.matches("[data-color-picker]")) {
                 var key = e.target.dataset.colorPicker;
                 var hexInput = form.querySelector('[data-color-hex="' + key + '"]');
-                if (hexInput) hexInput.value = e.target.value;
+                if (hexInput) hexInput.value = e.target.value.toUpperCase();
                 if (presetHidden && !editingPaletteId.value) presetHidden.value = "custom";
                 applyPreview();
             } else if (e.target.matches("[data-color-hex]")) {
@@ -131,7 +130,7 @@
                 var val = presetBtn.dataset[key];
                 var hex = form.querySelector('[data-color-hex="' + key + '"]');
                 var pick = form.querySelector('[data-color-picker="' + key + '"]');
-                if (hex && val) hex.value = val;
+                if (hex && val) hex.value = val.toUpperCase();
                 if (pick && val) pick.value = val;
             });
             if (presetHidden) presetHidden.value = presetBtn.dataset.presetKey;
@@ -142,7 +141,7 @@
             applyPreview();
         });
 
-        // Interactive Drag & Zoom Logo Croppers for exact ViewBox framing
+        // Interactive Drag & Zoom Logo Croppers
         var slotControllers = [];
         form.querySelectorAll("[data-logo-slot]").forEach(function (slot) {
             var slotName = slot.dataset.logoSlot;
@@ -196,9 +195,6 @@
                         }
                         img.src = dataUrl;
                     }
-                } else if (slotName === "favicon") {
-                    var fav = document.getElementById("mock-favicon-img");
-                    if (fav) fav.src = dataUrl;
                 }
             }
 
