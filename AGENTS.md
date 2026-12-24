@@ -19,6 +19,7 @@ Before creating or editing any Razor Page (`.cshtml`), layout, partial, styleshe
 
 - Global CSS sources live under `AirbaseBakery.UI/wwwroot/css/source/**` and are minified into `wwwroot/css/site.min.css` by NUglify via `AirbaseBakery.UI/Build/Css.props` and `Css.targets`. Keep `source/**` strictly NUglify-compatible standard CSS; place `@font-face` fallbacks, tokens, and modern scroll-driven animations in standalone `wwwroot/css/tokens.css` and `wwwroot/css/motion.css`.
 - `_Layout.cshtml` loads `tokens.css`, `site.min.css`, `motion.css`, `AirbaseBakery.UI.styles.css`, and the dynamic admin theme `<style>` block.
-- Keep `SecurityConfiguration.cs` CSP compatible with Google Fonts (`https://fonts.googleapis.com` in `style-src` and `https://fonts.gstatic.com` in `font-src`) and Stripe Elements.
+- Fonts are self-hosted in `wwwroot/fonts` (declared in `tokens.css`), so the `SecurityConfiguration.cs` CSP allows no font CDN. Keep it compatible with Stripe Elements.
+- Photos: use `MediaController.MediaUrl(path, width)` / `SrcSet(path)` so pages load a resized WebP, not the original.
 - **Pre-deployment migration policy:** This application is not yet deployed to production. **Do NOT add incremental EF Core migrations** when models change. Instead, delete existing migration files/snapshots in `AirbaseBakery.Core/Data/Migrations/` and `AirbaseBakery.Core/Data/SqlServerMigrations/` and regenerate a single `InitialCreate` migration for both SQLite (`StoreDbContext`) and SQL Server (`SqlServerStoreDbContext`).
 - Verify changes with `dotnet build` and `dotnet test --filter "Category!=Live"`.

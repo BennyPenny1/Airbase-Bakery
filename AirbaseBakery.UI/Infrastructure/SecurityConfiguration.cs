@@ -8,9 +8,9 @@ internal static class SecurityConfiguration
     private const string ContentSecurityPolicy =
         "default-src 'self'; " +
         "script-src 'self' 'unsafe-inline' https://js.stripe.com; " +
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+        "style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data: blob:; " +
-        "font-src 'self' data: https://fonts.gstatic.com; " +
+        "font-src 'self' data:; " +
         "frame-src https://js.stripe.com https://hooks.stripe.com; " +
         "connect-src 'self' https://api.stripe.com; " +
         "object-src 'none'; " +

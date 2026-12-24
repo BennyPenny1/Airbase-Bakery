@@ -15,7 +15,7 @@ public class MediaController(StoreDbContext db, ImageUploads images) : Controlle
     /// hidden products are owner-only.
     /// </summary>
     [HttpGet("{name}")]
-    public async Task<IActionResult> Get(string name, CancellationToken cancellationToken)
+    public async Task<IActionResult> Get(string name, [FromQuery(Name = "w")] int? width, CancellationToken cancellationToken)
     {
         if (!ImageUploads.IsValidName(name))
         {
@@ -46,17 +46,26 @@ public class MediaController(StoreDbContext db, ImageUploads images) : Controlle
             return NotFound();
         }
 
-        Stream? stream = await images.OpenAsync(name, cancellationToken);
-
-        if (stream is null)
+        (Stream Content, string ContentType)? image = width is { } w
+            ? await images.OpenVariantAsync(name, w, cancellationToken)
+            : await images.OpenAsync(name, cancellationToken) is { } original
+                ? (original, ImageUploads.GetContentType(name))
+                : null;
+        if (image is not { } found)
         {
             return NotFound();
         }
 
         Response.Headers.CacheControl = isPublic ? "public, max-age=31536000, immutable" : "private, no-store";
 
-        return File(stream, ImageUploads.GetContentType(name));
+        return File(found.Content, found.ContentType);
     }
 
     public static string MediaUrl(string imagePath) => "/media/" + imagePath;
+
+    /// <summary>A smaller WebP copy; <paramref name="width"/> must be one of <see cref="ImageUploads.VariantWidths"/>.</summary>
+    public static string MediaUrl(string imagePath, int width) => $"/media/{imagePath}?w={width}";
+
+    public static string SrcSet(string imagePath) =>
+        string.Join(", ", ImageUploads.VariantWidths.Select(w => $"{MediaUrl(imagePath, w)} {w}w"));
 }

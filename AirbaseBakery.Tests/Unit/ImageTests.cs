@@ -46,6 +46,28 @@ public class ImageTests
     }
 
     [Test]
+    public async Task SmallerCopiesAreMadeOnceAndRemovedWithTheOriginal()
+    {
+        byte[] png = await TestIcons.PngAsync(1200, 600);
+        string name = await uploads.SaveAsync(new MemoryStream(png), png.Length);
+
+        (Stream Content, string ContentType) small = (await uploads.OpenVariantAsync(name, 480))!.Value;
+        await using (small.Content)
+        {
+            small.ContentType.Should().Be("image/webp");
+            using SkiaSharp.SKBitmap bitmap = SkiaSharp.SKBitmap.Decode(small.Content);
+            (bitmap.Width, bitmap.Height).Should().Be((480, 240));
+        }
+
+        Directory.GetFiles(directory).Should().HaveCount(2, "the copy is kept for next time");
+        (await uploads.OpenVariantAsync(name, 481)).Should().BeNull("only the listed widths exist");
+        (await uploads.OpenVariantAsync("../" + name, 480)).Should().BeNull();
+
+        await uploads.DeleteAsync(name);
+        Directory.GetFiles(directory).Should().BeEmpty();
+    }
+
+    [Test]
     public async Task InvalidImageDataAndExcessivePixelDimensionsAreRejected()
     {
         byte[] text = "not an image"u8.ToArray();

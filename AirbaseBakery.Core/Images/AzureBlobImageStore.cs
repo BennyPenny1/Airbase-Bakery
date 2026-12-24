@@ -62,5 +62,5 @@ public sealed class AzureBlobImageStore : IImageStore
         container.GetBlobClient(Validate(name)).DeleteIfExistsAsync(cancellationToken: cancellationToken);
 
     private static string Validate(string name) =>
-        ImageUploads.IsValidName(name) ? name : throw new ArgumentException("Invalid image name.", nameof(name));
+        ImageUploads.IsStorableName(name) ? name : throw new ArgumentException("Invalid image name.", nameof(name));
 }
