@@ -103,7 +103,7 @@
                         }
                     </div>
                 }
-                <input class="form-control form-control-sm" asp-for="Compose.UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="studio-hero-upload"/>
+                <input class="form-control form-control-sm" asp-for="Compose.UploadedHeroImage" type="file" aria-label="Upload a hero photo" accept="image/png,image/jpeg" id="studio-hero-upload"/>
                 <span asp-validation-for="Compose.UploadedHeroImage" class="text-danger small"></span>
             </div>
 
@@ -242,7 +242,7 @@
             }
             else
             {
-                <div class="table-responsive" style="max-height: 360px;">
+                <div class="table-responsive" tabindex="0" style="max-height: 360px;">
                     <table class="table table-sm align-middle mb-0">
                         <thead>
                         <tr>
@@ -291,7 +291,7 @@
             }
             else
             {
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0">
                     <table class="table table-sm align-middle mb-0 tabular-nums">
                         <thead>
                         <tr>

@@ -318,7 +318,7 @@
     padding: var(--sp-2) var(--sp-4);
     border-radius: var(--radius-pill);
     background: var(--color-primary);
-    color: var(--color-secondary);
+    color: var(--color-surface);
     border: var(--hairline) solid var(--color-primary);
     font-family: var(--font-1);
     font-size: var(--text-xs);

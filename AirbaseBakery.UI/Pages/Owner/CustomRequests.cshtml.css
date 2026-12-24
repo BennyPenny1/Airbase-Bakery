@@ -76,7 +76,7 @@
     padding: var(--sp-1) var(--sp-3);
     border-radius: var(--radius-pill);
     background: var(--color-primary);
-    color: var(--color-secondary);
+    color: var(--color-surface);
     font-family: var(--font-1);
     font-size: var(--text-label);
     font-weight: 700;
