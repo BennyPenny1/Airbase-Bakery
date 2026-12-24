@@ -9,12 +9,12 @@
     border-bottom: var(--hairline) solid var(--color-primary);
 }
 
-.about-kicker-top,
-.about-kicker-bottom {
+::deep .about-kicker-top,
+::deep .about-kicker-bottom {
     color: var(--color-secondary);
 }
 
-.about-display {
+::deep .about-display {
     font-size: clamp(2.4rem, 5.6vw, 4.4rem);
     line-height: 0.96;
     color: var(--color-primary);
@@ -26,7 +26,7 @@
     max-width: 100%;
 }
 
-.about-intro {
+::deep .about-intro {
     font-family: var(--font-2);
     font-size: 1.05rem;
     line-height: 1.55;
@@ -70,7 +70,7 @@
     border-bottom: var(--hairline) solid var(--color-primary);
 }
 
-.about-person-name {
+::deep .about-person-name {
     font-size: clamp(1.8rem, 3.6vw, 2.8rem);
     line-height: 1;
     color: var(--color-primary);
@@ -79,12 +79,12 @@
     border-bottom: var(--hairline) solid var(--color-primary);
 }
 
-.about-person-role {
+::deep .about-person-role {
     color: var(--color-secondary);
     margin-bottom: 0.65rem;
 }
 
-.about-person-bio {
+::deep .about-person-bio {
     font-family: var(--font-2);
     font-size: 1rem;
     line-height: 1.6;
@@ -97,7 +97,7 @@
     background: var(--color-surface);
 }
 
-.about-story-body {
+::deep .about-story-body {
     font-family: var(--font-2);
     font-size: 1rem;
     line-height: 1.65;

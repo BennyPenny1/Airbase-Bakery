@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
+#pragma warning disable CA1814 // Prefer jagged arrays over multidimensional
+
 namespace AirbaseBakery.Core.Data.SqlServerMigrations
 {
     /// <inheritdoc />
@@ -61,6 +63,21 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_BlockedDates", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "CommonQuestions",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    Question = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    Answer = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: false),
+                    SortOrder = table.Column<int>(type: "int", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CommonQuestions", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -245,9 +262,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     IsAvailable = table.Column<bool>(type: "bit", nullable: false),
                     ImagePath = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     TopDownImagePath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
-                    IsSeasonal = table.Column<bool>(type: "bit", nullable: false, defaultValue: false),
-                    SeasonalStartDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    SeasonalEndDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    SeasonKeys = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     IsFavorite = table.Column<bool>(type: "bit", nullable: false),
                     DisplayOrder = table.Column<int>(type: "int", nullable: true),
                     NoticeDaysOverride = table.Column<int>(type: "int", nullable: true),
@@ -463,6 +478,8 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     OrdersPaused = table.Column<bool>(type: "bit", nullable: false),
                     OrdersPausedMessage = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
                     MaxOrdersPerDay = table.Column<int>(type: "int", nullable: true),
+                    SeasonalThemeEnabled = table.Column<bool>(type: "bit", nullable: false),
+                    DisabledSeasonKeys = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     BasedLocation = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
                     CommonPickupLocation = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
                     LocationAddress = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
@@ -685,6 +702,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     Subject = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                     Headline = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
                     MessageBody = table.Column<string>(type: "nvarchar(max)", maxLength: 5000, nullable: false),
+                    Audience = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
                     HeroImagePath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
                     CtaLabel = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     IncludeMenu = table.Column<bool>(type: "bit", nullable: false),
@@ -906,6 +924,17 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         principalTable: "Products",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.InsertData(
+                table: "CommonQuestions",
+                columns: new[] { "Id", "Answer", "Question", "SortOrder" },
+                values: new object[,]
+                {
+                    { 1, "I bake for scheduled pickup dates. Choose your preferred date on the Order page to see which flavors are available and how many rolls remain.", "How do pickup dates work?", 1 },
+                    { 2, "Yes! Use the custom order form to share your date, headcount, flavors, and inspiration photos. Squadron breakfasts, baby showers, and holidays are always welcome.", "Do you offer custom flavors or large event trays?", 2 },
+                    { 3, "Each bake lists its allergens and full ingredients in the lineup. Because everything is made in a home kitchen that handles wheat, dairy, eggs, and nuts, please reach out before ordering if you have a severe allergy.", "What about food allergies?", 3 },
+                    { 4, "Online orders are for free local pickup. If you need local delivery or a short-notice bake, send me a message above first and I'll let you know if I can make it work.", "Can I get delivery instead of pickup?", 4 }
                 });
 
             migrationBuilder.CreateIndex(
@@ -1154,6 +1183,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
             migrationBuilder.DropTable(
                 name: "BlockedDates");
+
+            migrationBuilder.DropTable(
+                name: "CommonQuestions");
 
             migrationBuilder.DropTable(
                 name: "ContactChannels");

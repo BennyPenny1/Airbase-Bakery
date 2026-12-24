@@ -240,11 +240,11 @@
     border-bottom: var(--hairline) solid var(--color-primary);
 }
 
-.beans__head .m-text-2 {
+.beans__head ::deep .m-text-2 {
     font-size: clamp(2.4rem, 4.3vw, 4.2rem);
 }
 
-.beans__intro {
+::deep .beans__intro {
     max-width: 36ch;
     margin: 0;
 }
@@ -368,12 +368,12 @@
     border-bottom: var(--hairline) solid var(--color-surface);
 }
 
-.roast__head .m-text-2 {
+.roast__head ::deep .m-text-2 {
     font-size: clamp(2.8rem, 5.4vw, 4.8rem);
     color: var(--color-surface);
 }
 
-.roast__intro {
+::deep .roast__intro {
     max-width: 38ch;
     margin: 0;
     color: var(--color-surface);
@@ -406,18 +406,18 @@
 }
 
 .roast__step .m-text-4,
-.roast__step .m-text-5,
-.roast__step .m-text {
+.roast__step ::deep .m-text-5,
+.roast__step ::deep .m-text {
     color: var(--color-surface);
     margin: 0;
 }
 
-.roast__step .m-text-5 {
+.roast__step ::deep .m-text-5 {
     padding-bottom: 0.55rem;
     border-bottom: var(--hairline) solid var(--color-surface);
 }
 
-.roast__step .m-text {
+.roast__step ::deep .m-text {
     max-width: 36ch;
 }
 
@@ -515,7 +515,7 @@
     padding: 0 var(--refills-pad);
 }
 
-.refills__top .m-text-2 {
+.refills__top ::deep .m-text-2 {
     font-size: clamp(2.8rem, 5.4vw, 4.8rem);
 }
 
@@ -525,7 +525,7 @@
     justify-items: start;
 }
 
-.refills__copy .m-text {
+.refills__copy ::deep .m-text {
     max-width: 42ch;
     margin: 0;
 }
@@ -699,7 +699,7 @@
     padding: clamp(56px, 10vh, 110px) var(--visit-pad);
 }
 
-.visit__info .m-text-2 {
+.visit__info ::deep .m-text-2 {
     font-size: clamp(2.4rem, 4.6vw, 4.2rem);
     color: var(--color-surface);
 }
@@ -708,7 +708,7 @@
     justify-self: start;
 }
 
-.visit__about {
+::deep .visit__about {
     color: var(--color-surface);
     max-width: 50ch;
     margin: 0;

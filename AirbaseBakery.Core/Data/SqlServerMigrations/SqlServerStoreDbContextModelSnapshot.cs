@@ -41,6 +41,62 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.ToTable("BlockedDates");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.CommonQuestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CommonQuestions");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Answer = "I bake for scheduled pickup dates. Choose your preferred date on the Order page to see which flavors are available and how many rolls remain.",
+                            Question = "How do pickup dates work?",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Answer = "Yes! Use the custom order form to share your date, headcount, flavors, and inspiration photos. Squadron breakfasts, baby showers, and holidays are always welcome.",
+                            Question = "Do you offer custom flavors or large event trays?",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Answer = "Each bake lists its allergens and full ingredients in the lineup. Because everything is made in a home kitchen that handles wheat, dairy, eggs, and nuts, please reach out before ordering if you have a severe allergy.",
+                            Question = "What about food allergies?",
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Answer = "Online orders are for free local pickup. If you need local delivery or a short-notice bake, send me a message above first and I'll let you know if I can make it work.",
+                            Question = "Can I get delivery instead of pickup?",
+                            SortOrder = 4
+                        });
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.ContactChannelConfig", b =>
                 {
                     b.Property<int>("Id")
@@ -291,6 +347,11 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
@@ -816,11 +877,6 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<bool>("IsFavorite")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("IsSeasonal")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
                     b.Property<int>("MinimumQuantity")
                         .HasColumnType("int");
 
@@ -850,11 +906,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<DateOnly?>("SaleStartDate")
                         .HasColumnType("date");
 
-                    b.Property<DateOnly?>("SeasonalEndDate")
-                        .HasColumnType("date");
-
-                    b.Property<DateOnly?>("SeasonalStartDate")
-                        .HasColumnType("date");
+                    b.PrimitiveCollection<string>("SeasonKeys")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ServingSize")
                         .HasMaxLength(200)
@@ -1616,6 +1670,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.PrimitiveCollection<string>("DisabledSeasonKeys")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("LocationAddress")
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
@@ -1665,6 +1723,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.Property<DateOnly?>("PrivacyLastUpdated")
                         .HasColumnType("date");
+
+                    b.Property<bool>("SeasonalThemeEnabled")
+                        .HasColumnType("bit");
 
                     b.Property<string>("TimeZoneId")
                         .IsRequired()

@@ -19,7 +19,7 @@
     max-width: 44rem;
 }
 
-.catalog-hero__title {
+::deep .catalog-hero__title {
     font-family: var(--font-1);
     font-size: clamp(2.1rem, 4.4vw, 3.6rem);
     font-weight: 500;
@@ -34,7 +34,7 @@
     margin: 0 0 var(--sp-2);
 }
 
-.catalog-hero__lead {
+::deep .catalog-hero__lead {
     font-family: var(--font-2);
     font-size: 1rem;
     line-height: 1.55;
