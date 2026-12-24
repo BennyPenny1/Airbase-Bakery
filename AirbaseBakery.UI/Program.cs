@@ -173,6 +173,8 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<MaintenanceMiddleware>();
+// After maintenance, so the owner can look around as a customer while the site is closed.
+app.UseMiddleware<CustomerViewMiddleware>();
 app.UseAuthorization();
 
 app.MapStaticAssets();

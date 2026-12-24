@@ -691,6 +691,34 @@ textarea::-webkit-resizer {
     color: var(--color-primary);
 }
 
+.customer-view-bar__note {
+    padding: 0 0.35rem;
+    color: var(--color-surface);
+    font-family: var(--font-2);
+    font-size: 0.8rem;
+}
+
+/* Clear of the cart bar on the Order page, whose text wraps on smaller phones. */
+body:has(.sticky-bag-bar) .customer-view-bar {
+    bottom: 116px;
+}
+
+@media (max-width: 700px) {
+    body:has(.sticky-bag-bar) .customer-view-bar {
+        bottom: 172px;
+    }
+}
+
+@media (max-width: 389px) {
+    .customer-view-bar__note {
+        display: none;
+    }
+
+    body:has(.sticky-bag-bar) .customer-view-bar {
+        bottom: 220px;
+    }
+}
+
 .ld-inline-dialog {
     width: min(36rem, calc(100vw - 2rem));
     padding: 1.25rem;

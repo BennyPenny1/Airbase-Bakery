@@ -134,6 +134,9 @@
             {
                 <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">Ordering is paused</a></p>
             }
+            <form class="nav__note m-text-4" method="post" action="~/customer-view/start" asp-antiforgery="true" hx-boost="false">
+                <button type="submit" class="nav__view-as m-link">View as a customer</button>
+            </form>
             <p class="nav__note m-text-4">
                 <a class="nav__back-storefront m-link" asp-area="" asp-page="/Index">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">

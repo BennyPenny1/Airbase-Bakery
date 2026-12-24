@@ -11,6 +11,11 @@
                 @if (User.IsInRole(Roles.Owner))
                 {
                     <li><a class="dropdown-item" asp-area="" asp-page="/Owner/Index">Owner tools</a></li>
+                    <li>
+                        <form method="post" action="~/customer-view/start" asp-antiforgery="true" hx-boost="false">
+                            <button type="submit" class="dropdown-item">View as a customer</button>
+                        </form>
+                    </li>
                 }
                 <li><a class="dropdown-item" asp-area="" asp-page="/Orders">My orders</a></li>
                 <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Account settings</a></li>
