@@ -24,6 +24,7 @@ public class OrderNotifications(
     IOptions<EmailOptions> options,
     TimeProvider clock,
     OrderConfirmationService confirmations,
+    EmailBrand brand,
     ILogger<OrderNotifications> logger)
 {
     public async Task SendAsync(int orderId, CancellationToken cancellationToken = default)
@@ -121,40 +122,10 @@ public class OrderNotifications(
             return false;
         }
 
-        var usd = CultureInfo.GetCultureInfo("en-US");
-        string kindLabel = req.RequestType switch
-        {
-            CustomRequestTypes.CustomDate => "custom pickup date",
-            CustomRequestTypes.CatalogRequest => "next order",
-            _ => "custom bake"
-        };
-        IEnumerable<string> lines = req.Order.Items.Select(x =>
-            $"- {x.Quantity} x {x.ProductName} — {(x.GetLineTotalCents() / 100m).ToString("C", usd)}");
-
-        var parts = new List<string>
-        {
-            $"Hi {req.Name},",
-            $"Great news — your {kindLabel} request has been approved!",
-            $"Pickup date: {req.Order.PickupDate:dddd, MMMM d, yyyy}" +
-            (!string.IsNullOrWhiteSpace(req.ApprovedPickupWindow) ? $" ({req.ApprovedPickupWindow})" : string.Empty),
-            $"Order items:\n{string.Join("\n", lines)}\nTotal: {(req.Order.TotalCents / 100m).ToString("C", usd)}"
-        };
-        if (!string.IsNullOrWhiteSpace(req.OwnerResponse))
-        {
-            parts.Add($"Note from Airbase Bakery:\n{req.OwnerResponse}");
-        }
-
-        if (req.PaymentCutoffDate is { } payCutoff)
-        {
-            parts.Add($"Payment cutoff date: {payCutoff:dddd, MMMM d, yyyy}. Unpaid requests are automatically cancelled after this date.");
-        }
-
-        parts.Add("Important: We only begin preparing your custom order once payment is confirmed. Please review and pay (or decline) here:\n" + quoteUrl);
-
         try
         {
             await email.SendAsync(
-                new EmailMessage(req.Email, "Your Airbase Bakery custom order is approved — ready to pay!", string.Join("\n\n", parts)),
+                CustomerEmails.CustomOrderApproved(req, req.Order, quoteUrl, await brand.GetLogoUrlAsync(cancellationToken)),
                 cancellationToken);
             return true;
         }
@@ -177,22 +148,10 @@ public class OrderNotifications(
             return false;
         }
 
-        var parts = new List<string>
-        {
-            $"Hi {req.Name},",
-            "Thank you so much for reaching out to Airbase Bakery! Unfortunately, we aren't able to fit this custom request into our baking schedule right now."
-        };
-        if (!string.IsNullOrWhiteSpace(req.OwnerResponse))
-        {
-            parts.Add($"Message from Airbase Bakery:\n{req.OwnerResponse}");
-        }
-
-        parts.Add("We'd love to bake for you on one of our upcoming scheduled pickup dates!");
-
         try
         {
             await email.SendAsync(
-                new EmailMessage(req.Email, "Update on your Airbase Bakery custom request", string.Join("\n\n", parts)),
+                CustomerEmails.CustomOrderDeclined(req, await brand.GetLogoUrlAsync(cancellationToken)),
                 cancellationToken);
             return true;
         }
@@ -287,22 +246,10 @@ public class OrderNotifications(
             return false;
         }
 
-        var usd = CultureInfo.GetCultureInfo("en-US");
-        var parts = new List<string>
-        {
-            $"Your Airbase Bakery order #{order.Id} for {order.PickupDate:dddd, MMMM d, yyyy} has been refunded.",
-            $"Refund amount: {(order.RefundedCents / 100m).ToString("C", usd)}",
-            "Funds typically appear back on your original payment method within 5–10 business days."
-        };
-        if (!string.IsNullOrWhiteSpace(order.RefundReason))
-        {
-            parts.Add($"Note: {order.RefundReason}");
-        }
-
         try
         {
             await email.SendAsync(
-                new EmailMessage(customerEmail, $"Refund confirmation for Airbase Bakery order #{order.Id}", string.Join("\n\n", parts)),
+                CustomerEmails.Refunded(order, customerEmail, await brand.GetLogoUrlAsync(cancellationToken)),
                 cancellationToken);
             return true;
         }
@@ -337,7 +284,9 @@ public class OrderNotifications(
 
         try
         {
-            await email.SendAsync(ComposeReadyForPickup(order, customerEmail, pickupInstructions), cancellationToken);
+            await email.SendAsync(
+                CustomerEmails.ReadyForPickup(order, customerEmail, pickupInstructions, await brand.GetLogoUrlAsync(cancellationToken)),
+                cancellationToken);
             return true;
         }
         catch (Exception ex)
@@ -373,77 +322,23 @@ public class OrderNotifications(
             .Select(x => x.PickupInstructions)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var usd = CultureInfo.GetCultureInfo("en-US");
-        string greeting = string.IsNullOrWhiteSpace(customerName) ? "Hi there," : $"Hi {customerName},";
-        string confirmationUrl = string.IsNullOrWhiteSpace(baseOrigin)
-            ? string.Empty
+        string? confirmationUrl = string.IsNullOrWhiteSpace(baseOrigin)
+            ? null
             : quoteToken is not null
                 ? $"{baseOrigin.TrimEnd('/')}/CustomOrder/{Uri.EscapeDataString(quoteToken)}"
                 : $"{baseOrigin.TrimEnd('/')}/Orders/Confirmation/{order.Id}";
 
-        var textLines = new List<string>
-        {
-            greeting,
-            $"Thank you! Your Airbase Bakery order #{order.Id} is confirmed.",
-            $"CONFIRMATION CODE: {code}\n(Save this email and show your confirmation code at pickup as proof of purchase.)",
-            $"Pickup date: {order.PickupDate:dddd, MMMM d, yyyy}"
-        };
-
-        string itemsText = string.Join("\n", order.Items.Select(x => $"- {x.Quantity} x {x.ProductName} — {(x.GetLineTotalCents() / 100m).ToString("C", usd)}"));
-        textLines.Add($"Items:\n{itemsText}");
-        if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))
-        {
-            textLines.Add($"Promo ({order.PromoCode}): -{(order.DiscountCents / 100m).ToString("C", usd)}");
-        }
-        textLines.Add($"Total paid: {(order.TotalCents / 100m).ToString("C", usd)}");
-        if (!string.IsNullOrWhiteSpace(pickupInstructions))
-        {
-            textLines.Add($"Pickup instructions:\n{pickupInstructions}");
-        }
-        if (!string.IsNullOrWhiteSpace(confirmationUrl))
-        {
-            textLines.Add($"View your pickup confirmation pass (with QR code) anytime:\n{confirmationUrl}");
-        }
-
-        string enc(string? s) => System.Net.WebUtility.HtmlEncode(s ?? string.Empty);
-        string rowsHtml = string.Join(string.Empty, order.Items.Select(x =>
-            $"<tr><td style=\"padding:8px 0;border-bottom:1px solid #d9d3c7;\">{x.Quantity} &times; {enc(x.ProductName)}</td>" +
-            $"<td style=\"padding:8px 0;border-bottom:1px solid #d9d3c7;text-align:right;font-variant-numeric:tabular-nums;\">{enc((x.GetLineTotalCents() / 100m).ToString("C", usd))}</td></tr>"));
-        string promoHtml = order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode)
-            ? $"<tr><td style=\"padding:8px 0;border-bottom:1px solid #d9d3c7;color:#B87D3B;\">Promo ({enc(order.PromoCode)})</td><td style=\"padding:8px 0;border-bottom:1px solid #d9d3c7;text-align:right;color:#B87D3B;\">&minus;{enc((order.DiscountCents / 100m).ToString("C", usd))}</td></tr>"
-            : string.Empty;
-        string ctaHtml = string.IsNullOrWhiteSpace(confirmationUrl)
-            ? string.Empty
-            : $"<p style=\"margin:24px 0 0;\"><a href=\"{enc(confirmationUrl)}\" style=\"display:inline-block;padding:12px 20px;background:#1E324A;color:#F5F3EE;text-decoration:none;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;font-size:13px;\">Open Pickup Confirmation &amp; QR Code</a></p>";
-        string instrHtml = string.IsNullOrWhiteSpace(pickupInstructions)
-            ? string.Empty
-            : $"<div style=\"margin-top:20px;padding:12px 16px;border:1.5px solid #1E324A;background:#ECE7DD;font-size:14px;\"><strong>Pickup instructions</strong><br/>{enc(pickupInstructions).Replace("\n", "<br/>")}</div>";
-
-        string html = $"""
-            <div style="font-family:'Radio Canada Big',Arial,sans-serif;background:#F5F3EE;color:#1E324A;padding:28px;max-width:600px;margin:0 auto;border:1.5px solid #1E324A;">
-              <p style="margin:0 0 6px;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#B87D3B;font-weight:700;">Airbase Bakery · Order Confirmed</p>
-              <h1 style="margin:0 0 12px;font-size:26px;font-family:'Brygada 1918',Georgia,serif;">Order #{order.Id}</h1>
-              <p style="margin:0 0 18px;font-size:15px;">{enc(greeting)} Thank you for your order! Your payment is confirmed.</p>
-              <div style="padding:16px;border:1.5px solid #B87D3B;background:#EFE5D6;margin-bottom:20px;">
-                <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;font-weight:700;color:#1E324A;">Verification Code</div>
-                <div style="font-size:24px;font-weight:700;letter-spacing:0.08em;font-family:monospace;margin:4px 0 6px;">{enc(code)}</div>
-                <div style="font-size:13px;"><strong>Save this confirmation</strong> and show it at pickup (or open it in My Orders) as proof of purchase.</div>
-              </div>
-              <p style="margin:0 0 12px;font-size:14px;"><strong>Pickup date:</strong> {enc(order.PickupDate.ToString("dddd, MMMM d, yyyy", CultureInfo.GetCultureInfo("en-US")))}</p>
-              <table style="width:100%;border-collapse:collapse;font-size:14px;">
-                {rowsHtml}
-                {promoHtml}
-                <tr><td style="padding:12px 0 0;font-weight:700;">Total paid</td><td style="padding:12px 0 0;text-align:right;font-weight:700;">{enc((order.TotalCents / 100m).ToString("C", usd))}</td></tr>
-              </table>
-              {instrHtml}
-              {ctaHtml}
-            </div>
-            """;
-
         try
         {
             await email.SendAsync(
-                new EmailMessage(customerEmail, $"Order #{order.Id} confirmed — code {code}", string.Join("\n\n", textLines), html),
+                CustomerEmails.OrderConfirmed(
+                    order,
+                    customerEmail,
+                    customerName,
+                    code,
+                    confirmationUrl,
+                    pickupInstructions,
+                    await brand.GetLogoUrlAsync(cancellationToken)),
                 cancellationToken);
             order.CustomerConfirmationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
@@ -517,59 +412,13 @@ public class OrderNotifications(
         string siteOrigin,
         CancellationToken cancellationToken = default)
     {
-        var usd = CultureInfo.GetCultureInfo("en-US");
-        string discountText = promo.PercentOff is { } pct
-            ? $"{pct}% off"
-            : promo.AmountOffCents is { } amt
-                ? $"{(amt / 100m).ToString("C", usd)} off"
-                : "a discount";
-        string expiryText = promo.ExpiresOn is { } exp
-            ? exp.ToString("MMMM d, yyyy", CultureInfo.GetCultureInfo("en-US"))
-            : "no expiration date";
-
         string origin = siteOrigin.TrimEnd('/');
-        string shopUrl = $"{origin}/Catalog";
-        var messages = new List<EmailMessage>();
-        foreach ((string toEmail, string? name, string? unsubscribeToken) in recipients.DistinctBy(r => r.Email, StringComparer.OrdinalIgnoreCase))
-        {
-            if (string.IsNullOrWhiteSpace(toEmail)) continue;
-            string displayName = string.IsNullOrWhiteSpace(name) ? "friend" : name.Trim();
-            string resolvedSubject = subject
-                .Replace("{{Name}}", displayName, StringComparison.OrdinalIgnoreCase)
-                .Replace("{{Code}}", promo.Code, StringComparison.OrdinalIgnoreCase)
-                .Replace("{{Discount}}", discountText, StringComparison.OrdinalIgnoreCase)
-                .Replace("{{Expiry}}", expiryText, StringComparison.OrdinalIgnoreCase);
-            string resolvedBody = bodyTemplate
-                .Replace("{{Name}}", displayName, StringComparison.OrdinalIgnoreCase)
-                .Replace("{{Code}}", promo.Code, StringComparison.OrdinalIgnoreCase)
-                .Replace("{{Discount}}", discountText, StringComparison.OrdinalIgnoreCase)
-                .Replace("{{Expiry}}", expiryText, StringComparison.OrdinalIgnoreCase);
-
-            string enc(string s) => System.Net.WebUtility.HtmlEncode(s);
-            string? unsubscribeUrl = string.IsNullOrWhiteSpace(unsubscribeToken)
-                ? null
-                : $"{origin}/Unsubscribe?token={Uri.EscapeDataString(unsubscribeToken)}";
-            string footerHtml = unsubscribeUrl is null
-                ? "Don't want offers like this? Just reply and let us know."
-                : $"<a href=\"{enc(unsubscribeUrl)}\" style=\"color:#1E324A;\">Unsubscribe</a>";
-            string footerText = unsubscribeUrl is null
-                ? "Don't want offers like this? Just reply and let us know."
-                : $"Unsubscribe: {unsubscribeUrl}";
-            string html = $"""
-                <div style="font-family:'Radio Canada Big',Arial,sans-serif;background:#F5F3EE;color:#1E324A;padding:28px;max-width:600px;margin:0 auto;border:1.5px solid #1E324A;">
-                  <p style="margin:0 0 6px;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#B87D3B;font-weight:700;">Airbase Bakery · Special Offer</p>
-                  <p style="margin:0 0 18px;font-size:15px;line-height:1.55;">{enc(resolvedBody).Replace("\n", "<br/>")}</p>
-                  <div style="padding:16px;border:1.5px dashed #B87D3B;background:#EFE5D6;margin-bottom:20px;text-align:center;">
-                    <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;font-weight:700;">Promo code · {enc(discountText)}</div>
-                    <div style="font-size:26px;font-weight:700;letter-spacing:0.1em;font-family:monospace;margin:6px 0;">{enc(promo.Code)}</div>
-                    <div style="font-size:12px;">Valid through: {enc(expiryText)}</div>
-                  </div>
-                  <p style="margin:0;"><a href="{enc(shopUrl)}" style="display:inline-block;padding:12px 20px;background:#1E324A;color:#F5F3EE;text-decoration:none;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;font-size:13px;">Shop Pickup Lineup</a></p>
-                  <p style="margin:18px 0 0;font-size:12px;color:#4B5D73;">{footerHtml}</p>
-                </div>
-                """;
-            messages.Add(new EmailMessage(toEmail, resolvedSubject, resolvedBody + $"\n\nCode: {promo.Code}\nShop: {shopUrl}\n\n{footerText}", html));
-        }
+        string? logoUrl = await brand.GetLogoUrlAsync(cancellationToken);
+        List<EmailMessage> messages = recipients
+            .Where(r => !string.IsNullOrWhiteSpace(r.Email))
+            .DistinctBy(r => r.Email, StringComparer.OrdinalIgnoreCase)
+            .Select(r => CustomerEmails.Promo(promo, r, subject, bodyTemplate, origin, logoUrl))
+            .ToList();
 
         IReadOnlyList<EmailDeliveryException?> failures = await email.SendAllAsync(messages, cancellationToken);
         foreach ((EmailMessage message, EmailDeliveryException? failure) in messages.Zip(failures))
@@ -614,23 +463,5 @@ public class OrderNotifications(
             ? $"Paid custom order #{order.Id} — ready to bake!"
             : $"Paid pickup order #{order.Id}";
         return new EmailMessage(to, subject, string.Join("\n\n", parts));
-    }
-
-    private static EmailMessage ComposeReadyForPickup(Order order, string to, string? pickupInstructions)
-    {
-        IEnumerable<string> lines = order.Items.Select(x => $"- {x.Quantity} x {x.ProductName}");
-        var parts = new List<string>
-        {
-            $"Good news! Your Airbase Bakery order #{order.Id} is ready for pickup.",
-            $"Pickup date: {order.PickupDate:dddd, MMMM d, yyyy}",
-            $"Items:\n{string.Join("\n", lines)}"
-        };
-        if (!string.IsNullOrWhiteSpace(pickupInstructions))
-        {
-            parts.Add($"Pickup instructions:\n{pickupInstructions}");
-        }
-
-        parts.Add("Thank you for ordering from Airbase Bakery!");
-        return new EmailMessage(to, $"Your Airbase Bakery order #{order.Id} is ready for pickup!", string.Join("\n\n", parts));
     }
 }

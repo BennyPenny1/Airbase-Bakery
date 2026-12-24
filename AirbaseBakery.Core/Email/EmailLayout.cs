@@ -1,0 +1,109 @@
+using System.Net;
+
+namespace AirbaseBakery.Core.Email;
+
+/// <summary>
+/// The one frame every customer email shares: logo, bakery name, message, footer. Mail apps ignore stylesheets,
+/// so styles are inline and the outer frame is a table.
+/// </summary>
+public static class EmailLayout
+{
+    private const string Ink = "#1E324A";
+    private const string Paper = "#F5F3EE";
+    private const string Accent = "#B87D3B";
+    private const string Rule = "#d9d3c7";
+    private const string Muted = "#4B5D73";
+    private const string BodyFont = "'Radio Canada Big',Arial,sans-serif";
+    private const string HeadingFont = "'Brygada 1918',Georgia,serif";
+
+    /// <param name="logoUrl">Full address of the logo, or null to show only the bakery name.</param>
+    /// <param name="heading">Plain text; encoded here.</param>
+    /// <param name="bodyHtml">Finished HTML, built from the helpers below.</param>
+    /// <param name="footerHtml">Finished HTML for the small print, or null for none.</param>
+    /// <param name="photoUrl">Optional wide photo above the message.</param>
+    public static string Render(
+        string? logoUrl,
+        string heading,
+        string bodyHtml,
+        string? footerHtml = null,
+        string? photoUrl = null)
+    {
+        // The name sits beside the logo, so an empty alt keeps mail apps that block images tidy.
+        string logo = logoUrl is null
+            ? string.Empty
+            : $"""<td style="padding:0 14px 0 0;"><img src="{Encode(logoUrl)}" alt="" width="52" height="52" style="display:block;width:52px;height:52px;border:0;border-radius:50%;"/></td>""";
+        string photo = photoUrl is null
+            ? string.Empty
+            : $"""<tr><td style="padding:0;"><img src="{Encode(photoUrl)}" alt="" width="600" style="display:block;width:100%;max-height:320px;object-fit:cover;border:0;"/></td></tr>""";
+        string footer = string.IsNullOrEmpty(footerHtml)
+            ? string.Empty
+            : $"""<tr><td style="padding:16px 28px;border-top:1px solid {Rule};font-size:12px;line-height:1.5;color:{Muted};">{footerHtml}</td></tr>""";
+
+        return $"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+            <body style="margin:0;padding:0;background:#ECE7DD;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ECE7DD;">
+              <tr><td align="center" style="padding:24px 12px;">
+                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:{Paper};border:1.5px solid {Ink};color:{Ink};font-family:{BodyFont};text-align:left;">
+                  <tr><td style="background:{Ink};padding:18px 28px;">
+                    <table role="presentation" cellspacing="0" cellpadding="0"><tr>
+                      {logo}
+                      <td style="color:{Paper};">
+                        <div style="font-family:{HeadingFont};font-size:22px;font-weight:700;">Airbase Bakery</div>
+                        <div style="font-family:{BodyFont};font-size:12px;margin-top:2px;">Faith · Family · Homemade cinnamon rolls</div>
+                      </td>
+                    </tr></table>
+                  </td></tr>
+                  {photo}
+                  <tr><td style="padding:28px;font-size:15px;line-height:1.55;">
+                    <h1 style="margin:0 0 14px;font-family:{HeadingFont};font-size:26px;line-height:1.2;">{Encode(heading)}</h1>
+                    {bodyHtml}
+                  </td></tr>
+                  {footer}
+                </table>
+              </td></tr>
+            </table>
+            </body>
+            </html>
+            """;
+    }
+
+    public static string Encode(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
+
+    /// <summary>Typed text as HTML, with its line breaks kept.</summary>
+    public static string Lines(string text) => Encode(text.Trim()).Replace("\r", string.Empty).Replace("\n", "<br/>");
+
+    public static string Paragraph(string text) => $"""<p style="margin:0 0 16px;">{Lines(text)}</p>""";
+
+    public static string Button(string url, string label) =>
+        $"""<p style="margin:22px 0 0;"><a href="{Encode(url)}" style="display:inline-block;padding:12px 20px;background:{Ink};color:{Paper};text-decoration:none;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;font-size:13px;">{Encode(label)}</a></p>""";
+
+    /// <summary>A bordered note with a bold label, such as the pickup date or instructions.</summary>
+    public static string Note(string label, string text) =>
+        $"""<div style="margin:0 0 18px;padding:12px 16px;border:1.5px solid {Ink};background:#ECE7DD;font-size:14px;"><strong>{Encode(label)}</strong><br/>{Lines(text)}</div>""";
+
+    /// <summary>The code a customer needs, set large so it is easy to read out or copy.</summary>
+    public static string Code(string label, string code, string hint) => $"""
+        <div style="margin:0 0 18px;padding:16px;border:1.5px solid {Accent};background:#EFE5D6;">
+          <div style="font-size:12px;font-weight:700;">{Encode(label)}</div>
+          <div style="font-size:24px;font-weight:700;letter-spacing:0.08em;font-family:monospace;margin:4px 0 6px;">{Encode(code)}</div>
+          <div style="font-size:13px;">{Encode(hint)}</div>
+        </div>
+        """;
+
+    /// <summary>Two columns: what it is, and its price or quantity. The last row can be a bold total.</summary>
+    public static string Table(IEnumerable<(string Label, string Value)> rows, (string Label, string Value)? total = null)
+    {
+        string cells = string.Concat(rows.Select(r =>
+            $"""<tr><td style="padding:8px 0;border-bottom:1px solid {Rule};">{Lines(r.Label)}</td><td style="padding:8px 0;border-bottom:1px solid {Rule};text-align:right;white-space:nowrap;">{Encode(r.Value)}</td></tr>"""));
+        string sum = total is { } t
+            ? $"""<tr><td style="padding:12px 0 0;font-weight:700;">{Encode(t.Label)}</td><td style="padding:12px 0 0;text-align:right;font-weight:700;">{Encode(t.Value)}</td></tr>"""
+            : string.Empty;
+        return $"""<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;border-collapse:collapse;font-size:14px;">{cells}{sum}</table>""";
+    }
+
+    public static string Link(string url, string label) =>
+        $"""<a href="{Encode(url)}" style="color:{Ink};">{Encode(label)}</a>""";
+}

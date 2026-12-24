@@ -101,6 +101,7 @@
                         <textarea class="form-control form-control-sm" asp-for="Input.EmailBody" id="promo-email-body" rows="5" maxlength="4000"></textarea>
                         <div class="form-text">Supports <code>{{Name}}</code>, <code>{{Code}}</code>, <code>{{Discount}}</code>, and <code>{{Expiry}}</code>.</div>
                     </div>
+                    <button class="btn btn-outline-primary btn-sm mt-2" type="submit" asp-page-handler="SendTest">Send me a test first</button>
                 </div>
             </div>
 
@@ -191,7 +192,7 @@
     {
         everyone = new { subject = PromosModel.DefaultEveryoneSubject, body = PromosModel.DefaultEveryoneBody },
         individual = new { subject = PromosModel.DefaultIndividualSubject, body = PromosModel.DefaultIndividualBody },
-        keepEmail = !ViewData.ModelState.IsValid,
+        keepEmail = Model.KeepEmailText || !ViewData.ModelState.IsValid,
         recipients = Model.SelectedRecipients
     })</script>
     <script src="~/js/promos.js" asp-append-version="true" defer></script>

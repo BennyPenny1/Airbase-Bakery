@@ -6,11 +6,13 @@ using System.Text.Json;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
@@ -18,6 +20,9 @@ public class EmailsModel(
     StoreDbContext db,
     PickupScheduleService schedule,
     PickupBroadcastService broadcast,
+    EmailSamples samples,
+    SiteThemeReader theme,
+    IOptions<EmailOptions> emailOptions,
     ImageUploads images) : PageModel
 {
     [BindProperty]
@@ -32,7 +37,9 @@ public class EmailsModel(
     public List<PickupDateWizardModel.PhotoChoice> AvailablePhotos { get; private set; } = [];
     public int ActiveSubscriberCount => Subscribers.Count(s => s.IsSubscribed);
     public bool EmailConfigured => broadcast.IsEmailConfigured;
+    /// <summary>Where tests and samples go: the bakery inbox, or the signed-in owner when none is set.</summary>
     public string OwnerEmail { get; private set; } = string.Empty;
+    public string? LogoUrl { get; private set; }
     public string StudioJson { get; private set; } = "{}";
     public string SubscriberRecipients => Count(ActiveSubscriberCount, "active subscriber", "active subscribers");
 
@@ -187,6 +194,26 @@ public class EmailsModel(
         return RedirectToPage();
     }
 
+    /// <summary>Sends the owner a sample of one customer email, or of all of them when no key is given.</summary>
+    public async Task<IActionResult> OnPostSendSampleAsync(string? key)
+    {
+        (bool success, string message) = await samples.SendAsync(
+            string.IsNullOrWhiteSpace(key) ? null : key,
+            OwnInbox(),
+            $"{Request.Scheme}://{Request.Host}",
+            HttpContext.RequestAborted);
+        if (success)
+        {
+            TempData.Success(message);
+        }
+        else
+        {
+            TempData.Error(message);
+        }
+
+        return RedirectToPage(null, null, null, "samples");
+    }
+
     public async Task<IActionResult> OnPostAddSubscriberAsync()
     {
         ModelState.Clear();
@@ -230,6 +257,10 @@ public class EmailsModel(
 
         return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv; charset=utf-8", "airbase-bakery-subscribers.csv");
     }
+
+    private string OwnInbox() => emailOptions.Value.Owner is { Length: > 0 } inbox
+        ? inbox
+        : User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
 
     private void RequirePickupForPaidCustomers()
     {
@@ -280,7 +311,8 @@ public class EmailsModel(
 
     private async Task LoadAsync()
     {
-        OwnerEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
+        OwnerEmail = OwnInbox();
+        LogoUrl = (await theme.GetAsync()).LogoUrl;
         UpcomingPickups = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true);
         // Paid customers can still be written to after their pickup date has passed.
         if (Compose.PickupDayId is { } id &&

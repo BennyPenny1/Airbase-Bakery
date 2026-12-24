@@ -73,7 +73,24 @@
     border: var(--hairline) solid var(--color-primary);
 }
 
+.studio-sample {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-4);
+    padding: var(--sp-3) 0;
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.studio-preview-logo {
+    flex: none;
+    border-radius: 50%;
+}
+
 .studio-preview-header {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
     background: var(--color-primary);
     color: var(--color-surface);
     padding: var(--sp-4) var(--sp-5);

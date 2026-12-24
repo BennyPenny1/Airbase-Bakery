@@ -45,6 +45,7 @@ public class PickupBroadcastService(
     IEmailDelivery emailDelivery,
     PickupScheduleService schedule,
     IOptions<EmailOptions> emailOptions,
+    EmailBrand brand,
     TimeProvider clock,
     ILogger<PickupBroadcastService> logger)
 {
@@ -183,7 +184,7 @@ public class PickupBroadcastService(
         try
         {
             await emailDelivery.SendAsync(
-                Compose(draft, "[Test] " + draft.Subject.Trim(), pickupDay, cleanOrigin, pickupInstructions, recipient),
+                Compose(draft, "[Test] " + draft.Subject.Trim(), pickupDay, cleanOrigin, pickupInstructions, recipient, await brand.GetLogoUrlAsync(cancellationToken)),
                 cancellationToken);
             return (true, $"Test email sent to {recipientEmail.Trim()}.");
         }
@@ -254,9 +255,10 @@ public class PickupBroadcastService(
             return new CampaignSendResult(campaign, false);
         }
 
+        string? logoUrl = await brand.GetLogoUrlAsync(cancellationToken);
         IReadOnlyList<EmailDeliveryException?> failures = await emailDelivery.SendAllAsync(
             recipients
-                .Select(r => Compose(draft, campaign.Subject, pickupDay, cleanOrigin, pickupInstructions, r))
+                .Select(r => Compose(draft, campaign.Subject, pickupDay, cleanOrigin, pickupInstructions, r, logoUrl))
                 .ToList(),
             cancellationToken);
         foreach ((EmailRecipient recipient, EmailDeliveryException? failure) in recipients.Zip(failures))
@@ -411,156 +413,85 @@ public class PickupBroadcastService(
     private static string PaidOrderNote(PickupDaySnapshot pickupDay) =>
         $"You're receiving this email because you have a paid Airbase Bakery order for pickup on {pickupDay.PickupDay.Date.ToString("dddd, MMMM d", CultureInfo.GetCultureInfo("en-US"))}.";
 
-    private static EmailMessage Compose(
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    /// <summary>Writes one announcement email. Also used for the owner's samples.</summary>
+    internal static EmailMessage Compose(
         EmailDraft draft,
         string subject,
         PickupDaySnapshot? pickupDay,
         string origin,
         string? pickupInstructions,
-        EmailRecipient recipient) =>
+        EmailRecipient recipient,
+        string? logoUrl) =>
         new(
             recipient.Email,
             subject,
             BuildEmailPlainText(draft, pickupDay, pickupInstructions, recipient),
-            BuildEmailHtml(draft, pickupDay, origin, pickupInstructions, recipient));
+            BuildEmailHtml(draft, pickupDay, origin, pickupInstructions, recipient, logoUrl));
 
     private static string BuildEmailHtml(
         EmailDraft draft,
         PickupDaySnapshot? pickupDay,
         string origin,
         string? pickupInstructions,
-        EmailRecipient recipient)
+        EmailRecipient recipient,
+        string? logoUrl)
     {
-        var usd = CultureInfo.GetCultureInfo("en-US");
-        string headline = string.IsNullOrWhiteSpace(draft.Headline) ? draft.Subject : draft.Headline;
-
-        var sb = new StringBuilder();
-        sb.Append("""
-            <!DOCTYPE html>
-            <html lang="en">
-            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-            <body style="margin:0;padding:0;background-color:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#172033;">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f6fa;padding:28px 12px;">
-              <tr><td align="center">
-                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #dce3ee;">
-                  <tr>
-                    <td style="background-color:#16284a;padding:22px 28px;color:#ffffff;">
-                      <div style="font-family:Georgia,'Iowan Old Style',serif;font-size:22px;font-weight:700;letter-spacing:-0.01em;">Airbase Bakery</div>
-                      <div style="font-size:12px;color:#c9d3de;margin-top:3px;">Faith · Family · Homemade cinnamon rolls</div>
-                    </td>
-                  </tr>
-            """);
-
-        if (!string.IsNullOrWhiteSpace(draft.HeroImagePath))
-        {
-            string heroUrl = $"{origin}/media/{Uri.EscapeDataString(draft.HeroImagePath)}";
-            sb.Append($"""
-                  <tr>
-                    <td style="padding:0;">
-                      <img src="{Encode(heroUrl)}" alt="{Encode(headline)}" width="600" style="display:block;width:100%;max-height:320px;object-fit:cover;border:0;" />
-                    </td>
-                  </tr>
-            """);
-        }
-
-        sb.Append($"""
-                  <tr>
-                    <td style="padding:28px 28px 12px;">
-                      <h1 style="margin:0 0 12px;font-family:Georgia,'Iowan Old Style',serif;font-size:26px;line-height:1.2;color:#16284a;">{Encode(headline)}</h1>
-        """);
-
+        var body = new StringBuilder();
         if (pickupDay is not null && draft.IncludePickupInfo)
         {
-            string dateText = pickupDay.PickupDay.Date.ToString("dddd, MMMM d, yyyy", usd);
-            string windowText = string.IsNullOrWhiteSpace(pickupDay.PickupDay.PickupWindow)
-                ? "Free local pickup"
-                : pickupDay.PickupDay.PickupWindow;
-            sb.Append($"""
-                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;background-color:#f2f6fc;border:1px solid #d5e0f0;border-radius:12px;">
-                        <tr>
-                          <td style="padding:14px 16px;">
-                            <div style="font-size:12px;font-weight:700;color:#24477e;margin-bottom:4px;">Pickup date</div>
-                            <div style="font-size:17px;font-weight:700;color:#16284a;">{Encode(dateText)}</div>
-                            <div style="font-size:14px;color:#526075;margin-top:2px;">{Encode(windowText)}</div>
-            """);
-            if (!draft.IsForPaidCustomers && pickupDay.PickupDay.OrderCutoffDate is { } cutoff)
+            PickupDay day = pickupDay.PickupDay;
+            var details = new List<string>
             {
-                sb.Append($"""<div style="font-size:13px;color:#526075;margin-top:4px;">Orders close {Encode(cutoff.ToString("dddd, MMMM d", usd))} (or while rolls last)</div>""");
+                day.Date.ToString("dddd, MMMM d, yyyy", Us),
+                string.IsNullOrWhiteSpace(day.PickupWindow) ? "Free local pickup" : day.PickupWindow
+            };
+            if (!draft.IsForPaidCustomers && day.OrderCutoffDate is { } cutoff)
+            {
+                details.Add($"Orders close {cutoff.ToString("dddd, MMMM d", Us)} (or while rolls last)");
             }
 
             if (!string.IsNullOrWhiteSpace(pickupInstructions))
             {
-                sb.Append($"""<div style="font-size:13px;color:#526075;margin-top:6px;">{Encode(pickupInstructions)}</div>""");
+                details.Add(pickupInstructions);
             }
 
-            sb.Append("</td></tr></table>");
+            body.Append(EmailLayout.Note("Pickup date", string.Join("\n", details)));
         }
 
         if (!string.IsNullOrWhiteSpace(draft.MessageBody))
         {
-            sb.Append($"""<div style="font-size:15px;line-height:1.65;color:#172033;white-space:pre-line;margin-bottom:22px;">{Encode(draft.MessageBody)}</div>""");
+            body.Append(EmailLayout.Paragraph(draft.MessageBody));
         }
 
         if (pickupDay is not null && draft.ShowMenu && pickupDay.Items.Count > 0)
         {
-            sb.Append("""
-                      <div style="font-size:14px;font-weight:700;color:#16284a;margin:0 0 10px;">On the lineup for this pickup</div>
-                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-bottom:22px;">
-            """);
-            foreach (PickupDayItemSnapshot item in pickupDay.Items)
-            {
-                string priceHtml = item.IsOnSale
-                    ? $"<span style=\"background:#a01f25;color:#fff;font-size:11px;font-weight:700;padding:2px 6px;border-radius:999px;margin-right:6px;\">Sale</span><span style=\"text-decoration:line-through;color:#7b8798;margin-right:4px;\">{(item.Product.PriceCents / 100m).ToString("C", usd)}</span><strong>{(item.EffectiveUnitPriceCents / 100m).ToString("C", usd)}</strong>/roll"
-                    : $"<strong>{(item.EffectiveUnitPriceCents / 100m).ToString("C", usd)}</strong>/roll";
-                string stockText = item.IsSoldOut
-                    ? "Sold out"
-                    : (item.RemainingStock is int rem ? $"{rem} rolls available" : "Available") + (item.Item.MaxPerOrder is > 0 ? $" · max {item.Item.MaxPerOrder}/order" : string.Empty);
-
-                sb.Append($"""
-                        <tr>
-                          <td style="padding:10px 0;border-bottom:1px solid #e6ecf4;">
-                            <div style="font-size:15px;font-weight:700;color:#16284a;">{Encode(item.Product.Name)}</div>
-                            <div style="font-size:13px;color:#526075;margin-top:2px;">{Encode(stockText)}</div>
-                          </td>
-                          <td align="right" style="padding:10px 0;border-bottom:1px solid #e6ecf4;font-size:14px;color:#16284a;white-space:nowrap;">
-                            {priceHtml}
-                          </td>
-                        </tr>
-                """);
-            }
-
-            sb.Append("</table>");
+            body.Append("<p style=\"margin:0 0 4px;font-weight:700;\">On the lineup for this pickup</p>");
+            body.Append(EmailLayout.Table(pickupDay.Items.Select(MenuRow)));
         }
 
-        string footerHtml = recipient.UnsubscribeUrl is null
-            ? pickupDay is null ? string.Empty : Encode(PaidOrderNote(pickupDay))
-            : $"""
-               You're receiving this email because you signed up for Airbase Bakery pickup date alerts.<br/>
-               <a href="{Encode(recipient.UnsubscribeUrl)}" style="color:#24477e;text-decoration:underline;">Unsubscribe from pickup alerts</a>
-               """;
-        sb.Append($"""
-                      <table role="presentation" cellspacing="0" cellpadding="0" style="margin:6px 0 12px;">
-                        <tr>
-                          <td style="border-radius:999px;background-color:#24477e;">
-                            <a href="{Encode(recipient.ActionUrl)}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">{Encode(draft.ActionLabel)}</a>
-                          </td>
-                        </tr>
-                      </table>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="padding:18px 28px 24px;background-color:#f7f9fc;border-top:1px solid #e6ecf4;font-size:12px;color:#526075;line-height:1.5;">
-                      {footerHtml}
-                    </td>
-                  </tr>
-                </table>
-              </td></tr>
-            </table>
-            </body>
-            </html>
-            """);
+        body.Append(EmailLayout.Button(recipient.ActionUrl, draft.ActionLabel));
 
-        return sb.ToString();
+        string? footer = recipient.UnsubscribeUrl is not null
+            ? "You're receiving this email because you signed up for Airbase Bakery pickup date alerts.<br/>" +
+              EmailLayout.Link(recipient.UnsubscribeUrl, "Unsubscribe from pickup alerts")
+            : pickupDay is null ? null : EmailLayout.Encode(PaidOrderNote(pickupDay));
+        return EmailLayout.Render(
+            logoUrl,
+            string.IsNullOrWhiteSpace(draft.Headline) ? draft.Subject : draft.Headline,
+            body.ToString(),
+            footer,
+            string.IsNullOrWhiteSpace(draft.HeroImagePath) ? null : $"{origin}/media/{Uri.EscapeDataString(draft.HeroImagePath)}");
+    }
+
+    private static (string Label, string Value) MenuRow(PickupDayItemSnapshot item)
+    {
+        string stock = item.IsSoldOut ? "Sold out" : item.RemainingStock is int left ? $"{left} rolls available" : "Available";
+        string limit = !item.IsSoldOut && item.Item.MaxPerOrder is > 0 ? $" · max {item.Item.MaxPerOrder}/order" : string.Empty;
+        string price = $"{(item.EffectiveUnitPriceCents / 100m).ToString("C", Us)}/roll";
+        return ($"{item.Product.Name}\n{stock}{limit}",
+            item.IsOnSale ? $"Sale {price} (was {(item.Product.PriceCents / 100m).ToString("C", Us)})" : price);
     }
 
     private static string BuildEmailPlainText(

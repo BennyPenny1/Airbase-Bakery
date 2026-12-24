@@ -44,6 +44,7 @@ public class StripeWebhookTests
                 MsOptions.Create(new EmailOptions { Owner = "owner@example.com", }),
                 clock,
                 confirmations,
+                new EmailBrand(store.Db, MsOptions.Create(new StripeOptions())),
                 NullLogger<OrderNotifications>.Instance),
             confirmations);
     }

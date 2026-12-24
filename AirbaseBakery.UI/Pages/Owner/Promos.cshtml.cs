@@ -1,17 +1,20 @@
 using System.ComponentModel.DataAnnotations;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
 public class PromosModel(
     StoreDbContext db,
     OrderNotifications notifications,
+    IOptions<EmailOptions> emailOptions,
     TimeProvider clock) : PageModel
 {
     public const string DefaultEveryoneSubject = "A fresh promo from Airbase Bakery — {{Discount}}!";
@@ -35,6 +38,9 @@ public class PromosModel(
         """;
 
     public List<PromoCode> Promos { get; private set; } = [];
+
+    /// <summary>True after a test email, so the page keeps the wording the owner typed.</summary>
+    public bool KeepEmailText { get; private set; }
 
     /// <summary>Already-picked customers, so a validation error doesn't clear the picker.</summary>
     public List<object> SelectedRecipients { get; private set; } = [];
@@ -120,10 +126,7 @@ public class PromosModel(
             ModelState.AddModelError("Input.Code", $"Promo code '{normalized}' already exists.");
         }
 
-        if (Input.DiscountType == "percent" && Input.Value is > 100)
-        {
-            ModelState.AddModelError("Input.Value", "Percentage discount must be between 1 and 100.");
-        }
+        CheckPercentage();
 
         List<string> selectedIds = (Input.RecipientUserIds ?? [])
             .Where(id => !string.IsNullOrWhiteSpace(id))
@@ -170,23 +173,8 @@ public class PromosModel(
             }
         }
 
-        var promo = new PromoCode
-        {
-            Code = normalized,
-            Description = string.IsNullOrWhiteSpace(Input.Description) ? null : Input.Description.Trim(),
-            PercentOff = Input.DiscountType == "percent"
-                ? (int)Math.Round(Input.Value!.Value, MidpointRounding.AwayFromZero)
-                : null,
-            AmountOffCents = Input.DiscountType == "amount"
-                ? (int)Math.Round(Input.Value!.Value * 100m, MidpointRounding.AwayFromZero)
-                : null,
-            ExpiresOn = Input.ExpiresOn,
-            MaxUses = Input.MaxUses,
-            IsActive = true,
-            IsRestrictedToRecipients = Input.RestrictToRecipients,
-            Recipients = recipientRows,
-            CreatedAt = clock.GetUtcNow()
-        };
+        PromoCode promo = BuildPromo(normalized);
+        promo.Recipients = recipientRows;
 
         db.PromoCodes.Add(promo);
         await db.SaveChangesAsync(cancellationToken);
@@ -226,12 +214,7 @@ public class PromosModel(
                     .ToList();
             }
 
-            string subject = string.IsNullOrWhiteSpace(Input.EmailSubject)
-                ? (promo.IsRestrictedToRecipients ? DefaultIndividualSubject : DefaultEveryoneSubject)
-                : Input.EmailSubject.Trim();
-            string body = string.IsNullOrWhiteSpace(Input.EmailBody)
-                ? (promo.IsRestrictedToRecipients ? DefaultIndividualBody : DefaultEveryoneBody)
-                : Input.EmailBody.Trim();
+            (string subject, string body) = EmailText(promo);
             string siteOrigin = $"{Request.Scheme}://{Request.Host}";
 
             (int sent, int failed, string? error) = await notifications.SendPromoEmailAsync(promo, targets, subject, body, siteOrigin, cancellationToken);
@@ -249,6 +232,70 @@ public class PromosModel(
         TempData.Success(message);
         return RedirectToPage();
     }
+
+    /// <summary>Emails the owner this promo exactly as customers would see it. Nothing is saved.</summary>
+    public async Task<IActionResult> OnPostSendTestAsync(CancellationToken cancellationToken)
+    {
+        CheckPercentage();
+        if (ModelState.IsValid)
+        {
+            PromoCode promo = BuildPromo(Input.Code.Trim().ToUpperInvariant());
+            (string subject, string body) = EmailText(promo);
+            string inbox = emailOptions.Value.Owner is { Length: > 0 } owner ? owner : User.Identity?.Name ?? string.Empty;
+            PromoEmailResult result = await notifications.SendPromoEmailAsync(
+                promo,
+                [new PromoEmailRecipient(inbox, "Alex", "preview")],
+                "[Test] " + subject,
+                body,
+                $"{Request.Scheme}://{Request.Host}",
+                cancellationToken);
+            if (result.Sent > 0)
+            {
+                TempData.Success($"Test sent to {inbox}. The promo code isn't created yet.");
+            }
+            else
+            {
+                TempData.Error("Could not send the test email. " + result.Error);
+            }
+        }
+
+        KeepEmailText = true;
+        await LoadAsync(cancellationToken);
+        return Page();
+    }
+
+    private void CheckPercentage()
+    {
+        if (Input.DiscountType == "percent" && Input.Value is > 100)
+        {
+            ModelState.AddModelError("Input.Value", "Percentage discount must be between 1 and 100.");
+        }
+    }
+
+    private PromoCode BuildPromo(string code) => new()
+    {
+        Code = code,
+        Description = string.IsNullOrWhiteSpace(Input.Description) ? null : Input.Description.Trim(),
+        PercentOff = Input.DiscountType == "percent"
+            ? (int)Math.Round(Input.Value!.Value, MidpointRounding.AwayFromZero)
+            : null,
+        AmountOffCents = Input.DiscountType == "amount"
+            ? (int)Math.Round(Input.Value!.Value * 100m, MidpointRounding.AwayFromZero)
+            : null,
+        ExpiresOn = Input.ExpiresOn,
+        MaxUses = Input.MaxUses,
+        IsActive = true,
+        IsRestrictedToRecipients = Input.RestrictToRecipients,
+        CreatedAt = clock.GetUtcNow()
+    };
+
+    private (string Subject, string Body) EmailText(PromoCode promo) => (
+        string.IsNullOrWhiteSpace(Input.EmailSubject)
+            ? promo.IsRestrictedToRecipients ? DefaultIndividualSubject : DefaultEveryoneSubject
+            : Input.EmailSubject.Trim(),
+        string.IsNullOrWhiteSpace(Input.EmailBody)
+            ? promo.IsRestrictedToRecipients ? DefaultIndividualBody : DefaultEveryoneBody
+            : Input.EmailBody.Trim());
 
     public async Task<IActionResult> OnPostToggleAsync(int id)
     {

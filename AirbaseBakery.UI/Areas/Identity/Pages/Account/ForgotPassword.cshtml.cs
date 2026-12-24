@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text;
-using System.Text.Encodings.Web;
 using AirbaseBakery.Core.Options;
+using AirbaseBakery.Core.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
@@ -55,10 +55,8 @@ public class ForgotPasswordModel(UserManager<IdentityUser> userManager, IEmailSe
 
             await emailSender.SendEmailAsync(
                 Input.Email.Trim(),
-                "Reset your password",
-                $"<p>Click the button below to reset your Airbase Bakery password:</p>" +
-                $"<p style=\"margin:18px 0;\"><a href='{HtmlEncoder.Default.Encode(callbackUrl)}' style=\"display:inline-block;padding:12px 20px;background:#1E324A;color:#F5F3EE;text-decoration:none;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;font-size:13px;\">Reset Password</a></p>" +
-                $"<p style=\"font-size:13px;color:#4B5D73;\">Or paste this link into your browser:<br/>{HtmlEncoder.Default.Encode(callbackUrl)}</p>");
+                CustomerEmails.PasswordResetSubject,
+                CustomerEmails.PasswordResetBody(callbackUrl));
         }
 
         // Always redirect to confirmation to prevent account enumeration.

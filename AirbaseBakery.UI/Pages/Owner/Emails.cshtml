@@ -152,14 +152,18 @@
                     <button type="button" class="btn btn-outline-secondary" data-preview-width="mobile">Mobile</button>
                 </div>
             </div>
+            <p class="small text-muted mb-2">The logo comes from <a asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; Logos</a>.</p>
             <div class="studio-preview-shell" id="studio-preview-shell">
                 <div class="studio-preview-subject">
                     <span class="text-muted">Subject:</span> <strong id="studio-prev-subject">@Model.Compose.Subject</strong>
                 </div>
                 <div class="studio-preview-card">
                     <div class="studio-preview-header">
-                        <div class="display-font fs-5 fw-bold text-white">Airbase Bakery</div>
-                        <div class="studio-preview-tagline">Faith · Family · Fresh-baked cinnamon rolls</div>
+                        <img class="studio-preview-logo" src="@(Model.LogoUrl ?? EmailBrand.DefaultLogoPath)" alt="" width="52" height="52"/>
+                        <div>
+                            <div class="display-font fs-5 fw-bold text-white">Airbase Bakery</div>
+                            <div class="studio-preview-tagline">Faith · Family · Homemade cinnamon rolls</div>
+                        </div>
                     </div>
                     <img id="studio-prev-hero" class="studio-preview-hero" alt="" hidden/>
                     <div class="p-4">
@@ -185,6 +189,33 @@
         </div>
     </div>
 </form>
+
+<section class="panel mb-4" id="samples" aria-labelledby="samples-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h2 id="samples-heading" class="h5 mb-1">See what customers get</h2>
+            <p class="small text-muted mb-0">Sends a copy with made-up order details to <strong>@Model.OwnerEmail</strong>. Customers get nothing.</p>
+        </div>
+        <form method="post" asp-page-handler="SendSample">
+            <button type="submit" class="btn btn-outline-primary btn-sm">Send me all @EmailSamples.All.Count</button>
+        </form>
+    </div>
+    <ul class="list-unstyled mb-0">
+        @foreach (EmailSample sample in EmailSamples.All)
+        {
+            <li class="studio-sample">
+                <div>
+                    <div class="fw-semibold small">@sample.Name</div>
+                    <div class="small text-muted">@sample.When</div>
+                </div>
+                <form method="post" asp-page-handler="SendSample">
+                    <input type="hidden" name="key" value="@sample.Key"/>
+                    <button type="submit" class="btn btn-outline-secondary btn-sm text-nowrap" aria-label="Send me the @sample.Name sample">Send me one</button>
+                </form>
+            </li>
+        }
+    </ul>
+</section>
 
 <!-- Subscribers + Campaign History -->
 <div class="row g-4" id="subscribers">

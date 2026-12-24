@@ -35,6 +35,7 @@ public class OrderNotificationTests
             MsOptions.Create(new EmailOptions { Owner = owner, }),
             clock,
             new OrderConfirmationService(store.Db),
+            new EmailBrand(store.Db, MsOptions.Create(new StripeOptions())),
             NullLogger<OrderNotifications>.Instance);
 
     private async Task<Order> AddOrderAsync(string paymentStatus = PaymentStatuses.Paid)

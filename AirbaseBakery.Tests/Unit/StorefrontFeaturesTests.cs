@@ -159,6 +159,7 @@ public class StorefrontFeaturesTests
                 Options.Create(new EmailOptions { Owner = "owner@example.com" }),
                 TimeProvider.System,
                 confirmations,
+                new EmailBrand(db, Options.Create(new StripeOptions())),
                 NullLogger<OrderNotifications>.Instance),
             confirmations);
         await webhook.HandleAsync(StripePayloads.Parse(
@@ -205,6 +206,7 @@ public class StorefrontFeaturesTests
             Options.Create(new EmailOptions { Owner = "owner@example.com" }),
             TimeProvider.System,
             new OrderConfirmationService(db),
+            new EmailBrand(db, Options.Create(new StripeOptions())),
             NullLogger<OrderNotifications>.Instance);
 
         bool result = await notifications.SendReadyForPickupAsync(order.Id);
