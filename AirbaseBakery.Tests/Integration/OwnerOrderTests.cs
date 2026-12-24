@@ -233,38 +233,6 @@ public class OwnerOrderTests
     }
 
     [Test]
-    public async Task OwnerSetsTheMinimumNotice()
-    {
-        using var factory = new StoreFactory();
-        HttpClient client = await factory.CreateOwnerBrowserAsync();
-
-        using HttpResponseMessage response = await client.PostFormAsync(
-            "/Owner/Calendar",
-            new Dictionary<string, string> { ["NoticeDays"] = "7", },
-            "/Owner/Calendar?handler=Notice");
-
-        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await client.GetStringAsync("/Owner/Calendar")).Should().Contain("value=\"7\"");
-        (await client.GetStringAsync("/Catalog")).Should().NotContain("Please order at least");
-    }
-
-    [Test]
-    public async Task NegativeNoticeIsRejectedAndTheNoticeIsUnchanged()
-    {
-        using var factory = new StoreFactory();
-        HttpClient client = await factory.CreateOwnerBrowserAsync();
-
-        using HttpResponseMessage response = await client.PostFormAsync(
-            "/Owner/Calendar",
-            new Dictionary<string, string> { ["NoticeDays"] = "-1", },
-            "/Owner/Calendar?handler=Notice");
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK, "the form is shown again with the error");
-        (await client.GetStringAsync("/Owner/Calendar")).Should().Contain("value=\"3\"");
-        (await client.GetStringAsync("/Catalog")).Should().NotContain("Please order at least");
-    }
-
-    [Test]
     public async Task BlockingOverlappingRangesClosesEachDayOnce()
     {
         using var factory = new StoreFactory();

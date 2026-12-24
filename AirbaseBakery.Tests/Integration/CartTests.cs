@@ -155,7 +155,7 @@ public class CartTests
     }
 
     [Test]
-    public async Task CheckoutRejectsDatesInsideTheNoticePeriodWithoutCreatingAnOrder()
+    public async Task CheckoutRejectsDatesThatAreNotOpenWithoutCreatingAnOrder()
     {
         using var factory = new StoreFactory();
         int rollId = await factory.SeedProductAsync();
@@ -167,7 +167,7 @@ public class CartTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync()).Should()
-            .Contain("minimum notice")
+            .Contain("not currently open for orders")
             .And.Contain("facebook.com/p/Airbase-Bakery");
         (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(0);
     }

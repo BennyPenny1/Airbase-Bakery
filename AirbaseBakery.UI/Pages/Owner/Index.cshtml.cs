@@ -20,7 +20,6 @@ public class IndexModel(
     public int VisibleBakes { get; private set; }
     public int TotalBakes { get; private set; }
     public int SubscriberCount { get; private set; }
-    public int NoticeDays { get; private set; }
     public int FailedNotifications { get; private set; }
     public bool HasProducts { get; private set; }
     public long Revenue30Days { get; private set; }
@@ -41,7 +40,6 @@ public class IndexModel(
         HasProducts = TotalBakes > 0;
         FailedNotifications = await db.Orders.CountAsync(o =>
             o.PaymentStatus == PaymentStatuses.Paid && o.NotificationSentAt == null && o.NotificationError != null);
-        NoticeDays = await calendar.GetNoticeDaysAsync();
 
         UpcomingPickups = (await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true)).Take(4).ToList();
 

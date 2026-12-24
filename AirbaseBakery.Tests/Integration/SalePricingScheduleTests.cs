@@ -90,6 +90,14 @@ public class SalePricingScheduleTests
     public async Task OrderKeepsTheSalePriceItWasPlacedAt()
     {
         StoreCalendar calendar = Calendar();
+        PickupDay day = new()
+        {
+            Date = new DateOnly(2030, 6, 6),
+            IsPublished = true,
+            Items = [new PickupDayItem { ProductId = product.Id, SalePriceCents = 350, }],
+        };
+        store.Db.PickupDays.Add(day);
+        await store.Db.SaveChangesAsync();
         var orders = new PickupOrders(store.Db, calendar, new CartPricing(store.Db, calendar), clock);
 
         Order order = await orders.CreateAsync(
@@ -100,7 +108,7 @@ public class SalePricingScheduleTests
         order.Items.Single().UnitPriceCents.Should().Be(350);
         order.TotalCents.Should().Be(700);
 
-        product.SalePriceCents = 250;
+        day.Items[0].SalePriceCents = 250;
         product.PriceCents = 600;
         await store.Db.SaveChangesAsync();
 

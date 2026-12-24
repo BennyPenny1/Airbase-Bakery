@@ -60,9 +60,9 @@ public sealed record PickupDaySnapshot(
     IReadOnlyList<PickupDayItemSnapshot> Items,
     int PaidOrderCount,
     bool IsOrderCutoffPassed,
-    bool IsAtOrderCapacity)
+    bool IsAtOrderCapacity,
+    int TotalReserved)
 {
-    public int TotalReserved => Items.Sum(x => x.ReservedQuantity);
 
     public int? TotalStockLimit
     {
@@ -124,11 +124,10 @@ public sealed record PickupDaySnapshot(
 public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 {
     /// <summary>
-    /// True once the owner has scheduled at least one pickup date.
-    /// When false, the storefront gracefully supports legacy open-calendar mode.
+    /// The shopper this availability is for. Rolls held by their own unfinished checkout still count as available
+    /// to them, so going back to the cart never tells them their own rolls are sold out.
     /// </summary>
-    public Task<bool> UsesScheduledPickupDaysAsync(CancellationToken cancellationToken = default) =>
-        db.PickupDays.AsNoTracking().AnyAsync(cancellationToken);
+    public string? CurrentCustomerId { get; set; }
 
     public async Task<List<PickupDaySnapshot>> GetUpcomingPickupDaysAsync(
         bool includeUnpublished = false,
@@ -147,6 +146,11 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         }
 
         List<PickupDay> days = await query.OrderBy(d => d.Date).ToListAsync(cancellationToken);
+        if (!includeUnpublished)
+        {
+            days.ForEach(RemoveHiddenFlavors);
+        }
+
         return await BuildSnapshotsAsync(days, cancellationToken);
     }
 
@@ -181,6 +185,11 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         if (day is null)
         {
             return null;
+        }
+
+        if (!includeUnpublished)
+        {
+            RemoveHiddenFlavors(day);
         }
 
         List<PickupDaySnapshot> snapshots = await BuildSnapshotsAsync([day], cancellationToken);
@@ -285,6 +294,10 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         return null;
     }
 
+    /// <summary>Customers never see or order a flavor the owner has hidden or not priced, even on a scheduled date.</summary>
+    private static void RemoveHiddenFlavors(PickupDay day) =>
+        day.Items = day.Items.Where(i => i.Product.IsAvailable && i.Product.PriceCents > 0).ToList();
+
     private async Task<List<PickupDaySnapshot>> BuildSnapshotsAsync(
         List<PickupDay> days,
         CancellationToken cancellationToken)
@@ -306,15 +319,30 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             .GroupBy(o => o.PickupDate)
             .ToDictionary(g => g.Key, g => g.Count());
 
+        int? maxOrdersPerDay = await calendar.GetMaxOrdersPerDayAsync(cancellationToken);
+        Dictionary<DateOnly, int> heldCountsByDate = maxOrdersPerDay is > 0
+            ? (await db.Orders.AsNoTracking()
+                .Where(o => o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder &&
+                            o.CustomerId != CurrentCustomerId && dates.Contains(o.PickupDate))
+                .Select(o => o.PickupDate)
+                .ToListAsync(cancellationToken))
+            .GroupBy(d => d)
+            .ToDictionary(g => g.Key, g => g.Count())
+            : [];
+
         var reservedLines = await db.OrderItems.AsNoTracking()
-            .Where(i => i.ProductId != null &&
-                        i.Order.PaymentStatus == PaymentStatuses.Paid &&
+            .Where(i => (i.Order.PaymentStatus == PaymentStatuses.Paid ||
+                         i.Order.PaymentStatus == PaymentStatuses.Refunding ||
+                         (i.Order.PaymentStatus == PaymentStatuses.Pending && i.Order.CustomerId != CurrentCustomerId)) &&
                         !i.Order.IsCustomOrder &&
                         dates.Contains(i.Order.PickupDate))
-            .Select(i => new { i.Order.PickupDate, ProductId = i.ProductId!.Value, i.Quantity })
+            .Select(i => new { i.Order.PickupDate, i.ProductId, i.Quantity })
             .ToListAsync(cancellationToken);
 
-        Dictionary<(DateOnly Date, int ProductId), int> reservedByDateAndProduct = reservedLines
+        Dictionary<DateOnly, int> reservedByDate = reservedLines
+            .GroupBy(x => x.PickupDate)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+        Dictionary<(DateOnly Date, int? ProductId), int> reservedByDateAndProduct = reservedLines
             .GroupBy(x => (x.PickupDate, x.ProductId))
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
 
@@ -322,10 +350,12 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         foreach (PickupDay day in days)
         {
             int paidCount = orderCountsByDate.GetValueOrDefault(day.Date);
-            const bool isAtCapacity = false;
+            bool isAtCapacity = maxOrdersPerDay is > 0 &&
+                                paidCount + heldCountsByDate.GetValueOrDefault(day.Date) >= maxOrdersPerDay;
             bool cutoffPassed = day.OrdersClosedManually || day.Date < today || (day.OrderCutoffDate is { } cutoff && today > cutoff);
 
-            int dayReservedTotal = day.Items.Sum(i => reservedByDateAndProduct.GetValueOrDefault((day.Date, i.ProductId)));
+            // Every roll sold or held for the date counts, even a flavor since taken off the lineup.
+            int dayReservedTotal = reservedByDate.GetValueOrDefault(day.Date);
             int? dayRemainingRolls = day.MaxTotalRolls is > 0 ? Math.Max(0, day.MaxTotalRolls.Value - dayReservedTotal) : null;
 
             var itemSnapshots = day.Items
@@ -369,7 +399,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 })
                 .ToList();
 
-            result.Add(new PickupDaySnapshot(day, itemSnapshots, paidCount, cutoffPassed, isAtCapacity));
+            result.Add(new PickupDaySnapshot(day, itemSnapshots, paidCount, cutoffPassed, isAtCapacity, dayReservedTotal));
         }
 
         return result;

@@ -50,6 +50,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<StoreCalendar>();
         services.AddScoped<CalendarFeed>();
         services.AddScoped<PickupScheduleService>();
+        services.AddScoped<CheckoutHolds>();
         services.AddScoped<PickupBroadcastService>();
         services.AddScoped<CartPricing>();
         services.AddScoped<PickupOrders>();

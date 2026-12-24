@@ -60,27 +60,9 @@
         <summary class="h5">Pickup settings</summary>
         <div class="row g-3 mt-1">
             <div class="col-md-6 col-xl-4">
-                <form method="post" asp-page-handler="Notice" class="panel h-100">
-                    <h2 class="h5">Usual notice</h2>
-                    <p class="text-muted small">Customers can't pick a pickup day sooner than this. Bakes with their own
-                        notice
-                        (set on the bake) use theirs instead.</p>
-                    <label class="form-label" asp-for="NoticeDays">Days' notice</label>
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="qty" data-qty>
-                            <button type="button" data-step="-1" aria-label="One day less">&minus;</button>
-                            <input asp-for="NoticeDays" type="number" min="0" max="365"/>
-                            <button type="button" data-step="1" aria-label="One day more">+</button>
-                        </div>
-                        <button class="btn btn-primary">Save</button>
-                    </div>
-                    <span asp-validation-for="NoticeDays" class="text-danger small"></span>
-                </form>
-            </div>
-            <div class="col-md-6 col-xl-4">
                 <form method="post" asp-page-handler="DailyLimit" class="panel h-100">
                     <h2 class="h5">Daily order limit</h2>
-                    <p class="text-muted small">Automatically close a pickup day once this many paid orders are booked.
+                    <p class="text-muted small">Close a pickup date once this many orders are booked.
                         Leave blank or 0 for unlimited.</p>
                     <label class="form-label" asp-for="MaxOrdersPerDay">Max orders per day</label>
                     <div class="d-flex align-items-center gap-3">

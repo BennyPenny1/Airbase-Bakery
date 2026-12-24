@@ -961,7 +961,7 @@ public class PickupDropsEmailsAndContactTests
     {
         using var factory = new StoreFactory();
         int rollId = await factory.SeedProductAsync("Classic Roll", 500);
-        int removedId = await factory.SeedProductAsync("Removed Roll", 500);
+        int removedId = await factory.SeedProductAsync("Removed Roll", 500, schedule: false);
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
         DateOnly closedDrop = today.AddDays(3);
         DateOnly nextOpenDrop = today.AddDays(10);

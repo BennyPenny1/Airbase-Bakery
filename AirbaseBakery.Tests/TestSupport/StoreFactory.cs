@@ -139,12 +139,16 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
         return await query(scope.ServiceProvider.GetRequiredService<StoreDbContext>());
     }
 
-    /// <summary>Adds a product to the catalog and returns its id.</summary>
+    /// <summary>The open pickup date seeded products go on; also what <c>CheckoutAsync</c> orders for.</summary>
+    public static readonly DateOnly OpenPickupDate = new(2099, 1, 1);
+
+    /// <summary>Adds a product to the catalog and to <see cref="OpenPickupDate"/>'s lineup, and returns its id.</summary>
     public async Task<int> SeedProductAsync(
         string name = "Classic roll",
         int priceCents = 425,
         bool isAvailable = true,
-        int minimumQuantity = 1)
+        int minimumQuantity = 1,
+        bool schedule = true)
     {
         int id = 0;
         await WithDbAsync(async db =>
@@ -154,6 +158,18 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
                 Name = name, PriceCents = priceCents, IsAvailable = isAvailable, MinimumQuantity = minimumQuantity,
             };
             db.Products.Add(product);
+            if (schedule)
+            {
+                PickupDay? day = await db.PickupDays.SingleOrDefaultAsync(d => d.Date == OpenPickupDate);
+                if (day is null)
+                {
+                    day = new PickupDay { Date = OpenPickupDate, IsPublished = true, };
+                    db.PickupDays.Add(day);
+                }
+
+                day.Items.Add(new PickupDayItem { Product = product, });
+            }
+
             await db.SaveChangesAsync();
             id = product.Id;
         });

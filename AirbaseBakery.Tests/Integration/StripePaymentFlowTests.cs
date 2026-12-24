@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AirbaseBakery.Tests;
 
@@ -30,6 +32,58 @@ public class StripePaymentFlowTests
         return (client, int.Parse(checkout.Location()!["/Checkout?orderId=".Length..]));
     }
 
+
+    [Test]
+    public async Task StartingCheckoutAgainReplacesTheEarlierUnpaidOrder()
+    {
+        var stripe = FakeStripe.Accepting();
+        using var factory = new StoreFactory(FakeStripe.Settings(), stripeHandler: stripe);
+        int rollId = await factory.SeedProductAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            (await db.PickupDays.SingleAsync()).MaxTotalRolls = 2;
+            await db.SaveChangesAsync();
+        });
+        (HttpClient client, int firstId) = await PlaceOrderAsync(factory, rollId);
+
+        using HttpResponseMessage again = await client.CheckoutAsync();
+
+        again.Location().Should().StartWith("/Checkout?orderId=", "the customer's own held rolls are still theirs");
+        stripe.Intents["pi_fake_" + firstId].Status.Should().Be("canceled");
+        List<Order> orders = await factory.QueryDbAsync(db => db.Orders.OrderBy(o => o.Id).ToListAsync());
+        orders.Select(o => o.PaymentStatus).Should().Equal(PaymentStatuses.Expired, PaymentStatuses.Pending);
+    }
+
+    [Test]
+    public async Task AbandonedCheckoutsReleaseTheirRollsUnlessTheyWereJustPaid()
+    {
+        var stripe = FakeStripe.Accepting();
+        using var factory = new StoreFactory(FakeStripe.Settings(), stripeHandler: stripe);
+        int rollId = await factory.SeedProductAsync();
+        (_, int abandoned) = await PlaceOrderAsync(factory, rollId);
+        (_, int paidAtStripe) = await PlaceOrderAsync(factory, rollId);
+        (_, int recent) = await PlaceOrderAsync(factory, rollId);
+        stripe.Intents["pi_fake_" + paidAtStripe].Status = "succeeded";
+        await factory.WithDbAsync(async db =>
+        {
+            foreach (Order order in await db.Orders.Where(o => o.Id != recent).ToListAsync())
+            {
+                order.CreatedAt = DateTimeOffset.UtcNow.AddHours(-1);
+            }
+
+            await db.SaveChangesAsync();
+        });
+
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<CheckoutHolds>().ReleaseAbandonedAsync();
+        }
+
+        Dictionary<int, string> statuses = await factory.QueryDbAsync(db => db.Orders.ToDictionaryAsync(o => o.Id, o => o.PaymentStatus));
+        statuses[abandoned].Should().Be(PaymentStatuses.Expired);
+        statuses[paidAtStripe].Should().Be(PaymentStatuses.Pending, "the webhook will mark it paid");
+        statuses[recent].Should().Be(PaymentStatuses.Pending);
+    }
 
     private static async Task<HttpResponseMessage> PostWebhookAsync(
         HttpClient client,

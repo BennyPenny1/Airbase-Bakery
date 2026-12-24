@@ -85,7 +85,7 @@ public partial class OwnerPhotoTests
 
         string homeHtml = await factory.CreateBrowser().GetStringAsync("/");
         homeHtml.Should().Contain(topDownUrl);
-        Regex.Matches(homeHtml, Regex.Escape($"src=\"{topDownUrl}\"")).Count.Should().BeGreaterThanOrEqualTo(2,
+        Regex.Matches(homeHtml, Regex.Escape($"src=\"{topDownUrl}?w=")).Count.Should().BeGreaterThanOrEqualTo(2,
             "the second roll without a top-down photo should reuse the previous roll's top-down photo");
 
         // Remove the top-down photo from the first bake

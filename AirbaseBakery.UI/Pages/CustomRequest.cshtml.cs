@@ -310,10 +310,7 @@ public class CustomRequestModel(
             .Where(p => p.IsActiveInCatalog(today))
             .ToList();
 
-        if (await schedule.UsesScheduledPickupDaysAsync())
-        {
-            List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
-            OpenUpcomingPickups = upcoming.Where(p => !p.IsOrderCutoffPassed).ToList();
-        }
+        List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
+        OpenUpcomingPickups = upcoming.Where(p => !p.IsOrderCutoffPassed).ToList();
     }
 }

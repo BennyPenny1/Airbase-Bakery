@@ -8,6 +8,9 @@ namespace AirbaseBakery.Core.Services;
 /// <summary>Creates pending pickup orders with server-side price snapshots.</summary>
 public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing pricing, TimeProvider clock)
 {
+    // Checking stock and saving the order must happen as one step, or two people could both get the last rolls.
+    private static readonly SemaphoreSlim StockGate = new(1);
+
     /// <summary>Throws <see cref="ArgumentException"/> with a customer-facing message when the order is not allowed.</summary>
     public async Task<Order> CreateAsync(
         string customerId,
@@ -24,6 +27,39 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         string? customerNotes,
         string? promoCode,
         CancellationToken cancellationToken = default)
+    {
+        await StockGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!db.Database.IsSqlServer())
+            {
+                return await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, cancellationToken);
+            }
+
+            // SQL Server means there may be several web servers, so the database has to serialize this step too.
+            return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(
+                    System.Data.IsolationLevel.Serializable,
+                    cancellationToken);
+                Order order = await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return order;
+            });
+        }
+        finally
+        {
+            StockGate.Release();
+        }
+    }
+
+    private async Task<Order> CreateCoreAsync(
+        string customerId,
+        DateOnly pickupDate,
+        IReadOnlyDictionary<int, int> quantities,
+        string? customerNotes,
+        string? promoCode,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(customerId) ||
             quantities.Count == 0 ||
@@ -44,21 +80,14 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         }
 
         var schedule = new PickupScheduleService(db, calendar);
-        bool usesScheduledDays = await schedule.UsesScheduledPickupDaysAsync(cancellationToken);
-        if (usesScheduledDays)
+        string? scheduleError = await schedule.ValidateOrderForPickupDayAsync(pickupDate, quantities, cancellationToken);
+        if (scheduleError is not null)
         {
-            string? scheduleError = await schedule.ValidateOrderForPickupDayAsync(pickupDate, quantities, cancellationToken);
-            if (scheduleError is not null)
-            {
-                throw new ArgumentException(scheduleError);
-            }
-        }
-        else if (!await calendar.IsAvailableAsync(pickupDate, quantities.Keys, cancellationToken))
-        {
-            throw new ArgumentException("That pickup date is unavailable or does not meet the minimum notice.");
+            throw new ArgumentException(scheduleError);
         }
 
-        CartSummary cart = await pricing.PriceAsync(quantities, usesScheduledDays ? pickupDate : null, cancellationToken);
+        pricing.CurrentCustomerId = null;
+        CartSummary cart = await pricing.PriceAsync(quantities, pickupDate, cancellationToken);
         if (cart.UnavailableProductIds.Count > 0 || cart.Lines.Count != quantities.Count)
         {
             throw new ArgumentException("One or more products are no longer available. Please review your cart.");
@@ -141,7 +170,16 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                 .ToList()
         };
         db.Orders.Add(order);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            db.Entry(order).State = EntityState.Detached;
+            throw;
+        }
+
         return order;
     }
 

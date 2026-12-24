@@ -15,10 +15,6 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     private const int MaxRangeDays = 120;
 
     [BindProperty]
-    [Range(0, 365, ErrorMessage = "Notice must be between 0 and 365 days.")]
-    public int NoticeDays { get; set; }
-
-    [BindProperty]
     [Range(0, 500, ErrorMessage = "Daily order limit must be between 0 (unlimited) and 500.")]
     public int? MaxOrdersPerDay { get; set; }
 
@@ -41,7 +37,6 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
 
     public async Task OnGetAsync()
     {
-        NoticeDays = await calendar.GetNoticeDaysAsync();
         MaxOrdersPerDay = await calendar.GetMaxOrdersPerDayAsync();
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
         await LoadAsync();
@@ -134,34 +129,14 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostNoticeAsync()
-    {
-        ModelState.Remove(nameof(From));
-        ModelState.Remove(nameof(To));
-        ModelState.Remove(nameof(MaxOrdersPerDay));
-        ModelState.Remove(nameof(OrdersPaused));
-        ModelState.Remove(nameof(OrdersPausedMessage));
-        if (!ModelState.IsValid)
-        {
-            await LoadAsync();
-            return Page();
-        }
-
-        await calendar.SetNoticeDaysAsync(NoticeDays);
-        TempData.Success($"Customers now need to order at least {NoticeDays} days ahead.");
-        return RedirectToPage();
-    }
-
     public async Task<IActionResult> OnPostDailyLimitAsync()
     {
         ModelState.Remove(nameof(From));
         ModelState.Remove(nameof(To));
-        ModelState.Remove(nameof(NoticeDays));
         ModelState.Remove(nameof(OrdersPaused));
         ModelState.Remove(nameof(OrdersPausedMessage));
         if (!ModelState.IsValid)
         {
-            NoticeDays = await calendar.GetNoticeDaysAsync();
             (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
             await LoadAsync();
             return Page();
@@ -179,11 +154,9 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     {
         ModelState.Remove(nameof(From));
         ModelState.Remove(nameof(To));
-        ModelState.Remove(nameof(NoticeDays));
         ModelState.Remove(nameof(MaxOrdersPerDay));
         if (!ModelState.IsValid)
         {
-            NoticeDays = await calendar.GetNoticeDaysAsync();
             MaxOrdersPerDay = await calendar.GetMaxOrdersPerDayAsync();
             await LoadAsync();
             return Page();
@@ -197,7 +170,6 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     /// <summary>Form fallback for closing a range without JavaScript.</summary>
     public async Task<IActionResult> OnPostBlockAsync()
     {
-        ModelState.Remove(nameof(NoticeDays));
         ModelState.Remove(nameof(MaxOrdersPerDay));
         ModelState.Remove(nameof(OrdersPaused));
         ModelState.Remove(nameof(OrdersPausedMessage));
@@ -213,7 +185,6 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
 
         if (!ModelState.IsValid)
         {
-            NoticeDays = await calendar.GetNoticeDaysAsync();
             await LoadAsync();
             return Page();
         }

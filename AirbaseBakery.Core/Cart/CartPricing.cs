@@ -73,6 +73,9 @@ public static class CartLimits
 /// <summary>Prices cart contents against the current catalog or a scheduled pickup day. Prices always come from the database, never the client.</summary>
 public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
 {
+    /// <inheritdoc cref="PickupScheduleService.CurrentCustomerId"/>
+    public string? CurrentCustomerId { get; set; }
+
     public Task<CartSummary> PriceAsync(
         IReadOnlyDictionary<int, int> quantities,
         CancellationToken cancellationToken = default) =>
@@ -94,7 +97,7 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
 
         if (pickupDate is { } scheduledDate)
         {
-            var scheduleService = new PickupScheduleService(db, resolvedCalendar);
+            var scheduleService = new PickupScheduleService(db, resolvedCalendar) { CurrentCustomerId = CurrentCustomerId };
             PickupDaySnapshot? day = await scheduleService.GetPickupDayAsync(scheduledDate, includeUnpublished: false, cancellationToken);
             if (day is not null)
             {

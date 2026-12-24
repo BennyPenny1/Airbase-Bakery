@@ -24,50 +24,47 @@ public partial class StorefrontTests
             .And.Contain("$4.25")
             .And.NotContain("Hidden roll")
             .And.NotContain("Unpriced roll")
-            .And.Contain("Request for next order")
-            .And.Contain("facebook.com/p/Airbase-Bakery");
+            .And.Contain("Request for next order");
     }
 
     [Test]
-    public async Task CatalogShowsTheSalePriceOnlyDuringTheScheduledDates()
+    public async Task CatalogShowsASalePriceOnlyForThePickupDateItWasSetOn()
     {
         using var factory = new StoreFactory();
-        var today = DateOnly.FromDateTime(
-            TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/London"))
-                .DateTime);
         await factory.WithDbAsync(async db =>
         {
-            db.Products.AddRange(
-                new Product
+            var saleRoll = new Product { Name = "Sale roll", IsAvailable = true, PriceCents = 500, };
+            db.PickupDays.AddRange(
+                new PickupDay
                 {
-                    Name = "Sale roll", IsAvailable = true, PriceCents = 500, SalePriceCents = 350,
-                    SaleStartDate = today, SaleEndDate = today
+                    Date = StoreFactory.OpenPickupDate,
+                    IsPublished = true,
+                    Items = [new PickupDayItem { Product = saleRoll, SalePriceCents = 350, }],
                 },
-                new Product
+                new PickupDay
                 {
-                    Name = "Future roll", IsAvailable = true, PriceCents = 600, SalePriceCents = 400,
-                    SaleStartDate = today.AddDays(1), SaleEndDate = today.AddDays(2)
+                    Date = StoreFactory.OpenPickupDate.AddDays(7),
+                    IsPublished = true,
+                    Items = [new PickupDayItem { Product = saleRoll, }],
                 });
             await db.SaveChangesAsync();
         });
+        HttpClient client = factory.CreateBrowser();
 
-        string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
-
-        catalog.Should()
-            .Contain("Sale roll")
-            .And.Contain("Sale price")
+        (await client.GetStringAsync("/Catalog?date=2099-01-01")).Should()
+            .Contain("Sale price")
             .And.Contain("$3.50")
-            .And.Contain("$5.00")
-            .And.Contain("Future roll")
-            .And.Contain("$6.00")
-            .And.NotContain("$4.00", "a future sale price must not be shown yet");
+            .And.Contain("$5.00");
+        (await client.GetStringAsync("/Catalog?date=2099-01-08")).Should()
+            .Contain("$5.00")
+            .And.NotContain("$3.50", "the sale belongs to the other date");
     }
 
     [Test]
     public async Task HomepageShowsAvailableBakesBeforeAnyFavoritesAreChosen()
     {
         using var factory = new StoreFactory();
-        await factory.SeedProductAsync("Maple pecan", 500);
+        await factory.SeedProductAsync("Maple pecan", 500, schedule: false);
 
         (await factory.CreateBrowser().GetStringAsync("/")).Should()
             .Contain("Maple pecan")
@@ -79,7 +76,7 @@ public partial class StorefrontTests
     public async Task OwnerSeesEditInsteadOfAddToCart()
     {
         using var factory = new StoreFactory();
-        await factory.SeedProductAsync("Roll", 400);
+        await factory.SeedProductAsync("Roll", 400, schedule: false);
         HttpClient client = factory.CreateBrowser();
         (await client.GetStringAsync("/Catalog")).Should().Contain("Request this flavor").And.NotContain("Add to cart").And.NotContain("Add a new bake");
 
@@ -100,12 +97,11 @@ public partial class StorefrontTests
                 ["Store:Channels:2:Url"] = "https://instagram.com/airbasebakery"
             });
 
-        string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
+        string contact = await factory.CreateBrowser().GetStringAsync("/Contact");
 
-        catalog.Should()
+        contact.Should()
             .Contain("facebook.com/p/Airbase-Bakery")
             .And.Contain("mailto:baker@example.com")
-            .And.Contain("Email me")
             .And.Contain("https://instagram.com/airbasebakery");
     }
 

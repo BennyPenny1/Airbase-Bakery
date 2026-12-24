@@ -104,7 +104,7 @@ public class Round3FeatureTests
             "/Cart",
             new Dictionary<string, string>
             {
-                ["PickupDate"] = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(5).ToString("yyyy-MM-dd"),
+                ["PickupDate"] = "2099-01-01",
                 ["PromoCode"] = "VIPONLY"
             },
             "/Cart?handler=Checkout");
@@ -116,7 +116,7 @@ public class Round3FeatureTests
             "/Cart",
             new Dictionary<string, string>
             {
-                ["PickupDate"] = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(5).ToString("yyyy-MM-dd"),
+                ["PickupDate"] = "2099-01-01",
                 ["PromoCode"] = "VIPONLY"
             },
             "/Cart?handler=Checkout");

@@ -29,7 +29,6 @@ public class IndexModel(
         string? PickupDateIso);
 
     public List<Product> Featured { get; private set; } = [];
-    public bool UsesScheduledPickups { get; private set; }
     public PickupDaySnapshot? NextPickup { get; private set; }
     public List<TrayRoll> TrayRolls { get; private set; } = [];
     public int TotalLineupCount { get; private set; }
@@ -41,14 +40,10 @@ public class IndexModel(
     public SiteCopy Copy { get; private set; } = new();
     public ResolvedStoreConfig StoreConfig { get; private set; } = null!;
     public List<Testimonial> Testimonials { get; private set; } = [];
-    public int NoticeDays { get; private set; }
 
     public async Task OnGetAsync()
     {
-        UsesScheduledPickups = await schedule.UsesScheduledPickupDaysAsync();
-        List<PickupDaySnapshot> upcoming = UsesScheduledPickups
-            ? await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false)
-            : [];
+        List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         // Once orders close for a pickup date, always move on to the next open/orderable pickup date.
         NextPickup = upcoming.FirstOrDefault(p => p.IsOrderable);
 
@@ -209,6 +204,5 @@ public class IndexModel(
 
         StoreConfig = await storeConfig.GetAsync();
         Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
-        NoticeDays = await calendar.GetNoticeDaysAsync();
     }
 }

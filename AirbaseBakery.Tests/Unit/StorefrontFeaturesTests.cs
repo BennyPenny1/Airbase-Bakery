@@ -94,7 +94,12 @@ public class StorefrontFeaturesTests
         var orders = new PickupOrders(db, calendar, pricing, TimeProvider.System);
 
         var product = new Product { Name = "Classic Roll", PriceCents = 500, IsAvailable = true, MinimumQuantity = 1 };
-        db.Products.Add(product);
+        db.PickupDays.Add(new PickupDay
+        {
+            Date = calendar.Today.AddDays(5),
+            IsPublished = true,
+            Items = [new PickupDayItem { Product = product, }],
+        });
         db.PromoCodes.Add(new PromoCode
         {
             Code = "MILITARY20",

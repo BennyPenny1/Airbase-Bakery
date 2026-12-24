@@ -56,7 +56,7 @@ else
                         @if (line.ImagePath is not null)
                         {
                             <img class="cart-thumb"
-                                 src="@MediaController.MediaUrl(line.ImagePath)"
+                                 src="@MediaController.MediaUrl(line.ImagePath, 160)"
                                  alt=""
                                  width="72"
                                  height="72"/>
@@ -180,45 +180,24 @@ else
                     </div>
                 }
 
-                @if (Model.UsesScheduledPickups)
+                @if (Model.SelectedPickupDay is { } selected)
                 {
-                    if (Model.SelectedPickupDay is { } selected)
-                    {
-                        <div class="cart-pickup-card mb-3">
-                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                                <span class="cart-pickup-label">Selected pickup date</span>
-                                <a class="m-link small fw-bold" asp-page="/Catalog">Switch date</a>
-                            </div>
-                            <div class="cart-pickup-date">@Format.LongDate(selected.PickupDay.Date)</div>
-                            @if (!string.IsNullOrWhiteSpace(selected.PickupDay.PickupWindow))
-                            {
-                                <div class="small text-muted">@selected.PickupDay.PickupWindow</div>
-                            }
-                            <input type="hidden" asp-for="PickupDate" value="@Format.Iso(selected.PickupDay.Date)"/>
+                    <div class="cart-pickup-card mb-3">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <span class="cart-pickup-label">Selected pickup date</span>
+                            <a class="m-link small fw-bold" asp-page="/Catalog">Switch date</a>
                         </div>
-                    }
-                    else
-                    {
-                        <div class="alert alert-warning small">No upcoming pickup dates are open right now.</div>
-                    }
+                        <div class="cart-pickup-date">@Format.LongDate(selected.PickupDay.Date)</div>
+                        @if (!string.IsNullOrWhiteSpace(selected.PickupDay.PickupWindow))
+                        {
+                            <div class="small text-muted">@selected.PickupDay.PickupWindow</div>
+                        }
+                        <input type="hidden" asp-for="PickupDate" value="@Format.Iso(selected.PickupDay.Date)"/>
+                    </div>
                 }
                 else
                 {
-                    <label class="form-label" asp-for="PickupDate">Pickup date</label>
-                    <input class="form-control"
-                           asp-for="PickupDate"
-                           type="date"
-                           min="@Format.Iso(Model.EarliestPickup)"
-                           required/>
-                    <div class="cart-helper-text mt-1">Earliest pickup is <strong>@Format.LongDate(Model.EarliestPickup)</strong>
-                        (@Model.NoticeDays days' notice).
-                    </div>
-                    @if (Model.BlockedDates.Count > 0)
-                    {
-                        <div class="cart-helper-text">
-                            Unavailable: @string.Join(", ", Model.BlockedDates.Take(8).Select(Format.Date))@(Model.BlockedDates.Count > 8 ? "…" : string.Empty).
-                        </div>
-                    }
+                    <div class="alert alert-warning small">No upcoming pickup dates are open right now.</div>
                 }
 
                 @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
@@ -259,7 +238,7 @@ else
                         <span>Total (USD)</span><span>@Format.Money(Model.Summary.TotalCents)</span>
                     </div>
                 </div>
-                @if (Model.OrdersPaused || (Model.UsesScheduledPickups && Model.SelectedPickupDay is null))
+                @if (Model.OrdersPaused || Model.SelectedPickupDay is null)
                 {
                     <button type="button" class="m-btn m-btn--block mt-3" disabled>
                         <span class="m-btn__label">Ordering paused</span>

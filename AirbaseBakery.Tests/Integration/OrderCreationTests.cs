@@ -12,8 +12,10 @@ namespace AirbaseBakery.Tests;
 public class OrderCreationTests
 {
     private static readonly DateOnly BlockedDate = new(2030, 4, 3);
+    private static readonly DateOnly OpenDate = new(2030, 4, 4);
 
     private InMemoryStore store = null!;
+    private TestClock clock = null!;
     private Product roll = null!;
     private Product hidden = null!;
     private PickupOrders orders = null!;
@@ -22,13 +24,21 @@ public class OrderCreationTests
     public async Task SetUp()
     {
         store = await InMemoryStore.CreateAsync();
-        // 23:30 UTC on 30 March 2030 is still 30 March in London (clocks go forward at 01:00 UTC on the 31st),
-        // so with three days' notice the earliest pickup is 2 April.
-        var clock = new TestClock(new DateTimeOffset(2030, 3, 30, 23, 30, 0, TimeSpan.Zero));
+        clock = new TestClock(new DateTimeOffset(2030, 3, 30, 23, 30, 0, TimeSpan.Zero));
         roll = new Product { Name = "Roll", PriceCents = 425, UnitCostCents = 125, IsAvailable = true, };
         hidden = new Product { Name = "Hidden", PriceCents = 100, IsAvailable = false, };
         store.Db.Products.AddRange(roll, hidden);
         store.Db.BlockedDates.Add(new BlockedDate { Date = BlockedDate, });
+        foreach (DateOnly date in new[] { BlockedDate, OpenDate, })
+        {
+            store.Db.PickupDays.Add(new PickupDay
+            {
+                Date = date,
+                IsPublished = true,
+                Items = [new PickupDayItem { Product = roll, }, new PickupDayItem { Product = hidden, }],
+            });
+        }
+
         await store.Db.SaveChangesAsync();
         orders = new PickupOrders(store.Db, new StoreCalendar(store.Db, clock), new CartPricing(store.Db), clock);
     }
@@ -40,40 +50,82 @@ public class OrderCreationTests
         orders.CreateAsync("customer", pickup, new Dictionary<int, int> { [product.Id] = quantity, });
 
     [Test]
-    public async Task PickupInsideTheNoticePeriodIsRejected() =>
-        await FluentActions.Awaiting(() => PlaceAsync(new DateOnly(2030, 4, 1), roll))
+    public async Task ADateThatWasNeverScheduledIsRejected() =>
+        await FluentActions.Awaiting(() => PlaceAsync(new DateOnly(2030, 4, 5), roll))
             .Should()
             .ThrowAsync<ArgumentException>();
-
-    [Test]
-    public async Task EarliestPickupAfterTheNoticePeriodIsAccepted()
-    {
-        Order order = await PlaceAsync(new DateOnly(2030, 4, 2), roll);
-
-        order.PickupDate.Should().Be(new DateOnly(2030, 4, 2));
-    }
 
     [Test]
     public async Task BlockedPickupDateIsRejected() =>
         await FluentActions.Awaiting(() => PlaceAsync(BlockedDate, roll)).Should().ThrowAsync<ArgumentException>();
 
     [Test]
+    public async Task AnUnpaidCheckoutHoldsItsRollsButNotAgainstTheSameCustomer()
+    {
+        PickupDay day = await store.Db.PickupDays.SingleAsync(d => d.Date == OpenDate);
+        day.MaxTotalRolls = 10;
+        await store.Db.SaveChangesAsync();
+        await PlaceAsync(OpenDate, roll, 8);
+
+        await FluentActions
+            .Awaiting(() => orders.CreateAsync("someone-else", OpenDate, new Dictionary<int, int> { [roll.Id] = 3, }))
+            .Should()
+            .ThrowAsync<ArgumentException>()
+            .WithMessage("Only 2 total rolls left*");
+
+        var schedule = new PickupScheduleService(store.Db, new StoreCalendar(store.Db, clock)) { CurrentCustomerId = "customer", };
+        (await schedule.GetPickupDayAsync(OpenDate))!.TotalRemaining.Should().Be(10);
+    }
+
+    [Test]
+    public async Task RollsOfAFlavorTakenOffTheDateStillCountTowardItsMaximum()
+    {
+        PickupDay day = await store.Db.PickupDays.Include(d => d.Items).SingleAsync(d => d.Date == OpenDate);
+        day.MaxTotalRolls = 10;
+        var loaf = new Product { Name = "Loaf", PriceCents = 300, IsAvailable = true, };
+        day.Items.Add(new PickupDayItem { Product = loaf, });
+        await store.Db.SaveChangesAsync();
+        await PlaceAsync(OpenDate, loaf, 9);
+        store.Db.PickupDayItems.Remove(day.Items.Single(i => i.ProductId == loaf.Id));
+        await store.Db.SaveChangesAsync();
+
+        await FluentActions
+            .Awaiting(() => orders.CreateAsync("someone-else", OpenDate, new Dictionary<int, int> { [roll.Id] = 2, }))
+            .Should()
+            .ThrowAsync<ArgumentException>()
+            .WithMessage("Only 1 total roll left*");
+    }
+
+    [Test]
+    public async Task TheDailyOrderLimitClosesTheDate()
+    {
+        await new StoreCalendar(store.Db, clock).SetMaxOrdersPerDayAsync(1);
+        await PlaceAsync(OpenDate, roll);
+
+        await FluentActions
+            .Awaiting(() => orders.CreateAsync("someone-else", OpenDate, new Dictionary<int, int> { [roll.Id] = 1, }))
+            .Should()
+            .ThrowAsync<ArgumentException>()
+            .WithMessage("*is full*");
+    }
+
+    [Test]
     public async Task HiddenProductCannotBeOrdered() =>
-        await FluentActions.Awaiting(() => PlaceAsync(new DateOnly(2030, 4, 4), hidden))
+        await FluentActions.Awaiting(() => PlaceAsync(OpenDate, hidden))
             .Should()
             .ThrowAsync<ArgumentException>();
 
     [Test]
     public async Task QuantityAboveTheMaximumIsRejected() =>
         await FluentActions
-            .Awaiting(() => PlaceAsync(new DateOnly(2030, 4, 4), roll, CartLimits.MaxQuantityPerProduct + 1))
+            .Awaiting(() => PlaceAsync(OpenDate, roll, CartLimits.MaxQuantityPerProduct + 1))
             .Should()
             .ThrowAsync<ArgumentException>();
 
     [Test]
     public async Task ValidOrderIsPendingAndPricedOnTheServer()
     {
-        Order order = await PlaceAsync(new DateOnly(2030, 4, 4), roll, 2);
+        Order order = await PlaceAsync(OpenDate, roll, 2);
 
         order.PaymentStatus.Should().Be(PaymentStatuses.Pending);
         order.Items.Should().ContainSingle().Which.UnitPriceCents.Should().Be(425);
@@ -83,7 +135,7 @@ public class OrderCreationTests
     [Test]
     public async Task OrderKeepsItsPriceAndCostWhenTheProductChangesLater()
     {
-        await PlaceAsync(new DateOnly(2030, 4, 4), roll);
+        await PlaceAsync(OpenDate, roll);
 
         roll.PriceCents = 500;
         roll.UnitCostCents = 150;

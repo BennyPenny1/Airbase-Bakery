@@ -53,7 +53,14 @@ public class DynamicPricingTests
                 UnitCostCents = unitCostCents,
                 IsAvailable = true,
             };
-            db.Products.Add(product);
+            PickupDay? day = await db.PickupDays.SingleOrDefaultAsync(d => d.Date == StoreFactory.OpenPickupDate);
+            if (day is null)
+            {
+                day = new PickupDay { Date = StoreFactory.OpenPickupDate, IsPublished = true, };
+                db.PickupDays.Add(day);
+            }
+
+            day.Items.Add(new PickupDayItem { Product = product, });
             await db.SaveChangesAsync();
             id = product.Id;
         });
