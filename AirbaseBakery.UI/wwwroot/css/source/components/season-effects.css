@@ -202,6 +202,13 @@ body:has(.ld-inline-bar) .season-effect--still .season-piece {
     }
 }
 
+/* The cart bar's text wraps here, which makes it taller. */
+@media (max-width: 389px) {
+    body:has(.sticky-bag-bar) .season-toggle {
+        bottom: 220px;
+    }
+}
+
 @media (max-width: 480px) {
     body:has(.ld-inline-bar) .season-toggle {
         bottom: 76px;
