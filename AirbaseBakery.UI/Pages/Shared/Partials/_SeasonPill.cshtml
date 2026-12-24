@@ -1,0 +1,7 @@
+@* Marks a bake that is only sold in a season. Shows nothing for a year-round bake, whose season is null. *@
+@using AirbaseBakery.Core.Models
+@model Season?
+@if (Model is not null)
+{
+    <span class="bake-pill bake-pill-season">Seasonal · @Model.Name</span>
+}

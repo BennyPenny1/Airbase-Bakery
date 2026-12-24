@@ -28,6 +28,7 @@ public class CustomRequestModel(
     [BindProperty(SupportsGet = true)]
     public int? ProductId { get; set; }
 
+    public DateOnly Today => calendar.Today;
     public List<Product> CatalogProducts { get; private set; } = [];
     public List<PickupDaySnapshot> OpenUpcomingPickups { get; private set; } = [];
 

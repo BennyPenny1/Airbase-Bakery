@@ -73,6 +73,7 @@
         }
 
         <div class="bake-card-badges">
+            <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="product.SeasonOn(day.PickupDay.Date)"/>
             @if (item.IsOnSale)
             {
                 <span class="bake-pill bake-pill-sale">Sale</span>

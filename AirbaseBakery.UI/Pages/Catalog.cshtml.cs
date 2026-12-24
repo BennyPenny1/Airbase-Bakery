@@ -21,6 +21,7 @@ public class CatalogModel(
 {
     public List<PickupDaySnapshot> UpcomingPickups { get; private set; } = [];
     public PickupDaySnapshot? SelectedPickup { get; private set; }
+    public DateOnly Today => calendar.Today;
     public List<Product> Products { get; private set; } = [];
     public bool OrdersPaused { get; private set; }
     public string? OrdersPausedMessage { get; private set; }

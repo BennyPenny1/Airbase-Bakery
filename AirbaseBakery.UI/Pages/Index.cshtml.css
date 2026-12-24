@@ -303,6 +303,13 @@
     color: var(--color-secondary);
 }
 
+.beans__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+}
+
 .beans__notes {
     max-width: 42ch;
     margin: 0;

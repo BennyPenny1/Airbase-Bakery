@@ -85,6 +85,9 @@ public class Product
     public bool IsInSeason(DateOnly date) =>
         !IsSeasonal || Seasons.On(date) is { } season && SeasonKeys.Contains(season.Key);
 
+    /// <summary>The season this bake is sold in on <paramref name="date"/>; null for a year-round bake.</summary>
+    public Season? SeasonOn(DateOnly date) => IsSeasonal && IsInSeason(date) ? Seasons.On(date) : null;
+
     public bool IsActiveInCatalog(DateOnly date) => IsAvailable && IsInSeason(date);
 
     /// <summary>Shown in the homepage "Customer favorites" section.</summary>

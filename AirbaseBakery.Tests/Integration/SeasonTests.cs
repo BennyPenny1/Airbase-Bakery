@@ -145,6 +145,13 @@ public class SeasonTests
 
         HttpClient guest = factory.CreateBrowser();
         (await guest.GetStringAsync("/")).Should().Contain("Pumpkin Roll").And.NotContain("Peppermint Roll");
+        foreach (string page in new[] { "/", "/Catalog?date=" + InHalloween.ToString("yyyy-MM-dd"), "/CustomRequest" })
+        {
+            string html = WebUtility.HtmlDecode(await guest.GetStringAsync(page));
+            html.Should().Contain("Classic Roll");
+            html.Split("Seasonal · Halloween").Should().HaveCount(2, "only the pumpkin roll is seasonal on {0}", page);
+        }
+
         using IServiceScope scope = factory.Services.CreateScope();
         var schedule = scope.ServiceProvider.GetRequiredService<PickupScheduleService>();
         List<PickupDaySnapshot> days = await schedule.GetUpcomingPickupDaysAsync();

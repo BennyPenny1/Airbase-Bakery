@@ -70,10 +70,16 @@
                                 {
                                     <icon name="brand-mark" class="placeholder-mark"/>
                                 }
-                                @if (product.IsFavorite)
-                                {
-                                    <span class="favorite-badge">★ Customer favorite</span>
-                                }
+                                <div class="bake-card-badges">
+                                    <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="product.SeasonOn(Model.Today)"/>
+                                    @if (product.IsFavorite)
+                                    {
+                                        <span class="bake-pill bake-pill-fav">
+                                            <icon name="star-filled" size="12"/>
+                                            <span>Favorite</span>
+                                        </span>
+                                    }
+                                </div>
                             </div>
                             <div class="body d-flex flex-column flex-grow-1">
                                 <div class="d-flex justify-content-between align-items-start gap-2">

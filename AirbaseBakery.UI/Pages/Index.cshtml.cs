@@ -26,7 +26,8 @@ public class IndexModel(
         bool IsSoldOut,
         int MinimumQuantity,
         int MaxOrderableQuantity,
-        string? PickupDateIso);
+        string? PickupDateIso,
+        Season? Season);
 
     public List<Product> Featured { get; private set; } = [];
     public PickupDaySnapshot? NextPickup { get; private set; }
@@ -122,7 +123,8 @@ public class IndexModel(
                     item.IsSoldOut || !NextPickup.IsOrderable,
                     Math.Max(1, item.Product.MinimumQuantity),
                     Math.Max(Math.Max(1, item.Product.MinimumQuantity), item.MaxOrderableQuantity),
-                    pickupIso);
+                    pickupIso,
+                    item.Product.SeasonOn(NextPickup.PickupDay.Date));
             }).ToList();
             TotalLineupCount = TrayRolls.Count;
             if (TrayRolls.Count > MaxHomepageRolls)
@@ -174,7 +176,8 @@ public class IndexModel(
                     false,
                     Math.Max(1, product.MinimumQuantity),
                     100,
-                    null);
+                    null,
+                    product.SeasonOn(today));
             }).ToList();
             TotalLineupCount = Math.Max(TrayRolls.Count, activeShop.Count);
             if (TrayRolls.Count > MaxHomepageRolls)

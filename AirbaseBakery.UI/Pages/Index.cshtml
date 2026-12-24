@@ -177,7 +177,10 @@
                     IndexModel.TrayRoll roll = Model.TrayRolls[i];
                     <li class="beans__row @(i == 0 ? "is-active" : string.Empty)" data-roll-index="@i">
                         <h3 class="beans__name m-text-2">@roll.Name</h3>
-                        <p class="m-text-3 tabular-nums">@roll.Kicker</p>
+                        <div class="beans__facts">
+                            <p class="m-text-3 tabular-nums mb-0">@roll.Kicker</p>
+                            <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="roll.Season"/>
+                        </div>
                         <p class="beans__notes m-text">
                             @(string.IsNullOrWhiteSpace(roll.Description)
                                 ? "Hand-rolled, proofed slow, and finished with homemade glaze."
