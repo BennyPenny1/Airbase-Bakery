@@ -135,7 +135,7 @@
 }
 
 /* Heading beside photo, ticket below. */
-@container (min-width: 560px) {
+@container (min-width: 640px) {
     .opening__panels {
         grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
         gap: 0;
