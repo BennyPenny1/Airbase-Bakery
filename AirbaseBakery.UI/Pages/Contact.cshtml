@@ -133,9 +133,7 @@
                 <icon name="map-pin" size="18" class="mt-1 flex-shrink-0"/>
                 <div>
                     <div class="fw-bold">Based in @Model.Store.BasedLocation</div>
-                    <div class="small">
-                        Most pickups are at <strong>@Model.Store.CommonPickupLocation</strong> — exact collection details are shared once your order is confirmed and ready.
-                    </div>
+                    <div class="small">Most pickups are at <strong>@Model.Store.CommonPickupLocation</strong>.</div>
                     @if (!string.IsNullOrWhiteSpace(Model.Store.LocationAddress))
                     {
                         <div class="small mt-1">@Model.Store.LocationAddress</div>
@@ -152,7 +150,7 @@
             }
             else
             {
-                <p class="small mb-2">All online orders are for free local pickup. Exact collection details are included once your order is ready.</p>
+                <p class="small mb-2">Pickup is free. I send the exact spot when your order is ready.</p>
             }
 
             @if (Model.NextPickup is { } nextDrop)
@@ -196,7 +194,6 @@
 <section class="contact-faq-section" id="faq" aria-labelledby="faq-heading">
     <div class="contact-faq-inner">
         <div class="text-center mb-4">
-            <p class="m-text-3 mb-1">the quick answers</p>
             <h2 id="faq-heading" class="m-text-2 mb-0">Common questions</h2>
         </div>
         <div class="contact-faq-grid">

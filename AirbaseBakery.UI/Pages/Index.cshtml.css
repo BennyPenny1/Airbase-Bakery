@@ -841,9 +841,8 @@
     }
 
     .roast__step {
-        min-height: 48svh;
-        align-content: end;
-        padding-bottom: 3.4rem;
+        min-height: 0;
+        padding-block: 2.5rem;
     }
 
     .refills {

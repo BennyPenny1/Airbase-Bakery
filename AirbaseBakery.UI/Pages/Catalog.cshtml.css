@@ -249,13 +249,14 @@
 }
 
 .catalog-pickup-grid ::deep .pickup-add-btn {
-    flex: 1 1 140px;
+    flex: 1 1 100px;
 }
 
 .catalog-pickup-grid ::deep .pickup-add-btn .m-btn__label {
     flex: 1 1 auto;
     min-height: 44px;
-    padding: var(--sp-2) var(--sp-3);
+    padding: var(--sp-2);
+    white-space: nowrap;
 }
 
 .catalog-pickup-grid ::deep .carousel-control-prev,
