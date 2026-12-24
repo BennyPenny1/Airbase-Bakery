@@ -12,9 +12,20 @@
 }
 
 .opening__panels {
+    position: relative;
+    /* Keeps the seasonal movement in front of the band's color and behind everything else. */
+    isolation: isolate;
     display: grid;
+    grid-template-rows: repeat(4, auto);
     gap: 1.6rem;
     padding-top: 2.2rem;
+}
+
+/* The movement stops at the ticket, which is the last row, so its details stay easy to read. */
+.opening__panels ::deep .season-scene {
+    grid-row: 1 / 4;
+    /* Down to the ticket's edge, across the gap between the rows. */
+    height: calc(100% + 1.6rem);
 }
 
 /* Phones: the photo goes between the heading and the description. */
@@ -102,6 +113,7 @@
     min-width: 0;
     padding: 2.2rem var(--gutter);
     border-top: var(--hairline) solid currentColor;
+    background: var(--color-primary);
 }
 
 .opening__ticket h2 {
@@ -137,9 +149,14 @@
 /* Heading beside photo, ticket below. */
 @container (min-width: 640px) {
     .opening__panels {
-        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        grid-template: auto auto / minmax(0, 1.1fr) minmax(0, 1fr);
         gap: 0;
         padding-top: 0;
+    }
+
+    .opening__panels ::deep .season-scene {
+        grid-row: 1 / 2;
+        height: 100%;
     }
 
     .opening__say {
@@ -182,7 +199,7 @@
 /* Three panels, once the photo has room for one of its own. */
 @container (min-width: 1200px) {
     .opening__panels {
-        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.2fr);
+        grid-template: auto / minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.2fr);
         min-height: calc(100svh - var(--bar-height));
     }
 

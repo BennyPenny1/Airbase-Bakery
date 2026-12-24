@@ -1,0 +1,24 @@
+@* The season's illustrated border, under the banner on every storefront page. Model: the season's key.
+   The homepage also gets the switch for the movement behind its hero (_SeasonScene.cshtml). *@
+@using AirbaseBakery.UI.Infrastructure
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
+@inject IFileVersionProvider FileVersions
+@model string
+@{
+    // Enough tiles to cover the widest screens; the extra ones are clipped.
+    const int tiles = 11;
+    string art = FileVersions.AddFileVersionToPath(Context.Request.PathBase, $"{Context.Request.PathBase}/img/seasons/{Model}.svg") + "#border";
+    bool isHome = ViewContext.RouteData.Values["page"] is "/Index";
+}
+<div class="season-border @(isHome ? "season-border--arrives" : string.Empty)">
+    <div class="season-border__art" aria-hidden="true">
+        @for (int i = 0; i < tiles; i++)
+        {
+            <svg viewBox="0 0 360 56"><use href="@art"/></svg>
+        }
+    </div>
+    @if (isHome && SeasonEffects.Find(Model) is { } effect)
+    {
+        <button type="button" class="season-switch" id="season-switch" data-effect-name="@effect.Name" hidden></button>
+    }
+</div>

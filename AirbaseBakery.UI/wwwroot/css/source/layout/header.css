@@ -17,6 +17,18 @@
     border-bottom: var(--hairline) solid var(--color-primary);
 }
 
+/* On phones the two halves sit on separate lines. */
+@media (max-width: 480px) {
+    .announcement {
+        flex-direction: column;
+        gap: 0.2rem;
+    }
+
+    .announcement__dot {
+        display: none;
+    }
+}
+
 .announcement__link {
     color: var(--color-surface);
     font-weight: 700;
@@ -328,4 +340,14 @@
     #nav .nav__tools {
         gap: 0.25rem;
     }
+}
+
+.nav__view-as {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
 }

@@ -22,12 +22,13 @@ public class SeasonTests
         HttpClient guest = factory.CreateBrowser();
         (await guest.GetStringAsync("/")).Should()
             .Contain("Happy Halloween")
-            .And.NotContain("seasonal bakes available")
+            .And.Contain("Custom orders welcome")
+            .And.NotContain("Seasonal bakes available now")
             .And.NotContain(OwnerBanner);
 
         await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
 
-        (await guest.GetStringAsync("/")).Should().Contain("Halloween seasonal bakes available");
+        (await guest.GetStringAsync("/")).Should().Contain("Happy Halloween").And.Contain("Seasonal bakes available now");
     }
 
     [Test]
@@ -37,7 +38,7 @@ public class SeasonTests
 
         (await factory.CreateBrowser().GetStringAsync("/")).Should()
             .Contain(OwnerBanner)
-            .And.NotContain("id=\"season-effect\"");
+            .And.NotContain("id=\"season-scene\"");
     }
 
     [Test]
@@ -50,24 +51,24 @@ public class SeasonTests
     }
 
     [Test]
-    public async Task EffectIsOnEveryPageExceptPaymentAndErrorPages()
+    public async Task StorefrontShowsTheSeasonsBorderAndOnlyTheHomepageMoves()
     {
         using StoreFactory factory = On(2027, 10, 8);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        const string border = "/img/seasons/halloween.svg";
+        const string scene = "id=\"season-scene\"";
 
-        // Owner pages include it, hidden by CSS, so it is there when htmx returns to the storefront.
-        foreach (string page in new[] { "/", "/Catalog", "/About", "/Contact", ThemePage })
+        (await owner.GetStringAsync("/")).Should().Contain(border).And.Contain(scene).And.Contain("data-effect-name=\"bats\"");
+        foreach (string page in new[] { "/Catalog", "/About", "/Contact" })
         {
-            (await owner.GetStringAsync(page)).Should()
-                .Contain("data-effect-name=\"bats and leaves\"")
-                .And.NotContain("page--no-effect");
+            (await owner.GetStringAsync(page)).Should().Contain(border).And.NotContain(scene);
         }
 
-        (await owner.GetStringAsync(ThemePage)).Should().NotContain("Happy Halloween");
+        (await owner.GetStringAsync(ThemePage)).Should().NotContain(border).And.NotContain("Happy Halloween");
     }
 
     [Test]
-    public async Task PaymentPageHasNoEffectAndItsLinksLoadTheNextPageInFull()
+    public async Task PaymentPageStaysPlain()
     {
         using StoreFactory factory = On(2027, 10, 8);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
@@ -79,11 +80,10 @@ public class SeasonTests
             await db.SaveChangesAsync();
         });
 
-        string checkout = await owner.GetStringAsync($"/Checkout?orderId={order.Id}");
-
-        checkout.Should().Contain("page--no-effect").And.Contain("id=\"nav\"")
-            .And.NotContain("id=\"season-effect\"")
-            .And.NotContain("hx-boost=\"true\"");
+        (await owner.GetStringAsync($"/Checkout?orderId={order.Id}")).Should()
+            .Contain("id=\"nav\"")
+            .And.NotContain("/img/seasons/")
+            .And.NotContain("id=\"season-scene\"");
     }
 
     [Test]
@@ -112,7 +112,7 @@ public class SeasonTests
         (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Happy Halloween");
 
         await SaveAsync("false", "halloween");
-        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain(OwnerBanner).And.NotContain("id=\"season-effect\"");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain(OwnerBanner).And.NotContain("id=\"season-scene\"");
 
         async Task SaveAsync(string enabled, string seasonKey) =>
             (await owner.PostFormAsync(

@@ -5,10 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>The season the storefront is showing. <paramref name="HasBakes"/> is true when one of its bakes is available.</summary>
-public sealed record StorefrontSeason(Season Season, bool HasBakes)
-{
-    public string BannerText => HasBakes ? Season.BakesMessage : Season.Greeting;
-}
+public sealed record StorefrontSeason(Season Season, bool HasBakes);
 
 /// <summary>Which season's banner and effect the storefront shows, and the owner's switches for them.</summary>
 public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar)

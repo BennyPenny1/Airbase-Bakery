@@ -8,7 +8,7 @@
 @inject SiteCopyReader SiteCopyReader
 @inject SiteThemeReader SiteThemeReader
 @inject IAntiforgery Antiforgery
-@inject SeasonalTheme SeasonalTheme
+@inject StorefrontSeasonReader Season
 @inject IOptions<AirbaseBakery.Core.Options.StripeOptions> SiteOptions
 @{
     bool isErrorPage = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Error", StringComparison.OrdinalIgnoreCase);
@@ -16,16 +16,9 @@
     ResolvedTheme theme = isErrorPage ? SiteThemeReader.GetDefault() : await SiteThemeReader.GetAsync();
     bool isOwnerArea = (Context.Request.Path.Value ?? string.Empty).StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);
     bool enableInlineEditor = !isErrorPage && User.IsInRole(Roles.Owner);
-    StorefrontSeason? season = isErrorPage
-        ? null
-        : await SeasonalTheme.GetAsync(enableInlineEditor ? Context.Request.Query["season"].ToString() : null);
-    // Error pages and pages where customers pay have no seasonal effect. Their links load the next page in full,
-    // because the effect is outside the part htmx replaces.
-    bool allowsSeasonEffect = !isErrorPage && ViewContext.RouteData.Values["page"] is not ("/Checkout" or "/CustomOrder");
-    // Never null: Razor would pass the page's own model instead.
-    string seasonEffect = allowsSeasonEffect ? season?.Season.Key ?? string.Empty : string.Empty;
-    string boostLinks = allowsSeasonEffect ? "true" : "false";
-    ViewData["BoostLinks"] = boostLinks;
+    StorefrontSeason? season = isErrorPage ? null : await Season.GetAsync();
+    // Pages where customers pay stay plain.
+    bool showSeasonBorder = season is not null && !isOwnerArea && ViewContext.RouteData.Values["page"] is not ("/Checkout" or "/CustomOrder");
     string siteOrigin = AirbaseBakery.UI.Controllers.SearchEngineController.Origin(Context.Request, SiteOptions.Value);
     string? shareImage = string.IsNullOrWhiteSpace(siteCopy.HeroPhotoPath)
         ? null
@@ -72,6 +65,10 @@
     <script defer src="~/js/site.js" asp-append-version="true"></script>
     <script defer src="~/js/date-picker.js" asp-append-version="true"></script>
     <script defer src="~/js/little-drum-motion.js" asp-append-version="true"></script>
+    @if (season is not null)
+    {
+        <script defer src="~/js/season-scene.js" asp-append-version="true"></script>
+    }
     @if (enableInlineEditor)
     {
         <script defer src="~/js/inline-editor.js" asp-append-version="true"></script>
@@ -87,26 +84,37 @@
      hx-history="false">
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <header id="nav" class="site-header @(isOwnerArea ? "site-header--owner" : string.Empty)" hx-boost="@boostLinks">
+    <header id="nav" class="site-header @(isOwnerArea ? "site-header--owner" : string.Empty)" hx-boost="true">
         <partial name="/Pages/Shared/Partials/_TopBar.cshtml" model="siteCopy"/>
         <partial name="/Pages/Shared/Partials/_SidebarNav.cshtml" model="siteCopy"/>
     </header>
 
-    <main id="main" tabindex="-1" class="page @(isOwnerArea ? "page--owner" : string.Empty) @(allowsSeasonEffect ? string.Empty : "page--no-effect") @(ViewData["FullWidth"] is true ? "main-fullwidth" : "main-contained")">
+    <main id="main" tabindex="-1" class="page @(isOwnerArea ? "page--owner" : string.Empty) @(ViewData["FullWidth"] is true ? "main-fullwidth" : "main-contained")">
         @if (!isOwnerArea && (season is not null || !string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar)))
         {
-            <div class="announcement" hx-boost="@boostLinks">
+            <div class="announcement" hx-boost="true">
                 @if (season is not null)
                 {
-                    <a class="m-link announcement__link" asp-area="" asp-page="/Catalog">@season.BannerText</a>
+                    <span>@season.Season.Greeting</span>
                 }
                 else
                 {
                     <span site-text-for="@siteCopy.AnnouncementBar"></span>
                 }
-                <span aria-hidden="true">·</span>
-                <a class="m-link announcement__link" asp-area="" asp-page="/CustomRequest">Custom orders welcome</a>
+                <span class="announcement__dot" aria-hidden="true">·</span>
+                @if (season is { HasBakes: true })
+                {
+                    <a class="m-link announcement__link" asp-area="" asp-page="/Catalog">Seasonal bakes available now</a>
+                }
+                else
+                {
+                    <a class="m-link announcement__link" asp-area="" asp-page="/CustomRequest">Custom orders welcome</a>
+                }
             </div>
+        }
+        @if (showSeasonBorder)
+        {
+            <partial name="/Pages/Shared/Partials/_SeasonBorder.cshtml" model="season!.Season.Key"/>
         }
 
         @if (ViewData["FullWidth"] is true)
@@ -128,6 +136,5 @@
     }
     @await RenderSectionAsync("Scripts", false)
 </div>
-<partial name="/Pages/Shared/Partials/_SeasonEffect.cshtml" model="@seasonEffect"/>
 </body>
 </html>

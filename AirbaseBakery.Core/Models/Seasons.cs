@@ -9,13 +9,11 @@ public readonly record struct SeasonDates(DateOnly Start, DateOnly End)
 /// <summary>A holiday season: when it runs, what the banner says, and which effect the storefront shows.</summary>
 /// <param name="Key">Saved with bakes and settings, and names the visual effect. Don't change it once in use.</param>
 /// <param name="Name">What the owner sees.</param>
-/// <param name="BakesMessage">Banner text while a bake attached to this season is available.</param>
-/// <param name="Greeting">Banner text otherwise.</param>
+/// <param name="Greeting">What the banner says.</param>
 /// <param name="DatesFrom">The run that starts in the given year.</param>
 public sealed record Season(
     string Key,
     string Name,
-    string BakesMessage,
     string Greeting,
     Func<int, SeasonDates> DatesFrom)
 {
@@ -34,29 +32,29 @@ public static class Seasons
 {
     public static IReadOnlyList<Season> All { get; } =
     [
-        new("new-years", "New Year's", "New Year's seasonal bakes available", "Happy New Year",
+        new("new-years", "New Year's", "Happy New Year",
             year => new(new(year, 12, 27), new(year + 1, 1, 2))),
-        new("valentines", "Valentine's Day", "Valentine's seasonal bakes available", "Happy Valentine's Day",
+        new("valentines", "Valentine's Day", "Happy Valentine's Day",
             year => new(new(year, 2, 1), new(year, 2, 14))),
-        new("st-patricks", "St. Patrick's Day", "St. Patrick's seasonal bakes available", "Happy St. Patrick's Day",
+        new("st-patricks", "St. Patrick's Day", "Happy St. Patrick's Day",
             year => new(new(year, 3, 10), new(year, 3, 17))),
-        new("easter", "Easter", "Easter seasonal bakes available", "Happy Easter",
+        new("easter", "Easter", "Happy Easter",
             year => new(Later(Easter(year).AddDays(-14), new(year, 3, 18)), Easter(year).AddDays(1))),
-        new("mothers-day", "Mother's Day", "Mother's Day seasonal bakes available", "Happy Mother's Day",
+        new("mothers-day", "Mother's Day", "Happy Mother's Day",
             year => new(Nth(2, DayOfWeek.Sunday, year, 5).AddDays(-10), Nth(2, DayOfWeek.Sunday, year, 5))),
-        new("memorial-day", "Memorial Day", "Memorial Day weekend bakes available", "Remembering those who gave their lives in service",
+        new("memorial-day", "Memorial Day", "Remembering those who gave their lives in service",
             year => new(Last(DayOfWeek.Monday, year, 5).AddDays(-7), Last(DayOfWeek.Monday, year, 5))),
-        new("independence-day", "Fourth of July", "Fourth of July seasonal bakes available", "Happy Fourth of July",
+        new("independence-day", "Fourth of July", "Happy Fourth of July",
             year => new(new(year, 6, 25), new(year, 7, 4))),
-        new("labor-day", "Labor Day", "Labor Day seasonal bakes available", "Happy Labor Day",
+        new("labor-day", "Labor Day", "Happy Labor Day",
             year => new(Nth(1, DayOfWeek.Monday, year, 9).AddDays(-7), Nth(1, DayOfWeek.Monday, year, 9))),
-        new("halloween", "Halloween", "Halloween seasonal bakes available", "Happy Halloween",
+        new("halloween", "Halloween", "Happy Halloween",
             year => new(new(year, 10, 1), new(year, 10, 31))),
-        new("veterans-day", "Veterans Day", "Veterans Day seasonal bakes available", "Thank you, veterans",
+        new("veterans-day", "Veterans Day", "Thank you, veterans",
             year => new(new(year, 11, 4), new(year, 11, 11))),
-        new("thanksgiving", "Thanksgiving", "Thanksgiving seasonal bakes available", "Happy Thanksgiving",
+        new("thanksgiving", "Thanksgiving", "Happy Thanksgiving",
             year => new(new(year, 11, 12), Nth(4, DayOfWeek.Thursday, year, 11))),
-        new("christmas", "Christmas", "Christmas seasonal bakes available", "Merry Christmas",
+        new("christmas", "Christmas", "Merry Christmas",
             year => new(Nth(4, DayOfWeek.Thursday, year, 11).AddDays(1), new(year, 12, 26)))
     ];
 

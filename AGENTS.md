@@ -15,7 +15,7 @@ Before creating or editing any Razor Page (`.cshtml`), layout, partial, styleshe
    - Radii: `0px` square corners everywhere (`--radius-none`), pill buttons only for bag/menu icons (`--radius-pill`), and circles only for circular photo frames and rubber stamps.
 5. **Reuse shared UI partials** under `AirbaseBakery.UI/Pages/Shared/Partials/` (`_TopBar.cshtml`, `_SidebarNav.cshtml`, `_Button.cshtml`, `_Badge.cshtml`, `_SectionHeader.cshtml`, `_Card.cshtml`, `_Footer.cshtml`) and preserve all configurable `SiteCopy` / `StoreSettings` / `ContactChannelConfig` content.
 6. **Owner-editable text** is declared once, as a `SiteCopy` property with `[StringLength]` and `[Display]` (plus `[DefaultText]` when blank should show built-in text). Show it with `site-text-for`, or `<stamp>` for a rubber stamp, and add it to the owner form with `<site-copy-input>`. Do not repeat labels, limits, or default text in pages, scripts, or controllers.
-7. **Seasons** are declared once, in `AirbaseBakery.Core/Models/Seasons.cs` (dates, banner text); each needs an effect with the same key in `AirbaseBakery.UI/Infrastructure/SeasonEffects.cs`. Bakes and settings store only a season's key.
+7. **Seasons** are declared once, in `AirbaseBakery.Core/Models/Seasons.cs` (dates, banner text); each needs, under the same key, a movement in `AirbaseBakery.UI/Infrastructure/SeasonEffects.cs` and a border in `AirbaseBakery.UI/wwwroot/img/seasons/{key}.svg`. Bakes and settings store only a season's key.
 
 ## Build, CSS Bundling & Verification
 
