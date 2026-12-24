@@ -598,3 +598,8 @@
 .stock-dot.is-ok { background: var(--color-secondary); }
 .stock-dot.is-low { background: var(--color-secondary); }
 .stock-dot.is-empty { background: var(--color-error); }
+
+/* Keeps hidden header text inside the scrolling box; otherwise it makes the whole page scroll sideways on phones. */
+.table-responsive {
+    position: relative;
+}

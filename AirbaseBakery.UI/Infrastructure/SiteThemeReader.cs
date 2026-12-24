@@ -103,10 +103,10 @@ public sealed partial class SiteThemeReader(StoreDbContext db, IOptions<Branding
             IsValidHex(overrideHex) ? overrideHex! : IsValidHex(fallbackHex) ? fallbackHex! : hardcoded;
 
         string? logoUrl = !string.IsNullOrWhiteSpace(custom?.LogoImagePath)
-            ? MediaController.MediaUrl(custom.LogoImagePath)
+            ? MediaController.MediaUrl(custom.LogoImagePath, 480)
             : defaults.SafeLogoUrl;
         string? faviconUrl = !string.IsNullOrWhiteSpace(custom?.FaviconImagePath)
-            ? MediaController.MediaUrl(custom.FaviconImagePath)
+            ? MediaController.MediaUrl(custom.FaviconImagePath, 160)
             : logoUrl;
         string? heroUrl = !string.IsNullOrWhiteSpace(custom?.HeroImagePath)
             ? MediaController.MediaUrl(custom.HeroImagePath)

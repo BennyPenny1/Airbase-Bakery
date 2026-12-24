@@ -49,9 +49,14 @@ public class OrdersModel(
             .ThenByDescending(o => o.Id)
             .ToList();
 
+        // Looked up once for the whole list, not once per order.
+        var dates = Orders.Select(o => o.PickupDate).Distinct().ToList();
+        Dictionary<DateOnly, DateOnly?> deadlines = await db.PickupDays.AsNoTracking()
+            .Where(d => dates.Contains(d.Date))
+            .ToDictionaryAsync(d => d.Date, d => d.FreeRefundDeadlineDate, cancellationToken);
         foreach (Order order in Orders)
         {
-            RefundEligibility[order.Id] = await stripeRefunds.GetSelfRefundEligibilityAsync(order, cancellationToken);
+            RefundEligibility[order.Id] = await stripeRefunds.GetSelfRefundEligibilityAsync(order, cancellationToken, deadlines);
             if (order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Refunded)
             {
                 ConfirmationCodes[order.Id] = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);

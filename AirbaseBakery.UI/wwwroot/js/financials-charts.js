@@ -176,17 +176,23 @@
             table.dataset.ledgerBound = "true";
             var limit = Number(table.dataset.initialLimit || 15);
             var expanded = false;
+            var older = document.getElementById("ledger-older");
 
             function applyLedgerFilter() {
                 var selectedType = typeFilter ? typeFilter.value : "all";
                 var q = searchInput ? searchInput.value.trim().toLowerCase() : "";
                 var isFiltering = selectedType !== "all" || q.length > 0;
+                if (older && (isFiltering || expanded)) {
+                    table.tBodies[0].append(...older.content.querySelectorAll("[data-ledger-row]"));
+                    older = null;
+                }
+
                 var visibleMatches = 0;
                 var totalMatches = 0;
 
                 table.querySelectorAll("[data-ledger-row]").forEach(function (row) {
                     var typeOk = selectedType === "all" || row.dataset.ledgerType === selectedType;
-                    var textOk = !q || (row.dataset.ledgerSearch || "").indexOf(q) !== -1;
+                    var textOk = !q || (row.dataset.ledgerDate + " " + row.textContent.toLowerCase()).indexOf(q) !== -1;
                     if (typeOk && textOk) {
                         totalMatches++;
                         var shouldShow = isFiltering || expanded || totalMatches <= limit;

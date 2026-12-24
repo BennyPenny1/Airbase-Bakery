@@ -115,13 +115,13 @@
                 <span asp-validation-for="Input.EndTime" class="text-danger small"></span>
             </div>
             <div class="col-md-6">
-                <label class="form-label" asp-for="Input.Title">Pickup title <span class="text-muted fw-normal">(optional)</span></label>
+                <label class="form-label" asp-for="Input.Title" for="wiz-title">Pickup title <span class="text-muted fw-normal">(optional)</span></label>
                 <input class="form-control form-control-lg" asp-for="Input.Title" placeholder="e.g. Saturday Morning Bake, Holiday Bake" id="wiz-title"/>
             </div>
 
             <div class="col-md-6">
                 <div class="wiz-deadline-box h-100">
-                    <label class="form-label" asp-for="Input.OrderCutoffDate">Order cutoff <span class="text-muted fw-normal">(optional)</span></label>
+                    <label class="form-label" asp-for="Input.OrderCutoffDate" for="wiz-cutoff">Order cutoff <span class="text-muted fw-normal">(optional)</span></label>
                     <input class="form-control" asp-for="Input.OrderCutoffDate" type="date" id="wiz-cutoff"/>
                     <div class="form-text">Last day customers can order. Ordering closes automatically after this date and the storefront moves to the next open pickup date.</div>
                     <span asp-validation-for="Input.OrderCutoffDate" class="text-danger small"></span>
@@ -130,7 +130,7 @@
             <div class="col-md-6">
                 <div class="wiz-deadline-box h-100 @(Model.Input.AllowFreeRefunds && Model.Input.FreeRefundDeadlineDate.HasValue ? string.Empty : "is-refunds-off")" id="wiz-refund-box">
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                        <label class="form-label mb-0" asp-for="Input.FreeRefundDeadlineDate">Free refund deadline</label>
+                        <label class="form-label mb-0" asp-for="Input.FreeRefundDeadlineDate" for="wiz-refund-deadline">Free refund deadline</label>
                         <div class="form-check form-switch mb-0">
                             <input class="form-check-input" asp-for="Input.AllowFreeRefunds" role="switch" id="wiz-allow-refunds"/>
                             <label class="form-check-label small fw-semibold" for="wiz-allow-refunds">Allow free refunds</label>
@@ -152,7 +152,7 @@
             </div>
 
             <div class="col-md-8">
-                <label class="form-label" asp-for="Input.MaxTotalRolls">Max total rolls <span class="text-muted fw-normal">(optional)</span></label>
+                <label class="form-label" asp-for="Input.MaxTotalRolls" for="wiz-max-rolls">Max total rolls <span class="text-muted fw-normal">(optional)</span></label>
                 <input class="form-control tabular-nums" asp-for="Input.MaxTotalRolls" id="wiz-max-rolls" type="number" min="1" max="5000" placeholder="No max (uncapped)"/>
                 <div class="form-text">Shared roll pool across all flavors on this pickup date. Leave blank for no max.</div>
                 <span asp-validation-for="Input.MaxTotalRolls" class="text-danger small"></span>
@@ -160,7 +160,7 @@
             <div class="col-md-4 d-flex align-items-end">
                 <div class="form-check form-switch mb-2">
                     <input class="form-check-input" asp-for="Input.IsPublished" role="switch" id="wiz-published"/>
-                    <label class="form-check-label fw-semibold" asp-for="Input.IsPublished">Publish to storefront</label>
+                    <label class="form-check-label fw-semibold" asp-for="Input.IsPublished" for="wiz-published">Publish to storefront</label>
                 </div>
             </div>
 
@@ -458,16 +458,16 @@
         <div id="wiz-email-builder" class="row g-4" hidden="@(!Model.Input.SendAnnouncement)">
             <div class="col-lg-6">
                 <div class="mb-3">
-                    <label class="form-label" asp-for="Input.EmailSubject">Subject line</label>
+                    <label class="form-label" asp-for="Input.EmailSubject" for="wiz-email-subject">Subject line</label>
                     <input class="form-control" asp-for="Input.EmailSubject" id="wiz-email-subject" placeholder="Fresh cinnamon rolls open for pickup!"/>
                     <span asp-validation-for="Input.EmailSubject" class="text-danger small"></span>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label" asp-for="Input.EmailHeadline">Email headline</label>
+                    <label class="form-label" asp-for="Input.EmailHeadline" for="wiz-email-headline">Email headline</label>
                     <input class="form-control" asp-for="Input.EmailHeadline" id="wiz-email-headline" placeholder="Saturday Morning Bake Is Open"/>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label" asp-for="Input.EmailBody">Personal message / context</label>
+                    <label class="form-label" asp-for="Input.EmailBody" for="wiz-email-body">Personal message / context</label>
                     <textarea class="form-control" asp-for="Input.EmailBody" id="wiz-email-body" rows="5"
                               placeholder="Share what's special about this bake, featured flavors, or a friendly note..."></textarea>
                 </div>
@@ -487,21 +487,21 @@
                                 <button type="button"
                                         class="photo-choice-btn @(Model.Input.SelectedHeroImage == photo.ImagePath ? "is-active" : string.Empty)"
                                         data-hero-pick="@photo.ImagePath"
-                                        data-hero-url="@MediaController.MediaUrl(photo.ImagePath)"
+                                        data-hero-url="@MediaController.MediaUrl(photo.ImagePath, 960)"
                                         title="@photo.Label">
-                                    <img src="@MediaController.MediaUrl(photo.ImagePath)" alt="@photo.Label"/>
+                                    <img src="@MediaController.MediaUrl(photo.ImagePath, 160)" alt="@photo.Label" loading="lazy"/>
                                 </button>
                             }
                         </div>
                     }
-                    <label class="form-label small text-muted" asp-for="Input.UploadedHeroImage">Or upload a new photo (PNG/JPEG)</label>
+                    <label class="form-label small text-muted" asp-for="Input.UploadedHeroImage" for="wiz-hero-upload">Or upload a new photo (PNG/JPEG)</label>
                     <input class="form-control form-control-sm" asp-for="Input.UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="wiz-hero-upload"/>
                     <span asp-validation-for="Input.UploadedHeroImage" class="text-danger small"></span>
                 </div>
 
                 <div class="row g-2 mb-3">
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="Input.EmailCtaLabel">Button text</label>
+                        <label class="form-label small" asp-for="Input.EmailCtaLabel" for="wiz-email-cta">Button text</label>
                         <input class="form-control form-control-sm" asp-for="Input.EmailCtaLabel" id="wiz-email-cta"/>
                     </div>
                     <div class="col-sm-6 d-flex flex-column justify-content-end gap-1">

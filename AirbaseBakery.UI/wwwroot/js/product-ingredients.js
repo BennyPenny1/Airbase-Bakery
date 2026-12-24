@@ -20,7 +20,9 @@
                 row.querySelectorAll("[data-ri-field]").forEach(function (input) {
                     var field = input.getAttribute("data-ri-field");
                     var id = "ri-" + field.toLowerCase() + "-" + idx;
+                    var label = input.labels && input.labels[0];
                     input.id = id;
+                    if (label) label.htmlFor = id;
                     input.name = "Input.RecipeIngredients[" + idx + "]." + field;
                 });
                 row.querySelectorAll("[data-ri-label]").forEach(function (label) {

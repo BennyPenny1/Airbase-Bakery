@@ -25,6 +25,8 @@
 </header>
 
 <form method="post" asp-page-handler="Save" enctype="multipart/form-data" id="theme-studio-form" class="row g-4 align-items-start">
+    @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
+    <button type="submit" hidden></button>
     <input type="hidden" asp-for="Input.PresetName" id="theme-preset-name"/>
     <input type="hidden" asp-for="Input.EditingPaletteId" id="theme-editing-palette-id"/>
     <div class="col-12">
@@ -140,7 +142,7 @@
 
             <!-- Save / Update Named Palette Bar -->
             <div class="palette-save-bar mb-3">
-                <label class="form-label small mb-1" asp-for="Input.PaletteName">Save these 3 colors as a palette</label>
+                <label class="form-label small mb-1" asp-for="Input.PaletteName" for="theme-palette-name-input">Save these 3 colors as a palette</label>
                 <div class="d-flex flex-wrap gap-2">
                     <input class="form-control form-control-sm flex-grow-1 palette-name-input"
                            asp-for="Input.PaletteName"

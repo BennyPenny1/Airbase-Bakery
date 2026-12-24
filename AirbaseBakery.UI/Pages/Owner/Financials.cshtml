@@ -6,6 +6,28 @@
     ViewData["Title"] = "Financials";
     string ActiveRange(string r) => string.Equals(Model.Range, r, StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty;
     const int initialLedgerLimit = 15;
+
+    void LedgerRow(FinancialsModel.LedgerEntry entry)
+    {
+        <tr data-ledger-row data-ledger-type="@entry.Type" data-ledger-date="@Format.Iso(entry.Date)">
+            <td class="text-nowrap">@Format.Date(entry.Date)</td>
+            <td class="text-nowrap"><span class="status-pill @(entry.Type == "Purchase" ? "status-Hidden" : "status-Paid")">@entry.Type</span></td>
+            <td class="text-nowrap small text-muted">@entry.Category</td>
+            <td>
+                <span class="fw-semibold">@entry.Reference</span>
+                <div class="small text-muted">@entry.Description</div>
+            </td>
+            <td class="small">@entry.Counterparty</td>
+            <td class="text-end fw-semibold text-nowrap @(entry.AmountCents < 0 ? "text-danger" : "text-success")">@(entry.AmountCents >= 0 ? "+" : "−")@Format.Money(Math.Abs(entry.AmountCents))</td>
+            <td class="text-end">
+                @if (entry.DeletePurchaseId is int pid)
+                {
+                    <button type="submit" form="ledger-delete-form" formaction="@Url.Page(null, "DeletePurchase", new { id = pid })"
+                            class="btn btn-sm btn-outline-danger" data-confirm="Delete this purchase from your log?">Delete</button>
+                }
+            </td>
+        </tr>
+    }
 }
 
 <header class="owner-page-header">
@@ -436,42 +458,25 @@
                 </tr>
                 </thead>
                 <tbody>
-                @for (int idx = 0; idx < Model.Ledger.Count; idx++)
+                @foreach (FinancialsModel.LedgerEntry entry in Model.Ledger.Take(initialLedgerLimit))
                 {
-                    FinancialsModel.LedgerEntry entry = Model.Ledger[idx];
-                    <tr data-ledger-row
-                        data-ledger-index="@idx"
-                        data-ledger-type="@entry.Type"
-                        data-ledger-search="@($"{entry.Date:yyyy-MM-dd} {entry.Type} {entry.Category} {entry.Reference} {entry.Description} {entry.Counterparty}".ToLowerInvariant())"
-                        hidden="@(idx >= initialLedgerLimit)">
-                        <td class="text-nowrap">@Format.Date(entry.Date)</td>
-                        <td class="text-nowrap">
-                            <span class="status-pill @(entry.Type == "Purchase" ? "status-Hidden" : "status-Paid")">@entry.Type</span>
-                        </td>
-                        <td class="text-nowrap small text-muted">@entry.Category</td>
-                        <td>
-                            <span class="fw-semibold">@entry.Reference</span>
-                            <div class="small text-muted">@entry.Description</div>
-                        </td>
-                        <td class="small">@entry.Counterparty</td>
-                        <td class="text-end fw-semibold text-nowrap @(entry.AmountCents < 0 ? "text-danger" : "text-success")">
-                            @(entry.AmountCents >= 0 ? "+" : "−")@Format.Money(Math.Abs(entry.AmountCents))
-                        </td>
-                        <td class="text-end">
-                            @if (entry.DeletePurchaseId is int pid)
-                            {
-                                <form method="post" asp-page-handler="DeletePurchase" asp-route-id="@pid">
-                                    <button type="submit"
-                                            class="btn btn-sm btn-outline-danger"
-                                            data-confirm="Delete this purchase from your log?">Delete</button>
-                                </form>
-                            }
-                        </td>
-                    </tr>
+                    LedgerRow(entry);
                 }
                 </tbody>
             </table>
         </div>
+        @* A year of sales is thousands of rows, so the older ones stay out of the page until they're searched for or shown. *@
+        <template id="ledger-older">
+            <table>
+                <tbody>
+                @foreach (FinancialsModel.LedgerEntry entry in Model.Ledger.Skip(initialLedgerLimit))
+                {
+                    LedgerRow(entry);
+                }
+                </tbody>
+            </table>
+        </template>
+        <form method="post" id="ledger-delete-form"></form>
         @if (Model.Ledger.Count > initialLedgerLimit)
         {
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top" id="ledger-truncate-bar">

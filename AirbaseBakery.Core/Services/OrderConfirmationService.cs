@@ -127,8 +127,15 @@ public sealed class OrderConfirmationService(StoreDbContext db)
         return await VerifyAsync(order.Id, normalized, cancellationToken);
     }
 
+    private byte[]? secretForThisRequest;
+
     private async Task<byte[]> GetOrCreateSecretAsync(CancellationToken cancellationToken)
     {
+        if (secretForThisRequest is not null)
+        {
+            return secretForThisRequest;
+        }
+
         StoreSettings? settings = await db.StoreSettings.FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
         {
@@ -142,7 +149,7 @@ public sealed class OrderConfirmationService(StoreDbContext db)
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return Convert.FromBase64String(settings.OrderVerificationSecret!);
+        return secretForThisRequest = Convert.FromBase64String(settings.OrderVerificationSecret!);
     }
 
     private static string GenerateSecret()

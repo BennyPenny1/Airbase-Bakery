@@ -203,7 +203,7 @@
                            required/>
                 </div>
                 <div class="col-md-6" id="req-date-wrap" hidden="@(!isDate)">
-                    <label class="form-label" asp-for="Input.ApproximateDate" id="req-date-label">Requested pickup date</label>
+                    <label class="form-label" asp-for="Input.ApproximateDate" for="req-date-input" id="req-date-label">Requested pickup date</label>
                     <input class="form-control"
                            asp-for="Input.ApproximateDate"
                            type="date"
@@ -211,7 +211,7 @@
                            required="@isDate"/>
                 </div>
                 <div class="col-12">
-                    <label class="form-label" asp-for="Input.Description" id="req-desc-label">
+                    <label class="form-label" asp-for="Input.Description" for="req-desc-input" id="req-desc-label">
                         @(isDate ? "Custom bake or notes (optional)" : "Custom flavor or bake idea (optional)")
                     </label>
                     <textarea class="form-control"

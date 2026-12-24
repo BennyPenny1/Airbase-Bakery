@@ -121,7 +121,7 @@
                 <h3 class="h6 mb-3">Add a contact channel</h3>
                 <div class="row g-3">
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.ChannelType">Channel type</label>
+                        <label class="form-label small" asp-for="NewChannel.ChannelType" for="ch-type">Channel type</label>
                         <select class="form-select form-select-sm" asp-for="NewChannel.ChannelType" id="ch-type">
                             <option value="@ContactChannelTypes.Social">Social media / website</option>
                             <option value="@ContactChannelTypes.Email">Email</option>
@@ -129,7 +129,7 @@
                         </select>
                     </div>
                     <div class="col-sm-6" id="ch-platform-wrap">
-                        <label class="form-label small" asp-for="NewChannel.Platform">Platform (sets logo)</label>
+                        <label class="form-label small" asp-for="NewChannel.Platform" for="ch-platform">Platform (sets logo)</label>
                         <select class="form-select form-select-sm" asp-for="NewChannel.Platform" id="ch-platform">
                             @foreach (string platform in SocialPlatforms.All)
                             {
@@ -138,16 +138,16 @@
                         </select>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.Name">Display title</label>
+                        <label class="form-label small" asp-for="NewChannel.Name" for="ch-name">Display title</label>
                         <input class="form-control form-control-sm" asp-for="NewChannel.Name" id="ch-name" placeholder="e.g. Instagram, Email, Text me" required/>
                         <span asp-validation-for="NewChannel.Name" class="text-danger small"></span>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.Subtitle">Short subtitle <span class="text-muted fw-normal">(optional)</span></label>
+                        <label class="form-label small" asp-for="NewChannel.Subtitle" for="ch-subtitle">Short subtitle <span class="text-muted fw-normal">(optional)</span></label>
                         <input class="form-control form-control-sm" asp-for="NewChannel.Subtitle" id="ch-subtitle" placeholder="e.g. Fastest reply on bake days"/>
                     </div>
                     <div class="col-12">
-                        <label class="form-label small" asp-for="NewChannel.Value" id="ch-value-label">Link (https://)</label>
+                        <label class="form-label small" asp-for="NewChannel.Value" for="ch-value" id="ch-value-label">Link (https://)</label>
                         <input class="form-control form-control-sm" asp-for="NewChannel.Value" id="ch-value" placeholder="https://instagram.com/airbasebakery" required/>
                         <span asp-validation-for="NewChannel.Value" class="text-danger small"></span>
                     </div>
@@ -199,24 +199,24 @@
                     </div>
                 </div>
                 <div class="mb-2">
-                    <label class="form-label small" asp-for="Maintenance.Badge">Sign badge</label>
+                    <label class="form-label small" asp-for="Maintenance.Badge" for="maint-badge">Sign badge</label>
                     <input class="form-control form-control-sm" asp-for="Maintenance.Badge" id="maint-badge" maxlength="80" placeholder="Oven warming up"/>
                 </div>
                 <div class="mb-2">
-                    <label class="form-label small" asp-for="Maintenance.Heading">Sign headline</label>
+                    <label class="form-label small" asp-for="Maintenance.Heading" for="maint-heading">Sign headline</label>
                     <input class="form-control form-control-sm" asp-for="Maintenance.Heading" id="maint-heading" maxlength="160" placeholder="We'll be back soon"/>
                 </div>
                 <div class="mb-2">
-                    <label class="form-label small" asp-for="Maintenance.Message">Sign message</label>
+                    <label class="form-label small" asp-for="Maintenance.Message" for="maint-message">Sign message</label>
                     <textarea class="form-control form-control-sm" asp-for="Maintenance.Message" id="maint-message" rows="2" maxlength="600" placeholder="We are undergoing a little maintenance. Thanks for your patience."></textarea>
                 </div>
                 <div class="row g-2 mb-3">
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="Maintenance.BackDate">Expected reopen date</label>
+                        <label class="form-label small" asp-for="Maintenance.BackDate" for="maint-date">Expected reopen date</label>
                         <input class="form-control form-control-sm" asp-for="Maintenance.BackDate" id="maint-date" type="date"/>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="Maintenance.FooterNote">Bottom sign note</label>
+                        <label class="form-label small" asp-for="Maintenance.FooterNote" for="maint-footer">Bottom sign note</label>
                         <input class="form-control form-control-sm" asp-for="Maintenance.FooterNote" id="maint-footer" maxlength="120" placeholder="see you next pickup day!"/>
                     </div>
                 </div>

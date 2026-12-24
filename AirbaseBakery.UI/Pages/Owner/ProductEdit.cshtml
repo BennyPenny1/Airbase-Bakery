@@ -23,6 +23,8 @@
 </header>
 
 <form asp-page="/Owner/ProductEdit" method="post" enctype="multipart/form-data" class="catalog-editor-form">
+    @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
+    <button type="submit" hidden></button>
     <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-4" role="alert"></div>
     <input asp-for="Input.Id" type="hidden"/>
 
@@ -454,7 +456,7 @@
                     <div class="topdown-preview-ring flex-shrink-0">
                         @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
                         {
-                            <img src="@MediaController.MediaUrl(Model.ExistingTopDownImagePath)"
+                            <img src="@MediaController.MediaUrl(Model.ExistingTopDownImagePath, 480)"
                                  alt="Current top-down photo"
                                  id="topdown-preview-img"
                                  width="96"
@@ -467,7 +469,7 @@
                         }
                     </div>
                     <div class="min-w-0 flex-grow-1">
-                        <label class="form-label small mb-1" asp-for="Input.TopDownPhoto">Upload top-down photo</label>
+                        <label class="form-label small mb-1" asp-for="Input.TopDownPhoto" for="topdown-file-input">Upload top-down photo</label>
                         <input class="form-control form-control-sm"
                                asp-for="Input.TopDownPhoto"
                                type="file"
@@ -498,7 +500,7 @@
                         {
                             <li class="photo-tile" data-pending="@(tile.IsPending ? "true" : null)">
                                 <input type="hidden" name="Input.MediaOrder" value="@tile.Key"/>
-                                <img src="@MediaController.MediaUrl(tile.ImagePath)" alt="" width="120" height="90"/>
+                                <img src="@MediaController.MediaUrl(tile.ImagePath, 480)" alt="" width="120" height="90"/>
                                 <span class="tile-badges">
                                     <span class="cover-badge">Cover</span>
                                     @if (tile.IsPending)

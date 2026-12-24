@@ -32,7 +32,8 @@ public sealed class StripeRefunds(
     /// </summary>
     public async Task<(bool Allowed, DateOnly? Deadline)> GetSelfRefundEligibilityAsync(
         Order order,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyDictionary<DateOnly, DateOnly?>? knownDeadlines = null)
     {
         if (order.PaymentStatus != PaymentStatuses.Paid ||
             order.IsCustomOrder ||
@@ -43,10 +44,12 @@ public sealed class StripeRefunds(
             return (false, null);
         }
 
-        DateOnly? deadline = await db.PickupDays.AsNoTracking()
-            .Where(d => d.Date == order.PickupDate)
-            .Select(d => d.FreeRefundDeadlineDate)
-            .FirstOrDefaultAsync(cancellationToken);
+        DateOnly? deadline = knownDeadlines is not null
+            ? knownDeadlines.GetValueOrDefault(order.PickupDate)
+            : await db.PickupDays.AsNoTracking()
+                .Where(d => d.Date == order.PickupDate)
+                .Select(d => d.FreeRefundDeadlineDate)
+                .FirstOrDefaultAsync(cancellationToken);
 
         if (deadline is null)
         {

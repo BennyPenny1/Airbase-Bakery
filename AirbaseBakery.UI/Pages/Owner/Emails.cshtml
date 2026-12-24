@@ -51,7 +51,7 @@
             </fieldset>
 
             <div class="mb-3">
-                <label class="form-label" asp-for="Compose.PickupDayId">Pickup date <span class="text-muted fw-normal" data-studio-audience="@CampaignAudiences.Subscribers" hidden="@forPaidCustomers">(optional)</span></label>
+                <label class="form-label" asp-for="Compose.PickupDayId" for="studio-pickup-select">Pickup date <span class="text-muted fw-normal" data-studio-audience="@CampaignAudiences.Subscribers" hidden="@forPaidCustomers">(optional)</span></label>
                 <select class="form-select" asp-for="Compose.PickupDayId" id="studio-pickup-select">
                     <option value="">No specific date</option>
                     @foreach (PickupDaySnapshot drop in Model.UpcomingPickups)
@@ -65,18 +65,18 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label" asp-for="Compose.Subject">Subject line</label>
+                <label class="form-label" asp-for="Compose.Subject" for="studio-subject">Subject line</label>
                 <input class="form-control" asp-for="Compose.Subject" id="studio-subject" required/>
                 <span asp-validation-for="Compose.Subject" class="text-danger small"></span>
             </div>
 
             <div class="mb-3">
-                <label class="form-label" asp-for="Compose.Headline">Headline inside email</label>
+                <label class="form-label" asp-for="Compose.Headline" for="studio-headline">Headline inside email</label>
                 <input class="form-control" asp-for="Compose.Headline" id="studio-headline"/>
             </div>
 
             <div class="mb-3">
-                <label class="form-label" asp-for="Compose.MessageBody">Message</label>
+                <label class="form-label" asp-for="Compose.MessageBody" for="studio-body">Message</label>
                 <textarea class="form-control" asp-for="Compose.MessageBody" id="studio-body" rows="5" required></textarea>
                 <span asp-validation-for="Compose.MessageBody" class="text-danger small"></span>
             </div>
@@ -96,9 +96,9 @@
                             <button type="button"
                                     class="studio-photo-btn @(Model.Compose.SelectedHeroImage == photo.ImagePath ? "is-active" : string.Empty)"
                                     data-studio-hero="@photo.ImagePath"
-                                    data-studio-hero-url="@MediaController.MediaUrl(photo.ImagePath)"
+                                    data-studio-hero-url="@MediaController.MediaUrl(photo.ImagePath, 960)"
                                     title="@photo.Label">
-                                <img src="@MediaController.MediaUrl(photo.ImagePath)" alt="@photo.Label"/>
+                                <img src="@MediaController.MediaUrl(photo.ImagePath, 160)" alt="@photo.Label" loading="lazy"/>
                             </button>
                         }
                     </div>
@@ -109,7 +109,7 @@
 
             <div class="row g-2 mb-4">
                 <div class="col-sm-6">
-                    <label class="form-label small" asp-for="Compose.CtaLabel">Action button text</label>
+                    <label class="form-label small" asp-for="Compose.CtaLabel" for="studio-cta">Action button text</label>
                     <input class="form-control form-control-sm" asp-for="Compose.CtaLabel" id="studio-cta"/>
                 </div>
                 <div class="col-sm-6 d-flex flex-column justify-content-end gap-1">
