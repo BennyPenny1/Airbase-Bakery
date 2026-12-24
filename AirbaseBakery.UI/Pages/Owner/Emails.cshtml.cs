@@ -177,7 +177,7 @@ public class EmailsModel(
         }
         else if (result.Campaign.FailedCount > 0)
         {
-            TempData.Error($"Sent to {result.Campaign.SentCount} of {result.Campaign.RecipientCount} {noun}s ({result.Campaign.FailedCount} failed). Check logs.");
+            TempData.Error($"Sent to {result.Campaign.SentCount} of {result.Campaign.RecipientCount} {noun}s ({result.Campaign.FailedCount} failed). {result.Campaign.ErrorSummary}");
         }
         else
         {

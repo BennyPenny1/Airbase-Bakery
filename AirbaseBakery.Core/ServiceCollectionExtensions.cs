@@ -25,7 +25,10 @@ public static class ServiceCollectionExtensions
     {
         services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.Section));
         services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.Section));
-        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
+        services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
+        services.AddOptions<EmailOptions>()
+            .Bind(configuration.GetSection(EmailOptions.Section))
+            .ValidateOnStart();
         services.AddSingleton<IValidateOptions<ImageStorageOptions>, ImageStorageOptionsValidator>();
         services.AddOptions<ImageStorageOptions>()
             .Bind(configuration.GetSection(ImageStorageOptions.Section))
@@ -80,11 +83,13 @@ public static class ServiceCollectionExtensions
 
         if (string.Equals(emailProvider, EmailOptions.Resend, StringComparison.OrdinalIgnoreCase))
         {
-            string apiKey = configuration["Email:Resend:ApiKey"] ??
-                            configuration["Email:ApiKey"] ??
-                            throw new InvalidOperationException("Email:Resend:ApiKey is not configured.");
+            string? apiKey = configuration["Email:Resend:ApiKey"] ?? configuration["Email:ApiKey"];
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                throw new InvalidOperationException("Email:Resend:ApiKey is not configured.");
+            }
 
-            services.AddResend(options => { options.ApiToken = apiKey; });
+            services.AddResend(options => { options.ApiToken = apiKey.Trim(); });
 
             services.TryAddScoped<IEmailDelivery, ResendEmailDelivery>();
         }

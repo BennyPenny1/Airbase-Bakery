@@ -190,7 +190,7 @@ public class PickupBroadcastService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to send test campaign email to {Recipient}", recipientEmail);
-            return (false, "Could not send test email. Check your email provider settings and server logs.");
+            return (false, "Could not send the test email. " + EmailDeliveryException.From(ex).Message);
         }
     }
 
@@ -254,31 +254,26 @@ public class PickupBroadcastService(
             return new CampaignSendResult(campaign, false);
         }
 
-        int sent = 0;
-        int failed = 0;
-        string? firstError = null;
-
-        foreach (EmailRecipient recipient in recipients)
+        IReadOnlyList<EmailDeliveryException?> failures = await emailDelivery.SendAllAsync(
+            recipients
+                .Select(r => Compose(draft, campaign.Subject, pickupDay, cleanOrigin, pickupInstructions, r))
+                .ToList(),
+            cancellationToken);
+        foreach ((EmailRecipient recipient, EmailDeliveryException? failure) in recipients.Zip(failures))
         {
-            try
+            if (failure is not null)
             {
-                await emailDelivery.SendAsync(
-                    Compose(draft, campaign.Subject, pickupDay, cleanOrigin, pickupInstructions, recipient),
-                    cancellationToken);
-                sent++;
-            }
-            catch (Exception ex)
-            {
-                failed++;
-                firstError ??= "One or more emails failed to deliver; check server logs and email configuration.";
-                logger.LogError(ex, "Campaign {CampaignId} failed for {Recipient}", campaign.Id, recipient.Source);
+                logger.LogError(failure, "Campaign {CampaignId} failed for {Recipient}", campaign.Id, recipient.Source);
             }
         }
+
+        int failed = failures.Count(f => f is not null);
+        int sent = recipients.Count - failed;
 
         campaign.SentCount = sent;
         campaign.FailedCount = failed;
         campaign.SentAt = clock.GetUtcNow();
-        campaign.ErrorSummary = firstError;
+        campaign.ErrorSummary = failures.FirstOrDefault(f => f is not null)?.Message;
         campaign.Status = failed == 0
             ? CampaignStatuses.Sent
             : sent > 0

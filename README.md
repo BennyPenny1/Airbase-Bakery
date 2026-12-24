@@ -61,7 +61,7 @@ Keep production credentials in Azure Key Vault or another deployment secret stor
 | `OwnerSeed:Email`, `OwnerSeed:Password` | Create the first owner when none exists. An existing customer account with that email is never promoted. Keep `OwnerSeed:SyncExistingOwner` disabled outside development. |
 | `Images:Provider`, `Images:LocalDirectory` | Local images default to `product-images` under the content root. Use `AzureBlob` for hosted storage. |
 | `Images:BlobServiceUri`, `Images:ContainerName`, `Images:MaxPhotoBytes` | Azure Blob endpoint, private container (default `images`), and upload limit. |
-| `Email:Provider`, `Email:Resend:ApiKey`, `Email:From`, `Email:Owner` | Set the provider to `Resend` (or `Smtp` with `Email:Host`, `Email:Port`, `Email:Username` and `Email:Password`), use a verified sender, and set the inbox for owner notifications. Order confirmations, quotes, promos and password resets all need this. The Orders view shows email failures and offers a retry. |
+| `Email:Provider`, `Email:Resend:ApiKey`, `Email:From`, `Email:Owner` | Set the provider to `Resend` (or `Smtp` with `Email:Host`, `Email:Port`, `Email:Username` and `Email:Password`), use a verified sender, and set the inbox for owner notifications. Order confirmations, quotes, promos and password resets all need this. The Orders view shows email failures and offers a retry. See [Email with Resend](#email-with-resend). |
 | `Stripe:SecretKey`, `Stripe:PublishableKey`, `Stripe:WebhookSecret`, `Stripe:PublicOrigin` | Matching Stripe keys, webhook signing secret, and public HTTPS site origin without a path. The publishable key is public; keep the secret and webhook keys private. |
 | `Maintenance:Enabled`, `Maintenance:BackDate`, `Maintenance:OwnerAccessCode` | Public maintenance page, return date, and optional bypass code. Store the code as a secret. |
 | `Store:TimeZoneId` | Store calendar time zone for sale and pickup dates; defaults to `Europe/London`. Use a server-supported time zone ID and restart the app after changing it. The environment variable is `Store__TimeZoneId`. |
@@ -69,6 +69,25 @@ Keep production credentials in Azure Key Vault or another deployment secret stor
 | `KeyVault:Uri` | Load deployment secrets from Azure Key Vault. Conventional names use `--` for nested keys, for example `Stripe--SecretKey`. Existing aliases are listed in [AzureHosting.cs](AirbaseBakery.UI/Infrastructure/AzureHosting.cs). |
 | `DataProtection:BlobUri`, `DataProtection:KeyVaultKeyId` | Share the Data Protection key ring across instances and wrap it with a Key Vault key. |
 | `Serilog:MinimumLevel` | Log verbosity. Logs are readable in development and JSON elsewhere. |
+
+## Email with Resend
+
+1. In Resend, add your domain under **Domains**, copy the DNS records it shows into your DNS host, and wait until it says **Verified**.
+2. Create an API key with **Sending access** for that domain.
+3. Set four values. Locally:
+
+```powershell
+dotnet user-secrets set "Email:Provider" "Resend" --project AirbaseBakery.UI
+dotnet user-secrets set "Email:Resend:ApiKey" "re_..." --project AirbaseBakery.UI
+dotnet user-secrets set "Email:From" "Airbase Bakery <hq@airbasebakery.com>" --project AirbaseBakery.UI
+dotnet user-secrets set "Email:Owner" "you@example.com" --project AirbaseBakery.UI
+```
+
+When hosted, put the key in Key Vault as `resender-key`, and set `Email__Provider`, `Email__From`, and `Email__Owner` in App Service.
+
+4. Restart the app and use **Send test** in the owner's Email Studio.
+
+Customers' replies go to the `Email:From` address, so it must be a real inbox or forward to one. The app does not start when the provider is set but the key, sender, or owner address is missing. Mailings are sent in batches of up to 100 and slow down when Resend asks. Each recipient counts toward the Resend plan's sending limits.
 
 ## Stripe Payment Element checkout
 

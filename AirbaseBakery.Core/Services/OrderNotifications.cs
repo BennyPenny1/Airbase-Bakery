@@ -9,6 +9,9 @@ namespace AirbaseBakery.Core.Services;
 
 public sealed record PromoEmailRecipient(string Email, string? Name, string? UnsubscribeToken = null);
 
+/// <summary>How a promo mailing went; <paramref name="Error"/> is safe to show the owner.</summary>
+public sealed record PromoEmailResult(int Sent, int Failed, string? Error);
+
 /// <summary>
 /// Sends targeted bakery notifications:
 /// - Owner: new custom bake / custom date requests, paid custom orders, and pickup-window closed baking summaries
@@ -34,7 +37,12 @@ public class OrderNotifications(
         order.NotificationAttempts++;
         try
         {
-            string to = options.Value.Owner ?? throw new InvalidOperationException("Email:Owner is not configured.");
+            string? to = options.Value.Owner;
+            if (string.IsNullOrWhiteSpace(to))
+            {
+                throw new EmailDeliveryException("Email:Owner is not set.");
+            }
+
             await email.SendAsync(Compose(order, to), cancellationToken);
             order.NotificationSentAt = clock.GetUtcNow();
             order.NotificationError = null;
@@ -42,7 +50,7 @@ public class OrderNotifications(
         catch (Exception ex)
         {
             logger.LogError(ex, "Notification failed for order {OrderId}", order.Id);
-            order.NotificationError = "Delivery failed; check server logs and email configuration.";
+            order.NotificationError = EmailDeliveryException.From(ex).Message;
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -501,7 +509,7 @@ public class OrderNotifications(
     }
 
     /// <summary>Sends a promo code email. Recipients with an unsubscribe token get a one-click opt-out link.</summary>
-    public async Task<(int Sent, int Failed)> SendPromoEmailAsync(
+    public async Task<PromoEmailResult> SendPromoEmailAsync(
         PromoCode promo,
         IReadOnlyList<PromoEmailRecipient> recipients,
         string subject,
@@ -521,8 +529,7 @@ public class OrderNotifications(
 
         string origin = siteOrigin.TrimEnd('/');
         string shopUrl = $"{origin}/Catalog";
-        int sent = 0;
-        int failed = 0;
+        var messages = new List<EmailMessage>();
         foreach ((string toEmail, string? name, string? unsubscribeToken) in recipients.DistinctBy(r => r.Email, StringComparer.OrdinalIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(toEmail)) continue;
@@ -561,19 +568,20 @@ public class OrderNotifications(
                   <p style="margin:18px 0 0;font-size:12px;color:#4B5D73;">{footerHtml}</p>
                 </div>
                 """;
-            try
+            messages.Add(new EmailMessage(toEmail, resolvedSubject, resolvedBody + $"\n\nCode: {promo.Code}\nShop: {shopUrl}\n\n{footerText}", html));
+        }
+
+        IReadOnlyList<EmailDeliveryException?> failures = await email.SendAllAsync(messages, cancellationToken);
+        foreach ((EmailMessage message, EmailDeliveryException? failure) in messages.Zip(failures))
+        {
+            if (failure is not null)
             {
-                await email.SendAsync(new EmailMessage(toEmail, resolvedSubject, resolvedBody + $"\n\nCode: {promo.Code}\nShop: {shopUrl}\n\n{footerText}", html), cancellationToken);
-                sent++;
-            }
-            catch (Exception ex)
-            {
-                failed++;
-                logger.LogWarning(ex, "Failed to send promo email for {PromoCode} to {Recipient}", promo.Code, toEmail);
+                logger.LogWarning(failure, "Failed to send promo email for {PromoCode} to {Recipient}", promo.Code, message.To);
             }
         }
 
-        return (sent, failed);
+        int failed = failures.Count(f => f is not null);
+        return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message);
     }
 
     private static EmailMessage Compose(Order order, string to)

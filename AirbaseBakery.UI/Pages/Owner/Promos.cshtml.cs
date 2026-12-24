@@ -234,12 +234,16 @@ public class PromosModel(
                 : Input.EmailBody.Trim();
             string siteOrigin = $"{Request.Scheme}://{Request.Host}";
 
-            (int sent, int failed) = await notifications.SendPromoEmailAsync(promo, targets, subject, body, siteOrigin, cancellationToken);
+            (int sent, int failed, string? error) = await notifications.SendPromoEmailAsync(promo, targets, subject, body, siteOrigin, cancellationToken);
             message += sent > 0
                 ? $" Emailed {sent} recipient{(sent == 1 ? "" : "s")}" + (failed > 0 ? $" ({failed} failed)." : ".")
                 : targets.Count == 0
                     ? " No email recipients found."
-                    : " Email delivery failed or no email provider is configured.";
+                    : " No emails were sent.";
+            if (error is not null)
+            {
+                message += " " + error;
+            }
         }
 
         TempData.Success(message);

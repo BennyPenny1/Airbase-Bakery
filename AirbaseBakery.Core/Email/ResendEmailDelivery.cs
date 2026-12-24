@@ -1,28 +1,124 @@
-﻿using AirbaseBakery.Core.Options;
+using System.Net;
+using AirbaseBakery.Core.Options;
 using Resend;
 
 namespace AirbaseBakery.Core.Email;
 
-public sealed class ResendEmailDelivery(IResend resend, IOptions<EmailOptions> options) : IEmailDelivery
+/// <summary>
+/// Sends through Resend. Mailings go out in batches, and short-lived failures (rate limit, outage, lost connection)
+/// are retried with the same idempotency key, so a retry can never deliver an email twice.
+/// </summary>
+public sealed class ResendEmailDelivery(IResend resend, IOptions<EmailOptions> options, TimeProvider clock) : IEmailDelivery
 {
+    /// <summary>The most emails Resend accepts in one batch request.</summary>
+    public const int MaxBatchSize = 100;
+
+    private const int MaxAttempts = 5;
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
+
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        Resend.EmailMessage resendMessage = ToResend(message);
+        await RetryAsync(key => resend.EmailSendAsync(key, resendMessage, cancellationToken), cancellationToken);
+    }
 
-        EmailOptions settings = options.Value;
+    public async Task<IReadOnlyList<EmailDeliveryException?>> SendAllAsync(
+        IReadOnlyList<EmailMessage> messages,
+        CancellationToken cancellationToken = default)
+    {
+        var failures = new EmailDeliveryException?[messages.Count];
+        for (int start = 0; start < messages.Count; start += MaxBatchSize)
+        {
+            try
+            {
+                List<Resend.EmailMessage> batch = messages.Skip(start).Take(MaxBatchSize).Select(ToResend).ToList();
+                ResendResponse<EmailBatchResponse> response = await RetryAsync(
+                    key => resend.EmailBatchAsync(key, batch, EmailBatchValidationMode.Permissive, cancellationToken),
+                    cancellationToken);
+                foreach (EmailBatchError error in response.Content?.Errors ?? [])
+                {
+                    failures[start + error.Index] = new EmailDeliveryException(
+                        "Resend refused one or more addresses. Check them for typos.",
+                        new InvalidOperationException(error.Message));
+                }
+            }
+            catch (EmailDeliveryException ex)
+            {
+                // A bad key, unverified domain, used-up quota or lasting outage would stop every later batch too.
+                Array.Fill(failures, ex, start, messages.Count - start);
+                break;
+            }
+        }
 
-        string from = settings.From ?? throw new InvalidOperationException("Email:From is not configured.");
+        return failures;
+    }
 
+    private Resend.EmailMessage ToResend(EmailMessage message)
+    {
         var resendMessage = new Resend.EmailMessage
         {
-            From = from,
+            From = options.Value.From ?? throw new EmailDeliveryException("Email:From is not set."),
             Subject = message.Subject,
             TextBody = message.PlainText,
             HtmlBody = message.Html
         };
-
         resendMessage.To.Add(message.To);
-
-        await resend.EmailSendAsync(resendMessage, cancellationToken);
+        return resendMessage;
     }
+
+    private async Task<T> RetryAsync<T>(Func<string, Task<T>> send, CancellationToken cancellationToken)
+    {
+        string idempotencyKey = Guid.NewGuid().ToString("N");
+        for (int attempt = 1;; attempt++)
+        {
+            try
+            {
+                return await send(idempotencyKey);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                if (attempt == MaxAttempts || !IsWorthRetrying(ex))
+                {
+                    throw new EmailDeliveryException(Explain(ex as ResendException), ex);
+                }
+
+                TimeSpan delay = (ex as ResendException)?.Limits?.RetryAfter is int seconds
+                    ? TimeSpan.FromSeconds(seconds)
+                    : TimeSpan.FromSeconds(Math.Pow(2, attempt - 1));
+                await Task.Delay(delay < MaxRetryDelay ? delay : MaxRetryDelay, clock, cancellationToken);
+            }
+        }
+    }
+
+    private static bool IsWorthRetrying(Exception exception) => exception switch
+    {
+        ResendException { ErrorType: ErrorType.DailyQuotaExceeded or ErrorType.MonthlyQuotaExceeded } => false,
+        ResendException
+        {
+            ErrorType: ErrorType.RateLimitExceeded or ErrorType.ConcurrentIdempotentRequests or ErrorType.HttpSendFailed
+        } => true,
+        ResendException resendException => resendException.StatusCode >= HttpStatusCode.InternalServerError,
+        HttpRequestException or TaskCanceledException => true,
+        _ => false
+    };
+
+    private string Explain(ResendException? exception) => exception switch
+    {
+        { ErrorType: ErrorType.DailyQuotaExceeded } =>
+            "Today's Resend sending limit is used up. It resets at midnight UTC.",
+        { ErrorType: ErrorType.MonthlyQuotaExceeded } =>
+            "This month's Resend sending limit is used up.",
+        { StatusCode: HttpStatusCode.TooManyRequests } =>
+            "Resend is limiting how fast emails go out. Wait a few minutes and try again.",
+        { StatusCode: HttpStatusCode.Forbidden, ErrorType: ErrorType.ValidationError } =>
+            $"Resend won't send from {options.Value.From} yet. Verify that domain in Resend, then try again.",
+        { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } or
+            { ErrorType: ErrorType.MissingApiKey or ErrorType.InvalidApiKey or ErrorType.RestrictedApiKey } =>
+            "Resend rejected the API key. Check Email:Resend:ApiKey.",
+        { StatusCode: HttpStatusCode.BadRequest } when exception.Message.Contains("API key", StringComparison.OrdinalIgnoreCase) =>
+            "Resend rejected the API key. Check Email:Resend:ApiKey.",
+        { StatusCode: >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError } =>
+            "Resend refused the email. Check the address and Email:From; details are in the server logs.",
+        _ => "Resend could not be reached. Try again in a few minutes."
+    };
 }

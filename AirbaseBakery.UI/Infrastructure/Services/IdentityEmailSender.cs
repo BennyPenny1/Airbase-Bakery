@@ -6,7 +6,7 @@ namespace AirbaseBakery.UI.Infrastructure;
 
 /// <summary>
 /// Sends ASP.NET Identity emails (password reset, email change) through the configured <see cref="IEmailDelivery"/>
-/// (Azure Communication Services or SMTP). Email failures are logged, never shown as errors on account pages.
+/// Email failures are logged, never shown as errors on account pages.
 /// </summary>
 public sealed partial class IdentityEmailSender(IEmailDelivery delivery, ILogger<IdentityEmailSender> logger)
     : IEmailSender
