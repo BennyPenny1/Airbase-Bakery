@@ -94,6 +94,28 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
         return ics.ToString();
     }
 
+    /// <summary>One customer's pickup, for the "Add to calendar" button on their confirmation.</summary>
+    public static string BuildPickup(Order order, string? pickupWindow, string? confirmationCode, DateTimeOffset now)
+    {
+        string items = string.Join(", ", order.Items.Select(i => $"{i.Quantity}× {i.ProductName}"));
+        var ics = new StringBuilder();
+        void Line(string text) => ics.Append(Fold(text)).Append("\r\n");
+
+        Line("BEGIN:VCALENDAR");
+        Line("VERSION:2.0");
+        Line("PRODID:-//Airbase Bakery//Pickup//EN");
+        AllDay(
+            Line,
+            $"pickup-{order.Id}@airbasebakery",
+            now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'"),
+            order.PickupDate,
+            string.IsNullOrWhiteSpace(pickupWindow) ? "Airbase Bakery pickup" : $"Airbase Bakery pickup, {pickupWindow}",
+            $"Order #{order.Id}: {items}" + (string.IsNullOrWhiteSpace(confirmationCode) ? string.Empty : $"\nConfirmation code: {confirmationCode}"),
+            "TRANSPARENT");
+        Line("END:VCALENDAR");
+        return ics.ToString();
+    }
+
     private static void AllDay(
         Action<string> line,
         string uid,

@@ -7,12 +7,17 @@
 @inject SiteCopyReader SiteCopyReader
 @inject SiteThemeReader SiteThemeReader
 @inject IAntiforgery Antiforgery
+@inject IOptions<AirbaseBakery.Core.Options.StripeOptions> SiteOptions
 @{
     bool isErrorPage = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Error", StringComparison.OrdinalIgnoreCase);
     SiteCopy siteCopy = isErrorPage ? new SiteCopy() : await SiteCopyReader.GetAsync();
     ResolvedTheme theme = isErrorPage ? SiteThemeReader.GetDefault() : await SiteThemeReader.GetAsync();
     bool isOwnerArea = (Context.Request.Path.Value ?? string.Empty).StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);
     bool enableInlineEditor = !isErrorPage && User.IsInRole(Roles.Owner);
+    string siteOrigin = AirbaseBakery.UI.Controllers.SearchEngineController.Origin(Context.Request, SiteOptions.Value);
+    string? shareImage = string.IsNullOrWhiteSpace(siteCopy.HeroPhotoPath)
+        ? null
+        : siteOrigin + AirbaseBakery.UI.Controllers.MediaController.MediaUrl(siteCopy.HeroPhotoPath, 960);
     string? afToken = enableInlineEditor ? Antiforgery.GetAndStoreTokens(Context).RequestToken : null;
 }
 <!DOCTYPE html>
@@ -23,9 +28,21 @@
     <title>@(ViewData["Title"] is string title ? title + " · " : string.Empty)Airbase Bakery</title>
     <meta name="description"
           content="Airbase Bakery: home-baked cinnamon rolls made with faith, family and care. Order ahead for local pickup."/>
+    @if (!isOwnerArea && !isErrorPage)
+    {
+        <meta property="og:type" content="website"/>
+        <meta property="og:site_name" content="Airbase Bakery"/>
+        <meta property="og:title" content="@(ViewData["Title"] as string ?? "Airbase Bakery")"/>
+        <meta property="og:description" content="Homemade cinnamon rolls. Order ahead for local pickup."/>
+        @if (shareImage is not null)
+        {
+            <meta property="og:image" content="@shareImage"/>
+        }
+    }
     <meta name="theme-color" content="@theme.Primary"/>
     <link rel="icon" href="@(theme.FaviconUrl ?? "~/img/brand-icon.svg")" asp-append-version="true"/>
     <meta name="color-scheme" content="light"/>
+    <meta name="htmx-config" content='{"allowEval":false,"selfRequestsOnly":true}'/>
     @if (afToken is not null)
     {
         <meta name="request-verification-token" content="@afToken"/>

@@ -62,4 +62,26 @@ public class ConfirmationModel(
         PickupInstructions = (await siteCopy.GetAsync()).PickupInstructions;
         return Page();
     }
+
+    public async Task<IActionResult> OnGetCalendarAsync(int id, CancellationToken cancellationToken)
+    {
+        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        Order? order = await db.Orders
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(
+                o => o.Id == id && o.CustomerId == userId && o.PaymentStatus == PaymentStatuses.Paid,
+                cancellationToken);
+        if (order is null)
+        {
+            return NotFound();
+        }
+
+        string? window = await db.PickupDays.AsNoTracking()
+            .Where(d => d.Date == order.PickupDate)
+            .Select(d => d.PickupWindow)
+            .FirstOrDefaultAsync(cancellationToken);
+        string code = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
+        string ics = CalendarFeed.BuildPickup(order, window, code, DateTimeOffset.UtcNow);
+        return File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", $"airbase-bakery-pickup-{order.Id}.ics");
+    }
 }

@@ -46,6 +46,15 @@
         });
     })();
 
+    document.addEventListener("click", function (event) {
+        if (event.target.closest("[data-print]")) window.print();
+        if (event.target.matches("[data-select-all]")) event.target.select();
+    });
+
+    document.addEventListener("change", function (event) {
+        if (event.target.matches("[data-submit-on-change]")) event.target.form.submit();
+    });
+
     // Owner sidebar mobile drawer toggle
     function closeOwnerDrawer() {
         var shellToClose = document.getElementById("owner-shell");

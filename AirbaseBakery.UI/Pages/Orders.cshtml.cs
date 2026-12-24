@@ -18,12 +18,15 @@ public class OrdersModel(
     SiteCopyReader siteCopyReader,
     StripeRefunds stripeRefunds,
     StripePaymentIntents stripe,
-    OrderConfirmationService confirmations) : PageModel
+    OrderConfirmationService confirmations,
+    PickupScheduleService schedule,
+    CartCookie cart) : PageModel
 {
     public List<Order> Orders { get; private set; } = [];
     public Dictionary<int, (bool CanSelfRefund, DateOnly? Deadline)> RefundEligibility { get; private set; } = [];
     public Dictionary<int, string> ConfirmationCodes { get; private set; } = [];
     public string? PickupInstructions { get; private set; }
+    public bool HasOpenPickupDate { get; private set; }
 
     public async Task OnGetAsync(CancellationToken cancellationToken = default)
     {
@@ -37,7 +40,8 @@ public class OrdersModel(
 
         Orders = (await db.Orders
                 .Include(o => o.Items)
-                .Where(o => o.CustomerId == customerId)
+                // Checkouts that were never paid for aren't orders.
+                .Where(o => o.CustomerId == customerId && (o.PaymentStatus != PaymentStatuses.Expired || o.IsCustomOrder))
                 .OrderByDescending(o => o.Id)
                 .Take(50)
                 .ToListAsync(cancellationToken))
@@ -55,6 +59,60 @@ public class OrdersModel(
         }
 
         PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
+        HasOpenPickupDate = Orders.Count > 0 && await NextOpenDateAsync(cancellationToken) is not null;
+    }
+
+    private async Task<PickupDaySnapshot?> NextOpenDateAsync(CancellationToken cancellationToken) =>
+        (await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false, cancellationToken: cancellationToken))
+        .FirstOrDefault(d => d.IsOrderable);
+
+    /// <summary>Puts a past order's flavors in the cart for the next open pickup date, as far as they're available.</summary>
+    public async Task<IActionResult> OnPostOrderAgainAsync(int id, CancellationToken cancellationToken = default)
+    {
+        string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        Order? order = await db.Orders.AsNoTracking()
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.Id == id && o.CustomerId == customerId && !o.IsCustomOrder, cancellationToken);
+        if (order is null)
+        {
+            return NotFound();
+        }
+
+        if (await NextOpenDateAsync(cancellationToken) is not { } day)
+        {
+            TempData.Error("No pickup date is open right now. You can request flavors for the next order instead.");
+            return RedirectToPage();
+        }
+
+        var missing = new List<string>();
+        bool added = false;
+        foreach (OrderItem wanted in order.Items)
+        {
+            PickupDayItemSnapshot? item = day.Items.FirstOrDefault(i => i.Product.Id == wanted.ProductId);
+            int inCart = cart.PickupDate == day.PickupDay.Date ? cart.Read().GetValueOrDefault(item?.Product.Id ?? 0) : 0;
+            int quantity = item is null || item.IsSoldOut ? 0 : Math.Min(wanted.Quantity, item.MaxOrderableQuantity - inCart);
+            if (quantity > 0)
+            {
+                cart.Add(item!.Product.Id, quantity, day.PickupDay.Date);
+                added = true;
+            }
+
+            if (quantity < wanted.Quantity)
+            {
+                missing.Add(wanted.ProductName);
+            }
+        }
+
+        if (!added)
+        {
+            TempData.Error($"None of those flavors can be added for {Format.Date(day.PickupDay.Date)}.");
+            return RedirectToPage();
+        }
+
+        TempData.Success(missing.Count == 0
+            ? $"Your order is in the cart for {Format.Date(day.PickupDay.Date)}."
+            : $"Added for {Format.Date(day.PickupDay.Date)}. Not everything is available on this pickup date: {string.Join(", ", missing)}.");
+        return RedirectToPage("/Cart");
     }
 
     public async Task<IActionResult> OnPostSelfRefundAsync(int id, CancellationToken cancellationToken = default)

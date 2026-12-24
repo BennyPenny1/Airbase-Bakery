@@ -88,6 +88,12 @@ else
                         <span>Total</span>
                         <span>@Format.Money(order.TotalCents)</span>
                     </div>
+                    @if (Model.HasOpenPickupDate && !order.IsCustomOrder && order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Refunded)
+                    {
+                        <form method="post" asp-page-handler="OrderAgain" asp-route-id="@order.Id" class="mb-3">
+                            <button type="submit" class="m-btn-outline btn-sm">Order again</button>
+                        </form>
+                    }
                     @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
                     {
                         <div class="small text-muted mt-2 pt-2 border-top">

@@ -91,7 +91,13 @@
 
 <div class="pass-actions d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <a class="m-link m-text-4" asp-page="/Orders">&larr; Back to my orders</a>
-    <button type="button" class="m-btn-outline" onclick="window.print()">Print / save PDF</button>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.Order.PaymentStatus == PaymentStatuses.Paid && Model.Order.FulfillmentStatus != FulfillmentStatuses.Collected)
+        {
+            <a class="m-btn-outline" asp-page-handler="Calendar" asp-route-id="@Model.Order.Id">Add to calendar</a>
+        }
+        <button type="button" class="m-btn-outline" data-print>Print / save PDF</button>
+    </div>
 </div>
 
 <article class="pass-shell" aria-label="Order confirmation pass">
@@ -110,7 +116,7 @@
     </header>
 
     <div class="pass-alert">
-        <strong>Save this confirmation:</strong> Please keep this page or your confirmation email and show your verification code or QR code at pickup as proof of purchase. This record is read-only and verified cryptographically against our order ledger.
+        <strong>Save this confirmation.</strong> Show the code or QR code at pickup. It is in your confirmation email too.
     </div>
 
     <div class="pass-body">
