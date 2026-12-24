@@ -12,8 +12,32 @@ namespace AirbaseBakery.UI.Infrastructure;
 internal sealed class RazorPagesConfiguration(IOptions<ImageStorageOptions> images)
     : IConfigureOptions<RazorPagesOptions>
 {
+    /// <summary>
+    /// Pages the built-in account screens add that this site replaces or never uses. Some would switch two-step
+    /// sign-in off without asking for the password, so they are removed instead of just left unlinked.
+    /// </summary>
+    private static readonly string[] UnusedAccountPages =
+    [
+        "/Account/ExternalLogin",
+        "/Account/LoginWithRecoveryCode",
+        "/Account/RegisterConfirmation",
+        "/Account/ResendEmailConfirmation",
+        "/Account/Manage/Disable2fa",
+        "/Account/Manage/EnableAuthenticator",
+        "/Account/Manage/ExternalLogins",
+        "/Account/Manage/GenerateRecoveryCodes",
+        "/Account/Manage/ResetAuthenticator",
+        "/Account/Manage/ShowRecoveryCodes",
+        "/Account/Manage/TwoFactorAuthentication"
+    ];
+
     public void Configure(RazorPagesOptions pages)
     {
+        foreach (string page in UnusedAccountPages)
+        {
+            pages.Conventions.AddAreaPageRouteModelConvention("Identity", page, model => model.Selectors.Clear());
+        }
+
         pages.Conventions.AuthorizeFolder("/Owner", Policies.Owner);
         AddPhotoLimits(pages, "/Owner/ProductEdit", ProductEditModel.MaxPhotos + 1);
         AddPhotoLimits(pages, "/Owner/PickupDateWizard", 2);

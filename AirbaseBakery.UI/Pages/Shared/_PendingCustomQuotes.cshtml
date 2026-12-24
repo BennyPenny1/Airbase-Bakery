@@ -11,14 +11,13 @@
     }
 
     string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-    string? email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name;
-    string? emailLower = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
-
-    if (string.IsNullOrEmpty(userId) && string.IsNullOrEmpty(emailLower))
+    if (string.IsNullOrEmpty(userId))
     {
         return;
     }
 
+    // Matched by account only. Email addresses aren't confirmed, so a matching one doesn't prove who someone is.
+    // A guest's quote joins their account when they open the link that was emailed to them.
     List<CustomRequest> pendingQuotes = await Db.CustomRequests.AsNoTracking()
         .Include(r => r.Order)
         .ThenInclude(o => o!.Items)
@@ -27,8 +26,7 @@
             r.QuoteToken != null &&
             r.Order != null &&
             r.Order.PaymentStatus == PaymentStatuses.Pending &&
-            ((userId != null && (r.CustomerId == userId || r.Order.CustomerId == userId)) ||
-             (emailLower != null && r.Email.ToLower() == emailLower)))
+            (r.CustomerId == userId || r.Order.CustomerId == userId))
         .OrderByDescending(r => r.Id)
         .Take(5)
         .ToListAsync();

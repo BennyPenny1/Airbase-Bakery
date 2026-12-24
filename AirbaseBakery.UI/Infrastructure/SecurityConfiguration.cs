@@ -58,6 +58,19 @@ internal static class SecurityConfiguration
                         });
                 }
 
+                // Each of these can send an email to whatever address was typed in.
+                if (path.StartsWithSegments("/Identity/Account/ForgotPassword", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"forgot-password:{ip}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(10),
+                            QueueLimit = 0
+                        });
+                }
+
                 if (path.StartsWithSegments("/Identity/Account", StringComparison.OrdinalIgnoreCase))
                 {
                     return RateLimitPartition.GetFixedWindowLimiter(
@@ -82,7 +95,9 @@ internal static class SecurityConfiguration
                         });
                 }
 
-                if (string.Equals(context.Request.Query["handler"], "SubscribeAlerts", StringComparison.OrdinalIgnoreCase))
+                string? handler = context.Request.Query["handler"];
+                if (string.Equals(handler, "SubscribeAlerts", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(handler, "Subscribe", StringComparison.OrdinalIgnoreCase))
                 {
                     return RateLimitPartition.GetFixedWindowLimiter(
                         $"alerts:{ip}",

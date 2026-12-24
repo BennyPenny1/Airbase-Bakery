@@ -11,7 +11,9 @@
 @inject StorefrontSeasonReader Season
 @inject IOptions<AirbaseBakery.Core.Options.StripeOptions> SiteOptions
 @{
-    bool isErrorPage = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Error", StringComparison.OrdinalIgnoreCase);
+    // Real errors use the built-in look, because the database may be what failed. A mistyped address doesn't need that.
+    bool isErrorPage = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Error", StringComparison.OrdinalIgnoreCase) &&
+                       Context.Request.Query["code"] != "404";
     SiteCopy siteCopy = isErrorPage ? new SiteCopy() : await SiteCopyReader.GetAsync();
     ResolvedTheme theme = isErrorPage ? SiteThemeReader.GetDefault() : await SiteThemeReader.GetAsync();
     bool isOwnerArea = (Context.Request.Path.Value ?? string.Empty).StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);

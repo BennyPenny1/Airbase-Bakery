@@ -216,4 +216,160 @@ public class SecurityHardeningTests
             .And.NotContain("Development Mode")
             .And.NotContain("ASPNETCORE_ENVIRONMENT");
     }
+
+    /// <summary>The built-in pages would switch two-step sign-in off, or send email, without asking for a password.</summary>
+    [TestCase("ResetAuthenticator")]
+    [TestCase("Disable2fa")]
+    [TestCase("GenerateRecoveryCodes")]
+    [TestCase("EnableAuthenticator")]
+    [TestCase("TwoFactorAuthentication")]
+    [TestCase("ShowRecoveryCodes")]
+    [TestCase("ExternalLogins")]
+    public async Task UnusedBuiltInAccountSettingsPagesAreGone(string page)
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        await client.RegisterAsync("settings@example.com", "BakeryTest123!");
+
+        using HttpResponseMessage response = await client.GetAsync("/Identity/Account/Manage/" + page);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using HttpResponseMessage posted = await client.PostFormAsync(
+            "/Contact",
+            new Dictionary<string, string>(),
+            "/Identity/Account/Manage/" + page);
+        posted.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+    }
+
+    [TestCase("LoginWithRecoveryCode")]
+    [TestCase("ResendEmailConfirmation")]
+    [TestCase("RegisterConfirmation?email=owner@example.com")]
+    [TestCase("ExternalLogin")]
+    public async Task UnusedBuiltInSignInPagesAreGone(string page)
+    {
+        using var factory = new StoreFactory();
+        using HttpResponseMessage response = await factory.CreateBrowser().GetAsync("/Identity/Account/" + page);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [TestCase("Email")]
+    [TestCase("ChangePassword")]
+    [TestCase("PersonalData")]
+    [TestCase("DeletePersonalData")]
+    [TestCase("TwoStep")]
+    public async Task AccountPagesInTheMenuStillWork(string page)
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        await client.RegisterAsync("settings@example.com", "BakeryTest123!");
+
+        using HttpResponseMessage response = await client.GetAsync("/Identity/Account/Manage/" + page);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    /// <summary>Anyone can register with an address they don't own, so a matching address must not reveal a quote.</summary>
+    [Test]
+    public async Task RegisteringWithSomeoneElsesEmailDoesNotShowTheirQuote()
+    {
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            db.CustomRequests.Add(new CustomRequest
+            {
+                Name = "Guest",
+                Email = "guest@example.com",
+                Description = "Tray",
+                QuoteToken = "private-quote-token",
+                Status = CustomRequestStatuses.Quoted,
+                Order = new Order
+                {
+                    CustomerId = "guest:1",
+                    IsCustomOrder = true,
+                    PaymentStatus = PaymentStatuses.Pending,
+                    PickupDate = StoreFactory.OpenPickupDate
+                }
+            });
+            await db.SaveChangesAsync();
+        });
+        HttpClient stranger = factory.CreateBrowser();
+        await stranger.RegisterAsync("guest@example.com", "BakeryTest123!");
+
+        (await stranger.GetStringAsync("/Orders")).Should().NotContain("private-quote-token");
+        (await stranger.GetStringAsync("/Cart")).Should().NotContain("private-quote-token");
+    }
+
+    [Test]
+    public async Task PasswordResetEmailsCannotBeSentOverAndOver()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        var statuses = new List<HttpStatusCode>();
+        for (int i = 0; i < 6; i++)
+        {
+            using HttpResponseMessage response = await client.PostFormAsync(
+                "/Identity/Account/ForgotPassword",
+                new Dictionary<string, string> { ["Input.Email"] = "someone@example.com" });
+            statuses.Add(response.StatusCode);
+        }
+
+        statuses.Take(5).Should().OnlyContain(s => s == HttpStatusCode.Redirect);
+        statuses[5].Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Test]
+    public async Task EmailListSignupOnTheOrderPageIsLimited()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        var statuses = new List<HttpStatusCode>();
+        for (int i = 0; i < 11; i++)
+        {
+            using HttpResponseMessage response = await client.PostFormAsync(
+                "/Contact",
+                new Dictionary<string, string> { ["NotifyEmail"] = $"fan{i}@example.com" },
+                "/Catalog?handler=Subscribe");
+            statuses.Add(response.StatusCode);
+        }
+
+        statuses.Take(10).Should().OnlyContain(s => s == HttpStatusCode.Redirect);
+        statuses[10].Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Test]
+    public async Task PagesAreCompressed()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.AcceptEncoding.ParseAdd("br, gzip");
+
+        using HttpResponseMessage response = await client.SendAsync(request);
+        response.Content.Headers.ContentEncoding.Should().Contain("br");
+    }
+
+    [Test]
+    public async Task ExportedSubscribersCannotRunAsSpreadsheetFormulas()
+    {
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupSubscribers.Add(new PickupSubscriber
+            {
+                Email = "=hyperlink(1)@example.com", Name = "+1,\"x\"", UnsubscribeToken = "t", IsSubscribed = true
+            });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string csv = await owner.GetStringAsync("/Owner/Emails?handler=ExportSubscribersCsv");
+        csv.Should().Contain("\n'=hyperlink(1)@example.com,\"'+1,\"\"x\"\"\",Subscribed");
+    }
+
+    [Test]
+    public async Task MissingPagesSayNotFoundInsteadOfAnError()
+    {
+        using var factory = new StoreFactory();
+        using HttpResponseMessage response = await factory.CreateBrowser().GetAsync("/no-such-page");
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Page not found").And.NotContain("Something went wrong");
+    }
 }

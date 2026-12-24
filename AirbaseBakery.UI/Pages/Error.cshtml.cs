@@ -12,8 +12,16 @@ public class ErrorModel : PageModel
 
     public bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
 
-    public void OnGet()
+    public bool IsMissingPage { get; private set; }
+
+    public void OnGet(int? code)
     {
+        IsMissingPage = code == StatusCodes.Status404NotFound;
+        if (IsMissingPage)
+        {
+            return;
+        }
+
         RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;
     }
 }

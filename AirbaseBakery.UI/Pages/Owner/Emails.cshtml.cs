@@ -252,7 +252,7 @@ public class EmailsModel(
         sb.AppendLine("Email,Name,Status,SubscribedAt");
         foreach (PickupSubscriber s in subs)
         {
-            sb.AppendLine($"{s.Email},\"{(s.Name ?? string.Empty).Replace("\"", "\"\"")}\",{(s.IsSubscribed ? "Subscribed" : "Unsubscribed")},{s.SubscribedAt:yyyy-MM-dd}");
+            sb.AppendLine($"{Format.Csv(s.Email)},{Format.Csv(s.Name)},{(s.IsSubscribed ? "Subscribed" : "Unsubscribed")},{s.SubscribedAt:yyyy-MM-dd}");
         }
 
         return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv; charset=utf-8", "airbase-bakery-subscribers.csv");

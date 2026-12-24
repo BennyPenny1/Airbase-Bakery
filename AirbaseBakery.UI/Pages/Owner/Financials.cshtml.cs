@@ -342,16 +342,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
     private static string? FormatIso(DateOnly? d) => d is { } v ? Format.Iso(v) : null;
 
-    private static string Csv(string? value)
-    {
-        string v = value ?? string.Empty;
-        if (v.Contains(',') || v.Contains('"') || v.Contains('\n') || v.Contains('\r'))
-        {
-            return "\"" + v.Replace("\"", "\"\"") + "\"";
-        }
-
-        return v;
-    }
+    private static string Csv(string? value) => Format.Csv(value);
 
     private (DateOnly? Start, DateOnly? End, string Label) ResolveRange(DateOnly today)
     {
