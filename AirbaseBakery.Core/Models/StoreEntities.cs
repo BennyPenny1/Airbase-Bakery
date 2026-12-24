@@ -810,6 +810,12 @@ public static class CampaignStatuses
 }
 
 /// <summary>A broadcast email sent by the owner (pickup drop announcement or bakery update).</summary>
+public static class CampaignAudiences
+{
+    public const string Subscribers = "Subscribers";
+    public const string PaidCustomers = "PaidCustomers";
+    public static readonly IReadOnlyList<string> All = [Subscribers, PaidCustomers,];
+}
 public class EmailCampaign
 {
     public int Id { get; set; }
@@ -825,6 +831,11 @@ public class EmailCampaign
 
     [MaxLength(5000)]
     public string MessageBody { get; set; } = string.Empty;
+
+    /// <summary>Who it was sent to: one of <see cref="CampaignAudiences"/>.</summary>
+    [Required]
+    [MaxLength(32)]
+    public string Audience { get; set; } = CampaignAudiences.Subscribers;
 
     [MaxLength(64)]
     public string? HeroImagePath { get; set; }

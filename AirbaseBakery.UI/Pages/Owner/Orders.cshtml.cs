@@ -50,6 +50,9 @@ public class OrdersModel(
     [BindProperty(SupportsGet = true)]
     public DateOnly? PickupDate { get; set; }
 
+    /// <summary>The scheduled pickup day behind <see cref="PickupDate"/>, when there is one.</summary>
+    public int? PickupDayId { get; private set; }
+
     public List<Order> Orders { get; private set; } = [];
     public List<CustomRequest> CustomRequests { get; private set; } = [];
     public List<ContactMessage> ContactMessages { get; private set; } = [];
@@ -95,6 +98,7 @@ public class OrdersModel(
         {
             query = query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && x.PickupDate == pickupDate)
                 .OrderBy(x => x.Id);
+            PickupDayId = await db.PickupDays.Where(d => d.Date == pickupDate).Select(d => (int?)d.Id).SingleOrDefaultAsync();
         }
         else
         {

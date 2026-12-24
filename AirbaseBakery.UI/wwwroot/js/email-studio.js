@@ -7,10 +7,51 @@
         form.dataset.studioBound = "true";
 
         var usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-        var pickups = {};
-        var dataEl = document.getElementById("studio-pickups-data");
-        if (dataEl) {
-            try { pickups = JSON.parse(dataEl.textContent || "{}"); } catch (e) {}
+        var data = JSON.parse(document.getElementById("studio-data").textContent);
+        var pickups = data.pickups;
+        var suggestedFields = {
+            subject: document.getElementById("studio-subject"),
+            headline: document.getElementById("studio-headline"),
+            body: document.getElementById("studio-body"),
+            cta: document.getElementById("studio-cta")
+        };
+
+        function audience() {
+            return form.querySelector('[name="Compose.Audience"]:checked').value;
+        }
+
+        function chosenPickup() {
+            return pickups[document.getElementById("studio-pickup-select").value];
+        }
+
+        function currentSuggestion() {
+            return (chosenPickup() || data).suggested[audience()];
+        }
+
+        var suggestion = currentSuggestion();
+
+        // Swap in the new starting text, but keep anything the owner has typed.
+        function applySuggestion() {
+            var next = currentSuggestion();
+            Object.keys(suggestedFields).forEach(function (key) {
+                if (suggestedFields[key].value === suggestion[key]) suggestedFields[key].value = next[key];
+            });
+            suggestion = next;
+        }
+
+        function renderAudience() {
+            var forPaid = audience() === "PaidCustomers";
+            var chosen = chosenPickup();
+            var recipients = !forPaid ? data.subscribers : chosen ? chosen.paidCustomers : "customers with paid orders";
+            form.querySelectorAll("[data-studio-audience]").forEach(function (el) {
+                el.hidden = el.dataset.studioAudience !== audience();
+            });
+            form.querySelectorAll("[data-studio-recipients]").forEach(function (el) {
+                el.textContent = recipients;
+            });
+            var send = document.getElementById("studio-send");
+            send.dataset.confirm = "Send this email to " + recipients + "?";
+            send.disabled = forPaid && !(chosen && chosen.hasPaidCustomers);
         }
 
         function render() {
@@ -18,16 +59,16 @@
             var headline = document.getElementById("studio-headline");
             var body = document.getElementById("studio-body");
             var cta = document.getElementById("studio-cta");
-            var select = document.getElementById("studio-pickup-select");
             var incMenu = document.getElementById("studio-inc-menu");
             var incInfo = document.getElementById("studio-inc-info");
 
             document.getElementById("studio-prev-subject").textContent = (subject && subject.value) || "(No subject)";
             document.getElementById("studio-prev-headline").textContent = (headline && headline.value) || (subject && subject.value) || "";
             document.getElementById("studio-prev-body").textContent = (body && body.value) || "";
-            document.getElementById("studio-prev-cta").textContent = (cta && cta.value) || "Reserve your rolls";
+            document.getElementById("studio-prev-cta").textContent = (cta && cta.value) || suggestion.cta;
 
-            var chosen = select && select.value ? pickups[select.value] : null;
+            var chosen = chosenPickup();
+            renderAudience();
             var pickupBox = document.getElementById("studio-prev-pickup");
             var menuWrap = document.getElementById("studio-prev-menu-wrap");
             var menuList = document.getElementById("studio-prev-menu");
@@ -42,7 +83,7 @@
 
             if (menuWrap && menuList) {
                 menuList.replaceChildren();
-                var showMenu = chosen && incMenu && incMenu.checked && chosen.items && chosen.items.length > 0;
+                var showMenu = chosen && audience() === "Subscribers" && incMenu && incMenu.checked && chosen.items && chosen.items.length > 0;
                 menuWrap.hidden = !showMenu;
                 if (showMenu) {
                     chosen.items.forEach(function (item) {
@@ -84,12 +125,8 @@
 
         form.addEventListener("input", render);
         form.addEventListener("change", function (e) {
-            if (e.target.id === "studio-pickup-select" && e.target.value && pickups[e.target.value]) {
-                var p = pickups[e.target.value];
-                var subject = document.getElementById("studio-subject");
-                var headline = document.getElementById("studio-headline");
-                if (subject) subject.value = "Fresh cinnamon rolls open for pickup — " + p.dateShort + "!";
-                if (headline) headline.value = p.title || (p.dateShort + " Bake Is Open");
+            if (e.target.id === "studio-pickup-select" || e.target.name === "Compose.Audience") {
+                applySuggestion();
             }
             render();
         });

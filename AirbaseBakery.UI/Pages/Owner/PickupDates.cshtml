@@ -1,4 +1,5 @@
 @page
+@using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Infrastructure
 @model AirbaseBakery.UI.Pages.Owner.PickupDatesModel
@@ -176,6 +177,10 @@ else
                                 <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More</button>
                                 <div class="dropdown-menu dropdown-menu-end">
                                     <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@drop.PickupDay.Id">@(drop.PickupDay.AnnouncementSentAt.HasValue ? "Email subscribers again" : "Email subscribers")</a>
+                                    @if (drop.PaidOrderCount > 0)
+                                    {
+                                        <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@drop.PickupDay.Id" asp-route-audience="@CampaignAudiences.PaidCustomers">Email paid customers</a>
+                                    }
                                     <a class="dropdown-item" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">Baking sheet</a>
                                     @if (drop.PickupDay.OrdersClosedManually)
                                     {
