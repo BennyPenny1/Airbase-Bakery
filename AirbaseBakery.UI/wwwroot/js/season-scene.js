@@ -253,49 +253,76 @@
             };
         },
 
-        /* A field of wheat along the bottom, bent by gusts that travel across it. */
-        sway({ context, paper, brass, amount, speed }, scene) {
-            const stalks = many(scene.width / 13 * amount, index => ({
-                x: index * 13 / amount + between(-5, 5), tall: between(0.55, 1), near: Math.random(), phase: between(0, 1.2)
-            })).sort((a, b) => a.near - b.near);
-            const reach = Math.min(scene.height * 0.26, 150);
-            return (_, time) => {
-                for (const stalk of stalks) {
-                    const gust = Math.sin(time * 0.8 * speed - stalk.x * 0.0065) + 0.45 * Math.sin(time * 1.7 * speed - stalk.x * 0.017 + stalk.phase);
-                    const height = reach * stalk.tall;
-                    const lean = height * (0.1 + 0.13 * gust);
-                    const tip = { x: stalk.x + lean, y: scene.height - height + Math.abs(lean) * 0.25 };
-                    const middle = { x: stalk.x + lean * 0.2, y: scene.height - height * 0.6 };
-                    context.globalAlpha = 0.14 + 0.3 * stalk.near;
-                    context.strokeStyle = context.fillStyle = stalk.near > 0.35 ? brass : paper;
-                    context.lineWidth = 1.2;
-                    context.beginPath();
-                    context.moveTo(stalk.x, scene.height + 2);
-                    context.quadraticCurveTo(middle.x, middle.y, tip.x, tip.y);
-                    context.stroke();
-                    context.save();
-                    context.translate(tip.x, tip.y);
-                    context.rotate(Math.atan2(tip.y - middle.y, tip.x - middle.x));
-                    context.beginPath();
-                    for (let i = 0; i < 6; i++) {
-                        for (const side of [1, -1]) {
-                            context.moveTo(-i * 5 + 5, side * 2.4);
-                            context.ellipse(-i * 5, side * 2.4, 4.4, 1.9, side * 0.42, 0, TURN);
-                        }
-                    }
-                    context.fill();
-                    context.beginPath();
-                    for (const spread of [-7, -2.5, 2.5, 7]) {
-                        context.moveTo(2, spread * 0.3);
-                        context.lineTo(18, spread);
-                    }
-                    context.lineWidth = 0.7;
-                    context.stroke();
-                    context.restore();
+        /* A train of gears along the bottom. Each one drives the next, so their teeth always mesh. */
+        gears({ context, paper, brass, speed }, scene) {
+            const PITCH = 6.2;
+            const teeth = [26, 14, 34, 18, 12, 30, 16];
+            const gears = [];
+            const floor = scene.height - 30;
+            for (let i = 0, x = -10, y = floor; x < scene.width + 130; i++) {
+                const count = teeth[i % teeth.length];
+                const radius = count * PITCH / 2;
+                const previous = gears.at(-1);
+                let from = 0;
+                if (previous) {
+                    // Alternates up and down along the line, as a real train is laid out.
+                    const reach = previous.radius + radius;
+                    from = Math.asin(Math.max(-0.8, Math.min(0.8, (floor - (i % 2 ? 62 : 0) - previous.y) / reach)));
+                    x = previous.x + Math.cos(from) * reach;
+                    y = previous.y + Math.sin(from) * reach;
                 }
+                gears.push({ x, y, count, radius, from, shape: gear(count, radius, PITCH), color: i % 2 ? paper : brass });
+            }
+            return (_, time) => {
+                let angle = time * 0.09 * speed;
+                gears.forEach((wheel, i) => {
+                    if (i) {
+                        const driver = gears[i - 1];
+                        angle = wheel.from + Math.PI + (Math.PI - (angle - wheel.from) * driver.count) / wheel.count;
+                    }
+                    context.save();
+                    context.translate(wheel.x, wheel.y);
+                    context.rotate(angle);
+                    context.strokeStyle = context.fillStyle = wheel.color;
+                    context.lineWidth = 1.4;
+                    context.globalAlpha = 0.09;
+                    context.fill(wheel.shape, "evenodd");
+                    context.globalAlpha = 0.34;
+                    context.stroke(wheel.shape);
+                    context.restore();
+                });
             };
         }
     };
+
+    /* A gear's outline, with its spokes' openings and center hole. */
+    function gear(count, radius, pitch) {
+        const path = new Path2D();
+        const root = radius - pitch * 0.62;
+        const tip = radius + pitch * 0.5;
+        for (let i = 0; i < count; i++) {
+            for (const [offset, reach] of [[-0.3, root], [-0.16, tip], [0.16, tip], [0.3, root]]) {
+                const angle = (i + offset) * TURN / count;
+                path.lineTo(Math.cos(angle) * reach, Math.sin(angle) * reach);
+            }
+        }
+        path.closePath();
+        const spokes = count > 20 ? 6 : 4;
+        const outer = root - 8;
+        const inner = radius * 0.3;
+        for (let i = 0; outer - inner > 6 && i < spokes; i++) {
+            const start = i * TURN / spokes;
+            const end = start + TURN / spokes;
+            const opening = new Path2D();
+            opening.arc(0, 0, outer, start + 4 / outer, end - 4 / outer);
+            opening.arc(0, 0, inner, end - 4 / inner, start + 4 / inner, true);
+            opening.closePath();
+            path.addPath(opening);
+        }
+        path.moveTo(radius * 0.14, 0);
+        path.arc(0, 0, radius * 0.14, 0, TURN);
+        return path;
+    }
 
     function crystal(context, x, y, radius, angle) {
         context.save();
