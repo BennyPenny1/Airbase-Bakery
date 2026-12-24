@@ -13,7 +13,7 @@
         // On error pages before DB access, fall back cleanly without channels.
     }
 }
-<footer id="footer" class="page-foot site-footer" hx-boost="true">
+<footer id="footer" class="page-foot site-footer" hx-boost="@ViewData["BoostLinks"]">
     <div class="footer__row">
         <div class="footer__meta">
             <p class="m-text-3 mb-1">&copy; @DateTime.UtcNow.Year Airbase Bakery@(storeConfig is not null && !string.IsNullOrWhiteSpace(storeConfig.BasedLocation) ? $" · {storeConfig.BasedLocation}" : string.Empty)</p>

@@ -1094,31 +1094,6 @@ public class PickupDropsEmailsAndContactTests
     }
 
     [Test]
-    public async Task SeasonalProductOnlyShowsDuringActiveDateRange()
-    {
-        using var factory = new StoreFactory();
-        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
-        await factory.WithDbAsync(async db =>
-        {
-            db.Products.AddRange(
-                new Product
-                {
-                    Name = "In Season Pumpkin", PriceCents = 500, IsAvailable = true,
-                    IsSeasonal = true, SeasonalStartDate = today.AddDays(-2), SeasonalEndDate = today.AddDays(5)
-                },
-                new Product
-                {
-                    Name = "Off Season Peppermint", PriceCents = 500, IsAvailable = true,
-                    IsSeasonal = true, SeasonalStartDate = today.AddDays(20), SeasonalEndDate = today.AddDays(40)
-                });
-            await db.SaveChangesAsync();
-        });
-
-        string catalogHtml = await factory.CreateBrowser().GetStringAsync("/Catalog");
-        catalogHtml.Should().Contain("In Season Pumpkin").And.NotContain("Off Season Peppermint");
-    }
-
-    [Test]
     public async Task NextOrderTallyAggregatesInPickupWizardAndArchivesOnPublish()
     {
         using var factory = new StoreFactory();

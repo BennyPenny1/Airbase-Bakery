@@ -76,36 +76,16 @@ public class Product
     [MaxLength(64)]
     public string? TopDownImagePath { get; set; }
 
-    /// <summary>When true, the bake is only active in the catalog during <see cref="SeasonalStartDate"/>–<see cref="SeasonalEndDate"/>.</summary>
-    public bool IsSeasonal { get; set; }
+    /// <summary>Keys of the <see cref="Seasons"/> this bake is sold in. Empty means all year.</summary>
+    public List<string> SeasonKeys { get; set; } = [];
 
-    public DateOnly? SeasonalStartDate { get; set; }
-    public DateOnly? SeasonalEndDate { get; set; }
+    public bool IsSeasonal => SeasonKeys.Count > 0;
 
-    public bool IsActiveInCatalog(DateOnly date)
-    {
-        if (!IsAvailable)
-        {
-            return false;
-        }
+    /// <summary>Whether <paramref name="date"/> falls in one of this bake's seasons; always true for a year-round bake.</summary>
+    public bool IsInSeason(DateOnly date) =>
+        !IsSeasonal || Seasons.On(date) is { } season && SeasonKeys.Contains(season.Key);
 
-        if (!IsSeasonal)
-        {
-            return true;
-        }
-
-        if (SeasonalStartDate is { } start && date < start)
-        {
-            return false;
-        }
-
-        if (SeasonalEndDate is { } end && date > end)
-        {
-            return false;
-        }
-
-        return true;
-    }
+    public bool IsActiveInCatalog(DateOnly date) => IsAvailable && IsInSeason(date);
 
     /// <summary>Shown in the homepage "Customer favorites" section.</summary>
     public bool IsFavorite { get; set; }
@@ -199,6 +179,12 @@ public class StoreSettings
 
     /// <summary>Maximum number of paid pickup orders allowed per day. Null or &lt;= 0 means unlimited.</summary>
     public int? MaxOrdersPerDay { get; set; }
+
+    /// <summary>Whether the storefront shows seasonal banners and effects at all.</summary>
+    public bool SeasonalThemeEnabled { get; set; } = true;
+
+    /// <summary>Keys of <see cref="Seasons"/> whose banner and effect the owner turned off.</summary>
+    public List<string> DisabledSeasonKeys { get; set; } = [];
 
     /// <summary>City/area where the bakery is based out of (e.g. "St. Edmund, UK").</summary>
     [MaxLength(200)]

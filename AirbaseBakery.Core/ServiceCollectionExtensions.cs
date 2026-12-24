@@ -51,6 +51,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<StoreConfigReader>();
         services.AddScoped<StoreCalendar>();
+        services.AddScoped<SeasonalTheme>();
         services.AddScoped<CalendarFeed>();
         services.AddScoped<PickupScheduleService>();
         services.AddScoped<CheckoutHolds>();

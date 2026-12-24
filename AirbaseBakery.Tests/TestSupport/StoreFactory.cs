@@ -30,17 +30,21 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
     private readonly Dictionary<string, string?> settings;
     private readonly HttpMessageHandler? stripeHandler;
     private readonly IEmailDelivery? emailDelivery;
+    private readonly TimeProvider? clock;
 
     /// <param name="settings">Configuration overrides; a null value clears the setting.</param>
     /// <param name="databasePath">A SQLite file to use instead of the default in-memory database.</param>
     /// <param name="stripeHandler">Replaces the network handler behind the app's Stripe client, e.g. <see cref="FakeStripe"/>.</param>
     /// <param name="emailDelivery">Replaces the app's email sender, e.g. <see cref="FakeEmail"/>.</param>
+    /// <param name="clock">Replaces the app's clock, e.g. <see cref="TestClock"/>.</param>
     public StoreFactory(
         Dictionary<string, string?>? settings = null,
         string? databasePath = null,
         HttpMessageHandler? stripeHandler = null,
-        IEmailDelivery? emailDelivery = null)
+        IEmailDelivery? emailDelivery = null,
+        TimeProvider? clock = null)
     {
+        this.clock = clock;
         this.stripeHandler = stripeHandler;
         this.emailDelivery = emailDelivery;
         string connectionString = new SqliteConnectionStringBuilder
@@ -101,6 +105,12 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             {
                 services.RemoveAll<IEmailDelivery>();
                 services.AddSingleton(emailDelivery);
+            }
+
+            if (clock is not null)
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(clock);
             }
 
             if (stripeHandler is not null)

@@ -1,4 +1,6 @@
 @page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Infrastructure
 @using AirbaseBakery.UI.Pages.Owner
 @model ThemeModel
 @{
@@ -335,6 +337,57 @@
         </div>
     </div>
 </form>
+
+<form method="post" asp-page-handler="Seasons" id="seasons" class="panel mt-4">
+    <h2 class="h5 mb-1">Seasonal theme</h2>
+    <p class="small text-muted mb-3">During a season, the top banner changes and the storefront gets a subtle effect. Bakes keep to their own seasons either way.</p>
+    <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="seasons-enabled" name="enabled" value="true" checked="@Model.SeasonalThemeEnabled"/>
+        <label class="form-check-label fw-semibold" for="seasons-enabled">Show seasonal banners and effects</label>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+            <tr>
+                <th scope="col">Season</th>
+                <th scope="col">Next dates</th>
+                <th scope="col"><span class="visually-hidden">Preview</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (Season season in Seasons.All)
+            {
+                SeasonDates dates = season.CurrentOrNext(Model.Today);
+                <tr>
+                    <td>
+                        <div class="form-check mb-0">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="season-@season.Key"
+                                   name="seasonKeys"
+                                   value="@season.Key"
+                                   checked="@(!Model.DisabledSeasonKeys.Contains(season.Key))"/>
+                            <label class="form-check-label" for="season-@season.Key">@season.Name</label>
+                        </div>
+                    </td>
+                    <td class="text-nowrap">
+                        @Format.DateRange(dates)
+                        @if (dates.Contains(Model.Today))
+                        {
+                            <span class="m-badge m-badge--accent ms-1">Now</span>
+                        }
+                    </td>
+                    <td class="text-end">
+                        <a class="small" asp-page="/Index" asp-route-season="@season.Key" target="_blank" aria-label="Preview @season.Name">Preview</a>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <button type="submit" class="btn btn-primary">Save seasonal theme</button>
+</form>
+
 
 @section Scripts {
     <script src="~/js/theme-studio.js" asp-append-version="true"></script>

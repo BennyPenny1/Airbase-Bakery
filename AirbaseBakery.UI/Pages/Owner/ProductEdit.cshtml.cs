@@ -31,6 +31,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     /// </summary>
     public sealed record MediaTile(string Key, string ImagePath, bool IsPending);
 
+    public DateOnly Today => calendar.Today;
     public int DefaultNoticeDays { get; private set; }
     public string? ExistingTopDownImagePath { get; private set; }
 
@@ -83,14 +84,8 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Active in catalog")]
         public bool IsAvailable { get; set; }
 
-        [Display(Name = "Seasonal item")]
-        public bool IsSeasonal { get; set; }
-
-        [Display(Name = "Active from")]
-        public DateOnly? SeasonalStartDate { get; set; }
-
-        [Display(Name = "Active through")]
-        public DateOnly? SeasonalEndDate { get; set; }
+        /// <summary>Keys of the seasons ticked; none means all year.</summary>
+        public List<string> SeasonKeys { get; set; } = [];
 
         [Display(Name = "Customer favorite (show on the homepage)")]
         public bool IsFavorite { get; set; }
@@ -169,9 +164,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             SaleStartDate = product.SaleStartDate,
             SaleEndDate = product.SaleEndDate,
             MinimumQuantity = product.MinimumQuantity, IsAvailable = product.IsAvailable,
-            IsSeasonal = product.IsSeasonal,
-            SeasonalStartDate = product.SeasonalStartDate,
-            SeasonalEndDate = product.SeasonalEndDate,
+            SeasonKeys = product.SeasonKeys,
             IsFavorite = product.IsFavorite,
             ServingSize = product.ServingSize,
             Allergens = product.Allergens,
@@ -393,29 +386,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             }
         }
 
-        if (Input.IsSeasonal)
-        {
-            if (!Input.SeasonalStartDate.HasValue)
-            {
-                ModelState.AddModelError("Input.SeasonalStartDate", "Enter a seasonal start date.");
-            }
-
-            if (!Input.SeasonalEndDate.HasValue)
-            {
-                ModelState.AddModelError("Input.SeasonalEndDate", "Enter a seasonal end date.");
-            }
-
-            if (Input.SeasonalStartDate.HasValue && Input.SeasonalEndDate.HasValue && Input.SeasonalEndDate < Input.SeasonalStartDate)
-            {
-                ModelState.AddModelError("Input.SeasonalEndDate", "The end date must be on or after the start date.");
-            }
-        }
-        else
-        {
-            ModelState.Remove("Input.SeasonalStartDate");
-            ModelState.Remove("Input.SeasonalEndDate");
-        }
-
         // Files chosen but not sent with "Add files" are still added, at the end.
         ExistingTopDownImagePath = product.TopDownImagePath;
         string? newTopDownPath = null;
@@ -465,9 +435,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             : null;
         product.MinimumQuantity = Input.MinimumQuantity!.Value;
         product.IsAvailable = Input.IsAvailable;
-        product.IsSeasonal = Input.IsSeasonal;
-        product.SeasonalStartDate = Input.IsSeasonal ? Input.SeasonalStartDate : null;
-        product.SeasonalEndDate = Input.IsSeasonal ? Input.SeasonalEndDate : null;
+        product.SeasonKeys = Seasons.All.Select(s => s.Key).Intersect(Input.SeasonKeys).ToList();
         product.IsFavorite = Input.IsFavorite;
         product.ServingSize = string.IsNullOrWhiteSpace(Input.ServingSize) ? null : Input.ServingSize.Trim();
         product.Allergens = string.IsNullOrWhiteSpace(Input.Allergens) ? null : Input.Allergens.Trim();

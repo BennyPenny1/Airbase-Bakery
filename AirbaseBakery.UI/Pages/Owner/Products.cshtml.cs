@@ -110,9 +110,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
             ServingSize = source.ServingSize,
             Allergens = source.Allergens,
             Ingredients = source.Ingredients,
-            IsSeasonal = source.IsSeasonal,
-            SeasonalStartDate = source.SeasonalStartDate,
-            SeasonalEndDate = source.SeasonalEndDate,
+            SeasonKeys = source.SeasonKeys,
             IsAvailable = false,
             IsFavorite = false
         };

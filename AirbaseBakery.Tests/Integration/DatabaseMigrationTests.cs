@@ -68,8 +68,8 @@ public class DatabaseMigrationTests
         await db.GetService<IMigrator>().MigrateAsync(firstMigration);
         await db.Database.ExecuteSqlRawAsync(
             """
-            INSERT INTO Products (Name, Description, PriceCents, MinimumQuantity, IsAvailable, IsFavorite)
-            VALUES ('Existing roll', '', 425, 1, 1, 0)
+            INSERT INTO Products (Name, Description, PriceCents, MinimumQuantity, IsAvailable, IsFavorite, SeasonKeys)
+            VALUES ('Existing roll', '', 425, 1, 1, 0, '[]')
             """);
 
         await db.Database.MigrateAsync();

@@ -339,6 +339,13 @@ public class PickupDateWizardModel(
         foreach (ProductSelectionInput sel in selectedItems)
         {
             Product product = catalogById[sel.ProductId];
+            if (Input.Date is { } pickupDate && !product.IsInSeason(pickupDate))
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    $"{product.Name} is out of season on {Format.LongDate(pickupDate)}. Take it off the lineup or change its seasons.");
+            }
+
             if (sel.StockLimit is <= 0)
             {
                 ModelState.AddModelError(string.Empty, $"{product.Name}: flavor roll cap must be at least 1 or left blank for no cap.");

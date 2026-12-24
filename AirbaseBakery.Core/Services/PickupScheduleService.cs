@@ -148,7 +148,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         List<PickupDay> days = await query.OrderBy(d => d.Date).ToListAsync(cancellationToken);
         if (!includeUnpublished)
         {
-            days.ForEach(RemoveHiddenFlavors);
+            days.ForEach(RemoveUnavailableFlavors);
         }
 
         return await BuildSnapshotsAsync(days, cancellationToken);
@@ -189,13 +189,14 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         if (!includeUnpublished)
         {
-            RemoveHiddenFlavors(day);
+            RemoveUnavailableFlavors(day);
         }
 
         List<PickupDaySnapshot> snapshots = await BuildSnapshotsAsync([day], cancellationToken);
         return snapshots.FirstOrDefault();
     }
 
+    /// <summary>The pickup date with the lineup customers can order, for emails about it.</summary>
     public async Task<PickupDaySnapshot?> GetPickupDayByIdAsync(
         int id,
         CancellationToken cancellationToken = default)
@@ -209,6 +210,8 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         {
             return null;
         }
+
+        RemoveUnavailableFlavors(day);
 
         List<PickupDaySnapshot> snapshots = await BuildSnapshotsAsync([day], cancellationToken);
         return snapshots.FirstOrDefault();
@@ -294,9 +297,9 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         return null;
     }
 
-    /// <summary>Customers never see or order a flavor the owner has hidden or not priced, even on a scheduled date.</summary>
-    private static void RemoveHiddenFlavors(PickupDay day) =>
-        day.Items = day.Items.Where(i => i.Product.IsAvailable && i.Product.PriceCents > 0).ToList();
+    /// <summary>Customers never see or order a flavor that is hidden, not priced, or out of season, even on a scheduled date.</summary>
+    private static void RemoveUnavailableFlavors(PickupDay day) =>
+        day.Items = day.Items.Where(i => i.Product.IsActiveInCatalog(day.Date) && i.Product.PriceCents > 0).ToList();
 
     private async Task<List<PickupDaySnapshot>> BuildSnapshotsAsync(
         List<PickupDay> days,

@@ -1,12 +1,5 @@
-// Product editor: seasonal dates and photo placeholder.
+// Product editor: photo placeholder.
 (function () {
-    var toggle = document.getElementById("seasonal-toggle");
-    var dates = document.getElementById("seasonal-dates");
-    if (toggle && dates) {
-        toggle.addEventListener("change", function () {
-            dates.hidden = !toggle.checked;
-        });
-    }
     var tdInput = document.getElementById("topdown-file-input");
     var tdPlaceholder = document.getElementById("topdown-placeholder");
     if (tdInput && tdPlaceholder) {

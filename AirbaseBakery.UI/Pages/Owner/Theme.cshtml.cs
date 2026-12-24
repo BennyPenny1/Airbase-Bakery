@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -13,6 +14,8 @@ public class ThemeModel(
     StoreDbContext db,
     SiteThemeReader themeReader,
     ImageUploads images,
+    SeasonalTheme seasonalTheme,
+    StoreCalendar calendar,
     TimeProvider clock) : PageModel
 {
     public sealed record PaletteView(
@@ -40,6 +43,9 @@ public class ThemeModel(
     public List<PaletteView> Palettes { get; private set; } = [];
     public int? ActivePaletteId { get; private set; }
     public string PhotoSizeLimit => images.SizeLimit;
+    public DateOnly Today => calendar.Today;
+    public bool SeasonalThemeEnabled { get; private set; }
+    public IReadOnlyList<string> DisabledSeasonKeys { get; private set; } = [];
 
     public class ThemeInput
     {
@@ -215,6 +221,13 @@ public class ThemeModel(
         return RedirectToPage();
     }
 
+    public async Task<IActionResult> OnPostSeasonsAsync(bool enabled, List<string> seasonKeys)
+    {
+        await seasonalTheme.SaveSwitchesAsync(enabled, seasonKeys);
+        TempData.Success("Seasonal theme saved.");
+        return RedirectToPage(null, null, null, "seasons");
+    }
+
     public async Task<IActionResult> OnPostResetAsync()
     {
         SiteTheme? entity = await db.SiteThemes.FirstOrDefaultAsync(t => t.Id == SiteTheme.SettingsId);
@@ -236,6 +249,7 @@ public class ThemeModel(
     private async Task LoadStateAsync()
     {
         CurrentTheme = await themeReader.GetAsync();
+        (SeasonalThemeEnabled, DisabledSeasonKeys) = await seasonalTheme.GetSwitchesAsync();
         SiteTheme? entity = await db.SiteThemes.AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == SiteTheme.SettingsId);
         ActivePaletteId = entity?.ActivePaletteId;

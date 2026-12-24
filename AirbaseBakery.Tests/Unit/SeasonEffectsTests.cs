@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using AirbaseBakery.Core.Models;
 using AirbaseBakery.UI.Infrastructure;
 
 namespace AirbaseBakery.Tests;
@@ -10,8 +11,7 @@ public class SeasonEffectsTests
     public void EverySeasonHasADrawableEffect()
     {
         SeasonEffects.Keys.Should().BeEquivalentTo(
-            "new-years", "valentines", "st-patricks", "easter", "mothers-day", "memorial-day", "independence-day",
-            "labor-day", "halloween", "veterans-day", "thanksgiving", "christmas");
+            Seasons.All.Select(season => season.Key));
         foreach (string shape in SeasonEffects.Keys.SelectMany(key => SeasonEffects.Find(key)!.Shapes))
         {
             FluentActions.Invoking(() => XElement.Parse($"<svg>{shape}</svg>")).Should().NotThrow();

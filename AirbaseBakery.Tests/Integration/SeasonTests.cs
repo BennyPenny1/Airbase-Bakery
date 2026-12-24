@@ -1,0 +1,222 @@
+using System.Net;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
+using AirbaseBakery.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AirbaseBakery.Tests;
+
+[Category("Integration")]
+public class SeasonTests
+{
+    private const string OwnerBanner = "Homemade cinnamon rolls made to order";
+    private const string ThemePage = "/Owner/Theme";
+    private static readonly DateOnly InHalloween = new(2027, 10, 16);
+    private static readonly DateOnly AfterHalloween = new(2027, 11, 1);
+
+    [Test]
+    public async Task BannerOnlyPromisesSeasonalBakesWhenThereAreSome()
+    {
+        using StoreFactory factory = On(2027, 10, 8);
+        HttpClient guest = factory.CreateBrowser();
+        (await guest.GetStringAsync("/")).Should()
+            .Contain("Happy Halloween")
+            .And.NotContain("seasonal bakes available")
+            .And.NotContain(OwnerBanner);
+
+        await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
+
+        (await guest.GetStringAsync("/")).Should().Contain("Halloween seasonal bakes available");
+    }
+
+    [Test]
+    public async Task OutOfSeasonTheOwnersBannerShowsAndThereIsNoEffect()
+    {
+        using StoreFactory factory = On(2027, 11, 2);
+
+        (await factory.CreateBrowser().GetStringAsync("/")).Should()
+            .Contain(OwnerBanner)
+            .And.NotContain("id=\"season-effect\"");
+    }
+
+    [Test]
+    public async Task TheStoreTimeZoneDecidesWhenASeasonStarts()
+    {
+        // 23:30 UTC on September 30 is already October 1 in London, the store's time zone.
+        using var factory = new StoreFactory(clock: new TestClock(new DateTimeOffset(2027, 9, 30, 23, 30, 0, TimeSpan.Zero)));
+
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Happy Halloween");
+    }
+
+    [Test]
+    public async Task EffectIsOnEveryPageExceptPaymentAndErrorPages()
+    {
+        using StoreFactory factory = On(2027, 10, 8);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        // Owner pages include it, hidden by CSS, so it is there when htmx returns to the storefront.
+        foreach (string page in new[] { "/", "/Catalog", "/About", "/Contact", ThemePage })
+        {
+            (await owner.GetStringAsync(page)).Should()
+                .Contain("data-effect-name=\"bats and leaves\"")
+                .And.NotContain("page--no-effect");
+        }
+
+        (await owner.GetStringAsync(ThemePage)).Should().NotContain("Happy Halloween");
+    }
+
+    [Test]
+    public async Task PaymentPageHasNoEffectAndItsLinksLoadTheNextPageInFull()
+    {
+        using StoreFactory factory = On(2027, 10, 8);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        var order = new Order { PickupDate = InHalloween, PaymentStatus = PaymentStatuses.Pending, };
+        await factory.WithDbAsync(async db =>
+        {
+            order.CustomerId = (await db.Users.SingleAsync()).Id;
+            db.Orders.Add(order);
+            await db.SaveChangesAsync();
+        });
+
+        string checkout = await owner.GetStringAsync($"/Checkout?orderId={order.Id}");
+
+        checkout.Should().Contain("page--no-effect").And.Contain("id=\"nav\"")
+            .And.NotContain("id=\"season-effect\"")
+            .And.NotContain("hx-boost=\"true\"");
+    }
+
+    [Test]
+    public async Task OnlyTheOwnerCanPreviewASeason()
+    {
+        using StoreFactory factory = On(2027, 11, 2);
+
+        (await (await factory.CreateOwnerBrowserAsync()).GetStringAsync("/?season=christmas")).Should()
+            .Contain("Merry Christmas")
+            .And.Contain("data-effect-name=\"snow\"")
+            .And.NotContain("data-inline-field=\"AnnouncementBar\"", "the season's text is not the owner's banner text");
+        (await factory.CreateBrowser().GetStringAsync("/?season=christmas")).Should().NotContain("Merry Christmas");
+    }
+
+    [Test]
+    public async Task OwnerTurnsOneSeasonOrAllOfThemOff()
+    {
+        using StoreFactory factory = On(2027, 10, 8);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        WebUtility.HtmlDecode(await owner.GetStringAsync(ThemePage)).Should().Contain("1 Oct – 31 Oct 2027");
+
+        await SaveAsync("true", "christmas");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain(OwnerBanner);
+
+        await SaveAsync("true", "halloween");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Happy Halloween");
+
+        await SaveAsync("false", "halloween");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain(OwnerBanner).And.NotContain("id=\"season-effect\"");
+
+        async Task SaveAsync(string enabled, string seasonKey) =>
+            (await owner.PostFormAsync(
+                ThemePage,
+                new Dictionary<string, string> { ["enabled"] = enabled, ["seasonKeys"] = seasonKey, },
+                ThemePage + "?handler=Seasons")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+    }
+
+    [Test]
+    public async Task SeasonalBakeCanOnlyBeReservedForPickupDatesInItsSeason()
+    {
+        using StoreFactory factory = On(2027, 10, 8);
+        int classic = await AddBakeAsync(factory, "Classic Roll");
+        int pumpkin = await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
+        int peppermint = await AddBakeAsync(factory, "Peppermint Roll", "christmas");
+        await factory.WithDbAsync(async db =>
+        {
+            foreach (DateOnly date in new[] { InHalloween, AfterHalloween })
+            {
+                db.PickupDays.Add(new PickupDay
+                {
+                    Date = date,
+                    IsPublished = true,
+                    Items = new[] { classic, pumpkin, peppermint }.Select(id => new PickupDayItem { ProductId = id, }).ToList()
+                });
+            }
+
+            await db.SaveChangesAsync();
+        });
+
+        HttpClient guest = factory.CreateBrowser();
+        (await guest.GetStringAsync("/")).Should().Contain("Pumpkin Roll").And.NotContain("Peppermint Roll");
+        using IServiceScope scope = factory.Services.CreateScope();
+        var schedule = scope.ServiceProvider.GetRequiredService<PickupScheduleService>();
+        List<PickupDaySnapshot> days = await schedule.GetUpcomingPickupDaysAsync();
+        days.Select(d => string.Join(", ", d.Items.Select(i => i.Product.Name)))
+            .Should().Equal("Classic Roll, Pumpkin Roll", "Classic Roll");
+
+        var orders = scope.ServiceProvider.GetRequiredService<PickupOrders>();
+        var cart = new Dictionary<int, int> { [pumpkin] = 1, };
+        (await orders.CreateAsync("customer", InHalloween, cart)).Items.Should().ContainSingle();
+        await FluentActions.Awaiting(() => orders.CreateAsync("customer", AfterHalloween, cart))
+            .Should().ThrowAsync<ArgumentException>().WithMessage("*not on the lineup*");
+    }
+
+    [Test]
+    public async Task OwnerTicksSeasonsForABakeAndCopiesKeepThem()
+    {
+        using StoreFactory factory = On(2027, 10, 8);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        const string editor = "/Owner/ProductEdit";
+        WebUtility.HtmlDecode(await owner.GetStringAsync(editor)).Should().Contain("value=\"halloween\"").And.Contain("1 Oct – 31 Oct 2027");
+
+        await owner.PostFormAsync(
+            editor,
+            new Dictionary<string, string>
+            {
+                ["Input.Name"] = "Pumpkin Roll", ["Input.Price"] = "5.00", ["Input.MinimumQuantity"] = "1",
+                ["Input.IsAvailable"] = "true", ["Input.SeasonKeys[0]"] = "thanksgiving", ["Input.SeasonKeys[1]"] = "halloween",
+                ["Input.SeasonKeys[2]"] = "not-a-season"
+            });
+        Product saved = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        saved.SeasonKeys.Should().Equal("halloween", "thanksgiving");
+
+        (await owner.GetStringAsync($"{editor}?id={saved.Id}")).Should()
+            .MatchRegex("value=\"halloween\"[^>]*checked")
+            .And.NotMatchRegex("value=\"christmas\"[^>]*checked");
+        await owner.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Duplicate&id={saved.Id}");
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id != saved.Id)))
+            .SeasonKeys.Should().Equal("halloween", "thanksgiving");
+    }
+
+    [Test]
+    public async Task PickupDateRejectsABakeThatIsOutOfSeason()
+    {
+        using StoreFactory factory = On(2027, 10, 8);
+        int pumpkin = await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        (await (await ScheduleAsync(AfterHalloween)).Content.ReadAsStringAsync()).Should().Contain("Pumpkin Roll is out of season");
+        (await ScheduleAsync(InHalloween)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).Date.Should().Be(InHalloween);
+
+        Task<HttpResponseMessage> ScheduleAsync(DateOnly date) => owner.PostFormAsync(
+            "/Owner/PickupDateWizard",
+            new Dictionary<string, string>
+            {
+                ["Input.Date"] = date.ToString("yyyy-MM-dd"), ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "12:00",
+                ["Input.IsPublished"] = "true", ["Input.Products[0].ProductId"] = pumpkin.ToString(),
+                ["Input.Products[0].Selected"] = "true"
+            });
+    }
+
+    private static StoreFactory On(int year, int month, int day) =>
+        new(clock: new TestClock(new DateTimeOffset(year, month, day, 12, 0, 0, TimeSpan.Zero)));
+
+    private static async Task<int> AddBakeAsync(StoreFactory factory, string name, params string[] seasonKeys)
+    {
+        var bake = new Product { Name = name, PriceCents = 500, IsAvailable = true, SeasonKeys = [.. seasonKeys], };
+        await factory.WithDbAsync(async db =>
+        {
+            db.Products.Add(bake);
+            await db.SaveChangesAsync();
+        });
+        return bake.Id;
+    }
+}

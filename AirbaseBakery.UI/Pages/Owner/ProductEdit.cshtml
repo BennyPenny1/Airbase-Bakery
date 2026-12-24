@@ -2,6 +2,7 @@
 @using System.Globalization
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
 @model ProductEditModel
 @{
     bool isNew = Model.Input.Id is null;
@@ -151,7 +152,7 @@
                     </div>
                 </div>
 
-                <!-- Active in Catalog & Seasonal Date Range -->
+                <!-- Active in catalog and seasons -->
                 <div class="pt-3 mt-3 border-top">
                     <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
                         <div>
@@ -163,29 +164,30 @@
                         </div>
                     </div>
 
-                    <div class="catalog-seasonal-box mt-3">
-                        <div class="d-flex align-items-start justify-content-between gap-3">
-                            <div>
-                                <label class="fw-semibold d-block mb-0" asp-for="Input.IsSeasonal">Seasonal item</label>
-                                <span class="small text-muted">Limit when this bake is active in the catalog using a date range.</span>
-                            </div>
-                            <div class="form-check form-switch fs-5 mb-0">
-                                <input class="form-check-input" asp-for="Input.IsSeasonal" role="switch" id="seasonal-toggle"/>
-                            </div>
+                    <fieldset class="catalog-seasonal-box mt-3">
+                        <legend class="fw-semibold fs-6 mb-0">Seasons</legend>
+                        <p class="small text-muted mb-3">Tick the seasons this bake is for, and it can only be reserved for pickup dates in them. Leave all unticked to offer it all year.</p>
+                        <div class="row g-2">
+                            @foreach (Season season in Seasons.All)
+                            {
+                                string seasonId = $"season-{season.Key}";
+                                <div class="col-sm-6">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input"
+                                               type="checkbox"
+                                               id="@seasonId"
+                                               name="Input.SeasonKeys"
+                                               value="@season.Key"
+                                               checked="@Model.Input.SeasonKeys.Contains(season.Key)"/>
+                                        <label class="form-check-label" for="@seasonId">
+                                            @season.Name
+                                            <span class="d-block small text-muted">@Format.DateRange(season.CurrentOrNext(Model.Today))</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            }
                         </div>
-                        <div class="row g-3 mt-1" id="seasonal-dates" hidden="@(!Model.Input.IsSeasonal)">
-                            <div class="col-sm-6">
-                                <label class="form-label small" asp-for="Input.SeasonalStartDate">Active from</label>
-                                <input class="form-control form-control-sm" asp-for="Input.SeasonalStartDate" type="date"/>
-                                <span asp-validation-for="Input.SeasonalStartDate" class="text-danger small"></span>
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="form-label small" asp-for="Input.SeasonalEndDate">Active through</label>
-                                <input class="form-control form-control-sm" asp-for="Input.SeasonalEndDate" type="date"/>
-                                <span asp-validation-for="Input.SeasonalEndDate" class="text-danger small"></span>
-                            </div>
-                        </div>
-                    </div>
+                    </fieldset>
                 </div>
 
                 <div class="catalog-sale-note mt-3">

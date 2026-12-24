@@ -117,9 +117,10 @@ else
                         @if (product.IsSeasonal)
                         {
                             <div class="mt-1">
-                                <span class="m-badge m-badge--outline-accent">
-                                    Seasonal@(product.SeasonalStartDate is { } ss && product.SeasonalEndDate is { } se ? $" {ss:MMM d}–{se:MMM d}" : string.Empty)
-                                </span>
+                                @foreach (string seasonKey in product.SeasonKeys)
+                                {
+                                    <span class="m-badge m-badge--outline-accent">@(Seasons.Find(seasonKey)?.Name ?? seasonKey)</span>
+                                }
                             </div>
                         }
                     </td>

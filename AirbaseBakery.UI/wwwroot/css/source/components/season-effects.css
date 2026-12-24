@@ -215,9 +215,9 @@ body:has(.ld-inline-bar) .season-effect--still .season-piece {
     }
 }
 
-/* Storefront only, including when htmx swaps an owner page in. */
-body:has(.page--owner) .season-effect,
-body:has(.page--owner) .season-toggle {
+/* Not on owner, payment, or error pages, including when htmx swaps one in. */
+body:has(.page--owner, .page--no-effect) .season-effect,
+body:has(.page--owner, .page--no-effect) .season-toggle {
     display: none;
 }
 

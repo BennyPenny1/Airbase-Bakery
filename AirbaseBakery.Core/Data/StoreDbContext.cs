@@ -107,7 +107,6 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<ContactChannelConfig>().HasIndex(x => x.SortOrder);
         builder.Entity<SavedThemePalette>().HasIndex(x => x.Name);
 
-        builder.Entity<Product>().Property(p => p.IsSeasonal).HasDefaultValue(false);
         builder.Entity<CustomRequest>()
             .HasOne(x => x.Order)
             .WithMany()

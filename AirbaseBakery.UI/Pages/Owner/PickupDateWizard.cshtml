@@ -281,6 +281,10 @@
                                     }
                                     <div class="min-w-0">
                                         <div class="fw-bold text-truncate">@product.Name</div>
+                                        @if (product.IsSeasonal)
+                                        {
+                                            <div class="small text-muted">Only for @string.Join(", ", product.SeasonKeys.Select(key => Seasons.Find(key)?.Name ?? key))</div>
+                                        }
                                         <div class="small text-muted tabular-nums">Regular @Format.Money(product.PriceCents)/roll</div>
                                         @if (Model.DemandByProductId.TryGetValue(product.Id, out var demand))
                                         {
