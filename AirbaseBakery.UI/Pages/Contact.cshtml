@@ -1,5 +1,7 @@
 @page
+@using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Options
+@using AirbaseBakery.Core.Security
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Infrastructure
 @using AirbaseBakery.UI.ViewModels
@@ -191,40 +193,33 @@
 </div>
 
 <!-- Common Questions Band -->
-<section class="contact-faq-section" id="faq" aria-labelledby="faq-heading">
-    <div class="contact-faq-inner">
-        <div class="text-center mb-4">
-            <h2 id="faq-heading" class="m-text-2 mb-0">Common questions</h2>
+@if (Model.Questions.Count > 0)
+{
+    <section class="contact-faq-section" id="faq" aria-labelledby="faq-heading">
+        <div class="contact-faq-inner">
+            <div class="text-center mb-4">
+                <h2 id="faq-heading" class="m-text-2 mb-0">Common questions</h2>
+                @if (User.IsInRole(Roles.Owner))
+                {
+                    <a class="owner-photo-edit-link" asp-page="/Owner/SiteContent" asp-fragment="questions">
+                        <icon name="edit" size="13"/>
+                        <span>Edit questions</span>
+                    </a>
+                }
+            </div>
+            <div class="contact-faq-grid">
+                @foreach (CommonQuestion question in Model.Questions)
+                {
+                    <details class="contact-faq-item" open="@(question == Model.Questions[0])">
+                        <summary>
+                            <span>@question.Question</span>
+                            <span class="contact-faq-plus" aria-hidden="true"></span>
+                        </summary>
+                        <p class="contact-faq-answer preserve-linebreaks mb-0">@question.Answer</p>
+                    </details>
+                }
+            </div>
+            <p class="text-center mt-4 mb-0">Planning something special? <a asp-page="/CustomRequest">Use the custom order form</a></p>
         </div>
-        <div class="contact-faq-grid">
-            <details class="contact-faq-item" open>
-                <summary>
-                    <span>How do pickup dates work?</span>
-                    <span class="contact-faq-plus" aria-hidden="true"></span>
-                </summary>
-                <p class="contact-faq-answer mb-0">I bake for scheduled pickup dates. Choose your preferred date on the Order page to see which flavors are available and how many rolls remain.</p>
-            </details>
-            <details class="contact-faq-item">
-                <summary>
-                    <span>Do you offer custom flavors or large event trays?</span>
-                    <span class="contact-faq-plus" aria-hidden="true"></span>
-                </summary>
-                <p class="contact-faq-answer mb-0">Yes! Use the <a asp-page="/CustomRequest">custom order form</a> to share your date, headcount, flavors, and inspiration photos. Squadron breakfasts, baby showers, and holidays are always welcome.</p>
-            </details>
-            <details class="contact-faq-item">
-                <summary>
-                    <span>What about food allergies?</span>
-                    <span class="contact-faq-plus" aria-hidden="true"></span>
-                </summary>
-                <p class="contact-faq-answer mb-0">Each bake lists its allergens and full ingredients in the lineup. Because everything is made in a home kitchen that handles wheat, dairy, eggs, and nuts, please reach out before ordering if you have a severe allergy.</p>
-            </details>
-            <details class="contact-faq-item">
-                <summary>
-                    <span>Can I get delivery instead of pickup?</span>
-                    <span class="contact-faq-plus" aria-hidden="true"></span>
-                </summary>
-                <p class="contact-faq-answer mb-0">Online orders are for free local pickup. If you need local delivery or a short-notice bake, send me a message above first and I'll let you know if I can make it work.</p>
-            </details>
-        </div>
-    </div>
-</section>
+    </section>
+}

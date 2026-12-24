@@ -133,6 +133,96 @@ public class OwnerSiteContentTests
     }
 
     [Test]
+    public async Task OwnerAddsEditsAndRemovesCommonQuestions()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        HttpClient guest = factory.CreateBrowser();
+        (await owner.GetStringAsync("/Contact")).Should().Contain("Edit questions");
+        (await guest.GetStringAsync("/Contact")).Should()
+            .Contain("What about food allergies?")
+            .And.Contain("Use the custom order form</a>")
+            .And.NotContain("Edit questions");
+
+        await SaveQuestionAsync(owner, 0, " Do you <ship>? ", "No.\nSorry <b>!");
+        (await guest.GetStringAsync("/Contact")).Should()
+            .Contain("Do you &lt;ship&gt;?")
+            .And.Contain("Sorry &lt;b&gt;!");
+        List<CommonQuestion> questions = await QuestionsAsync(factory);
+        questions[^1].Question.Should().Be("Do you <ship>?", "new questions go last");
+
+        await SaveQuestionAsync(owner, questions[^1].Id, "Do you mail rolls?", "Not yet.");
+        (await guest.GetStringAsync("/Contact")).Should().Contain("Do you mail rolls?").And.NotContain("&lt;ship&gt;");
+
+        foreach (CommonQuestion question in questions)
+        {
+            (await owner.PostEmptyFormAsync(Editor, Editor + $"?handler=DeleteQuestion&id={question.Id}"))
+                .Location().Should().Contain("#questions");
+        }
+
+        (await guest.GetStringAsync("/Contact")).Should().NotContain("Common questions");
+    }
+
+    [Test]
+    public async Task OwnerMovesACommonQuestionUp()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        await owner.PostEmptyFormAsync(Editor, Editor + "?handler=MoveQuestionUp&id=3");
+        (await QuestionsAsync(factory)).Select(q => q.Id).Should().Equal(1, 3, 2, 4);
+
+        await owner.PostEmptyFormAsync(Editor, Editor + "?handler=MoveQuestionUp&id=1");
+        (await QuestionsAsync(factory)).Select(q => q.Id).Should().Equal([1, 3, 2, 4], "the first question can't go higher");
+    }
+
+    [TestCase("", "An answer")]
+    [TestCase("A question", " ")]
+    public async Task IncompleteCommonQuestionIsRejected(string question, string answer)
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        await SaveQuestionAsync(owner, 0, question, answer);
+        await SaveQuestionAsync(owner, 1, question, answer);
+        await SaveQuestionAsync(owner, 0, new string('q', 201), "An answer");
+
+        List<CommonQuestion> questions = await QuestionsAsync(factory);
+        questions.Should().HaveCount(4);
+        questions[0].Question.Should().Be("How do pickup dates work?");
+    }
+
+    [Test]
+    public async Task CustomerCannotChangeCommonQuestions()
+    {
+        using var factory = new StoreFactory();
+        HttpClient customer = factory.CreateBrowser();
+        await customer.RegisterAsync("customer@example.com");
+
+        foreach (string handler in new[] { "DeleteQuestion", "MoveQuestionUp", "Question" })
+        {
+            HttpResponseMessage response = await customer.PostFormAsync(
+                "/Contact",
+                new Dictionary<string, string> { ["input.Question"] = "Hacked", ["input.Answer"] = "Hacked" },
+                Editor + $"?handler={handler}&id=2");
+            response.Location().Should().Contain("AccessDenied");
+        }
+
+        List<CommonQuestion> questions = await QuestionsAsync(factory);
+        questions.Select(q => q.Id).Should().Equal(1, 2, 3, 4);
+        questions.Should().NotContain(q => q.Question == "Hacked");
+    }
+
+    private static Task<HttpResponseMessage> SaveQuestionAsync(HttpClient client, int id, string question, string answer) =>
+        client.PostFormAsync(
+            Editor,
+            new Dictionary<string, string> { ["input.Question"] = question, ["input.Answer"] = answer },
+            Editor + $"?handler=Question&id={id}");
+
+    private static Task<List<CommonQuestion>> QuestionsAsync(StoreFactory factory) =>
+        factory.QueryDbAsync(db => db.CommonQuestions.OrderBy(q => q.SortOrder).ToListAsync());
+
+    [Test]
     public async Task OwnerAddsEditsAndDeletesTestimonials()
     {
         using var factory = new StoreFactory();

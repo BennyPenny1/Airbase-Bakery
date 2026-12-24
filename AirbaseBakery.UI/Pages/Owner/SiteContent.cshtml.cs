@@ -40,6 +40,7 @@ public class SiteContentModel(
 
     public SiteCopy Copy { get; private set; } = new();
     public List<Testimonial> Testimonials { get; private set; } = [];
+    public List<CommonQuestion> Questions { get; private set; } = [];
     public List<PhotoChoice> CatalogPhotoChoices { get; private set; } = [];
     public DateOnly PrivacyLastUpdated { get; private set; }
     public string PhotoSizeLimit => images.SizeLimit;
@@ -228,8 +229,76 @@ public class SiteContentModel(
         return RedirectToTestimonials();
     }
 
+    public async Task<IActionResult> OnPostQuestionAsync(int id, CommonQuestion input)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData.Error("Enter a question up to 200 characters and an answer up to 2,000 characters.");
+            return RedirectToQuestions();
+        }
+
+        CommonQuestion? question;
+        if (id == 0)
+        {
+            int last = await db.CommonQuestions.MaxAsync(q => (int?)q.SortOrder) ?? 0;
+            question = db.CommonQuestions.Add(new CommonQuestion { SortOrder = last + 1 }).Entity;
+        }
+        else
+        {
+            question = await db.CommonQuestions.FindAsync(id);
+            if (question is null)
+            {
+                return NotFound();
+            }
+        }
+
+        question.Question = input.Question.Trim();
+        question.Answer = input.Answer.Trim();
+        await db.SaveChangesAsync();
+        TempData.Success("Question saved.");
+        return RedirectToQuestions();
+    }
+
+    public async Task<IActionResult> OnPostMoveQuestionUpAsync(int id)
+    {
+        List<CommonQuestion> questions = await db.CommonQuestions.OrderBy(q => q.SortOrder).ThenBy(q => q.Id).ToListAsync();
+        int index = questions.FindIndex(q => q.Id == id);
+        if (index < 0)
+        {
+            return NotFound();
+        }
+
+        if (index > 0)
+        {
+            (questions[index - 1], questions[index]) = (questions[index], questions[index - 1]);
+            for (int i = 0; i < questions.Count; i++)
+            {
+                questions[i].SortOrder = i + 1;
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        return RedirectToQuestions();
+    }
+
+    public async Task<IActionResult> OnPostDeleteQuestionAsync(int id)
+    {
+        CommonQuestion? question = await db.CommonQuestions.FindAsync(id);
+        if (question is null)
+        {
+            return NotFound();
+        }
+
+        db.CommonQuestions.Remove(question);
+        await db.SaveChangesAsync();
+        TempData.Success("Question removed.");
+        return RedirectToQuestions();
+    }
+
     private async Task LoadMetaAsync()
     {
+        Questions = await db.CommonQuestions.AsNoTracking().OrderBy(q => q.SortOrder).ThenBy(q => q.Id).ToListAsync();
         Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
         ResolvedStoreConfig cfg = await storeConfig.GetAsync();
         PrivacyLastUpdated = cfg.PrivacyLastUpdated ?? DateOnly.FromDateTime(privacyOptions.Value.LastUpdated);
@@ -253,6 +322,8 @@ public class SiteContentModel(
         }
         CatalogPhotoChoices = choices;
     }
+
+    private RedirectToPageResult RedirectToQuestions() => RedirectToPage(null, null, null, "questions");
 
     private RedirectToPageResult RedirectToTestimonials() => RedirectToPage(null, null, null, "testimonials");
 }

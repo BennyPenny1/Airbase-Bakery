@@ -1,16 +1,19 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Pages;
 
 public class ContactModel(
+    StoreDbContext db,
     PickupBroadcastService broadcast,
     PickupScheduleService schedule,
     SiteCopyReader siteCopyReader,
@@ -35,6 +38,7 @@ public class ContactModel(
 
     public ResolvedStoreConfig Store { get; private set; } = null!;
     public SiteCopy Copy { get; private set; } = new();
+    public List<CommonQuestion> Questions { get; private set; } = [];
     public PickupDaySnapshot? NextPickup { get; private set; }
     public bool MessageSent { get; private set; }
 
@@ -131,6 +135,7 @@ public class ContactModel(
     {
         Store = await storeConfigReader.GetAsync();
         Copy = await siteCopyReader.GetAsync();
+        Questions = await db.CommonQuestions.AsNoTracking().OrderBy(q => q.SortOrder).ThenBy(q => q.Id).ToListAsync();
         List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         NextPickup = upcoming.FirstOrDefault(p => p.IsOrderable) ?? upcoming.FirstOrDefault();
     }

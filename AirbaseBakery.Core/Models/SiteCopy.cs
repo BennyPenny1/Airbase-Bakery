@@ -316,7 +316,7 @@ public sealed class SiteCopy
     [StringLength(1000)]
     [Display(Name = "Person 1 description")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("Mixes, rolls, and glazes every cinnamon roll by hand from scratch. Each pickup lineup is tested, refined, and baked with care for our community.")]
+    [DefaultText("Crafts every single roll from scratch. From flour to finished roll. Basically, I make what you eat.")]
     public string? Owner1Bio { get; set; }
 
     [StringLength(120)]
@@ -332,7 +332,7 @@ public sealed class SiteCopy
     [StringLength(1000)]
     [Display(Name = "Person 2 description")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("Keeps the books balanced, ingredient supply organized, and pickup days running smoothly behind the scenes so Carmen can stay focused on baking.")]
+    [DefaultText("The one worrying about the taxes and what not. BORING. He flies planes which is cool too I guess.")]
     public string? Owner2Bio { get; set; }
 }
 

@@ -1,0 +1,22 @@
+@model AirbaseBakery.Core.Models.CommonQuestion
+<form method="post" asp-page="/Owner/SiteContent" asp-page-handler="Question" asp-route-id="@Model.Id">
+    <div class="mb-3">
+        <label class="form-label" for="question-@Model.Id">Question</label>
+        <input class="form-control"
+               id="question-@Model.Id"
+               name="input.Question"
+               maxlength="200"
+               value="@Model.Question"
+               required/>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="answer-@Model.Id">Answer</label>
+        <textarea class="form-control"
+                  id="answer-@Model.Id"
+                  name="input.Answer"
+                  rows="3"
+                  maxlength="2000"
+                  required>@Model.Answer</textarea>
+    </div>
+    <button type="submit" class="btn btn-outline-primary">@(Model.Id == 0 ? "Add question" : "Save question")</button>
+</form>

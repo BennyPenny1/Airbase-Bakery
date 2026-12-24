@@ -10,6 +10,7 @@ public class StoreDbContext : IdentityDbContext
     protected StoreDbContext(DbContextOptions options) : base(options) { }
     public DbSet<SiteCopy> SiteCopy => Set<SiteCopy>();
     public DbSet<Testimonial> Testimonials => Set<Testimonial>();
+    public DbSet<CommonQuestion> CommonQuestions => Set<CommonQuestion>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<StoreSettings> StoreSettings => Set<StoreSettings>();
     public DbSet<BlockedDate> BlockedDates => Set<BlockedDate>();
@@ -42,6 +43,7 @@ public class StoreDbContext : IdentityDbContext
     {
         base.OnModelCreating(builder);
         builder.Entity<SiteCopy>().Property(c => c.Id).ValueGeneratedNever();
+        builder.Entity<CommonQuestion>().HasData(CommonQuestion.StartingQuestions);
         builder.Entity<SiteTheme>().Property(t => t.Id).ValueGeneratedNever();
         builder.Entity<BlockedDate>().HasIndex(x => x.Date).IsUnique();
         builder.Entity<Order>().HasIndex(x => x.StripePaymentIntentId).IsUnique();
