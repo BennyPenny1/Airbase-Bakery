@@ -7,37 +7,6 @@
     var selected = Model.Selected;
 }
 
-@section Head {
-    <style>
-        @@media print {
-            .owner-sidebar,
-            .owner-mobile-bar,
-            .owner-sidebar-backdrop,
-            .site-nav,
-            .site-footer,
-            .announcement,
-            .skip-link,
-            .stripe-divider {
-                display: none !important;
-            }
-
-            .owner-shell {
-                display: block !important;
-                background: Canvas !important;
-            }
-
-            .owner-main {
-                padding: 0 !important;
-                max-width: 100% !important;
-            }
-
-            body {
-                background: Canvas !important;
-            }
-        }
-    </style>
-}
-
 <header class="owner-page-header d-print-none">
     <div>
         <h1 class="owner-page-title">Bake planner</h1>

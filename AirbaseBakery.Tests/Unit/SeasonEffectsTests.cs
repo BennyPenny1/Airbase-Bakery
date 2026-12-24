@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Tests.TestSupport;
 using AirbaseBakery.UI.Infrastructure;
 
 namespace AirbaseBakery.Tests;
@@ -12,18 +13,7 @@ public class SeasonEffectsTests
     {
         SeasonEffects.Keys.Should().BeEquivalentTo(Seasons.All.Select(season => season.Key));
 
-        string root = Directory.GetParent(TestContext.CurrentContext.TestDirectory)!.FullName;
-        while (!Directory.Exists(Path.Combine(root, "AirbaseBakery.UI", "wwwroot")) && Directory.GetParent(root) is { } parent)
-        {
-            root = parent.FullName;
-        }
-
-        string web = Path.Combine(root, "AirbaseBakery.UI", "wwwroot");
-        if (!Directory.Exists(web))
-        {
-            Assert.Ignore("Needs the source folder.");
-        }
-
+        string web = Path.Combine(SourceTree.Website(), "wwwroot");
         string script = File.ReadAllText(Path.Combine(web, "js", "season-scene.js"));
         foreach (string key in SeasonEffects.Keys)
         {

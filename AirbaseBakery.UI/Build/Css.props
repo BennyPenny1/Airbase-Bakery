@@ -29,8 +29,11 @@
         <CssBundleSource Include="wwwroot/css/source/components/icons.css" />
         <CssBundleSource Include="wwwroot/css/source/components/status.css" />
         <CssBundleSource Include="wwwroot/css/source/components/seasons.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/custom-request.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/order-pass.css" />
 
         <CssBundleSource Include="wwwroot/css/source/utilities/spacing.css" />
         <CssBundleSource Include="wwwroot/css/source/utilities/visibility.css" />
+        <CssBundleSource Include="wwwroot/css/source/utilities/print.css" />
     </ItemGroup>
 </Project>

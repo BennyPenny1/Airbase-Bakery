@@ -1,0 +1,39 @@
+/* On paper, only the page's own content. */
+@media print {
+    #nav,
+    #footer,
+    .announcement,
+    .skip-link,
+    .stripe-divider,
+    .owner-sidebar,
+    .owner-mobile-bar,
+    .owner-sidebar-backdrop,
+    .pass-actions,
+    .ld-inline-bar {
+        display: none !important;
+    }
+
+    body {
+        background: Canvas !important;
+    }
+
+    .page {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .owner-shell {
+        display: block !important;
+        background: Canvas !important;
+    }
+
+    .owner-main {
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+
+    .pass-shell {
+        max-width: 100%;
+        border-width: 2px;
+    }
+}
