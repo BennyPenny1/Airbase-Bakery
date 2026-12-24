@@ -134,6 +134,10 @@
     {
         <partial name="/Pages/Shared/Partials/_Footer.cshtml" model="siteCopy"/>
     }
+    @if (!isOwnerArea && Season.Preview is { } preview)
+    {
+        <partial name="/Pages/Shared/Partials/_SeasonPreviewBar.cshtml" model="preview"/>
+    }
     @if (CustomerViewMiddleware.IsActive(Context))
     {
         <form class="ld-inline-bar customer-view-bar" method="post" action="~/customer-view/stop" asp-antiforgery="true">

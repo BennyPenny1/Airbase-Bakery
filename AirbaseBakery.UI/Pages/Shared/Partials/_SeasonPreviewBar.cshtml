@@ -1,0 +1,27 @@
+@* Lets the owner flip through the seasons on the page they are looking at. Model: the season being previewed. *@
+@using AirbaseBakery.Core.Models
+@model Season
+@{
+    IReadOnlyList<Season> all = Seasons.All;
+    int index = all.TakeWhile(season => season.Key != Model.Key).Count();
+    Season previous = all[(index + all.Count - 1) % all.Count];
+    Season next = all[(index + 1) % all.Count];
+    string path = Context.Request.PathBase + Context.Request.Path;
+}
+<div class="ld-inline-bar season-preview" role="group" aria-label="Season preview" hx-boost="true">
+    <a class="ld-inline-bar-btn season-preview__step" href="@path?season=@previous.Key" aria-label="Previous season: @previous.Name">
+        <icon name="chevron-right" size="14" class="season-preview__back-arrow"/>
+    </a>
+    <form method="get" action="@path" hx-boost="false">
+        <select class="season-preview__pick" name="season" aria-label="Season to preview" data-submit-on-change>
+            @foreach (Season season in all)
+            {
+                <option value="@season.Key" selected="@(season.Key == Model.Key)">@season.Name</option>
+            }
+        </select>
+    </form>
+    <a class="ld-inline-bar-btn season-preview__step" href="@path?season=@next.Key" aria-label="Next season: @next.Name">
+        <icon name="chevron-right" size="14"/>
+    </a>
+    <a class="ld-inline-bar-btn is-primary" asp-page="/Owner/Theme" asp-fragment="seasons" hx-boost="false">Go back</a>
+</div>

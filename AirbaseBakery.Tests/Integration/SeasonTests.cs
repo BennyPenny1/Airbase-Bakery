@@ -99,6 +99,22 @@ public class SeasonTests
     }
 
     [Test]
+    public async Task PreviewBarFlipsThroughTheSeasonsAndGoesBack()
+    {
+        using StoreFactory factory = On(2027, 11, 2);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        const string bar = "aria-label=\"Season preview\"";
+
+        (await owner.GetStringAsync("/About?season=christmas")).Should()
+            .Contain(bar)
+            .And.Contain("href=\"/About?season=thanksgiving\"")
+            .And.Contain("href=\"/About?season=new-years\"", "the list starts over after the last season")
+            .And.Contain("href=\"/Owner/Theme#seasons\"");
+        (await owner.GetStringAsync("/About")).Should().NotContain(bar);
+        (await factory.CreateBrowser().GetStringAsync("/About?season=christmas")).Should().NotContain(bar);
+    }
+
+    [Test]
     public async Task OwnerTurnsOneSeasonOrAllOfThemOff()
     {
         using StoreFactory factory = On(2027, 10, 8);

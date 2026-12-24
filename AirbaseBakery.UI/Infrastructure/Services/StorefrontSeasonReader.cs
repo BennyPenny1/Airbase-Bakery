@@ -1,3 +1,4 @@
+using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Security;
 using AirbaseBakery.Core.Services;
 
@@ -8,13 +9,13 @@ public sealed class StorefrontSeasonReader(SeasonalTheme theme, IHttpContextAcce
 {
     private Task<StorefrontSeason?>? season;
 
-    /// <summary>Read once per request, because the layout and the homepage both need it.</summary>
-    public Task<StorefrontSeason?> GetAsync() => season ??= ReadAsync();
+    /// <summary>The season the owner is previewing, or null when nobody is.</summary>
+    public Season? Preview =>
+        accessor.HttpContext is { } context && context.User.IsInRole(Roles.Owner)
+            ? Seasons.Find(context.Request.Query["season"])
+            : null;
 
-    private Task<StorefrontSeason?> ReadAsync()
-    {
-        HttpContext? context = accessor.HttpContext;
-        string? previewKey = context?.User.IsInRole(Roles.Owner) == true ? context.Request.Query["season"].ToString() : null;
-        return theme.GetAsync(previewKey, context?.RequestAborted ?? CancellationToken.None);
-    }
+    /// <summary>Read once per request, because the layout and the homepage both need it.</summary>
+    public Task<StorefrontSeason?> GetAsync() =>
+        season ??= theme.GetAsync(Preview?.Key, accessor.HttpContext?.RequestAborted ?? CancellationToken.None);
 }

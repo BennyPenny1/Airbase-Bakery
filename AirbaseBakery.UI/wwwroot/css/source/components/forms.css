@@ -691,6 +691,55 @@ textarea::-webkit-resizer {
     color: var(--color-primary);
 }
 
+/* Takes the place of the page editor's buttons while the owner previews a season. */
+body:has(.season-preview) .ld-inline-bar:not(.season-preview) {
+    display: none;
+}
+
+.season-preview__step {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.45rem 0.6rem;
+}
+
+.season-preview__step,
+.season-preview__pick,
+.season-preview .is-primary {
+    height: 34px;
+}
+
+.season-preview .is-primary {
+    display: inline-flex;
+    align-items: center;
+}
+
+.season-preview__back-arrow {
+    transform: scaleX(-1);
+}
+
+.season-preview__pick {
+    width: 10.5rem;
+    padding: 0 0.5rem;
+    border: var(--hairline) solid var(--color-surface);
+    border-radius: var(--radius-none);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+@media (max-width: 480px) {
+    .season-preview__pick {
+        width: 8.5rem;
+    }
+}
+
+.season-preview :focus-visible {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: 2px;
+}
+
 .customer-view-bar__note {
     padding: 0 0.35rem;
     color: var(--color-surface);

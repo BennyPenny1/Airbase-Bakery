@@ -340,7 +340,7 @@
 
 <form method="post" asp-page-handler="Seasons" id="seasons" class="panel mt-4">
     <h2 class="h5 mb-1">Seasonal theme</h2>
-    <p class="small text-muted mb-3">During a season, the top banner changes and the storefront gets a subtle effect. Bakes keep to their own seasons either way.</p>
+    <p class="small text-muted mb-3">During a season, the top banner changes, an illustrated border appears under it, and something moves gently behind the homepage heading. Bakes keep to their own seasons either way.</p>
     <div class="form-check form-switch mb-3">
         <input class="form-check-input" type="checkbox" role="switch" id="seasons-enabled" name="enabled" value="true" checked="@Model.SeasonalThemeEnabled"/>
         <label class="form-check-label fw-semibold" for="seasons-enabled">Show seasonal banners and effects</label>
@@ -378,7 +378,7 @@
                         }
                     </td>
                     <td class="text-end">
-                        <a class="small" asp-page="/Index" asp-route-season="@season.Key" target="_blank" aria-label="Preview @season.Name">Preview</a>
+                        <a class="small" asp-page="/Index" asp-route-season="@season.Key" aria-label="Preview @season.Name">Preview</a>
                     </td>
                 </tr>
             }
