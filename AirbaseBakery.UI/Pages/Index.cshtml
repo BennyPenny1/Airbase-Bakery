@@ -16,109 +16,45 @@
     CultureInfo usCulture = CultureInfo.GetCultureInfo("en-US");
 }
 
-<!-- Band 1: 3-Panel Hero (Primary Navy Ground) -->
+<!-- Band 1: Hero (Primary Navy Ground). Heading, photo, and pickup ticket. -->
 <section id="opening" class="opening" aria-labelledby="hero-heading">
-    <div class="opening__second">
-        <div class="opening__col">
-            <span class="opening__fill" aria-hidden="true"></span>
-            <div class="opening__say">
-                <h1 id="hero-heading">
-                    <span class="m-text-4" site-text-for="Copy.HeroKickerTop"></span>
-                    <span class="m-text-2" site-text-for="Copy.HeroHeading"></span>
-                    <span class="m-text-4" site-text-for="Copy.HeroKickerBottom"></span>
-                </h1>
-                <div class="opening__say-foot">
-                    <p class="m-text" site-text-for="Copy.HeroDescription"></p>
-                    @if (nextDrop is not null)
-                    {
-                        <a class="m-btn-2" asp-page="/Catalog" asp-route-date="@nextDateIso">
-                            <span class="m-btn-2__label">Order for @nextDrop.PickupDay.Date.ToString("MMM d", usCulture)</span>
-                        </a>
-                    }
-                    else if (showRequestMode)
-                    {
-                        <a class="m-btn-2" asp-page="/CustomRequest" asp-route-reason="catalog">
-                            <span class="m-btn-2__label">Request for next order</span>
-                        </a>
-                    }
-                    else
-                    {
-                        <a class="m-btn-2" asp-page="/Catalog">
-                            <span class="m-btn-2__label">Order cinnamon rolls</span>
-                        </a>
-                    }
-                </div>
+    <div class="opening__panels">
+        <div class="opening__say">
+            <h1 id="hero-heading">
+                <span class="m-text-4" site-text-for="Copy.HeroKickerTop"></span>
+                <span class="m-text-2" site-text-for="Copy.HeroHeading"></span>
+                <span class="m-text-4" site-text-for="Copy.HeroKickerBottom"></span>
+            </h1>
+            <div class="opening__say-foot">
+                <p class="m-text" site-text-for="Copy.HeroDescription"></p>
+                @if (nextDrop is not null)
+                {
+                    <a class="m-btn-2" asp-page="/Catalog" asp-route-date="@nextDateIso">
+                        <span class="m-btn-2__label">Order for @nextDrop.PickupDay.Date.ToString("MMM d", usCulture)</span>
+                    </a>
+                }
+                else if (showRequestMode)
+                {
+                    <a class="m-btn-2" asp-page="/CustomRequest" asp-route-reason="catalog">
+                        <span class="m-btn-2__label">Request for next order</span>
+                    </a>
+                }
+                else
+                {
+                    <a class="m-btn-2" asp-page="/Catalog">
+                        <span class="m-btn-2__label">Order cinnamon rolls</span>
+                    </a>
+                }
             </div>
         </div>
 
-        <div class="opening__col opening__ticket">
-            <span class="opening__fill" aria-hidden="true"></span>
-            <div>
-                <h2 class="m-text-5">@(nextDrop is not null ? "Next pickup ticket" : "Ordering status")</h2>
-                <dl class="tabular-nums">
-                    <div>
-                        <dt class="m-text-4">Pickup date</dt>
-                        <dd class="m-text-6">
-                            @(nextDrop is not null ? Format.LongDate(nextDrop.PickupDay.Date) : "Announcing soon")
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="m-text-4">Pickup window</dt>
-                        <dd class="m-text-6">
-                            @(nextDrop is not null && !string.IsNullOrWhiteSpace(nextDrop.PickupDay.PickupWindow)
-                                ? nextDrop.PickupDay.PickupWindow
-                                : "Local pickup")
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="m-text-4">Location</dt>
-                        <dd class="m-text-6">@Model.StoreConfig.CommonPickupLocation</dd>
-                    </div>
-                    <div>
-                        <dt class="m-text-4">Available flavors</dt>
-                        <dd class="m-text-6">
-                            @if (nextDrop is not null)
-                            {
-                                @if (nextDrop.TotalRemaining is int rem)
-                                {
-                                    <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · @rem rolls left</text>
-                                }
-                                else
-                                {
-                                    <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · Open for orders</text>
-                                }
-                            }
-                            else
-                            {
-                                <text>@Model.TrayRolls.Count @(Model.TrayRolls.Count == 1 ? "flavor" : "flavors") in our catalog</text>
-                            }
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="m-text-4">@(nextDrop is not null ? "Order cutoff" : "Requests")</dt>
-                        <dd class="m-text-6">
-                            @if (nextDrop?.PickupDay.OrderCutoffDate is { } cutoff)
-                            {
-                                @Format.Date(cutoff)
-                            }
-                            else
-                            {
-                                <a class="m-link" asp-page="/CustomRequest" asp-route-reason="next-order">Open for requests</a>
-                            }
-                        </dd>
-                    </div>
-                </dl>
-            </div>
-        </div>
-
-        <div class="opening__col opening__drop">
-            <span class="opening__fill" aria-hidden="true"></span>
+        <div class="opening__drop">
             @if (Model.HeroImagePath is not null)
             {
                 <img fetchpriority="high"
                      src="@MediaController.MediaUrl(Model.HeroImagePath, 960)"
                      srcset="@MediaController.SrcSet(Model.HeroImagePath)"
-                     sizes="(max-width: 1023px) 100vw, 34vw"
+                     sizes="(min-width: 1436px) 29vw, (min-width: 576px) 42vw, 92vw"
                      alt="Homemade cinnamon rolls from Airbase Bakery"
                      width="1000"
                      height="1200"/>
@@ -141,6 +77,63 @@
                     <span>Change hero photo</span>
                 </a>
             }
+        </div>
+
+        <div class="opening__ticket">
+            <h2 class="m-text-5">@(nextDrop is not null ? "Next pickup ticket" : "Ordering status")</h2>
+            <dl class="tabular-nums">
+                <div>
+                    <dt class="m-text-4">Pickup date</dt>
+                    <dd class="m-text-6">
+                        @(nextDrop is not null ? Format.LongDate(nextDrop.PickupDay.Date) : "Announcing soon")
+                    </dd>
+                </div>
+                <div>
+                    <dt class="m-text-4">Pickup window</dt>
+                    <dd class="m-text-6">
+                        @(nextDrop is not null && !string.IsNullOrWhiteSpace(nextDrop.PickupDay.PickupWindow)
+                            ? nextDrop.PickupDay.PickupWindow
+                            : "Local pickup")
+                    </dd>
+                </div>
+                <div>
+                    <dt class="m-text-4">Location</dt>
+                    <dd class="m-text-6">@Model.StoreConfig.CommonPickupLocation</dd>
+                </div>
+                <div>
+                    <dt class="m-text-4">Available flavors</dt>
+                    <dd class="m-text-6">
+                        @if (nextDrop is not null)
+                        {
+                            @if (nextDrop.TotalRemaining is int rem)
+                            {
+                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · @rem rolls left</text>
+                            }
+                            else
+                            {
+                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · Open for orders</text>
+                            }
+                        }
+                        else
+                        {
+                            <text>@Model.TrayRolls.Count @(Model.TrayRolls.Count == 1 ? "flavor" : "flavors") in our catalog</text>
+                        }
+                    </dd>
+                </div>
+                <div>
+                    <dt class="m-text-4">@(nextDrop is not null ? "Order cutoff" : "Requests")</dt>
+                    <dd class="m-text-6">
+                        @if (nextDrop?.PickupDay.OrderCutoffDate is { } cutoff)
+                        {
+                            @Format.Date(cutoff)
+                        }
+                        else
+                        {
+                            <a class="m-link" asp-page="/CustomRequest" asp-route-reason="next-order">Open for requests</a>
+                        }
+                    </dd>
+                </div>
+            </dl>
         </div>
     </div>
 </section>

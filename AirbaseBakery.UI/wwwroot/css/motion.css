@@ -91,21 +91,9 @@
     }
 
     /* Hero load-in choreography (plays in all browsers supporting keyframes) */
-    #opening .opening__fill {
-        animation: opening-flood-y 0.75s cubic-bezier(0.6, 0, 0.2, 1) backwards;
-    }
-
-    #opening .opening__col:nth-child(2) .opening__fill {
-        animation-delay: 0.1s;
-    }
-
-    #opening .opening__col:nth-child(1) .opening__fill {
-        animation-delay: 0.2s;
-    }
-
     #opening .opening__say h1 > span,
     #opening .opening__say-foot > *,
-    #opening .opening__ticket > div,
+    #opening .opening__ticket > *,
     #opening .opening__drop > p {
         animation: opening-rise 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) 0.28s backwards;
     }
@@ -117,26 +105,6 @@
     #opening .opening__say h1 > span:nth-child(3),
     #opening .opening__say-foot > * {
         animation-delay: 0.44s;
-    }
-
-    @media (max-width: 1023.98px) {
-        #opening .opening__fill {
-            animation-name: opening-flood-x;
-        }
-        #opening .opening__col:nth-child(1) .opening__fill {
-            animation-delay: 0s;
-        }
-        #opening .opening__col:nth-child(3) .opening__fill {
-            animation-delay: 0.2s;
-        }
-    }
-
-    @keyframes opening-flood-y {
-        from { scale: 1 0; }
-    }
-
-    @keyframes opening-flood-x {
-        from { scale: 0 1; }
     }
 
     @keyframes opening-rise {

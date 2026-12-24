@@ -2,143 +2,223 @@
    Airbase Bakery — Landing Page (5 Bands, Little Drum Layout)
    ========================================================================== */
 
-/* Band 1: 3-Panel Hero (Primary Navy Ground) */
+/* Band 1: Hero (Primary Navy Ground).
+   The docked side menu narrows this section, so it lays itself out by its own width, not the window's:
+   one column on phones, then heading beside photo with the ticket below, then three panels. */
 .opening {
-    --opening-cols: minmax(0, 1.75fr) minmax(0, 1.05fr) minmax(0, 0.9fr);
-}
-
-.opening__second {
-    position: relative;
-    display: grid;
-    grid-template-columns: var(--opening-cols);
-    min-height: calc(100svh - var(--bar-height));
+    container-type: inline-size;
     color: var(--color-surface);
     background: var(--color-primary);
 }
 
-.opening__col {
-    position: relative;
-    isolation: isolate;
-    padding: clamp(32px, 6vh, 64px) clamp(18px, 2.4vw, 32px);
-    min-width: 0;
+.opening__panels {
     display: grid;
-    align-content: space-between;
-    gap: 2rem;
-}
-
-.opening__col + .opening__col {
-    border-left: var(--hairline) solid var(--color-surface);
-}
-
-.opening__fill {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    background: var(--color-primary);
-    transform-origin: 50% 100%;
-}
-
-.opening__say {
-    display: grid;
-    grid-template-rows: auto 1fr;
     gap: 1.6rem;
-    justify-items: start;
-    height: 100%;
+    padding-top: 2.2rem;
+}
+
+/* Phones: the photo goes between the heading and the description. */
+.opening__say {
+    display: contents;
+}
+
+.opening__say h1,
+.opening__say-foot,
+.opening__drop {
+    margin: 0 var(--gutter);
+    min-width: 0;
 }
 
 .opening__say-foot {
+    order: 1;
     display: grid;
     gap: 1.6rem;
     justify-items: start;
-    align-self: end;
 }
 
 .opening__say h1 {
-    display: inline-grid;
-    text-align: left;
+    display: grid;
+    grid-template-columns: minmax(0, auto);
+    justify-self: start;
     font-weight: inherit;
-    color: var(--color-surface);
+    color: inherit;
+}
+
+/* ::deep because Razor leaves tag helper output, such as site-text-for, out of scoped styles. */
+.opening__say h1 ::deep .m-text-4 {
+    padding: 0.45rem 0;
+}
+
+.opening__say h1 ::deep .m-text-4:first-child {
+    border-bottom: var(--hairline) solid currentColor;
+}
+
+.opening__say h1 ::deep .m-text-2 {
+    /* As narrow as its longest word, or the line above it. */
+    width: min-content;
+    min-width: 100%;
+    max-width: 100%;
+    font-size: clamp(2.8rem, 6.6cqi, 5.2rem);
+    padding: 0.55rem 0 0.5rem;
+    border-bottom: var(--hairline) solid currentColor;
+    color: inherit;
+    overflow-wrap: break-word;
+}
+
+.opening__say-foot ::deep .m-text {
+    max-width: 36ch;
+}
+
+.opening__drop {
+    display: grid;
+    gap: 0.9rem;
+    align-content: start;
+    justify-items: start;
+}
+
+/* The ratio sets the photo's height; a short window may only make it wider, never thinner. */
+.opening__drop img,
+.opening__placeholder {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    min-height: 200px;
+    max-height: calc(100svh - var(--bar-height) - 8rem);
+    object-fit: cover;
+}
+
+.opening__placeholder {
+    border: var(--hairline) solid currentColor;
+    display: grid;
+    place-items: center;
+}
+
+.opening__drop p {
     margin: 0;
 }
 
-.opening__say h1 .m-text-4 {
-    padding: 0.45rem 0;
-    color: var(--color-surface);
-}
-
-.opening__say h1 .m-text-4:first-child {
-    border-bottom: var(--hairline) solid var(--color-surface);
-}
-
-.opening__say h1 .m-text-2 {
-    max-width: 7.5ch;
-    font-size: clamp(2.8rem, 5.4vw, 5.2rem);
-    padding: 0.55rem 0 0.5rem;
-    border-bottom: var(--hairline) solid var(--color-surface);
-    color: var(--color-surface);
-}
-
-.opening__say .m-text {
-    max-width: 36ch;
-    color: var(--color-surface);
+.opening__ticket {
+    order: 2;
+    min-width: 0;
+    padding: 2.2rem var(--gutter);
+    border-top: var(--hairline) solid currentColor;
 }
 
 .opening__ticket h2 {
-    font-weight: inherit;
-    padding-bottom: 0.6rem;
-    border-bottom: var(--hairline) solid var(--color-surface);
-    color: var(--color-surface);
     margin: 0;
+    padding-bottom: 0.6rem;
+    border-bottom: var(--hairline) solid currentColor;
+    font-weight: inherit;
+    color: inherit;
 }
 
 .opening__ticket dl {
+    display: grid;
+    column-gap: 1.6rem;
     margin: 0;
 }
 
 .opening__ticket dl > div {
     display: grid;
+    align-content: start;
     gap: 0.15rem;
     padding: 0.72rem 0 0.68rem;
-    border-bottom: var(--hairline) solid var(--color-surface);
+    border-bottom: var(--hairline) solid currentColor;
 }
 
 .opening__ticket dt {
-    color: var(--color-surface);
     opacity: 0.82;
 }
 
 .opening__ticket dd {
     margin: 0;
-    color: var(--color-surface);
 }
 
-.opening__drop {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    gap: 0.9rem;
-    align-content: stretch;
+/* Heading beside photo, ticket below. */
+@container (min-width: 560px) {
+    .opening__panels {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 0;
+        padding-top: 0;
+    }
+
+    .opening__say {
+        display: grid;
+        align-content: space-between;
+        gap: 1.6rem;
+        padding: 2.2rem var(--gutter);
+    }
+
+    .opening__say h1,
+    .opening__say-foot {
+        margin: 0;
+    }
+
+    .opening__drop {
+        margin: 2.2rem var(--gutter) 2.2rem 0;
+    }
+
+    .opening__drop img,
+    .opening__placeholder {
+        aspect-ratio: 4 / 5;
+        min-height: 260px;
+    }
+
+    .opening__ticket {
+        grid-column: 1 / -1;
+    }
+
+    .opening__ticket dl {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
-.opening__drop img {
-    width: 100%;
-    height: 100%;
-    min-height: 260px;
-    object-fit: cover;
-    display: block;
+@container (min-width: 880px) {
+    .opening__ticket dl {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
 }
 
-.opening__placeholder {
-    width: 100%;
-    min-height: 260px;
-    border: var(--hairline) solid var(--color-surface);
-    display: grid;
-    place-items: center;
-    color: var(--color-surface);
-}
+/* Three panels, once the photo has room for one of its own. */
+@container (min-width: 1200px) {
+    .opening__panels {
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.2fr);
+        min-height: calc(100svh - var(--bar-height));
+    }
 
-.opening__drop p {
-    margin: 0;
-    color: var(--color-surface);
+    .opening__say h1 ::deep .m-text-2 {
+        font-size: clamp(2.8rem, 5cqi, 5.2rem);
+    }
+
+    .opening__say,
+    .opening__drop,
+    .opening__ticket {
+        margin: 0;
+        padding: clamp(32px, 6vh, 64px) 2rem;
+    }
+
+    .opening__drop,
+    .opening__ticket {
+        border-top: 0;
+        border-left: var(--hairline) solid currentColor;
+    }
+
+    .opening__drop {
+        order: 3;
+    }
+
+    .opening__drop img,
+    .opening__placeholder {
+        aspect-ratio: 2 / 3;
+    }
+
+    .opening__ticket {
+        grid-column: auto;
+    }
+
+    .opening__ticket dl {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* Band 2: Next Pickup Menu ("On the Tray") */
@@ -730,33 +810,6 @@
 }
 
 @media (max-width: 1023.98px) {
-    .opening__second {
-        grid-template-columns: 1fr;
-        min-height: 0;
-    }
-
-    .opening__col {
-        padding: 2.2rem var(--gutter);
-    }
-
-    .opening__col + .opening__col {
-        border-left: 0;
-        border-top: var(--hairline) solid var(--color-surface);
-    }
-
-    .opening__drop {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: none;
-        align-items: end;
-    }
-
-    .opening__drop img,
-    .opening__placeholder {
-        height: auto;
-        min-height: 0;
-        aspect-ratio: 4 / 5;
-    }
-
     .beans {
         --beans-frame: 25vw;
     }
