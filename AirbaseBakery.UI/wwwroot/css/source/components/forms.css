@@ -1,21 +1,46 @@
-.form-control, .form-select {
-    border-radius: .65rem;
-    padding: .6rem .85rem;
+/* Forms & Account layout — Okapi 2px ink fields with 3px primary focus outline */
+.form-control,
+.form-select {
+    font-family: var(--font-2);
+    font-size: 16px;
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-1);
+    color: var(--color-2);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.form-control:focus, .form-select:focus, .form-check-input:focus {
-    border-color: var(--ab-red);
-    box-shadow: 0 0 0 .25rem color-mix(in srgb, var(--ab-red) 25%, transparent);
+.form-control:not(.form-control-sm):not(.form-control-lg) {
+    padding: 12px 14px;
+}
+
+.form-select:not(.form-select-sm):not(.form-select-lg) {
+    padding: 12px 36px 12px 14px;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    background-color: var(--color-1);
+    border-color: var(--color-2);
+    outline: 3px solid var(--color-6);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+.form-check-input {
+    border: 2px solid var(--color-2);
 }
 
 .form-check-input:checked {
-    background-color: var(--ab-blue-700);
-    border-color: var(--ab-blue-700);
+    background-color: var(--color-6);
+    border-color: var(--color-2);
 }
 
 .form-label {
-    font-weight: 600;
-    color: var(--ab-blue-900);
+    font-family: var(--font-1);
+    font-weight: 700;
+    color: var(--color-2);
 }
 
 .validation-summary-valid {
@@ -23,24 +48,151 @@
 }
 
 .input-group-text {
-    background: var(--ab-silver-100);
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    color: var(--color-2);
+    font-family: var(--font-1);
     font-weight: 700;
 }
 
+/* Account management shell */
 .account-panel h3 {
-    font-size: 1.5rem;
-    margin-bottom: 1rem;
+    font-family: var(--font-1);
+    font-size: 22px;
+    font-weight: 800;
+    margin-bottom: var(--sp-2);
+    color: var(--color-2);
+}
+
+.account-panel .row > .col-md-6 {
+    width: 100%;
+    max-width: 520px;
+}
+
+.account-panel .form-floating {
+    margin-bottom: var(--sp-4) !important;
+}
+
+.account-panel .form-floating > .form-control {
+    border-radius: var(--radius-sm);
+    background-color: var(--color-1);
 }
 
 .account-panel .form-floating > label {
-    color: var(--ab-muted);
+    color: var(--ok-muted);
 }
 
 .account-panel hr {
     display: none;
 }
 
+.account-header {
+    padding: var(--sp-5) var(--sp-6);
+    background: var(--color-3);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+}
+
+.account-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-pill);
+    background: var(--color-2);
+    color: var(--color-3);
+    font-family: var(--font-1);
+    font-size: 22px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+
+.account-sidebar {
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    padding: var(--sp-3);
+}
+
+.account-nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+}
+
+.account-nav-link {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-sm);
+    color: var(--color-2);
+    text-decoration: none;
+    font-family: var(--font-1);
+    font-weight: 600;
+    font-size: var(--text-sm);
+    border: 2px solid transparent;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.account-nav-link:hover {
+    background: var(--color-9);
+    color: var(--color-2);
+}
+
+.account-nav-link.active {
+    background: var(--color-1);
+    color: var(--color-2);
+    font-weight: 800;
+    border-color: var(--color-2);
+}
+
+.account-nav-link .icon {
+    color: var(--color-2);
+    flex: none;
+}
+
+.account-nav-divider {
+    height: 2px;
+    background: var(--ok-border-soft);
+    margin: var(--sp-2) var(--sp-1);
+}
+
+.account-nav-owner {
+    color: var(--color-6);
+    font-weight: 700;
+}
+
+.account-pref-card {
+    padding: var(--sp-4) var(--sp-5);
+    border-radius: var(--radius-sm);
+    background: var(--color-8);
+    border: 2px solid var(--color-2);
+}
+
+.register-notify-card {
+    padding: var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-8);
+    border: 2px solid var(--color-2);
+}
+
+.register-notify-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm);
+    background: var(--color-3);
+    color: var(--color-2);
+    border: 2px solid var(--color-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+
 .password-toggle {
-    min-width: 4.5rem;
-    font-size: .95rem;
+    min-width: 72px;
+    font-size: var(--text-sm);
 }

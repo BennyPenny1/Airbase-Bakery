@@ -1,50 +1,25 @@
-@using AirbaseBakery.Core.Data
-@using AirbaseBakery.Core.Models
-@using Microsoft.EntityFrameworkCore
-@inject StoreDbContext Db
-@{
-    string path = Context.Request.Path.Value ?? string.Empty;
-
-    string Active(string page)
-    {
-        return path.Equals(page, StringComparison.OrdinalIgnoreCase) || page == "/Owner" && path.Equals("/Owner/Index", StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty;
-    }
-
-    int toPrepare = await Db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
-    int newRequests = await Db.CustomRequests.CountAsync(r => r.HandledAt == null);
-}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+@* Clean page header bar inside the Owner Workspace shell. Sidebar navigation lives in _OwnerLayout.cshtml. *@
+<header class="owner-page-header">
     <div>
-        <p class="eyebrow mb-1">Owner tools</p>
-        <h1 class="h2 mb-0">@ViewData["Title"]</h1>
+        <h1 class="owner-page-title">@ViewData["Title"]</h1>
+        @if (ViewData["OwnerSubtitle"] is string subtitle && !string.IsNullOrWhiteSpace(subtitle))
+        {
+            <p class="owner-page-subtitle">@subtitle</p>
+        }
     </div>
-
-    <div class="d-flex gap-2 ms-auto">
-        <button class="btn btn-outline-primary btn-sm"
-                type="button"
-                data-go-back>
-            Go back
-        </button>
-
-        <a class="btn btn-outline-primary btn-sm"
-           asp-page="/Index"
-           target="_blank">
-            View the shop
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if (ViewData["OwnerPrimaryActionUrl"] is string actionUrl && ViewData["OwnerPrimaryActionText"] is string actionText)
+        {
+            <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" href="@actionUrl">
+                @actionText
+            </a>
+        }
+        <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+           asp-page="/Catalog"
+           target="_blank"
+           rel="noopener">
+            <icon name="external" size="15"/>
+            <span>View the shop</span>
         </a>
     </div>
-</div>
-<nav class="nav owner-nav mb-4" aria-label="Owner tools">
-    <a class="nav-link @Active("/Owner")" asp-page="/Owner/Index">Dashboard</a>
-    <a class="nav-link @(Active("/Owner/Orders") + Active("/Owner/Calendar"))"
-       asp-page="/Owner/Orders"
-       title="@toPrepare to prepare, @newRequests new custom request@(newRequests == 1 ? string.Empty : "s")">Orders
-        @if (toPrepare + newRequests > 0)
-        {
-            <span class="badge rounded-pill">@(toPrepare + newRequests)</span>
-        }</a>
-    <a class="nav-link @Active("/Owner/Financials")" asp-page="/Owner/Financials">Financials</a>
-    <a class="nav-link @Active("/Owner/Products")" asp-page="/Owner/Products">My Bakes</a>
-    <a class="nav-link @Active("/Owner/Promos")" asp-page="/Owner/Promos">Promos</a>
-    <a class="nav-link @Active("/Owner/SiteContent")" asp-page="/Owner/SiteContent">Site content</a>
-    <a class="nav-link @Active("/Owner/Gallery")" asp-page="/Owner/Gallery">Gallery photos</a>
-</nav>
+</header>

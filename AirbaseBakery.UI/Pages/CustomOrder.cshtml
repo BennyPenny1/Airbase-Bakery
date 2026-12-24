@@ -1,0 +1,362 @@
+@page "/CustomOrder/{token}"
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
+@model CustomOrderModel
+@{
+    bool isCustomDate = Model.CustomRequest.RequestType == CustomRequestTypes.CustomDate;
+    ViewData["Title"] = Model.IsPaid
+        ? "Custom order confirmed"
+        : Model.IsAwaitingPayment
+            ? "Your approved custom order"
+            : "Custom order update";
+}
+
+@if (Model.IsProcessingPayment)
+{
+    @section Head {
+        <noscript><meta http-equiv="refresh" content="4"/></noscript>
+    }
+}
+
+<div class="custom-order-shell">
+    @* Status banner *@
+    @if (Model.IsPaid)
+    {
+        <div class="custom-status-banner is-paid mb-4" role="status">
+            <div class="custom-status-icon" aria-hidden="true">
+                <icon name="check" size="20"/>
+            </div>
+            <div class="min-w-0">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="status-pill status-Paid">Paid &amp; confirmed</span>
+                    <span class="status-pill status-@Model.CustomRequest.RequestType">
+                        @(isCustomDate ? "Custom Pickup Date" : "Custom Bake")
+                    </span>
+                </div>
+                <h1 class="custom-status-title mb-1">Thank you, @Model.CustomRequest.Name — your custom order is confirmed!</h1>
+                <p class="mb-0 small">
+                    Payment is received and your private pickup date is locked in. I'll send you an email as soon as your bake is ready for pickup.
+                </p>
+            </div>
+        </div>
+    }
+    else if (Model.IsProcessingPayment)
+    {
+        <div class="custom-status-banner is-awaiting mb-4" role="status">
+            <div class="custom-status-icon" aria-hidden="true">
+                <icon name="clock" size="20"/>
+            </div>
+            <div class="min-w-0">
+                <span class="status-pill status-Quoted mb-2">Confirming payment</span>
+                <h1 class="custom-status-title mb-1">Confirming your payment with Stripe</h1>
+                <p class="mb-0 small">
+                    Your order will be confirmed automatically in just a moment. You can leave this page open while we verify.
+                </p>
+                <div id="custom-payment-poll"
+                     class="custom-poll-pill d-inline-flex align-items-center gap-2 mt-3"
+                     data-status-url="@Url.Page("/CustomOrder", "Status", new { token = Model.Token })">
+                    <div class="spinner-border spinner-border-sm custom-poll-spinner" role="status" aria-hidden="true"></div>
+                    <span class="small fw-bold">Checking payment status…</span>
+                </div>
+            </div>
+        </div>
+    }
+    else if (Model.IsAwaitingPayment)
+    {
+        <div class="custom-status-banner is-awaiting mb-4" role="status">
+            <div class="custom-status-icon" aria-hidden="true">
+                <icon name="calendar" size="20"/>
+            </div>
+            <div class="min-w-0">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="status-pill status-Quoted">Approved &amp; awaiting payment</span>
+                    <span class="status-pill status-@Model.CustomRequest.RequestType">
+                        @(isCustomDate ? "Custom Pickup Date" : "Custom Bake")
+                    </span>
+                </div>
+                <h1 class="custom-status-title mb-1">Your custom order is approved, @Model.CustomRequest.Name!</h1>
+                <p class="mb-0 small">
+                    Review your private pickup details and fixed-price order below, then complete payment securely to confirm.
+                </p>
+            </div>
+        </div>
+    }
+    else if (Model.IsDeclinedByOwner)
+    {
+        <div class="custom-status-banner is-closed mb-4" role="status">
+            <div class="custom-status-icon" aria-hidden="true">
+                <icon name="inbox" size="20"/>
+            </div>
+            <div class="min-w-0">
+                <span class="status-pill status-Declined mb-2">Declined</span>
+                <h1 class="custom-status-title mb-1">This custom request was declined</h1>
+                <p class="mb-0 small">We weren't able to fit this request into our schedule right now, and no payment was taken.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="custom-status-banner is-closed mb-4" role="status">
+            <div class="custom-status-icon" aria-hidden="true">
+                <icon name="inbox" size="20"/>
+            </div>
+            <div class="min-w-0">
+                <span class="status-pill status-RejectedByCustomer mb-2">Cancelled</span>
+                <h1 class="custom-status-title mb-1">This custom order quote is no longer active</h1>
+                <p class="mb-0 small">
+                    No payment was taken. If you'd like to plan another custom bake or pickup date, you're always welcome to send a new request.
+                </p>
+            </div>
+        </div>
+    }
+
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-7">
+            <section class="panel" aria-labelledby="custom-order-summary-heading">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h2 class="h3 mb-0" id="custom-order-summary-heading">Order #@Model.Order.Id</h2>
+                    <span class="m-badge">Fixed-price custom order</span>
+                </div>
+
+                @* Private pickup date & window highlight *@
+                <div class="custom-pickup-box mb-4">
+                    <div class="custom-pickup-label mb-1">Private pickup schedule</div>
+                    <div class="custom-pickup-date">@Format.LongDate(Model.Order.PickupDate)</div>
+                    @if (!string.IsNullOrWhiteSpace(Model.CustomRequest.ApprovedPickupWindow))
+                    {
+                        <div class="small d-inline-flex align-items-center gap-1 mt-1">
+                            <icon name="clock" size="14"/>
+                            <span>@Model.CustomRequest.ApprovedPickupWindow</span>
+                        </div>
+                    }
+                </div>
+
+                @* Owner message *@
+                @if (!string.IsNullOrWhiteSpace(Model.CustomRequest.OwnerResponse))
+                {
+                    <div class="custom-owner-note mb-4">
+                        <div class="custom-owner-note__label mb-1">Note from Airbase Bakery</div>
+                        <p class="mb-0 small preserve-linebreaks">@Model.CustomRequest.OwnerResponse</p>
+                    </div>
+                }
+
+                @* Fixed-price item breakdown (NO volume pricing) *@
+                <div>
+                    @foreach (OrderItem item in Model.Order.Items)
+                    {
+                        long lineTotal = item.GetLineTotalCents();
+                        <div class="cart-line custom-order-line">
+                            @if (item.ProductId is int productId &&
+                                 Model.ImagePaths.TryGetValue(productId, out string? imagePath) &&
+                                 imagePath is not null)
+                            {
+                                <img class="cart-thumb"
+                                     src="@MediaController.MediaUrl(imagePath)"
+                                     alt=""
+                                     width="72"
+                                     height="72"/>
+                            }
+                            else
+                            {
+                                <div class="cart-thumb">
+                                    <icon name="brand-mark" class="w-50"/>
+                                </div>
+                            }
+                            <div class="min-w-0">
+                                <div class="custom-item-name">@item.ProductName</div>
+                                <div class="text-muted small tabular-nums">
+                                    @item.Quantity &times; @Format.Money(item.UnitPriceCents)
+                                </div>
+                            </div>
+                            <div class="custom-item-total text-end tabular-nums">@Format.Money(lineTotal)</div>
+                        </div>
+                    }
+                </div>
+
+                <div class="mt-3 tabular-nums">
+                    <div class="summary-row"><span>Pickup</span><strong>Free</strong></div>
+                    <div class="summary-row summary-total">
+                        <span>Order total (USD)</span>
+                        <span>@Format.Money(Model.Order.TotalCents)</span>
+                    </div>
+                </div>
+
+                @if (Model.IsAwaitingPayment)
+                {
+                    <div class="baking-notice mt-4" role="note">
+                        <icon name="clock" size="18" class="flex-shrink-0 mt-1"/>
+                        <div>
+                            <strong class="d-block">Baking begins once payment is received.</strong>
+                            <span class="small">Please pay soon to confirm and hold your date.</span>
+                        </div>
+                    </div>
+                }
+
+                @if (Model.IsPaid && !string.IsNullOrWhiteSpace(Model.PickupInstructions))
+                {
+                    <div class="custom-instructions-box small mt-4 mb-0">
+                        <strong class="d-block mb-1">Pickup instructions</strong>
+                        @Model.PickupInstructions
+                    </div>
+                }
+            </section>
+        </div>
+
+        <div class="col-lg-5">
+            @if (Model.IsAwaitingPayment && !Model.IsProcessingPayment)
+            {
+                <section class="panel custom-payment-panel" aria-labelledby="custom-payment-heading">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <h2 class="h3 mb-0" id="custom-payment-heading">Pay &amp; confirm order</h2>
+                        <span class="m-badge">Secure</span>
+                    </div>
+                    <p class="small text-muted mb-3">
+                        Baking begins once payment is received. Please pay soon to confirm and hold your date.
+                    </p>
+
+                    @if (User.Identity?.IsAuthenticated != true)
+                    {
+                        <div class="custom-guest-tip small mb-3">
+                            You can pay right away as a guest, or
+                            <a class="m-link fw-bold"
+                               asp-area="Identity"
+                               asp-page="/Account/Login"
+                               asp-route-returnUrl="/CustomOrder/@Model.Token">sign in</a>
+                            to save this order to your <span class="text-nowrap">My orders</span> history.
+                        </div>
+                    }
+
+                    @if (Model.PaymentErrorMessage is not null)
+                    {
+                        <div class="alert alert-warning small mb-3" role="alert">@Model.PaymentErrorMessage</div>
+                        <partial name="_ContactOptions"/>
+                    }
+                    else if (Model.CanPayNow)
+                    {
+                        <form id="checkout-form"
+                              data-publishable-key="@Model.PublishableKey"
+                              data-client-secret="@Model.ClientSecret"
+                              data-return-url="@Model.ReturnUrl"
+                              data-customer-email="@Model.CustomerEmail">
+                            <div id="payment-element" aria-label="Payment details"></div>
+                            <div id="payment-message"
+                                 class="alert alert-danger mt-3 d-none"
+                                 role="alert"
+                                 aria-live="polite"></div>
+                            <button id="submit-payment"
+                                    type="submit"
+                                    class="m-btn m-btn--block mt-4 tabular-nums"
+                                    disabled>
+                                <span class="m-btn__label">Pay &amp; confirm @Format.Money(Model.Order.TotalCents)</span>
+                                <span class="m-btn__lid" aria-hidden="true">
+                                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                                </span>
+                            </button>
+                        </form>
+                        <div class="custom-trust mt-3 d-inline-flex align-items-center justify-content-center gap-2 w-100">
+                            <icon name="lock" size="15"/>
+                            <span>Encrypted payment &middot; Powered by Stripe</span>
+                        </div>
+                    }
+
+                    <hr class="custom-divider my-4"/>
+                    <div class="d-flex flex-column gap-2">
+                        <div class="small text-muted">Changed your mind or need a different date?</div>
+                        <form method="post" asp-page-handler="DeclineQuote" asp-route-token="@Model.Token">
+                            <button type="submit"
+                                    class="btn btn-outline-danger btn-sm w-100"
+                                    data-confirm="Decline this custom order quote? Your held pickup date will be released and no payment will be taken.">
+                                Decline quote
+                            </button>
+                        </form>
+                    </div>
+                </section>
+            }
+            else if (Model.IsPaid)
+            {
+                <section class="panel custom-side-panel text-center">
+                    <icon name="brand-mark" class="w-25 mb-3"/>
+                    <h2 class="h4 mb-2">You're all set!</h2>
+                    <p class="small mb-3">
+                        Order #@Model.Order.Id is paid in full (@Format.Money(Model.Order.TotalCents)) for
+                        <strong>@Format.LongDate(Model.Order.PickupDate)</strong>.
+                    </p>
+                    <div class="d-flex flex-column gap-2">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <a class="m-btn m-btn--block" asp-page="/Orders">
+                                <span class="m-btn__label">View my orders</span>
+                                <span class="m-btn__lid" aria-hidden="true">
+                                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                                </span>
+                            </a>
+                        }
+                        <a class="m-btn-outline w-100" asp-page="/Catalog">Browse upcoming bakes</a>
+                    </div>
+                </section>
+            }
+            else if (!Model.IsProcessingPayment)
+            {
+                <section class="panel">
+                    <h2 class="h4 mb-2">Want to try another date or bake?</h2>
+                    <p class="small text-muted mb-3">
+                        Check out our upcoming scheduled pickup dates or submit a new custom request anytime.
+                    </p>
+                    <div class="d-flex flex-column gap-2">
+                        <a class="m-btn m-btn--block" asp-page="/Catalog">
+                            <span class="m-btn__label">Browse upcoming pickup dates</span>
+                            <span class="m-btn__lid" aria-hidden="true">
+                                <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                            </span>
+                        </a>
+                        <a class="m-btn-outline w-100" asp-page="/CustomRequest">Send a new custom request</a>
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @if (Model.CanPayNow)
+    {
+        <script src="https://js.stripe.com/v3/"></script>
+        <script src="~/js/stripe-elements.js" asp-append-version="true"></script>
+    }
+    @if (Model.IsProcessingPayment)
+    {
+        <script>
+            (function () {
+                const el = document.getElementById('custom-payment-poll');
+                if (!el) return;
+                const url = el.dataset.statusUrl;
+                let attempts = 0;
+                const maxAttempts = 24;
+                async function poll() {
+                    attempts++;
+                    try {
+                        const res = await fetch(url, { credentials: 'same-origin' });
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data.paid) {
+                                window.location.assign(window.location.pathname);
+                                return;
+                            }
+                        }
+                    } catch (_) { /* retry */ }
+                    if (attempts < maxAttempts) {
+                        setTimeout(poll, 2500);
+                    } else {
+                        const link = document.createElement('a');
+                        link.className = 'btn btn-sm btn-outline-primary';
+                        link.href = window.location.pathname;
+                        link.textContent = 'Refresh status';
+                        el.replaceChildren(link);
+                    }
+                }
+                setTimeout(poll, 2000);
+            })();
+        </script>
+    }
+}

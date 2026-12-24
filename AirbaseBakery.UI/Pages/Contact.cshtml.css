@@ -1,0 +1,201 @@
+.contact-hero {
+    background: var(--color-8);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-lg);
+    padding: clamp(24px, 4vw, 48px);
+    box-shadow: var(--shadow-1);
+}
+
+.contact-hero-note {
+    display: inline-block;
+    transform: rotate(-2.5deg);
+    transform-origin: 0 50%;
+}
+
+.contact-form-panel {
+    background: var(--color-3);
+    color: var(--color-2);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    padding: clamp(22px, 3vw, 36px);
+}
+
+.contact-form-lead {
+    font-size: var(--text-sm);
+    color: var(--color-2);
+}
+
+.contact-sent-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: var(--radius-pill);
+    background: var(--color-9);
+    color: var(--color-2);
+    border: 2px solid var(--color-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.contact-sent-copy {
+    max-width: 44ch;
+    color: var(--color-2);
+}
+
+.contact-channel-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: var(--sp-3);
+    border-radius: var(--radius-sm);
+    background: var(--ok-surface-soft);
+    border: 2px solid var(--color-2);
+}
+
+.contact-channel-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-sm);
+    background: var(--color-3);
+    color: var(--color-2);
+    border: 2px solid var(--color-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+
+.contact-pickup-panel {
+    background: var(--color-4);
+    color: var(--color-2);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    padding: clamp(20px, 3vw, 28px);
+}
+
+.contact-next-drop {
+    padding: var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+}
+
+.contact-alerts-panel {
+    background: var(--color-10);
+    color: var(--color-2);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    padding: clamp(20px, 3vw, 28px);
+}
+
+/* Okapi #faq band */
+.contact-faq-section {
+    background: var(--color-8);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-lg);
+    padding: clamp(24px, 4vw, 52px);
+    box-shadow: var(--shadow-1);
+}
+
+.contact-faq-inner {
+    max-width: var(--max-text);
+    margin-inline: auto;
+}
+
+.contact-faq-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+.contact-faq-item {
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    transition: background-color var(--transition-fast);
+}
+
+.contact-faq-item summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    padding: var(--sp-4) var(--sp-5);
+    list-style: none;
+    cursor: pointer;
+    font-family: var(--font-1);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--color-2);
+    transition: background-color var(--transition-fast);
+}
+
+.contact-faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+.contact-faq-item summary:hover {
+    background: var(--color-9);
+}
+
+.contact-faq-item summary:focus-visible {
+    outline: 3px solid var(--color-6);
+    outline-offset: -3px;
+}
+
+.contact-faq-plus {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-pill);
+    background: var(--color-3);
+    border: 2px solid var(--color-2);
+    flex: none;
+    transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.contact-faq-plus::before,
+.contact-faq-plus::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 12px;
+    height: 2.5px;
+    border-radius: var(--radius-pill);
+    background: var(--color-2);
+    transform: translate(-50%, -50%);
+    transition: transform var(--transition-fast), opacity var(--transition-fast);
+}
+
+.contact-faq-plus::after {
+    transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.contact-faq-item[open] .contact-faq-plus {
+    background: var(--color-6);
+}
+
+.contact-faq-item[open] .contact-faq-plus::before {
+    background: var(--color-1);
+}
+
+.contact-faq-item[open] .contact-faq-plus::after {
+    background: var(--color-1);
+    transform: translate(-50%, -50%) rotate(0deg);
+    opacity: 0;
+}
+
+.contact-faq-answer {
+    padding: 0 var(--sp-5) var(--sp-5);
+    font-family: var(--font-2);
+    font-size: var(--text-sm);
+    line-height: var(--lh-body);
+    color: var(--color-2);
+}

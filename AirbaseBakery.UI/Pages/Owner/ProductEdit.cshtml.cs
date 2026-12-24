@@ -49,6 +49,15 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Price per roll (USD)")]
         public decimal? Price { get; set; }
 
+        [Display(Name = "Enable rolling / volume pricing")]
+        public bool RollingPricingEnabled { get; set; }
+
+        [Display(Name = "Standard price for first")]
+        public int? RollingPriceStartQuantity { get; set; }
+
+        [Display(Name = "Each additional roll after that (USD)")]
+        public decimal? RollingAdditionalPrice { get; set; }
+
         [Display(Name = "Schedule a sale")]
         public bool SaleEnabled { get; set; }
 
@@ -92,6 +101,8 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Ingredients (optional)")]
         public string? Ingredients { get; set; }
 
+        public List<RecipeIngredientInput> RecipeIngredients { get; set; } = [];
+
         [Display(Name = "Add photos")]
         public List<IFormFile> NewMedia { get; set; } = [];
 
@@ -102,6 +113,18 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         public List<string> RemoveMedia { get; set; } = [];
     }
 
+    public class RecipeIngredientInput
+    {
+        public string? Name { get; set; }
+        public decimal? Quantity { get; set; }
+        public string? Unit { get; set; } = "cups";
+        public int? PerRolls { get; set; } = 12;
+        public string? Category { get; set; } = IngredientCategories.Baking;
+    }
+
+    public static readonly IReadOnlyList<string> CommonUnits =
+        ["cups", "oz", "lbs", "tbsp", "tsp", "g", "kg", "ml", "sticks", "each", "packs", "boxes"];
+
     public async Task<IActionResult> OnGetAsync(int? id)
     {
         DefaultNoticeDays = await calendar.GetNoticeDaysAsync();
@@ -110,7 +133,11 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             return Page();
         }
 
-        Product? product = await db.Products.Include(p => p.Images).AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+        Product? product = await db.Products
+            .Include(p => p.Images)
+            .Include(p => p.RecipeIngredients)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == id);
         if (product is null)
         {
             return NotFound();
@@ -120,6 +147,10 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         {
             Id = product.Id, Name = product.Name, Description = product.Description, Price = product.PriceCents / 100m,
             UnitCost = product.UnitCostCents / 100m,
+            RollingPricingEnabled = product.RollingPriceStartQuantity.HasValue ||
+                                    product.RollingAdditionalPriceCents.HasValue,
+            RollingPriceStartQuantity = product.RollingPriceStartQuantity,
+            RollingAdditionalPrice = product.RollingAdditionalPriceCents / 100m,
             SaleEnabled = product.SalePriceCents.HasValue ||
                           product.SaleStartDate.HasValue ||
                           product.SaleEndDate.HasValue,
@@ -131,7 +162,19 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             NoticeDaysOverride = product.NoticeDaysOverride,
             ServingSize = product.ServingSize,
             Allergens = product.Allergens,
-            Ingredients = product.Ingredients
+            Ingredients = product.Ingredients,
+            RecipeIngredients = product.RecipeIngredients
+                .OrderBy(i => i.SortOrder)
+                .ThenBy(i => i.Id)
+                .Select(i => new RecipeIngredientInput
+                {
+                    Name = i.Name,
+                    Quantity = i.Quantity,
+                    Unit = i.Unit,
+                    PerRolls = i.PerRolls,
+                    Category = i.Category
+                })
+                .ToList()
         };
         Media = product.Images.OrderBy(i => i.SortOrder)
             .ThenBy(i => i.Id)
@@ -200,6 +243,38 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             return NotFound();
         }
 
+        if (Input.RollingPricingEnabled)
+        {
+            if (!Input.RollingPriceStartQuantity.HasValue ||
+                Input.RollingPriceStartQuantity < 1 ||
+                Input.RollingPriceStartQuantity >= CartLimits.MaxQuantityPerProduct)
+            {
+                ModelState.AddModelError(
+                    "Input.RollingPriceStartQuantity",
+                    $"Enter between 1 and {CartLimits.MaxQuantityPerProduct - 1} rolls for the standard-price tier.");
+            }
+
+            if (!Input.RollingAdditionalPrice.HasValue ||
+                Input.RollingAdditionalPrice <= 0 ||
+                Input.RollingAdditionalPrice > 100000 ||
+                Math.Round(Input.RollingAdditionalPrice.Value * 100m, MidpointRounding.AwayFromZero) < 1 ||
+                Input.Price.HasValue &&
+                Input.Price.Value <= 100000 &&
+                Input.Price.Value >= 0 &&
+                Math.Round(Input.RollingAdditionalPrice.Value * 100m, MidpointRounding.AwayFromZero) >=
+                Math.Round(Input.Price.Value * 100m, MidpointRounding.AwayFromZero))
+            {
+                ModelState.AddModelError(
+                    "Input.RollingAdditionalPrice",
+                    "Enter a positive rolling price below the regular price.");
+            }
+        }
+        else
+        {
+            ModelState.Remove("Input.RollingPriceStartQuantity");
+            ModelState.Remove("Input.RollingAdditionalPrice");
+        }
+
         if (Input.SaleEnabled)
         {
             if (!Input.SalePrice.HasValue ||
@@ -237,6 +312,74 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             ModelState.Remove("Input.SaleEndDate");
         }
 
+        Input.RecipeIngredients ??= [];
+        List<ProductIngredient> parsedIngredients = [];
+        for (int i = 0; i < Input.RecipeIngredients.Count; i++)
+        {
+            RecipeIngredientInput row = Input.RecipeIngredients[i];
+            bool hasName = !string.IsNullOrWhiteSpace(row.Name);
+            bool hasQuantity = row.Quantity.HasValue;
+            if (!hasName && !hasQuantity)
+            {
+                continue;
+            }
+
+            string prefix = $"Input.RecipeIngredients[{i}]";
+            bool rowValid = true;
+            if (!hasName)
+            {
+                ModelState.AddModelError($"{prefix}.Name", "Enter an ingredient name or remove this row.");
+                rowValid = false;
+            }
+            else if (row.Name!.Trim().Length > 160)
+            {
+                ModelState.AddModelError($"{prefix}.Name", "Ingredient name must be 160 characters or fewer.");
+                rowValid = false;
+            }
+
+            if (!hasQuantity || row.Quantity!.Value <= 0 || row.Quantity.Value > 100000)
+            {
+                ModelState.AddModelError($"{prefix}.Quantity", "Enter a quantity greater than 0.");
+                rowValid = false;
+            }
+
+            string unit = row.Unit?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(unit))
+            {
+                ModelState.AddModelError($"{prefix}.Unit", "Enter a unit (e.g. cups, oz, lbs).");
+                rowValid = false;
+            }
+            else if (unit.Length > 40)
+            {
+                ModelState.AddModelError($"{prefix}.Unit", "Unit must be 40 characters or fewer.");
+                rowValid = false;
+            }
+
+            int perRolls = row.PerRolls ?? 12;
+            if (perRolls is < 1 or > 1000)
+            {
+                ModelState.AddModelError($"{prefix}.PerRolls", "Batch size must be between 1 and 1,000 rolls.");
+                rowValid = false;
+            }
+
+            string category = IngredientCategories.All.Contains(row.Category ?? string.Empty)
+                ? row.Category!
+                : IngredientCategories.Baking;
+
+            if (rowValid)
+            {
+                parsedIngredients.Add(new ProductIngredient
+                {
+                    Name = row.Name!.Trim(),
+                    Quantity = Math.Round(row.Quantity!.Value, 3, MidpointRounding.AwayFromZero),
+                    Unit = unit,
+                    PerRolls = perRolls,
+                    Category = category,
+                    SortOrder = parsedIngredients.Count
+                });
+            }
+        }
+
         // Files chosen but not sent with "Add files" are still added, at the end.
         if (!ModelState.IsValid || await StoreUploadsAsync(product) is not { } added)
         {
@@ -250,6 +393,12 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.Name = Input.Name.Trim();
         product.Description = Input.Description?.Trim() ?? string.Empty;
         product.PriceCents = (int)Math.Round(Input.Price!.Value * 100m, MidpointRounding.AwayFromZero);
+        product.RollingPriceStartQuantity = Input.RollingPricingEnabled
+            ? Input.RollingPriceStartQuantity
+            : null;
+        product.RollingAdditionalPriceCents = Input.RollingPricingEnabled
+            ? (int)Math.Round(Input.RollingAdditionalPrice!.Value * 100m, MidpointRounding.AwayFromZero)
+            : null;
         product.SalePriceCents = Input.SaleEnabled
             ? (int)Math.Round(Input.SalePrice!.Value * 100m, MidpointRounding.AwayFromZero)
             : null;
@@ -265,6 +414,17 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.ServingSize = string.IsNullOrWhiteSpace(Input.ServingSize) ? null : Input.ServingSize.Trim();
         product.Allergens = string.IsNullOrWhiteSpace(Input.Allergens) ? null : Input.Allergens.Trim();
         product.Ingredients = string.IsNullOrWhiteSpace(Input.Ingredients) ? null : Input.Ingredients.Trim();
+
+        if (product.RecipeIngredients.Count > 0)
+        {
+            db.ProductIngredients.RemoveRange(product.RecipeIngredients);
+            product.RecipeIngredients.Clear();
+        }
+
+        foreach (ProductIngredient ingredient in parsedIngredients)
+        {
+            product.RecipeIngredients.Add(ingredient);
+        }
 
         // Ticked tiles go; everything else takes the arranged order.
         var removedSaved = product.Images.Where(i => IsRemoved(KeyOf(i))).ToList();
@@ -317,7 +477,10 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         DefaultNoticeDays = await calendar.GetNoticeDaysAsync();
         return Input.Id is null
             ? new Product()
-            : await db.Products.Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == Input.Id);
+            : await db.Products
+                .Include(p => p.Images)
+                .Include(p => p.RecipeIngredients)
+                .FirstOrDefaultAsync(p => p.Id == Input.Id);
     }
 
     /// <summary>Stores <see cref="ProductInput.NewMedia"/>; null (with a model error) if rejected or over the limit.</summary>

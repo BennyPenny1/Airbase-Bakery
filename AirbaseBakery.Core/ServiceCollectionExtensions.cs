@@ -39,17 +39,24 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddSingleton<IValidateOptions<StoreOptions>, StoreOptionsValidator>();
-        services.AddOptions<StoreOptions>().Bind(configuration.GetSection(StoreOptions.Section)).ValidateOnStart();
+        services.AddOptions<StoreOptions>()
+            .Bind(configuration.GetSection(StoreOptions.Section))
+            .ValidateOnStart();
 
         services.AddStoreDatabase(configuration, environment);
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<StoreConfigReader>();
         services.AddScoped<StoreCalendar>();
         services.AddScoped<CalendarFeed>();
+        services.AddScoped<PickupScheduleService>();
+        services.AddScoped<PickupBroadcastService>();
         services.AddScoped<CartPricing>();
         services.AddScoped<PickupOrders>();
         services.AddScoped<OrderNotifications>();
+        services.AddScoped<StripeRefunds>();
         services.AddScoped<StripeWebhook>();
+        services.AddHostedService<PickupCutoffNotificationService>();
         services.AddHttpClient(StripeClients.HttpClientName);
         services.AddSingleton<StripeClients>();
         services.AddScoped<StripePaymentIntents>();

@@ -46,6 +46,51 @@
         });
     })();
 
+    // Owner sidebar mobile drawer toggle
+    function closeOwnerDrawer() {
+        var shellToClose = document.getElementById("owner-shell");
+        if (shellToClose) shellToClose.classList.remove("is-drawer-open");
+        var btn = document.querySelector("[data-owner-drawer-toggle]");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+    }
+
+    document.addEventListener("click", function (event) {
+        var toggle = event.target.closest("[data-owner-drawer-toggle]");
+        if (toggle) {
+            var shell = document.getElementById("owner-shell");
+            if (!shell) return;
+            var open = shell.classList.toggle("is-drawer-open");
+            toggle.setAttribute("aria-expanded", String(open));
+            return;
+        }
+        if (event.target.closest("[data-owner-drawer-close]") || event.target.closest(".owner-sidebar-link")) {
+            closeOwnerDrawer();
+        }
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closeOwnerDrawer();
+        }
+    });
+
+    // Copy to clipboard: <button data-copy="#selector"> or <button data-copy-text="value">
+    document.addEventListener("click", function (event) {
+        var copyBtn = event.target.closest("[data-copy], [data-copy-text]");
+        if (!copyBtn) return;
+        var text = copyBtn.dataset.copyText;
+        if (!text && copyBtn.dataset.copy) {
+            var target = document.querySelector(copyBtn.dataset.copy);
+            if (target) text = target.value !== undefined ? target.value : target.textContent;
+        }
+        if (!text || !navigator.clipboard) return;
+        navigator.clipboard.writeText(text.trim()).then(function () {
+            var original = copyBtn.textContent;
+            copyBtn.textContent = "Copied";
+            setTimeout(function () { copyBtn.textContent = original; }, 1600);
+        });
+    });
+
     // Quantity steppers: <div data-qty><button data-step="-1"> <input type="number"> <button data-step="1"></div>
     document.addEventListener("click", function (event) {
         var button = event.target.closest("[data-qty] [data-step]");
@@ -187,11 +232,67 @@
         });
     }
 
+    // Live rolling-pricing nudge on product cards: updates total & savings as quantity changes.
+    var usdFormatter = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
+
+    function formatUsd(cents) {
+        return usdFormatter.format(cents / 100);
+    }
+
+    function updateRollingNudge(form) {
+        var nudge = form.querySelector("[data-rolling-nudge]");
+        var input = form.querySelector("input[name=quantity]");
+        if (!nudge || !input) return;
+
+        var baseCents = Number(form.dataset.baseCents);
+        var threshold = Number(form.dataset.threshold);
+        var extraCents = Number(form.dataset.extraCents);
+        if (!baseCents || !threshold || !extraCents || extraCents >= baseCents) return;
+
+        var min = Number(input.min || 1);
+        var max = Number(input.max || 100);
+        var parsed = parseInt(input.value, 10);
+        var qty = Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : min;
+
+        var baseQty = Math.min(qty, threshold);
+        var extraQty = Math.max(0, qty - threshold);
+        var totalCents = baseQty * baseCents + extraQty * extraCents;
+        var savingsCents = Math.max(0, qty * baseCents - totalCents);
+
+        if (savingsCents > 0) {
+            var avgCents = Math.round(totalCents / qty);
+            nudge.classList.add("is-saving");
+            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Saving " + formatUsd(savingsCents) + " (" + formatUsd(avgCents) + "/roll avg)";
+        } else if (qty === threshold) {
+            nudge.classList.remove("is-saving");
+            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add 1 more for just " + formatUsd(extraCents) + " (save " + formatUsd(baseCents - extraCents) + ")";
+        } else {
+            var toUnlock = threshold - qty + 1;
+            nudge.classList.remove("is-saving");
+            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add " + toUnlock + " more to get " + formatUsd(extraCents) + "/roll on extras";
+        }
+    }
+
+    function initializeRollingPricing() {
+        document.querySelectorAll("form[data-rolling-pricing]").forEach(updateRollingNudge);
+    }
+
+    document.addEventListener("input", function (event) {
+        var form = event.target.closest("form[data-rolling-pricing]");
+        if (form) updateRollingNudge(form);
+    });
+
+    document.addEventListener("change", function (event) {
+        var form = event.target.closest("form[data-rolling-pricing]");
+        if (form) updateRollingNudge(form);
+    });
+
     function initialize() {
         initializePage();
         initializePasswords();
         initializeUploads();
         initializeSortable();
+        initializeRollingPricing();
     }
 
     window.addEventListener("load", initialize);

@@ -9,57 +9,68 @@
         <noscript><meta http-equiv="refresh" content="4"/></noscript>
     }
 }
-<div class="panel text-center mx-auto py-5 checkout-result-panel">
+<div class="panel text-center mx-auto py-5 checkout-result-panel @(Model.PaymentConfirmed ? "is-confirmed" : Model.Cancelled ? "is-cancelled" : "is-processing")">
     <icon name="brand-mark" class="w-25 mb-3"/>
     @if (Model.Cancelled)
     {
-        <h1 class="h2">Checkout cancelled</h1>
-        <p class="text-muted">No payment was taken. Your cart is still saved whenever you're ready.</p>
-        <a class="btn btn-primary" asp-page="/Cart">Return to your cart</a>
+        <div class="mb-2">
+            <span class="status-pill status-Expired">Cancelled</span>
+        </div>
+        <h1 class="checkout-result-title mb-2">Checkout cancelled</h1>
+        <p class="checkout-result-sub mb-4">No payment was taken. Your cart is still saved whenever you're ready.</p>
+        <a class="m-btn" asp-page="/Cart">
+            <span class="m-btn__label">Return to your cart</span>
+            <span class="m-btn__lid" aria-hidden="true">
+                <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+            </span>
+        </a>
     }
     else
     {
         @if (Model.PaymentConfirmed)
         {
-            <h1 class="h2">Thank you for your order!</h1>
-            <p class="lead">Your payment is confirmed.</p>
+            <p class="m-text-4 mb-2">Oven preheating soon!</p>
+            <h1 class="checkout-result-title mb-2">Thank you for your order!</h1>
+            <p class="checkout-result-lead mb-0">Your payment is confirmed.</p>
             @if (Model.Order is not null)
             {
-                <div class="text-start border rounded p-3 my-4 bg-white">
+                <div class="checkout-receipt text-start my-4">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <strong>Order #@Model.Order.Id</strong>
-                        <span class="badge text-bg-success">Paid</span>
+                        <strong class="checkout-receipt__id">Order #@Model.Order.Id</strong>
+                        <span class="status-pill status-Paid">Paid</span>
                     </div>
                     <p class="small text-muted mb-3">Pickup date: <strong>@Format.LongDate(Model.Order.PickupDate)</strong></p>
                     <ul class="list-unstyled mb-2 small">
                         @foreach (OrderItem item in Model.Order.Items)
                         {
-                            <li class="d-flex justify-content-between py-1 border-bottom">
-                                <span>@item.Quantity &times; @item.ProductName</span>
-                                <span>@Format.Money(item.UnitPriceCents * item.Quantity)</span>
+                            long lineTotal = item.GetLineTotalCents();
+                            bool hasVolumeDiscount = lineTotal < (long)item.UnitPriceCents * item.Quantity;
+                            <li class="checkout-receipt__row d-flex justify-content-between py-2">
+                                <span>@item.Quantity &times; @item.ProductName@(hasVolumeDiscount ? " (volume pricing)" : string.Empty)</span>
+                                <span class="tabular-nums fw-bold">@Format.Money(lineTotal)</span>
                             </li>
                         }
                     </ul>
                     @if (Model.Order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(Model.Order.PromoCode))
                     {
-                        <div class="d-flex justify-content-between small text-success py-1 border-bottom">
+                        <div class="checkout-receipt__row checkout-receipt__promo d-flex justify-content-between small py-2 tabular-nums">
                             <span>Promo (<code>@Model.Order.PromoCode</code>)</span>
                             <span>−@Format.Money(Model.Order.DiscountCents)</span>
                         </div>
                     }
-                    <div class="d-flex justify-content-between fw-bold pt-1">
+                    <div class="checkout-receipt__total d-flex justify-content-between pt-2 tabular-nums">
                         <span>Total</span>
                         <span>@Format.Money(Model.Order.TotalCents)</span>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(Model.Order.CustomerNotes))
                     {
-                        <div class="small text-muted mt-2 pt-2 border-top">
+                        <div class="checkout-receipt__notes small text-muted mt-3 pt-2">
                             <strong>Your notes:</strong> <span class="preserve-linebreaks">@Model.Order.CustomerNotes</span>
                         </div>
                     }
                     @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
                     {
-                        <div class="alert alert-light border small mt-3 mb-0">
+                        <div class="checkout-receipt__instructions small mt-3 mb-0">
                             <strong class="d-block mb-1">Pickup instructions</strong>
                             @Model.PickupInstructions
                         </div>
@@ -68,36 +79,49 @@
             }
             else
             {
-                <p class="text-muted">I'll be in touch about pickup.</p>
+                <p class="checkout-result-sub mt-2">I'll be in touch about pickup.</p>
             }
         }
         else
         {
-            <h1 class="h2">Thank you!</h1>
-            <p class="lead">I'm confirming your payment with Stripe.</p>
-            <p class="text-muted">Your order is confirmed once payment is verified. This page will update automatically
+            <div class="mb-2">
+                <span class="status-pill status-Pending">Processing</span>
+            </div>
+            <h1 class="checkout-result-title mb-2">Thank you!</h1>
+            <p class="checkout-result-lead mb-2">I'm confirming your payment with Stripe.</p>
+            <p class="checkout-result-sub">Your order is confirmed once payment is verified. This page will update automatically
                 as soon as confirmation arrives.</p>
             @if (Model.Order is not null)
             {
                 <div id="payment-poll"
-                     class="my-3"
+                     class="checkout-poll-box my-3"
                      data-status-url="@Url.Page("/CheckoutResult", "Status", new { orderId = Model.Order.Id })">
-                    <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
-                    <span class="small text-muted">Checking payment status…</span>
+                    <div class="spinner-border spinner-border-sm checkout-poll-spinner me-2" role="status" aria-hidden="true"></div>
+                    <span class="small fw-bold">Checking payment status…</span>
                 </div>
             }
         }
 
-        <div class="d-flex justify-content-center gap-2 flex-wrap mt-3">
+        <div class="d-flex justify-content-center gap-3 flex-wrap mt-4">
             @if (User.Identity?.IsAuthenticated == true)
             {
-                <a class="btn btn-primary" asp-page="/Orders">View my orders</a>
-                <a class="btn btn-outline-primary" asp-page="/Catalog">Back to my bakes</a>
+                <a class="m-btn" asp-page="/Orders">
+                    <span class="m-btn__label">View my orders</span>
+                    <span class="m-btn__lid" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                    </span>
+                </a>
+                <a class="m-btn-outline" asp-page="/Catalog">Back to my bakes</a>
             }
             else
             {
-                <a class="btn btn-primary" asp-page="/Catalog">Back to my bakes</a>
-                <a class="btn btn-outline-primary" asp-page="/Index">Home</a>
+                <a class="m-btn" asp-page="/Catalog">
+                    <span class="m-btn__label">Back to my bakes</span>
+                    <span class="m-btn__lid" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                    </span>
+                </a>
+                <a class="m-btn-outline" asp-page="/Index">Home</a>
             }
         </div>
     }

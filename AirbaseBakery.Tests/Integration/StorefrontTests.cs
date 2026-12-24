@@ -84,7 +84,7 @@ public partial class StorefrontTests
         await client.SignInAsOwnerAsync();
 
         string html = await client.GetStringAsync("/Catalog");
-        html.Should().MatchRegex(@"Edit\s+this bake").And.NotContain("Add to cart").And.Contain("Add a new bake");
+        html.Should().MatchRegex(@"Edit\s+this bake").And.NotContain("Add to cart").And.NotContain("Add a new bake");
     }
 
     [Test]

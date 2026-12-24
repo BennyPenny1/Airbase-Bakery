@@ -1,0 +1,237 @@
+@page
+@using AirbaseBakery.Core.Options
+@using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.Infrastructure
+@using AirbaseBakery.UI.ViewModels
+@model AirbaseBakery.UI.Pages.ContactModel
+@{ ViewData["Title"] = "Contact"; }
+
+<section class="contact-hero mb-4">
+    <div class="row align-items-end g-4">
+        <div class="col-lg-8">
+            <p class="m-text-4 contact-hero-note mb-2">say hello anytime</p>
+            <h1 class="m-text-6 mb-2">Get in touch</h1>
+            <p class="lead mb-0">Questions about upcoming pickup dates, allergens, delivery, squadron events, or a special craving? Send a message anytime.</p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+            <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                     model='new ButtonModel("Planning a custom order?", Variant: "secondary", AspPage: "/CustomRequest")'/>
+        </div>
+    </div>
+</section>
+
+<div class="row g-4 mb-5">
+    <!-- Left: Interactive Contact Form on Okapi Sunflower Panel -->
+    <div class="col-lg-7">
+        <div class="contact-form-panel h-100">
+            @if (Model.MessageSent)
+            {
+                <div class="text-center py-4">
+                    <div class="contact-sent-icon mx-auto mb-3" aria-hidden="true">
+                        <icon name="check" size="26"/>
+                    </div>
+                    <h2 class="m-text-3 mb-2">Thanks for reaching out!</h2>
+                    <p class="contact-sent-copy mx-auto mb-4">
+                        Your message has been delivered to my inbox. I typically reply within a day, and even faster on bake days.
+                    </p>
+                    <div class="d-flex flex-wrap justify-content-center gap-3">
+                        <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                                 model='new ButtonModel("Browse upcoming pickups", Variant: "primary", AspPage: "/Catalog")'/>
+                        <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                                 model='new ButtonModel("Send another message", Variant: "outline", AspPage: "/Contact")'/>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                    <h2 class="m-text-3 mb-0">Send a message</h2>
+                    <span class="m-badge-2">Replies by email</span>
+                </div>
+                <p class="contact-form-lead mb-4">I'll reply directly to your email address.</p>
+                <form method="post" asp-page-handler="SendMessage">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" asp-for="Input.Name">Your name</label>
+                            <input class="form-control" asp-for="Input.Name" autocomplete="name" required/>
+                            <span asp-validation-for="Input.Name" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" asp-for="Input.Email">Email address</label>
+                            <input class="form-control" asp-for="Input.Email" type="email" autocomplete="email" required/>
+                            <span asp-validation-for="Input.Email" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" asp-for="Input.Topic">How can I help?</label>
+                            <select class="form-select" asp-for="Input.Topic">
+                                @foreach (string topic in ContactModel.Topics)
+                                {
+                                    <option value="@topic">@topic</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" asp-for="Input.Message">Message</label>
+                            <textarea class="form-control" asp-for="Input.Message" rows="5" required
+                                      placeholder="Share any helpful details — dates, flavors, allergy questions, or delivery requests..."></textarea>
+                            <span asp-validation-for="Input.Message" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <button type="submit" class="m-btn">
+                            <span class="m-btn__label">
+                                <icon name="send" size="16"/>
+                                <span>Send message</span>
+                            </span>
+                            <span class="m-btn__lid" aria-hidden="true">
+                                <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                            </span>
+                        </button>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+
+    <!-- Right: Direct Channels, Location & Pickup Drop Alerts -->
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        <section class="panel" aria-labelledby="direct-channels-heading">
+            <h2 id="direct-channels-heading" class="m-text-3 mb-3">Direct ways to reach me</h2>
+            <div class="d-flex flex-column gap-2">
+                @foreach (ResolvedContactChannel channel in Model.Store.Channels)
+                {
+                    <div class="contact-channel-row">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
+                            <span class="contact-channel-icon" aria-hidden="true">
+                                <icon name="@channel.IconName" size="18"/>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="fw-bold">@channel.Name</div>
+                                <div class="small text-muted text-truncate">@channel.DisplaySubtitle</div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                            @if (channel.IsEmail)
+                            {
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-text="@channel.Value">Copy</button>
+                                <a class="btn btn-outline-primary btn-sm" href="@channel.Href">Email</a>
+                            }
+                            else if (channel.IsPhone)
+                            {
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-text="@channel.Value">Copy</button>
+                                <a class="btn btn-outline-primary btn-sm" href="@channel.Href">Call</a>
+                                <a class="btn btn-outline-primary btn-sm" href="@channel.SmsHref">Text</a>
+                            }
+                            else
+                            {
+                                <a class="btn btn-outline-primary btn-sm" href="@channel.Href" target="_blank" rel="noopener">Open</a>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="contact-pickup-panel" aria-labelledby="pickup-info-heading">
+            <h2 id="pickup-info-heading" class="m-text-3 mb-2">Pickup &amp; location</h2>
+            <div class="d-flex align-items-start gap-2 mb-2">
+                <icon name="map-pin" size="18" class="mt-1 flex-shrink-0"/>
+                <div>
+                    <div class="fw-bold">Based in @Model.Store.BasedLocation</div>
+                    <div class="small">
+                        Most pickups are at <strong>@Model.Store.CommonPickupLocation</strong> — exact collection details are shared once your order is confirmed and ready.
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Store.LocationAddress))
+                    {
+                        <div class="small mt-1">@Model.Store.LocationAddress</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Store.LocationMapUrl))
+                    {
+                        <a class="m-link small fw-bold d-inline-block mt-1" href="@Model.Store.LocationMapUrl" target="_blank" rel="noopener">Open in maps</a>
+                    }
+                </div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.Copy.PickupInstructions))
+            {
+                <p class="small mb-2 preserve-linebreaks">@Model.Copy.PickupInstructions</p>
+            }
+            else
+            {
+                <p class="small mb-2">All online orders are for free local pickup. Exact collection details are included once your order is ready.</p>
+            }
+
+            @if (Model.NextPickup is { } nextDrop)
+            {
+                <div class="contact-next-drop mt-3">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                        <span class="m-badge-2">Next scheduled pickup</span>
+                        <span class="m-badge tabular-nums">@nextDrop.TotalRemaining rolls remaining</span>
+                    </div>
+                    <div class="fw-bold fs-5 mt-1">@Format.LongDate(nextDrop.PickupDay.Date)</div>
+                    <div class="small text-muted mb-3">@(nextDrop.PickupDay.PickupWindow ?? "Free local pickup")</div>
+                    <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                             model='new ButtonModel(
+                                 "Reserve for this date",
+                                 Variant: "secondary",
+                                 AspPage: "/Catalog",
+                                 RouteValues: new Dictionary<string, string> { ["date"] = Format.Iso(nextDrop.PickupDay.Date) })'/>
+                </div>
+            }
+        </section>
+
+        <section class="contact-alerts-panel" aria-labelledby="contact-alerts-heading">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <icon name="bell" size="18"/>
+                <h2 id="contact-alerts-heading" class="m-text-3 mb-0">Pickup date email alerts</h2>
+            </div>
+            <p class="small mb-3">Get notified the moment a new pickup date opens.</p>
+            <form method="post" asp-page-handler="SubscribeAlerts" class="d-flex flex-column flex-sm-row gap-2">
+                <label class="visually-hidden" asp-for="AlertSignup.Email">Email address</label>
+                <input class="form-control" asp-for="AlertSignup.Email" type="email" placeholder="you@example.com" required/>
+                <button type="submit" class="btn btn-primary text-nowrap">Notify me</button>
+            </form>
+            <span asp-validation-for="AlertSignup.Email" class="text-danger small d-block mt-1"></span>
+        </section>
+    </div>
+</div>
+
+<!-- Okapi #faq-style Common Questions Band -->
+<section class="contact-faq-section" id="faq" aria-labelledby="faq-heading">
+    <div class="contact-faq-inner">
+        <div class="text-center mb-4">
+            <p class="m-text-4 mb-1">the quick answers</p>
+            <h2 id="faq-heading" class="m-text-6 mb-0">Common questions</h2>
+        </div>
+        <div class="contact-faq-grid">
+            <details class="contact-faq-item" open>
+                <summary>
+                    <span>How do pickup dates work?</span>
+                    <span class="contact-faq-plus" aria-hidden="true"></span>
+                </summary>
+                <p class="contact-faq-answer mb-0">I bake in small, fresh batches for specific scheduled pickup dates. Choose your preferred date on the Order page to see which flavors are available and how many rolls remain.</p>
+            </details>
+            <details class="contact-faq-item">
+                <summary>
+                    <span>Do you offer custom flavors or large event trays?</span>
+                    <span class="contact-faq-plus" aria-hidden="true"></span>
+                </summary>
+                <p class="contact-faq-answer mb-0">Yes! Use the <a asp-page="/CustomRequest">custom order form</a> to share your date, headcount, flavors, and inspiration photos. Squadron breakfasts, baby showers, and holidays are always welcome.</p>
+            </details>
+            <details class="contact-faq-item">
+                <summary>
+                    <span>What about food allergies?</span>
+                    <span class="contact-faq-plus" aria-hidden="true"></span>
+                </summary>
+                <p class="contact-faq-answer mb-0">Each bake lists its allergens and full ingredients on the menu. Because everything is made in a home kitchen that handles wheat, dairy, eggs, and nuts, please reach out before ordering if you have a severe allergy.</p>
+            </details>
+            <details class="contact-faq-item">
+                <summary>
+                    <span>Can I get delivery instead of pickup?</span>
+                    <span class="contact-faq-plus" aria-hidden="true"></span>
+                </summary>
+                <p class="contact-faq-answer mb-0">Online orders are for free local pickup. If you need local delivery or a short-notice bake, send me a message above first and I'll let you know if I can make it work.</p>
+            </details>
+        </div>
+    </div>
+</section>

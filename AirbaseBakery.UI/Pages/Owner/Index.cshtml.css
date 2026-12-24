@@ -1,36 +1,73 @@
-.stat-card {
-    background: #fff;
-    border-radius: var(--ab-radius);
-    padding: 1.25rem 1.4rem;
-    box-shadow: var(--ab-shadow);
-    border: 1px solid var(--bs-border-color);
-    height: 100%;
+/* Owner Dashboard overrides; shared .stat-card rules live in wwwroot/css/source/components/cards.css */
+
+.owner-empty-pickups {
+    text-align: center;
+    padding: var(--sp-6) var(--sp-4);
+    border-radius: var(--radius-md);
+    background: var(--ok-surface-soft);
+    border: 2px dashed var(--ok-border-soft);
+}
+
+.owner-pickup-row {
     display: flex;
-    flex-direction: column;
-    gap: .25rem;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    padding: var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--ok-surface-soft);
+    border: 2px solid var(--color-2);
     text-decoration: none;
-    color: inherit;
-    transition: transform .15s ease;
+    color: var(--color-2);
+    transition: background-color var(--transition-fast), transform var(--transition-fast);
 }
 
-a.stat-card:hover {
-    transform: translateY(-2px);
-    color: inherit;
+.owner-pickup-row:hover {
+    background: var(--color-4);
+    color: var(--color-2);
+    transform: translateY(-1px);
 }
 
-.stat-card .value {
-    font-family: var(--ab-serif);
-    font-size: 2.4rem;
+.owner-pickup-row:focus-visible {
+    outline: 3px solid var(--color-6);
+    outline-offset: 2px;
+}
+
+.owner-pickup-progress {
+    min-width: 132px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.owner-pickup-track {
+    height: 6px;
+    margin-top: var(--sp-1);
+    border-radius: var(--radius-pill);
+    background: var(--ok-border-soft);
+    overflow: hidden;
+}
+
+.owner-pickup-fill {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--color-6);
+}
+
+.owner-revenue-callout {
+    padding: var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    margin-bottom: var(--sp-4);
+}
+
+.owner-revenue-value {
+    font-family: var(--font-1);
+    font-size: 28px;
     font-weight: 800;
-    color: var(--ab-blue-900);
-    line-height: 1;
-}
-
-.stat-card .label {
-    color: var(--ab-muted);
-    font-weight: 600;
-}
-
-.stat-card.attention {
-    border-left: 5px solid var(--ab-red);
+    line-height: 1.1;
+    letter-spacing: var(--ls-card);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-2);
 }

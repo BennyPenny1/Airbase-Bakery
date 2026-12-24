@@ -1,0 +1,263 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Security
+@using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
+@model (PickupDaySnapshot Day, PickupDayItemSnapshot Item)
+@{
+    PickupDaySnapshot day = Model.Day;
+    PickupDayItemSnapshot item = Model.Item;
+    Product product = item.Product;
+
+    var photos = product.Images.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => i.ImagePath).ToList();
+    if (photos.Count == 0 && product.ImagePath is not null)
+    {
+        photos.Add(product.ImagePath);
+    }
+
+    string carouselId = "pickup-bake-photos-" + day.PickupDay.Id + "-" + product.Id;
+    bool isOwner = User.IsInRole(Roles.Owner);
+    int minimum = Math.Max(1, product.MinimumQuantity);
+    int maxOrderable = item.MaxOrderableQuantity;
+    bool canOrder = day.IsOrderable && !item.IsSoldOut && maxOrderable >= minimum;
+    int initialQty = canOrder ? Math.Clamp(minimum, 1, maxOrderable) : minimum;
+
+    int unitPriceCents = item.EffectiveUnitPriceCents;
+    bool hasRolling = item.HasRollingPricing;
+    int rollingThreshold = hasRolling ? product.RollingPriceStartQuantity!.Value : 0;
+    int rollingExtraCents = hasRolling ? product.RollingAdditionalPriceCents!.Value : 0;
+    int perExtraSavingsCents = hasRolling ? unitPriceCents - rollingExtraCents : 0;
+    long initialTotalCents = item.CalculateLineTotalCents(initialQty);
+    long initialSavingsCents = item.CalculateSavingsCents(initialQty);
+    long initialAvgCents = initialQty > 0 ? (long)Math.Round((decimal)initialTotalCents / initialQty, MidpointRounding.AwayFromZero) : unitPriceCents;
+}
+
+<article class="bake-card @(item.IsSoldOut ? "bake-card-soldout" : string.Empty)">
+    <div class="media position-relative">
+        @if (photos.Count > 1)
+        {
+            <div id="@carouselId"
+                 class="carousel slide h-100 w-100"
+                 aria-roledescription="carousel"
+                 aria-label="Photos of @product.Name">
+                <div class="carousel-inner h-100">
+                    @for (int i = 0; i < photos.Count; i++)
+                    {
+                        <div class="carousel-item h-100 @(i == 0 ? "active" : string.Empty)">
+                            <img src="@MediaController.MediaUrl(photos[i])"
+                                 alt="@(i == 0 ? product.Name : product.Name + ", photo " + (i + 1))"
+                                 loading="@(i == 0 ? "lazy" : "eager")"
+                                 width="800"
+                                 height="600"/>
+                        </div>
+                    }
+                </div>
+                <button class="carousel-control-prev" type="button" data-bs-target="#@carouselId" data-bs-slide="prev">
+                    <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Previous photo</span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#@carouselId" data-bs-slide="next">
+                    <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Next photo</span>
+                </button>
+            </div>
+        }
+        else if (photos.Count == 1)
+        {
+            <img src="@MediaController.MediaUrl(photos[0])" alt="@product.Name" loading="lazy" width="800" height="600"/>
+        }
+        else
+        {
+            <icon name="brand-mark" class="placeholder-mark"/>
+        }
+
+        <div class="bake-card-badges">
+            @if (item.IsOnSale)
+            {
+                <span class="bake-pill bake-pill-sale">Sale</span>
+            }
+            @if (product.IsFavorite)
+            {
+                <span class="bake-pill bake-pill-fav">
+                    <icon name="star-filled" size="12"/>
+                    <span>Favorite</span>
+                </span>
+            }
+        </div>
+
+        @if (item.IsSoldOut)
+        {
+            <div class="bake-soldout-scrim">
+                <span class="bake-soldout-tag">Sold out for @day.PickupDay.Date.ToString("MMM d")</span>
+            </div>
+        }
+    </div>
+
+    <div class="body">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+            <h3>@product.Name</h3>
+            <span class="price-tag pickup-price-tag tabular-nums">
+                @if (item.IsOnSale)
+                {
+                    <del><span class="visually-hidden">Regular price </span>@Format.Money(product.PriceCents)</del>
+                    <span class="visually-hidden">Sale price </span>
+                    <strong class="pickup-sale-price">@Format.Money(unitPriceCents)</strong>
+                }
+                else
+                {
+                    <strong>@Format.Money(unitPriceCents)</strong>
+                }
+                <small class="per">/roll</small>
+            </span>
+        </div>
+
+        <!-- Live Stock Availability Meter -->
+        <div class="stock-meter">
+            <div class="d-flex justify-content-between align-items-center small tabular-nums">
+                @if (item.IsSoldOut)
+                {
+                    <span class="fw-bold pickup-stock-empty">Sold out for this date</span>
+                }
+                else if (item.IsLowStock)
+                {
+                    <span class="fw-bold pickup-stock-low">Only @item.RemainingStock left!</span>
+                }
+                else
+                {
+                    <span class="fw-bold pickup-stock-ok">@item.RemainingStock left</span>
+                }
+                @if (item.Item.MaxPerOrder is > 0 && !item.IsSoldOut)
+                {
+                    <span class="text-muted">Limit @item.Item.MaxPerOrder per order</span>
+                }
+            </div>
+            <div class="stock-track" aria-hidden="true">
+                <div class="stock-fill @(item.IsSoldOut ? "is-empty" : item.IsLowStock ? "is-low" : "is-ok")"
+                     style="width: @item.PercentRemaining%"></div>
+            </div>
+        </div>
+
+        @if (minimum > 1)
+        {
+            <p class="small fw-bold mb-0 pickup-min-note">Minimum order: @minimum rolls</p>
+        }
+
+        @if (hasRolling)
+        {
+            <div class="rolling-offer" aria-label="Volume pricing offer">
+                @if (minimum == rollingThreshold)
+                {
+                    <span><strong>@rollingThreshold @(rollingThreshold == 1 ? "roll" : "rolls") for @Format.Money(item.CalculateLineTotalCents(rollingThreshold))</strong> · extras <strong>@Format.Money(rollingExtraCents)/roll</strong></span>
+                }
+                else if (rollingThreshold == 1)
+                {
+                    <span>First roll @Format.Money(unitPriceCents) · extras <strong>@Format.Money(rollingExtraCents)/roll</strong></span>
+                }
+                else
+                {
+                    <span>First @rollingThreshold at @Format.Money(unitPriceCents)/roll · extras <strong>@Format.Money(rollingExtraCents)/roll</strong></span>
+                }
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(product.Description))
+        {
+            <p class="small">@product.Description</p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(product.ServingSize) || !string.IsNullOrWhiteSpace(product.Allergens) || !string.IsNullOrWhiteSpace(product.Ingredients))
+        {
+            <details class="small text-muted pickup-details">
+                <summary class="fw-bold">Details &amp; allergens</summary>
+                <div class="mt-1 d-flex flex-column gap-1">
+                    @if (!string.IsNullOrWhiteSpace(product.ServingSize))
+                    {
+                        <div><strong>Serving:</strong> @product.ServingSize</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(product.Allergens))
+                    {
+                        <div><strong>Contains:</strong> @product.Allergens</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(product.Ingredients))
+                    {
+                        <div><strong>Ingredients:</strong> @product.Ingredients</div>
+                    }
+                </div>
+            </details>
+        }
+
+        @if (isOwner)
+        {
+            <div class="mt-auto pt-2 d-flex gap-2">
+                <a class="m-btn-outline btn-sm flex-grow-1" asp-page="/Owner/PickupDateWizard" asp-route-id="@day.PickupDay.Id">Edit drop stock</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id">Edit this bake</a>
+            </div>
+        }
+        else if (!canOrder)
+        {
+            <div class="mt-auto pt-2">
+                <button type="button" class="m-btn m-btn--block" disabled>
+                    <span class="m-btn__label">@(item.IsSoldOut ? "Sold out" : day.IsOrderCutoffPassed ? "Ordering closed" : "Unavailable")</span>
+                    <span class="m-btn__lid" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                    </span>
+                </button>
+            </div>
+        }
+        else
+        {
+            <form method="post"
+                  asp-page="/Cart"
+                  asp-page-handler="Add"
+                  class="mt-auto pt-2 bake-card-form"
+                  data-rolling-pricing="@(hasRolling ? "true" : null)"
+                  data-base-cents="@(hasRolling ? unitPriceCents : null)"
+                  data-threshold="@(hasRolling ? rollingThreshold : null)"
+                  data-extra-cents="@(hasRolling ? rollingExtraCents : null)">
+                <input type="hidden" name="productId" value="@product.Id"/>
+                <input type="hidden" name="pickupDate" value="@Format.Iso(day.PickupDay.Date)"/>
+                <input type="hidden" name="returnUrl" value="@($"/Catalog?date={Format.Iso(day.PickupDay.Date)}")"/>
+                <div class="pickup-card-actions">
+                    <div class="qty" data-qty>
+                        <button type="button" data-step="-1" aria-label="Fewer @product.Name">&minus;</button>
+                        <input type="number"
+                               name="quantity"
+                               value="@initialQty"
+                               min="@minimum"
+                               max="@maxOrderable"
+                               inputmode="numeric"
+                               aria-label="Quantity of @product.Name"/>
+                        <button type="button" data-step="1" aria-label="More @product.Name">+</button>
+                    </div>
+                    <button type="submit" class="m-btn pickup-add-btn">
+                        <span class="m-btn__label">Add to cart</span>
+                        <span class="m-btn__lid" aria-hidden="true">
+                            <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                        </span>
+                    </button>
+                </div>
+                @if (hasRolling)
+                {
+                    <div class="rolling-nudge @(initialSavingsCents > 0 ? "is-saving" : string.Empty)"
+                         data-rolling-nudge
+                         role="status"
+                         aria-live="polite">
+                        @if (initialSavingsCents > 0)
+                        {
+                            <span>Total @Format.Money(initialTotalCents) · Saving @Format.Money(initialSavingsCents) (@Format.Money(initialAvgCents)/roll avg)</span>
+                        }
+                        else if (initialQty == rollingThreshold)
+                        {
+                            <span>Total @Format.Money(initialTotalCents) · Add 1 more for @Format.Money(rollingExtraCents) (save @Format.Money(perExtraSavingsCents))</span>
+                        }
+                        else
+                        {
+                            int toUnlock = rollingThreshold - initialQty + 1;
+                            <span>Total @Format.Money(initialTotalCents) · Add @toUnlock more for @Format.Money(rollingExtraCents)/roll extras</span>
+                        }
+                    </div>
+                }
+            </form>
+        }
+    </div>
+</article>

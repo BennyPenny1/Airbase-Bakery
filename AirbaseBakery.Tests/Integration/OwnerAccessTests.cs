@@ -10,7 +10,9 @@ public class OwnerAccessTests
     private static readonly string[] OwnerPages =
     [
         "/Owner", "/Owner/Orders", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Calendar",
-        "/Owner/Gallery", "/Owner/Financials", "/Owner/SiteContent"
+        "/Owner/Gallery", "/Owner/Financials", "/Owner/SiteContent", "/Owner/Theme",
+        "/Owner/Settings", "/Owner/Planner", "/Owner/CustomRequests",
+        "/Owner/PickupDates", "/Owner/PickupDateWizard", "/Owner/Emails"
     ];
 
     [Test]

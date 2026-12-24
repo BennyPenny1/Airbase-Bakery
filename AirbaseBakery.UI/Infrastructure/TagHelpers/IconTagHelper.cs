@@ -11,6 +11,7 @@ namespace AirbaseBakery.UI.Infrastructure.TagHelpers;
 [HtmlTargetElement("icon", TagStructure = TagStructure.WithoutEndTag)]
 public sealed class IconTagHelper(
     IOptions<BrandingOptions> branding,
+    SiteThemeReader themeReader,
     IFileVersionProvider fileVersionProvider) : TagHelper
 {
     private const string SpritePath = "/img/icons.svg";
@@ -39,7 +40,7 @@ public sealed class IconTagHelper(
     [HtmlAttributeName("label")]
     public string? Label { get; set; }
 
-    public override void Process(TagHelperContext context, TagHelperOutput output)
+    public override async Task ProcessAsync(TagHelperContext context, TagHelperOutput output)
     {
         string iconName = (Name ?? string.Empty).Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(iconName))
@@ -48,23 +49,28 @@ public sealed class IconTagHelper(
             return;
         }
 
-        if (iconName == "brand-mark" && branding.Value.SafeLogoUrl is { } logoUrl)
+        if (iconName == "brand-mark")
         {
-            output.TagName = "img";
-            output.TagMode = TagMode.SelfClosing;
-            string imgClass = string.IsNullOrWhiteSpace(CssClass)
-                ? "brand-mark brand-mark-image"
-                : $"{CssClass} brand-mark-image";
-            output.Attributes.SetAttribute("class", imgClass);
-            output.Attributes.SetAttribute("src", logoUrl);
-            output.Attributes.SetAttribute("alt", Label ?? string.Empty);
-            if (Size is int imgSize)
+            ResolvedTheme resolved = await themeReader.GetAsync();
+            string? logoUrl = resolved.LogoUrl ?? branding.Value.SafeLogoUrl;
+            if (!string.IsNullOrWhiteSpace(logoUrl))
             {
-                output.Attributes.SetAttribute("width", imgSize);
-                output.Attributes.SetAttribute("height", imgSize);
-            }
+                output.TagName = "img";
+                output.TagMode = TagMode.SelfClosing;
+                string imgClass = string.IsNullOrWhiteSpace(CssClass)
+                    ? "brand-mark brand-mark-image"
+                    : $"{CssClass} brand-mark-image";
+                output.Attributes.SetAttribute("class", imgClass);
+                output.Attributes.SetAttribute("src", logoUrl);
+                output.Attributes.SetAttribute("alt", Label ?? string.Empty);
+                if (Size is int imgSize)
+                {
+                    output.Attributes.SetAttribute("width", imgSize);
+                    output.Attributes.SetAttribute("height", imgSize);
+                }
 
-            return;
+                return;
+            }
         }
 
         string viewBox = ViewBoxes.GetValueOrDefault(iconName, "0 0 24 24");

@@ -21,7 +21,8 @@ public class StripeWebhook(
     private static readonly string[] HandledTypes =
     [
         EventTypes.PaymentIntentSucceeded,
-        EventTypes.PaymentIntentCanceled
+        EventTypes.PaymentIntentCanceled,
+        EventTypes.ChargeRefunded
     ];
 
     /// <summary>Verifies the Stripe-Signature header and parses the event; null if the signature is missing, wrong or stale.</summary>
@@ -56,6 +57,39 @@ public class StripeWebhook(
             return;
         }
 
+        if (stripeEvent.Type == EventTypes.ChargeRefunded)
+        {
+            if (stripeEvent.Data.Object is not Charge charge || string.IsNullOrWhiteSpace(charge.PaymentIntentId))
+            {
+                return;
+            }
+
+            await db.Database.CreateExecutionStrategy()
+                .ExecuteAsync(async () =>
+                {
+                    await using IDbContextTransaction tx = await db.Database.BeginTransactionAsync(cancellationToken);
+                    if (await db.StripeEvents.AnyAsync(x => x.Id == stripeEvent.Id, cancellationToken))
+                    {
+                        return;
+                    }
+
+                    Order? refundedOrder = await db.Orders
+                        .FirstOrDefaultAsync(o => o.StripePaymentIntentId == charge.PaymentIntentId, cancellationToken);
+                    if (refundedOrder is { PaymentStatus: PaymentStatuses.Paid } && charge.Refunded)
+                    {
+                        refundedOrder.PaymentStatus = PaymentStatuses.Refunded;
+                        refundedOrder.RefundedAt ??= clock.GetUtcNow();
+                        refundedOrder.RefundedCents = charge.AmountRefunded > 0 ? charge.AmountRefunded : refundedOrder.TotalCents;
+                        refundedOrder.RefundedBy ??= "Stripe";
+                    }
+
+                    db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
+                    await db.SaveChangesAsync(cancellationToken);
+                    await tx.CommitAsync(cancellationToken);
+                });
+            return;
+        }
+
         if (stripeEvent.Data.Object is not PaymentIntent intent)
         {
             throw new InvalidDataException("Event is not a supported Stripe payment object.");
@@ -77,6 +111,17 @@ public class StripeWebhook(
                 bool wasPaid = order.PaymentStatus == PaymentStatuses.Paid;
                 Apply(order, stripeEvent.Type, intent);
 
+                if (!wasPaid && order.PaymentStatus == PaymentStatuses.Paid && order.CustomRequestId is { } reqId)
+                {
+                    CustomRequest? customReq = await db.CustomRequests
+                        .FirstOrDefaultAsync(r => r.Id == reqId, cancellationToken);
+                    if (customReq is not null)
+                    {
+                        customReq.Status = CustomRequestStatuses.Paid;
+                        customReq.CustomerRespondedAt ??= clock.GetUtcNow();
+                    }
+                }
+
                 db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id, });
                 await db.SaveChangesAsync(cancellationToken);
 
@@ -94,7 +139,9 @@ public class StripeWebhook(
                 await transaction.CommitAsync(cancellationToken);
                 return order;
             });
-        if (order is { PaymentStatus: PaymentStatuses.Paid, NotificationSentAt: null, })
+
+        // Owner is only notified immediately for paid custom orders (not every regular pickup order).
+        if (order is { IsCustomOrder: true, PaymentStatus: PaymentStatuses.Paid, NotificationSentAt: null, })
         {
             await notifications.SendAsync(order.Id, cancellationToken);
         }

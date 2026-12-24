@@ -1,15 +1,35 @@
 @using AirbaseBakery.Core.Security
 @using Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Manage.Internal
-<nav class="nav flex-column owner-nav account-nav" aria-label="Account settings">
-    <a class="nav-link @ManageNavPages.IndexNavClass(ViewContext)" id="profile" asp-page="./Index">Profile</a>
-    <a class="nav-link @ManageNavPages.EmailNavClass(ViewContext)" id="email" asp-page="./Email">Email</a>
-    <a class="nav-link @ManageNavPages.ChangePasswordNavClass(ViewContext)"
-       id="change-password"
-       asp-page="./ChangePassword">Password</a>
-    <a class="nav-link @ManageNavPages.PersonalDataNavClass(ViewContext)" id="personal-data" asp-page="./PersonalData">Your
-        data</a>
+@{
+    bool isNotifications = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Account/Manage/Notifications", StringComparison.OrdinalIgnoreCase);
+}
+<nav class="account-nav-list" aria-label="Account settings">
+    <a class="account-nav-link @ManageNavPages.IndexNavClass(ViewContext)" id="profile" asp-page="./Index">
+        <icon name="users" size="17"/>
+        <span>Profile</span>
+    </a>
+    <a class="account-nav-link @ManageNavPages.EmailNavClass(ViewContext)" id="email" asp-page="./Email">
+        <icon name="mail" size="17"/>
+        <span>Email</span>
+    </a>
+    <a class="account-nav-link @(isNotifications ? "active" : null)" id="notifications" asp-page="./Notifications">
+        <icon name="bell" size="17"/>
+        <span>Pickup notifications</span>
+    </a>
+    <a class="account-nav-link @ManageNavPages.ChangePasswordNavClass(ViewContext)" id="change-password" asp-page="./ChangePassword">
+        <icon name="lock" size="17"/>
+        <span>Password</span>
+    </a>
+    <a class="account-nav-link @ManageNavPages.PersonalDataNavClass(ViewContext)" id="personal-data" asp-page="./PersonalData">
+        <icon name="download" size="17"/>
+        <span>Your data</span>
+    </a>
     @if (User.IsInRole(Roles.Owner))
     {
-        <a class="nav-link mt-2" asp-area="" asp-page="/Owner/Index">Owner tools &rarr;</a>
+        <div class="account-nav-divider"></div>
+        <a class="account-nav-link account-nav-owner" asp-area="" asp-page="/Owner/Index">
+            <icon name="dashboard" size="17"/>
+            <span>Owner tools</span>
+        </a>
     }
 </nav>

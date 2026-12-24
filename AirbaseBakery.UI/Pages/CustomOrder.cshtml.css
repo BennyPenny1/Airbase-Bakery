@@ -1,0 +1,200 @@
+.custom-order-shell {
+    max-width: 66rem;
+    margin: 0 auto;
+}
+
+.custom-status-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-4);
+    padding: clamp(20px, 3vw, 28px);
+    border-radius: var(--radius-lg);
+    border: 2px solid var(--color-2);
+    color: var(--color-2);
+    box-shadow: var(--shadow-1);
+}
+
+.custom-status-banner.is-awaiting {
+    background: var(--color-3);
+}
+
+.custom-status-banner.is-paid {
+    background: var(--color-8);
+}
+
+.custom-status-banner.is-closed {
+    background: var(--color-10);
+    border-color: var(--color-12);
+}
+
+.custom-status-title {
+    font-family: var(--font-1);
+    font-size: clamp(22px, 3vw, 32px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: var(--ls-card);
+    color: var(--color-2);
+}
+
+.custom-status-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--radius-pill);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    color: var(--color-2);
+}
+
+.custom-status-banner.is-paid .custom-status-icon {
+    background: var(--color-9);
+    color: var(--color-2);
+}
+
+.custom-status-banner.is-awaiting .custom-status-icon {
+    background: var(--color-5);
+    color: var(--color-2);
+}
+
+.custom-status-banner.is-closed .custom-status-icon {
+    background: var(--color-12);
+    border-color: var(--color-12);
+    color: var(--color-1);
+}
+
+.custom-poll-pill {
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-pill);
+    padding: var(--sp-2) var(--sp-4);
+    color: var(--color-2);
+}
+
+.custom-poll-spinner {
+    color: var(--color-6);
+}
+
+.custom-pickup-box {
+    padding: var(--sp-4) var(--sp-5);
+    border-radius: var(--radius-sm);
+    background: var(--color-8);
+    border: 2px solid var(--color-2);
+    color: var(--color-2);
+}
+
+.custom-pickup-label {
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--color-11);
+}
+
+.custom-pickup-date {
+    font-family: var(--font-1);
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--color-2);
+}
+
+.custom-owner-note {
+    padding: var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    border-left-width: 5px;
+    border-left-color: var(--color-6);
+    color: var(--color-2);
+}
+
+.custom-owner-note__label {
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
+    font-weight: 800;
+    color: var(--color-2);
+}
+
+.custom-order-line {
+    grid-template-columns: 76px minmax(0, 1fr) auto;
+    gap: var(--sp-3);
+}
+
+.custom-item-name,
+.custom-item-total {
+    font-family: var(--font-1);
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--color-2);
+}
+
+.baking-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-3);
+    padding: var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    color: var(--color-2);
+}
+
+.custom-instructions-box {
+    padding: var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    color: var(--color-2);
+}
+
+.custom-guest-tip {
+    padding: var(--sp-3) var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-8);
+    border: 2px solid var(--color-2);
+    color: var(--color-2);
+}
+
+.custom-payment-panel {
+    position: sticky;
+    top: 96px;
+}
+
+.custom-side-panel {
+    background: var(--color-4);
+}
+
+.custom-trust {
+    color: var(--ok-muted);
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-align: center;
+}
+
+.custom-divider {
+    border: 0;
+    border-top: 2px solid var(--ok-border-soft);
+    opacity: 1;
+}
+
+@media (max-width: 991.98px) {
+    .custom-payment-panel {
+        position: static;
+    }
+}
+
+@media (max-width: 480px) {
+    .custom-status-banner {
+        flex-direction: column;
+        gap: var(--sp-3);
+    }
+
+    .custom-order-line {
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+        gap: var(--sp-3);
+    }
+}

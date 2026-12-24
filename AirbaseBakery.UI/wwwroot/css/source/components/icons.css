@@ -10,7 +10,7 @@
 
 .placeholder-mark {
     width: 38%;
-    opacity: .55;
+    opacity: 0.55;
 }
 
 .placeholder-mark.brand-mark-image {
@@ -31,11 +31,11 @@
     width: 50%;
     height: auto;
     max-height: 85%;
-    color: var(--ab-silver-100);
+    color: var(--color-10);
 }
 
 .custom-roll-art.add-bake {
-    color: var(--ab-blue-700);
+    color: var(--color-6);
 }
 
 .cinnamon-roll {

@@ -1,0 +1,509 @@
+@page "{id:int?}"
+@using System.Globalization
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
+@model AirbaseBakery.UI.Pages.Owner.PickupDateWizardModel
+@{
+    ViewData["Title"] = Model.IsEditing ? "Edit pickup date" : "Schedule a pickup date";
+    Dictionary<int, Product> catalogById = Model.CatalogProducts.ToDictionary(p => p.Id);
+}
+
+<header class="owner-page-header">
+    <div>
+        <h1 class="owner-page-title">@ViewData["Title"]</h1>
+        <p class="owner-page-subtitle">Three simple steps: pick the day, choose bakes with stock &amp; sales, and optionally email subscribers.</p>
+    </div>
+    <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/PickupDates">
+        <icon name="arrow-left" size="15"/>
+        <span>Back to pickup dates</span>
+    </a>
+</header>
+
+<form method="post" enctype="multipart/form-data" id="pickup-wizard-form" class="wizard-shell">
+    <input type="hidden" asp-for="Input.Id"/>
+    <div asp-validation-summary="All" class="alert alert-danger mb-4" role="alert"></div>
+
+    <!-- Interactive 3-Step Stepper -->
+    <nav class="wizard-stepper mb-4" aria-label="Pickup date setup steps">
+        <button type="button" class="wizard-step-tab is-active" data-wizard-goto="1">
+            <span class="wizard-step-num">1</span>
+            <span>
+                <strong class="d-block">Date &amp; window</strong>
+                <small class="text-muted">When customers pick up</small>
+            </span>
+        </button>
+        <button type="button" class="wizard-step-tab" data-wizard-goto="2">
+            <span class="wizard-step-num">2</span>
+            <span>
+                <strong class="d-block">Menu, stock &amp; sales</strong>
+                <small class="text-muted">Pick bakes &amp; roll limits</small>
+            </span>
+        </button>
+        <button type="button" class="wizard-step-tab" data-wizard-goto="3">
+            <span class="wizard-step-num">3</span>
+            <span>
+                <strong class="d-block">Announce &amp; publish</strong>
+                <small class="text-muted">Email subscribers</small>
+            </span>
+        </button>
+    </nav>
+
+    <!-- STEP 1: Date & Window -->
+    <section class="wizard-pane panel" data-wizard-pane="1">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+            <div>
+                <h2 class="h4 mb-1">Step 1 · Choose the pickup date</h2>
+                <p class="text-muted small mb-0">Click any open day on the calendar, then set your pickup hours and deadlines below.</p>
+            </div>
+            <div class="wiz-calendar-legend small text-muted">
+                <span><i class="wiz-legend-dot is-selected"></i>Selected</span>
+                <span><i class="wiz-legend-dot is-taken"></i>Already scheduled</span>
+            </div>
+        </div>
+
+        <input type="hidden"
+               name="Input.Date"
+               id="wiz-date"
+               value="@(Model.Input.Date is { } initDate ? Format.Iso(initDate) : string.Empty)"/>
+
+        <div class="wiz-selected-date-strip mb-3">
+            <div class="d-flex align-items-center gap-2">
+                <icon name="calendar" size="18"/>
+                <span class="small text-muted">Selected pickup date:</span>
+                <strong id="wiz-selected-date-label" class="wiz-selected-date-value">
+                    @(Model.Input.Date is { } selDate ? Format.LongDate(selDate) : "Pick a day below")
+                </strong>
+            </div>
+            <span asp-validation-for="Input.Date" class="text-danger small"></span>
+        </div>
+
+        <div id="wizard-calendar"
+             class="wizard-calendar mb-4"
+             data-today="@Format.Iso(Model.Today)"
+             data-selected="@(Model.Input.Date is { } calSel ? Format.Iso(calSel) : string.Empty)"
+             data-editing="@(Model.IsEditing ? "true" : "false")"
+             data-taken='@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ExistingDates.Select(Format.Iso)))'>
+            <noscript>
+                <div class="mb-3">
+                    <label class="form-label" for="wiz-date-noscript">Pickup date</label>
+                    <input class="form-control" id="wiz-date-noscript" name="Input.Date" type="date"
+                           value="@(Model.Input.Date is { } nsDate ? Format.Iso(nsDate) : string.Empty)"
+                           min="@(Model.IsEditing ? null : Format.Iso(Model.Today))" required/>
+                </div>
+            </noscript>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" for="wiz-start-time">Pickup hours</label>
+                <div class="gcal-time-range">
+                    <select class="form-select form-select-lg" asp-for="Input.StartTime" id="wiz-start-time" aria-label="Pickup start time">
+                        @foreach (var slot in PickupDateWizardModel.TimeSlots)
+                        {
+                            <option value="@slot.Value">@slot.Label</option>
+                        }
+                    </select>
+                    <span class="gcal-time-sep" aria-hidden="true">to</span>
+                    <select class="form-select form-select-lg" asp-for="Input.EndTime" id="wiz-end-time" aria-label="Pickup end time">
+                        @foreach (var slot in PickupDateWizardModel.TimeSlots)
+                        {
+                            <option value="@slot.Value">@slot.Label</option>
+                        }
+                    </select>
+                </div>
+                <span asp-validation-for="Input.EndTime" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Input.Title">Drop title <span class="text-muted fw-normal">(optional)</span></label>
+                <input class="form-control form-control-lg" asp-for="Input.Title" placeholder="e.g. Saturday Morning Bake, Holiday Drop" id="wiz-title"/>
+            </div>
+
+            <div class="col-md-6">
+                <div class="wiz-deadline-box h-100">
+                    <label class="form-label" asp-for="Input.OrderCutoffDate">Order cutoff <span class="text-muted fw-normal">(optional)</span></label>
+                    <input class="form-control" asp-for="Input.OrderCutoffDate" type="date" id="wiz-cutoff"/>
+                    <div class="form-text">Last day customers can order (defaults to 2 days before pickup). You can also stop orders manually anytime.</div>
+                    <span asp-validation-for="Input.OrderCutoffDate" class="text-danger small"></span>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="wiz-deadline-box h-100 @(Model.Input.AllowFreeRefunds && Model.Input.FreeRefundDeadlineDate.HasValue ? string.Empty : "is-refunds-off")" id="wiz-refund-box">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <label class="form-label mb-0" asp-for="Input.FreeRefundDeadlineDate">Free refund deadline</label>
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" asp-for="Input.AllowFreeRefunds" role="switch" id="wiz-allow-refunds"/>
+                            <label class="form-check-label small fw-semibold" for="wiz-allow-refunds">Allow free refunds</label>
+                        </div>
+                    </div>
+                    <input class="form-control"
+                           asp-for="Input.FreeRefundDeadlineDate"
+                           type="date"
+                           id="wiz-refund-deadline"
+                           disabled="@(!Model.Input.AllowFreeRefunds)"/>
+                    <div class="form-text" id="wiz-refund-help-on" hidden="@(!Model.Input.AllowFreeRefunds || !Model.Input.FreeRefundDeadlineDate.HasValue)">
+                        Customers can self-cancel for a full refund through this date (defaults to 3 days before pickup). All orders are final afterward.
+                    </div>
+                    <div class="wiz-refund-off-note mt-2" id="wiz-refund-help-off" hidden="@(Model.Input.AllowFreeRefunds && Model.Input.FreeRefundDeadlineDate.HasValue)">
+                        <strong>Free refunds disabled:</strong> No free self-refund window — all orders for this date are final once paid (you can still manually refund from Orders).
+                    </div>
+                    <span asp-validation-for="Input.FreeRefundDeadlineDate" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label" asp-for="Input.MaxTotalOrders">Max total orders <span class="text-muted fw-normal">(optional)</span></label>
+                <input class="form-control" asp-for="Input.MaxTotalOrders" type="number" min="1" max="500" placeholder="No cap"/>
+            </div>
+            <div class="col-md-8 d-flex align-items-end">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" asp-for="Input.IsPublished" role="switch" id="wiz-published"/>
+                    <label class="form-check-label fw-semibold" asp-for="Input.IsPublished">Publish to storefront</label>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <label class="form-label" asp-for="Input.Notes">Customer note for this pickup day <span class="text-muted fw-normal">(optional)</span></label>
+                <textarea class="form-control" asp-for="Input.Notes" rows="2" placeholder="e.g. Pickup on the front porch cooler; text when arriving."></textarea>
+            </div>
+        </div>
+
+        <div class="wizard-pane-footer mt-4">
+            <span class="small text-muted">
+                @if (Model.ExistingDates.Count > 0)
+                {
+                    <text>@Model.ExistingDates.Count other pickup date@(Model.ExistingDates.Count == 1 ? "" : "s") crossed off on the calendar.</text>
+                }
+            </span>
+            <button type="button" class="btn btn-primary" data-wizard-goto="2">Continue to menu &amp; stock</button>
+        </div>
+    </section>
+
+    <!-- STEP 2: Menu, Stock & Per-Day Sales -->
+    <section class="wizard-pane panel" data-wizard-pane="2" hidden>
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+            <div>
+                <h2 class="h4 mb-1">Step 2 · Choose bakes, stock limits &amp; sales</h2>
+                <p class="text-muted small mb-0">Toggle which bakes from your catalog are available on this date, set roll limits, and mark any bake on sale.</p>
+            </div>
+            <div class="wizard-capacity-pill tabular-nums" id="wizard-capacity-summary">
+                0 bakes · 0 rolls
+            </div>
+        </div>
+
+        @if (Model.CatalogProducts.Count == 0)
+        {
+            <div class="text-center py-5">
+                <p class="fw-semibold mb-1">Your catalog is empty</p>
+                <p class="text-muted small mb-3">Add at least one priced bake in Catalog before scheduling a pickup date.</p>
+                <a class="btn btn-primary" asp-page="/Owner/ProductEdit">Add to catalog</a>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3" id="wizard-product-grid">
+                @for (int i = 0; i < Model.Input.Products.Count; i++)
+                {
+                    var sel = Model.Input.Products[i];
+                    if (!catalogById.TryGetValue(sel.ProductId, out Product? product)) { continue; }
+                    <div class="col-md-6">
+                        <div class="wiz-product-card @(sel.Selected ? "is-selected" : string.Empty)"
+                             data-wiz-product
+                             data-product-name="@product.Name"
+                             data-regular-cents="@product.PriceCents">
+                            <input type="hidden" name="Input.Products[@i].ProductId" value="@product.Id"/>
+                            <div class="wiz-product-top">
+                                <label class="wiz-product-toggle" for="prod-sel-@i">
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           id="prod-sel-@i"
+                                           name="Input.Products[@i].Selected"
+                                           value="true"
+                                           checked="@sel.Selected"
+                                           data-wiz-select/>
+                                    <input type="hidden" name="Input.Products[@i].Selected" value="false"/>
+                                    @if (product.ImagePath is not null)
+                                    {
+                                        <img src="@MediaController.MediaUrl(product.ImagePath)" alt="" class="wiz-product-thumb"/>
+                                    }
+                                    else
+                                    {
+                                        <div class="wiz-product-thumb d-flex align-items-center justify-content-center">
+                                            <icon name="bake" size="22"/>
+                                        </div>
+                                    }
+                                    <div class="min-w-0">
+                                        <div class="fw-bold text-truncate">@product.Name</div>
+                                        <div class="small text-muted tabular-nums">Regular @Format.Money(product.PriceCents)/roll</div>
+                                    </div>
+                                </label>
+                                <span class="status-pill status-Published wiz-included-pill flex-shrink-0 text-nowrap" data-wiz-pill hidden="@(!sel.Selected)">On menu</span>
+                            </div>
+
+                            <div class="wiz-product-config" data-wiz-config hidden="@(!sel.Selected)">
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1" for="prod-stock-@i">Total rolls available</label>
+                                        <input class="form-control form-control-sm tabular-nums"
+                                               id="prod-stock-@i"
+                                               name="Input.Products[@i].StockLimit"
+                                               type="number"
+                                               min="1"
+                                               max="1000"
+                                               value="@sel.StockLimit"
+                                               data-wiz-stock/>
+                                        <div class="d-flex flex-wrap gap-1 mt-1">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-stock-preset="12">12</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-stock-preset="24">24</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-stock-preset="36">36</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-stock-preset="48">48</button>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1" for="prod-max-@i">Max per order</label>
+                                        <input class="form-control form-control-sm tabular-nums"
+                                               id="prod-max-@i"
+                                               name="Input.Products[@i].MaxPerOrder"
+                                               type="number"
+                                               min="1"
+                                               max="100"
+                                               placeholder="No limit"
+                                               value="@sel.MaxPerOrder"
+                                               data-wiz-max/>
+                                        <div class="form-text mt-1 mb-0">Limits each customer's box</div>
+                                    </div>
+                                </div>
+
+                                <div class="wiz-sale-box mt-3 pt-2 border-top">
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <div class="form-check form-switch mb-0">
+                                            <input class="form-check-input"
+                                                   type="checkbox"
+                                                   role="switch"
+                                                   id="prod-sale-@i"
+                                                   name="Input.Products[@i].OnSale"
+                                                   value="true"
+                                                   checked="@sel.OnSale"
+                                                   data-wiz-sale-toggle/>
+                                            <input type="hidden" name="Input.Products[@i].OnSale" value="false"/>
+                                            <label class="form-check-label small fw-semibold" for="prod-sale-@i">Put on sale for this pickup date</label>
+                                        </div>
+                                        <span class="small fw-semibold text-danger tabular-nums" data-wiz-sale-savings></span>
+                                    </div>
+                                    <div class="mt-2" data-wiz-sale-fields hidden="@(!sel.OnSale)">
+                                        <div class="input-group input-group-sm" style="max-width: 190px;">
+                                            <span class="input-group-text">$</span>
+                                            <input class="form-control tabular-nums"
+                                                   name="Input.Products[@i].SalePrice"
+                                                   type="number"
+                                                   step="0.01"
+                                                   min="0.50"
+                                                   max="@((product.PriceCents - 1) / 100m)"
+                                                   placeholder="@((Math.Max(50, product.PriceCents - 50) / 100m).ToString("0.00", CultureInfo.InvariantCulture))"
+                                                   value="@(sel.SalePrice?.ToString("0.00", CultureInfo.InvariantCulture))"
+                                                   data-wiz-sale-price/>
+                                            <span class="input-group-text">/roll</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="wiz-volume-box mt-2 pt-2 border-top">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <div>
+                                            <div class="small fw-semibold">Volume pricing</div>
+                                            <div class="text-muted" style="font-size:.76rem;">
+                                                @(product.RollingPriceStartQuantity is >= 1 && product.RollingAdditionalPriceCents is > 0
+                                                    ? $"Catalog default: {Format.Money(product.RollingAdditionalPriceCents.Value)}/roll after {product.RollingPriceStartQuantity}"
+                                                    : "Catalog default: none")
+                                            </div>
+                                        </div>
+                                        <div class="wiz-vol-segmented" role="radiogroup" aria-label="Volume pricing for @product.Name">
+                                            <label class="wiz-vol-opt">
+                                                <input type="radio"
+                                                       name="Input.Products[@i].VolumePricingMode"
+                                                       value="default"
+                                                       checked="@(sel.VolumePricingMode == "default")"
+                                                       data-wiz-vol-mode/>
+                                                <span>Default</span>
+                                            </label>
+                                            <label class="wiz-vol-opt">
+                                                <input type="radio"
+                                                       name="Input.Products[@i].VolumePricingMode"
+                                                       value="custom"
+                                                       checked="@(sel.VolumePricingMode == "custom")"
+                                                       data-wiz-vol-mode/>
+                                                <span>Custom</span>
+                                            </label>
+                                            <label class="wiz-vol-opt">
+                                                <input type="radio"
+                                                       name="Input.Products[@i].VolumePricingMode"
+                                                       value="off"
+                                                       checked="@(sel.VolumePricingMode == "off")"
+                                                       data-wiz-vol-mode/>
+                                                <span>Off</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="row g-2 mt-2" data-wiz-vol-fields hidden="@(sel.VolumePricingMode != "custom")">
+                                        <div class="col-6">
+                                            <label class="form-label small text-muted mb-1">After first (rolls)</label>
+                                            <input class="form-control form-control-sm tabular-nums"
+                                                   name="Input.Products[@i].RollingStartOverride"
+                                                   type="number" min="1" max="99"
+                                                   value="@sel.RollingStartOverride"
+                                                   placeholder="4"/>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small text-muted mb-1">Extra roll price ($)</label>
+                                            <input class="form-control form-control-sm tabular-nums"
+                                                   name="Input.Products[@i].RollingAdditionalPriceOverride"
+                                                   type="number" step="0.01" min="0.01"
+                                                   value="@(sel.RollingAdditionalPriceOverride?.ToString("0.00", CultureInfo.InvariantCulture))"
+                                                   placeholder="3.50"/>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="wizard-pane-footer mt-4">
+            <button type="button" class="btn btn-outline-primary" data-wizard-goto="1">Back to date</button>
+            <button type="button" class="btn btn-primary" data-wizard-goto="3">Continue to announcement</button>
+        </div>
+    </section>
+
+    <!-- STEP 3: Visual Email Composer & Publish -->
+    <section class="wizard-pane panel" data-wizard-pane="3" hidden>
+        <h2 class="h4 mb-1">Step 3 · Announce to subscribers &amp; publish</h2>
+        <p class="text-muted small mb-4">
+            Send a warm announcement email with your menu and photo to your <strong>@Model.SubscriberCount subscriber@(Model.SubscriberCount == 1 ? "" : "s")</strong>, or publish silently.
+        </p>
+
+        @if (!Model.EmailConfigured)
+        {
+            <div class="alert alert-info small mb-4">
+                <strong>Email delivery preview mode:</strong> Live sending requires <code>Email:Provider</code> in settings. You can still compose and preview the full email here — it will be saved in Email Studio history.
+            </div>
+        }
+
+        <div class="form-check form-switch mb-4 wiz-announce-toggle">
+            <input class="form-check-input ms-0 me-2" asp-for="Input.SendAnnouncement" role="switch" id="wiz-send-email"/>
+            <label class="form-check-label fw-bold" for="wiz-send-email">
+                Email @Model.SubscriberCount subscriber@(Model.SubscriberCount == 1 ? "" : "s") when I publish this pickup date
+            </label>
+        </div>
+
+        <div id="wiz-email-builder" class="row g-4" hidden="@(!Model.Input.SendAnnouncement)">
+            <div class="col-lg-6">
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Input.EmailSubject">Subject line</label>
+                    <input class="form-control" asp-for="Input.EmailSubject" id="wiz-email-subject" placeholder="Fresh cinnamon rolls open for pickup!"/>
+                    <span asp-validation-for="Input.EmailSubject" class="text-danger small"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Input.EmailHeadline">Email headline</label>
+                    <input class="form-control" asp-for="Input.EmailHeadline" id="wiz-email-headline" placeholder="Saturday Morning Bake Is Open"/>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Input.EmailBody">Personal message / context</label>
+                    <textarea class="form-control" asp-for="Input.EmailBody" id="wiz-email-body" rows="5"
+                              placeholder="Share what's special about this bake, featured flavors, or a friendly note..."></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Hero photo <span class="text-muted fw-normal">(optional)</span></label>
+                    <input type="hidden" asp-for="Input.SelectedHeroImage" id="wiz-hero-selected"/>
+                    @if (Model.AvailablePhotos.Count > 0)
+                    {
+                        <div class="photo-choice-grid mb-2">
+                            <button type="button" class="photo-choice-btn @(string.IsNullOrEmpty(Model.Input.SelectedHeroImage) ? "is-active" : string.Empty)"
+                                    data-hero-pick="" data-hero-url="">
+                                <span class="small fw-semibold">No photo</span>
+                            </button>
+                            @foreach (var photo in Model.AvailablePhotos.Take(8))
+                            {
+                                <button type="button"
+                                        class="photo-choice-btn @(Model.Input.SelectedHeroImage == photo.ImagePath ? "is-active" : string.Empty)"
+                                        data-hero-pick="@photo.ImagePath"
+                                        data-hero-url="@MediaController.MediaUrl(photo.ImagePath)"
+                                        title="@photo.Label">
+                                    <img src="@MediaController.MediaUrl(photo.ImagePath)" alt="@photo.Label"/>
+                                </button>
+                            }
+                        </div>
+                    }
+                    <label class="form-label small text-muted" asp-for="Input.UploadedHeroImage">Or upload a new photo (PNG/JPEG)</label>
+                    <input class="form-control form-control-sm" asp-for="Input.UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="wiz-hero-upload"/>
+                    <span asp-validation-for="Input.UploadedHeroImage" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small" asp-for="Input.EmailCtaLabel">Button text</label>
+                        <input class="form-control form-control-sm" asp-for="Input.EmailCtaLabel" id="wiz-email-cta"/>
+                    </div>
+                    <div class="col-sm-6 d-flex flex-column justify-content-end gap-1">
+                        <div class="form-check">
+                            <input class="form-check-input" asp-for="Input.EmailIncludeMenu" id="wiz-inc-menu"/>
+                            <label class="form-check-label small" for="wiz-inc-menu">Include menu, sales &amp; stock</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" asp-for="Input.EmailIncludePickupInfo" id="wiz-inc-info"/>
+                            <label class="form-check-label small" for="wiz-inc-info">Include pickup date &amp; window</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Email Preview -->
+            <div class="col-lg-6">
+                <div class="email-preview-frame">
+                    <div class="email-preview-chrome">
+                        <div class="small text-muted">Subject: <strong class="text-body" id="preview-subject">@Model.Input.EmailSubject</strong></div>
+                    </div>
+                    <div class="email-preview-canvas">
+                        <div class="email-preview-header">
+                            <div class="display-font fs-5 fw-bold text-white">Airbase Bakery</div>
+                            <div class="email-preview-tagline">Faith · Family · Fresh-baked cinnamon rolls</div>
+                        </div>
+                        <img id="preview-hero-img" class="email-preview-hero" alt="" hidden/>
+                        <div class="email-preview-body">
+                            <h3 class="h5 mb-2" id="preview-headline">@Model.Input.EmailHeadline</h3>
+                            <div class="email-preview-pickup-box mb-3" id="preview-pickup-box">
+                                <div class="email-preview-pickup-label">Pickup date</div>
+                                <div class="fw-bold" id="preview-date-line"></div>
+                                <div class="small text-muted" id="preview-window-line"></div>
+                            </div>
+                            <p class="small preserve-linebreaks mb-3" id="preview-body">@Model.Input.EmailBody</p>
+                            <div id="preview-menu-block" class="mb-3">
+                                <div class="small fw-bold mb-2">On the menu</div>
+                                <div id="preview-menu-list" class="d-flex flex-column gap-1 small"></div>
+                            </div>
+                            <span class="btn btn-primary btn-sm pe-none" id="preview-cta">@Model.Input.EmailCtaLabel</span>
+                        </div>
+                        <div class="email-preview-footer">
+                            You're receiving this because you signed up for Airbase Bakery pickup alerts · Unsubscribe
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="wizard-pane-footer mt-4">
+            <button type="button" class="btn btn-outline-primary" data-wizard-goto="2">Back to menu</button>
+            <button type="submit" class="btn btn-primary btn-lg d-inline-flex align-items-center gap-2">
+                <icon name="check" size="18"/>
+                <span id="wiz-submit-label">@(Model.IsEditing ? "Save pickup date" : "Publish pickup date")</span>
+            </button>
+        </div>
+    </section>
+</form>
+
+@section Scripts {
+    <script src="~/lib/fullcalendar/index.global.min.js"></script>
+    <script src="~/js/pickup-wizard.js" asp-append-version="true"></script>
+}

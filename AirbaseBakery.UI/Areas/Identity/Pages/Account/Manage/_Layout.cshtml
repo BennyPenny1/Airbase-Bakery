@@ -1,14 +1,51 @@
+@using System.Security.Claims
+@using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.ViewModels
+@inject PickupBroadcastService Broadcast
 @{
     if (ViewData.TryGetValue("ParentLayout", out object? parentLayout) && parentLayout is not null)
         Layout = parentLayout.ToString();
     else
         Layout = "/Areas/Identity/Pages/_Layout.cshtml";
+
+    string userEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
+    bool alertsOn = !string.IsNullOrWhiteSpace(userEmail) && await Broadcast.IsSubscribedAsync(userEmail);
+    string initial = !string.IsNullOrWhiteSpace(userEmail) ? userEmail[..1].ToUpperInvariant() : "A";
 }
-<p class="eyebrow">Your account</p>
-<h1 class="display-6 mb-4">Account settings</h1>
-<div class="row g-4">
+
+<section class="account-header mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="account-avatar" aria-hidden="true">@initial</div>
+            <div>
+                <h1 class="h2 mb-1">Account settings</h1>
+                <div class="d-flex flex-wrap align-items-center gap-2 small">
+                    <span class="fw-semibold">@userEmail</span>
+                    <span aria-hidden="true">·</span>
+                    <a class="text-decoration-none" asp-page="./Notifications">
+                        <span class="status-pill @(alertsOn ? "status-Sent" : "status-Collected")">
+                            @(alertsOn ? "Pickup alerts on" : "Pickup alerts off")
+                        </span>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a class="m-btn-outline" asp-area="" asp-page="/Orders">
+                <icon name="orders" size="15"/>
+                <span>My orders</span>
+            </a>
+            <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                     model='new ButtonModel("Browse pickup dates", Variant: "secondary", AspPage: "/Catalog", AspArea: "")'/>
+        </div>
+    </div>
+</section>
+
+<div class="row g-4 align-items-start">
     <div class="col-md-4 col-lg-3">
-        <partial name="_ManageNav"/>
+        <div class="account-sidebar">
+            <partial name="_ManageNav"/>
+        </div>
     </div>
     <div class="col-md-8 col-lg-9">
         <div class="panel account-panel">

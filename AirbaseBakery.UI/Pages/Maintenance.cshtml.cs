@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using AirbaseBakery.Core.Options;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
@@ -11,25 +12,39 @@ namespace AirbaseBakery.UI.Pages;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class MaintenanceModel(
+    StoreConfigReader storeConfig,
     IOptionsMonitor<MaintenanceOptions> maintenanceOptions,
     IDataProtectionProvider dataProtection,
     ILogger<MaintenanceModel> logger) : PageModel
 {
-    public DateTime BackDate => maintenanceOptions.CurrentValue.BackDate;
+    public DateTime BackDate { get; private set; }
 
     [BindProperty]
     public string? AccessCode { get; set; }
 
     public bool CodeRejected { get; private set; }
 
-    public IActionResult OnGet() => maintenanceOptions.CurrentValue.Enabled ? Page() : RedirectToPage("/Index");
-
-    public IActionResult OnPost()
+    public async Task<IActionResult> OnGetAsync()
     {
-        if (!maintenanceOptions.CurrentValue.Enabled)
+        ResolvedStoreConfig config = await storeConfig.GetAsync();
+        if (!config.MaintenanceEnabled)
         {
             return RedirectToPage("/Index");
         }
+
+        BackDate = config.MaintenanceBackDate;
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAsync()
+    {
+        ResolvedStoreConfig config = await storeConfig.GetAsync();
+        if (!config.MaintenanceEnabled)
+        {
+            return RedirectToPage("/Index");
+        }
+
+        BackDate = config.MaintenanceBackDate;
 
         // Key Vault secrets uploaded from a file can include a UTF-8 BOM and trailing whitespace.
         string? expected = maintenanceOptions.CurrentValue.OwnerAccessCode?.Trim().TrimStart('\uFEFF').Trim();

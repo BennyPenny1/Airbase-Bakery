@@ -102,6 +102,8 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
             Name = copyName,
             Description = source.Description,
             PriceCents = source.PriceCents,
+            RollingPriceStartQuantity = source.RollingPriceStartQuantity,
+            RollingAdditionalPriceCents = source.RollingAdditionalPriceCents,
             UnitCostCents = source.UnitCostCents,
             MinimumQuantity = source.MinimumQuantity,
             NoticeDaysOverride = source.NoticeDaysOverride,

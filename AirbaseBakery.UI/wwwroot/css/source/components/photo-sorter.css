@@ -1,17 +1,17 @@
 .photo-sorter {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    gap: .6rem;
+    gap: var(--sp-3);
     margin: 0;
 }
 
 .photo-tile {
     position: relative;
-    border-radius: .6rem;
+    border-radius: var(--radius-sm);
     overflow: hidden;
-    background: var(--ab-blue-100);
+    background: var(--color-4);
     cursor: grab;
-    border: 2px solid transparent;
+    border: 2px solid var(--color-2);
 }
 
 .photo-tile img {
@@ -23,28 +23,30 @@
 }
 
 .photo-tile:first-child {
-    border-color: var(--ab-red);
+    border-color: var(--color-6);
 }
 
 .photo-tile .tile-badges {
     position: absolute;
-    top: .3rem;
-    left: .3rem;
+    top: var(--sp-2);
+    left: var(--sp-2);
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: .2rem;
+    gap: var(--sp-1);
     pointer-events: none;
 }
 
 .photo-tile .cover-badge {
     display: none;
-    background: var(--ab-red-700);
-    color: #fff;
-    font-size: .7rem;
+    background: var(--color-6);
+    color: var(--color-1);
+    border: 1.5px solid var(--color-2);
+    font-family: var(--font-1);
+    font-size: var(--text-label);
     font-weight: 700;
-    padding: .1rem .45rem;
-    border-radius: 999px;
+    padding: 2px var(--sp-2);
+    border-radius: var(--radius-pill);
 }
 
 .photo-tile:first-child .cover-badge {
@@ -53,31 +55,33 @@
 
 .photo-tile .drag-handle {
     position: absolute;
-    top: .2rem;
-    right: .35rem;
-    color: #fff;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, .7);
+    top: var(--sp-1);
+    right: var(--sp-2);
+    color: var(--color-1);
+    text-shadow: 0 1px 3px color-mix(in srgb, var(--color-2) 85%, transparent);
 }
 
 .photo-tile .remove {
     display: block;
-    margin: .4rem;
-    padding: .25rem .5rem;
-    border: 1px solid #c9473b;
-    border-radius: 999px;
-    background: #fff;
-    color: #9b2c22;
-    font-size: .78rem;
+    margin: var(--sp-2);
+    padding: var(--sp-1) var(--sp-2);
+    border: 2px solid var(--color-12);
+    border-radius: var(--radius-pill);
+    background: var(--color-10);
+    color: var(--color-12);
+    font-family: var(--font-1);
+    font-size: var(--text-label);
     font-weight: 700;
     text-align: center;
     cursor: pointer;
     user-select: none;
     position: relative;
+    transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .photo-tile .remove:hover {
-    background: #9b2c22;
-    color: #fff;
+    background: var(--color-12);
+    color: var(--color-1);
 }
 
 .photo-tile .remove input {
@@ -89,7 +93,7 @@
 }
 
 .photo-tile .remove:has(input:focus-visible) {
-    outline: 3px solid var(--bs-focus-ring-color);
+    outline: 3px solid var(--color-6);
     outline-offset: 2px;
 }
 
@@ -98,9 +102,9 @@
 }
 
 .photo-tile .remove:has(input:checked) {
-    border-color: var(--ab-blue-600);
-    color: var(--ab-blue-700);
-    background: var(--ab-blue-100);
+    border-color: var(--color-2);
+    color: var(--color-2);
+    background: var(--color-9);
 }
 
 .photo-tile .remove:has(input:checked) .remove-label {
@@ -112,20 +116,22 @@
 }
 
 .photo-tile:has(.remove input:checked) img {
-    opacity: .35;
+    opacity: 0.35;
 }
 
 .sorting-ghost {
-    opacity: .4;
+    opacity: 0.4;
 }
 
 .photo-tile .new-badge {
-    background: var(--ab-blue-700);
-    color: #fff;
-    font-size: .7rem;
+    background: var(--color-2);
+    color: var(--color-3);
+    border: 1.5px solid var(--color-2);
+    font-family: var(--font-1);
+    font-size: var(--text-label);
     font-weight: 700;
-    padding: .1rem .45rem;
-    border-radius: 999px;
+    padding: 2px var(--sp-2);
+    border-radius: var(--radius-pill);
 }
 
 .photo-tile[data-pending]:has(.remove input:checked) {

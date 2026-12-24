@@ -29,9 +29,9 @@
             <div class="col-lg-6">
                 <article class="order-card h-100 d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-start gap-2">
-                        <div>
+                        <div class="min-w-0">
                             <h2 class="h5 mb-0">@request.Name</h2>
-                            <a href="mailto:@Uri.EscapeDataString(request.Email)?subject=Your%20Airbase%20Bakery%20custom%20order">@request.Email</a>
+                            <a class="text-break" href="mailto:@Uri.EscapeDataString(request.Email)?subject=Your%20Airbase%20Bakery%20custom%20order">@request.Email</a>
                         </div>
                         <span class="status-pill status-@(request.HandledAt is null ? "New" : "Handled")">@(request.HandledAt is null ? "New" : "Handled")</span>
                     </div>
@@ -81,6 +81,55 @@
             </div>
         }
     </div>
+    return;
+}
+
+@if (Model.Tab is OrdersModel.Messages or OrdersModel.HandledMessages)
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h4 mb-0">Contact messages</h2>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Message status">
+            <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.Messages ? "active" : null)"
+               asp-route-tab="@OrdersModel.Messages">New@(Model.UnreadMessageCount > 0 ? $" ({Model.UnreadMessageCount})" : string.Empty)</a>
+            <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.HandledMessages ? "active" : null)"
+               asp-route-tab="@OrdersModel.HandledMessages">Handled</a>
+        </div>
+    </div>
+    @if (Model.ContactMessages.Count == 0)
+    {
+        <div class="panel text-center text-muted">@(Model.Tab == OrdersModel.HandledMessages ? "No handled messages yet." : "No new contact messages.")</div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (ContactMessage msg in Model.ContactMessages)
+            {
+                <div class="col-lg-6">
+                    <article class="order-card h-100 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="min-w-0">
+                                <h3 class="h5 mb-0">@msg.Name</h3>
+                                <a class="text-break" href="mailto:@Uri.EscapeDataString(msg.Email)?subject=@Uri.EscapeDataString("Re: " + msg.Topic + " — Airbase Bakery")">@msg.Email</a>
+                            </div>
+                            <span class="status-pill status-@(msg.HandledAt is null ? "New" : "Handled")">@msg.Topic</span>
+                        </div>
+                        <div class="small text-muted my-2">Received @Format.Timestamp(msg.CreatedAt)</div>
+                        <p class="mb-3 preserve-linebreaks">@msg.Message</p>
+                        <div class="d-flex flex-wrap gap-2 mt-auto">
+                            <a class="btn btn-primary btn-sm"
+                               href="mailto:@Uri.EscapeDataString(msg.Email)?subject=@Uri.EscapeDataString("Re: " + msg.Topic + " — Airbase Bakery")">Reply by email</a>
+                            <form method="post" asp-page-handler="HandleMessage" asp-route-id="@msg.Id" asp-route-handled="@(msg.HandledAt is null)">
+                                <button class="btn btn-outline-primary btn-sm">@(msg.HandledAt is null ? "Mark handled" : "Move to new")</button>
+                            </form>
+                            <form method="post" asp-page-handler="DeleteMessage" asp-route-id="@msg.Id" asp-route-tab="@Model.Tab" class="ms-auto">
+                                <button class="btn btn-outline-danger btn-sm" type="submit" data-confirm="Delete this message?">Delete</button>
+                            </form>
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+    }
     return;
 }
 
@@ -184,7 +233,7 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <h2 class="h4 mb-0">@(Model.PickupDate is { } selectedDate ? $"Pickups on {Format.LongDate(selectedDate)}" : Model.Tab == OrdersModel.All ? "All orders" : "To prepare")</h2>
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <form method="get" class="d-flex align-items-center gap-1" aria-label="Filter by pickup date">
+        <form method="get" class="d-flex flex-wrap align-items-center gap-1" aria-label="Filter by pickup date">
             <label for="pickupDateFilter" class="visually-hidden">Baking sheet date</label>
             <input id="pickupDateFilter"
                    class="form-control form-control-sm"
@@ -228,9 +277,9 @@
             @foreach ((string productName, int totalQty) in Model.PrepSummary)
             {
                 <div class="col-sm-6 col-md-4 col-lg-3">
-                    <div class="border rounded px-3 py-2 d-flex justify-content-between align-items-center bg-white">
+                    <div class="order-prep-chip">
                         <span class="fw-semibold">@productName</span>
-                        <span class="badge text-bg-primary rounded-pill fs-6">@totalQty</span>
+                        <span class="status-pill status-Published fs-6">@totalQty</span>
                     </div>
                 </div>
             }
@@ -255,11 +304,17 @@
                 <div class="col-lg-6">
                     <article class="order-card h-100 d-flex flex-column">
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                            <div>
-                                <h3 class="h5 mb-0">Order #@order.Id</h3>
-                                <div class="text-muted small">@(Model.CustomerEmails.GetValueOrDefault(order.CustomerId) ?? "Account unavailable")</div>
+                            <div class="min-w-0">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <h3 class="h5 mb-0">Order #@order.Id</h3>
+                                    @if (order.IsCustomOrder)
+                                    {
+                                        <span class="status-pill status-CustomBake">Custom order</span>
+                                    }
+                                </div>
+                                <div class="text-muted small text-break">@(Model.CustomerEmails.GetValueOrDefault(order.CustomerId) ?? "Account unavailable")</div>
                             </div>
-                            <div class="text-end">
+                            <div class="d-flex flex-wrap gap-1 justify-content-end flex-shrink-0">
                                 <span class="status-pill status-@order.PaymentStatus">@order.PaymentStatus</span>
                                 @if (order.PaymentStatus == PaymentStatuses.Paid)
                                 {
@@ -274,7 +329,17 @@
                         <ul class="mb-2">
                             @foreach (OrderItem item in order.Items)
                             {
-                                <li>@item.Quantity × @item.ProductName <span class="text-muted">(@Format.Money(item.UnitPriceCents) each)</span>
+                                long lineTotal = item.GetLineTotalCents();
+                                bool hasVolumeDiscount = lineTotal != (long)item.UnitPriceCents * item.Quantity;
+                                <li>@item.Quantity × @item.ProductName
+                                    @if (hasVolumeDiscount)
+                                    {
+                                        <span class="text-muted">(@Format.Money(lineTotal) total, volume pricing)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">(@Format.Money(item.UnitPriceCents) each)</span>
+                                    }
                                 </li>
                             }
                         </ul>
@@ -348,9 +413,9 @@
                                     </form>
                                 }
                             </details>
-                            @if (order.NotificationSentAt == null)
+                            @if ((order.IsCustomOrder || order.NotificationError != null) && order.NotificationSentAt == null)
                             {
-                                <div class="alert alert-warning small mt-3 mb-0 d-flex justify-content-between align-items-center gap-2">
+                                <div class="alert alert-warning small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
                                     <span>Order email not sent@(order.NotificationError != null ? ": " + order.NotificationError : ".") (attempts: @order.NotificationAttempts)</span>
                                     <form method="post"
                                           asp-page-handler="Retry"
@@ -361,6 +426,46 @@
                                     </form>
                                 </div>
                             }
+                            <details class="mt-2 small">
+                                <summary class="text-danger">Issue refund</summary>
+                                <form method="post"
+                                      asp-page-handler="Refund"
+                                      asp-route-id="@order.Id"
+                                      asp-route-tab="@Model.Tab"
+                                      asp-route-pickupDate="@pickupDate"
+                                      class="order-refund-box">
+                                    <label class="form-label small mb-1" for="refund-reason-@order.Id">Reason / note for customer (optional)</label>
+                                    <input class="form-control form-control-sm mb-2"
+                                           id="refund-reason-@order.Id"
+                                           name="reason"
+                                           maxlength="500"
+                                           placeholder="e.g. Customer requested cancellation"/>
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
+                                            data-confirm="Issue a full @Format.Money(order.TotalCents) Stripe refund for Order #@order.Id and return its rolls to stock?">
+                                        <icon name="refund" size="14"/>
+                                        <span>Refund @Format.Money(order.TotalCents)</span>
+                                    </button>
+                                </form>
+                            </details>
+                        }
+                        else if (order.PaymentStatus == PaymentStatuses.Refunded)
+                        {
+                            <div class="small text-muted mt-2 pt-2 border-top">
+                                <strong class="text-danger">Refunded @Format.Money(order.RefundedCents > 0 ? order.RefundedCents : order.TotalCents)</strong>
+                                @if (!string.IsNullOrWhiteSpace(order.RefundedBy))
+                                {
+                                    <text> (@order.RefundedBy)</text>
+                                }
+                                @if (order.RefundedAt is { } rAt)
+                                {
+                                    <text> · @Format.Timestamp(rAt)</text>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(order.RefundReason))
+                                {
+                                    <div class="mt-1">@order.RefundReason</div>
+                                }
+                            </div>
                         }
                     </article>
                 </div>

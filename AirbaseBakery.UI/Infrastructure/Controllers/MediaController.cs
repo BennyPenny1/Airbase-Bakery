@@ -26,6 +26,14 @@ public class MediaController(StoreDbContext db, ImageUploads images) : Controlle
                         await db.Products.AnyAsync(x => x.ImagePath == name && x.IsAvailable, cancellationToken) ||
                         await db.ProductImages.AnyAsync(
                             x => x.ImagePath == name && x.Product.IsAvailable,
+                            cancellationToken) ||
+                        await db.PickupDayItems.AnyAsync(
+                            x => x.PickupDay.IsPublished &&
+                                 (x.Product.ImagePath == name || x.Product.Images.Any(img => img.ImagePath == name)),
+                            cancellationToken) ||
+                        await db.EmailCampaigns.AnyAsync(x => x.HeroImagePath == name, cancellationToken) ||
+                        await db.SiteThemes.AnyAsync(
+                            x => x.LogoImagePath == name || x.FaviconImagePath == name || x.HeroImagePath == name,
                             cancellationToken);
 
         // Everything else (hidden products' photos, customers' inspiration photos, and photos added to a bake

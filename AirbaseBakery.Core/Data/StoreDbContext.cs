@@ -23,11 +23,21 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<ManualPayment> ManualPayments => Set<ManualPayment>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+    public DbSet<PickupDay> PickupDays => Set<PickupDay>();
+    public DbSet<PickupDayItem> PickupDayItems => Set<PickupDayItem>();
+    public DbSet<PickupSubscriber> PickupSubscribers => Set<PickupSubscriber>();
+    public DbSet<EmailCampaign> EmailCampaigns => Set<EmailCampaign>();
+    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<SiteTheme> SiteThemes => Set<SiteTheme>();
+    public DbSet<SavedThemePalette> SavedThemePalettes => Set<SavedThemePalette>();
+    public DbSet<ProductIngredient> ProductIngredients => Set<ProductIngredient>();
+    public DbSet<ContactChannelConfig> ContactChannels => Set<ContactChannelConfig>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.Entity<SiteCopy>().Property(c => c.Id).ValueGeneratedNever();
+        builder.Entity<SiteTheme>().Property(t => t.Id).ValueGeneratedNever();
         builder.Entity<BlockedDate>().HasIndex(x => x.Date).IsUnique();
         builder.Entity<Order>().HasIndex(x => x.StripePaymentIntentId).IsUnique();
         builder.Entity<Order>().Ignore(x => x.SubtotalCents);
@@ -53,5 +63,49 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<CustomRequestImage>().HasIndex(x => x.ImagePath);
         builder.Entity<ManualPayment>().HasIndex(x => x.Date);
         builder.Entity<Purchase>().HasIndex(x => x.Date);
+
+        builder.Entity<PickupDay>().HasIndex(x => x.Date).IsUnique();
+        builder.Entity<PickupDayItem>()
+            .HasOne(x => x.PickupDay)
+            .WithMany(x => x.Items)
+            .HasForeignKey(x => x.PickupDayId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<PickupDayItem>()
+            .HasOne(x => x.Product)
+            .WithMany()
+            .HasForeignKey(x => x.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<PickupDayItem>().HasIndex(x => new { x.PickupDayId, x.ProductId }).IsUnique();
+
+        builder.Entity<PickupSubscriber>().HasIndex(x => x.Email).IsUnique();
+        builder.Entity<PickupSubscriber>().HasIndex(x => x.UserId);
+        builder.Entity<PickupSubscriber>().HasIndex(x => x.UnsubscribeToken).IsUnique();
+
+        builder.Entity<EmailCampaign>()
+            .HasOne(x => x.PickupDay)
+            .WithMany()
+            .HasForeignKey(x => x.PickupDayId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<EmailCampaign>().HasIndex(x => x.CreatedAt);
+        builder.Entity<ContactMessage>().HasIndex(x => x.CreatedAt);
+
+        builder.Entity<ProductIngredient>()
+            .HasOne(x => x.Product)
+            .WithMany(x => x.RecipeIngredients)
+            .HasForeignKey(x => x.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ProductIngredient>().Property(x => x.Quantity).HasPrecision(10, 3);
+        builder.Entity<ProductIngredient>().HasIndex(x => x.ProductId);
+
+        builder.Entity<ContactChannelConfig>().HasIndex(x => x.SortOrder);
+        builder.Entity<SavedThemePalette>().HasIndex(x => x.Name);
+
+        builder.Entity<CustomRequest>()
+            .HasOne(x => x.Order)
+            .WithMany()
+            .HasForeignKey(x => x.OrderId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<CustomRequest>().HasIndex(x => x.QuoteToken).IsUnique();
+        builder.Entity<CustomRequest>().HasIndex(x => x.Status);
     }
 }

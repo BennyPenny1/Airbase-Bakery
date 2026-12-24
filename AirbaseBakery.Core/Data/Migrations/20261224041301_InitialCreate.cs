@@ -1,0 +1,984 @@
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace AirbaseBakery.Core.Data.Migrations
+{
+    /// <inheritdoc />
+    public partial class InitialCreate : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.CreateTable(
+                name: "AspNetRoles",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "TEXT", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    NormalizedName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    ConcurrencyStamp = table.Column<string>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AspNetRoles", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "AspNetUsers",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "TEXT", nullable: false),
+                    UserName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    NormalizedUserName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    Email = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    NormalizedEmail = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    EmailConfirmed = table.Column<bool>(type: "INTEGER", nullable: false),
+                    PasswordHash = table.Column<string>(type: "TEXT", nullable: true),
+                    SecurityStamp = table.Column<string>(type: "TEXT", nullable: true),
+                    ConcurrencyStamp = table.Column<string>(type: "TEXT", nullable: true),
+                    PhoneNumber = table.Column<string>(type: "TEXT", nullable: true),
+                    PhoneNumberConfirmed = table.Column<bool>(type: "INTEGER", nullable: false),
+                    TwoFactorEnabled = table.Column<bool>(type: "INTEGER", nullable: false),
+                    LockoutEnd = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    LockoutEnabled = table.Column<bool>(type: "INTEGER", nullable: false),
+                    AccessFailedCount = table.Column<int>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AspNetUsers", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "BlockedDates",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Date = table.Column<DateOnly>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_BlockedDates", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ContactChannels",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    ChannelType = table.Column<string>(type: "TEXT", maxLength: 32, nullable: false),
+                    Platform = table.Column<string>(type: "TEXT", maxLength: 40, nullable: true),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 120, nullable: false),
+                    Subtitle = table.Column<string>(type: "TEXT", maxLength: 240, nullable: true),
+                    Value = table.Column<string>(type: "TEXT", maxLength: 500, nullable: false),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ContactChannels", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ContactMessages",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    Email = table.Column<string>(type: "TEXT", maxLength: 254, nullable: false),
+                    Topic = table.Column<string>(type: "TEXT", maxLength: 120, nullable: false),
+                    Message = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
+                    HandledAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ContactMessages", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "GalleryImages",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    ImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    AltText = table.Column<string>(type: "TEXT", maxLength: 300, nullable: false),
+                    Caption = table.Column<string>(type: "TEXT", maxLength: 300, nullable: true),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_GalleryImages", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ManualPayments",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Date = table.Column<DateOnly>(type: "TEXT", nullable: false),
+                    AmountCents = table.Column<long>(type: "INTEGER", nullable: false),
+                    UnitCostCents = table.Column<int>(type: "INTEGER", nullable: true),
+                    ProductId = table.Column<int>(type: "INTEGER", nullable: true),
+                    ProductName = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    Quantity = table.Column<int>(type: "INTEGER", nullable: false),
+                    Customer = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    Note = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
+                    PaymentMethod = table.Column<string>(type: "TEXT", maxLength: 40, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ManualPayments", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Orders",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    CustomerId = table.Column<string>(type: "TEXT", nullable: false),
+                    PickupDate = table.Column<DateOnly>(type: "TEXT", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
+                    PaymentStatus = table.Column<string>(type: "TEXT", nullable: false),
+                    FulfillmentStatus = table.Column<string>(type: "TEXT", nullable: false),
+                    StripePaymentIntentId = table.Column<string>(type: "TEXT", nullable: true),
+                    NotificationAttempts = table.Column<int>(type: "INTEGER", nullable: false),
+                    NotificationSentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    NotificationError = table.Column<string>(type: "TEXT", nullable: true),
+                    CustomerNotes = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    PromoCode = table.Column<string>(type: "TEXT", maxLength: 40, nullable: true),
+                    DiscountCents = table.Column<long>(type: "INTEGER", nullable: false),
+                    IsCustomOrder = table.Column<bool>(type: "INTEGER", nullable: false),
+                    CustomRequestId = table.Column<int>(type: "INTEGER", nullable: true),
+                    RefundedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    RefundedCents = table.Column<long>(type: "INTEGER", nullable: false),
+                    StripeRefundId = table.Column<string>(type: "TEXT", maxLength: 120, nullable: true),
+                    RefundReason = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    RefundedBy = table.Column<string>(type: "TEXT", maxLength: 32, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Orders", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PickupDays",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Date = table.Column<DateOnly>(type: "TEXT", nullable: false),
+                    Title = table.Column<string>(type: "TEXT", maxLength: 160, nullable: true),
+                    PickupWindow = table.Column<string>(type: "TEXT", maxLength: 120, nullable: true),
+                    Notes = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
+                    OrderCutoffDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    FreeRefundDeadlineDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    OrdersClosedManually = table.Column<bool>(type: "INTEGER", nullable: false),
+                    CutoffNotificationSentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    MaxTotalOrders = table.Column<int>(type: "INTEGER", nullable: true),
+                    IsPublished = table.Column<bool>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
+                    AnnouncementSentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PickupDays", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PickupSubscribers",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Email = table.Column<string>(type: "TEXT", maxLength: 254, nullable: false),
+                    UserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    IsSubscribed = table.Column<bool>(type: "INTEGER", nullable: false),
+                    UnsubscribeToken = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    SubscribedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
+                    UnsubscribedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PickupSubscribers", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Products",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    Description = table.Column<string>(type: "TEXT", nullable: false),
+                    PriceCents = table.Column<int>(type: "INTEGER", nullable: false),
+                    SalePriceCents = table.Column<int>(type: "INTEGER", nullable: true),
+                    SaleStartDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    SaleEndDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    RollingPriceStartQuantity = table.Column<int>(type: "INTEGER", nullable: true),
+                    RollingAdditionalPriceCents = table.Column<int>(type: "INTEGER", nullable: true),
+                    UnitCostCents = table.Column<int>(type: "INTEGER", nullable: true),
+                    MinimumQuantity = table.Column<int>(type: "INTEGER", nullable: false),
+                    IsAvailable = table.Column<bool>(type: "INTEGER", nullable: false),
+                    ImagePath = table.Column<string>(type: "TEXT", nullable: true),
+                    IsFavorite = table.Column<bool>(type: "INTEGER", nullable: false),
+                    DisplayOrder = table.Column<int>(type: "INTEGER", nullable: true),
+                    NoticeDaysOverride = table.Column<int>(type: "INTEGER", nullable: true),
+                    ServingSize = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    Allergens = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    Ingredients = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Products", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PromoCodes",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Code = table.Column<string>(type: "TEXT", maxLength: 40, nullable: false),
+                    Description = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    PercentOff = table.Column<int>(type: "INTEGER", nullable: true),
+                    AmountOffCents = table.Column<int>(type: "INTEGER", nullable: true),
+                    ExpiresOn = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    MaxUses = table.Column<int>(type: "INTEGER", nullable: true),
+                    TimesUsed = table.Column<int>(type: "INTEGER", nullable: false),
+                    IsActive = table.Column<bool>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PromoCodes", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Purchases",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Date = table.Column<DateOnly>(type: "TEXT", nullable: false),
+                    AmountCents = table.Column<long>(type: "INTEGER", nullable: false),
+                    Description = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    IncludedInBakeCosts = table.Column<bool>(type: "INTEGER", nullable: false),
+                    Category = table.Column<string>(type: "TEXT", maxLength: 60, nullable: false),
+                    Vendor = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    Note = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Purchases", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SavedThemePalettes",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 80, nullable: false),
+                    PrimaryColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    PrimaryDarkColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    AccentColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    AccentTextColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    HighlightColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    SandColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    BackgroundColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    SurfaceColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    TextColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    MutedTextColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    BorderColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    SuccessColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    WarningColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SavedThemePalettes", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SiteCopy",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false),
+                    HomeAboutHeading = table.Column<string>(type: "TEXT", maxLength: 160, nullable: false),
+                    HomeAboutBody = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: false),
+                    AboutHeading = table.Column<string>(type: "TEXT", maxLength: 160, nullable: false),
+                    AboutIntro = table.Column<string>(type: "TEXT", maxLength: 600, nullable: false),
+                    AboutBody = table.Column<string>(type: "TEXT", maxLength: 6000, nullable: false),
+                    AboutVerse = table.Column<string>(type: "TEXT", maxLength: 600, nullable: true),
+                    AboutVerseReference = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    FooterAbout = table.Column<string>(type: "TEXT", maxLength: 600, nullable: false),
+                    FooterVerse = table.Column<string>(type: "TEXT", maxLength: 600, nullable: true),
+                    FooterVerseReference = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    AnnouncementBar = table.Column<string>(type: "TEXT", maxLength: 240, nullable: true),
+                    PickupInstructions = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SiteCopy", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SiteThemes",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false),
+                    PrimaryColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    PrimaryDarkColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    AccentColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    AccentTextColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    HighlightColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    SandColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    BackgroundColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    SurfaceColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    TextColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    MutedTextColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    BorderColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    SuccessColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    WarningColor = table.Column<string>(type: "TEXT", maxLength: 16, nullable: true),
+                    LogoImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    FaviconImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    HeroImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    PresetName = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    ActivePaletteId = table.Column<int>(type: "INTEGER", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SiteThemes", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "StoreSettings",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    MinimumNoticeDays = table.Column<int>(type: "INTEGER", nullable: false),
+                    TimeZoneId = table.Column<string>(type: "TEXT", nullable: false),
+                    CalendarFeedToken = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    OrdersPaused = table.Column<bool>(type: "INTEGER", nullable: false),
+                    OrdersPausedMessage = table.Column<string>(type: "TEXT", maxLength: 400, nullable: true),
+                    MaxOrdersPerDay = table.Column<int>(type: "INTEGER", nullable: true),
+                    BasedLocation = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    CommonPickupLocation = table.Column<string>(type: "TEXT", maxLength: 300, nullable: true),
+                    LocationAddress = table.Column<string>(type: "TEXT", maxLength: 400, nullable: true),
+                    LocationMapUrl = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    PrivacyLastUpdated = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    MaintenanceEnabled = table.Column<bool>(type: "INTEGER", nullable: true),
+                    MaintenanceBackDate = table.Column<DateTime>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_StoreSettings", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "StripeEvents",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_StripeEvents", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Testimonials",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Quote = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: false),
+                    Attribution = table.Column<string>(type: "TEXT", maxLength: 120, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Testimonials", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "AspNetRoleClaims",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    RoleId = table.Column<string>(type: "TEXT", nullable: false),
+                    ClaimType = table.Column<string>(type: "TEXT", nullable: true),
+                    ClaimValue = table.Column<string>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AspNetRoleClaims", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_AspNetRoleClaims_AspNetRoles_RoleId",
+                        column: x => x.RoleId,
+                        principalTable: "AspNetRoles",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "AspNetUserClaims",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    UserId = table.Column<string>(type: "TEXT", nullable: false),
+                    ClaimType = table.Column<string>(type: "TEXT", nullable: true),
+                    ClaimValue = table.Column<string>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AspNetUserClaims", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_AspNetUserClaims_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "AspNetUserLogins",
+                columns: table => new
+                {
+                    LoginProvider = table.Column<string>(type: "TEXT", nullable: false),
+                    ProviderKey = table.Column<string>(type: "TEXT", nullable: false),
+                    ProviderDisplayName = table.Column<string>(type: "TEXT", nullable: true),
+                    UserId = table.Column<string>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AspNetUserLogins", x => new { x.LoginProvider, x.ProviderKey });
+                    table.ForeignKey(
+                        name: "FK_AspNetUserLogins_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "AspNetUserRoles",
+                columns: table => new
+                {
+                    UserId = table.Column<string>(type: "TEXT", nullable: false),
+                    RoleId = table.Column<string>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AspNetUserRoles", x => new { x.UserId, x.RoleId });
+                    table.ForeignKey(
+                        name: "FK_AspNetUserRoles_AspNetRoles_RoleId",
+                        column: x => x.RoleId,
+                        principalTable: "AspNetRoles",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_AspNetUserRoles_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "AspNetUserTokens",
+                columns: table => new
+                {
+                    UserId = table.Column<string>(type: "TEXT", nullable: false),
+                    LoginProvider = table.Column<string>(type: "TEXT", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", nullable: false),
+                    Value = table.Column<string>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AspNetUserTokens", x => new { x.UserId, x.LoginProvider, x.Name });
+                    table.ForeignKey(
+                        name: "FK_AspNetUserTokens_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "CustomRequests",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    CustomerId = table.Column<string>(type: "TEXT", nullable: true),
+                    Name = table.Column<string>(type: "TEXT", nullable: false),
+                    Email = table.Column<string>(type: "TEXT", nullable: false),
+                    ApproximateDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    Description = table.Column<string>(type: "TEXT", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
+                    RequestType = table.Column<string>(type: "TEXT", maxLength: 32, nullable: false),
+                    Status = table.Column<string>(type: "TEXT", maxLength: 32, nullable: false),
+                    OwnerResponse = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    ApprovedPickupDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    ApprovedPickupWindow = table.Column<string>(type: "TEXT", maxLength: 120, nullable: true),
+                    CatalogProductId = table.Column<int>(type: "INTEGER", nullable: true),
+                    OrderId = table.Column<int>(type: "INTEGER", nullable: true),
+                    QuotedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    CustomerRespondedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    QuoteToken = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    HandledAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CustomRequests", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_CustomRequests_Orders_OrderId",
+                        column: x => x.OrderId,
+                        principalTable: "Orders",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "OrderItems",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    OrderId = table.Column<int>(type: "INTEGER", nullable: false),
+                    ProductId = table.Column<int>(type: "INTEGER", nullable: true),
+                    ProductName = table.Column<string>(type: "TEXT", nullable: false),
+                    Quantity = table.Column<int>(type: "INTEGER", nullable: false),
+                    UnitPriceCents = table.Column<int>(type: "INTEGER", nullable: false),
+                    LineTotalCents = table.Column<long>(type: "INTEGER", nullable: true),
+                    UnitCostCents = table.Column<int>(type: "INTEGER", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_OrderItems", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_OrderItems_Orders_OrderId",
+                        column: x => x.OrderId,
+                        principalTable: "Orders",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "EmailCampaigns",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    PickupDayId = table.Column<int>(type: "INTEGER", nullable: true),
+                    Subject = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    Headline = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    MessageBody = table.Column<string>(type: "TEXT", maxLength: 5000, nullable: false),
+                    HeroImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    CtaLabel = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    IncludeMenu = table.Column<bool>(type: "INTEGER", nullable: false),
+                    IncludePickupInfo = table.Column<bool>(type: "INTEGER", nullable: false),
+                    RecipientCount = table.Column<int>(type: "INTEGER", nullable: false),
+                    SentCount = table.Column<int>(type: "INTEGER", nullable: false),
+                    FailedCount = table.Column<int>(type: "INTEGER", nullable: false),
+                    Status = table.Column<string>(type: "TEXT", maxLength: 32, nullable: false),
+                    ErrorSummary = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
+                    SentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_EmailCampaigns", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_EmailCampaigns_PickupDays_PickupDayId",
+                        column: x => x.PickupDayId,
+                        principalTable: "PickupDays",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PickupDayItems",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    PickupDayId = table.Column<int>(type: "INTEGER", nullable: false),
+                    ProductId = table.Column<int>(type: "INTEGER", nullable: false),
+                    StockLimit = table.Column<int>(type: "INTEGER", nullable: false),
+                    MaxPerOrder = table.Column<int>(type: "INTEGER", nullable: true),
+                    SalePriceCents = table.Column<int>(type: "INTEGER", nullable: true),
+                    RollingPriceStartQuantityOverride = table.Column<int>(type: "INTEGER", nullable: true),
+                    RollingAdditionalPriceCentsOverride = table.Column<int>(type: "INTEGER", nullable: true),
+                    DisableRollingPricing = table.Column<bool>(type: "INTEGER", nullable: false),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PickupDayItems", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PickupDayItems_PickupDays_PickupDayId",
+                        column: x => x.PickupDayId,
+                        principalTable: "PickupDays",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_PickupDayItems_Products_ProductId",
+                        column: x => x.ProductId,
+                        principalTable: "Products",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ProductImages",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    ProductId = table.Column<int>(type: "INTEGER", nullable: false),
+                    ImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ProductImages", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ProductImages_Products_ProductId",
+                        column: x => x.ProductId,
+                        principalTable: "Products",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ProductIngredients",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    ProductId = table.Column<int>(type: "INTEGER", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 160, nullable: false),
+                    Quantity = table.Column<decimal>(type: "TEXT", precision: 10, scale: 3, nullable: false),
+                    Unit = table.Column<string>(type: "TEXT", maxLength: 40, nullable: false),
+                    PerRolls = table.Column<int>(type: "INTEGER", nullable: false),
+                    Category = table.Column<string>(type: "TEXT", maxLength: 60, nullable: false),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ProductIngredients", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ProductIngredients_Products_ProductId",
+                        column: x => x.ProductId,
+                        principalTable: "Products",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "CustomRequestImages",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    CustomRequestId = table.Column<int>(type: "INTEGER", nullable: false),
+                    ImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CustomRequestImages", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_CustomRequestImages_CustomRequests_CustomRequestId",
+                        column: x => x.CustomRequestId,
+                        principalTable: "CustomRequests",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AspNetRoleClaims_RoleId",
+                table: "AspNetRoleClaims",
+                column: "RoleId");
+
+            migrationBuilder.CreateIndex(
+                name: "RoleNameIndex",
+                table: "AspNetRoles",
+                column: "NormalizedName",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AspNetUserClaims_UserId",
+                table: "AspNetUserClaims",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AspNetUserLogins_UserId",
+                table: "AspNetUserLogins",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_AspNetUserRoles_RoleId",
+                table: "AspNetUserRoles",
+                column: "RoleId");
+
+            migrationBuilder.CreateIndex(
+                name: "EmailIndex",
+                table: "AspNetUsers",
+                column: "NormalizedEmail");
+
+            migrationBuilder.CreateIndex(
+                name: "UserNameIndex",
+                table: "AspNetUsers",
+                column: "NormalizedUserName",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BlockedDates_Date",
+                table: "BlockedDates",
+                column: "Date",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ContactChannels_SortOrder",
+                table: "ContactChannels",
+                column: "SortOrder");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ContactMessages_CreatedAt",
+                table: "ContactMessages",
+                column: "CreatedAt");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CustomRequestImages_CustomRequestId",
+                table: "CustomRequestImages",
+                column: "CustomRequestId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CustomRequestImages_ImagePath",
+                table: "CustomRequestImages",
+                column: "ImagePath");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CustomRequests_OrderId",
+                table: "CustomRequests",
+                column: "OrderId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CustomRequests_QuoteToken",
+                table: "CustomRequests",
+                column: "QuoteToken",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CustomRequests_Status",
+                table: "CustomRequests",
+                column: "Status");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EmailCampaigns_CreatedAt",
+                table: "EmailCampaigns",
+                column: "CreatedAt");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EmailCampaigns_PickupDayId",
+                table: "EmailCampaigns",
+                column: "PickupDayId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_GalleryImages_SortOrder",
+                table: "GalleryImages",
+                column: "SortOrder");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ManualPayments_Date",
+                table: "ManualPayments",
+                column: "Date");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OrderItems_OrderId",
+                table: "OrderItems",
+                column: "OrderId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Orders_StripePaymentIntentId",
+                table: "Orders",
+                column: "StripePaymentIntentId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PickupDayItems_PickupDayId_ProductId",
+                table: "PickupDayItems",
+                columns: new[] { "PickupDayId", "ProductId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PickupDayItems_ProductId",
+                table: "PickupDayItems",
+                column: "ProductId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PickupDays_Date",
+                table: "PickupDays",
+                column: "Date",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PickupSubscribers_Email",
+                table: "PickupSubscribers",
+                column: "Email",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PickupSubscribers_UnsubscribeToken",
+                table: "PickupSubscribers",
+                column: "UnsubscribeToken",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PickupSubscribers_UserId",
+                table: "PickupSubscribers",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProductImages_ImagePath",
+                table: "ProductImages",
+                column: "ImagePath");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProductImages_ProductId",
+                table: "ProductImages",
+                column: "ProductId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProductIngredients_ProductId",
+                table: "ProductIngredients",
+                column: "ProductId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PromoCodes_Code",
+                table: "PromoCodes",
+                column: "Code",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Purchases_Date",
+                table: "Purchases",
+                column: "Date");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SavedThemePalettes_Name",
+                table: "SavedThemePalettes",
+                column: "Name");
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropTable(
+                name: "AspNetRoleClaims");
+
+            migrationBuilder.DropTable(
+                name: "AspNetUserClaims");
+
+            migrationBuilder.DropTable(
+                name: "AspNetUserLogins");
+
+            migrationBuilder.DropTable(
+                name: "AspNetUserRoles");
+
+            migrationBuilder.DropTable(
+                name: "AspNetUserTokens");
+
+            migrationBuilder.DropTable(
+                name: "BlockedDates");
+
+            migrationBuilder.DropTable(
+                name: "ContactChannels");
+
+            migrationBuilder.DropTable(
+                name: "ContactMessages");
+
+            migrationBuilder.DropTable(
+                name: "CustomRequestImages");
+
+            migrationBuilder.DropTable(
+                name: "EmailCampaigns");
+
+            migrationBuilder.DropTable(
+                name: "GalleryImages");
+
+            migrationBuilder.DropTable(
+                name: "ManualPayments");
+
+            migrationBuilder.DropTable(
+                name: "OrderItems");
+
+            migrationBuilder.DropTable(
+                name: "PickupDayItems");
+
+            migrationBuilder.DropTable(
+                name: "PickupSubscribers");
+
+            migrationBuilder.DropTable(
+                name: "ProductImages");
+
+            migrationBuilder.DropTable(
+                name: "ProductIngredients");
+
+            migrationBuilder.DropTable(
+                name: "PromoCodes");
+
+            migrationBuilder.DropTable(
+                name: "Purchases");
+
+            migrationBuilder.DropTable(
+                name: "SavedThemePalettes");
+
+            migrationBuilder.DropTable(
+                name: "SiteCopy");
+
+            migrationBuilder.DropTable(
+                name: "SiteThemes");
+
+            migrationBuilder.DropTable(
+                name: "StoreSettings");
+
+            migrationBuilder.DropTable(
+                name: "StripeEvents");
+
+            migrationBuilder.DropTable(
+                name: "Testimonials");
+
+            migrationBuilder.DropTable(
+                name: "AspNetRoles");
+
+            migrationBuilder.DropTable(
+                name: "AspNetUsers");
+
+            migrationBuilder.DropTable(
+                name: "CustomRequests");
+
+            migrationBuilder.DropTable(
+                name: "PickupDays");
+
+            migrationBuilder.DropTable(
+                name: "Products");
+
+            migrationBuilder.DropTable(
+                name: "Orders");
+        }
+    }
+}

@@ -16,6 +16,7 @@ namespace AirbaseBakery.UI.Pages.Owner;
 public class OrdersModel(
     StoreDbContext db,
     OrderNotifications notifications,
+    StripeRefunds stripeRefunds,
     StoreCalendar calendar,
     ImageUploads images,
     TimeProvider clock) : PageModel
@@ -25,6 +26,8 @@ public class OrdersModel(
     public const string Payments = "payments";
     public const string Requests = "requests";
     public const string HandledRequests = "handled";
+    public const string Messages = "messages";
+    public const string HandledMessages = "handled-messages";
 
     /// <summary>Product name stored for payments that weren't for a bake on the menu.</summary>
     public const string CustomOrder = "Custom order";
@@ -49,12 +52,14 @@ public class OrdersModel(
 
     public List<Order> Orders { get; private set; } = [];
     public List<CustomRequest> CustomRequests { get; private set; } = [];
+    public List<ContactMessage> ContactMessages { get; private set; } = [];
     public List<(string ProductName, int TotalQuantity)> PrepSummary { get; private set; } = [];
 
     /// <summary>Counts shown on the filter tabs.</summary>
     public int ToPrepareCount { get; private set; }
 
     public int NewRequestCount { get; private set; }
+    public int UnreadMessageCount { get; private set; }
     public Dictionary<string, string?> CustomerEmails { get; private set; } = [];
 
     public async Task OnGetAsync()
@@ -62,6 +67,7 @@ public class OrdersModel(
         ToPrepareCount = await db.Orders.CountAsync(x =>
             x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus != FulfillmentStatuses.Collected);
         NewRequestCount = await db.CustomRequests.CountAsync(x => x.HandledAt == null);
+        UnreadMessageCount = await db.ContactMessages.CountAsync(x => x.HandledAt == null);
 
         if (Tab == Payments)
         {
@@ -76,6 +82,15 @@ public class OrdersModel(
             CustomRequests = Tab == HandledRequests
                 ? await requests.Where(x => x.HandledAt != null).OrderByDescending(x => x.Id).Take(200).ToListAsync()
                 : await requests.Where(x => x.HandledAt == null).OrderBy(x => x.Id).ToListAsync();
+            return;
+        }
+
+        if (Tab is Messages or HandledMessages)
+        {
+            IQueryable<ContactMessage> messages = db.ContactMessages.AsNoTracking();
+            ContactMessages = Tab == HandledMessages
+                ? await messages.Where(x => x.HandledAt != null).OrderByDescending(x => x.Id).Take(200).ToListAsync()
+                : await messages.Where(x => x.HandledAt == null).OrderByDescending(x => x.Id).ToListAsync();
             return;
         }
 
@@ -141,6 +156,21 @@ public class OrdersModel(
         return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
     }
 
+    public async Task<IActionResult> OnPostRefundAsync(int id, string? reason)
+    {
+        RefundResult result = await stripeRefunds.RefundOrderAsync(id, StripeRefunds.ByOwner, reason);
+        if (result.Succeeded)
+        {
+            TempData.Success(result.Message);
+        }
+        else
+        {
+            TempData.Error(result.Message);
+        }
+
+        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null });
+    }
+
     public async Task<IActionResult> OnPostRetryAsync(int id)
     {
         if (!await db.Orders.AnyAsync(x => x.Id == id && x.PaymentStatus == PaymentStatuses.Paid))
@@ -199,6 +229,34 @@ public class OrdersModel(
 
         TempData.Success($"Request from {request.Name} deleted.");
         return RedirectToPage(new { tab = tab is Requests or HandledRequests ? tab : Requests, });
+    }
+
+    public async Task<IActionResult> OnPostHandleMessageAsync(int id, bool handled = true)
+    {
+        ContactMessage? msg = await db.ContactMessages.FindAsync(id);
+        if (msg is null)
+        {
+            return NotFound();
+        }
+
+        msg.HandledAt = handled ? clock.GetUtcNow() : null;
+        await db.SaveChangesAsync();
+        TempData.Success(handled ? $"Message from {msg.Name} marked handled." : $"Message from {msg.Name} moved back to new.");
+        return RedirectToPage(new { tab = handled ? Messages : HandledMessages });
+    }
+
+    public async Task<IActionResult> OnPostDeleteMessageAsync(int id, string? tab = null)
+    {
+        ContactMessage? msg = await db.ContactMessages.FindAsync(id);
+        if (msg is null)
+        {
+            return NotFound();
+        }
+
+        db.ContactMessages.Remove(msg);
+        await db.SaveChangesAsync();
+        TempData.Success($"Deleted message from {msg.Name}.");
+        return RedirectToPage(new { tab = tab is Messages or HandledMessages ? tab : Messages });
     }
 
     public async Task<IActionResult> OnPostAddPaymentAsync(string? returnUrl = null)

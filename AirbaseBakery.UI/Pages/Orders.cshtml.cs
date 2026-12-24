@@ -1,17 +1,23 @@
 using System.Security.Claims;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages;
 
 [Authorize]
-public class OrdersModel(StoreDbContext db, SiteCopyReader siteCopyReader) : PageModel
+public class OrdersModel(
+    StoreDbContext db,
+    SiteCopyReader siteCopyReader,
+    StripeRefunds stripeRefunds) : PageModel
 {
     public List<Order> Orders { get; private set; } = [];
+    public Dictionary<int, (bool CanSelfRefund, DateOnly? Deadline)> RefundEligibility { get; private set; } = [];
     public string? PickupInstructions { get; private set; }
 
     public async Task OnGetAsync(CancellationToken cancellationToken = default)
@@ -22,13 +28,54 @@ public class OrdersModel(StoreDbContext db, SiteCopyReader siteCopyReader) : Pag
             return;
         }
 
-        Orders = await db.Orders.AsNoTracking()
-            .Include(o => o.Items)
-            .Where(o => o.CustomerId == customerId)
+        Orders = (await db.Orders.AsNoTracking()
+                .Include(o => o.Items)
+                .Where(o => o.CustomerId == customerId)
+                .OrderByDescending(o => o.Id)
+                .Take(50)
+                .ToListAsync(cancellationToken))
             .OrderByDescending(o => o.CreatedAt)
-            .Take(50)
-            .ToListAsync(cancellationToken);
+            .ThenByDescending(o => o.Id)
+            .ToList();
+
+        foreach (Order order in Orders)
+        {
+            RefundEligibility[order.Id] = await stripeRefunds.GetSelfRefundEligibilityAsync(order, cancellationToken);
+        }
 
         PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
+    }
+
+    public async Task<IActionResult> OnPostSelfRefundAsync(int id, CancellationToken cancellationToken = default)
+    {
+        string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(customerId))
+        {
+            return Challenge();
+        }
+
+        bool ownsOrder = await db.Orders.AsNoTracking()
+            .AnyAsync(o => o.Id == id && o.CustomerId == customerId, cancellationToken);
+        if (!ownsOrder)
+        {
+            return NotFound();
+        }
+
+        RefundResult result = await stripeRefunds.RefundOrderAsync(
+            id,
+            StripeRefunds.ByCustomer,
+            "Cancelled by customer before free refund deadline",
+            cancellationToken);
+
+        if (result.Succeeded)
+        {
+            TempData.Success(result.Message);
+        }
+        else
+        {
+            TempData.Error(result.Message);
+        }
+
+        return RedirectToPage();
     }
 }

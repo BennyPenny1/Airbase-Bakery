@@ -6,11 +6,41 @@ using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Formatting.Compact;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+// Built-in lowest-priority defaults so appsettings.json stays free of hardcoded business settings while
+// any appsettings/environment/test overrides work with standard ASP.NET Core configuration semantics.
+builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource
+{
+    InitialData = new Dictionary<string, string?>
+    {
+        ["Store:TimeZoneId"] = "Europe/London",
+        ["Store:Location:ShortName"] = "St. Edmund, UK",
+        ["Store:Channels:0:Name"] = "Facebook",
+        ["Store:Channels:0:Label"] = "Message me on Facebook",
+        ["Store:Channels:0:Url"] = "https://www.facebook.com/p/Airbase-Bakery-61594986096476/",
+        ["Store:Channels:1:Name"] = "Email",
+        ["Store:Channels:1:Label"] = "Email me",
+        ["Store:Channels:1:Url"] = "hq@airbasebakery.com",
+        ["Branding:Colors:Primary"] = "#e0007a",
+        ["Branding:Colors:PrimaryDark"] = "#3b308f",
+        ["Branding:Colors:Accent"] = "#fd48f2",
+        ["Branding:Colors:AccentText"] = "#670a2e",
+        ["Branding:Colors:Highlight"] = "#ffd24a",
+        ["Branding:Colors:Sand"] = "#faed8f",
+        ["Branding:Colors:Background"] = "#ffffff",
+        ["Branding:Colors:Text"] = "#0e0b16",
+        ["Branding:Colors:MutedText"] = "#5a5468",
+        ["Branding:Colors:Border"] = "#d6d1df",
+        ["Privacy:LastUpdated"] = "2026-11-28",
+        ["Maintenance:Enabled"] = "false",
+        ["Maintenance:BackDate"] = "2026-12-25T00:00:00Z"
+    }
+});
 builder.AddAzureKeyVault();
 
 // Serilog behind ILogger<T>. Levels come from the "Serilog" configuration section. Development gets readable
@@ -78,6 +108,7 @@ builder.Services.AddTransient<IEmailSender, IdentityEmailSender>();
 builder.Services.AddHealthChecks().AddDbContextCheck<StoreDbContext>();
 
 builder.Services.AddScoped<SiteCopyReader>();
+builder.Services.AddScoped<SiteThemeReader>();
 
 WebApplication app = builder.Build();
 

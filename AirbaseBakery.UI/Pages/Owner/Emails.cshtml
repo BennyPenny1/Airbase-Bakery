@@ -1,0 +1,284 @@
+@page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
+@model AirbaseBakery.UI.Pages.Owner.EmailsModel
+@{
+    ViewData["Title"] = "Email Studio";
+}
+
+<header class="owner-page-header">
+    <div>
+        <h1 class="owner-page-title">Email Studio</h1>
+        <p class="owner-page-subtitle">Design pickup date announcements, add photos &amp; context, preview live, and manage subscribers.</p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="status-pill @(Model.EmailConfigured ? "status-Sent" : "status-Pending")">
+            @(Model.EmailConfigured ? "Email delivery connected" : "Preview mode (configure Email:Provider)")
+        </span>
+        <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page-handler="ExportSubscribersCsv">
+            <icon name="download" size="15"/>
+            <span>Export subscribers</span>
+        </a>
+    </div>
+</header>
+
+<!-- Visual Email Builder + Live Preview -->
+<form method="post" enctype="multipart/form-data" id="email-studio-form" class="row g-4 mb-5">
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <h2 class="h5 mb-1">Compose announcement</h2>
+            <p class="small text-muted mb-3">Will be sent to <strong>@Model.ActiveSubscriberCount active subscriber@(Model.ActiveSubscriberCount == 1 ? "" : "s")</strong>.</p>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="mb-3">
+                <label class="form-label" asp-for="Compose.PickupDayId">Attach a pickup date <span class="text-muted fw-normal">(optional)</span></label>
+                <select class="form-select" asp-for="Compose.PickupDayId" id="studio-pickup-select">
+                    <option value="">General bakery announcement (no specific date)</option>
+                    @foreach (PickupDaySnapshot drop in Model.UpcomingPickups)
+                    {
+                        <option value="@drop.PickupDay.Id">
+                            @Format.LongDate(drop.PickupDay.Date) — @drop.Items.Count bakes (@drop.TotalRemaining rolls left)
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" asp-for="Compose.Subject">Subject line</label>
+                <input class="form-control" asp-for="Compose.Subject" id="studio-subject" required/>
+                <span asp-validation-for="Compose.Subject" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" asp-for="Compose.Headline">Headline inside email</label>
+                <input class="form-control" asp-for="Compose.Headline" id="studio-headline"/>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" asp-for="Compose.MessageBody">Message &amp; context</label>
+                <textarea class="form-control" asp-for="Compose.MessageBody" id="studio-body" rows="5" required></textarea>
+                <span asp-validation-for="Compose.MessageBody" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Hero photo <span class="text-muted fw-normal">(optional)</span></label>
+                <input type="hidden" asp-for="Compose.SelectedHeroImage" id="studio-hero-selected"/>
+                @if (Model.AvailablePhotos.Count > 0)
+                {
+                    <div class="studio-photo-grid mb-2">
+                        <button type="button" class="studio-photo-btn @(string.IsNullOrEmpty(Model.Compose.SelectedHeroImage) ? "is-active" : string.Empty)"
+                                data-studio-hero="" data-studio-hero-url="">
+                            <span class="small fw-semibold">None</span>
+                        </button>
+                        @foreach (var photo in Model.AvailablePhotos.Take(8))
+                        {
+                            <button type="button"
+                                    class="studio-photo-btn @(Model.Compose.SelectedHeroImage == photo.ImagePath ? "is-active" : string.Empty)"
+                                    data-studio-hero="@photo.ImagePath"
+                                    data-studio-hero-url="@MediaController.MediaUrl(photo.ImagePath)"
+                                    title="@photo.Label">
+                                <img src="@MediaController.MediaUrl(photo.ImagePath)" alt="@photo.Label"/>
+                            </button>
+                        }
+                    </div>
+                }
+                <input class="form-control form-control-sm" asp-for="Compose.UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="studio-hero-upload"/>
+                <span asp-validation-for="Compose.UploadedHeroImage" class="text-danger small"></span>
+            </div>
+
+            <div class="row g-2 mb-4">
+                <div class="col-sm-6">
+                    <label class="form-label small" asp-for="Compose.CtaLabel">Action button text</label>
+                    <input class="form-control form-control-sm" asp-for="Compose.CtaLabel" id="studio-cta"/>
+                </div>
+                <div class="col-sm-6 d-flex flex-column justify-content-end gap-1">
+                    <div class="form-check">
+                        <input class="form-check-input" asp-for="Compose.IncludeMenu" id="studio-inc-menu"/>
+                        <label class="form-check-label small" for="studio-inc-menu">Include attached pickup menu</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" asp-for="Compose.IncludePickupInfo" id="studio-inc-info"/>
+                        <label class="form-check-label small" for="studio-inc-info">Include pickup date &amp; window</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="studio-test-box mb-3">
+                <label class="form-label small mb-1" asp-for="Compose.TestRecipient">Send a test email first</label>
+                <div class="input-group input-group-sm">
+                    <input class="form-control" asp-for="Compose.TestRecipient" type="email" placeholder="you@example.com"/>
+                    <button type="submit" asp-page-handler="SendTest" class="btn btn-outline-primary">Send test</button>
+                </div>
+            </div>
+
+            <button type="submit"
+                    asp-page-handler="SendCampaign"
+                    class="btn btn-primary btn-lg w-100 d-inline-flex align-items-center justify-content-center gap-2"
+                    data-confirm="Send this email to @Model.ActiveSubscriberCount active subscriber@(Model.ActiveSubscriberCount == 1 ? "" : "s")?">
+                <icon name="send" size="17"/>
+                <span>Send to @Model.ActiveSubscriberCount subscriber@(Model.ActiveSubscriberCount == 1 ? "" : "s")</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="studio-preview-wrap">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-semibold text-muted">Live email preview</span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Preview width">
+                    <button type="button" class="btn btn-outline-secondary active" data-preview-width="desktop">Desktop</button>
+                    <button type="button" class="btn btn-outline-secondary" data-preview-width="mobile">Mobile</button>
+                </div>
+            </div>
+            <div class="studio-preview-shell" id="studio-preview-shell">
+                <div class="studio-preview-subject">
+                    <span class="text-muted">Subject:</span> <strong id="studio-prev-subject">@Model.Compose.Subject</strong>
+                </div>
+                <div class="studio-preview-card">
+                    <div class="studio-preview-header">
+                        <div class="display-font fs-5 fw-bold text-white">Airbase Bakery</div>
+                        <div class="studio-preview-tagline">Faith · Family · Fresh-baked cinnamon rolls</div>
+                    </div>
+                    <img id="studio-prev-hero" class="studio-preview-hero" alt="" hidden/>
+                    <div class="p-4">
+                        <h3 class="h5 mb-2" id="studio-prev-headline">@Model.Compose.Headline</h3>
+                        <div id="studio-prev-pickup" class="studio-preview-pickup mb-3" hidden>
+                            <div class="studio-preview-pickup-label">Pickup date</div>
+                            <div class="fw-bold" id="studio-prev-date"></div>
+                            <div class="small text-muted" id="studio-prev-window"></div>
+                        </div>
+                        <p class="small preserve-linebreaks mb-3" id="studio-prev-body">@Model.Compose.MessageBody</p>
+                        <div id="studio-prev-menu-wrap" class="mb-3" hidden>
+                            <div class="small fw-bold mb-2">On the menu</div>
+                            <div id="studio-prev-menu" class="d-flex flex-column gap-1 small"></div>
+                        </div>
+                        <span class="btn btn-primary btn-sm pe-none" id="studio-prev-cta">@Model.Compose.CtaLabel</span>
+                    </div>
+                    <div class="studio-preview-footer">
+                        You're receiving this because you signed up for Airbase Bakery pickup alerts · Unsubscribe
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Subscribers + Campaign History -->
+<div class="row g-4" id="subscribers">
+    <div class="col-lg-5">
+        <section class="panel h-100">
+            <h2 class="h5 mb-1">Subscribers (@Model.ActiveSubscriberCount active)</h2>
+            <p class="small text-muted mb-3">Customers who opted in during signup or on your storefront.</p>
+
+            <form method="post" asp-page-handler="AddSubscriber" class="row g-2 mb-3">
+                <div class="col-12 col-sm-6">
+                    <label class="visually-hidden" asp-for="NewSubscriber.Email">Subscriber email</label>
+                    <input class="form-control form-control-sm" asp-for="NewSubscriber.Email" type="email" placeholder="Add email address..." required/>
+                </div>
+                <div class="col-12 col-sm-6 d-flex gap-1">
+                    <label class="visually-hidden" asp-for="NewSubscriber.Name">Name</label>
+                    <input class="form-control form-control-sm" asp-for="NewSubscriber.Name" placeholder="Name"/>
+                    <button type="submit" class="btn btn-primary btn-sm flex-shrink-0">Add</button>
+                </div>
+            </form>
+
+            @if (Model.Subscribers.Count == 0)
+            {
+                <p class="text-muted small mb-0">No subscribers yet. Customers can opt in when creating an account or browsing pickup dates.</p>
+            }
+            else
+            {
+                <div class="table-responsive" style="max-height: 360px;">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th scope="col">Subscriber</th>
+                            <th scope="col">Status</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (PickupSubscriber sub in Model.Subscribers)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="small fw-semibold">@sub.Email</div>
+                                    @if (!string.IsNullOrWhiteSpace(sub.Name))
+                                    {
+                                        <div class="small text-muted">@sub.Name</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="status-pill @(sub.IsSubscribed ? "status-Sent" : "status-Collected")">
+                                        @(sub.IsSubscribed ? "Active" : "Unsubscribed")
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <form method="post" asp-page-handler="RemoveSubscriber" asp-route-id="@sub.Id">
+                                        <button type="submit" class="btn btn-link btn-sm text-danger p-0" data-confirm="Remove @sub.Email?">Remove</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+
+    <div class="col-lg-7">
+        <section class="panel h-100">
+            <h2 class="h5 mb-1">Sent campaigns (@Model.Campaigns.Count)</h2>
+            <p class="small text-muted mb-3">Permanent record of every pickup announcement and bakery email.</p>
+            @if (Model.Campaigns.Count == 0)
+            {
+                <p class="text-muted small mb-0">No emails sent yet. Compose your first announcement above.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 tabular-nums">
+                        <thead>
+                        <tr>
+                            <th scope="col">Sent</th>
+                            <th scope="col">Subject</th>
+                            <th scope="col" class="text-end">Delivered</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (EmailCampaign c in Model.Campaigns)
+                        {
+                            <tr>
+                                <td class="text-nowrap small text-muted">@Format.Timestamp(c.SentAt ?? c.CreatedAt)</td>
+                                <td>
+                                    <div class="fw-semibold small">@c.Subject</div>
+                                    @if (c.PickupDay is not null)
+                                    {
+                                        <div class="small text-muted">Pickup: @Format.Date(c.PickupDay.Date)</div>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(c.ErrorSummary))
+                                    {
+                                        <div class="small text-danger">@c.ErrorSummary</div>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap small">@c.SentCount / @c.RecipientCount</td>
+                                <td><span class="status-pill status-@c.Status">@c.Status</span></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+<script id="studio-pickups-data" type="application/json">@Html.Raw(Model.PickupsJson)</script>
+
+@section Scripts {
+    <script src="~/js/email-studio.js" asp-append-version="true"></script>
+}

@@ -11,10 +11,38 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
 {
     public const int DefaultNoticeDays = 3;
 
-    private readonly TimeZoneInfo timeZone =
+    private readonly TimeZoneInfo fallbackTimeZone =
         TimeZoneInfo.FindSystemTimeZoneById(options?.Value.TimeZoneId ?? new StoreOptions().TimeZoneId);
 
-    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timeZone).DateTime);
+    private TimeZoneInfo? resolvedTimeZone;
+
+    private TimeZoneInfo GetTimeZone()
+    {
+        if (resolvedTimeZone is not null)
+        {
+            return resolvedTimeZone;
+        }
+
+        try
+        {
+            string? dbTz = db.StoreSettings.AsNoTracking()
+                .OrderBy(x => x.Id)
+                .Select(x => x.TimeZoneId)
+                .FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(dbTz) && StoreConfigReader.IsValidTimeZone(dbTz))
+            {
+                return resolvedTimeZone = TimeZoneInfo.FindSystemTimeZoneById(dbTz);
+            }
+        }
+        catch
+        {
+            // Fall back cleanly before migrations.
+        }
+
+        return resolvedTimeZone = fallbackTimeZone;
+    }
+
+    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), GetTimeZone()).DateTime);
 
     public async Task<int> GetNoticeDaysAsync(CancellationToken cancellationToken = default) =>
         (await db.StoreSettings.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken))

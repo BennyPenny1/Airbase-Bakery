@@ -1,8 +1,21 @@
 @page
+@using AirbaseBakery.UI.ViewModels
 @{ ViewData["Title"] = "Request sent"; }
-<div class="panel text-center mx-auto py-5 request-sent-panel">
-    <icon name="brand-mark" class="brand-mark"/>
-    <h1 class="h2">Request sent. Thank you!</h1>
-    <p class="text-muted">Your request has been saved and I'll be in touch soon. It isn't a confirmed order yet.</p>
-    <a class="btn btn-primary" asp-page="/Catalog">Browse my bakes</a>
+
+<div class="request-sent-panel text-center mx-auto my-4">
+    <div class="mb-3">
+        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                 model='new BadgeModel("Request received", Variant: "cyan")'/>
+    </div>
+    <div class="request-sent-mark mb-3">
+        <icon name="brand-mark" class="brand-mark"/>
+    </div>
+    <h1 class="m-text-6 mb-3">Request sent. Thank you!</h1>
+    <p class="request-sent-copy mx-auto mb-4">Your request has been saved and I'll be in touch soon. It isn't a confirmed order yet.</p>
+    <div class="d-flex flex-wrap justify-content-center gap-3">
+        <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                 model='new ButtonModel("Browse my bakes", Variant: "primary", AspPage: "/Catalog")'/>
+        <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                 model='new ButtonModel("Back to home", Variant: "outline", AspPage: "/Index")'/>
+    </div>
 </div>

@@ -1,18 +1,15 @@
+/* All design tokens live in wwwroot/css/tokens.css (loaded before site.min.css).
+   This file intentionally stays minimal so tokens.css is the single source of truth. */
 :root {
-    --ab-radius: 1rem;
-    --ab-shadow: 0 2px 6px color-mix(in srgb, var(--ab-blue-950) 5%, transparent), 0 .5rem 1.5rem color-mix(in srgb, var(--ab-blue-950) 8%, transparent);
-    --ab-shadow-lg: 0 4px 12px color-mix(in srgb, var(--ab-blue-950) 8%, transparent), 0 1.25rem 2.75rem color-mix(in srgb, var(--ab-blue-950) 15%, transparent);
-    --ab-transition: .2s cubic-bezier(.22, 1, .36, 1);
-    --ab-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-
-    --bs-body-bg: var(--ab-cream);
-    --bs-body-color: var(--ab-ink);
-    --bs-secondary-color: var(--ab-muted);
-    --bs-link-color: var(--ab-blue-700);
-    --bs-link-hover-color: var(--ab-blue-900);
-    --bs-primary: var(--ab-blue-700);
-    --bs-border-color: var(--ab-border);
-    --bs-border-radius: .65rem;
-    --bs-focus-ring-color: color-mix(in srgb, var(--ab-red) 40%, transparent);
-    accent-color: var(--ab-blue-700);
+    --bs-body-font-family: var(--font-2);
+    --bs-body-bg: var(--color-1);
+    --bs-body-color: var(--color-2);
+    --bs-secondary-color: var(--ok-muted);
+    --bs-link-color: var(--color-2);
+    --bs-link-hover-color: var(--color-6);
+    --bs-primary: var(--color-6);
+    --bs-border-color: var(--ok-border-soft);
+    --bs-border-radius: var(--radius-sm);
+    --bs-focus-ring-color: color-mix(in srgb, var(--color-6) 35%, transparent);
+    accent-color: var(--color-6);
 }

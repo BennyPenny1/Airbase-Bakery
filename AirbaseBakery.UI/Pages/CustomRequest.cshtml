@@ -1,27 +1,266 @@
 @page
+@using AirbaseBakery.Core.Models
 @model CustomRequestModel
-@{ ViewData["Title"] = "Custom order request"; }
-<div class="row g-5">
-    <div class="col-lg-5">
-        <p class="eyebrow">Something special</p>
-        <h1 class="display-6 mb-3">Request a custom order</h1>
-        <p class="lead">Im always looking for something new and fun to make, if you have a specific craving in mind,
-            tell me about it.</p>
-        <p class="text-muted">This is a request, not a confirmed order or payment. I'll get back to you to talk through
-            the details.</p>
-        @if (User.Identity?.IsAuthenticated != true)
-        {
-            <p class="small text-muted">You're welcome to <a asp-area="Identity"
-                                                             asp-page="/Account/Login"
-                                                             asp-route-returnUrl="/CustomRequest">sign in</a>, but it
-                isn't required.</p>
+@{
+    bool isDate = Model.IsCustomDateRequest;
+    ViewData["Title"] = isDate ? "Request a custom pickup date" : "Custom order request";
+}
+
+@section Head {
+    <style>
+        .custom-req-intro {
+            background: var(--color-8);
+            border: 2px solid var(--color-2);
+            border-radius: var(--radius-lg);
+            padding: clamp(22px, 3.5vw, 36px);
+            box-shadow: var(--shadow-1);
         }
-        <p class="small text-muted mb-2">Prefer to chat first?</p>
-        <partial name="_ContactOptions"/>
+
+        .custom-req-steps {
+            background: var(--color-4);
+            border: 2px solid var(--color-2);
+            border-radius: var(--radius-md);
+            padding: var(--sp-5);
+        }
+
+        .custom-req-step-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: var(--sp-3);
+        }
+
+        .custom-req-step-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: var(--sp-3);
+            font-size: var(--text-sm);
+            color: var(--color-2);
+            line-height: var(--lh-body);
+        }
+
+        .custom-req-step-num {
+            width: 26px;
+            height: 26px;
+            border-radius: var(--radius-pill);
+            background: var(--color-2);
+            color: var(--color-3);
+            font-family: var(--font-1);
+            font-size: var(--text-xs);
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            margin-top: 1px;
+        }
+
+        .custom-req-form-panel {
+            background: var(--color-3);
+            border: 2px solid var(--color-2);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-1);
+            padding: clamp(22px, 3vw, 36px);
+            color: var(--color-2);
+        }
+
+        .request-type-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: var(--sp-3);
+        }
+
+        .request-type-card {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: var(--sp-2);
+            padding: var(--sp-4);
+            border: 2px solid var(--color-2);
+            border-radius: var(--radius-sm);
+            background: var(--color-1);
+            color: var(--color-2);
+            cursor: pointer;
+            transition: background-color var(--transition-fast), transform var(--transition-fast);
+        }
+
+        .request-type-card:hover {
+            background: var(--color-4);
+            transform: translateY(-1px);
+        }
+
+        .request-type-input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .request-type-input:focus-visible + .request-type-card {
+            outline: 3px solid var(--color-6);
+            outline-offset: 2px;
+        }
+
+        .request-type-input:checked + .request-type-card {
+            border-color: var(--color-2);
+            background: var(--color-9);
+            box-shadow: var(--ab-shadow-xs);
+        }
+
+        .request-type-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--sp-2);
+            color: var(--color-2);
+            font-family: var(--font-1);
+            font-weight: 800;
+            font-size: var(--text-sm);
+        }
+
+        .request-type-check {
+            width: 22px;
+            height: 22px;
+            border-radius: var(--radius-pill);
+            border: 2px solid var(--color-2);
+            background: var(--color-1);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            color: transparent;
+            transition: background-color var(--transition-fast), color var(--transition-fast);
+        }
+
+        .request-type-input:checked + .request-type-card .request-type-check {
+            background: var(--color-6);
+            border-color: var(--color-2);
+            color: var(--color-1);
+        }
+
+        .request-type-note {
+            border-radius: var(--radius-sm);
+            border: 2px solid var(--color-2);
+            padding: var(--sp-3) var(--sp-4);
+            background: var(--color-10);
+            color: var(--color-12);
+            font-size: var(--text-sm);
+            line-height: var(--lh-body);
+        }
+
+        .custom-req-form-panel .form-text {
+            color: var(--color-2);
+            opacity: 0.85;
+        }
+
+        @@media (max-width: 575.98px) {
+            .request-type-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+}
+
+<div class="row g-4 g-lg-5 align-items-start">
+    <div class="col-lg-5">
+        <div class="custom-req-intro">
+            <p class="eyebrow">Made to order</p>
+            <h1 class="m-text-6 mb-3" id="custom-request-heading">@(isDate ? "Request a custom pickup date" : "Request a custom order")</h1>
+            @if (isDate)
+            {
+                <p class="lead mb-3">Need cinnamon rolls on a date that isn't on the pickup schedule? Let me know the day you're hoping for and what you'd like.</p>
+                <p class="mb-4">I'll do my best to accommodate your date, though because everything is home-baked in small batches, I can't guarantee availability until I confirm with you.</p>
+            }
+            else
+            {
+                <p class="lead mb-3">I'm always looking for something new and fun to make — whether you're dreaming up a custom flavor, special decoration, large batch, or an off-schedule pickup date.</p>
+                <p class="mb-4">This is a request, not a confirmed order or payment. Once I review your request, I'll send you an approved fixed-price quote and private pickup window you can pay right here on the site.</p>
+            }
+
+            <div class="custom-req-steps mb-4">
+                <div class="m-text-5 mb-3">How custom requests work</div>
+                <ol class="custom-req-step-list">
+                    <li>
+                        <span class="custom-req-step-num" aria-hidden="true">1</span>
+                        <span>Tell me what you're craving or the private pickup date you're hoping for.</span>
+                    </li>
+                    <li>
+                        <span class="custom-req-step-num" aria-hidden="true">2</span>
+                        <span>I'll review my baking schedule and send a fixed-price quote by email.</span>
+                    </li>
+                    <li>
+                        <span class="custom-req-step-num" aria-hidden="true">3</span>
+                        <span>Pay securely online to lock in your bake — baking begins once payment is confirmed.</span>
+                    </li>
+                </ol>
+            </div>
+
+            @if (User.Identity?.IsAuthenticated != true)
+            {
+                <p class="small mb-3">You're welcome to <a asp-area="Identity"
+                                                           asp-page="/Account/Login"
+                                                           asp-route-returnUrl="/CustomRequest">sign in</a>, but it
+                    isn't required.</p>
+            }
+            <p class="small fw-bold mb-2">Prefer to chat first?</p>
+            <partial name="_ContactOptions"/>
+        </div>
     </div>
     <div class="col-lg-7">
-        <form method="post" enctype="multipart/form-data" class="panel">
+        <form method="post" enctype="multipart/form-data" class="custom-req-form-panel" id="custom-request-form">
+            <input type="hidden" asp-for="Reason"/>
             <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+            <fieldset class="mb-4">
+                <legend class="form-label fw-bold mb-2 fs-6">What are you requesting?</legend>
+                <div class="request-type-grid">
+                    <div>
+                        <input class="request-type-input"
+                               type="radio"
+                               id="req-type-bake"
+                               name="Input.RequestType"
+                               value="@CustomRequestTypes.CustomBake"
+                               checked="@(!isDate)"/>
+                        <label class="request-type-card h-100" for="req-type-bake">
+                            <span class="request-type-header">
+                                <span class="d-inline-flex align-items-center gap-2">
+                                    <icon name="bake" size="18"/>
+                                    <span>Custom Bake Request</span>
+                                </span>
+                                <span class="request-type-check" aria-hidden="true">
+                                    <icon name="check" size="11"/>
+                                </span>
+                            </span>
+                            <span class="small">Request a special flavor, decoration, occasion box, or large custom batch.</span>
+                        </label>
+                    </div>
+                    <div>
+                        <input class="request-type-input"
+                               type="radio"
+                               id="req-type-date"
+                               name="Input.RequestType"
+                               value="@CustomRequestTypes.CustomDate"
+                               checked="@isDate"/>
+                        <label class="request-type-card h-100" for="req-type-date">
+                            <span class="request-type-header">
+                                <span class="d-inline-flex align-items-center gap-2">
+                                    <icon name="calendar" size="18"/>
+                                    <span>Custom Pickup Date</span>
+                                </span>
+                                <span class="request-type-check" aria-hidden="true">
+                                    <icon name="check" size="11"/>
+                                </span>
+                            </span>
+                            <span class="small">Request a private pickup date not on the public schedule.</span>
+                        </label>
+                    </div>
+                </div>
+                <div id="custom-date-disclaimer" class="request-type-note mt-3" hidden="@(!isDate)">
+                    <strong>Please note:</strong> I'll always try my best to accommodate private pickup dates, though availability isn't guaranteed until I confirm and send your quote.
+                </div>
+            </fieldset>
+
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label" asp-for="Input.Name">Your name</label>
@@ -37,21 +276,26 @@
                            required/>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" asp-for="Input.ApproximateDate"></label>
-                    <input class="form-control" asp-for="Input.ApproximateDate" type="date"/>
+                    <label class="form-label" asp-for="Input.ApproximateDate" id="req-date-label">@(isDate ? "Requested pickup date" : "Approximate date")</label>
+                    <input class="form-control"
+                           asp-for="Input.ApproximateDate"
+                           type="date"
+                           id="req-date-input"
+                           required="@isDate"/>
                 </div>
                 <div class="col-12">
-                    <label class="form-label" asp-for="Input.Description">What would you like?</label>
+                    <label class="form-label" asp-for="Input.Description" id="req-desc-label">@(isDate ? "What rolls & quantities are you hoping for?" : "What would you like?")</label>
                     <textarea class="form-control"
                               asp-for="Input.Description"
+                              id="req-desc-input"
                               rows="6"
                               maxlength="5000"
                               required
-                              placeholder="Flavors, quantities, the occasion, anything that helps"></textarea>
+                              placeholder="@(isDate ? "Flavors, how many rolls, preferred pickup time, and any notes" : "Flavors, quantities, decorations, the occasion, anything that helps")"></textarea>
                 </div>
                 <div class="col-12">
                     <label class="form-label" asp-for="Input.Photos">
-                        <span class="text-muted fw-normal">(optional)</span></label>
+                        Inspiration photos <span class="fw-normal">(optional)</span></label>
                     <input class="form-control"
                            asp-for="Input.Photos"
                            type="file"
@@ -66,7 +310,46 @@
                     <span asp-validation-for="Input.Photos" class="text-danger small"></span>
                 </div>
             </div>
-            <button class="btn btn-primary btn-lg mt-4" type="submit">Send request</button>
+            <div class="mt-4">
+                <button class="m-btn" type="submit">
+                    <span class="m-btn__label">Send request</span>
+                    <span class="m-btn__lid" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                    </span>
+                </button>
+            </div>
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const bakeRadio = document.getElementById('req-type-bake');
+            const dateRadio = document.getElementById('req-type-date');
+            const disclaimer = document.getElementById('custom-date-disclaimer');
+            const dateLabel = document.getElementById('req-date-label');
+            const dateInput = document.getElementById('req-date-input');
+            const descLabel = document.getElementById('req-desc-label');
+            const descInput = document.getElementById('req-desc-input');
+
+            if (!bakeRadio || !dateRadio) return;
+
+            function syncRequestType() {
+                const isDate = dateRadio.checked;
+                if (disclaimer) disclaimer.hidden = !isDate;
+                if (dateLabel) dateLabel.textContent = isDate ? 'Requested pickup date' : 'Approximate date';
+                if (dateInput) dateInput.required = isDate;
+                if (descLabel) descLabel.textContent = isDate ? 'What rolls & quantities are you hoping for?' : 'What would you like?';
+                if (descInput) {
+                    descInput.placeholder = isDate
+                        ? 'Flavors, how many rolls, preferred pickup time, and any notes'
+                        : 'Flavors, quantities, decorations, the occasion, anything that helps';
+                }
+            }
+
+            bakeRadio.addEventListener('change', syncRequestType);
+            dateRadio.addEventListener('change', syncRequestType);
+        })();
+    </script>
+}

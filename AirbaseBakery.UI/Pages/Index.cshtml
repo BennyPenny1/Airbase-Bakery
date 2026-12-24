@@ -1,143 +1,51 @@
 ﻿@page
 @using AirbaseBakery.Core.Models
-@using AirbaseBakery.UI.Controllers
-@using AirbaseBakery.UI.Infrastructure
+@using AirbaseBakery.UI.ViewModels
 @model IndexModel
 @{
     ViewData["Title"] = "Home-baked cinnamon rolls";
     ViewData["FullWidth"] = true;
 }
 
-<section class="hero section">
-    <div class="hero-stars" aria-hidden="true"></div>
-    <div class="container position-relative">
-        <partial name="_StatusMessage"/>
-        <div class="row align-items-center g-5">
-            <div class="col-lg-7">
-                <p class="eyebrow">Faith, family &amp; freshly baked</p>
-                <h1 class="mb-4">A little sweetness, wherever home is.</h1>
-                <p class="lead mb-4">Soft, generously swirled cinnamon rolls, baked at home by a military spouse and mom
-                    for the families and friends who make every new posting feel like home.</p>
-                <div class="d-flex flex-wrap gap-2">
-                    <a class="btn btn-accent btn-lg" asp-page="/Catalog">Order cinnamon rolls</a>
-                    <a class="btn btn-outline-light btn-lg" asp-page="/CustomRequest">Request a custom order</a>
-                </div>
-            </div>
-            <div class="col-lg-5 d-none d-md-block">
-                <img class="airdrop"
-                     src="~/img/airdrop.svg"
-                     asp-append-version="true"
-                     width="520"
-                     height="440"
-                     alt="A KC-135 airdropping crates of cinnamon rolls by parachute"/>
-            </div>
-        </div>
-    </div>
-</section>
+<div class="home-page">
+    <partial name="/Pages/Shared/Partials/_HomeHero.cshtml" model="Model"/>
 
-<section class="section-tight section-silver">
-    <div class="container">
-        <div class="row g-3 text-center">
-            <div class="col-md-4 step">
-                <div class="step-icon" aria-hidden="true">1</div>
-                <h2 class="h4">Choose your rolls</h2>
-                <p class="text-muted mb-0">Pick your favorite flavors and add them to your cart.</p>
-            </div>
-            <div class="col-md-4 step">
-                <div class="step-icon" aria-hidden="true">2</div>
-                <h2 class="h4">Pick a pickup day</h2>
-                <p class="text-muted mb-0">
-                    Please order at least @Model.NoticeDays days ahead. Everything is made fresh to order!
-                </p>
-            </div>
-            <div class="col-md-4 step">
-                <div class="step-icon" aria-hidden="true">3</div>
-                <h2 class="h4">Collect &amp; enjoy</h2>
-                <p class="text-muted mb-0">Pay securely online, then collect your rolls for free.</p>
-            </div>
-        </div>
-    </div>
-</section>
+    @if (Model.Featured.Count > 0)
+    {
+        <section id="favorites" class="home-section" data-8b-section="favorites" aria-labelledby="favorites-heading">
+            <div class="m-surface fv">
+                <div class="fv__inner">
+                    <partial name="/Pages/Shared/Partials/_SectionHeader.cshtml"
+                             model='new SectionHeaderModel(
+                                 Title: "Customer favorites",
+                                 Lead: "Small-batch cinnamon rolls mixed, swirled, and frosted fresh for scheduled pickup dates.",
+                                 Note: "Add straight to your cart below!",
+                                 TitleId: "favorites-heading",
+                                 Action: new ButtonModel(
+                                     Label: "See pickup dates",
+                                     Variant: "secondary",
+                                     AspPage: "/Catalog"),
+                                 CssClass: "fv__head")'/>
 
-@if (Model.Featured.Count > 0)
-{
-    <section class="section">
-        <div class="container">
-            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-                <div>
-                    <p class="eyebrow">Fresh from the oven</p>
-                    <h2 class="display-6 mb-0">Customer favorites</h2>
-                </div>
-                <a class="btn btn-outline-primary" asp-page="/Catalog">See all bakes</a>
-            </div>
-            <div class="row g-4">
-                @foreach (Product product in Model.Featured)
-                {
-                    <div class="col-md-6 col-lg-4">
-                        <partial name="_BakeCard" model="product"/>
-                    </div>
-                }
-            </div>
-        </div>
-    </section>
-}
-
-<section class="section section-navy">
-    <div class="container">
-        <div class="row g-5 align-items-center">
-            <div class="col-lg-6">
-                <p class="eyebrow home-about-eyebrow">About me</p>
-                <h2 class="display-6 mb-3">@Model.Copy.HomeAboutHeading</h2>
-                <p class="mb-4 preserve-linebreaks">@Model.Copy.HomeAboutBody</p>
-                <a class="btn btn-outline-light" asp-page="/About">Read about me</a>
-            </div>
-            <div class="col-lg-6">
-                <div class="row g-3">
-                    <div class="col-6">
-                        <div class="panel h-100 text-center">
-                            <div class="display-font h2 mb-1">Made to order</div>
-                            <p class="text-muted mb-0">Baked fresh for your pickup day</p></div>
-                    </div>
-                    <div class="col-6">
-                        <div class="panel h-100 text-center">
-                            <div class="display-font h2 mb-1">Free pickup</div>
-                            <p class="text-muted mb-0">No delivery fees online</p></div>
-                    </div>
-                    <div class="col-6">
-                        <div class="panel h-100 text-center">
-                            <div class="display-font h2 mb-1">Custom bakes</div>
-                            <p class="text-muted mb-0">Often at no extra charge.</p></div>
-                    </div>
-                    <div class="col-6">
-                        <div class="panel h-100 text-center">
-                            <div class="display-font h2 mb-1">Secure checkout</div>
-                            <p class="text-muted mb-0">Payments by Stripe, in USD</p></div>
+                    <div class="fv__grid">
+                        @foreach (Product product in Model.Featured)
+                        {
+                            <partial name="_BakeCard" model="product"/>
+                        }
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
-</section>
+        </section>
+    }
 
-@if (Model.Testimonials.Count > 0)
-{
-    <section class="section section-silver" aria-labelledby="testimonials-heading">
-        <div class="container">
-            <h2 id="testimonials-heading" class="display-6 mb-4">What customers say</h2>
-            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
-                @foreach (Testimonial testimonial in Model.Testimonials)
-                {
-                    <div class="col">
-                        <figure class="panel h-100 mb-0">
-                            <blockquote class="mb-0 preserve-linebreaks">@testimonial.Quote</blockquote>
-                            @if (!string.IsNullOrWhiteSpace(testimonial.Attribution))
-                            {
-                                <figcaption class="text-muted mt-3">@testimonial.Attribution</figcaption>
-                            }
-                        </figure>
-                    </div>
-                }
-            </div>
-        </div>
-    </section>
-}
+    <partial name="/Pages/Shared/Partials/_HomeSteps.cshtml" model="Model"/>
+
+    <partial name="/Pages/Shared/Partials/_HomeStory.cshtml" model="Model"/>
+
+    @if (Model.Testimonials.Count > 0)
+    {
+        <partial name="/Pages/Shared/Partials/_HomeReviews.cshtml" model="Model"/>
+    }
+
+    <partial name="/Pages/Shared/Partials/_HomeCustomCta.cshtml" model="Model"/>
+</div>

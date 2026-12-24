@@ -20,87 +20,186 @@
 
 .favorite-badge {
     position: absolute;
-    top: .6rem;
-    left: .6rem;
+    top: var(--sp-3);
+    left: var(--sp-3);
     z-index: 3;
     pointer-events: none;
-    background: var(--ab-red-700);
-    color: #fff;
-    font-size: .75rem;
+    background: var(--color-2);
+    color: var(--color-3);
+    border: 2px solid var(--color-1);
+    font-family: var(--font-1);
+    font-size: var(--text-label);
     font-weight: 700;
-    padding: .25rem .6rem;
-    border-radius: 999px;
-    box-shadow: var(--ab-shadow);
+    line-height: 1.1;
+    padding: 5px 10px 4px;
+    border-radius: var(--radius-pill);
 }
 
 .price-tag {
-    display: inline-block;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-family: var(--font-1);
     font-weight: 800;
-    color: var(--ab-blue-900);
-    background: var(--ab-silver-100);
-    border: 1px dashed var(--ab-red);
-    border-radius: .5rem;
-    padding: .15rem .6rem;
-    font-size: 1.05rem;
+    line-height: 1.1;
+    color: var(--color-2);
+    background: var(--color-3);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-sm);
+    padding: var(--sp-1) var(--sp-2);
+    font-size: 18px;
+}
+
+.price-tag .sale-price {
+    color: var(--color-6);
 }
 
 .price-tag .per {
-    font-size: .7em;
-    font-weight: 400;
-    opacity: .8;
+    font-size: var(--text-label);
+    font-weight: 600;
+    color: var(--ok-muted);
 }
 
 .bake-card .carousel-control-prev,
 .bake-card .carousel-control-next {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 40px;
+    height: 40px;
     top: 50%;
     transform: translateY(-50%);
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--ab-blue-950) 72%, transparent);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
-    opacity: .9;
-    margin: 0 .5rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-2);
+    border: 2px solid var(--color-1);
+    opacity: 0.92;
+    margin: 0 var(--sp-2);
+    transition: background-color var(--transition-fast), opacity var(--transition-fast);
 }
 
 .bake-card .carousel-control-prev:hover,
 .bake-card .carousel-control-next:hover,
 .bake-card .carousel-control-prev:focus-visible,
 .bake-card .carousel-control-next:focus-visible {
-    background: var(--ab-blue-900);
+    background: var(--color-6);
     opacity: 1;
 }
 
 .bake-card .carousel-control-prev-icon,
 .bake-card .carousel-control-next-icon {
-    width: 1.1rem;
-    height: 1.1rem;
+    width: 16px;
+    height: 16px;
 }
 
 .bake-card .carousel-indicators [data-bs-target] {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: #fff;
-    border: 1px solid color-mix(in srgb, var(--ab-blue-950) 70%, transparent);
-    box-shadow: 0 0 2px rgba(0, 0, 0, .4);
-    opacity: .7;
+    width: 9px;
+    height: 9px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-1);
+    border: 2px solid var(--color-2);
+    opacity: 0.8;
 }
 
 .bake-card .carousel-indicators .active {
-    background-color: var(--ab-blue-700);
+    background-color: var(--color-6);
     opacity: 1;
 }
 
 .sale-label {
     display: block;
-    color: var(--ab-red-700);
-    font-size: .75rem;
+    color: var(--color-6);
+    font-family: var(--font-1);
+    font-size: 11px;
+    font-weight: 800;
     text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 .price-tag del {
     display: block;
-    color: var(--ab-muted);
-    font-size: .8em;
+    color: var(--ok-muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+}
+
+.bake-meta-strong {
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-2);
+}
+
+.bake-meta {
+    font-size: var(--text-xs);
+    color: var(--ok-muted);
+}
+
+.bake-details {
+    font-size: var(--text-xs);
+    color: var(--ok-muted);
+}
+
+.bake-details summary {
+    font-family: var(--font-1);
+    font-weight: 700;
+    color: var(--color-2);
+    cursor: pointer;
+}
+
+.rolling-offer {
+    font-size: var(--text-xs);
+    line-height: 1.35;
+    color: var(--color-2);
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    border-left-width: 5px;
+    border-radius: var(--radius-sm);
+    padding: var(--sp-2) var(--sp-3);
+}
+
+.bake-card-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+}
+
+.bake-card-actions {
+    display: flex;
+    align-items: stretch;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+}
+
+.bake-add-btn {
+    flex: 1 1 140px;
+}
+
+.bake-add-btn ::deep .m-btn__label,
+.bake-add-btn .m-btn__label {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: var(--sp-2) var(--sp-3);
+    font-size: var(--text-sm);
+}
+
+.bake-add-btn ::deep .m-btn__lid,
+.bake-add-btn .m-btn__lid {
+    width: 44px;
+    min-height: 44px;
+}
+
+.rolling-nudge {
+    font-size: var(--text-xs);
+    line-height: 1.35;
+    color: var(--color-2);
+    background: var(--ok-surface-soft);
+    border: 2px solid var(--ok-border-soft);
+    border-radius: var(--radius-sm);
+    padding: var(--sp-2) var(--sp-3);
+    font-weight: 600;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.rolling-nudge.is-saving {
+    color: var(--color-2);
+    background: var(--color-9);
+    border-color: var(--color-2);
+    font-weight: 700;
 }

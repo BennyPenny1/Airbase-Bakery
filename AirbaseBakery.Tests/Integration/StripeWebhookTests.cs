@@ -43,11 +43,11 @@ public class StripeWebhookTests
                 clock,
                 NullLogger<OrderNotifications>.Instance));
 
-    private async Task<Order> AddOrderAsync(string? intentId = null, int quantity = 2)
+    private async Task<Order> AddOrderAsync(string? intentId = null, int quantity = 2, bool isCustomOrder = false)
     {
         var order = new Order
         {
-            CustomerId = "customer", StripePaymentIntentId = intentId,
+            CustomerId = "customer", StripePaymentIntentId = intentId, IsCustomOrder = isCustomOrder,
             Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = quantity, },],
         };
         store.Db.Orders.Add(order);
@@ -94,20 +94,25 @@ public class StripeWebhookTests
     }
 
     [Test]
-    public async Task SuccessfulPaymentIntentMarksTheMatchingOrderPaidAndNotifiesTheOwner()
+    public async Task SuccessfulPaymentIntentMarksRegularOrderPaidWithoutSpammingOwnerAndNotifiesForCustomOrders()
     {
-        Order order = await AddOrderAsync(intentId: "pi_1");
+        Order regular = await AddOrderAsync(intentId: "pi_reg", isCustomOrder: false);
+        await HandleAsync(StripePayloads.PaymentIntentEvent("evt_reg", "payment_intent.succeeded", "pi_reg", 850));
 
-        await HandleAsync(StripePayloads.PaymentIntentEvent("evt_1", "payment_intent.succeeded", "pi_1", 850));
+        regular.PaymentStatus.Should().Be(PaymentStatuses.Paid);
+        email.Sent.Should().BeEmpty("regular pickup orders should not email the owner individually");
 
-        order.PaymentStatus.Should().Be(PaymentStatuses.Paid);
-        email.Sent.Should().ContainSingle();
+        Order custom = await AddOrderAsync(intentId: "pi_custom", isCustomOrder: true);
+        await HandleAsync(StripePayloads.PaymentIntentEvent("evt_custom", "payment_intent.succeeded", "pi_custom", 850));
+
+        custom.PaymentStatus.Should().Be(PaymentStatuses.Paid);
+        email.Sent.Should().ContainSingle().Which.Subject.Should().Contain("Paid custom order");
     }
 
     [Test]
     public async Task RedeliveredEventIsProcessedOnce()
     {
-        Order order = await AddOrderAsync(intentId: "pi_1");
+        Order order = await AddOrderAsync(intentId: "pi_1", isCustomOrder: true);
         string payload = StripePayloads.PaymentIntentEvent("evt_1", "payment_intent.succeeded", "pi_1", 850);
 
         await HandleAsync(payload);

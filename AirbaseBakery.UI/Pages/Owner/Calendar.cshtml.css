@@ -1,26 +1,58 @@
 .calendar-legend-closed {
-    background: rgba(122, 31, 26, .3);
+    background: repeating-linear-gradient(
+        45deg,
+        color-mix(in srgb, var(--color-12) 26%, var(--color-1)) 0 4px,
+        color-mix(in srgb, var(--color-10) 65%, var(--color-1)) 4px 8px
+    );
+    border: 1.5px solid var(--color-12);
 }
 
 .calendar-legend-pickups {
-    background: var(--ab-blue-700);
+    background: var(--color-6);
+    border: 1.5px solid var(--color-2);
 }
 
 .owner-calendar {
-    --fc-border-color: var(--ab-blue-200);
-    --fc-button-bg-color: var(--ab-blue-700);
-    --fc-button-border-color: var(--ab-blue-700);
-    --fc-button-hover-bg-color: var(--ab-blue-900);
-    --fc-button-hover-border-color: var(--ab-blue-900);
-    --fc-button-active-bg-color: var(--ab-blue-950);
-    --fc-button-active-border-color: var(--ab-blue-950);
-    --fc-today-bg-color: rgba(201, 154, 61, .14);
-    --fc-highlight-color: rgba(122, 31, 26, .15);
+    --fc-border-color: var(--ok-border-soft);
+    --fc-button-bg-color: var(--color-6);
+    --fc-button-border-color: var(--color-2);
+    --fc-button-text-color: var(--color-1);
+    --fc-button-hover-bg-color: var(--ok-primary-hover);
+    --fc-button-hover-border-color: var(--color-2);
+    --fc-button-active-bg-color: var(--color-2);
+    --fc-button-active-border-color: var(--color-2);
+    --fc-today-bg-color: color-mix(in srgb, var(--color-3) 30%, var(--color-1));
+    --fc-highlight-color: color-mix(in srgb, var(--color-10) 75%, transparent);
+    font-family: var(--font-2);
 }
 
 .owner-calendar ::deep .fc-toolbar-title {
-    font-family: var(--ab-serif);
-    color: var(--ab-blue-900);
+    font-family: var(--font-1);
+    font-weight: 800;
+    letter-spacing: var(--ls-card);
+    color: var(--color-2);
+}
+
+.owner-calendar ::deep .fc-button {
+    font-family: var(--font-1);
+    font-weight: 700;
+    border-width: 2px;
+    border-radius: var(--radius-sm);
+}
+
+.owner-calendar ::deep .fc-col-header-cell-cushion {
+    font-family: var(--font-1);
+    font-weight: 700;
+    color: var(--color-2);
+    text-decoration: none;
+}
+
+.owner-calendar ::deep .fc-daygrid-day-number {
+    font-family: var(--font-2);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--color-2);
+    text-decoration: none;
 }
 
 .owner-calendar.editing-availability ::deep .fc-daygrid-day:not(.fc-day-past) {
@@ -31,7 +63,7 @@
     .owner-calendar ::deep .fc-header-toolbar {
         display: flex;
         flex-wrap: wrap;
-        gap: .5rem;
+        gap: var(--sp-2);
     }
 
     .owner-calendar ::deep .fc-header-toolbar .fc-toolbar-chunk:nth-child(2) {
@@ -40,47 +72,58 @@
     }
 
     .owner-calendar ::deep .fc-toolbar-title {
-        font-size: 1.25rem;
+        font-size: 20px;
     }
 
     .owner-calendar ::deep .fc-button {
-        font-size: .85rem;
+        font-size: var(--text-xs);
     }
 }
 
 .owner-calendar ::deep .fc-day-past {
-    opacity: .55;
+    opacity: 0.55;
     cursor: default;
 }
 
 .owner-calendar ::deep .fc-bg-event.closed-day {
-    background: repeating-linear-gradient(45deg, rgba(122, 31, 26, .22) 0 6px, rgba(122, 31, 26, .1) 6px 12px);
+    background: repeating-linear-gradient(
+        45deg,
+        color-mix(in srgb, var(--color-12) 20%, transparent) 0 6px,
+        color-mix(in srgb, var(--color-10) 45%, transparent) 6px 12px
+    );
     opacity: 1;
 }
 
 .owner-calendar ::deep .fc-bg-event.closed-day .fc-event-title {
-    color: #7a1f1a;
+    color: var(--color-12);
+    font-family: var(--font-1);
     font-weight: 700;
     font-style: normal;
-    font-size: .75rem;
+    font-size: var(--text-label);
 }
 
 .owner-calendar ::deep .fc-event.pickup {
-    background: var(--ab-blue-700);
-    border-color: var(--ab-blue-700);
+    background: var(--color-6);
+    border: 1.5px solid var(--color-2);
+    color: var(--color-1);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-1);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 .calendar-legend span {
     display: inline-flex;
     align-items: center;
-    gap: .35rem;
-    margin-right: 1rem;
-    font-size: .85rem;
+    gap: var(--sp-2);
+    margin-right: var(--sp-4);
+    font-family: var(--font-2);
+    font-size: var(--text-xs);
 }
 
 .calendar-legend i {
     width: 14px;
     height: 14px;
-    border-radius: 3px;
+    border-radius: var(--radius-pill);
     display: inline-block;
 }

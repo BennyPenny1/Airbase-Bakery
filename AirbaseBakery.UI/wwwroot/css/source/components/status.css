@@ -1,35 +1,92 @@
+/* Status pills, thumbnails, and Okapi alerts — 100% token-driven */
 .thumb {
     width: 56px;
     height: 56px;
-    border-radius: .6rem;
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--color-2);
     object-fit: cover;
-    background: var(--ab-blue-100);
+    background: var(--color-4);
 }
 
 .status-pill {
-    display: inline-block;
-    border-radius: 999px;
-    padding: .2rem .7rem;
-    font-size: .8rem;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    border-radius: var(--radius-pill);
+    padding: 4px 10px;
+    font-family: var(--font-1);
+    font-size: var(--text-label);
     font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    border: 1.5px solid var(--color-2);
 }
 
-.status-Paid, .status-Ready, .status-Visible {
-    background: #dcefe2;
-    color: #1d5c34;
+.status-Paid,
+.status-Ready,
+.status-Visible,
+.status-Sent,
+.status-Published,
+.status-InStock,
+.status-Completed {
+    background: var(--color-9);
+    color: var(--color-2);
 }
 
-.status-Pending, .status-New {
-    background: #f6e7c2;
-    color: #5f4510;
+.status-Pending,
+.status-New,
+.status-PartialFailure,
+.status-LowStock,
+.status-Quoted {
+    background: var(--color-5);
+    color: var(--color-2);
 }
 
-.status-Collected, .status-Handled {
-    background: #e3e7ec;
-    color: #3c4654;
+.status-Collected,
+.status-Handled,
+.status-Draft,
+.status-CustomBake,
+.status-CustomDate {
+    background: var(--color-13);
+    color: var(--color-2);
 }
 
-.status-Failed, .status-Expired, .status-Hidden {
-    background: #f3d9d4;
-    color: #6b2015;
+.status-Failed,
+.status-Expired,
+.status-Hidden,
+.status-SoldOut,
+.status-Refunded,
+.status-Declined,
+.status-RejectedByCustomer {
+    background: var(--color-10);
+    color: var(--color-12);
+    border-color: var(--color-12);
+}
+
+.ok-status-alert,
+.alert {
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-2);
+}
+
+.alert-success {
+    background: var(--color-8);
+    color: var(--color-2);
+}
+
+.alert-danger {
+    background: var(--color-10);
+    color: var(--color-12);
+    border-color: var(--color-12);
+}
+
+.alert-warning {
+    background: var(--color-4);
+    color: var(--color-2);
+}
+
+.alert-info {
+    background: var(--color-8);
+    color: var(--color-2);
 }

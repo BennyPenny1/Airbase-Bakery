@@ -1,14 +1,17 @@
 .skip-link {
     position: absolute;
-    left: 1rem;
-    top: -3rem;
+    left: var(--sp-4);
+    top: -64px;
     z-index: 2000;
-    background: var(--ab-blue-900);
-    color: #fff;
-    padding: .5rem 1rem;
-    border-radius: .5rem;
+    background: var(--color-2);
+    color: var(--color-1);
+    font-family: var(--font-1);
+    font-weight: 700;
+    padding: var(--sp-2) var(--sp-4);
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--color-3);
 }
 
 .skip-link:focus {
-    top: 1rem;
+    top: var(--sp-4);
 }

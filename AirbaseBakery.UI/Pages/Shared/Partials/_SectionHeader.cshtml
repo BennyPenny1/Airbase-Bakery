@@ -1,0 +1,39 @@
+@model AirbaseBakery.UI.ViewModels.SectionHeaderModel
+@{
+    string wrapClass = string.Join(" ", new[]
+    {
+        "ok-section-head",
+        Model.Centered ? "is-centered" : null,
+        Model.CssClass
+    }.Where(s => !string.IsNullOrWhiteSpace(s)));
+}
+<div class="@wrapClass">
+    <div class="ok-section-head__copy">
+        @if (Model.HeadingTag == "h1")
+        {
+            <h1 id="@Model.TitleId" class="m-text-2 ok-section-head__title">@Model.Title</h1>
+        }
+        else if (Model.HeadingTag == "h3")
+        {
+            <h3 id="@Model.TitleId" class="m-text-3 ok-section-head__title">@Model.Title</h3>
+        }
+        else
+        {
+            <h2 id="@Model.TitleId" class="m-text-2 ok-section-head__title">@Model.Title</h2>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Lead))
+        {
+            <p class="m-text ok-section-head__lead">@Model.Lead</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Note))
+        {
+            <p class="m-text-4 ok-section-head__note" data-8b-motion="scribble">@Model.Note</p>
+        }
+    </div>
+    @if (Model.Action is not null)
+    {
+        <div class="ok-section-head__action">
+            <partial name="/Pages/Shared/Partials/_Button.cshtml" model="Model.Action"/>
+        </div>
+    }
+</div>

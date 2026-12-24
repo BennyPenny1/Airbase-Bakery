@@ -3,24 +3,34 @@
 @using AirbaseBakery.UI.Infrastructure
 @model OrdersModel
 @{ ViewData["Title"] = "My orders"; }
-<p class="eyebrow">Order history</p>
-<h1 class="display-6 mb-4">My orders</h1>
+
+<div class="mb-4">
+    <p class="m-text-4 mb-1">Fresh bakes &amp; receipts</p>
+    <h1 class="m-text-2 mb-0">My orders</h1>
+</div>
+
+<partial name="_PendingCustomQuotes"/>
 
 @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
 {
-    <div class="alert alert-light border mb-4">
+    <div class="alert alert-info mb-4">
         <strong class="d-block mb-1">Pickup instructions</strong>
-        <span class="small">@Model.PickupInstructions</span>
+        <span class="small preserve-linebreaks">@Model.PickupInstructions</span>
     </div>
 }
 
 @if (Model.Orders.Count == 0)
 {
-    <div class="panel text-center py-5">
+    <div class="panel ok-card--butter text-center py-5">
         <icon name="brand-mark" class="mb-3 w-25"/>
-        <h2 class="h4">No orders yet</h2>
-        <p class="text-muted">Once you place an order, you can track its status and view your receipt here.</p>
-        <a class="btn btn-primary" asp-page="/Catalog">Browse my bakes</a>
+        <h2 class="h3 mb-2">No orders yet</h2>
+        <p class="mb-4">Once you place an order, you can track its status and view your receipt here.</p>
+        <a class="m-btn" asp-page="/Catalog">
+            <span class="m-btn__label">Order cinnamon rolls</span>
+            <span class="m-btn__lid" aria-hidden="true">
+                <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+            </span>
+        </a>
     </div>
 }
 else
@@ -28,56 +38,53 @@ else
     <div class="row g-4">
         @foreach (Order order in Model.Orders)
         {
-            string paymentBadge = order.PaymentStatus switch
-            {
-                PaymentStatuses.Paid => "text-bg-success",
-                PaymentStatuses.Pending => "text-bg-warning",
-                _ => "text-bg-secondary"
-            };
             string fulfillmentLabel = order.FulfillmentStatus switch
             {
                 FulfillmentStatuses.Ready => "Ready for pickup",
                 FulfillmentStatuses.Collected => "Picked up",
                 _ => "Scheduled"
             };
-            string fulfillmentBadge = order.FulfillmentStatus switch
-            {
-                FulfillmentStatuses.Ready => "text-bg-primary",
-                FulfillmentStatuses.Collected => "text-bg-success",
-                _ => "text-bg-light border text-dark"
-            };
+            (bool canSelfRefund, DateOnly? refundDeadline) = Model.RefundEligibility.GetValueOrDefault(order.Id);
             <div class="col-lg-6">
-                <article class="panel h-100">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <article class="panel h-100 d-flex flex-column">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                         <div>
-                            <h2 class="h5 mb-0">Order #@order.Id</h2>
+                            <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                                <h2 class="m-text-3 mb-0">Order #@order.Id</h2>
+                                @if (order.IsCustomOrder)
+                                {
+                                    <span class="status-pill status-CustomBake">Custom order</span>
+                                }
+                            </div>
                             <div class="small text-muted">Pickup: <strong>@Format.LongDate(order.PickupDate)</strong></div>
                         </div>
                         <div class="d-flex gap-1 flex-wrap">
-                            <span class="badge @paymentBadge">@order.PaymentStatus</span>
+                            <span class="status-pill status-@order.PaymentStatus">@order.PaymentStatus</span>
                             @if (order.PaymentStatus == PaymentStatuses.Paid)
                             {
-                                <span class="badge @fulfillmentBadge">@fulfillmentLabel</span>
+                                <span class="status-pill status-@order.FulfillmentStatus">@fulfillmentLabel</span>
                             }
                         </div>
                     </div>
                     <ul class="list-unstyled mb-2 small">
                         @foreach (OrderItem item in order.Items)
                         {
-                            <li class="d-flex justify-content-between py-1 border-bottom">
-                                <span>@item.Quantity &times; @item.ProductName</span>
-                                <span>@Format.Money(item.UnitPriceCents * item.Quantity)</span>
+                            long lineTotal = item.GetLineTotalCents();
+                            bool hasVolumeDiscount = !order.IsCustomOrder && lineTotal < (long)item.UnitPriceCents * item.Quantity;
+                            <li class="d-flex justify-content-between py-2 border-bottom">
+                                <span>@item.Quantity &times; @item.ProductName@(hasVolumeDiscount ? " (volume pricing)" : string.Empty)</span>
+                                <span class="tabular-nums fw-bold">@Format.Money(lineTotal)</span>
                             </li>
                         }
                     </ul>
                     @if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))
                     {
-                        <div class="d-flex justify-content-between small text-success py-1 border-bottom">
+                        <div class="d-flex justify-content-between small py-2 border-bottom tabular-nums fw-bold" style="color: var(--color-11);">
                             <span>Promo (<code>@order.PromoCode</code>)</span>
                             <span>−@Format.Money(order.DiscountCents)</span>
                         </div>
                     }
-                    <div class="d-flex justify-content-between fw-bold pt-1">
+                    <div class="summary-row summary-total pt-2 tabular-nums">
                         <span>Total</span>
                         <span>@Format.Money(order.TotalCents)</span>
                     </div>
@@ -85,6 +92,52 @@ else
                     {
                         <div class="small text-muted mt-2 pt-2 border-top">
                             <strong>Notes:</strong> <span class="preserve-linebreaks">@order.CustomerNotes</span>
+                        </div>
+                    }
+
+                    @if (order.PaymentStatus == PaymentStatuses.Refunded)
+                    {
+                        <div class="mt-3 pt-2 border-top small text-muted">
+                            <strong style="color: var(--color-12);">Refunded @Format.Money(order.RefundedCents > 0 ? order.RefundedCents : order.TotalCents)</strong>
+                            @if (order.RefundedAt is { } refundedAt)
+                            {
+                                <text> on @Format.Timestamp(refundedAt)</text>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(order.RefundReason))
+                            {
+                                <div class="mt-1">@order.RefundReason</div>
+                            }
+                        </div>
+                    }
+                    else if (order.PaymentStatus == PaymentStatuses.Paid)
+                    {
+                        <div class="mt-auto pt-3 border-top">
+                            @if (canSelfRefund && refundDeadline is { } openDeadline)
+                            {
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <span class="small text-muted">Free cancellation &amp; full refund through <strong>@Format.Date(openDeadline)</strong>.</span>
+                                    <form method="post" asp-page-handler="SelfRefund" asp-route-id="@order.Id">
+                                        <button type="submit"
+                                                class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1"
+                                                data-confirm="Cancel Order #@order.Id for a full @Format.Money(order.TotalCents) refund to your original card? Your rolls will be returned to stock.">
+                                            <icon name="refund" size="14"/>
+                                            <span>Cancel &amp; refund</span>
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                            else if (refundDeadline is { } passedDeadline)
+                            {
+                                <p class="small text-muted mb-0">
+                                    All orders are final after @Format.Date(passedDeadline). Need help? <a class="m-link fw-bold" asp-page="/Contact">Contact us</a>.
+                                </p>
+                            }
+                            else if (order.FulfillmentStatus != FulfillmentStatuses.Collected)
+                            {
+                                <p class="small text-muted mb-0">
+                                    All orders are final once confirmed. Need help? <a class="m-link fw-bold" asp-page="/Contact">Contact us</a>.
+                                </p>
+                            }
                         </div>
                     }
                 </article>

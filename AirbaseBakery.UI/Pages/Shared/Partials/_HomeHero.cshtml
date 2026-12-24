@@ -1,0 +1,324 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
+@using AirbaseBakery.UI.ViewModels
+@inject StoreCalendar Calendar
+@model AirbaseBakery.UI.Pages.IndexModel
+@{
+    PickupDaySnapshot? nextDrop = Model.NextPickup;
+    string? nextDateIso = nextDrop is not null ? Format.Iso(nextDrop.PickupDay.Date) : null;
+    DateOnly today = Calendar.Today;
+
+    var trayItems = new List<(
+        string Name,
+        string? Description,
+        string? PhotoUrl,
+        int PriceCents,
+        int? RegularPriceCents,
+        bool IsOnSale,
+        bool IsFavorite,
+        bool IsSoldOut,
+        bool IsLowStock,
+        int? RemainingStock,
+        int MinimumQuantity)>();
+
+    if (nextDrop is { Items.Count: > 0 })
+    {
+        foreach (PickupDayItemSnapshot item in nextDrop.Items.Take(6))
+        {
+            string? cover = item.Product.Images
+                .OrderBy(i => i.SortOrder)
+                .ThenBy(i => i.Id)
+                .Select(i => i.ImagePath)
+                .FirstOrDefault() ?? item.Product.ImagePath;
+
+            trayItems.Add((
+                item.Product.Name,
+                item.Product.Description,
+                cover is not null ? MediaController.MediaUrl(cover) : null,
+                item.EffectiveUnitPriceCents,
+                item.IsOnSale ? item.Product.PriceCents : null,
+                item.IsOnSale,
+                item.Product.IsFavorite,
+                item.IsSoldOut,
+                item.IsLowStock,
+                item.RemainingStock,
+                Math.Max(1, item.Product.MinimumQuantity)));
+        }
+    }
+    else if (Model.Featured.Count > 0)
+    {
+        foreach (Product product in Model.Featured.Take(6))
+        {
+            string? cover = product.Images
+                .OrderBy(i => i.SortOrder)
+                .ThenBy(i => i.Id)
+                .Select(i => i.ImagePath)
+                .FirstOrDefault() ?? product.ImagePath;
+
+            bool onSale = product.IsSaleActive(today);
+            int unitPrice = product.GetPriceCents(today);
+
+            trayItems.Add((
+                product.Name,
+                product.Description,
+                cover is not null ? MediaController.MediaUrl(cover) : null,
+                unitPrice,
+                onSale ? product.PriceCents : null,
+                onSale,
+                product.IsFavorite,
+                false,
+                false,
+                null,
+                Math.Max(1, product.MinimumQuantity)));
+        }
+    }
+
+    int trayColumnCount = trayItems.Count > 0 ? Math.Clamp(trayItems.Count, 3, 6) : 3;
+
+    ButtonModel primaryCta = nextDrop is not null
+        ? new ButtonModel(
+            Label: $"Reserve for {nextDrop.PickupDay.Date:MMM d} pickup",
+            Variant: "primary",
+            AspPage: "/Catalog",
+            RouteValues: new Dictionary<string, string> { ["date"] = nextDateIso! })
+        : new ButtonModel(
+            Label: "Browse pickup dates",
+            Variant: "primary",
+            AspPage: "/Catalog");
+}
+
+<section id="opening" class="o-section" data-8b-section="opening" aria-labelledby="hero-heading">
+    <div class="o-inside m-surface">
+        <div class="o-status-wrap">
+            <partial name="_StatusMessage"/>
+        </div>
+
+        <div class="o-lidpanel o-print">
+            <h1 id="hero-heading" class="m-text-2 o-heading">
+                A little sweetness, <span class="o-chip">still warm.</span>
+            </h1>
+
+            <p class="m-text o-lead">
+                Soft, generously swirled cinnamon rolls baked at home by a military spouse and mom for the families and
+                neighbors who make every new posting feel like home.
+            </p>
+
+            @if (nextDrop is not null)
+            {
+                <div class="o-dropstrip" aria-label="Next scheduled pickup">
+                    <div class="o-dropstrip__head">
+                        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                 model='new BadgeModel("Next pickup", Variant: "dark")'/>
+                        @if (nextDrop.IsSoldOut)
+                        {
+                            <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                     model='new BadgeModel("Sold out", Variant: "blush")'/>
+                        }
+                        else
+                        {
+                            <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                     model='new BadgeModel($"{nextDrop.TotalRemaining} rolls remaining", Variant: "cyan", CssClass: "tabular-nums")'/>
+                        }
+                    </div>
+                    <p class="m-text-3 o-dropstrip__date">@Format.LongDate(nextDrop.PickupDay.Date)</p>
+                    <div class="o-dropstrip__meta">
+                        @if (!string.IsNullOrWhiteSpace(nextDrop.PickupDay.PickupWindow))
+                        {
+                            <span>@nextDrop.PickupDay.PickupWindow</span>
+                        }
+                        @if (nextDrop.PickupDay.OrderCutoffDate is { } cutoff)
+                        {
+                            <span class="o-dropstrip__dot" aria-hidden="true"></span>
+                            <span>Order by @Format.Date(cutoff)</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.StoreConfig.CommonPickupLocation))
+                        {
+                            <span class="o-dropstrip__dot" aria-hidden="true"></span>
+                            <span>Pickup near @Model.StoreConfig.CommonPickupLocation</span>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="o-dropstrip o-dropstrip--quiet" aria-label="Upcoming pickup schedule">
+                    <div class="o-dropstrip__head">
+                        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                 model='new BadgeModel("Small-batch drops", Variant: "dark")'/>
+                        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                 model='new BadgeModel(Model.StoreConfig.BasedLocation, Variant: "sunflower")'/>
+                    </div>
+                    <p class="m-text o-dropstrip__quietcopy">
+                        Every batch is mixed, rolled, and frosted fresh the morning of local pickup.
+                        <a class="m-link" asp-page="/Catalog" asp-fragment="drop-alerts">Join pickup alerts</a>
+                        to hear first when the next date opens.
+                    </p>
+                </div>
+            }
+
+            <div class="o-actions">
+                <partial name="/Pages/Shared/Partials/_Button.cshtml" model="primaryCta"/>
+                <a class="m-link o-secondary-link" asp-page="/CustomRequest">Request a custom order</a>
+            </div>
+
+            <p class="m-text-4 o-lidnote" data-8b-motion="scribble">
+                @(nextDrop is not null
+                    ? $"Fresh from the oven for {nextDrop.PickupDay.Date:MMM d}!"
+                    : "Hand-swirled in small batches.")
+            </p>
+        </div>
+
+        @if (trayItems.Count > 0)
+        {
+            <ul class="o-tray" style="--tray-cols: @trayColumnCount;" data-8b-items aria-label="Featured bakes">
+                @for (int i = 0; i < trayItems.Count; i++)
+                {
+                    var card = trayItems[i];
+                    <li class="m-card o-tray__card">
+                        <a class="o-tray__link"
+                           asp-page="/Catalog"
+                           asp-route-date="@nextDateIso"
+                           aria-label="@card.Name — @Format.Money(card.PriceCents) per roll">
+                            <div class="m-card__photo @(card.PhotoUrl is null ? "o-tray__photo--empty" : string.Empty)">
+                                @if (card.PhotoUrl is not null)
+                                {
+                                    <img src="@card.PhotoUrl"
+                                         alt="@card.Name"
+                                         width="800"
+                                         height="1000"
+                                         fetchpriority="@(i == 0 ? "high" : null)"
+                                         loading="@(i < 2 ? "eager" : "lazy")"/>
+                                }
+                                else
+                                {
+                                    <icon name="brand-mark" class="o-tray__placeholder"/>
+                                }
+                            </div>
+
+                            <ul class="m-card__tags" aria-label="Bake highlights">
+                                @if (card.IsSoldOut)
+                                {
+                                    <li>
+                                        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                                 model='new BadgeModel("Sold out", Variant: "blush")'/>
+                                    </li>
+                                }
+                                else if (card.RemainingStock is int left)
+                                {
+                                    <li>
+                                        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                                 model='new BadgeModel($"{left} left", Variant: card.IsLowStock ? "orange" : "cyan", CssClass: "tabular-nums")'/>
+                                    </li>
+                                }
+                                @if (card.IsOnSale)
+                                {
+                                    <li>
+                                        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                                 model='new BadgeModel("Sale", Variant: "primary")'/>
+                                    </li>
+                                }
+                                else if (card.IsFavorite)
+                                {
+                                    <li>
+                                        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                                 model='new BadgeModel("Favorite", Variant: "dark")'/>
+                                    </li>
+                                }
+                                else if (card.RemainingStock is null && card.MinimumQuantity > 1)
+                                {
+                                    <li>
+                                        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                                 model='new BadgeModel($"Min {card.MinimumQuantity}", Variant: "cyan")'/>
+                                    </li>
+                                }
+                                else if (card.RemainingStock is null)
+                                {
+                                    <li>
+                                        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                                 model='new BadgeModel("Small batch", Variant: "cyan")'/>
+                                    </li>
+                                }
+                            </ul>
+
+                            <h2 class="m-text-3 o-tray__title">@card.Name</h2>
+
+                            @if (!string.IsNullOrWhiteSpace(card.Description))
+                            {
+                                <p class="m-text m-card__copy o-tray__copy">@card.Description</p>
+                            }
+
+                            <span class="m-text-5 o-price tabular-nums">
+                                @if (card.RegularPriceCents is int regular)
+                                {
+                                    <del class="o-price__was">@Format.Money(regular)</del>
+                                }
+                                @Format.Money(card.PriceCents)<span class="o-price__per">/roll</span>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <ul class="o-tray o-tray--empty" style="--tray-cols: 3;" data-8b-items aria-label="Ways to order">
+                <li class="m-card o-tray__card">
+                    <a class="o-tray__link" asp-page="/Catalog" asp-fragment="drop-alerts">
+                        <div class="m-card__photo o-tray__photo--empty">
+                            <icon name="bell" class="o-tray__art" size="56"/>
+                        </div>
+                        <ul class="m-card__tags">
+                            <li>
+                                <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                         model='new BadgeModel("First dibs", Variant: "dark")'/>
+                            </li>
+                        </ul>
+                        <h2 class="m-text-3 o-tray__title">Pickup date alerts</h2>
+                        <p class="m-text m-card__copy o-tray__copy">
+                            Get a quick email the moment our next warm batch goes live for pre-order.
+                        </p>
+                        <span class="m-text-5 o-price">Join the alert list &rarr;</span>
+                    </a>
+                </li>
+                <li class="m-card o-tray__card">
+                    <a class="o-tray__link" asp-page="/CustomRequest">
+                        <div class="m-card__photo o-tray__photo--empty">
+                            <icon name="custom-roll" class="o-tray__art" size="64"/>
+                        </div>
+                        <ul class="m-card__tags">
+                            <li>
+                                <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                         model='new BadgeModel("Made to order", Variant: "primary")'/>
+                            </li>
+                        </ul>
+                        <h2 class="m-text-3 o-tray__title">Custom flavor trays</h2>
+                        <p class="m-text m-card__copy o-tray__copy">
+                            Squadron breakfasts, baby showers, or birthdays — ask for your date and flavor.
+                        </p>
+                        <span class="m-text-5 o-price">Request a bake &rarr;</span>
+                    </a>
+                </li>
+                <li class="m-card o-tray__card">
+                    <a class="o-tray__link" asp-page="/About">
+                        <div class="m-card__photo o-tray__photo--empty">
+                            <icon name="brand-mark" class="o-tray__placeholder"/>
+                        </div>
+                        <ul class="m-card__tags">
+                            <li>
+                                <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                                         model='new BadgeModel(Model.StoreConfig.BasedLocation, Variant: "cyan")'/>
+                            </li>
+                        </ul>
+                        <h2 class="m-text-3 o-tray__title">Baked from scratch</h2>
+                        <p class="m-text m-card__copy o-tray__copy">
+                            Hand-mixed, rolled, and glazed fresh the morning of local pickup.
+                        </p>
+                        <span class="m-text-5 o-price">Read our story &rarr;</span>
+                    </a>
+                </li>
+            </ul>
+        }
+    </div>
+</section>

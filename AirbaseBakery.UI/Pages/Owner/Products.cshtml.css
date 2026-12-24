@@ -4,20 +4,29 @@
 }
 
 .owner-table {
-    background: #fff;
-    border-radius: var(--ab-radius);
-    overflow: hidden;
-    box-shadow: var(--ab-shadow);
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    overflow-x: auto;
+    box-shadow: var(--shadow-1);
 }
 
 .owner-table .table {
     margin: 0;
     vertical-align: middle;
+    font-family: var(--font-2);
 }
 
 .owner-table th {
-    background: var(--ab-blue-900);
-    color: #fff;
-    font-weight: 600;
-    border: 0;
+    background: var(--color-4);
+    color: var(--color-2);
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    border-bottom: 2px solid var(--color-2);
+    white-space: nowrap;
+}
+
+.owner-table td {
+    border-bottom: 1px solid var(--ok-border-soft);
 }

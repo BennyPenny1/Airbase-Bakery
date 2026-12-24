@@ -30,6 +30,38 @@ public class Product
 
     public int GetPriceCents(DateOnly date) => IsSaleActive(date) ? SalePriceCents!.Value : PriceCents;
 
+    /// <summary>Number of rolls at the standard unit price before the lower rolling price kicks in.</summary>
+    public int? RollingPriceStartQuantity { get; set; }
+
+    /// <summary>Discounted price in cents for each additional roll after <see cref="RollingPriceStartQuantity"/>.</summary>
+    public int? RollingAdditionalPriceCents { get; set; }
+
+    public bool HasRollingPricing(DateOnly date) =>
+        RollingPriceStartQuantity is >= 1 &&
+        RollingAdditionalPriceCents is > 0 &&
+        RollingAdditionalPriceCents < GetPriceCents(date);
+
+    public long CalculateLineTotalCents(int quantity, DateOnly date)
+    {
+        if (quantity <= 0)
+        {
+            return 0;
+        }
+
+        int basePrice = GetPriceCents(date);
+        if (!HasRollingPricing(date) || quantity <= RollingPriceStartQuantity!.Value)
+        {
+            return (long)basePrice * quantity;
+        }
+
+        int baseQty = RollingPriceStartQuantity.Value;
+        int extraQty = quantity - baseQty;
+        return (long)basePrice * baseQty + (long)RollingAdditionalPriceCents!.Value * extraQty;
+    }
+
+    public long CalculateSavingsCents(int quantity, DateOnly date) =>
+        Math.Max(0, (long)GetPriceCents(date) * Math.Max(0, quantity) - CalculateLineTotalCents(quantity, date));
+
     public int? UnitCostCents { get; set; }
 
     /// <summary>Fewest rolls of this flavour a customer can order (at least 1).</summary>
@@ -58,6 +90,46 @@ public class Product
     public string? Ingredients { get; set; }
 
     public List<ProductImage> Images { get; set; } = [];
+    public List<ProductIngredient> RecipeIngredients { get; set; } = [];
+}
+
+public static class IngredientCategories
+{
+    public const string Baking = "Baking";
+    public const string Dairy = "Dairy";
+    public const string Produce = "Produce";
+    public const string Flavorings = "Spices & Flavorings";
+    public const string Packaging = "Packaging";
+    public const string Other = "Other";
+
+    public static readonly IReadOnlyList<string> All =
+        [Baking, Dairy, Produce, Flavorings, Packaging, Other];
+}
+
+/// <summary>One recipe ingredient line for a product, used by the owner's Bake Planner to compute grocery lists.</summary>
+public class ProductIngredient
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public Product Product { get; set; } = null!;
+
+    [Required]
+    [MaxLength(160)]
+    public string Name { get; set; } = string.Empty;
+
+    public decimal Quantity { get; set; }
+
+    [Required]
+    [MaxLength(40)]
+    public string Unit { get; set; } = "cups";
+
+    /// <summary>Number of rolls this ingredient quantity covers (e.g. 12 for a dozen-roll batch, or 1 per roll).</summary>
+    public int PerRolls { get; set; } = 12;
+
+    [MaxLength(60)]
+    public string Category { get; set; } = IngredientCategories.Baking;
+
+    public int SortOrder { get; set; }
 }
 
 /// <summary>One photo in a product's slideshow. Lowest <see cref="SortOrder"/> is the cover.</summary>
@@ -92,6 +164,79 @@ public class StoreSettings
 
     /// <summary>Maximum number of paid pickup orders allowed per day. Null or &lt;= 0 means unlimited.</summary>
     public int? MaxOrdersPerDay { get; set; }
+
+    /// <summary>City/area where the bakery is based out of (e.g. "St. Edmund, UK").</summary>
+    [MaxLength(200)]
+    public string? BasedLocation { get; set; }
+
+    /// <summary>Most common pickup location/spot (exact details shared once confirmed).</summary>
+    [MaxLength(300)]
+    public string? CommonPickupLocation { get; set; }
+
+    [MaxLength(400)]
+    public string? LocationAddress { get; set; }
+
+    [MaxLength(500)]
+    public string? LocationMapUrl { get; set; }
+
+    /// <summary>Date the privacy notice was last updated (editable in Site Content).</summary>
+    public DateOnly? PrivacyLastUpdated { get; set; }
+
+    /// <summary>Owner-controlled maintenance toggle. Null falls back to appsettings Maintenance:Enabled.</summary>
+    public bool? MaintenanceEnabled { get; set; }
+
+    /// <summary>Expected return date displayed on the maintenance page.</summary>
+    public DateTime? MaintenanceBackDate { get; set; }
+}
+
+public static class ContactChannelTypes
+{
+    public const string Email = "Email";
+    public const string Phone = "Phone";
+    public const string Social = "Social";
+
+    public static readonly IReadOnlyList<string> All = [Email, Phone, Social];
+}
+
+public static class SocialPlatforms
+{
+    public const string Facebook = "Facebook";
+    public const string Instagram = "Instagram";
+    public const string TikTok = "TikTok";
+    public const string X = "X";
+    public const string YouTube = "YouTube";
+    public const string Pinterest = "Pinterest";
+    public const string WhatsApp = "WhatsApp";
+    public const string Website = "Website";
+
+    public static readonly IReadOnlyList<string> All =
+        [Facebook, Instagram, TikTok, X, YouTube, Pinterest, WhatsApp, Website];
+}
+
+/// <summary>Owner-configured public contact channel shown on the Contact page and storefront.</summary>
+public class ContactChannelConfig
+{
+    public int Id { get; set; }
+
+    [Required]
+    [MaxLength(32)]
+    public string ChannelType { get; set; } = ContactChannelTypes.Email;
+
+    [MaxLength(40)]
+    public string? Platform { get; set; }
+
+    [Required]
+    [MaxLength(120)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(240)]
+    public string? Subtitle { get; set; }
+
+    [Required]
+    [MaxLength(500)]
+    public string Value { get; set; } = string.Empty;
+
+    public int SortOrder { get; set; }
 }
 
 public class BlockedDate
@@ -106,6 +251,7 @@ public static class PaymentStatuses
     public const string Paid = "Paid";
     public const string Failed = "Failed";
     public const string Expired = "Expired";
+    public const string Refunded = "Refunded";
 }
 
 public static class FulfillmentStatuses
@@ -137,8 +283,25 @@ public class Order
 
     public long DiscountCents { get; set; }
 
+    /// <summary>True when created from an approved custom bake or custom date request (fixed price, notifies owner when paid).</summary>
+    public bool IsCustomOrder { get; set; }
+
+    public int? CustomRequestId { get; set; }
+
+    public DateTimeOffset? RefundedAt { get; set; }
+    public long RefundedCents { get; set; }
+
+    [MaxLength(120)]
+    public string? StripeRefundId { get; set; }
+
+    [MaxLength(500)]
+    public string? RefundReason { get; set; }
+
+    [MaxLength(32)]
+    public string? RefundedBy { get; set; }
+
     public List<OrderItem> Items { get; set; } = [];
-    public long SubtotalCents => Items.Sum(x => (long)x.UnitPriceCents * x.Quantity);
+    public long SubtotalCents => Items.Sum(x => x.GetLineTotalCents());
     public long TotalCents => Math.Max(0, SubtotalCents - DiscountCents);
 }
 
@@ -201,7 +364,29 @@ public class OrderItem
     public string ProductName { get; set; } = string.Empty;
     public int Quantity { get; set; }
     public int UnitPriceCents { get; set; }
+
+    /// <summary>Exact line total in cents (used when rolling/volume pricing applies; null for legacy orders).</summary>
+    public long? LineTotalCents { get; set; }
+
     public int? UnitCostCents { get; set; }
+
+    public long GetLineTotalCents() => LineTotalCents ?? (long)UnitPriceCents * Quantity;
+}
+
+public static class CustomRequestTypes
+{
+    public const string CustomBake = "CustomBake";
+    public const string CustomDate = "CustomDate";
+}
+
+public static class CustomRequestStatuses
+{
+    public const string New = "New";
+    public const string Quoted = "Quoted";
+    public const string Paid = "Paid";
+    public const string Completed = "Completed";
+    public const string Declined = "Declined";
+    public const string RejectedByCustomer = "RejectedByCustomer";
 }
 
 public class CustomRequest
@@ -213,6 +398,34 @@ public class CustomRequest
     public DateOnly? ApproximateDate { get; set; }
     public string Description { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; }
+
+    [MaxLength(32)]
+    public string RequestType { get; set; } = CustomRequestTypes.CustomBake;
+
+    [MaxLength(32)]
+    public string Status { get; set; } = CustomRequestStatuses.New;
+
+    [MaxLength(2000)]
+    public string? OwnerResponse { get; set; }
+
+    public DateOnly? ApprovedPickupDate { get; set; }
+
+    [MaxLength(120)]
+    public string? ApprovedPickupWindow { get; set; }
+
+    /// <summary>Catalog product created or linked when approving a custom bake request.</summary>
+    public int? CatalogProductId { get; set; }
+
+    /// <summary>Fixed-price order built by the owner for the customer to pay upon approval.</summary>
+    public int? OrderId { get; set; }
+    public Order? Order { get; set; }
+
+    public DateTimeOffset? QuotedAt { get; set; }
+    public DateTimeOffset? CustomerRespondedAt { get; set; }
+
+    /// <summary>Secure token for direct checkout/response link emailed to the customer.</summary>
+    [MaxLength(64)]
+    public string? QuoteToken { get; set; }
 
     /// <summary>Set when the owner marks the request as dealt with.</summary>
     public DateTimeOffset? HandledAt { get; set; }
@@ -282,6 +495,37 @@ public class ManualPayment
     public string? Note { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    [MaxLength(40)]
+    public string PaymentMethod { get; set; } = PaymentMethods.Other;
+}
+
+public static class PaymentMethods
+{
+    public const string Cash = "Cash";
+    public const string Venmo = "Venmo";
+    public const string Zelle = "Zelle";
+    public const string BankTransfer = "Bank Transfer";
+    public const string Card = "Card";
+    public const string Check = "Check";
+    public const string Other = "Other";
+
+    public static readonly IReadOnlyList<string> All =
+        [Cash, Venmo, Zelle, BankTransfer, Card, Check, Other];
+}
+
+public static class PurchaseCategories
+{
+    public const string Ingredients = "Ingredients";
+    public const string Packaging = "Packaging";
+    public const string Equipment = "Equipment";
+    public const string Marketing = "Marketing";
+    public const string Supplies = "Supplies";
+    public const string Fees = "Fees & Permits";
+    public const string Other = "Other";
+
+    public static readonly IReadOnlyList<string> All =
+        [Ingredients, Packaging, Equipment, Supplies, Marketing, Fees, Other];
 }
 
 public class Purchase
@@ -294,4 +538,274 @@ public class Purchase
     public string Description { get; set; } = string.Empty;
 
     public bool IncludedInBakeCosts { get; set; }
+
+    [MaxLength(60)]
+    public string Category { get; set; } = PurchaseCategories.Other;
+
+    [MaxLength(200)]
+    public string? Vendor { get; set; }
+
+    [MaxLength(500)]
+    public string? Note { get; set; }
+}
+
+/// <summary>A scheduled storefront pickup date ("bake drop") with date-specific menu, stock limits, and sales.</summary>
+public class PickupDay
+{
+    public int Id { get; set; }
+    public DateOnly Date { get; set; }
+
+    [MaxLength(160)]
+    public string? Title { get; set; }
+
+    [MaxLength(120)]
+    public string? PickupWindow { get; set; }
+
+    [MaxLength(1000)]
+    public string? Notes { get; set; }
+
+    /// <summary>Last calendar day customers may place orders for this pickup date. Null defaults to the store notice rule.</summary>
+    public DateOnly? OrderCutoffDate { get; set; }
+
+    /// <summary>Last calendar day customers can self-cancel for a free automatic refund. After this date, all sales are final.</summary>
+    public DateOnly? FreeRefundDeadlineDate { get; set; }
+
+    /// <summary>When true, the owner has explicitly stopped accepting new orders for this pickup date.</summary>
+    public bool OrdersClosedManually { get; set; }
+
+    /// <summary>Timestamp when the owner's "ordering window closed" summary email was sent.</summary>
+    public DateTimeOffset? CutoffNotificationSentAt { get; set; }
+
+    /// <summary>Optional cap on total paid orders accepted for this pickup date.</summary>
+    public int? MaxTotalOrders { get; set; }
+
+    public bool IsPublished { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? AnnouncementSentAt { get; set; }
+
+    public List<PickupDayItem> Items { get; set; } = [];
+}
+
+/// <summary>One bake offered on a specific <see cref="PickupDay"/> with stock limit, per-order cap, and optional sale price.</summary>
+public class PickupDayItem
+{
+    public int Id { get; set; }
+    public int PickupDayId { get; set; }
+    public PickupDay PickupDay { get; set; } = null!;
+    public int ProductId { get; set; }
+    public Product Product { get; set; } = null!;
+
+    /// <summary>Total rolls available across all orders for this pickup date.</summary>
+    public int StockLimit { get; set; } = 24;
+
+    /// <summary>Optional maximum rolls a single customer order may include.</summary>
+    public int? MaxPerOrder { get; set; }
+
+    /// <summary>Optional sale price in cents for this pickup date only. Marks the product on sale when lower than base price.</summary>
+    public int? SalePriceCents { get; set; }
+
+    /// <summary>Optional pickup-date override for rolling/volume pricing start quantity (null uses product default).</summary>
+    public int? RollingPriceStartQuantityOverride { get; set; }
+
+    /// <summary>Optional pickup-date override for rolling/volume additional roll price in cents (null uses product default).</summary>
+    public int? RollingAdditionalPriceCentsOverride { get; set; }
+
+    /// <summary>When true, disables the product's default rolling/volume pricing for this pickup date.</summary>
+    public bool DisableRollingPricing { get; set; }
+
+    public int SortOrder { get; set; }
+
+    public bool IsOnSale(Product product) =>
+        SalePriceCents is > 0 && SalePriceCents < product.PriceCents;
+
+    public int GetEffectiveUnitPriceCents(Product product) =>
+        IsOnSale(product) ? SalePriceCents!.Value : product.PriceCents;
+}
+
+/// <summary>A customer or visitor subscribed to email notifications when new pickup dates open.</summary>
+public class PickupSubscriber
+{
+    public int Id { get; set; }
+
+    [Required]
+    [MaxLength(254)]
+    public string Email { get; set; } = string.Empty;
+
+    [MaxLength(450)]
+    public string? UserId { get; set; }
+
+    [MaxLength(200)]
+    public string? Name { get; set; }
+
+    public bool IsSubscribed { get; set; } = true;
+
+    [Required]
+    [MaxLength(64)]
+    public string UnsubscribeToken { get; set; } = string.Empty;
+
+    public DateTimeOffset SubscribedAt { get; set; }
+    public DateTimeOffset? UnsubscribedAt { get; set; }
+}
+
+public static class CampaignStatuses
+{
+    public const string Draft = "Draft";
+    public const string Sent = "Sent";
+    public const string PartialFailure = "PartialFailure";
+    public const string Failed = "Failed";
+}
+
+/// <summary>A broadcast email sent by the owner (pickup drop announcement or bakery update).</summary>
+public class EmailCampaign
+{
+    public int Id { get; set; }
+    public int? PickupDayId { get; set; }
+    public PickupDay? PickupDay { get; set; }
+
+    [Required]
+    [MaxLength(200)]
+    public string Subject { get; set; } = string.Empty;
+
+    [MaxLength(200)]
+    public string? Headline { get; set; }
+
+    [MaxLength(5000)]
+    public string MessageBody { get; set; } = string.Empty;
+
+    [MaxLength(64)]
+    public string? HeroImagePath { get; set; }
+
+    [MaxLength(100)]
+    public string? CtaLabel { get; set; }
+
+    public bool IncludeMenu { get; set; } = true;
+    public bool IncludePickupInfo { get; set; } = true;
+    public int RecipientCount { get; set; }
+    public int SentCount { get; set; }
+    public int FailedCount { get; set; }
+
+    [Required]
+    [MaxLength(32)]
+    public string Status { get; set; } = CampaignStatuses.Draft;
+
+    [MaxLength(1000)]
+    public string? ErrorSummary { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
+}
+
+/// <summary>A message submitted through the public Contact page.</summary>
+public class ContactMessage
+{
+    public int Id { get; set; }
+
+    [Required]
+    [MaxLength(200)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(254)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(120)]
+    public string Topic { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(4000)]
+    public string Message { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? HandledAt { get; set; }
+}
+
+/// <summary>
+/// Owner-editable theme colors and logo uploads. Null fields fall back to Okapi Bakehouse defaults.
+/// Always stored as a single row (Id = 1).
+/// </summary>
+public class SiteTheme
+{
+    public const int SettingsId = 1;
+
+    public int Id { get; set; } = SettingsId;
+
+    // 14 Okapi Bakehouse color tokens (PrimaryColor, TextColor=Secondary/Ink, BackgroundColor=Neutral/Surface + 11 Okapi accents)
+    [MaxLength(16)] public string? PrimaryColor { get; set; }
+    [MaxLength(16)] public string? PrimaryDarkColor { get; set; }
+    [MaxLength(16)] public string? AccentColor { get; set; }
+    [MaxLength(16)] public string? AccentTextColor { get; set; }
+    [MaxLength(16)] public string? HighlightColor { get; set; }
+    [MaxLength(16)] public string? SandColor { get; set; }
+    [MaxLength(16)] public string? BackgroundColor { get; set; }
+    [MaxLength(16)] public string? SurfaceColor { get; set; }
+    [MaxLength(16)] public string? TextColor { get; set; }
+    [MaxLength(16)] public string? MutedTextColor { get; set; }
+    [MaxLength(16)] public string? BorderColor { get; set; }
+    [MaxLength(16)] public string? SuccessColor { get; set; }
+    [MaxLength(16)] public string? WarningColor { get; set; }
+
+    [MaxLength(16)] public string? TertiaryColor { get; set; }
+    [MaxLength(16)] public string? AccentSunflowerColor { get; set; }
+    [MaxLength(16)] public string? AccentButterColor { get; set; }
+    [MaxLength(16)] public string? AccentOrangeColor { get; set; }
+    [MaxLength(16)] public string? AccentFuchsiaColor { get; set; }
+    [MaxLength(16)] public string? AccentIceColor { get; set; }
+    [MaxLength(16)] public string? AccentCyanColor { get; set; }
+    [MaxLength(16)] public string? AccentBlushColor { get; set; }
+    [MaxLength(16)] public string? AccentLavenderColor { get; set; }
+    [MaxLength(16)] public string? WineColor { get; set; }
+    [MaxLength(16)] public string? MidnightColor { get; set; }
+
+    /// <summary>Main brand emblem / navbar &amp; footer logo (framed 1:1 circle, 64x64 viewBox).</summary>
+    [MaxLength(64)] public string? LogoImagePath { get; set; }
+
+    /// <summary>Browser tab favicon / app icon (framed 1:1 square).</summary>
+    [MaxLength(64)] public string? FaviconImagePath { get; set; }
+
+    /// <summary>Optional homepage hero illustration/photo override (unused; preserved for schema compatibility).</summary>
+    [MaxLength(64)] public string? HeroImagePath { get; set; }
+
+    [MaxLength(64)] public string? PresetName { get; set; }
+
+    /// <summary>Optional active saved palette Id (null = Okapi default).</summary>
+    public int? ActivePaletteId { get; set; }
+}
+
+/// <summary>An owner-saved color palette in Theme Studio (in addition to the built-in Okapi default palette).</summary>
+public class SavedThemePalette
+{
+    public int Id { get; set; }
+
+    [Required]
+    [MaxLength(80)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required, MaxLength(16)] public string PrimaryColor { get; set; } = "#e0007a";
+    [Required, MaxLength(16)] public string PrimaryDarkColor { get; set; } = "#3b308f";
+    [Required, MaxLength(16)] public string AccentColor { get; set; } = "#fd48f2";
+    [Required, MaxLength(16)] public string AccentTextColor { get; set; } = "#670a2e";
+    [Required, MaxLength(16)] public string HighlightColor { get; set; } = "#ffd24a";
+    [Required, MaxLength(16)] public string SandColor { get; set; } = "#faed8f";
+    [Required, MaxLength(16)] public string BackgroundColor { get; set; } = "#ffffff";
+    [Required, MaxLength(16)] public string SurfaceColor { get; set; } = "#ffffff";
+    [Required, MaxLength(16)] public string TextColor { get; set; } = "#0e0b16";
+    [Required, MaxLength(16)] public string MutedTextColor { get; set; } = "#5a5468";
+    [Required, MaxLength(16)] public string BorderColor { get; set; } = "#d6d1df";
+    [Required, MaxLength(16)] public string SuccessColor { get; set; } = "#1ce8ed";
+    [Required, MaxLength(16)] public string WarningColor { get; set; } = "#f9a220";
+
+    [Required, MaxLength(16)] public string TertiaryColor { get; set; } = "#3b308f";
+    [Required, MaxLength(16)] public string AccentSunflowerColor { get; set; } = "#ffd24a";
+    [Required, MaxLength(16)] public string AccentButterColor { get; set; } = "#faed8f";
+    [Required, MaxLength(16)] public string AccentOrangeColor { get; set; } = "#f9a220";
+    [Required, MaxLength(16)] public string AccentFuchsiaColor { get; set; } = "#fd48f2";
+    [Required, MaxLength(16)] public string AccentIceColor { get; set; } = "#a6f6f8";
+    [Required, MaxLength(16)] public string AccentCyanColor { get; set; } = "#1ce8ed";
+    [Required, MaxLength(16)] public string AccentBlushColor { get; set; } = "#ffdbfd";
+    [Required, MaxLength(16)] public string AccentLavenderColor { get; set; } = "#a58bf0";
+    [Required, MaxLength(16)] public string WineColor { get; set; } = "#670a2e";
+    [Required, MaxLength(16)] public string MidnightColor { get; set; } = "#1b1545";
+
+    public DateTimeOffset CreatedAt { get; set; }
 }

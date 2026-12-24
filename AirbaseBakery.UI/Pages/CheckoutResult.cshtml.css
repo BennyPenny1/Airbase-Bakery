@@ -1,3 +1,97 @@
 .checkout-result-panel {
-    max-width: 40rem;
+    max-width: 42rem;
+    border-radius: var(--radius-lg);
+}
+
+.checkout-result-panel.is-confirmed {
+    background: var(--color-8);
+}
+
+.checkout-result-panel.is-processing {
+    background: var(--color-4);
+}
+
+.checkout-result-panel.is-cancelled {
+    background: var(--color-10);
+}
+
+.checkout-result-title {
+    font-family: var(--font-1);
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: var(--ls-display);
+    color: var(--color-2);
+}
+
+.checkout-result-lead {
+    font-family: var(--font-1);
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--color-2);
+}
+
+.checkout-result-sub {
+    color: var(--color-2);
+    max-width: 46ch;
+    margin-inline: auto;
+}
+
+.checkout-receipt {
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    padding: var(--sp-5);
+    color: var(--color-2);
+    box-shadow: var(--ab-shadow-xs);
+}
+
+.checkout-receipt__id {
+    font-family: var(--font-1);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--color-2);
+}
+
+.checkout-receipt__row {
+    border-bottom: 2px solid var(--ok-border-soft);
+}
+
+.checkout-receipt__promo {
+    color: var(--color-11);
+    font-family: var(--font-1);
+    font-weight: 700;
+}
+
+.checkout-receipt__total {
+    font-family: var(--font-1);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--color-2);
+}
+
+.checkout-receipt__notes {
+    border-top: 2px solid var(--ok-border-soft);
+}
+
+.checkout-receipt__instructions {
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-sm);
+    padding: var(--sp-3) var(--sp-4);
+    color: var(--color-2);
+}
+
+.checkout-poll-box {
+    display: inline-flex;
+    align-items: center;
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-pill);
+    padding: var(--sp-2) var(--sp-4);
+    color: var(--color-2);
+}
+
+.checkout-poll-spinner {
+    color: var(--color-6);
 }

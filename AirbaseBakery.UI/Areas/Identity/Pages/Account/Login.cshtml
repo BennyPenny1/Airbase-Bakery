@@ -7,53 +7,60 @@
     ViewData["Title"] = "Sign in";
     bool canResetPassword = !string.IsNullOrWhiteSpace(Email.Value.Provider);
 }
-<div class="mx-auto account-form-width">
-    <partial name="_AuthCard" model='("Welcome back", "Sign in", "Sign in to check out your cart.")'/>
-    <form id="account" method="post" class="panel">
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-        <div class="mb-3">
-            <label asp-for="Input.Email" class="form-label">Email</label>
-            <input asp-for="Input.Email"
-                   class="form-control form-control-lg"
-                   autocomplete="username"
-                   aria-required="true"
-                   placeholder="you@example.com"/>
-            <span asp-validation-for="Input.Email" class="text-danger small"></span>
-        </div>
-        <div class="mb-3">
-            <div class="d-flex justify-content-between">
-                <label asp-for="Input.Password" class="form-label">Password</label>
-                @if (canResetPassword)
-                {
-                    <a class="small" asp-page="./ForgotPassword">Forgot password?</a>
-                }
-            </div>
-            <div class="input-group input-group-lg" data-password-field>
-                <input asp-for="Input.Password"
+<div class="mx-auto account-form-width my-3">
+    <div class="ok-auth-card">
+        <partial name="_AuthCard" model='("Welcome back", "Sign in", "Sign in to check out your cart.")'/>
+        <form id="account" method="post" class="ok-auth-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="Input.Email" class="form-label">Email</label>
+                <input asp-for="Input.Email"
                        class="form-control form-control-lg"
-                       autocomplete="current-password"
-                       aria-required="true"/>
-                <button class="btn btn-outline-primary password-toggle" type="button" data-password-toggle hidden
-                        aria-label="Show password" aria-pressed="false">Show
-                </button>
+                       autocomplete="username"
+                       aria-required="true"
+                       placeholder="you@example.com"/>
+                <span asp-validation-for="Input.Email" class="text-danger small"></span>
             </div>
-            <span asp-validation-for="Input.Password" class="text-danger small"></span>
-        </div>
-        <div class="form-check mb-3">
-            <input class="form-check-input" asp-for="Input.RememberMe"/>
-            <label class="form-check-label" asp-for="Input.RememberMe">Keep me signed in</label>
-        </div>
-        <button id="login-submit" type="submit" class="btn btn-primary btn-lg w-100">Sign in</button>
-        @if (!canResetPassword)
-        {
-            <div class="small text-muted text-center mt-3">
-                <p class="mb-2">Forgotten your password? Get in touch and I'll help.</p>
-                <div class="d-flex justify-content-center">
-                    <partial name="/Pages/Shared/_ContactOptions.cshtml"/>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-baseline">
+                    <label asp-for="Input.Password" class="form-label">Password</label>
+                    @if (canResetPassword)
+                    {
+                        <a class="small" asp-page="./ForgotPassword">Forgot password?</a>
+                    }
                 </div>
+                <div class="input-group input-group-lg" data-password-field>
+                    <input asp-for="Input.Password"
+                           class="form-control form-control-lg"
+                           autocomplete="current-password"
+                           aria-required="true"/>
+                    <button class="btn btn-outline-primary password-toggle" type="button" data-password-toggle hidden
+                            aria-label="Show password" aria-pressed="false">Show
+                    </button>
+                </div>
+                <span asp-validation-for="Input.Password" class="text-danger small"></span>
             </div>
-        }
-    </form>
+            <div class="form-check mb-4">
+                <input class="form-check-input" asp-for="Input.RememberMe"/>
+                <label class="form-check-label" asp-for="Input.RememberMe">Keep me signed in</label>
+            </div>
+            <button id="login-submit" type="submit" class="m-btn m-btn--block">
+                <span class="m-btn__label">Sign in</span>
+                <span class="m-btn__lid" aria-hidden="true">
+                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                </span>
+            </button>
+            @if (!canResetPassword)
+            {
+                <div class="ok-auth-help small text-center mt-4 pt-3">
+                    <p class="mb-2">Forgotten your password? Get in touch and I'll help.</p>
+                    <div class="d-flex justify-content-center">
+                        <partial name="/Pages/Shared/_ContactOptions.cshtml"/>
+                    </div>
+                </div>
+            }
+        </form>
+    </div>
     <p class="text-center mt-4">New to Airbase Bakery? <a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl">Create
             an account</a></p>
 </div>

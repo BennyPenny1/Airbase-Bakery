@@ -2,204 +2,284 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Infrastructure
 @model FinancialsModel
-@{ ViewData["Title"] = "Financials"; }
-<partial name="_OwnerNav"/>
+@{
+    ViewData["Title"] = "Financials";
+    string ActiveRange(string r) => string.Equals(Model.Range, r, StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty;
+    const int initialLedgerLimit = 15;
+}
 
-<section class="panel mb-4" aria-labelledby="money-flow-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
-        <h2 id="money-flow-heading" class="h4 mb-0">Income and expenses</h2>
-        <span class="text-muted small">All time</span>
+<header class="owner-page-header">
+    <div>
+        <h1 class="owner-page-title">Financials</h1>
+        <p class="owner-page-subtitle">Permanent accounting record · @Model.ActiveRangeLabel</p>
     </div>
-    <div class="row g-3 mb-3">
-        <div class="col-sm-6 col-lg-3">
-            <div class="stat-tile">
-                <div class="label">Sales</div>
-                <div class="value">@Format.Money(Model.OnlineRevenue + Model.RecordedRevenue)</div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-lg-3">
-            <div class="stat-tile">
-                <div class="label">Known bake costs</div>
-                <div class="value">@Format.Money(Model.BakeCosts)</div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-lg-3">
-            <div class="stat-tile">
-                <div class="label">Other purchases</div>
-                <div class="value">@Format.Money(Model.OtherExpenses)</div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-lg-3">
-            <div class="stat-tile">
-                <div class="label">Estimated net</div>
-                <div class="value">@Format.Money(Model.EstimatedNet)</div>
-            </div>
-        </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+           asp-page-handler="ExportMonthlyPnlCsv"
+           asp-route-range="@Model.Range"
+           asp-route-from="@(Model.From is { } f1 ? Format.Iso(f1) : null)"
+           asp-route-to="@(Model.To is { } t1 ? Format.Iso(t1) : null)">
+            <icon name="download" size="15"/>
+            <span>Export P&amp;L CSV</span>
+        </a>
+        <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+           asp-page-handler="ExportLedgerCsv"
+           asp-route-range="@Model.Range"
+           asp-route-from="@(Model.From is { } f2 ? Format.Iso(f2) : null)"
+           asp-route-to="@(Model.To is { } t2 ? Format.Iso(t2) : null)">
+            <icon name="download" size="15"/>
+            <span>Export Ledger CSV</span>
+        </a>
+        <a class="btn btn-primary btn-sm" href="#purchases">Record entry</a>
     </div>
-    @if (Model.MissingCosts > 0)
-    {
-        <p class="small mb-3" role="note">
-            @Model.MissingCosts sale line@(Model.MissingCosts == 1 ? " is" : "s are") missing a cost.
-            Add costs in <a asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.All">All orders</a> or
-            <a asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a> for a more complete
-            estimate.
-        </p>
-    }
-    @if (Model.OnlineRevenue + Model.RecordedRevenue + Model.BakeCosts + Model.OtherExpenses > 0)
-    {
-        <div class="row g-3 align-items-center">
-            <div class="col-6 col-sm-3">
-                <h3 class="h6">@(Model.EstimatedNet < 0 ? "Sales and shortfall" : "Money in")</h3>
-                <ul id="finance-in" class="list-unstyled small mb-0">
-                    <li data-cents="@Model.OnlineRevenue" data-color="#226480">Online orders
-                        <strong class="d-block">@Format.Money(Model.OnlineRevenue)</strong></li>
-                    <li class="mt-2" data-cents="@Model.RecordedRevenue" data-color="#467a9a">Recorded payments <strong
-                            class="d-block">@Format.Money(Model.RecordedRevenue)</strong></li>
-                    @if (Model.EstimatedNet < 0)
-                    {
-                        <li class="mt-2" data-cents="@(-Model.EstimatedNet)" data-color="#9c493e">Uncovered costs
-                            <strong class="d-block">@Format.Money(-Model.EstimatedNet)</strong></li>
-                    }
-                </ul>
-            </div>
-            <div class="col-12 col-sm-6 order-first order-sm-0">
-                <canvas id="finance-flow" aria-hidden="true" class="w-100 d-block finance-flow-chart"></canvas>
-            </div>
-            <div class="col-6 col-sm-3">
-                <h3 class="h6">Costs and remainder</h3>
-                <ul id="finance-out" class="list-unstyled small mb-0">
-                    <li data-cents="@Model.BakeCosts" data-color="#a57033">Bake costs
-                        <strong class="d-block">@Format.Money(Model.BakeCosts)</strong></li>
-                    <li class="mt-2" data-cents="@Model.OtherExpenses" data-color="#9c493e">Other purchases <strong
-                            class="d-block">@Format.Money(Model.OtherExpenses)</strong></li>
-                    @if (Model.EstimatedNet > 0)
-                    {
-                        <li class="mt-2" data-cents="@Model.EstimatedNet" data-color="#38715a">Estimated remainder
-                            <strong class="d-block">@Format.Money(Model.EstimatedNet)</strong></li>
-                    }
-                </ul>
-            </div>
-        </div>
-    }
+</header>
+
+<!-- Permanent all-time lifetime strip -->
+<section class="lifetime-strip mb-3" aria-label="All-time permanent business record">
+    <div class="lifetime-strip-item">
+        <span class="lifetime-label">All-time sales</span>
+        <strong class="lifetime-value tabular-nums">@Format.Money(Model.LifetimeRevenue)</strong>
+    </div>
+    <div class="lifetime-strip-item">
+        <span class="lifetime-label">All-time net profit</span>
+        <strong class="lifetime-value tabular-nums @(Model.LifetimeNet < 0 ? "text-danger" : string.Empty)">@Format.Money(Model.LifetimeNet)</strong>
+    </div>
+    <div class="lifetime-strip-item">
+        <span class="lifetime-label">Total rolls baked</span>
+        <strong class="lifetime-value tabular-nums">@Model.LifetimeRollsSold.ToString("N0")</strong>
+    </div>
+    <div class="lifetime-strip-item">
+        <span class="lifetime-label">Total entries</span>
+        <strong class="lifetime-value tabular-nums">@Model.LifetimeTransactionCount.ToString("N0")</strong>
+    </div>
 </section>
 
-<section class="panel mb-4" aria-labelledby="margins-heading">
-    <h2 id="margins-heading" class="h4">Product margins</h2>
-    @if (Model.Products.Count == 0)
+<!-- Timeframe filter toolbar -->
+<section class="finance-toolbar mb-4" aria-label="Timeframe filter">
+    <div class="segmented-control" role="group" aria-label="Quick date ranges">
+        <a class="seg-btn @ActiveRange(FinancialsModel.RangeAll)" asp-route-range="@FinancialsModel.RangeAll">All time</a>
+        <a class="seg-btn @ActiveRange(FinancialsModel.RangeYtd)" asp-route-range="@FinancialsModel.RangeYtd">YTD</a>
+        <a class="seg-btn @ActiveRange(FinancialsModel.Range12M)" asp-route-range="@FinancialsModel.Range12M">12 months</a>
+        <a class="seg-btn @ActiveRange(FinancialsModel.Range90D)" asp-route-range="@FinancialsModel.Range90D">90 days</a>
+        <a class="seg-btn @ActiveRange(FinancialsModel.Range30D)" asp-route-range="@FinancialsModel.Range30D">30 days</a>
+        <a class="seg-btn @ActiveRange(FinancialsModel.RangeMonth)" asp-route-range="@FinancialsModel.RangeMonth">This month</a>
+    </div>
+    <form method="get" class="d-flex flex-wrap align-items-center gap-2 ms-lg-auto">
+        <input type="hidden" name="range" value="@FinancialsModel.RangeCustom"/>
+        <label class="visually-hidden" for="fin-from">From date</label>
+        <input id="fin-from" name="from" type="date" class="form-control form-control-sm" style="width: auto;"
+               value="@(Model.From is { } f ? Format.Iso(f) : string.Empty)" max="@Format.Iso(Model.Today)"/>
+        <span class="text-muted small">to</span>
+        <label class="visually-hidden" for="fin-to">To date</label>
+        <input id="fin-to" name="to" type="date" class="form-control form-control-sm" style="width: auto;"
+               value="@(Model.To is { } t ? Format.Iso(t) : string.Empty)" max="@Format.Iso(Model.Today)"/>
+        <button class="btn btn-outline-primary btn-sm" type="submit">Apply</button>
+    </form>
+</section>
+
+@if (Model.MissingCosts > 0)
+{
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4" role="note">
+        <span>
+            <strong>@Model.MissingCosts sale line@(Model.MissingCosts == 1 ? " is" : "s are") missing a unit cost.</strong>
+            Add costs on orders or recorded payments for exact net profit.
+        </span>
+        <div class="d-flex gap-2">
+            <a class="btn btn-sm btn-outline-dark" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.All">All orders</a>
+            <a class="btn btn-sm btn-outline-dark" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a>
+        </div>
+    </div>
+}
+
+<!-- Hero Cash Flow Sankey (Payment Channels -> Cost & Expense Categories + Net Profit) -->
+<section class="panel mb-4" aria-labelledby="money-flow-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+        <div>
+            <h2 id="money-flow-heading" class="h5 mb-0">Cash flow</h2>
+            <p class="small text-muted mb-0">Where revenue comes from and how it splits across bake costs, expense categories, and net profit.</p>
+        </div>
+        <div class="small text-muted tabular-nums">
+            <strong class="text-body">@Format.Money(Model.TotalSales)</strong> in ·
+            <strong class="@(Model.EstimatedNet < 0 ? "text-danger" : "text-success")">@Format.Money(Model.EstimatedNet)</strong> net
+            @if (Model.OrderCount > 0)
+            {
+                <text> · @Model.OrderCount sale@(Model.OrderCount == 1 ? "" : "s") (avg @Format.Money(Model.AverageOrderValue))</text>
+            }
+        </div>
+    </div>
+
+    @if (Model.SankeyIn.Count == 0 && Model.SankeyOut.Count == 0)
     {
-        <p class="text-muted mb-0">Product margins will appear after your first sale.</p>
+        <div class="chart-empty">Your cash flow diagram will appear once sales or purchases are recorded in this timeframe.</div>
     }
     else
     {
-        <p class="text-muted small">Revenue minus bake costs, before shared expenses. Products with complete costs are
-            ranked by margin.</p>
-        <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-                <thead>
-                <tr>
-                    <th scope="col">Product</th>
-                    <th scope="col" class="text-end">Units sold</th>
-                    <th scope="col" class="text-end">Revenue</th>
-                    <th scope="col" class="text-end">Known costs</th>
-                    <th scope="col" class="text-end">Margin</th>
-                </tr>
-                </thead>
-                <tbody>
-                @foreach (FinancialsModel.ProductMargin product in Model.Products)
-                {
-                    <tr>
-                        <th scope="row">@product.Name</th>
-                        <td class="text-end">@product.Units</td>
-                        <td class="text-end">@Format.Money(product.RevenueCents)</td>
-                        <td class="text-end">@Format.Money(product.CostCents)</td>
-                        <td class="text-end @(product.MissingCosts == 0 ? "fw-semibold" : "text-muted")">
-                            @(product.MissingCosts == 0 ? Format.Money(product.MarginCents) : "Incomplete")
-                        </td>
-                    </tr>
-                }
-                </tbody>
-            </table>
+        string[] sankeyInTokens = ["var(--color-6)", "var(--color-11)", "var(--color-13)", "var(--color-9)", "var(--color-3)", "var(--color-14)"];
+        string[] sankeyOutTokens = ["var(--color-5)", "var(--color-12)", "var(--color-7)", "var(--color-3)", "var(--color-13)", "var(--color-11)", "var(--color-14)"];
+        <div class="row g-3 align-items-center">
+            <div class="col-6 col-md-3">
+                <h3 class="h6 text-muted mb-2">@(Model.EstimatedNet < 0 ? "Sales & shortfall" : "Revenue sources")</h3>
+                <ul id="finance-in" class="list-unstyled small mb-0 finance-legend-list">
+                    @for (int i = 0; i < Model.SankeyIn.Count; i++)
+                    {
+                        (string label, long cents, string _) = Model.SankeyIn[i];
+                        string token = string.Equals(label, "Uncovered costs", StringComparison.OrdinalIgnoreCase)
+                            ? "var(--color-12)"
+                            : sankeyInTokens[i % sankeyInTokens.Length];
+                        <li data-cents="@cents" data-color="@token">
+                            <span class="legend-dot" style="background: @token"></span>
+                            <span>@label <strong class="d-block tabular-nums">@Format.Money(cents)</strong></span>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <div class="col-12 col-md-6 order-first order-md-0">
+                <canvas id="finance-flow" aria-hidden="true" class="w-100 d-block finance-flow-chart"></canvas>
+            </div>
+            <div class="col-6 col-md-3">
+                <h3 class="h6 text-muted mb-2">Expenses &amp; net profit</h3>
+                <ul id="finance-out" class="list-unstyled small mb-0 finance-legend-list">
+                    @for (int i = 0; i < Model.SankeyOut.Count; i++)
+                    {
+                        (string label, long cents, string _) = Model.SankeyOut[i];
+                        string token = label.StartsWith("Estimated net", StringComparison.OrdinalIgnoreCase)
+                            ? "var(--color-9)"
+                            : sankeyOutTokens[i % sankeyOutTokens.Length];
+                        <li data-cents="@cents" data-color="@token">
+                            <span class="legend-dot" style="background: @token"></span>
+                            <span>@label <strong class="d-block tabular-nums">@Format.Money(cents)</strong></span>
+                        </li>
+                    }
+                </ul>
+            </div>
         </div>
     }
 </section>
 
-<section id="purchases" class="row g-4" aria-label="Purchase tracking">
-    <div class="col-lg-4">
-        <form method="post" asp-page-handler="AddPurchase" asp-fragment="purchases" class="panel">
-            <h2 class="h4">Record a purchase</h2>
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Input.Date"></label>
-                <input class="form-control" asp-for="Input.Date" type="date" max="@Format.Iso(Model.Today)" required/>
-                <span class="text-danger small" asp-validation-for="Input.Date"></span>
-            </div>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Input.Description"></label>
-                <input class="form-control" asp-for="Input.Description" placeholder="e.g. Packaging boxes" required/>
-                <span class="text-danger small" asp-validation-for="Input.Description"></span>
-            </div>
-            <div class="mb-3">
-                <label class="form-label" asp-for="Input.Amount"></label>
-                <input class="form-control"
-                       asp-for="Input.Amount"
-                       type="number"
-                       min="0.01"
-                       max="1000000"
-                       step="0.01"
-                       required/>
-                <span class="text-danger small" asp-validation-for="Input.Amount"></span>
-            </div>
-            <div class="form-check mb-3">
-                <input class="form-check-input"
-                       asp-for="Input.IncludedInBakeCosts"
-                       aria-describedby="purchase-cost-help"/>
-                <label class="form-check-label" asp-for="Input.IncludedInBakeCosts"></label>
-                <div class="form-text" id="purchase-cost-help">Keeps the purchase in the log without deducting it a
-                    second time.
-                </div>
-            </div>
-            <button class="btn btn-primary" type="submit">Save purchase</button>
-        </form>
-    </div>
-    <div class="col-lg-8">
-        <div class="panel">
-            <h2 class="h4">Purchase log</h2>
-            @if (Model.Purchases.Count == 0)
+<!-- Two Core Performance Charts -->
+<section class="row g-4 mb-4" aria-label="Performance trends">
+    <div class="col-lg-7">
+        <div class="panel h-100">
+            <h2 class="h5 mb-0">Monthly revenue, costs &amp; net profit</h2>
+            <p class="small text-muted mb-3">Compare monthly sales against costs with net profit trend.</p>
+            @if (Model.MonthlyPnl.Count == 0)
             {
-                <p class="text-muted mb-0">No purchases recorded yet.</p>
+                <div class="chart-empty">Monthly bars will appear as sales and expenses are recorded.</div>
+            }
+            else
+            {
+                <div class="chart-box">
+                    <canvas id="chart-monthly-pnl" aria-label="Monthly revenue, costs, and net profit chart"></canvas>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="panel h-100">
+            <h2 class="h5 mb-0">Cumulative growth</h2>
+            <p class="small text-muted mb-3">Running total of sales and net profit piling up over time.</p>
+            @if (Model.MonthlyPnl.Count == 0)
+            {
+                <div class="chart-empty">Cumulative growth builds automatically month by month.</div>
+            }
+            else
+            {
+                <div class="chart-box">
+                    <canvas id="chart-cumulative-growth" aria-label="Cumulative revenue and profit growth chart"></canvas>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- Monthly P&L & Product Margins -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <section class="panel" aria-labelledby="pnl-heading">
+            <h2 id="pnl-heading" class="h5 mb-1">Monthly profit &amp; loss</h2>
+            <p class="small text-muted mb-3">Month-by-month breakdown for @Model.ActiveRangeLabel.</p>
+            @if (Model.MonthlyPnl.Count == 0)
+            {
+                <p class="text-muted mb-0">No monthly data in this timeframe yet.</p>
             }
             else
             {
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
+                    <table class="table table-sm align-middle mb-0 tabular-nums">
                         <thead>
                         <tr>
-                            <th scope="col">Date</th>
-                            <th scope="col">Purchase</th>
-                            <th scope="col" class="text-end">Amount</th>
-                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                            <th scope="col">Month</th>
+                            <th scope="col" class="text-end">Sales</th>
+                            <th scope="col" class="text-end">Rolls</th>
+                            <th scope="col" class="text-end">Online</th>
+                            <th scope="col" class="text-end">Outside</th>
+                            <th scope="col" class="text-end">Bake costs</th>
+                            <th scope="col" class="text-end">Purchases</th>
+                            <th scope="col" class="text-end">Net profit</th>
+                            <th scope="col" class="text-end">Margin</th>
+                            <th scope="col" class="text-end">Cumulative net</th>
                         </tr>
                         </thead>
                         <tbody>
-                        @foreach (Purchase purchase in Model.Purchases)
+                        @foreach (FinancialsModel.MonthlyPnlRow row in Model.MonthlyPnl)
                         {
                             <tr>
-                                <td class="text-nowrap">@Format.Date(purchase.Date)</td>
-                                <td>
-                                    @purchase.Description
-                                    @if (purchase.IncludedInBakeCosts)
-                                    {
-                                        <div class="text-muted small">Included in bake costs</div>
-                                    }
+                                <th scope="row" class="text-nowrap">@row.MonthLabel</th>
+                                <td class="text-end">@row.Orders</td>
+                                <td class="text-end">@row.Rolls</td>
+                                <td class="text-end">@Format.Money(row.OnlineSalesCents)</td>
+                                <td class="text-end">@Format.Money(row.ManualSalesCents)</td>
+                                <td class="text-end">@Format.Money(row.BakeCostsCents)</td>
+                                <td class="text-end">@Format.Money(row.ExpensesCents)</td>
+                                <td class="text-end fw-semibold @(row.NetProfitCents < 0 ? "text-danger" : "text-success")">@Format.Money(row.NetProfitCents)</td>
+                                <td class="text-end text-muted">@row.MarginPercent.ToString("0.0")%</td>
+                                <td class="text-end fw-semibold">@Format.Money(row.CumulativeNetCents)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+
+    <div class="col-12">
+        <section class="panel" aria-labelledby="margins-heading">
+            <h2 id="margins-heading" class="h5 mb-1">Product margins</h2>
+            @if (Model.Products.Count == 0)
+            {
+                <p class="text-muted mb-0">Product margins will appear after your first sale.</p>
+            }
+            else
+            {
+                <p class="text-muted small mb-3">Revenue minus known bake costs, before shared operating purchases.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 tabular-nums">
+                        <thead>
+                        <tr>
+                            <th scope="col">Product</th>
+                            <th scope="col" class="text-end">Units sold</th>
+                            <th scope="col" class="text-end">Avg price</th>
+                            <th scope="col" class="text-end">Revenue</th>
+                            <th scope="col" class="text-end">Known costs</th>
+                            <th scope="col" class="text-end">Margin</th>
+                            <th scope="col" class="text-end">Margin %</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (FinancialsModel.ProductMargin product in Model.Products)
+                        {
+                            <tr>
+                                <th scope="row">@product.Name</th>
+                                <td class="text-end">@product.Units</td>
+                                <td class="text-end text-muted">@Format.Money(product.AvgUnitPriceCents)</td>
+                                <td class="text-end">@Format.Money(product.RevenueCents)</td>
+                                <td class="text-end">@Format.Money(product.CostCents)</td>
+                                <td class="text-end @(product.MissingCosts == 0 ? "fw-semibold" : "text-muted")">
+                                    @(product.MissingCosts == 0 ? Format.Money(product.MarginCents) : "Incomplete")
                                 </td>
-                                <td class="text-end">@Format.Money(purchase.AmountCents)</td>
-                                <td class="text-end">
-                                    <form method="post" asp-page-handler="DeletePurchase" asp-route-id="@purchase.Id">
-                                        <button type="submit"
-                                                class="btn btn-sm btn-outline-danger"
-                                                data-confirm="Delete this purchase?">Delete
-                                        </button>
-                                    </form>
+                                <td class="text-end text-muted">
+                                    @(product.MissingCosts == 0 ? $"{product.MarginPercent:0.0}%" : "—")
                                 </td>
                             </tr>
                         }
@@ -207,10 +287,207 @@
                     </table>
                 </div>
             }
-        </div>
+        </section>
+    </div>
+</div>
+
+<!-- Record Purchase + Record Outside Payment -->
+<section id="purchases" class="row g-4 mb-4" aria-label="Record financial entries">
+    <div class="col-lg-6">
+        <form method="post" asp-page-handler="AddPurchase" asp-fragment="purchases" class="panel h-100">
+            <h2 class="h5 mb-1">Record a purchase or expense</h2>
+            <p class="text-muted small mb-3">Log ingredients, boxes, equipment, permits, or supplies.</p>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.Date"></label>
+                    <input class="form-control" asp-for="Input.Date" type="date" max="@Format.Iso(Model.Today)" required/>
+                    <span class="text-danger small" asp-validation-for="Input.Date"></span>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.Category">Category</label>
+                    <select class="form-select" asp-for="Input.Category">
+                        @foreach (string cat in PurchaseCategories.All)
+                        {
+                            <option value="@cat">@cat</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-7">
+                    <label class="form-label" asp-for="Input.Description"></label>
+                    <input class="form-control" asp-for="Input.Description" placeholder="e.g. Pastry boxes &amp; parchment" required/>
+                    <span class="text-danger small" asp-validation-for="Input.Description"></span>
+                </div>
+                <div class="col-sm-5">
+                    <label class="form-label" asp-for="Input.Amount"></label>
+                    <div class="input-group">
+                        <span class="input-group-text">$</span>
+                        <input class="form-control" asp-for="Input.Amount" type="number" min="0.01" max="1000000" step="0.01" required/>
+                    </div>
+                    <span class="text-danger small" asp-validation-for="Input.Amount"></span>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.Vendor"></label>
+                    <input class="form-control" asp-for="Input.Vendor" placeholder="e.g. Costco"/>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="Input.Note"></label>
+                    <input class="form-control" asp-for="Input.Note" placeholder="Receipt # or detail"/>
+                </div>
+            </div>
+            <div class="form-check my-3">
+                <input class="form-check-input" asp-for="Input.IncludedInBakeCosts" aria-describedby="purchase-cost-help"/>
+                <label class="form-check-label" asp-for="Input.IncludedInBakeCosts"></label>
+                <div class="form-text" id="purchase-cost-help">Keeps the purchase in your log without deducting it twice.</div>
+            </div>
+            <button class="btn btn-primary" type="submit">Save purchase</button>
+        </form>
+    </div>
+
+    <div class="col-lg-6">
+        <form method="post" asp-page-handler="AddQuickPayment" asp-fragment="ledger" class="panel h-100">
+            <h2 class="h5 mb-1">Record an outside payment</h2>
+            <p class="text-muted small mb-3">Log cash, Venmo, Zelle, or direct sales into your permanent record.</p>
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="QuickPayment.Date"></label>
+                    <input class="form-control" asp-for="QuickPayment.Date" type="date" max="@Format.Iso(Model.Today)" required/>
+                    <span class="text-danger small" asp-validation-for="QuickPayment.Date"></span>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="QuickPayment.PaymentMethod"></label>
+                    <select class="form-select" asp-for="QuickPayment.PaymentMethod">
+                        @foreach (string method in PaymentMethods.All)
+                        {
+                            <option value="@method">@method</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="QuickPayment.ProductId"></label>
+                    <select class="form-select" asp-for="QuickPayment.ProductId">
+                        <option value="">Custom / other order</option>
+                        @foreach ((int id, string name) in Model.ProductChoices)
+                        {
+                            <option value="@id">@name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <label class="form-label" asp-for="QuickPayment.Quantity">Qty</label>
+                    <input class="form-control" asp-for="QuickPayment.Quantity" type="number" min="1" max="1000" required/>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <label class="form-label" asp-for="QuickPayment.Amount">Amount</label>
+                    <input class="form-control" asp-for="QuickPayment.Amount" type="number" min="0.01" max="1000000" step="0.01" required/>
+                    <span class="text-danger small" asp-validation-for="QuickPayment.Amount"></span>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="QuickPayment.Customer"></label>
+                    <input class="form-control" asp-for="QuickPayment.Customer" placeholder="e.g. Sarah M."/>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" asp-for="QuickPayment.Note"></label>
+                    <input class="form-control" asp-for="QuickPayment.Note" placeholder="Flavor, event, or note"/>
+                    <span class="text-danger small" asp-validation-for="QuickPayment.Note"></span>
+                </div>
+            </div>
+            <button class="btn btn-primary mt-3" type="submit">Record payment</button>
+        </form>
     </div>
 </section>
 
+<!-- Permanent Financial Ledger (follows top timeframe + truncated cleanly with Show All) -->
+<section id="ledger" class="panel" aria-labelledby="ledger-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <h2 id="ledger-heading" class="h5 mb-0">Financial ledger · @Model.ActiveRangeLabel</h2>
+            <p class="small text-muted mb-0">Records are kept permanently and filtered to the timeframe above.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 flex-grow-1 flex-sm-grow-0">
+            <select id="ledger-type-filter" class="form-select form-select-sm" style="width: auto;" aria-label="Filter ledger by entry type">
+                <option value="all">All types (@Model.Ledger.Count)</option>
+                <option value="Online Sale">Online sales</option>
+                <option value="Recorded Payment">Recorded payments</option>
+                <option value="Purchase">Purchases</option>
+            </select>
+            <input id="ledger-search" type="search" class="form-control form-control-sm" style="min-width: 170px; flex: 1 1 190px;"
+                   placeholder="Search customer, item, vendor..." aria-label="Search ledger entries"/>
+        </div>
+    </div>
+
+    @if (Model.Ledger.Count == 0)
+    {
+        <p class="text-muted mb-0">No financial entries recorded in this timeframe yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 tabular-nums" id="ledger-table" data-initial-limit="@initialLedgerLimit">
+                <thead>
+                <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Method / Category</th>
+                    <th scope="col">Details</th>
+                    <th scope="col">Customer / Vendor</th>
+                    <th scope="col" class="text-end">Amount</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+                </thead>
+                <tbody>
+                @for (int idx = 0; idx < Model.Ledger.Count; idx++)
+                {
+                    FinancialsModel.LedgerEntry entry = Model.Ledger[idx];
+                    <tr data-ledger-row
+                        data-ledger-index="@idx"
+                        data-ledger-type="@entry.Type"
+                        data-ledger-search="@($"{entry.Date:yyyy-MM-dd} {entry.Type} {entry.Category} {entry.Reference} {entry.Description} {entry.Counterparty}".ToLowerInvariant())"
+                        hidden="@(idx >= initialLedgerLimit)">
+                        <td class="text-nowrap">@Format.Date(entry.Date)</td>
+                        <td class="text-nowrap">
+                            <span class="status-pill @(entry.Type == "Purchase" ? "status-Hidden" : "status-Paid")">@entry.Type</span>
+                        </td>
+                        <td class="text-nowrap small text-muted">@entry.Category</td>
+                        <td>
+                            <span class="fw-semibold">@entry.Reference</span>
+                            <div class="small text-muted">@entry.Description</div>
+                        </td>
+                        <td class="small">@entry.Counterparty</td>
+                        <td class="text-end fw-semibold text-nowrap @(entry.AmountCents < 0 ? "text-danger" : "text-success")">
+                            @(entry.AmountCents >= 0 ? "+" : "−")@Format.Money(Math.Abs(entry.AmountCents))
+                        </td>
+                        <td class="text-end">
+                            @if (entry.DeletePurchaseId is int pid)
+                            {
+                                <form method="post" asp-page-handler="DeletePurchase" asp-route-id="@pid">
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger"
+                                            data-confirm="Delete this purchase from your log?">Delete</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.Ledger.Count > initialLedgerLimit)
+        {
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top" id="ledger-truncate-bar">
+                <span class="small text-muted" id="ledger-showing-count">Showing @initialLedgerLimit of @Model.Ledger.Count entries in @Model.ActiveRangeLabel</span>
+                <button type="button" class="btn btn-outline-primary btn-sm" id="ledger-toggle-all">
+                    Show all @Model.Ledger.Count entries
+                </button>
+            </div>
+        }
+    }
+</section>
+
+<script id="financials-chart-data" type="application/json">@Html.Raw(Model.ChartsJson)</script>
+
 @section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js" asp-append-version="true"></script>
     <script src="~/js/finance-flow.js" asp-append-version="true"></script>
+    <script src="~/js/financials-charts.js" asp-append-version="true"></script>
 }

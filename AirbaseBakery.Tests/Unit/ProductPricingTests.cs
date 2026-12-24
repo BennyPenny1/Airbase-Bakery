@@ -68,4 +68,90 @@ public class ProductPricingTests
 
         product.GetPriceCents(Start).Should().Be(500);
     }
+
+    private static Product WithRollingPricing(int priceCents = 500, int startQty = 4, int extraCents = 350) =>
+        new()
+        {
+            PriceCents = priceCents,
+            RollingPriceStartQuantity = startQty,
+            RollingAdditionalPriceCents = extraCents,
+        };
+
+    [TestCase(0, 0, 0)]
+    [TestCase(-2, 0, 0)]
+    [TestCase(1, 500, 0)]
+    [TestCase(3, 1500, 0)]
+    [TestCase(4, 2000, 0)]
+    [TestCase(5, 2350, 150)]
+    [TestCase(6, 2700, 300)]
+    [TestCase(7, 3050, 450)]
+    [TestCase(12, 4800, 1200)]
+    public void RollingPricingAppliesLowerPriceOnlyAfterThreshold(int quantity, long expectedTotal, long expectedSavings)
+    {
+        Product product = WithRollingPricing();
+
+        product.HasRollingPricing(Start).Should().BeTrue();
+        product.CalculateLineTotalCents(quantity, Start).Should().Be(expectedTotal);
+        product.CalculateSavingsCents(quantity, Start).Should().Be(expectedSavings);
+    }
+
+    [TestCase(null, 350)]
+    [TestCase(0, 350)]
+    [TestCase(-1, 350)]
+    [TestCase(4, null)]
+    [TestCase(4, 0)]
+    [TestCase(4, -50)]
+    [TestCase(4, 500)]
+    [TestCase(4, 600)]
+    public void UnusableRollingPricingFallsBackToBasePrice(int? startQty, int? extraCents)
+    {
+        var product = new Product
+        {
+            PriceCents = 500,
+            RollingPriceStartQuantity = startQty,
+            RollingAdditionalPriceCents = extraCents,
+        };
+
+        product.HasRollingPricing(Start).Should().BeFalse();
+        product.CalculateLineTotalCents(6, Start).Should().Be(3000);
+        product.CalculateSavingsCents(6, Start).Should().Be(0);
+    }
+
+    [Test]
+    public void RollingPricingUsesActiveSaleAsBasePriceAndNeverOvercharges()
+    {
+        Product product = WithRollingPricing(priceCents: 500, startQty: 4, extraCents: 350);
+        product.SalePriceCents = 400;
+        product.SaleStartDate = Start;
+        product.SaleEndDate = End;
+
+        // Active sale ($4.00) still above rolling extra ($3.50): 4 * 400 + 2 * 350 = 2300, saving 100 vs 6 * 400.
+        product.HasRollingPricing(Start).Should().BeTrue();
+        product.CalculateLineTotalCents(6, Start).Should().Be(2300);
+        product.CalculateSavingsCents(6, Start).Should().Be(100);
+
+        // If sale price ($3.00) is lower than rolling extra ($3.50), rolling pricing does not apply.
+        product.SalePriceCents = 300;
+        product.HasRollingPricing(Start).Should().BeFalse();
+        product.CalculateLineTotalCents(6, Start).Should().Be(1800);
+        product.CalculateSavingsCents(6, Start).Should().Be(0);
+    }
+
+    [Test]
+    public void OrderItemLineTotalPrefersExplicitTotalAndSupportsLegacyNullItems()
+    {
+        var order = new Order
+        {
+            Items =
+            [
+                new OrderItem { ProductName = "Rolling roll", Quantity = 7, UnitPriceCents = 500, LineTotalCents = 3050, },
+                new OrderItem { ProductName = "Legacy roll", Quantity = 2, UnitPriceCents = 425, LineTotalCents = null, },
+            ],
+        };
+
+        order.Items[0].GetLineTotalCents().Should().Be(3050);
+        order.Items[1].GetLineTotalCents().Should().Be(850);
+        order.SubtotalCents.Should().Be(3900);
+        order.TotalCents.Should().Be(3900);
+    }
 }

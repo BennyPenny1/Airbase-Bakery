@@ -2,41 +2,56 @@
 @{ ViewData["Title"] = "About Me"; }
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.ViewModels
 @model AboutModel
-<div class="row g-5 align-items-center">
-    <div class="col-lg-7">
-        <p class="eyebrow">About me</p>
-        <h1 class="display-5 mb-4">@Model.Copy.AboutHeading</h1>
-        <p class="lead">@Model.Copy.AboutIntro</p>
-        <p class="preserve-linebreaks">@Model.Copy.AboutBody</p>
-        <div class="d-flex flex-wrap gap-2 mt-4">
-            <a class="btn btn-primary" asp-page="/Catalog">Explore my bakes</a>
-            <a class="btn btn-outline-primary" asp-page="/CustomRequest">Ask about a custom order</a>
+
+<section class="about-hero mb-5">
+    <div class="row g-4 g-lg-5 align-items-center">
+        <div class="col-lg-7">
+            <span class="m-badge m-badge--sunflower mb-3">Our story</span>
+            <h1 class="m-text-6 mb-4">@Model.Copy.AboutHeading</h1>
+            <p class="lead mb-3">@Model.Copy.AboutIntro</p>
+            <p class="preserve-linebreaks about-body mb-4">@Model.Copy.AboutBody</p>
+            <div class="d-flex flex-wrap align-items-center gap-3 mt-4">
+                <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                         model='new ButtonModel("Explore my bakes", Variant: "primary", AspPage: "/Catalog")'/>
+                <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                         model='new ButtonModel("Contact me", Variant: "secondary", AspPage: "/Contact")'/>
+                <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                         model='new ButtonModel("Ask about a custom order", Variant: "outline", AspPage: "/CustomRequest")'/>
+            </div>
         </div>
-    </div>
-    <div class="col-lg-5">
-        <div class="panel text-center">
-            <icon name="brand-mark" class="w-50 mb-3"/>
-            @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerse))
-            {
-                <p class="verse fs-5 mb-1">&ldquo;@Model.Copy.AboutVerse&rdquo;</p>
-                @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerseReference))
+        <div class="col-lg-5">
+            <div class="about-verse-card text-center">
+                <span class="m-badge-2 about-verse-badge">Baked with heart</span>
+                <div class="about-brand-wrap my-3">
+                    <icon name="brand-mark" class="about-brand-mark"/>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerse))
                 {
-                    <p class="text-muted mb-0">@Model.Copy.AboutVerseReference</p>
+                    <blockquote class="about-verse-quote mb-2">&ldquo;@Model.Copy.AboutVerse&rdquo;</blockquote>
+                    @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerseReference))
+                    {
+                        <p class="about-verse-ref mb-0">@Model.Copy.AboutVerseReference</p>
+                    }
                 }
-            }
+            </div>
         </div>
     </div>
-</div>
+</section>
 
 @if (Model.Slides.Count > 0)
 {
-    <section class="section gallery" aria-labelledby="gallery-heading">
-        <div class="container">
-            <div class="text-center mb-4">
-                <p class="eyebrow">From my kitchen</p>
-                <h2 id="gallery-heading" class="display-6">Fresh bakes gallery</h2>
-            </div>
+    <section class="about-gallery-section gallery" aria-labelledby="gallery-heading">
+        <div class="mb-4">
+            <partial name="/Pages/Shared/Partials/_SectionHeader.cshtml"
+                     model='new SectionHeaderModel(
+                         Title: "Fresh bakes gallery",
+                         Note: "straight from the oven",
+                         TitleId: "gallery-heading",
+                         Centered: true)'/>
+        </div>
+        <div class="about-gallery-frame">
             <div id="gallery"
                  class="carousel slide"
                  data-slideshow

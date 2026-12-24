@@ -105,6 +105,11 @@ public class OwnerSeeder(
 
         if (!passwordMatches)
         {
+            foreach (IPasswordValidator<IdentityUser> validator in users.PasswordValidators)
+            {
+                EnsureSuccess(await validator.ValidateAsync(users, owner, password));
+            }
+
             if (await users.HasPasswordAsync(owner))
             {
                 EnsureSuccess(await users.RemovePasswordAsync(owner));

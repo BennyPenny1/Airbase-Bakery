@@ -43,12 +43,22 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                     : pausedMessage);
         }
 
-        if (!await calendar.IsAvailableAsync(pickupDate, quantities.Keys, cancellationToken))
+        var schedule = new PickupScheduleService(db, calendar);
+        bool usesScheduledDays = await schedule.UsesScheduledPickupDaysAsync(cancellationToken);
+        if (usesScheduledDays)
+        {
+            string? scheduleError = await schedule.ValidateOrderForPickupDayAsync(pickupDate, quantities, cancellationToken);
+            if (scheduleError is not null)
+            {
+                throw new ArgumentException(scheduleError);
+            }
+        }
+        else if (!await calendar.IsAvailableAsync(pickupDate, quantities.Keys, cancellationToken))
         {
             throw new ArgumentException("That pickup date is unavailable or does not meet the minimum notice.");
         }
 
-        CartSummary cart = await pricing.PriceAsync(quantities, cancellationToken);
+        CartSummary cart = await pricing.PriceAsync(quantities, usesScheduledDays ? pickupDate : null, cancellationToken);
         if (cart.UnavailableProductIds.Count > 0 || cart.Lines.Count != quantities.Count)
         {
             throw new ArgumentException("One or more products are no longer available. Please review your cart.");
@@ -104,8 +114,12 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             DiscountCents = discountCents,
             Items = cart.Lines.Select(x => new OrderItem
                 {
-                    ProductId = x.ProductId, ProductName = x.Name, UnitPriceCents = x.UnitPriceCents,
-                    Quantity = x.Quantity, UnitCostCents = unitCosts.GetValueOrDefault(x.ProductId)
+                    ProductId = x.ProductId,
+                    ProductName = x.Name,
+                    UnitPriceCents = x.UnitPriceCents,
+                    Quantity = x.Quantity,
+                    LineTotalCents = x.LineTotalCents,
+                    UnitCostCents = unitCosts.GetValueOrDefault(x.ProductId)
                 })
                 .ToList()
         };

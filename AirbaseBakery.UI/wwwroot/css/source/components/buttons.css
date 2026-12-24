@@ -1,8 +1,13 @@
+/* Bootstrap button overrides aligned with Okapi Bakehouse tokens, radii & states */
 .btn {
-    font-weight: 600;
-    border-radius: 999px;
-    padding: .6rem 1.35rem;
-    transition: transform var(--ab-transition), box-shadow var(--ab-transition), background-color var(--ab-transition), border-color var(--ab-transition), color var(--ab-transition);
+    font-family: var(--font-1);
+    font-weight: 700;
+    font-size: var(--text-sm);
+    border-radius: var(--radius-sm);
+    border-width: 2px;
+    padding: 10px 18px;
+    line-height: 1.15;
+    transition: transform var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .btn:hover:not(:disabled) {
@@ -10,57 +15,109 @@
 }
 
 .btn:active:not(:disabled) {
-    transform: translateY(0);
+    transform: translateY(1px);
 }
 
-.btn-primary,
-.btn-accent {
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--ab-blue-950) 14%, transparent);
+.btn:focus-visible {
+    outline: 3px solid var(--color-2);
+    outline-offset: 2px;
+    box-shadow: none;
 }
 
-.btn-primary:hover:not(:disabled),
-.btn-accent:hover:not(:disabled) {
-    box-shadow: 0 6px 16px color-mix(in srgb, var(--ab-blue-950) 20%, transparent);
+.btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 .btn-sm {
-    padding: .35rem .9rem;
+    padding: 6px 12px;
+    font-size: var(--text-xs);
+}
+
+.btn-lg {
+    padding: 14px 24px;
+    font-size: var(--text-btn);
 }
 
 .btn-primary {
-    --bs-btn-bg: var(--ab-blue-700);
-    --bs-btn-border-color: var(--ab-blue-700);
-    --bs-btn-hover-bg: var(--ab-blue-900);
-    --bs-btn-hover-border-color: var(--ab-blue-900);
-    --bs-btn-active-bg: var(--ab-blue-950);
-    --bs-btn-active-border-color: var(--ab-blue-950);
-    --bs-btn-disabled-bg: var(--ab-blue-600);
-    --bs-btn-disabled-border-color: var(--ab-blue-600);
+    --bs-btn-color: var(--color-1);
+    --bs-btn-bg: var(--color-6);
+    --bs-btn-border-color: var(--color-2);
+    --bs-btn-hover-color: var(--color-1);
+    --bs-btn-hover-bg: var(--ok-primary-hover);
+    --bs-btn-hover-border-color: var(--color-2);
+    --bs-btn-active-color: var(--color-1);
+    --bs-btn-active-bg: var(--ok-primary-active);
+    --bs-btn-active-border-color: var(--color-2);
+    --bs-btn-disabled-color: var(--color-1);
+    --bs-btn-disabled-bg: var(--ok-primary-disabled);
+    --bs-btn-disabled-border-color: var(--ok-border-soft);
+}
+
+.btn-accent,
+.btn-warning {
+    --bs-btn-color: var(--color-2);
+    --bs-btn-bg: var(--color-5);
+    --bs-btn-border-color: var(--color-2);
+    --bs-btn-hover-color: var(--color-2);
+    --bs-btn-hover-bg: var(--color-3);
+    --bs-btn-hover-border-color: var(--color-2);
+    --bs-btn-active-color: var(--color-2);
+    --bs-btn-active-bg: var(--ok-orange-hover);
+    --bs-btn-active-border-color: var(--color-2);
 }
 
 .btn-outline-primary {
-    --bs-btn-color: var(--ab-blue-700);
-    --bs-btn-border-color: var(--ab-blue-700);
-    --bs-btn-hover-bg: var(--ab-blue-700);
-    --bs-btn-hover-border-color: var(--ab-blue-700);
-    --bs-btn-active-bg: var(--ab-blue-900);
-    --bs-btn-active-border-color: var(--ab-blue-900);
+    --bs-btn-color: var(--color-2);
+    --bs-btn-bg: var(--color-1);
+    --bs-btn-border-color: var(--color-2);
+    --bs-btn-hover-color: var(--color-2);
+    --bs-btn-hover-bg: var(--color-4);
+    --bs-btn-hover-border-color: var(--color-2);
+    --bs-btn-active-color: var(--color-1);
+    --bs-btn-active-bg: var(--color-2);
+    --bs-btn-active-border-color: var(--color-2);
 }
 
-.btn-outline-light {
-    --bs-btn-color: #fff;
-    --bs-btn-border-color: rgba(255, 255, 255, .7);
-    --bs-btn-hover-bg: #fff;
-    --bs-btn-hover-color: var(--ab-blue-900);
-    --bs-btn-hover-border-color: #fff;
+.btn-outline-secondary,
+.btn-secondary {
+    --bs-btn-color: var(--color-2);
+    --bs-btn-bg: var(--ok-surface-soft);
+    --bs-btn-border-color: var(--color-2);
+    --bs-btn-hover-color: var(--color-2);
+    --bs-btn-hover-bg: var(--color-9);
+    --bs-btn-hover-border-color: var(--color-2);
+    --bs-btn-active-color: var(--color-1);
+    --bs-btn-active-bg: var(--color-2);
+    --bs-btn-active-border-color: var(--color-2);
 }
 
-.btn-accent {
-    --bs-btn-color: #fff;
-    --bs-btn-bg: var(--ab-red-700);
-    --bs-btn-border-color: var(--ab-red-700);
-    --bs-btn-hover-color: #fff;
-    --bs-btn-hover-bg: color-mix(in srgb, var(--ab-red-700) 88%, black);
-    --bs-btn-hover-border-color: color-mix(in srgb, var(--ab-red-700) 88%, black);
-    --bs-btn-active-bg: color-mix(in srgb, var(--ab-red-700) 70%, black);
+.btn-outline-danger,
+.btn-danger {
+    --bs-btn-color: var(--color-12);
+    --bs-btn-bg: var(--color-10);
+    --bs-btn-border-color: var(--color-12);
+    --bs-btn-hover-color: var(--color-1);
+    --bs-btn-hover-bg: var(--color-12);
+    --bs-btn-hover-border-color: var(--color-12);
+    --bs-btn-active-color: var(--color-1);
+    --bs-btn-active-bg: var(--color-2);
+    --bs-btn-active-border-color: var(--color-2);
+}
+
+.btn-light {
+    --bs-btn-color: var(--color-2);
+    --bs-btn-bg: var(--color-3);
+    --bs-btn-border-color: var(--color-2);
+    --bs-btn-hover-color: var(--color-2);
+    --bs-btn-hover-bg: var(--color-9);
+    --bs-btn-hover-border-color: var(--color-2);
+}
+
+.btn-link {
+    --bs-btn-color: var(--color-2);
+    --bs-btn-hover-color: var(--color-6);
+    --bs-btn-active-color: var(--color-11);
+    border-width: 0;
+    text-underline-offset: 0.2em;
 }

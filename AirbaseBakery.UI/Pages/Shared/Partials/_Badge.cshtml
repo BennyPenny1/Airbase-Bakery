@@ -1,0 +1,22 @@
+@model AirbaseBakery.UI.ViewModels.BadgeModel
+@{
+    string variantClass = Model.Variant switch
+    {
+        "dark" => "m-badge-2",
+        "primary" => "m-badge m-badge--primary",
+        "sunflower" => "m-badge m-badge--sunflower",
+        "orange" => "m-badge m-badge--orange",
+        "wine" => "m-badge m-badge--wine",
+        "blush" => "m-badge m-badge--blush",
+        "burst" => "m-burst",
+        _ => "m-badge"
+    };
+    string css = string.IsNullOrWhiteSpace(Model.CssClass) ? variantClass : $"{variantClass} {Model.CssClass}";
+}
+<span class="@css">
+    @if (!string.IsNullOrWhiteSpace(Model.IconName))
+    {
+        <icon name="@Model.IconName" size="12"/>
+    }
+    <span>@Model.Text</span>
+</span>

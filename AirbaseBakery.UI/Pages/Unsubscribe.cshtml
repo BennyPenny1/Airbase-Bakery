@@ -1,0 +1,37 @@
+@page
+@using AirbaseBakery.UI.ViewModels
+@model AirbaseBakery.UI.Pages.UnsubscribeModel
+@{ ViewData["Title"] = "Unsubscribe"; }
+
+<div class="mx-auto my-4" style="max-width: 36rem;">
+    <div class="panel @(Model.Unsubscribed ? "ok-card--ice" : "ok-card--blush") text-center py-5 px-4">
+        @if (Model.Unsubscribed)
+        {
+            <div class="mb-3">
+                <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                         model='new BadgeModel("Alerts updated", Variant: "dark")'/>
+            </div>
+            <h1 class="m-text-6 mb-3">You've been unsubscribed</h1>
+            <p class="mb-4">You won't receive any more pickup date alert emails from Airbase Bakery. You can always opt back in from the shop or your account settings.</p>
+            <div class="d-flex justify-content-center">
+                <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                         model='new ButtonModel("Return to the shop", Variant: "primary", AspPage: "/Catalog")'/>
+            </div>
+        }
+        else
+        {
+            <div class="mb-3">
+                <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                         model='new BadgeModel("Link expired", Variant: "wine")'/>
+            </div>
+            <h1 class="m-text-6 mb-3">Unsubscribe link not recognized</h1>
+            <p class="mb-4">That link may have expired or already been used. If you have an account, you can manage alerts directly in your account settings.</p>
+            <div class="d-flex flex-wrap justify-content-center gap-3">
+                <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                         model='new ButtonModel("Contact Airbase Bakery", Variant: "primary", AspPage: "/Contact")'/>
+                <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                         model='new ButtonModel("Return to the shop", Variant: "outline", AspPage: "/Catalog")'/>
+            </div>
+        }
+    </div>
+</div>

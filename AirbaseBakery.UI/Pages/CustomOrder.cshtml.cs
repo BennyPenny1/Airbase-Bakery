@@ -1,0 +1,263 @@
+using System.Security.Claims;
+using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Options;
+using AirbaseBakery.Core.Security;
+using AirbaseBakery.Core.Services;
+using AirbaseBakery.UI.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace AirbaseBakery.UI.Pages;
+
+/// <summary>
+/// Customer-facing private quote review, in-site Stripe Payment Element checkout, and decline flow
+/// for an approved Custom Bake or Custom Pickup Date request.
+/// </summary>
+public class CustomOrderModel(
+    StoreDbContext db,
+    StripePaymentIntents stripe,
+    IOptions<StripeOptions> stripeOptions,
+    SiteCopyReader siteCopyReader,
+    TimeProvider clock,
+    ILogger<CustomOrderModel> logger) : PageModel
+{
+    public string Token { get; private set; } = string.Empty;
+    public CustomRequest CustomRequest { get; private set; } = null!;
+    public Order Order { get; private set; } = null!;
+    public Dictionary<int, string?> ImagePaths { get; private set; } = [];
+    public string? PickupInstructions { get; private set; }
+
+    public string PublishableKey { get; private set; } = string.Empty;
+    public string ClientSecret { get; private set; } = string.Empty;
+    public string ReturnUrl { get; private set; } = string.Empty;
+    public string CustomerEmail { get; private set; } = string.Empty;
+    public string? PaymentErrorMessage { get; private set; }
+
+    public bool JustPaid { get; private set; }
+    public bool PaymentIntentProcessing { get; private set; }
+
+    public bool IsPaid =>
+        CustomRequest.Status is CustomRequestStatuses.Paid or CustomRequestStatuses.Completed ||
+        Order.PaymentStatus == PaymentStatuses.Paid;
+
+    public bool IsDeclinedByOwner => CustomRequest.Status == CustomRequestStatuses.Declined;
+
+    public bool IsCancelled =>
+        !IsPaid &&
+        (CustomRequest.Status == CustomRequestStatuses.RejectedByCustomer ||
+         Order.PaymentStatus is PaymentStatuses.Expired or PaymentStatuses.Failed or PaymentStatuses.Refunded);
+
+    public bool IsAwaitingPayment =>
+        !IsPaid &&
+        !IsDeclinedByOwner &&
+        !IsCancelled &&
+        CustomRequest.Status == CustomRequestStatuses.Quoted &&
+        Order.PaymentStatus == PaymentStatuses.Pending;
+
+    public bool IsProcessingPayment => IsAwaitingPayment && (JustPaid || PaymentIntentProcessing);
+
+    public bool CanPayNow =>
+        IsAwaitingPayment &&
+        !IsProcessingPayment &&
+        string.IsNullOrWhiteSpace(PaymentErrorMessage) &&
+        !string.IsNullOrWhiteSpace(ClientSecret);
+
+    public async Task<IActionResult> OnGetAsync(
+        string token,
+        int? paid = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return NotFound();
+        }
+
+        CustomRequest? req = await db.CustomRequests
+            .Include(r => r.Order)
+            .ThenInclude(o => o!.Items)
+            .FirstOrDefaultAsync(r => r.QuoteToken == token, cancellationToken);
+        if (req?.Order is null)
+        {
+            return NotFound();
+        }
+
+        Token = token;
+        CustomRequest = req;
+        Order = req.Order;
+        JustPaid = paid == 1;
+
+        await TryLinkSignedInCustomerAsync(req, req.Order, cancellationToken);
+
+        var productIds = Order.Items
+            .Where(i => i.ProductId.HasValue)
+            .Select(i => i.ProductId!.Value)
+            .Distinct()
+            .ToList();
+        if (productIds.Count > 0)
+        {
+            ImagePaths = await db.Products.AsNoTracking()
+                .Where(p => productIds.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id, p => p.ImagePath, cancellationToken);
+        }
+
+        PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
+
+        if (!IsAwaitingPayment)
+        {
+            return Page();
+        }
+
+        await LoadStripePaymentIntentAsync(token, cancellationToken);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnGetStatusAsync(string token, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return NotFound();
+        }
+
+        var row = await db.CustomRequests.AsNoTracking()
+            .Where(r => r.QuoteToken == token && r.Order != null)
+            .Select(r => new { RequestStatus = r.Status, PaymentStatus = r.Order!.PaymentStatus })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (row is null)
+        {
+            return NotFound();
+        }
+
+        bool paid = row.PaymentStatus == PaymentStatuses.Paid ||
+                    row.RequestStatus is CustomRequestStatuses.Paid or CustomRequestStatuses.Completed;
+        return new JsonResult(new { paid, status = row.PaymentStatus, requestStatus = row.RequestStatus });
+    }
+
+    public async Task<IActionResult> OnPostDeclineQuoteAsync(string token, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return NotFound();
+        }
+
+        CustomRequest? req = await db.CustomRequests
+            .Include(r => r.Order)
+            .FirstOrDefaultAsync(r => r.QuoteToken == token, cancellationToken);
+        if (req?.Order is null)
+        {
+            return NotFound();
+        }
+
+        if (req.Status != CustomRequestStatuses.Quoted || req.Order.PaymentStatus != PaymentStatuses.Pending)
+        {
+            TempData.Error("This custom order quote can no longer be declined.");
+            return RedirectToPage("/CustomOrder", new { token });
+        }
+
+        req.Status = CustomRequestStatuses.RejectedByCustomer;
+        req.CustomerRespondedAt = clock.GetUtcNow();
+        req.Order.PaymentStatus = PaymentStatuses.Expired;
+        await db.SaveChangesAsync(cancellationToken);
+
+        TempData.Success("You've declined this custom order quote. No payment was taken.");
+        return RedirectToPage("/CustomOrder", new { token });
+    }
+
+    private async Task TryLinkSignedInCustomerAsync(
+        CustomRequest req,
+        Order order,
+        CancellationToken cancellationToken)
+    {
+        if (User.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        string? signedInUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(signedInUserId))
+        {
+            return;
+        }
+
+        // Do not reassign a guest customer's order to the bakery owner if the owner previews the link.
+        string? signedInEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity.Name;
+        bool isOwnerPreviewing = User.IsInRole(Roles.Owner) &&
+                                 !string.Equals(signedInEmail, req.Email, StringComparison.OrdinalIgnoreCase);
+        if (isOwnerPreviewing)
+        {
+            return;
+        }
+
+        bool changed = false;
+        if (order.CustomerId.StartsWith("guest:", StringComparison.OrdinalIgnoreCase))
+        {
+            order.CustomerId = signedInUserId;
+            changed = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(req.CustomerId))
+        {
+            req.CustomerId = signedInUserId;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    private async Task LoadStripePaymentIntentAsync(string token, CancellationToken cancellationToken)
+    {
+        StripeOptions options = stripeOptions.Value;
+        if (!options.IsConfigured)
+        {
+            logger.LogWarning("Stripe checkout unavailable for custom order {OrderId}", Order.Id);
+            PaymentErrorMessage = "Secure online payment is temporarily unavailable. Please contact Airbase Bakery to complete your payment.";
+            return;
+        }
+
+        PublishableKey = options.PublishableKey!;
+        CustomerEmail = User.FindFirstValue(ClaimTypes.Email) ?? CustomRequest.Email;
+        string origin = !string.IsNullOrWhiteSpace(options.PublicOrigin)
+            ? options.PublicOrigin.TrimEnd('/')
+            : $"{Request.Scheme}://{Request.Host}";
+        ReturnUrl = $"{origin}/CustomOrder/{Uri.EscapeDataString(token)}?paid=1";
+
+        try
+        {
+            Stripe.PaymentIntent paymentIntent;
+            if (string.IsNullOrWhiteSpace(Order.StripePaymentIntentId))
+            {
+                paymentIntent = await stripe.CreateAsync(Order, cancellationToken);
+                Order.StripePaymentIntentId = paymentIntent.Id;
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            else
+            {
+                paymentIntent = await stripe.GetAsync(Order.StripePaymentIntentId, cancellationToken);
+            }
+
+            if (paymentIntent.Status is "succeeded" or "processing")
+            {
+                PaymentIntentProcessing = true;
+                return;
+            }
+
+            if (paymentIntent.Status == "canceled" || string.IsNullOrWhiteSpace(paymentIntent.ClientSecret))
+            {
+                PaymentErrorMessage = "This payment session is no longer active. Please reach out to Airbase Bakery for assistance.";
+                return;
+            }
+
+            ClientSecret = paymentIntent.ClientSecret;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Could not create or load payment intent for custom order {OrderId}", Order.Id);
+            PaymentErrorMessage = "Secure payment is temporarily unavailable. Please try again shortly or contact Airbase Bakery.";
+        }
+    }
+}

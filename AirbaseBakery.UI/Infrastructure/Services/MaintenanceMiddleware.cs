@@ -1,5 +1,6 @@
 using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Security;
+using AirbaseBakery.Core.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 
@@ -7,16 +8,22 @@ namespace AirbaseBakery.UI.Infrastructure;
 
 public sealed class MaintenanceMiddleware(
     RequestDelegate next,
-    IOptionsMonitor<MaintenanceOptions> options,
     IDataProtectionProvider dataProtection)
 {
     private const string BypassCookie = "ab_maint_bypass";
     private const string BypassPurpose = "AirbaseBakery.MaintenanceBypass";
     private const string BypassPayload = "owner";
 
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, StoreConfigReader storeConfig)
     {
-        if (!options.CurrentValue.Enabled || IsAllowedPath(context.Request.Path) || HasBypass(context))
+        if (IsAllowedPath(context.Request.Path) || HasBypass(context))
+        {
+            await next(context);
+            return;
+        }
+
+        ResolvedStoreConfig config = await storeConfig.GetAsync(context.RequestAborted);
+        if (!config.MaintenanceEnabled)
         {
             await next(context);
             return;
@@ -47,6 +54,8 @@ public sealed class MaintenanceMiddleware(
 
     private static bool IsAllowedPath(PathString path) =>
         path.StartsWithSegments("/Maintenance") ||
+        path.StartsWithSegments("/suprise", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/surprise", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/healthz") ||
         path.Equals("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/Identity/Account/LoginWith2fa", StringComparison.OrdinalIgnoreCase) ||

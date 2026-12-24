@@ -33,6 +33,7 @@ public sealed class FakeStripe : HttpMessageHandler
 
     public List<Call> Calls { get; } = [];
     public Dictionary<string, Intent> Intents { get; } = [];
+    public List<string> RefundIds { get; } = [];
 
     /// <summary>A Stripe that accepts the configured test key.</summary>
     public static FakeStripe Accepting() => new(false);
@@ -101,6 +102,25 @@ public sealed class FakeStripe : HttpMessageHandler
             return Intents.TryGetValue(path["/v1/payment_intents/".Length..], out Intent? existing)
                 ? Ok(existing)
                 : Error(HttpStatusCode.NotFound, "invalid_request_error", "No such payment_intent");
+        }
+
+        if (request.Method == HttpMethod.Post && path == "/v1/refunds")
+        {
+            string pi = form.GetValueOrDefault("payment_intent", string.Empty);
+            int amount = int.TryParse(form.GetValueOrDefault("amount"), out int a) ? a : 0;
+            string refundId = "re_fake_" + (RefundIds.Count + 1);
+            RefundIds.Add(refundId);
+            return Json(
+                HttpStatusCode.OK,
+                new Dictionary<string, object?>
+                {
+                    ["id"] = refundId,
+                    ["object"] = "refund",
+                    ["amount"] = amount,
+                    ["currency"] = "usd",
+                    ["payment_intent"] = pi,
+                    ["status"] = "succeeded"
+                });
         }
 
         return Error(HttpStatusCode.NotFound, "invalid_request_error", $"Unexpected request {request.Method} {path}");

@@ -1,0 +1,25 @@
+.settings-channel-row,
+.settings-preview-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+}
+
+.settings-channel-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--color-2);
+    background: var(--color-4);
+    color: var(--color-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}

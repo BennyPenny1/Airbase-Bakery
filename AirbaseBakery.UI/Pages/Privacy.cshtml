@@ -1,5 +1,6 @@
 ﻿@page
 @using System.Globalization
+@using AirbaseBakery.UI.ViewModels
 @model PrivacyModel
 @*
     Privacy notice for Airbase Bakery.
@@ -8,14 +9,17 @@
 *@
 @{
     ViewData["Title"] = "Privacy notice";
+    string lastUpdatedLabel = $"Last updated {Model.LastUpdated.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}";
 }
 <article class="mx-auto privacy">
-    <p class="eyebrow">The small print (sorry)</p>
-    <h1 class="display-6 mb-2">Privacy notice</h1>
-    <p class="text-muted">Last
-        updated @Model.LastUpdated.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</p>
+    <header class="privacy-header mb-4">
+        <p class="eyebrow mb-1">The small print (sorry)</p>
+        <h1 class="m-text-6 mb-3">Privacy notice</h1>
+        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
+                 model='new BadgeModel(lastUpdatedLabel, Variant: "dark")'/>
+    </header>
 
-    <div class="panel">
+    <div class="panel privacy-body">
         <p class="lead">
             You're here for baked goods, not a privacy policy. Unfortunately,
             this bit has to be here. Nobody's forcing you to read it though!
@@ -56,8 +60,8 @@
         <p>
             Be aware that I will take note when you decide not to buy those three cinnamon rolls in your basket
         </p>
-        <div class="table-responsive">
-            <table class="table align-top">
+        <div class="table-responsive privacy-table-wrap">
+            <table class="table align-top privacy-table mb-0">
                 <thead>
                 <tr>
                     <th scope="col">Information</th>
@@ -97,8 +101,8 @@
         <p>
             Believe it or not, there are some things even I wouldn't want to know about you.
         </p>
-        <div class="table-responsive">
-            <table class="table align-top">
+        <div class="table-responsive privacy-table-wrap">
+            <table class="table align-top privacy-table mb-0">
                 <thead>
                 <tr>
                     <th scope="col">Information</th>
@@ -125,7 +129,7 @@
                 </tbody>
             </table>
         </div>
-        <p>
+        <p class="mt-3">
             This part bears repeating: I DO NOT see your credit card details.
             Stripe handles all of that. They send us only the information needed
             to confirm your payment and manage your order. Your card number,
@@ -224,15 +228,17 @@
         </p>
 
         <h2 class="h4 mt-4">Children</h2>
-        <p>
+        <p class="mb-0">
             As much as we'd love for little Timmy steal his mom's credit card to buy some goods, I guess I'm supposed
             to discourage that. Be discouraged Timmy.
         </p>
     </div>
 
-    <h2 class="h5 mt-4">Still have questions?</h2>
-    <p>
-        Contact Carmen, the least legally qualified person to answer your questions!
-    </p>
-    <partial name="/Pages/Shared/_ContactOptions.cshtml"/>
+    <section class="privacy-contact-box mt-4" aria-labelledby="privacy-questions-heading">
+        <h2 id="privacy-questions-heading" class="m-text-3 mb-2">Still have questions?</h2>
+        <p class="mb-3">
+            Contact Carmen, the least legally qualified person to answer your questions!
+        </p>
+        <partial name="/Pages/Shared/_ContactOptions.cshtml"/>
+    </section>
 </article>

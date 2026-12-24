@@ -1,49 +1,41 @@
 ﻿@using AirbaseBakery.Core.Models
-@using AirbaseBakery.Core.Security
 @using AirbaseBakery.UI.Infrastructure
 @using Microsoft.Extensions.Options
 @inject IOptions<BrandingOptions> Branding
-<!DOCTYPE html>
-@inject CartCookie Cart
 @inject SiteCopyReader SiteCopyReader
+@inject SiteThemeReader SiteThemeReader
 @{
-    string path = Context.Request.Path.Value ?? "/";
-
-    string Active(string prefix)
-    {
-        return (prefix == "/" ? path == "/" : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ? "active" : string.Empty;
-    }
-
-    int cartCount = Cart.ItemCount;
-    SiteCopy siteCopy = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Error", StringComparison.OrdinalIgnoreCase) ? new SiteCopy() : await SiteCopyReader.GetAsync();
+    bool isErrorPage = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Error", StringComparison.OrdinalIgnoreCase);
+    SiteCopy siteCopy = isErrorPage ? new SiteCopy() : await SiteCopyReader.GetAsync();
+    ResolvedTheme theme = isErrorPage ? SiteThemeReader.GetDefault() : await SiteThemeReader.GetAsync();
+    bool isOwnerArea = (Context.Request.Path.Value ?? string.Empty).StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);
 }
+<!DOCTYPE html>
 <html lang="en-US">
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>@(ViewData["Title"] is string title ? title + " · " : string.Empty)Airbase Bakery</title>
     <meta name="description"
-          content="Airbase Bakery: home-baked cinnamon rolls made with faith, family and care. Order ahead for pickup."/>
-    <meta name="theme-color" content="@Branding.Value.ThemeColor"/>
-    <link rel="icon" href="@(Branding.Value.SafeLogoUrl ?? "~/img/brand-icon.svg")" asp-append-version="true"/>
+          content="Airbase Bakery: home-baked cinnamon rolls made with faith, family and care. Order ahead for local pickup."/>
+    <meta name="theme-color" content="@theme.Primary"/>
+    <link rel="icon" href="@(theme.FaviconUrl ?? "~/img/brand-icon.svg")" asp-append-version="true"/>
     <meta name="color-scheme" content="light"/>
-    <style>@Html.Raw(Branding.Value.ThemeCss())html {
-            color-scheme: light;
-            background-color: var(--ab-cream, #f7f9fc)
-        }
-
-        @@view-transition {
-            navigation: auto
-        }</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Host+Grotesk:wght@400..700&family=Playpen+Sans:wght@500;600&display=swap"/>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/css/site.min.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/AirbaseBakery.UI.styles.css" asp-append-version="true"/>
+    <style>@Html.Raw(theme.ThemeCss())html { color-scheme: light; background-color: var(--color-1); } @@view-transition { navigation: auto; }</style>
     @await RenderSectionAsync("Head", false)
 </head>
-<body>
+<body class="@(isOwnerArea ? "is-owner-body" : string.Empty)">
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/lib/htmx/htmx.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
+<script src="~/js/okapi-motion.js" asp-append-version="true"></script>
 <div id="page-shell"
      hx-target="#page-shell"
      hx-select="#page-shell"
@@ -51,113 +43,27 @@
      hx-history-elt
      hx-history="false">
     <a class="skip-link" href="#main">Skip to content</a>
-    @if (!string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar))
-    {
-        <div class="announcement" hx-boost="true">@siteCopy.AnnouncementBar ·
-            <a asp-page="/CustomRequest">Custom orders welcome</a></div>
-    }
-    <header class="site-nav sticky-top" hx-boost="true">
-        <nav class="navbar navbar-expand-lg py-2" aria-label="Main">
-            <div class="container">
-                <a class="brand" asp-area="" asp-page="/Index">
-                    <icon name="brand-mark" class="brand-mark"/>
-                    <span><span class="brand-name">Airbase Bakery</span><span class="brand-tag">Faith · Family · Fresh</span></span>
-                </a>
-                <div class="d-flex align-items-center gap-1 order-lg-last">
-                    <a class="nav-link cart-link px-2 @Active("/Cart")"
-                       asp-area=""
-                       asp-page="/Cart"
-                       aria-label="Cart, @cartCount items">
-                        <icon name="cart" size="26"/>
-                        @if (cartCount > 0)
-                        {
-                            <span class="cart-count" data-cart-count>@cartCount</span>
-                        }
-                    </a>
-                    <button class="navbar-toggler border-0"
-                            type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#mainNav"
-                            aria-controls="mainNav"
-                            aria-expanded="false"
-                            aria-label="Toggle navigation">
-                        <span class="navbar-toggler-icon"></span>
-                    </button>
-                </div>
-                <div class="collapse navbar-collapse" id="mainNav">
-                    <ul class="navbar-nav mx-lg-auto gap-lg-1">
-                        <li class="nav-item"><a class="nav-link @Active("/")" asp-area="" asp-page="/Index">Home</a>
-                        </li>
-                        <li class="nav-item"><a class="nav-link @Active("/Catalog")" asp-area="" asp-page="/Catalog">My
-                                bakes</a></li>
-                        <li class="nav-item"><a class="nav-link @Active("/About")" asp-area="" asp-page="/About">About
-                                me</a>
-                        </li>
-                        @if (User.IsInRole(Roles.Owner))
-                        {
-                            <li class="nav-item"><a class="nav-link @Active("/Owner")"
-                                                    asp-area=""
-                                                    asp-page="/Owner/Index">Owner
-                                    tools</a></li>
-                        }
-                    </ul>
-                    <partial name="/Pages/Shared/_LoginPartial.cshtml"/>
-                </div>
-            </div>
-        </nav>
-    </header>
 
-    <main id="main" tabindex="-1">
+    <partial name="/Pages/Shared/Partials/_Navbar.cshtml" model="siteCopy"/>
+
+    <main id="main" tabindex="-1" class="@(ViewData["FullWidth"] is true ? "main-fullwidth" : "main-contained")">
         @if (ViewData["FullWidth"] is true)
         {
             @RenderBody()
         }
         else
         {
-            <div class="container py-4 py-lg-5">
+            <div class="container ok-page-container">
                 <partial name="/Pages/Shared/_StatusMessage.cshtml"/>
                 @RenderBody()
             </div>
         }
     </main>
 
-    <div class="stripe-divider" aria-hidden="true"></div>
-    <footer class="site-footer" hx-boost="true">
-        <div class="container">
-            <div class="row g-4">
-                <div class="col-lg-5">
-                    <a class="brand mb-3" asp-area="" asp-page="/Index">
-                        <icon name="brand-mark" class="brand-mark"/>
-                        <span class="brand-name">Airbase Bakery</span>
-                    </a>
-                    <p>@siteCopy.FooterAbout</p>
-                    @if (!string.IsNullOrWhiteSpace(siteCopy.FooterVerse))
-                    {
-                        <p class="verse mb-0">&ldquo;@siteCopy.FooterVerse&rdquo; @siteCopy.FooterVerseReference</p>
-                    }
-                </div>
-                <div class="col-6 col-lg-3">
-                    <h2>Visit</h2>
-                    <ul class="list-unstyled">
-                        <li><a asp-area="" asp-page="/Catalog">My bakes</a></li>
-                        <li><a asp-area="" asp-page="/CustomRequest">Custom orders</a></li>
-                        <li><a asp-area="" asp-page="/About">About me</a></li>
-                        <li><a asp-area="" asp-page="/Cart">Your cart</a></li>
-                    </ul>
-                </div>
-                <div class="col-6 col-lg-4">
-                    <h2>Ordering</h2>
-                    <p class="mb-2">Online orders are for free pickup. For delivery or short-notice orders, get in touch
-                        first.</p>
-                    <partial name="/Pages/Shared/_ContactOptions.cshtml"/>
-                </div>
-            </div>
-            <div class="footer-bottom d-flex flex-wrap justify-content-between gap-2">
-                <span>&copy; @DateTime.UtcNow.Year Airbase Bakery · Made with faith and care</span>
-                <a asp-area="" asp-page="/Privacy">Privacy</a>
-            </div>
-        </div>
-    </footer>
+    @if (!isOwnerArea)
+    {
+        <partial name="/Pages/Shared/Partials/_Footer.cshtml" model="siteCopy"/>
+    }
     @await RenderSectionAsync("Scripts", false)
 </div>
 </body>

@@ -1,107 +1,238 @@
+/* Okapi Bakehouse Cards, Panels, Section Headers, Quantity Steppers & Pickup Rail */
+
+/* Section Header Partial */
+.ok-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--sp-5) var(--sp-8);
+}
+
+.ok-section-head.is-centered {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.ok-section-head__title {
+    margin: 0;
+}
+
+.ok-section-head__lead {
+    margin: var(--sp-4) 0 0;
+    max-width: 34em;
+}
+
+.ok-section-head.is-centered .ok-section-head__lead {
+    margin-inline: auto;
+}
+
+.ok-section-head__note {
+    display: inline-block;
+    margin: var(--sp-3) 0 0;
+    transform: rotate(-3deg);
+    transform-origin: 0 50%;
+}
+
+/* Okapi Card Accent Modifiers */
+.ok-card--sunflower { background: var(--color-3); color: var(--color-2); }
+.ok-card--butter { background: var(--color-4); color: var(--color-2); }
+.ok-card--orange { background: var(--color-5); color: var(--color-2); }
+.ok-card--fuchsia { background: var(--color-7); color: var(--color-2); }
+.ok-card--ice { background: var(--color-8); color: var(--color-2); }
+.ok-card--cyan { background: var(--color-9); color: var(--color-2); }
+.ok-card--blush { background: var(--color-10); color: var(--color-2); }
+.ok-card--lavender { background: var(--color-13); color: var(--color-2); }
+.ok-card--neutral { background: var(--color-1); color: var(--color-2); border: 2px solid var(--color-2); }
+
+.ok-card__step {
+    padding-inline: var(--sp-1);
+    font-size: 21px;
+    color: var(--color-2);
+}
+
+.ok-card__meta {
+    margin-top: auto;
+    padding: 0 var(--sp-1);
+}
+
+/* Bake Cards (Catalog & Featured) */
 .bake-card {
-    background: #fff;
-    border: 1px solid var(--bs-border-color);
-    border-radius: var(--ab-radius);
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
     overflow: hidden;
-    box-shadow: var(--ab-shadow);
+    box-shadow: var(--shadow-1);
     display: flex;
     flex-direction: column;
     height: 100%;
-    transition: transform var(--ab-transition), box-shadow var(--ab-transition), border-color var(--ab-transition);
+    padding: var(--sp-3);
+    gap: var(--sp-3);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .bake-card:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--ab-shadow-lg);
-    border-color: color-mix(in srgb, var(--ab-blue-700) 25%, var(--bs-border-color));
-}
-
-.bake-card .media img {
-    transition: transform .45s cubic-bezier(.22, 1, .36, 1);
-}
-
-.bake-card:hover .media img {
-    transform: scale(1.03);
+    transform: translateY(-4px) rotate(-0.5deg);
 }
 
 .bake-card .media {
+    position: relative;
     aspect-ratio: 4 / 3;
-    background: var(--ab-blue-100);
+    border-radius: var(--radius-sm);
+    background: var(--color-4);
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
 }
 
-.bake-card .body {
-    padding: 1.25rem 1.25rem 1.4rem;
+.bake-card .media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bake-card:hover .media img {
+    transform: scale(1.04);
+}
+
+.bake-card .price-tag {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--sp-1);
+    font-family: var(--font-1);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--color-2);
+    white-space: nowrap;
+}
+
+.bake-card .price-tag del {
+    color: var(--ok-muted);
+    font-size: 14px;
+    font-weight: 500;
+    margin-right: var(--sp-1);
+}
+
+.bake-card .price-tag .per {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ok-muted);
+}
+
+.bake-card .rolling-offer {
+    font-family: var(--font-2);
+    font-size: 13.5px;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    color: var(--color-2);
+}
+
+.bake-card .bake-card-form {
     display: flex;
     flex-direction: column;
-    gap: .5rem;
+    gap: var(--sp-2);
+}
+
+.bake-card .rolling-nudge {
+    font-size: 13px;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-sm);
+    background: var(--ok-surface-soft);
+    color: var(--color-2);
+    font-weight: 600;
+}
+
+.bake-card .rolling-nudge.is-saving {
+    background: var(--color-9);
+    color: var(--color-2);
+    font-weight: 700;
+}
+
+.bake-card .body {
+    padding: var(--sp-1) var(--sp-1) var(--sp-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
     flex: 1;
 }
 
 .bake-card h3 {
-    font-size: 1.35rem;
+    font-size: 22px;
     margin: 0;
 }
 
 .bake-card p {
-    color: var(--ab-muted);
+    color: var(--ok-muted);
     margin: 0;
+    font-size: 15px;
 }
 
 .qty {
     display: inline-flex;
     align-items: center;
-    border: 1px solid var(--bs-border-color);
-    border-radius: 999px;
-    background: #fff;
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-1);
     overflow: hidden;
 }
 
 .qty button {
     border: 0;
-    background: transparent;
-    width: 2.3rem;
-    height: 2.3rem;
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--ab-blue-800);
+    background: var(--color-4);
+    width: 38px;
+    height: 40px;
+    font-family: var(--font-1);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--color-2);
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
 }
 
 .qty button:hover {
-    background: var(--ab-blue-100);
+    background: var(--color-9);
 }
 
 .qty input {
-    width: 3rem;
+    width: 48px;
     border: 0;
     text-align: center;
-    font-weight: 700;
+    font-family: var(--font-1);
+    font-weight: 800;
+    color: var(--color-2);
+    background: var(--color-1);
     -moz-appearance: textfield;
 }
 
-.qty input::-webkit-outer-spin-button, .qty input::-webkit-inner-spin-button {
+.qty input::-webkit-outer-spin-button,
+.qty input::-webkit-inner-spin-button {
     -webkit-appearance: none;
     margin: 0;
 }
 
+/* Panels */
 .panel {
-    background: #fff;
-    border: 1px solid var(--bs-border-color);
-    border-radius: var(--ab-radius);
-    box-shadow: var(--ab-shadow);
-    padding: clamp(1.25rem, 3vw, 2rem);
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    padding: clamp(20px, 3vw, 32px);
 }
 
+/* Cart Lines & Order Summary */
 .cart-line {
     display: grid;
-    grid-template-columns: 72px 1fr auto;
-    gap: 1rem;
+    grid-template-columns: 76px minmax(0, 1fr) auto;
+    gap: var(--sp-4);
     align-items: center;
-    padding: 1rem 0;
-    border-bottom: 1px solid var(--bs-border-color);
+    padding: var(--sp-4) 0;
+    border-bottom: 2px solid var(--ok-border-soft);
 }
 
 .cart-line:last-child {
@@ -109,12 +240,13 @@
 }
 
 .cart-thumb {
-    width: 72px;
-    height: 72px;
-    border-radius: .75rem;
+    width: 76px;
+    height: 76px;
+    border-radius: var(--radius-sm);
+    border: 2px solid var(--color-2);
     object-fit: cover;
     overflow: hidden;
-    background: var(--ab-blue-100);
+    background: var(--color-4);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -129,7 +261,8 @@
 
 @media (max-width: 480px) {
     .cart-line {
-        grid-template-columns: 56px 1fr;
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+        gap: var(--sp-3);
     }
 
     .cart-thumb {
@@ -138,16 +271,355 @@
     }
 }
 
+.cart-checkout-panel {
+    top: 96px;
+}
+
+@media (max-width: 991.98px) {
+    .cart-checkout-panel {
+        position: static !important;
+    }
+}
+
 .summary-row {
     display: flex;
     justify-content: space-between;
-    padding: .4rem 0;
+    padding: var(--sp-2) 0;
 }
 
 .summary-total {
-    font-size: 1.3rem;
+    font-family: var(--font-1);
+    font-size: 22px;
     font-weight: 800;
-    border-top: 2px solid var(--ab-blue-900);
-    margin-top: .5rem;
-    padding-top: .75rem;
+    border-top: 2px solid var(--color-2);
+    margin-top: var(--sp-2);
+    padding-top: var(--sp-3);
 }
+
+.bake-card-soldout {
+    opacity: 0.85;
+}
+
+.bake-card-badges {
+    position: absolute;
+    top: var(--sp-3);
+    left: var(--sp-3);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    z-index: 3;
+}
+
+.bake-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    padding: 5px 10px 4px;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-1);
+    font-size: var(--text-label);
+    font-weight: 700;
+}
+
+.bake-pill-sale {
+    background: var(--color-6);
+    color: var(--color-1);
+}
+
+.bake-pill-fav {
+    background: var(--color-2);
+    color: var(--color-3);
+}
+
+.bake-soldout-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--ok-scrim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+}
+
+.bake-soldout-tag {
+    background: var(--color-1);
+    color: var(--color-12);
+    border: 2px solid var(--color-2);
+    font-family: var(--font-1);
+    font-weight: 800;
+    font-size: var(--text-sm);
+    padding: var(--sp-2) var(--sp-4);
+    border-radius: var(--radius-pill);
+}
+
+.stock-meter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-sm);
+    background: var(--ok-surface-soft);
+    border: 2px solid var(--ok-border-soft);
+}
+
+.stock-track {
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--ok-border-soft);
+    overflow: hidden;
+}
+
+.stock-fill {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    transition: width 0.25s ease;
+}
+
+.stock-fill.is-ok { background: var(--color-9); }
+.stock-fill.is-low { background: var(--color-5); }
+.stock-fill.is-empty { background: var(--color-12); }
+
+/* Checkout Steps */
+.checkout-steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-6);
+    font-family: var(--font-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--ok-muted);
+}
+
+.checkout-step {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.checkout-step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-pill);
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    color: var(--color-2);
+    font-size: var(--text-xs);
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.checkout-step.is-active {
+    color: var(--color-2);
+}
+
+.checkout-step.is-active .checkout-step-num {
+    background: var(--color-6);
+    color: var(--color-1);
+}
+
+.checkout-step.is-done {
+    color: var(--color-2);
+}
+
+.checkout-step.is-done .checkout-step-num {
+    background: var(--color-9);
+    color: var(--color-2);
+}
+
+/* Dashboard KPI Stat Cards */
+.stat-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    height: 100%;
+    padding: var(--sp-5);
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    color: var(--color-2);
+    box-shadow: var(--ab-shadow-xs);
+    transition: transform var(--transition-fast), background-color var(--transition-fast);
+}
+
+.stat-card:hover {
+    background: var(--color-4);
+    transform: translateY(-2px);
+    color: var(--color-2);
+}
+
+.stat-card.attention {
+    background: var(--color-10);
+    border-color: var(--color-12);
+}
+
+.stat-card .value {
+    font-family: var(--font-1);
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--color-2);
+    letter-spacing: var(--ls-card);
+}
+
+.stat-card.attention .value {
+    color: var(--color-12);
+}
+
+.stat-card .label {
+    font-family: var(--font-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--ok-muted);
+}
+
+/* Segmented Control */
+.segmented-control {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+    padding: var(--sp-1);
+    background: var(--color-4);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-sm);
+}
+
+.seg-btn {
+    padding: 6px 14px;
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-2);
+    text-decoration: none;
+    border-radius: 6px;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.seg-btn:hover {
+    background: var(--color-9);
+    color: var(--color-2);
+}
+
+.seg-btn.active {
+    background: var(--color-2);
+    color: var(--color-1);
+}
+
+/* Customer Pickup Date Selector Rail */
+.pickup-date-rail {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--sp-4);
+    overflow-x: auto;
+    padding: var(--sp-1) var(--sp-1) var(--sp-3);
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+}
+
+.pickup-date-card {
+    flex: 0 0 auto;
+    min-width: 224px;
+    max-width: 276px;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    padding: var(--sp-4) var(--sp-5);
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    color: var(--color-2);
+    box-shadow: var(--ab-shadow-xs);
+    transition: transform var(--transition-fast), background-color var(--transition-fast);
+}
+
+.pickup-date-card:hover {
+    background: var(--color-4);
+    transform: translateY(-2px);
+    color: var(--color-2);
+}
+
+.pickup-date-card.is-selected {
+    background: var(--color-3);
+    border-color: var(--color-2);
+    color: var(--color-2);
+    box-shadow: var(--shadow-1);
+}
+
+.pickup-date-card.is-soldout:not(.is-selected) {
+    opacity: 0.72;
+}
+
+.pickup-date-dow {
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-11);
+}
+
+.pickup-date-title {
+    font-family: var(--font-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--color-2);
+    margin-top: var(--sp-1);
+}
+
+.pickup-date-num {
+    font-family: var(--font-1);
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--color-2);
+}
+
+.pickup-date-window,
+.pickup-date-meta {
+    font-size: var(--text-xs);
+    color: var(--ok-muted);
+    margin-top: var(--sp-1);
+}
+
+.pickup-chip {
+    font-family: var(--font-1);
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: var(--radius-pill);
+}
+
+.pickup-chip-next {
+    background: var(--color-2);
+    color: var(--color-3);
+}
+
+.pickup-chip-sale {
+    background: var(--color-6);
+    color: var(--color-1);
+}
+
+.pickup-date-stock {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+}
+
+.stock-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--color-2);
+    flex: none;
+}
+
+.stock-dot.is-ok { background: var(--color-9); }
+.stock-dot.is-low { background: var(--color-5); }
+.stock-dot.is-empty { background: var(--color-12); }

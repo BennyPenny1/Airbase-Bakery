@@ -1,30 +1,39 @@
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
-public class SiteContentModel(StoreDbContext db, SiteCopyReader reader) : PageModel
+public class SiteContentModel(
+    StoreDbContext db,
+    SiteCopyReader reader,
+    StoreConfigReader storeConfig,
+    IOptions<PrivacyOptions> privacyOptions) : PageModel
 {
     public SiteCopy Copy { get; private set; } = new();
     public List<Testimonial> Testimonials { get; private set; } = [];
+    public DateOnly PrivacyLastUpdated { get; private set; }
 
     public async Task OnGetAsync()
     {
         Copy = await reader.GetAsync();
-        await LoadTestimonialsAsync();
+        await LoadMetaAsync();
     }
 
-    public async Task<IActionResult> OnPostCopyAsync([Bind(Prefix = nameof(Copy))] SiteCopy input)
+    public async Task<IActionResult> OnPostCopyAsync(
+        [Bind(Prefix = nameof(Copy))] SiteCopy input,
+        DateOnly? privacyLastUpdated)
     {
         input.Id = SiteCopy.SettingsId;
         if (!ModelState.IsValid)
         {
             Copy = input;
-            await LoadTestimonialsAsync();
+            await LoadMetaAsync();
             return Page();
         }
 
@@ -38,8 +47,20 @@ public class SiteContentModel(StoreDbContext db, SiteCopyReader reader) : PageMo
             db.Entry(existing).CurrentValues.SetValues(input);
         }
 
+        if (privacyLastUpdated is { } updated)
+        {
+            StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync();
+            if (settings is null)
+            {
+                settings = new StoreSettings { MinimumNoticeDays = StoreCalendar.DefaultNoticeDays };
+                db.StoreSettings.Add(settings);
+            }
+
+            settings.PrivacyLastUpdated = updated;
+        }
+
         await db.SaveChangesAsync();
-        TempData.Success("Site copy saved.");
+        TempData.Success("Site copy and privacy date saved.");
         return RedirectToPage();
     }
 
@@ -87,8 +108,12 @@ public class SiteContentModel(StoreDbContext db, SiteCopyReader reader) : PageMo
         return RedirectToTestimonials();
     }
 
-    private async Task LoadTestimonialsAsync() =>
+    private async Task LoadMetaAsync()
+    {
         Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
+        ResolvedStoreConfig cfg = await storeConfig.GetAsync();
+        PrivacyLastUpdated = cfg.PrivacyLastUpdated ?? DateOnly.FromDateTime(privacyOptions.Value.LastUpdated);
+    }
 
     private RedirectToPageResult RedirectToTestimonials() => RedirectToPage(null, null, null, "testimonials");
 }

@@ -1,20 +1,35 @@
-@* Contact buttons, driven by "Store:Channels" in appsettings.json. *@
-@using AirbaseBakery.Core.Options
-@using Microsoft.Extensions.Options
-@inject IOptions<StoreOptions> Contact
+@* Contact buttons driven by StoreConfigReader (Admin Store Settings with safe defaults). *@
+@using AirbaseBakery.Core.Services
+@inject StoreConfigReader StoreConfig
+@{
+    ResolvedStoreConfig cfg = await StoreConfig.GetAsync();
+}
 <div class="d-flex flex-wrap gap-2">
-    @foreach (ContactChannel channel in Contact.Value.Channels)
+    @foreach (ResolvedContactChannel channel in cfg.Channels)
     {
         if (channel.IsEmail)
         {
-            <a class="btn btn-outline-primary btn-sm" href="@channel.Href" title="@channel.Url">@channel.Text</a>
+            <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" href="@channel.Href" title="@channel.Value">
+                <icon name="@channel.IconName" size="14"/>
+                <span>@(string.IsNullOrWhiteSpace(channel.Subtitle) || channel.Subtitle == channel.Value ? "Email me" : channel.Subtitle)</span>
+            </a>
+        }
+        else if (channel.IsPhone)
+        {
+            <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" href="@channel.Href">
+                <icon name="@channel.IconName" size="14"/>
+                <span>@channel.Name</span>
+            </a>
         }
         else
         {
-            <a class="btn btn-outline-primary btn-sm"
+            <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
                href="@channel.Href"
                rel="noopener"
-               target="_blank">@channel.Text</a>
+               target="_blank">
+                <icon name="@channel.IconName" size="14"/>
+                <span>@(string.IsNullOrWhiteSpace(channel.Subtitle) ? channel.Name : channel.Subtitle)</span>
+            </a>
         }
     }
 </div>

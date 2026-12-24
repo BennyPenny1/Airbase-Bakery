@@ -4,20 +4,21 @@
 
 .slide-sorter {
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: .9rem;
+    gap: var(--sp-4);
 }
 
 .slide-sorter .photo-tile {
-    background: #fff;
-    border: 2px solid var(--bs-border-color);
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
 }
 
 .slide-sorter .photo-tile:first-child {
-    border-color: var(--ab-red);
+    border-color: var(--color-6);
 }
 
 .slide-sorter .slide-fields {
-    padding: .5rem .6rem .2rem;
+    padding: var(--sp-3) var(--sp-3) var(--sp-1);
     cursor: default;
 }
 

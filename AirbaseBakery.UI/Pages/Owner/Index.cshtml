@@ -1,83 +1,176 @@
 @page
+@using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Infrastructure
 @model AirbaseBakery.UI.Pages.Owner.IndexModel
-@{ ViewData["Title"] = "Dashboard"; }
+@{
+    ViewData["Title"] = "Dashboard";
+    ViewData["OwnerSubtitle"] = "Your bakery at a glance — upcoming pickup dates, active orders, and sales.";
+}
 <partial name="_OwnerNav"/>
 
 @if (!Model.StripeConfigured)
 {
-    <div class="alert alert-warning">
+    <div class="alert alert-warning mb-4">
         <strong>Online payments are switched off.</strong> Stripe isn't connected yet, so customers can fill a cart but
-        can't check out.
-        See the "Stripe" section of the README to connect your Stripe account.
+        can't check out. See the Stripe section of the README to connect your account.
     </div>
 }
 else if (Model.StripeTestMode)
 {
-    <div class="alert alert-info"><strong>Stripe test mode:</strong> checkout works, but no real money is taken. Switch
-        to live keys when you're ready to sell.
+    <div class="alert alert-info mb-4">
+        <strong>Stripe test mode:</strong> checkout works, but no real money is taken. Switch to live keys when you're ready to sell.
     </div>
 }
 
-@if (!Model.HasProducts || !Model.HasSlides)
+@if (Model.FailedNotifications > 0)
 {
-    <div class="panel mb-4">
-        <h2 class="h5">Getting started</h2>
-        <ol class="mb-0">
-            @if (!Model.HasProducts)
-            {
-                <li><a asp-page="/Owner/ProductEdit">Add your first bake</a>: a name, price and photo is all you need.
-                </li>
-            }
-            @if (!Model.HasSlides)
-            {
-                <li><a asp-page="/Owner/Gallery">Add photos to the About page slideshow</a>.</li>
-            }
-            <li>Check your <a asp-page="/Owner/Calendar" asp-fragment="pickup-settings">pickup notice and any days
-                    off</a>.
-            </li>
-        </ol>
+    <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <span>@Model.FailedNotifications paid order email@(Model.FailedNotifications == 1 ? "" : "s") couldn't be sent. Orders are safe and can be retried.</span>
+        <a class="btn btn-sm btn-accent" asp-page="/Owner/Orders">Review orders</a>
     </div>
 }
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
         <a class="stat-card @(Model.OrdersToPrepare > 0 ? "attention" : string.Empty)" asp-page="/Owner/Orders">
-            <span class="value">@Model.OrdersToPrepare</span><span class="label">Paid orders to prepare</span>
+            <span class="value tabular-nums">@Model.OrdersToPrepare</span>
+            <span class="label">Orders to prepare</span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-3">
         <a class="stat-card @(Model.NewRequests > 0 ? "attention" : string.Empty)"
-           asp-page="/Owner/Orders"
-           asp-route-tab="@OrdersModel.Requests">
-            <span class="value">@Model.NewRequests</span><span class="label">New custom requests</span>
+           asp-page="/Owner/CustomRequests">
+            <span class="value tabular-nums">@Model.NewRequests</span>
+            <span class="label">Custom requests</span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <a class="stat-card" asp-page="/Owner/Products">
-            <span class="value">@Model.VisibleBakes</span><span class="label">Bakes showing in the shop</span>
+        <a class="stat-card" asp-page="/Owner/Emails">
+            <span class="value tabular-nums">@Model.SubscriberCount</span>
+            <span class="label">Drop alert subscribers</span>
         </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <a class="stat-card" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">
-            <span class="value">@Model.NoticeDays</span><span class="label">Days' notice required</span>
+        <a class="stat-card" asp-page="/Owner/Financials">
+            <span class="value tabular-nums">@Format.Money(Model.Revenue30Days)</span>
+            <span class="label">Sales (last 30 days)</span>
         </a>
     </div>
 </div>
 
-@if (Model.FailedNotifications > 0)
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <section class="panel h-100" aria-labelledby="upcoming-pickups-heading">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 id="upcoming-pickups-heading" class="h5 mb-0">Upcoming pickup dates</h2>
+                    <p class="text-muted small mb-0">Schedule a bake day, set stock limits, and notify subscribers.</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Planner">Bake planner</a>
+                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDates">Manage all</a>
+                    <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/PickupDateWizard">
+                        <icon name="plus" size="15"/>
+                        <span>Add pickup date</span>
+                    </a>
+                </div>
+            </div>
+
+            @if (Model.UpcomingPickups.Count == 0)
+            {
+                <div class="owner-empty-pickups">
+                    <p class="fw-semibold mb-1">No upcoming pickup dates scheduled</p>
+                    <p class="text-muted small mb-3">Pick a date, choose which rolls you're baking and how many, and optionally email your subscriber list.</p>
+                    <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard">Schedule your next pickup date</a>
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-2">
+                    @foreach (PickupDaySnapshot drop in Model.UpcomingPickups)
+                    {
+                        int pctSold = drop.TotalStockLimit > 0 ? Math.Clamp((int)Math.Round(drop.TotalReserved * 100.0 / drop.TotalStockLimit), 0, 100) : 0;
+                        <a class="owner-pickup-row"
+                           asp-page="/Owner/PickupDateWizard"
+                           asp-route-id="@drop.PickupDay.Id">
+                            <div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fw-bold">@Format.LongDate(drop.PickupDay.Date)</span>
+                                    @if (!drop.PickupDay.IsPublished)
+                                    {
+                                        <span class="status-pill status-Draft">Draft</span>
+                                    }
+                                    else if (drop.IsSoldOut)
+                                    {
+                                        <span class="status-pill status-SoldOut">Sold out</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-pill status-Published">Live</span>
+                                    }
+                                    @if (drop.Items.Any(i => i.IsOnSale))
+                                    {
+                                        <span class="status-pill status-LowStock">Sale active</span>
+                                    }
+                                </div>
+                                <div class="small text-muted mt-1">
+                                    @drop.Items.Count bake@(drop.Items.Count == 1 ? "" : "s")
+                                    @if (!string.IsNullOrWhiteSpace(drop.PickupDay.PickupWindow))
+                                    {
+                                        <text> · @drop.PickupDay.PickupWindow</text>
+                                    }
+                                    · @drop.PaidOrderCount order@(drop.PaidOrderCount == 1 ? "" : "s")
+                                </div>
+                            </div>
+                            <div class="owner-pickup-progress">
+                                <div class="small fw-semibold">@drop.TotalRemaining of @drop.TotalStockLimit rolls left</div>
+                                <div class="owner-pickup-track">
+                                    <div class="owner-pickup-fill" style="width: @pctSold%;"></div>
+                                </div>
+                            </div>
+                        </a>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+
+    <div class="col-lg-4">
+        <section class="panel h-100 d-flex flex-column justify-content-between" aria-labelledby="financials-heading">
+            <div>
+                <h2 id="financials-heading" class="h5 mb-1">Financial record</h2>
+                <p class="text-muted small mb-3">Permanent sales, costs, and profit tracking across all time.</p>
+                <div class="owner-revenue-callout">
+                    <div class="small text-muted">All-time sales</div>
+                    <div class="owner-revenue-value">@Format.Money(Model.AllTimeRevenue)</div>
+                    <div class="small text-muted mt-1 tabular-nums">@Format.Money(Model.Revenue30Days) in the last 30 days</div>
+                </div>
+                <div class="small text-muted mb-3">
+                    @Model.TotalBakes bake@(Model.TotalBakes == 1 ? "" : "s") in your recipe library (@Model.VisibleBakes active).
+                </div>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                <a class="btn btn-outline-primary w-100" asp-page="/Owner/Financials">Open Financials</a>
+                <a class="btn btn-outline-primary w-100" asp-page="/Owner/Emails">Open Email Studio</a>
+            </div>
+        </section>
+    </div>
+</div>
+
+@if (!Model.HasProducts || !Model.HasSlides)
 {
-    <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span>@Model.FailedNotifications paid order email(s) couldn't be sent. The orders are safe; you can retry the email.</span>
-        <a class="btn btn-sm btn-accent" asp-page="/Owner/Orders">Review</a>
+    <div class="panel">
+        <h2 class="h5">Getting started</h2>
+        <ol class="mb-0">
+            @if (!Model.HasProducts)
+            {
+                <li><a asp-page="/Owner/ProductEdit">Add your first bake</a> to your recipe library.</li>
+            }
+            @if (!Model.HasSlides)
+            {
+                <li><a asp-page="/Owner/Gallery">Add photos to the About page slideshow</a>.</li>
+            }
+            <li><a asp-page="/Owner/PickupDateWizard">Schedule your first pickup date</a> to put bakes in the storefront.</li>
+        </ol>
     </div>
 }
-
-<section class="panel d-flex flex-wrap justify-content-between align-items-center gap-3"
-         aria-labelledby="financials-heading">
-    <div>
-        <h2 id="financials-heading" class="h4 mb-1">Financials</h2>
-        <p class="mb-0"><strong>@Format.Money(Model.Revenue30Days)</strong> in sales over the last 30 days</p>
-    </div>
-    <a class="btn btn-outline-primary" asp-page="/Owner/Financials">View financials</a>
-</section>

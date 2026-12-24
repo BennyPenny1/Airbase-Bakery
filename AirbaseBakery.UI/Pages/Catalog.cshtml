@@ -1,66 +1,320 @@
 @page
+@using System.Globalization
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Security
+@using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.Infrastructure
 @model CatalogModel
-@{ ViewData["Title"] = "My bakes"; }
-<div class="row align-items-end g-3 mb-4">
-    <div class="col-lg-8">
-        <p class="eyebrow">Made with love</p>
-        <h1 class="display-5 mb-2">My cinnamon rolls</h1>
-        <p class="lead mb-0">Home-baked in small batches, made for sharing.</p>
-    </div>
-    <div class="col-lg-4 text-lg-end">
-        <a class="btn btn-outline-primary" asp-page="/Cart">View cart</a>
-    </div>
-</div>
+@{ ViewData["Title"] = "Order"; }
 
-<div class="notice mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-    <div>
-        <strong>Please order at least @Model.NoticeDays days before pickup.</strong>
-        <div class="text-muted">Need them sooner, or want delivery? Get in touch first and I'll see what I can do.</div>
-    </div>
-    <partial name="_ContactOptions"/>
-</div>
-
-<div class="row g-4">
-    @foreach (Product product in Model.Products)
-    {
-        <div class="col-sm-6 col-lg-4">
-            <partial name="_BakeCard" model="product"/>
+<section class="catalog-hero mb-4" aria-labelledby="catalog-heading">
+    <div class="catalog-hero__inner">
+        <div class="catalog-hero__copy">
+            <p class="m-text-4 catalog-hero__note">Fresh from the oven, baked to order</p>
+            <h1 id="catalog-heading" class="catalog-hero__title">Order cinnamon rolls</h1>
+            <p class="catalog-hero__lead mb-0">
+                @(Model.UsesScheduledPickups
+                    ? "Baked fresh in limited small batches for scheduled pickup dates. Pick a date below to reserve yours."
+                    : "Home-baked in small batches, made for sharing.")
+            </p>
         </div>
-    }
-    <div class="col-sm-6 col-lg-4">
-        <article class="bake-card custom">
-            @* Same 4:3 picture area as the bake cards so this card is the same size. *@
-            <div class="media">
-                <icon name="custom-roll" class="custom-roll-art"/>
-            </div>
-            <div class="body justify-content-center text-center p-4 pt-0">
-                <h3>Custom orders</h3>
-                <p>Nearly everything I offer was at one point a custom order. No idea too crazy.</p>
-                <a class="btn btn-accent mt-2" asp-page="/CustomRequest">Request a custom order</a>
-            </div>
-        </article>
+        <div class="catalog-hero__actions">
+            <a class="m-btn-outline" href="#drop-alerts">
+                <icon name="bell" size="16"/>
+                <span>Get pickup date alerts</span>
+            </a>
+            <a class="m-btn" asp-page="/Cart">
+                <span class="m-btn__label">
+                    <icon name="cart" size="16"/>
+                    <span>View cart@(Model.CurrentCart.ItemCount > 0 ? $" ({Model.CurrentCart.ItemCount})" : string.Empty)</span>
+                </span>
+                <span class="m-btn__lid" aria-hidden="true">
+                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                </span>
+            </a>
+        </div>
     </div>
-    @if (User.IsInRole(Roles.Owner))
+</section>
+
+@if (Model.OrdersPaused)
+{
+    <div class="alert alert-warning mb-4" role="status">
+        <strong>Online ordering is currently paused.</strong>
+        <span class="ms-1">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</span>
+    </div>
+}
+
+@if (Model.UsesScheduledPickups)
+{
+    if (Model.UpcomingPickups.Count == 0)
     {
-        @* Owner only: shortcut to add a bake, styled to match the Custom orders card. *@
-        <div class="col-sm-6 col-lg-4">
-            <article class="bake-card add-bake">
-                <div class="media">
-                    <icon name="custom-roll" class="custom-roll-art add-bake"/>
-                    <span class="plus-badge" aria-hidden="true">+</span>
+        <section class="panel catalog-empty text-center py-5 mb-4">
+            <icon name="calendar" size="36" class="mb-3" />
+            <h2 class="h3 mb-2">Next pickup date coming soon</h2>
+            <p class="text-muted mx-auto mb-4" style="max-width: 50ch;">
+                All current bake dates have passed. Join the alert list below to be the first to know as soon as the next pickup date opens — or send a custom order request.
+            </p>
+            <div class="d-flex flex-wrap justify-content-center gap-3">
+                <a class="m-btn" href="#drop-alerts">
+                    <span class="m-btn__label">Notify me of the next date</span>
+                    <span class="m-btn__lid" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                    </span>
+                </a>
+                <a class="m-btn-outline" asp-page="/CustomRequest">Request a custom order</a>
+                @if (User.IsInRole(Roles.Owner))
+                {
+                    <a class="m-btn-2" asp-page="/Owner/PickupDateWizard">
+                        <span class="m-btn-2__label">Schedule a pickup date</span>
+                        <span class="m-btn-2__lid" aria-hidden="true">
+                            <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                        </span>
+                    </a>
+                }
+            </div>
+        </section>
+    }
+    else
+    {
+        PickupDaySnapshot selected = Model.SelectedPickup!;
+        PickupDaySnapshot? nextOpen = Model.UpcomingPickups.FirstOrDefault(p => p.IsOrderable);
+
+        <!-- STEP 1: Select Pickup Date -->
+        <section class="pickup-step-section mb-4" aria-labelledby="step1-heading">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="step-badge">1</span>
+                    <h2 id="step1-heading" class="catalog-step-heading mb-0">Select your pickup date</h2>
                 </div>
-                <div class="body justify-content-center text-center p-4 pt-0">
-                    <h3>Add a new bake</h3>
-                    <p>A name, a price per roll and a photo is all you need. Only you can see this card.</p>
-                    <a class="btn btn-primary mt-2" asp-page="/Owner/ProductEdit">Add a bake</a>
+                @if (User.IsInRole(Roles.Owner))
+                {
+                    <a class="m-btn-outline btn-sm" asp-page="/Owner/PickupDateWizard">+ Schedule another date</a>
+                }
+            </div>
+
+            <div class="pickup-date-rail" role="tablist" aria-label="Available pickup dates">
+                @foreach (PickupDaySnapshot drop in Model.UpcomingPickups)
+                {
+                    bool isSelected = drop.PickupDay.Id == selected.PickupDay.Id;
+                    bool isNext = nextOpen is not null && drop.PickupDay.Id == nextOpen.PickupDay.Id;
+                    bool hasSale = drop.Items.Any(i => i.IsOnSale);
+                    <a class="pickup-date-card @(isSelected ? "is-selected" : string.Empty) @(drop.IsSoldOut ? "is-soldout" : string.Empty)"
+                       asp-page="/Catalog"
+                       asp-route-date="@Format.Iso(drop.PickupDay.Date)"
+                       role="tab"
+                       aria-selected="@(isSelected ? "true" : "false")">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <span class="pickup-date-dow">@drop.PickupDay.Date.ToString("dddd", CultureInfo.GetCultureInfo("en-US"))</span>
+                            @if (isNext)
+                            {
+                                <span class="pickup-chip pickup-chip-next">Next pickup</span>
+                            }
+                            else if (hasSale && !drop.IsSoldOut)
+                            {
+                                <span class="pickup-chip pickup-chip-sale">Sale</span>
+                            }
+                        </div>
+                        <div class="pickup-date-num tabular-nums">@drop.PickupDay.Date.ToString("MMM d", CultureInfo.GetCultureInfo("en-US"))</div>
+                        @if (!string.IsNullOrWhiteSpace(drop.PickupDay.Title))
+                        {
+                            <div class="pickup-date-title text-truncate">@drop.PickupDay.Title</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(drop.PickupDay.PickupWindow))
+                        {
+                            <div class="pickup-date-window">@drop.PickupDay.PickupWindow</div>
+                        }
+                        @if (drop.PickupDay.OrderCutoffDate is { } cutoff)
+                        {
+                            <div class="pickup-date-meta">Order by @Format.Date(cutoff)</div>
+                        }
+                        @if (drop.PickupDay.FreeRefundDeadlineDate is { } refundUntil)
+                        {
+                            <div class="pickup-date-meta">Free refunds through @Format.Date(refundUntil)</div>
+                        }
+                        <div class="pickup-date-stock tabular-nums mt-auto pt-2">
+                            @if (drop.IsSoldOut)
+                            {
+                                <span class="stock-dot is-empty"></span>
+                                <span>Sold out</span>
+                            }
+                            else if (drop.IsOrderCutoffPassed)
+                            {
+                                <span class="stock-dot is-empty"></span>
+                                <span>Orders closed</span>
+                            }
+                            else if (drop.TotalRemaining <= 10)
+                            {
+                                <span class="stock-dot is-low"></span>
+                                <span>Only @drop.TotalRemaining rolls left</span>
+                            }
+                            else
+                            {
+                                <span class="stock-dot is-ok"></span>
+                                <span>@drop.TotalRemaining rolls available</span>
+                            }
+                        </div>
+                    </a>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(selected.PickupDay.Notes))
+            {
+                <p class="small text-muted mt-2 mb-0 ps-1">
+                    <strong>Pickup note:</strong> @selected.PickupDay.Notes
+                </p>
+            }
+            <p class="small text-muted mt-2 mb-0 ps-1">
+                Need a date that isn't listed? <a class="m-link fw-semibold" asp-page="/CustomRequest" asp-route-reason="date">Request a custom pickup date</a> — I'll try my best to accommodate, though I can't guarantee availability.
+            </p>
+        </section>
+
+        <!-- STEP 2: Choose Rolls for Selected Pickup Date -->
+        <section class="mb-5 catalog-pickup-grid" aria-labelledby="step2-heading">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="step-badge is-step-two">2</span>
+                    <h2 id="step2-heading" class="catalog-step-heading mb-0">Pick your rolls for @selected.PickupDay.Date.ToString("MMMM d", CultureInfo.GetCultureInfo("en-US"))</h2>
+                </div>
+                <span class="m-badge">Free local pickup · Freshly baked that morning</span>
+            </div>
+
+            @if (Model.CartPickupDate is { } cartDate && cartDate != selected.PickupDay.Date && Model.CurrentCart.ItemCount > 0)
+            {
+                <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                    <span>Your cart currently has <strong>@Model.CurrentCart.ItemCount roll@(Model.CurrentCart.ItemCount == 1 ? "" : "s")</strong> for <strong>@Format.LongDate(cartDate)</strong>. Adding from @Format.Date(selected.PickupDay.Date) will start a fresh bag for this date.</span>
+                    <a class="m-btn-outline btn-sm" asp-page="/Cart">View current bag</a>
+                </div>
+            }
+
+            <div class="row g-4">
+                @foreach (PickupDayItemSnapshot item in selected.Items)
+                {
+                    <div class="col-sm-6 col-lg-4">
+                        <partial name="_PickupBakeCard" model="(selected, item)"/>
+                    </div>
+                }
+
+                <div class="col-sm-6 col-lg-4">
+                    <article class="bake-card custom">
+                        <div class="media">
+                            <icon name="custom-roll" class="custom-roll-art"/>
+                        </div>
+                        <div class="body justify-content-center text-center p-4 pt-2">
+                            <h3>Custom orders</h3>
+                            <p>Want a special flavor or a custom date for an event? Tell me what you're craving.</p>
+                            <a class="m-btn-2 mt-2 mx-auto" asp-page="/CustomRequest">
+                                <span class="m-btn-2__label">Request a custom order</span>
+                                <span class="m-btn-2__lid" aria-hidden="true">
+                                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                                </span>
+                            </a>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+    }
+}
+else
+{
+    <!-- Legacy open-calendar catalog fallback (when no PickupDays have been created yet) -->
+    <div class="notice mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <strong>Please order at least @Model.NoticeDays days before pickup.</strong>
+            <div class="notice-sub">Need them sooner, or want delivery? Get in touch first and I'll see what I can do.</div>
+        </div>
+        <partial name="_ContactOptions"/>
+    </div>
+
+    <div class="row g-4 mb-5">
+        @foreach (Product product in Model.Products)
+        {
+            <div class="col-sm-6 col-lg-4">
+                <partial name="_BakeCard" model="product"/>
+            </div>
+        }
+        <div class="col-sm-6 col-lg-4">
+            <article class="bake-card custom">
+                <div class="media">
+                    <icon name="custom-roll" class="custom-roll-art"/>
+                </div>
+                <div class="body justify-content-center text-center p-4 pt-2">
+                    <h3>Custom orders</h3>
+                    <p>Nearly everything I offer was at one point a custom order. No idea too crazy.</p>
+                    <a class="m-btn-2 mt-2 mx-auto" asp-page="/CustomRequest">
+                        <span class="m-btn-2__label">Request a custom order</span>
+                        <span class="m-btn-2__lid" aria-hidden="true">
+                            <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                        </span>
+                    </a>
                 </div>
             </article>
         </div>
+    </div>
+    @if (Model.Products.Count == 0)
+    {
+        <p class="text-center text-muted mt-4">My next batch is coming soon. Please check back!</p>
     }
-</div>
-@if (Model.Products.Count == 0)
+}
+
+<!-- Pickup Date Notification Signup Card -->
+<section id="drop-alerts" class="drop-alert-band mb-4" aria-labelledby="drop-alerts-heading">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="m-badge-2 mb-3">
+                <icon name="bell" size="14"/>
+                <span>Never miss a bake</span>
+            </span>
+            <h2 id="drop-alerts-heading" class="drop-alert-band__title mb-2">Get emailed when new pickup dates open</h2>
+            <p class="drop-alert-band__copy mb-0">Because each pickup date has limited rolls, subscribers hear first whenever a new batch goes live. Unsubscribe in one click anytime.</p>
+        </div>
+        <div class="col-lg-5">
+            <form method="post" asp-page-handler="Subscribe" class="drop-alert-form">
+                @if (Model.SelectedPickup is not null)
+                {
+                    <input type="hidden" name="date" value="@Format.Iso(Model.SelectedPickup.PickupDay.Date)"/>
+                }
+                <label class="visually-hidden" asp-for="NotifyEmail">Email address</label>
+                <input class="m-field flex-grow-1"
+                       asp-for="NotifyEmail"
+                       type="email"
+                       placeholder="you@example.com"
+                       required/>
+                <button type="submit" class="m-btn flex-shrink-0">
+                    <span class="m-btn__label">Notify me</span>
+                    <span class="m-btn__lid" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                    </span>
+                </button>
+            </form>
+            <span asp-validation-for="NotifyEmail" class="drop-alert-error small d-block mt-2"></span>
+        </div>
+    </div>
+</section>
+
+<!-- Sticky Order Bag Bar when user has items -->
+@if (Model.CurrentCart.ItemCount > 0 && !User.IsInRole(Roles.Owner))
 {
-    <p class="text-center text-muted mt-4">My next batch is coming soon. Please check back!</p>
+    <div class="sticky-bag-bar" role="region" aria-label="Shopping bag summary">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <span class="sticky-bag-count tabular-nums">@Model.CurrentCart.ItemCount</span>
+                <div>
+                    <div class="sticky-bag-title">
+                        @Model.CurrentCart.ItemCount roll@(Model.CurrentCart.ItemCount == 1 ? "" : "s") in your bag · <span class="tabular-nums">@Format.Money(Model.CurrentCart.TotalCents)</span>
+                    </div>
+                    @if (Model.CartPickupDate is { } bagDate)
+                    {
+                        <div class="sticky-bag-sub">Pickup on @Format.LongDate(bagDate)</div>
+                    }
+                </div>
+            </div>
+            <a class="m-btn-2 sticky-bag-cta" asp-page="/Cart">
+                <span class="m-btn-2__label">Review &amp; checkout</span>
+                <span class="m-btn-2__lid" aria-hidden="true">
+                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                </span>
+            </a>
+        </div>
+    </div>
 }

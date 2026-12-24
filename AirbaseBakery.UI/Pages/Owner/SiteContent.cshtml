@@ -1,7 +1,12 @@
 @page
 @using AirbaseBakery.Core.Models
 @model SiteContentModel
-@{ ViewData["Title"] = "Site content"; }
+@{
+    ViewData["Title"] = "Site content";
+    ViewData["OwnerSubtitle"] = "Edit the written copy across your homepage, About page, pickup instructions, footer, and customer testimonials.";
+    ViewData["OwnerPrimaryActionUrl"] = Url.Page("/Owner/Theme");
+    ViewData["OwnerPrimaryActionText"] = "Theme & Logos";
+}
 <partial name="_OwnerNav"/>
 
 <form method="post" asp-page-handler="Copy" class="panel mb-4">
@@ -20,6 +25,15 @@
                 <textarea class="form-control" asp-for="Copy.PickupInstructions" rows="2" maxlength="1000"
                           placeholder="e.g. Porch pickup near the main gate between 9am–5pm. I'll text you when your rolls are warm!"></textarea>
                 <div class="form-text">Shown in the cart, on order confirmation, and on customers' order receipts.</div>
+            </div>
+            <div class="col-lg-4">
+                <label class="form-label" for="privacy-last-updated">Privacy notice last updated</label>
+                <input class="form-control"
+                       id="privacy-last-updated"
+                       name="privacyLastUpdated"
+                       type="date"
+                       value="@Model.PrivacyLastUpdated.ToString("yyyy-MM-dd")"/>
+                <div class="form-text">Displayed at the bottom of your <a asp-page="/Privacy">Privacy page</a>.</div>
             </div>
         </div>
     </fieldset>

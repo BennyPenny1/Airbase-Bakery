@@ -1,0 +1,253 @@
+@page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@model AirbaseBakery.UI.Pages.Owner.SettingsModel
+@{
+    ViewData["Title"] = "Store settings";
+}
+
+<header class="owner-page-header">
+    <div>
+        <h1 class="owner-page-title">Store settings</h1>
+        <p class="owner-page-subtitle">Configure your location, most common pickup spot, contact channels, time zone, and maintenance mode.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Theme">Theme &amp; Logos</a>
+        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/SiteContent">Site content &amp; Privacy</a>
+    </div>
+</header>
+
+<div class="row g-4 align-items-start">
+    <!-- Left Column: Location & Time Zone + Contact Channels -->
+    <div class="col-lg-7 d-flex flex-column gap-4">
+        <!-- 1. Location & Time Zone -->
+        <section class="panel" aria-labelledby="settings-location-heading">
+            <h2 id="settings-location-heading" class="h5 mb-1">Location &amp; time zone</h2>
+            <p class="small text-muted mb-3">Tell customers where Airbase Bakery is based out of and where pickups usually happen.</p>
+
+            <form method="post" asp-page-handler="SaveLocation">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Location.BasedLocation">Based out of</label>
+                        <input class="form-control" asp-for="Location.BasedLocation" placeholder="e.g. St. Edmund, UK" required/>
+                        <div class="form-text">City, base, or community you operate from.</div>
+                        <span asp-validation-for="Location.BasedLocation" class="text-danger small"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Location.CommonPickupLocation">Most common pickup spot</label>
+                        <input class="form-control" asp-for="Location.CommonPickupLocation" placeholder="e.g. St. Edmund / near main gate" required/>
+                        <div class="form-text">Shown as "Most pickups are at [this spot]; exact details sent when ready."</div>
+                        <span asp-validation-for="Location.CommonPickupLocation" class="text-danger small"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Location.LocationAddress">Public address <span class="text-muted fw-normal">(optional)</span></label>
+                        <input class="form-control" asp-for="Location.LocationAddress" placeholder="Leave blank for home privacy"/>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Location.LocationMapUrl">Map link <span class="text-muted fw-normal">(optional https://)</span></label>
+                        <input class="form-control" asp-for="Location.LocationMapUrl" type="url" placeholder="https://maps.google.com/..."/>
+                        <span asp-validation-for="Location.LocationMapUrl" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" asp-for="Location.TimeZoneId">Bakery time zone</label>
+                        <select class="form-select" asp-for="Location.TimeZoneId">
+                            @if (!SettingsModel.CommonTimeZones.Any(t => t.Id == Model.Location.TimeZoneId))
+                            {
+                                <option value="@Model.Location.TimeZoneId">@Model.Location.TimeZoneId</option>
+                            }
+                            @foreach (var tz in SettingsModel.CommonTimeZones)
+                            {
+                                <option value="@tz.Id">@tz.Label</option>
+                            }
+                        </select>
+                        <div class="form-text">Controls pickup date cutoffs, refund deadlines, and daily schedules.</div>
+                        <span asp-validation-for="Location.TimeZoneId" class="text-danger small"></span>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">Save location &amp; time zone</button>
+            </form>
+        </section>
+
+        <!-- 2. Contact Channels -->
+        <section class="panel" aria-labelledby="settings-channels-heading">
+            <h2 id="settings-channels-heading" class="h5 mb-1">Contact channels</h2>
+            <p class="small text-muted mb-3">
+                Choose the channel type (Social, Email, or Phone) — icons and action buttons on your Contact page adapt automatically.
+            </p>
+
+            @if (Model.Channels.Count > 0)
+            {
+                <div class="d-flex flex-column gap-2 mb-4">
+                    @for (int i = 0; i < Model.Channels.Count; i++)
+                    {
+                        ResolvedContactChannel ch = Model.Channels[i];
+                        <div class="settings-channel-row">
+                            <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
+                                <span class="settings-channel-icon" aria-hidden="true">
+                                    <icon name="@ch.IconName" size="18"/>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <strong class="small">@ch.Name</strong>
+                                        <span class="status-pill status-Draft" style="font-size:.68rem;padding:.1rem .45rem;">
+                                            @(ch.IsSocial ? (ch.Platform ?? "Social") : ch.ChannelType)
+                                        </span>
+                                    </div>
+                                    <div class="small text-muted text-truncate">@ch.DisplaySubtitle</div>
+                                    <div class="text-muted text-truncate" style="font-size:.74rem;">@ch.Value</div>
+                                </div>
+                            </div>
+                            @if (ch.Id is { } id)
+                            {
+                                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@id" asp-route-direction="-1">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == 0)" aria-label="Move up">&uarr;</button>
+                                    </form>
+                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@id" asp-route-direction="1">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == Model.Channels.Count - 1)" aria-label="Move down">&darr;</button>
+                                    </form>
+                                    <form method="post" asp-page-handler="DeleteChannel" asp-route-id="@id">
+                                        <button type="submit" class="btn btn-link btn-sm text-danger" data-confirm="Remove @ch.Name?">Remove</button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            <form method="post" asp-page-handler="AddChannel" id="add-channel-form" class="p-3 rounded-3 border" style="background: var(--ab-surface-subtle);">
+                <h3 class="h6 mb-3">Add a contact channel</h3>
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small" asp-for="NewChannel.ChannelType">Channel type</label>
+                        <select class="form-select form-select-sm" asp-for="NewChannel.ChannelType" id="ch-type">
+                            <option value="@ContactChannelTypes.Social">Social media / website</option>
+                            <option value="@ContactChannelTypes.Email">Email</option>
+                            <option value="@ContactChannelTypes.Phone">Phone / text</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-6" id="ch-platform-wrap">
+                        <label class="form-label small" asp-for="NewChannel.Platform">Platform (sets logo)</label>
+                        <select class="form-select form-select-sm" asp-for="NewChannel.Platform" id="ch-platform">
+                            @foreach (string platform in SocialPlatforms.All)
+                            {
+                                <option value="@platform">@platform</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small" asp-for="NewChannel.Name">Display title</label>
+                        <input class="form-control form-control-sm" asp-for="NewChannel.Name" id="ch-name" placeholder="e.g. Instagram, Email, Text me" required/>
+                        <span asp-validation-for="NewChannel.Name" class="text-danger small"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small" asp-for="NewChannel.Subtitle">Short subtitle <span class="text-muted fw-normal">(optional)</span></label>
+                        <input class="form-control form-control-sm" asp-for="NewChannel.Subtitle" id="ch-subtitle" placeholder="e.g. Fastest reply on bake days"/>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small" asp-for="NewChannel.Value" id="ch-value-label">Link (https://)</label>
+                        <input class="form-control form-control-sm" asp-for="NewChannel.Value" id="ch-value" placeholder="https://instagram.com/airbasebakery" required/>
+                        <span asp-validation-for="NewChannel.Value" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <!-- Instant Live Preview of the row being added -->
+                <div class="mt-3 pt-3 border-top">
+                    <div class="small fw-semibold text-muted mb-2">Preview in "Direct ways to reach me"</div>
+                    <div class="settings-preview-row">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
+                            <span class="settings-channel-icon" id="ch-prev-icon" aria-hidden="true">
+                                <icon name="facebook" size="18"/>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="fw-semibold small text-truncate" id="ch-prev-name">Facebook</div>
+                                <div class="small text-muted text-truncate" id="ch-prev-sub">Message me on Facebook</div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0" id="ch-prev-actions">
+                            <span class="btn btn-outline-primary btn-sm pe-none">Open</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-sm mt-3">Add channel</button>
+            </form>
+        </section>
+    </div>
+
+    <!-- Right Column: Maintenance Mode + Live Contact Card Preview -->
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        <section class="panel" aria-labelledby="settings-maint-heading">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <h2 id="settings-maint-heading" class="h5 mb-0">Maintenance mode</h2>
+                <span class="status-pill @(Model.Maintenance.Enabled ? "status-Pending" : "status-Published")">
+                    @(Model.Maintenance.Enabled ? "Enabled" : "Site live")
+                </span>
+            </div>
+            <p class="small text-muted mb-3">
+                Turn on maintenance mode to show a friendly "Back Soon" sign to visitors while you work on the site.
+                You stay able to browse the full storefront while signed in as owner, and Stripe webhooks and the surprise page continue working.
+            </p>
+
+            <form method="post" asp-page-handler="SaveMaintenance">
+                <div class="d-flex align-items-center justify-content-between gap-3 mb-3 p-3 rounded-3 border" style="background: var(--ab-surface-subtle);">
+                    <label class="fw-semibold small mb-0" for="maint-enabled">Show Back Soon maintenance page to visitors</label>
+                    <div class="form-check form-switch fs-5 mb-0 flex-shrink-0">
+                        <input class="form-check-input" asp-for="Maintenance.Enabled" role="switch" id="maint-enabled"/>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small" asp-for="Maintenance.BackDate">Expected reopen date</label>
+                    <input class="form-control" asp-for="Maintenance.BackDate" type="date"/>
+                    <div class="form-text">Displayed on the wooden "Back Soon" sign.</div>
+                    <span asp-validation-for="Maintenance.BackDate" class="text-danger small"></span>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Save maintenance settings</button>
+            </form>
+        </section>
+
+        <section class="panel" aria-labelledby="settings-live-contact-heading">
+            <h2 id="settings-live-contact-heading" class="h5 mb-1">Direct ways to reach me</h2>
+            <p class="small text-muted mb-3">Live preview of how your contact channels appear to customers.</p>
+            <div class="d-flex flex-column gap-2">
+                @foreach (ResolvedContactChannel ch in Model.Channels)
+                {
+                    <div class="settings-preview-row">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
+                            <span class="settings-channel-icon" aria-hidden="true">
+                                <icon name="@ch.IconName" size="18"/>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="fw-semibold small text-truncate">@ch.Name</div>
+                                <div class="small text-muted text-truncate">@ch.DisplaySubtitle</div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                            @if (ch.IsEmail)
+                            {
+                                <span class="btn btn-outline-secondary btn-sm pe-none">Copy</span>
+                                <span class="btn btn-outline-primary btn-sm pe-none">Email</span>
+                            }
+                            else if (ch.IsPhone)
+                            {
+                                <span class="btn btn-outline-secondary btn-sm pe-none">Copy</span>
+                                <span class="btn btn-outline-primary btn-sm pe-none">Call</span>
+                                <span class="btn btn-outline-primary btn-sm pe-none">Text</span>
+                            }
+                            else
+                            {
+                                <span class="btn btn-outline-primary btn-sm pe-none">Open</span>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/settings-studio.js" asp-append-version="true"></script>
+}

@@ -13,24 +13,45 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
 {
     public const string CookieName = "abk_cart";
     private readonly IDataProtector protector = protection.CreateProtector("AirbaseBakery.Cart.v1");
-    private Dictionary<int, int>? cached;
+    private CartState? cached;
+
+    private sealed record CartState(DateOnly? PickupDate, Dictionary<int, int> Items);
 
     private HttpContext Http => accessor.HttpContext ?? throw new InvalidOperationException("No active HTTP request.");
 
-    public IReadOnlyDictionary<int, int> Read()
+    private CartState ReadState()
     {
         if (cached is not null)
         {
             return cached;
         }
 
-        cached = [];
+        cached = new CartState(null, []);
         if (Http.Request.Cookies.TryGetValue(CookieName, out string? value) && !string.IsNullOrEmpty(value))
         {
             try
             {
-                cached = CartLimits.Normalize(
-                    JsonSerializer.Deserialize<Dictionary<int, int>>(protector.Unprotect(value)) ?? []);
+                string json = protector.Unprotect(value);
+                using JsonDocument doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                    doc.RootElement.TryGetProperty("Items", out JsonElement itemsEl))
+                {
+                    DateOnly? date = null;
+                    if (doc.RootElement.TryGetProperty("PickupDate", out JsonElement dateEl) &&
+                        dateEl.ValueKind == JsonValueKind.String &&
+                        DateOnly.TryParse(dateEl.GetString(), out DateOnly parsed))
+                    {
+                        date = parsed;
+                    }
+
+                    var rawItems = JsonSerializer.Deserialize<Dictionary<int, int>>(itemsEl.GetRawText()) ?? [];
+                    cached = new CartState(date, CartLimits.Normalize(rawItems));
+                }
+                else
+                {
+                    var legacy = JsonSerializer.Deserialize<Dictionary<int, int>>(json) ?? [];
+                    cached = new CartState(null, CartLimits.Normalize(legacy));
+                }
             }
             catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or JsonException)
             {
@@ -41,18 +62,31 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
         return cached;
     }
 
-    public int ItemCount => Read().Values.Sum();
+    public IReadOnlyDictionary<int, int> Read() => ReadState().Items;
 
-    public void Add(int productId, int quantity)
+    public DateOnly? PickupDate => ReadState().PickupDate;
+
+    public int ItemCount => ReadState().Items.Values.Sum();
+
+    public void SetPickupDate(DateOnly? pickupDate)
     {
-        var cart = new Dictionary<int, int>(Read());
+        CartState state = ReadState();
+        Write(new CartState(pickupDate, new Dictionary<int, int>(state.Items)));
+    }
+
+    public void Add(int productId, int quantity, DateOnly? pickupDate = null)
+    {
+        CartState state = ReadState();
+        bool switchingDate = pickupDate.HasValue && state.PickupDate.HasValue && state.PickupDate != pickupDate;
+        var cart = switchingDate ? new Dictionary<int, int>() : new Dictionary<int, int>(state.Items);
         cart[productId] = cart.GetValueOrDefault(productId) + Math.Max(quantity, 1);
-        Write(cart);
+        Write(new CartState(pickupDate ?? state.PickupDate, cart));
     }
 
     public void Set(int productId, int quantity)
     {
-        var cart = new Dictionary<int, int>(Read());
+        CartState state = ReadState();
+        var cart = new Dictionary<int, int>(state.Items);
         if (quantity <= 0)
         {
             cart.Remove(productId);
@@ -62,21 +96,22 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
             cart[productId] = quantity;
         }
 
-        Write(cart);
+        Write(new CartState(cart.Count == 0 ? null : state.PickupDate, cart));
     }
 
     public void Remove(int productId) => Set(productId, 0);
 
     public void Clear()
     {
-        cached = [];
+        cached = new CartState(null, []);
         Http.Response.Cookies.Delete(CookieName);
     }
 
-    private void Write(Dictionary<int, int> cart)
+    private void Write(CartState state)
     {
-        cached = CartLimits.Normalize(cart);
-        if (cached.Count == 0)
+        Dictionary<int, int> normalized = CartLimits.Normalize(state.Items);
+        cached = new CartState(normalized.Count == 0 ? null : state.PickupDate, normalized);
+        if (cached.Items.Count == 0)
         {
             Http.Response.Cookies.Delete(CookieName);
             return;

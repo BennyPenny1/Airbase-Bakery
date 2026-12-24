@@ -1,0 +1,126 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Security
+@using AirbaseBakery.UI.Infrastructure
+@using Microsoft.AspNetCore.Identity
+@inject CartCookie Cart
+@inject SignInManager<IdentityUser> SignInManager
+@model SiteCopy
+@{
+    string path = Context.Request.Path.Value ?? "/";
+    bool isOwnerArea = path.StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);
+
+    string Active(string prefix) =>
+        (prefix == "/" ? path == "/" : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            ? "active"
+            : string.Empty;
+
+    int cartCount = Cart.ItemCount;
+}
+@if (!string.IsNullOrWhiteSpace(Model.AnnouncementBar) && !isOwnerArea)
+{
+    <div class="announcement" hx-boost="true">
+        <span>@Model.AnnouncementBar</span>
+        <span aria-hidden="true">·</span>
+        <a class="m-link announcement__link" asp-area="" asp-page="/CustomRequest">Custom orders welcome</a>
+    </div>
+}
+<header id="navigation"
+        class="site-nav @(isOwnerArea ? "site-nav--owner" : string.Empty)"
+        data-8b-section="navigation"
+        data-8b-bar="@(isOwnerArea ? string.Empty : "hide")"
+        data-8b-bar-after="136px"
+        hx-boost="true">
+    <a class="nav__logo" asp-area="" asp-page="/Index" aria-label="Airbase Bakery, home">
+        <icon name="brand-mark" class="brand-mark"/>
+        <span class="nav__word">Airbase</span>
+        <span class="nav__sub">Bake<br/>ry</span>
+    </a>
+
+    <nav class="nav__links" aria-label="Main">
+        <a class="m-link-2 @Active("/")" asp-area="" asp-page="/Index">Home</a>
+        <a class="m-link-2 @Active("/Catalog")" asp-area="" asp-page="/Catalog">Order</a>
+        <a class="m-link-2 @Active("/About")" asp-area="" asp-page="/About">About</a>
+        <a class="m-link-2 @Active("/Contact")" asp-area="" asp-page="/Contact">Contact</a>
+        @if (User.IsInRole(Roles.Owner))
+        {
+            <a class="m-link-2 nav-link-owner @Active("/Owner")" asp-area="" asp-page="/Owner/Index">Owner tools</a>
+        }
+    </nav>
+
+    <div class="nav__utility">
+        <a class="m-link-2 cart-link @Active("/Cart")"
+           asp-area=""
+           asp-page="/Cart"
+           aria-label="Cart, @cartCount items">
+            <icon name="cart" size="20"/>
+            <span class="d-none d-sm-inline">Cart</span>
+            @if (cartCount > 0)
+            {
+                <span class="cart-count tabular-nums" data-cart-count>@cartCount</span>
+            }
+        </a>
+
+        <div class="nav__account">
+            <partial name="/Pages/Shared/_LoginPartial.cshtml"/>
+        </div>
+
+        @if (!isOwnerArea)
+        {
+            <a class="m-btn-2 nav__cta" asp-area="" asp-page="/Catalog">
+                <span class="m-btn-2__label">Order rolls</span>
+                <span class="m-btn-2__lid" aria-hidden="true">
+                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                </span>
+            </a>
+        }
+
+        <button class="m-link-2 nav__toggle" type="button" popovertarget="okapi-mobile-menu" aria-label="Open navigation menu">
+            Menu
+        </button>
+    </div>
+
+    <div class="menu" id="okapi-mobile-menu" popover>
+        <button class="m-icon menu__close"
+                type="button"
+                aria-label="Close the menu"
+                popovertarget="okapi-mobile-menu"
+                popovertargetaction="hide">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <a class="menu__link" asp-area="" asp-page="/Index">Home</a>
+        <a class="menu__link" asp-area="" asp-page="/Catalog">Order</a>
+        <a class="menu__link" asp-area="" asp-page="/CustomRequest">Custom orders</a>
+        <a class="menu__link" asp-area="" asp-page="/About">About</a>
+        <a class="menu__link" asp-area="" asp-page="/Contact">Contact</a>
+        <a class="menu__link" asp-area="" asp-page="/Cart">Cart@(cartCount > 0 ? $" ({cartCount})" : string.Empty)</a>
+        @if (SignInManager.IsSignedIn(User))
+        {
+            @if (User.IsInRole(Roles.Owner))
+            {
+                <a class="menu__link" asp-area="" asp-page="/Owner/Index">Owner tools</a>
+            }
+            <a class="menu__link" asp-area="" asp-page="/Orders">My orders</a>
+            <a class="menu__link" asp-area="Identity" asp-page="/Account/Manage/Index">Account</a>
+            <form asp-area="Identity"
+                  asp-page="/Account/Logout"
+                  asp-route-returnUrl="/"
+                  method="post"
+                  hx-boost="false"
+                  class="mt-2">
+                <button type="submit" class="m-btn-outline">Log out</button>
+            </form>
+        }
+        else
+        {
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <a class="m-link-2" asp-area="Identity" asp-page="/Account/Login">Sign in</a>
+                <a class="m-btn" asp-area="Identity" asp-page="/Account/Register">
+                    <span class="m-btn__label">Create account</span>
+                    <span class="m-btn__lid" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                    </span>
+                </a>
+            </div>
+        }
+    </div>
+</header>

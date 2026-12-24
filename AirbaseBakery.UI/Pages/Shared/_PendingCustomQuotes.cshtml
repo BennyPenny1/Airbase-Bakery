@@ -1,0 +1,106 @@
+@using System.Security.Claims
+@using AirbaseBakery.Core.Data
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Infrastructure
+@using Microsoft.EntityFrameworkCore
+@inject StoreDbContext Db
+@{
+    if (User.Identity?.IsAuthenticated != true)
+    {
+        return;
+    }
+
+    string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    string? email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name;
+    string? emailLower = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
+
+    if (string.IsNullOrEmpty(userId) && string.IsNullOrEmpty(emailLower))
+    {
+        return;
+    }
+
+    List<CustomRequest> pendingQuotes = await Db.CustomRequests.AsNoTracking()
+        .Include(r => r.Order)
+        .ThenInclude(o => o!.Items)
+        .Where(r =>
+            r.Status == CustomRequestStatuses.Quoted &&
+            r.QuoteToken != null &&
+            r.Order != null &&
+            r.Order.PaymentStatus == PaymentStatuses.Pending &&
+            ((userId != null && (r.CustomerId == userId || r.Order.CustomerId == userId)) ||
+             (emailLower != null && r.Email.ToLower() == emailLower)))
+        .OrderByDescending(r => r.Id)
+        .Take(5)
+        .ToListAsync();
+
+    if (pendingQuotes.Count == 0)
+    {
+        return;
+    }
+}
+
+<section class="mb-4" aria-label="Approved custom orders awaiting payment">
+    <div class="d-flex flex-column gap-3">
+        @foreach (CustomRequest quote in pendingQuotes)
+        {
+            Order order = quote.Order!;
+            bool isCustomDate = quote.RequestType == CustomRequestTypes.CustomDate;
+            <div class="panel p-4"
+                 style="background: linear-gradient(135deg, color-mix(in srgb, var(--ab-amber-soft) 72%, #fff) 0%, #fff 68%); border: 1.5px solid color-mix(in srgb, var(--ab-amber) 40%, var(--bs-border-color));">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="status-pill status-Quoted">Approved &amp; ready to pay</span>
+                            <span class="status-pill status-@quote.RequestType">
+                                @(isCustomDate ? "Custom Pickup Date" : "Custom Bake")
+                            </span>
+                        </div>
+                        <h2 class="h4 mb-1" style="color: var(--ab-blue-900);">
+                            Your custom order is approved &amp; ready to pay!
+                        </h2>
+                        <div class="d-flex flex-wrap align-items-center gap-3 small mt-2" style="color: var(--ab-ink);">
+                            <span class="d-inline-flex align-items-center gap-1 fw-semibold">
+                                <icon name="calendar" size="15"/>
+                                <span>@Format.LongDate(order.PickupDate)</span>
+                            </span>
+                            @if (!string.IsNullOrWhiteSpace(quote.ApprovedPickupWindow))
+                            {
+                                <span class="d-inline-flex align-items-center gap-1 text-muted">
+                                    <icon name="clock" size="15"/>
+                                    <span>@quote.ApprovedPickupWindow</span>
+                                </span>
+                            }
+                        </div>
+
+                        <ul class="list-unstyled small mt-3 mb-2 d-flex flex-wrap gap-2">
+                            @foreach (OrderItem item in order.Items)
+                            {
+                                <li class="px-2 py-1 rounded border bg-white tabular-nums">
+                                    <strong>@item.Quantity &times; @item.ProductName</strong>
+                                    <span class="text-muted ms-1">@Format.Money(item.GetLineTotalCents())</span>
+                                </li>
+                            }
+                        </ul>
+
+                        <p class="small fw-semibold mb-0 mt-2" style="color: var(--ab-amber);">
+                            Baking begins once payment is received. Please pay soon to confirm and hold your date.
+                        </p>
+                    </div>
+
+                    <div class="d-flex flex-column align-items-sm-end justify-content-between gap-2 flex-shrink-0">
+                        <div class="text-sm-end tabular-nums">
+                            <div class="small text-muted">Fixed total</div>
+                            <div class="fs-3 fw-bold lh-1" style="color: var(--ab-blue-900);">@Format.Money(order.TotalCents)</div>
+                        </div>
+                        <a class="btn btn-primary d-inline-flex align-items-center gap-2"
+                           asp-page="/CustomOrder"
+                           asp-route-token="@quote.QuoteToken">
+                            <span>Review &amp; pay now</span>
+                            <icon name="chevron-right" size="15"/>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</section>

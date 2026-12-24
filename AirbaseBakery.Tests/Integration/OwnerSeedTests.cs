@@ -100,6 +100,52 @@ public class OwnerSeedTests
             .Be(OwnerSeedResult.AlreadyExists, "nothing to change once they match");
     }
 
+    [Test]
+    public async Task SyncExistingOwnerWithInvalidPasswordKeepsExistingPasswordIntact()
+    {
+        using var factory = new StoreFactory();
+        using IServiceScope scope = factory.Services.CreateScope();
+        IServiceProvider services = scope.ServiceProvider;
+        UserManager<IdentityUser> users = services.GetRequiredService<UserManager<IdentityUser>>();
+
+        var seeder = new OwnerSeeder(
+            services.GetRequiredService<StoreDbContext>(),
+            users,
+            services.GetRequiredService<RoleManager<IdentityRole>>(),
+            Options.Create(
+                new OwnerSeedOptions
+                {
+                    Email = StoreFactory.OwnerEmail, Password = "Short123!", SyncExistingOwner = true
+                }),
+            new HostingEnvironment { EnvironmentName = Environments.Development },
+            NullLogger<OwnerSeeder>.Instance);
+
+        await FluentActions.Awaiting(() => seeder.SeedAsync()).Should().ThrowAsync<InvalidOperationException>();
+
+        IdentityUser owner = (await users.GetUsersInRoleAsync(Roles.Owner)).Should().ContainSingle().Subject;
+        (await users.CheckPasswordAsync(owner, StoreFactory.OwnerPassword)).Should()
+            .BeTrue("a rejected sync password must not strip the existing password");
+    }
+
+    [Test]
+    public async Task DevelopmentAppsettingsOwnerSeedSatisfiesPasswordPolicy()
+    {
+        string devConfigPath = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "AirbaseBakery.UI", "appsettings.Development.json"));
+        using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(devConfigPath));
+        string email = doc.RootElement.GetProperty("OwnerSeed").GetProperty("Email").GetString()!;
+        string password = doc.RootElement.GetProperty("OwnerSeed").GetProperty("Password").GetString()!;
+
+        using var devFactory = new StoreFactory(
+            new Dictionary<string, string?>
+            {
+                ["OwnerSeed:Email"] = email,
+                ["OwnerSeed:Password"] = password
+            });
+        using HttpClient client = devFactory.CreateBrowser();
+        (await client.GetAsync("/")).IsSuccessStatusCode.Should().BeTrue();
+    }
+
     private static async Task RemoveSeededOwners(UserManager<IdentityUser> users)
     {
         foreach (IdentityUser owner in await users.GetUsersInRoleAsync(Roles.Owner))

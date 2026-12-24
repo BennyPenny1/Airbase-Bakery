@@ -1,19 +1,44 @@
 @page
 @using AirbaseBakery.Core.Cart
+@using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.UI.Infrastructure
 @model CartModel
 @{ ViewData["Title"] = "Your cart"; }
-<p class="eyebrow">Almost there</p>
-<h1 class="display-6 mb-4">Your cart</h1>
+
+<nav class="checkout-steps" aria-label="Checkout progress">
+    <a class="checkout-step is-done text-decoration-none" asp-page="/Catalog">
+        <span class="checkout-step-num"><icon name="check" size="12"/></span>
+        <span>Pick date &amp; rolls</span>
+    </a>
+    <icon name="chevron-right" size="14"/>
+    <span class="checkout-step is-active" aria-current="step">
+        <span class="checkout-step-num">2</span>
+        <span>Review bag</span>
+    </span>
+    <icon name="chevron-right" size="14"/>
+    <span class="checkout-step">
+        <span class="checkout-step-num">3</span>
+        <span>Payment</span>
+    </span>
+</nav>
+
+<h1 class="cart-page-title mb-4">Your cart</h1>
+
+<partial name="_PendingCustomQuotes"/>
 
 @if (Model.Summary.IsEmpty)
 {
-    <div class="panel text-center py-5">
+    <div class="panel cart-empty-panel text-center py-5">
         <icon name="brand-mark" class="mb-3 w-25"/>
-        <h2 class="h4">Your cart is empty</h2>
-        <p class="text-muted">Browse my cinnamon rolls and add your favorites.</p>
-        <a class="btn btn-primary" asp-page="/Catalog">Browse my bakes</a>
+        <h2 class="h3 mb-2">Your cart is empty</h2>
+        <p class="text-muted mb-4">Browse upcoming pickup dates and add your favorite cinnamon rolls.</p>
+        <a class="m-btn" asp-page="/Catalog">
+            <span class="m-btn__label">Browse my bakes</span>
+            <span class="m-btn__lid" aria-hidden="true">
+                <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+            </span>
+        </a>
     </div>
 }
 else
@@ -23,12 +48,13 @@ else
             <div class="panel">
                 @if (Model.Summary.UnavailableProductIds.Count > 0)
                 {
-                    <div class="alert alert-warning">Some items in your cart are no longer available and have been left
-                        out.
+                    <div class="alert alert-warning">
+                        Some items in your cart are no longer available for this pickup date and have been left out.
                     </div>
                 }
                 @foreach (CartLine line in Model.Summary.Lines)
                 {
+                    int maxQty = Math.Max(line.MinimumQuantity, line.MaxOrderableQuantity);
                     <div class="cart-line">
                         @if (line.ImagePath is not null)
                         {
@@ -45,24 +71,52 @@ else
                             </div>
                         }
                         <div>
-                            <div class="fw-bold">@line.Name</div>
-                            <div class="text-muted small">@Format.Money(line.UnitPriceCents) per
-                                roll@(line.MinimumQuantity > 1 ? $" · minimum {line.MinimumQuantity}" : string.Empty)
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="cart-line-name">@line.Name</span>
+                                @if (line.IsOnSale)
+                                {
+                                    <span class="status-pill status-SoldOut">Sale</span>
+                                }
+                                @if (line.RemainingStock is int rem && rem <= 6)
+                                {
+                                    <span class="status-pill status-LowStock">Only @rem left</span>
+                                }
                             </div>
-                            <div class="d-flex align-items-center gap-2 mt-2">
+                            @if (line.HasRollingPricing && line.SavingsCents > 0)
+                            {
+                                int baseQty = line.RollingStartQuantity!.Value;
+                                int extraQty = line.Quantity - baseQty;
+                                long avgCents = (long)Math.Round((decimal)line.LineTotalCents / line.Quantity, MidpointRounding.AwayFromZero);
+                                <div class="text-muted small tabular-nums">
+                                    @baseQty &times; @Format.Money(line.UnitPriceCents) + @extraQty &times; @Format.Money(line.RollingAdditionalPriceCents!.Value)
+                                </div>
+                                <div class="cart-savings-pill mt-1 tabular-nums">
+                                    Saved @Format.Money(line.SavingsCents) &middot; @Format.Money(avgCents)/roll avg
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="text-muted small tabular-nums">
+                                    @if (line.IsOnSale && line.RegularUnitPriceCents is int reg)
+                                    {
+                                        <del class="me-1">@Format.Money(reg)</del>
+                                    }
+                                    @Format.Money(line.UnitPriceCents) per roll@(line.MinimumQuantity > 1 ? $" · minimum {line.MinimumQuantity}" : string.Empty)@(line.MaxPerOrder is > 0 ? $" · max {line.MaxPerOrder}/order" : string.Empty)
+                                </div>
+                            }
+                            <div class="d-flex align-items-center gap-2 mt-2 flex-wrap">
                                 <form method="post"
                                       asp-page-handler="Update"
                                       data-autosubmit
                                       class="d-flex align-items-center gap-2">
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
                                     <div class="qty" data-qty>
-                                        <button type="button" data-step="-1" aria-label="Fewer @line.Name">&minus;
-                                        </button>
+                                        <button type="button" data-step="-1" aria-label="Fewer @line.Name">&minus;</button>
                                         <input type="number"
                                                name="quantity"
                                                value="@line.Quantity"
                                                min="@line.MinimumQuantity"
-                                               max="100"
+                                               max="@maxQty"
                                                inputmode="numeric"
                                                aria-label="Quantity of @line.Name"/>
                                         <button type="button" data-step="1" aria-label="More @line.Name">+</button>
@@ -73,20 +127,53 @@ else
                                 </form>
                                 <form method="post" asp-page-handler="Remove">
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
-                                    <button type="submit" class="btn btn-link btn-sm text-danger">Remove</button>
+                                    <button type="submit" class="cart-remove-btn">Remove</button>
                                 </form>
                             </div>
+                            @if (line.HasRollingPricing && line.SavingsCents == 0)
+                            {
+                                int threshold = line.RollingStartQuantity!.Value;
+                                int extraCents = line.RollingAdditionalPriceCents!.Value;
+                                int extraSavings = line.UnitPriceCents - extraCents;
+                                if (line.Quantity == threshold && line.Quantity < maxQty)
+                                {
+                                    <div class="cart-rolling-nudge mt-2">
+                                        <span>Add 1 more roll for just <strong>@Format.Money(extraCents)</strong> (save @Format.Money(extraSavings))</span>
+                                        <form method="post" asp-page-handler="Update" class="d-inline">
+                                            <input type="hidden" name="productId" value="@line.ProductId"/>
+                                            <input type="hidden" name="quantity" value="@(line.Quantity + 1)"/>
+                                            <button type="submit" class="cart-quick-add-btn">+1 for @Format.Money(extraCents)</button>
+                                        </form>
+                                    </div>
+                                }
+                                else if (line.Quantity < threshold)
+                                {
+                                    <div class="cart-rolling-tip mt-2">
+                                        Order more than @threshold @(threshold == 1 ? "roll" : "rolls") to get extras at just @Format.Money(extraCents)/roll.
+                                    </div>
+                                }
+                            }
                         </div>
-                        <div class="fw-bold text-end">@Format.Money(line.LineTotalCents)</div>
+                        <div class="text-end tabular-nums">
+                            @if (line.SavingsCents > 0)
+                            {
+                                <del class="cart-line-regular">@Format.Money(line.RegularLineTotalCents)</del>
+                            }
+                            <div class="cart-line-total">@Format.Money(line.LineTotalCents)</div>
+                        </div>
                     </div>
                 }
             </div>
-            <a class="btn btn-link mt-2 ps-0" asp-page="/Catalog">&larr; Keep shopping</a>
+            <div class="mt-3">
+                <a class="m-link fw-bold"
+                   asp-page="/Catalog"
+                   asp-route-date="@(Model.PickupDate is { } d ? Format.Iso(d) : null)">&larr; Keep shopping</a>
+            </div>
         </div>
 
         <div class="col-lg-5">
             <form method="post" asp-page-handler="Checkout" class="panel position-sticky cart-checkout-panel">
-                <h2 class="h4 mb-3">Pickup &amp; checkout</h2>
+                <h2 class="h3 mb-3">Pickup &amp; checkout</h2>
                 <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
                 @if (Model.OrdersPaused)
                 {
@@ -95,73 +182,131 @@ else
                         <p class="mb-0 mt-1 small">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</p>
                     </div>
                 }
+
+                @if (Model.UsesScheduledPickups)
+                {
+                    if (Model.SelectedPickupDay is { } selected)
+                    {
+                        <div class="cart-pickup-card mb-3">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <span class="cart-pickup-label">Selected pickup date</span>
+                                <a class="m-link small fw-bold" asp-page="/Catalog">Switch date</a>
+                            </div>
+                            <div class="cart-pickup-date">@Format.LongDate(selected.PickupDay.Date)</div>
+                            @if (!string.IsNullOrWhiteSpace(selected.PickupDay.PickupWindow))
+                            {
+                                <div class="small text-muted">@selected.PickupDay.PickupWindow</div>
+                            }
+                            @if (selected.PickupDay.FreeRefundDeadlineDate is { } freeUntil)
+                            {
+                                <div class="small text-muted mt-1">Free self-service refunds through <strong>@Format.Date(freeUntil)</strong>; all orders final afterward.</div>
+                            }
+                            else
+                            {
+                                <div class="small text-muted mt-1">All orders are final once confirmed.</div>
+                            }
+                            <input type="hidden" asp-for="PickupDate" value="@Format.Iso(selected.PickupDay.Date)"/>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning small">No upcoming pickup dates are open right now.</div>
+                    }
+                }
+                else
+                {
+                    <label class="form-label" asp-for="PickupDate">Pickup date</label>
+                    <input class="form-control"
+                           asp-for="PickupDate"
+                           type="date"
+                           min="@Format.Iso(Model.EarliestPickup)"
+                           required/>
+                    <div class="cart-helper-text mt-1">Earliest pickup is <strong>@Format.LongDate(Model.EarliestPickup)</strong>
+                        (@Model.NoticeDays days' notice).
+                    </div>
+                    @if (Model.BlockedDates.Count > 0)
+                    {
+                        <div class="cart-helper-text">
+                            Unavailable: @string.Join(", ", Model.BlockedDates.Take(8).Select(Format.Date))@(Model.BlockedDates.Count > 8 ? "…" : string.Empty).
+                        </div>
+                    }
+                }
+
                 @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
                 {
-                    <div class="alert alert-light border small mb-3">
+                    <div class="cart-instructions-box small mt-3 mb-3">
                         <strong class="d-block mb-1">Pickup info</strong>
                         @Model.PickupInstructions
                     </div>
                 }
-                <label class="form-label" asp-for="PickupDate">Pickup date</label>
-                <input class="form-control"
-                       asp-for="PickupDate"
-                       type="date"
-                       min="@Format.Iso(Model.EarliestPickup)"
-                       required/>
-                <div class="form-text">Earliest pickup is <strong>@Format.LongDate(Model.EarliestPickup)</strong>
-                    (@Model.NoticeDays days' notice).
-                </div>
-                @if (Model.BlockedDates.Count > 0)
-                {
-                    <div class="form-text">
-                        Unavailable: @string.Join(", ", Model.BlockedDates.Take(8).Select(Format.Date))@(Model.BlockedDates.Count > 8 ? "…" : string.Empty).
-                    </div>
-                }
+
                 <div class="mt-3">
-                    <label class="form-label" asp-for="PromoCode">Promo code (optional)</label>
+                    <label class="form-label" asp-for="PromoCode">Promo code <span class="cart-optional-tag">(optional)</span></label>
                     <input class="form-control text-uppercase"
                            asp-for="PromoCode"
                            maxlength="40"
                            placeholder="Enter code if you have one"/>
-                    <span asp-validation-for="PromoCode" class="text-danger small"></span>
+                    <span asp-validation-for="PromoCode" class="cart-field-error small"></span>
                 </div>
                 <div class="mt-3">
-                    <label class="form-label" asp-for="CustomerNotes">Order notes / special requests (optional)</label>
+                    <label class="form-label" asp-for="CustomerNotes">Order notes / special requests <span class="cart-optional-tag">(optional)</span></label>
                     <textarea class="form-control"
                               asp-for="CustomerNotes"
                               rows="2"
                               maxlength="500"
                               placeholder="e.g. Nut allergy, extra frosting on the side, or preferred pickup time"></textarea>
-                    <span asp-validation-for="CustomerNotes" class="text-danger small"></span>
+                    <span asp-validation-for="CustomerNotes" class="cart-field-error small"></span>
                 </div>
-                <div class="mt-4">
-                    <div class="summary-row"><span>Items</span><span>@Model.Summary.ItemCount</span></div>
-                    <div class="summary-row"><span>Pickup</span><span>Free</span></div>
+                <div class="mt-4 tabular-nums">
+                    <div class="summary-row"><span>Items</span><strong>@Model.Summary.ItemCount</strong></div>
+                    <div class="summary-row"><span>Pickup</span><strong>Free</strong></div>
+                    @if (Model.Summary.TotalSavingsCents > 0)
+                    {
+                        <div class="summary-row summary-savings">
+                            <span>Volume savings</span><span>−@Format.Money(Model.Summary.TotalSavingsCents)</span>
+                        </div>
+                    }
                     <div class="summary-row summary-total">
-                        <span>Total (USD)</span><span>@Format.Money(Model.Summary.TotalCents)</span></div>
+                        <span>Total (USD)</span><span>@Format.Money(Model.Summary.TotalCents)</span>
+                    </div>
                 </div>
-                @if (Model.OrdersPaused)
+                @if (Model.OrdersPaused || (Model.UsesScheduledPickups && Model.SelectedPickupDay is null))
                 {
-                    <button type="button" class="btn btn-secondary btn-lg w-100 mt-3" disabled>Ordering paused</button>
+                    <button type="button" class="m-btn m-btn--block mt-3" disabled>
+                        <span class="m-btn__label">Ordering paused</span>
+                        <span class="m-btn__lid" aria-hidden="true">
+                            <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                        </span>
+                    </button>
                 }
                 else if (User.Identity?.IsAuthenticated == true)
                 {
-                    <button type="submit" class="btn btn-primary btn-lg w-100 mt-3">Continue to checkout</button>
-                    <p class="small text-muted mt-2 mb-0 text-center">Secure card payment powered by Stripe.</p>
+                    <button type="submit" class="m-btn m-btn--block mt-3">
+                        <span class="m-btn__label">Continue to checkout</span>
+                        <span class="m-btn__lid" aria-hidden="true">
+                            <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                        </span>
+                    </button>
+                    <p class="cart-helper-text mt-2 mb-0 text-center">Secure card payment powered by Stripe.</p>
                 }
                 else
                 {
-                    <a class="btn btn-primary btn-lg w-100 mt-3"
+                    <a class="m-btn m-btn--block mt-3"
                        asp-area="Identity"
                        asp-page="/Account/Login"
-                       asp-route-returnUrl="/Cart">Sign in to check out</a>
-                    <p class="small text-muted mt-2 mb-0 text-center">New here? <a asp-area="Identity"
+                       asp-route-returnUrl="/Cart">
+                        <span class="m-btn__label">Sign in to check out</span>
+                        <span class="m-btn__lid" aria-hidden="true">
+                            <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                        </span>
+                    </a>
+                    <p class="cart-helper-text mt-2 mb-0 text-center">New here? <a class="m-link fw-bold"
+                                                                                   asp-area="Identity"
                                                                                    asp-page="/Account/Register"
-                                                                                   asp-route-returnUrl="/Cart">Create an
-                            account</a>. Your cart will be waiting.</p>
+                                                                                   asp-route-returnUrl="/Cart">Create an account</a>. Your cart will be waiting.</p>
                 }
-                <hr/>
-                <p class="small text-muted mb-2">Need delivery or an earlier date? Contact me before ordering:</p>
+                <hr class="cart-divider"/>
+                <p class="cart-helper-text mb-2">Need delivery or have a question? Visit my <a class="m-link fw-bold" asp-page="/Contact">contact page</a> or reach out directly:</p>
                 <partial name="_ContactOptions"/>
             </form>
         </div>

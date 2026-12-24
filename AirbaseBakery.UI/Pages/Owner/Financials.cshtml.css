@@ -1,32 +1,90 @@
 .finance-flow-chart {
-    height: 11rem;
+    height: 15rem;
 }
 
-.stat-tile {
-    background: #fff;
-    border: 1px solid var(--ab-blue-200);
-    border-radius: var(--ab-radius);
-    padding: 1rem 1.25rem;
-    height: 100%;
+.lifetime-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--sp-4);
+    padding: var(--sp-5) var(--sp-6);
+    background: var(--color-2);
+    color: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
 }
 
-.stat-tile .label {
-    font-size: .8rem;
-    font-weight: 600;
-    color: var(--ab-muted);
-    text-transform: uppercase;
-    letter-spacing: .05em;
+.lifetime-strip-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
 }
 
-.stat-tile .value {
-    font-family: var(--ab-serif);
-    font-size: 2rem;
+.lifetime-label {
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
     font-weight: 700;
-    color: var(--ab-blue-900);
-    line-height: 1.1;
+    color: var(--color-4);
 }
 
-.stat-tile .note {
-    font-size: .8rem;
-    color: var(--ab-muted);
+.lifetime-value {
+    font-family: var(--font-1);
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: var(--ls-card);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-1);
+}
+
+.lifetime-value.text-danger {
+    color: var(--color-10) !important;
+}
+
+.finance-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+}
+
+.chart-box {
+    position: relative;
+    height: 280px;
+}
+
+.chart-empty {
+    min-height: 170px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: var(--sp-6);
+    border-radius: var(--radius-sm);
+    background: var(--ok-surface-soft);
+    border: 2px dashed var(--ok-border-soft);
+    color: var(--ok-muted);
+    font-family: var(--font-2);
+    font-size: var(--text-sm);
+}
+
+.finance-legend-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
+    font-family: var(--font-2);
+}
+
+.finance-legend-list li:last-child {
+    margin-bottom: 0;
+}
+
+.legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--color-2);
+    flex: none;
+    margin-top: var(--sp-1);
 }

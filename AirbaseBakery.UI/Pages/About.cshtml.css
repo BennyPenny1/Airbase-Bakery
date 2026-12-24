@@ -1,45 +1,177 @@
+.about-hero {
+    background: var(--color-8);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-lg);
+    padding: clamp(24px, 4vw, 52px);
+    box-shadow: var(--shadow-1);
+}
+
+.about-body {
+    font-family: var(--font-2);
+    font-size: var(--text-body);
+    line-height: var(--lh-body);
+    color: var(--color-2);
+}
+
+.about-verse-card {
+    background: var(--color-3);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    padding: clamp(24px, 3vw, 36px);
+    box-shadow: var(--shadow-1);
+    transform: rotate(2deg);
+    transition: transform var(--transition-fast);
+}
+
+.about-verse-card:hover {
+    transform: rotate(0deg);
+}
+
+.about-verse-badge {
+    transform: rotate(-3deg);
+}
+
+.about-brand-wrap {
+    display: flex;
+    justify-content: center;
+}
+
+.about-brand-wrap ::deep .about-brand-mark {
+    width: min(140px, 48%);
+    height: auto;
+    display: block;
+}
+
+.about-verse-quote {
+    font-family: var(--font-3);
+    font-size: var(--text-note);
+    font-weight: 500;
+    line-height: var(--lh-note);
+    color: var(--color-11);
+}
+
+.about-verse-ref {
+    font-family: var(--font-1);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--color-2);
+}
+
+.about-gallery-section {
+    background: var(--color-10);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-lg);
+    padding: clamp(24px, 4vw, 52px);
+    box-shadow: var(--shadow-1);
+}
+
+.about-gallery-frame {
+    background: var(--color-3);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    padding: var(--sp-3);
+    box-shadow: var(--shadow-1);
+    transform: rotate(-1deg);
+    transition: transform var(--transition-fast);
+}
+
+.about-gallery-frame:hover,
+.about-gallery-frame:focus-within {
+    transform: rotate(0deg);
+}
+
 .gallery .carousel {
-    border-radius: var(--ab-radius);
+    border-radius: var(--radius-sm);
     overflow: hidden;
-    box-shadow: var(--ab-shadow-lg);
-    background: var(--ab-blue-950);
+    border: 2px solid var(--color-2);
+    background: var(--color-2);
 }
 
 .gallery .carousel-item img {
     width: 100%;
     aspect-ratio: 16 / 9;
     object-fit: cover;
+    display: block;
 }
 
 .gallery .carousel-caption {
-    background: color-mix(in srgb, var(--ab-blue-950) 72%, transparent);
-    border-radius: .75rem;
-    padding: .6rem 1rem;
+    background: color-mix(in srgb, var(--color-2) 82%, transparent);
+    color: var(--color-1);
+    border: 2px solid var(--color-3);
+    border-radius: var(--radius-sm);
+    padding: var(--sp-2) var(--sp-4);
     left: 10%;
     right: 10%;
-    bottom: 2.2rem;
+    bottom: 2.5rem;
+    font-family: var(--font-2);
+    font-size: var(--text-sm);
 }
 
-.gallery .carousel-control-prev, .gallery .carousel-control-next {
-    width: 3.25rem;
-    height: 3.25rem;
+.gallery .carousel-control-prev,
+.gallery .carousel-control-next {
+    width: 48px;
+    height: 48px;
     top: 50%;
     transform: translateY(-50%);
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--ab-blue-950) 60%, transparent);
+    border-radius: var(--radius-pill);
+    border: 2px solid var(--color-1);
+    background: var(--color-2);
     opacity: 1;
-    margin: 0 1rem;
+    margin: 0 var(--sp-4);
+    transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.gallery .carousel-control-prev:hover,
+.gallery .carousel-control-next:hover {
+    background: var(--color-6);
 }
 
 .gallery .carousel-indicators [data-bs-target] {
-    width: .7rem;
-    height: .7rem;
-    border-radius: 50%;
+    width: 12px;
+    height: 12px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-1);
+    border: 2px solid var(--color-2);
+    opacity: 0.75;
+}
+
+.gallery .carousel-indicators .active {
+    background-color: var(--color-3);
+    opacity: 1;
 }
 
 .carousel-pause {
     position: absolute;
-    top: 1rem;
-    right: 1rem;
+    top: var(--sp-4);
+    right: var(--sp-4);
     z-index: 3;
+}
+
+@media (max-width: 767.98px) {
+    .about-verse-card,
+    .about-gallery-frame {
+        transform: none;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .gallery .carousel-control-prev,
+    .gallery .carousel-control-next {
+        width: 38px;
+        height: 38px;
+        margin: 0 var(--sp-2);
+    }
+
+    .gallery .carousel-caption {
+        left: 6%;
+        right: 6%;
+        bottom: 1.75rem;
+        padding: var(--sp-1) var(--sp-3);
+        font-size: var(--text-xs);
+    }
+
+    .carousel-pause {
+        top: var(--sp-2);
+        right: var(--sp-2);
+    }
 }

@@ -16,6 +16,7 @@ public class CartModel(
     CartCookie cart,
     CartPricing pricing,
     StoreCalendar calendar,
+    PickupScheduleService schedule,
     PickupOrders orders,
     StripePaymentIntents stripe,
     StoreDbContext db,
@@ -23,6 +24,9 @@ public class CartModel(
     ILogger<CartModel> logger) : PageModel
 {
     public CartSummary Summary { get; private set; } = new([], []);
+    public bool UsesScheduledPickups { get; private set; }
+    public List<PickupDaySnapshot> UpcomingPickups { get; private set; } = [];
+    public PickupDaySnapshot? SelectedPickupDay { get; private set; }
     public DateOnly EarliestPickup { get; private set; }
     public List<DateOnly> BlockedDates { get; private set; } = [];
     public int NoticeDays { get; private set; }
@@ -43,8 +47,49 @@ public class CartModel(
 
     public Task OnGetAsync() => LoadAsync();
 
-    public async Task<IActionResult> OnPostAddAsync(int productId, int quantity = 1, string? returnUrl = null)
+    public async Task<IActionResult> OnPostAddAsync(
+        int productId,
+        int quantity = 1,
+        DateOnly? pickupDate = null,
+        string? returnUrl = null)
     {
+        bool usesScheduled = await schedule.UsesScheduledPickupDaysAsync();
+        if (usesScheduled && pickupDate is { } targetDate)
+        {
+            PickupDaySnapshot? day = await schedule.GetPickupDayAsync(targetDate, includeUnpublished: false);
+            PickupDayItemSnapshot? item = day?.Items.FirstOrDefault(i => i.Product.Id == productId);
+            if (day is null || item is null || !day.IsOrderable || item.IsSoldOut)
+            {
+                TempData.Error("Sorry, that bake is no longer available for the selected pickup date.");
+            }
+            else
+            {
+                int currentInCart = cart.PickupDate == targetDate ? cart.Read().GetValueOrDefault(productId) : 0;
+                int clampedAdd = Math.Clamp(quantity, 1, CartLimits.MaxQuantityPerProduct);
+                int desiredTotal = Math.Min(currentInCart + clampedAdd, item.MaxOrderableQuantity);
+                if (desiredTotal <= 0)
+                {
+                    TempData.Error($"{item.Product.Name} is sold out for {Format.Date(targetDate)}.");
+                }
+                else
+                {
+                    if (cart.PickupDate != targetDate)
+                    {
+                        cart.Add(productId, desiredTotal, targetDate);
+                    }
+                    else
+                    {
+                        cart.Set(productId, desiredTotal);
+                        cart.SetPickupDate(targetDate);
+                    }
+
+                    TempData.Success($"Added {item.Product.Name} for {Format.Date(targetDate)} pickup.");
+                }
+            }
+
+            return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage();
+        }
+
         Product? product = await db.Products.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == productId && p.IsAvailable && p.PriceCents > 0);
         if (product is null)
@@ -53,7 +98,7 @@ public class CartModel(
         }
         else
         {
-            cart.Add(productId, Math.Clamp(quantity, 1, CartLimits.MaxQuantityPerProduct));
+            cart.Add(productId, Math.Clamp(quantity, 1, CartLimits.MaxQuantityPerProduct), pickupDate);
             TempData.Success($"Added {product.Name} to your cart.");
         }
 
@@ -73,6 +118,12 @@ public class CartModel(
         return RedirectToPage();
     }
 
+    public IActionResult OnPostChangeDate(DateOnly pickupDate)
+    {
+        cart.SetPickupDate(pickupDate);
+        return RedirectToPage();
+    }
+
     public async Task<IActionResult> OnPostCheckoutAsync()
     {
         if (User.Identity?.IsAuthenticated != true)
@@ -86,7 +137,8 @@ public class CartModel(
             ModelState.AddModelError(string.Empty, "Your cart is empty.");
         }
 
-        if (PickupDate is null)
+        DateOnly? chosenDate = PickupDate ?? cart.PickupDate;
+        if (chosenDate is null)
         {
             ModelState.AddModelError(nameof(PickupDate), "Choose a pickup date.");
         }
@@ -100,7 +152,7 @@ public class CartModel(
         {
             Order order = await orders.CreateAsync(
                 User.FindFirstValue(ClaimTypes.NameIdentifier)!,
-                PickupDate!.Value,
+                chosenDate!.Value,
                 Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity),
                 CustomerNotes,
                 PromoCode);
@@ -125,7 +177,29 @@ public class CartModel(
 
     private async Task LoadAsync()
     {
-        Summary = await pricing.PriceAsync(cart.Read());
+        UsesScheduledPickups = await schedule.UsesScheduledPickupDaysAsync();
+        if (UsesScheduledPickups)
+        {
+            UpcomingPickups = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
+            DateOnly? effectiveDate = PickupDate ?? cart.PickupDate;
+            if (effectiveDate is null || UpcomingPickups.All(d => d.PickupDay.Date != effectiveDate.Value))
+            {
+                SelectedPickupDay = UpcomingPickups.FirstOrDefault(d => d.IsOrderable) ?? UpcomingPickups.FirstOrDefault();
+                effectiveDate = SelectedPickupDay?.PickupDay.Date;
+            }
+            else
+            {
+                SelectedPickupDay = UpcomingPickups.FirstOrDefault(d => d.PickupDay.Date == effectiveDate.Value);
+            }
+
+            PickupDate = effectiveDate;
+            Summary = await pricing.PriceAsync(cart.Read(), effectiveDate);
+        }
+        else
+        {
+            Summary = await pricing.PriceAsync(cart.Read());
+        }
+
         var ids = Summary.Lines.Select(x => x.ProductId).ToList();
         NoticeDays = await calendar.GetNoticeDaysAsync(ids);
         EarliestPickup = await calendar.EarliestPickupAsync(ids);

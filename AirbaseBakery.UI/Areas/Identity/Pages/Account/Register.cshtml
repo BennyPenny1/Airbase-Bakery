@@ -1,57 +1,83 @@
 @page
-@model Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal.RegisterModel
+@model AirbaseBakery.UI.Areas.Identity.Pages.Account.RegisterModel
 @{ ViewData["Title"] = "Create an account"; }
-<div class="mx-auto account-form-width">
-    <partial name="_AuthCard"
-             model='("Welcome", "Create an account", "You need an account to order for pickup. It only takes a moment.")'/>
-    <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post" class="panel">
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-        <div class="mb-3">
-            <label asp-for="Input.Email" class="form-label">Email</label>
-            <input asp-for="Input.Email"
-                   class="form-control form-control-lg"
-                   autocomplete="username"
-                   aria-required="true"
-                   placeholder="you@example.com"/>
-            <span asp-validation-for="Input.Email" class="text-danger small"></span>
-        </div>
-        <div class="mb-3">
-            <label asp-for="Input.Password" class="form-label">Password</label>
-            <div class="input-group input-group-lg" data-password-field>
-                <input asp-for="Input.Password"
+<div class="mx-auto account-form-width my-3">
+    <div class="ok-auth-card">
+        <partial name="_AuthCard"
+                 model='("Welcome", "Create an account", "You need an account to order for pickup. It only takes a moment.")'/>
+        <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post" class="ok-auth-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="Input.Email" class="form-label">Email</label>
+                <input asp-for="Input.Email"
                        class="form-control form-control-lg"
-                       autocomplete="new-password"
+                       autocomplete="username"
                        aria-required="true"
-                       aria-describedby="passwordHelp"/>
-                <button class="btn btn-outline-primary password-toggle" type="button" data-password-toggle hidden
-                        aria-label="Show password" aria-pressed="false">Show
-                </button>
+                       placeholder="you@example.com"/>
+                <span asp-validation-for="Input.Email" class="text-danger small"></span>
             </div>
-            <div id="passwordHelp" class="form-text">At least 10 characters, with an uppercase letter, a lowercase
-                letter, a number and a symbol.
+            <div class="mb-3">
+                <label asp-for="Input.Password" class="form-label">Password</label>
+                <div class="input-group input-group-lg" data-password-field>
+                    <input asp-for="Input.Password"
+                           class="form-control form-control-lg"
+                           autocomplete="new-password"
+                           aria-required="true"
+                           aria-describedby="passwordHelp"/>
+                    <button class="btn btn-outline-primary password-toggle" type="button" data-password-toggle hidden
+                            aria-label="Show password" aria-pressed="false">Show
+                    </button>
+                </div>
+                <div id="passwordHelp" class="form-text">At least 10 characters, with an uppercase letter, a lowercase
+                    letter, a number and a symbol.
+                </div>
+                <span asp-validation-for="Input.Password" class="text-danger small"></span>
             </div>
-            <span asp-validation-for="Input.Password" class="text-danger small"></span>
-        </div>
-        <div class="mb-4">
-            <label asp-for="Input.ConfirmPassword" class="form-label">Confirm password</label>
-            <div class="input-group input-group-lg" data-password-field>
-                <input asp-for="Input.ConfirmPassword"
-                       class="form-control form-control-lg"
-                       autocomplete="new-password"
-                       aria-required="true"/>
-                <button class="btn btn-outline-primary password-toggle" type="button" data-password-toggle hidden
-                        aria-label="Show password" aria-pressed="false">Show
-                </button>
+            <div class="mb-3">
+                <label asp-for="Input.ConfirmPassword" class="form-label">Confirm password</label>
+                <div class="input-group input-group-lg" data-password-field>
+                    <input asp-for="Input.ConfirmPassword"
+                           class="form-control form-control-lg"
+                           autocomplete="new-password"
+                           aria-required="true"/>
+                    <button class="btn btn-outline-primary password-toggle" type="button" data-password-toggle hidden
+                            aria-label="Show password" aria-pressed="false">Show
+                    </button>
+                </div>
+                <span asp-validation-for="Input.ConfirmPassword" class="text-danger small"></span>
             </div>
-            <span asp-validation-for="Input.ConfirmPassword" class="text-danger small"></span>
-        </div>
-        <button id="registerSubmit" type="submit" class="btn btn-primary btn-lg w-100">Create account</button>
-        <p class="small text-muted text-center mt-3 mb-0">I only use your email for your orders. See the <a asp-area=""
-                                                                                                            asp-page="/Privacy">privacy
-                notice</a>.</p>
-    </form>
-    <p class="text-center mt-4">Already have an account? <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Sign
-            in</a></p>
+
+            <div class="register-notify-card mb-4">
+                <div class="d-flex align-items-start gap-3">
+                    <div class="register-notify-icon" aria-hidden="true">
+                        <icon name="bell" size="18"/>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="form-check form-switch mb-1">
+                            <input asp-for="Input.NotifyNewPickupDates" class="form-check-input" role="switch" id="notify-pickup-dates"/>
+                            <label class="form-check-label fw-bold" for="notify-pickup-dates">
+                                Notify me about new pickup dates
+                            </label>
+                        </div>
+                        <p class="small text-muted mb-0">
+                            Would you like an email whenever new pickup dates open? You can turn this on or off anytime in Account settings.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <button id="registerSubmit" type="submit" class="m-btn m-btn--block">
+                <span class="m-btn__label">Create account</span>
+                <span class="m-btn__lid" aria-hidden="true">
+                    <svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+                </span>
+            </button>
+            <p class="small text-muted text-center mt-3 mb-0">
+                See the <a asp-area="" asp-page="/Privacy">privacy notice</a> for how your email is used.
+            </p>
+        </form>
+    </div>
+    <p class="text-center mt-4">Already have an account? <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a></p>
 </div>
 
 @section Scripts {

@@ -18,18 +18,48 @@
         return;
     }
 
+    const rootStyles = getComputedStyle(document.documentElement);
+    const readToken = name => rootStyles.getPropertyValue(name).trim();
+
+    const colorPrimary = readToken('--color-6');
+    const colorBackground = readToken('--color-1');
+    const colorText = readToken('--color-2');
+    const colorDanger = readToken('--color-12');
+    const fontFamily = readToken('--font-2') || 'system-ui, -apple-system, sans-serif';
+    const borderRadius = readToken('--radius-sm') || '10px';
+
+    const variables = {
+        borderRadius,
+        fontFamily
+    };
+    if (colorPrimary) variables.colorPrimary = colorPrimary;
+    if (colorBackground) variables.colorBackground = colorBackground;
+    if (colorText) variables.colorText = colorText;
+    if (colorDanger) variables.colorDanger = colorDanger;
+
+    const rules = {};
+    if (colorText) {
+        rules['.Input'] = {
+            border: `2px solid ${colorText}`,
+            boxShadow: 'none'
+        };
+        rules['.Input:focus'] = {
+            border: `2px solid ${colorText}`,
+            boxShadow: colorPrimary ? `0 0 0 3px ${colorPrimary}` : 'none'
+        };
+        rules['.Label'] = {
+            color: colorText,
+            fontWeight: '700'
+        };
+    }
+
     const stripe = Stripe(form.dataset.publishableKey);
     const elements = stripe.elements({
         clientSecret: form.dataset.clientSecret,
         appearance: {
             theme: 'stripe',
-            variables: {
-                colorPrimary: '#244c70',
-                colorText: '#1e2b37',
-                colorDanger: '#9e2933',
-                borderRadius: '8px',
-                fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif'
-            }
+            variables,
+            rules
         }
     });
     const paymentElement = elements.create('payment', {

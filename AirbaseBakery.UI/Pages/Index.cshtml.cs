@@ -7,15 +7,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages;
 
-public class IndexModel(StoreDbContext db, StoreCalendar calendar, SiteCopyReader copy) : PageModel
+public class IndexModel(
+    StoreDbContext db,
+    StoreCalendar calendar,
+    PickupScheduleService schedule,
+    SiteCopyReader copy,
+    StoreConfigReader storeConfig) : PageModel
 {
     public List<Product> Featured { get; private set; } = [];
+    public PickupDaySnapshot? NextPickup { get; private set; }
     public SiteCopy Copy { get; private set; } = new();
+    public ResolvedStoreConfig StoreConfig { get; private set; } = null!;
     public List<Testimonial> Testimonials { get; private set; } = [];
     public int NoticeDays { get; private set; }
 
     public async Task OnGetAsync()
     {
+        List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
+        NextPickup = upcoming.FirstOrDefault(p => p.IsOrderable) ?? upcoming.FirstOrDefault();
+
         // Owner-picked favorites; until any are picked, fall back to bakes with photos first.
         IQueryable<Product> shop = db.Products.AsNoTracking()
             .Include(p => p.Images)
@@ -37,6 +47,7 @@ public class IndexModel(StoreDbContext db, StoreCalendar calendar, SiteCopyReade
         }
 
         Copy = await copy.GetAsync();
+        StoreConfig = await storeConfig.GetAsync();
         Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
         NoticeDays = await calendar.GetNoticeDaysAsync();
     }

@@ -1,3 +1,27 @@
 .account-form-width {
-    max-width: 28rem;
+    max-width: 30rem;
+}
+
+.ok-auth-card {
+    background: var(--color-1);
+    border: 2px solid var(--color-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    overflow: hidden;
+}
+
+.ok-auth-card ::deep .ok-auth-header {
+    background: var(--color-3);
+    color: var(--color-2);
+    padding: clamp(22px, 3vw, 32px) clamp(20px, 3vw, 32px);
+    border-bottom: 2px solid var(--color-2);
+}
+
+.ok-auth-card ::deep .ok-auth-subtitle {
+    color: var(--color-2);
+    font-size: var(--text-sm);
+}
+
+.ok-auth-body {
+    padding: clamp(22px, 3vw, 32px);
 }
