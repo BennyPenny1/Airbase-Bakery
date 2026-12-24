@@ -23,14 +23,12 @@
             <span class="opening__fill" aria-hidden="true"></span>
             <div class="opening__say">
                 <h1 id="hero-heading">
-                    <span class="m-text-4" data-inline-field="HeroKickerTop">@Model.Copy.EffectiveHeroKickerTop</span>
-                    <span class="m-text-2" data-inline-field="HeroHeading">@Model.Copy.EffectiveHeroHeading</span>
-                    <span class="m-text-4" data-inline-field="HeroKickerBottom">@Model.Copy.EffectiveHeroKickerBottom</span>
+                    <span class="m-text-4" site-text-for="Copy.HeroKickerTop"></span>
+                    <span class="m-text-2" site-text-for="Copy.HeroHeading"></span>
+                    <span class="m-text-4" site-text-for="Copy.HeroKickerBottom"></span>
                 </h1>
                 <div class="opening__say-foot">
-                    <p class="m-text" data-inline-field="HeroDescription" data-inline-multiline="true">
-                        @Model.Copy.EffectiveHeroDescription
-                    </p>
+                    <p class="m-text" site-text-for="Copy.HeroDescription"></p>
                     @if (nextDrop is not null)
                     {
                         <a class="m-btn-2" asp-page="/Catalog" asp-route-date="@nextDateIso">
@@ -162,7 +160,7 @@
             </span>
         </h2>
         <div class="d-grid gap-3 justify-items-start" style="max-width: 38ch;">
-            <p class="beans__intro m-text" data-inline-field="MenuIntro" data-inline-multiline="true">@Model.Copy.EffectiveMenuIntro</p>
+            <p class="beans__intro m-text" site-text-for="Copy.MenuIntro"></p>
             @if (showRequestMode)
             {
                 <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
@@ -296,35 +294,33 @@
     <div class="roast__head">
         <h2 id="ordering-heading" class="lockup lockup--flood" data-8b-motion="lockup">
             <span class="m-text-4">How ordering works</span>
-            <span class="m-text-2" data-inline-field="OrderingHeading">@Model.Copy.EffectiveOrderingHeading</span>
+            <span class="m-text-2" site-text-for="Copy.OrderingHeading"></span>
             <span class="m-text-4">Four steps, one confirmation per order</span>
         </h2>
-        <p class="roast__intro m-text" data-inline-field="OrderingIntro" data-inline-multiline="true">
-            @Model.Copy.EffectiveOrderingIntro
-        </p>
+        <p class="roast__intro m-text" site-text-for="Copy.OrderingIntro"></p>
     </div>
 
     <div class="roast__body">
         <ol class="roast__steps">
             <li class="roast__step">
                 <p class="m-text-4 tabular-nums">Step 01</p>
-                <h3 class="m-text-5" data-inline-field="Step1Title">@Model.Copy.EffectiveStep1Title</h3>
-                <p class="m-text" data-inline-field="Step1Body" data-inline-multiline="true">@Model.Copy.EffectiveStep1Body</p>
+                <h3 class="m-text-5" site-text-for="Copy.Step1Title"></h3>
+                <p class="m-text" site-text-for="Copy.Step1Body"></p>
             </li>
             <li class="roast__step">
                 <p class="m-text-4 tabular-nums">Step 02</p>
-                <h3 class="m-text-5" data-inline-field="Step2Title">@Model.Copy.EffectiveStep2Title</h3>
-                <p class="m-text" data-inline-field="Step2Body" data-inline-multiline="true">@Model.Copy.EffectiveStep2Body</p>
+                <h3 class="m-text-5" site-text-for="Copy.Step2Title"></h3>
+                <p class="m-text" site-text-for="Copy.Step2Body"></p>
             </li>
             <li class="roast__step">
                 <p class="m-text-4 tabular-nums">Step 03</p>
-                <h3 class="m-text-5" data-inline-field="Step3Title">@Model.Copy.EffectiveStep3Title</h3>
-                <p class="m-text" data-inline-field="Step3Body" data-inline-multiline="true">@Model.Copy.EffectiveStep3Body</p>
+                <h3 class="m-text-5" site-text-for="Copy.Step3Title"></h3>
+                <p class="m-text" site-text-for="Copy.Step3Body"></p>
             </li>
             <li class="roast__step">
                 <p class="m-text-4 tabular-nums">Step 04</p>
-                <h3 class="m-text-5" data-inline-field="Step4Title">@Model.Copy.EffectiveStep4Title</h3>
-                <p class="m-text" data-inline-field="Step4Body" data-inline-multiline="true">@Model.Copy.EffectiveStep4Body</p>
+                <h3 class="m-text-5" site-text-for="Copy.Step4Title"></h3>
+                <p class="m-text" site-text-for="Copy.Step4Body"></p>
             </li>
         </ol>
 
@@ -340,49 +336,25 @@
                     <div class="roast__cell">
                         <span class="m-text-4">Step 01</span>
                         <div class="roast__mark">
-                            <div class="m-stamp">
-                                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
-                                    <defs><path id="ring-step-1" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
-                                    <text><textPath href="#ring-step-1" textLength="490">Choose your date · choose your rolls ·</textPath></text>
-                                </svg>
-                                <span class="m-stamp__word">Pick</span>
-                            </div>
+                            <stamp word-for="Copy.Step1StampWord" top-for="Copy.Step1StampTop" bottom-for="Copy.Step1StampBottom"/>
                         </div>
                     </div>
                     <div class="roast__cell">
                         <span class="m-text-4">Step 02</span>
                         <div class="roast__mark">
-                            <div class="m-stamp">
-                                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
-                                    <defs><path id="ring-step-2" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
-                                    <text><textPath href="#ring-step-2" textLength="490">Reserve online · secure checkout ·</textPath></text>
-                                </svg>
-                                <span class="m-stamp__word">Pay</span>
-                            </div>
+                            <stamp word-for="Copy.Step2StampWord" top-for="Copy.Step2StampTop" bottom-for="Copy.Step2StampBottom"/>
                         </div>
                     </div>
                     <div class="roast__cell">
                         <span class="m-text-4">Step 03</span>
                         <div class="roast__mark">
-                            <div class="m-stamp">
-                                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
-                                    <defs><path id="ring-step-3" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
-                                    <text><textPath href="#ring-step-3" textLength="490">Bring your confirmation · local pickup ·</textPath></text>
-                                </svg>
-                                <span class="m-stamp__word">Pull up</span>
-                            </div>
+                            <stamp word-for="Copy.Step3StampWord" top-for="Copy.Step3StampTop" bottom-for="Copy.Step3StampBottom"/>
                         </div>
                     </div>
                     <div class="roast__cell">
                         <span class="m-text-4">Step 04</span>
                         <div class="roast__mark">
-                            <div class="m-stamp">
-                                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
-                                    <defs><path id="ring-step-4" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
-                                    <text><textPath href="#ring-step-4" textLength="490">Homemade glaze · ready to share ·</textPath></text>
-                                </svg>
-                                <span class="m-stamp__word">Dig in</span>
-                            </div>
+                            <stamp word-for="Copy.Step4StampWord" top-for="Copy.Step4StampTop" bottom-for="Copy.Step4StampBottom"/>
                         </div>
                     </div>
                 </div>
@@ -397,12 +369,10 @@
         <div class="refills__copy">
             <h2 id="alerts-heading" class="lockup lockup--left" data-8b-motion="lockup">
                 <span class="m-text-3">Stay in the loop</span>
-                <span class="m-text-2" data-inline-field="DropAlertsHeading">@Model.Copy.EffectiveDropAlertsHeading</span>
+                <span class="m-text-2" site-text-for="Copy.DropAlertsHeading"></span>
                 <span class="m-text-3">Pickup alerts</span>
             </h2>
-            <p class="m-text" data-inline-field="DropAlertsBody" data-inline-multiline="true">
-                @Model.Copy.EffectiveDropAlertsBody
-            </p>
+            <p class="m-text" site-text-for="Copy.DropAlertsBody"></p>
             <form class="refills__form" method="post" asp-page="/Catalog" asp-page-handler="Subscribe">
                 <label class="visually-hidden" for="home-notify-email">Email address</label>
                 <input class="refills__input"
@@ -463,13 +433,7 @@
             }
         </div>
         <div class="refills__lid">
-            <div class="m-stamp">
-                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
-                    <defs><path id="ring-drop-lid" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
-                    <text><textPath href="#ring-drop-lid" textLength="490">New pickup dates · homemade rolls ·</textPath></text>
-                </svg>
-                <span class="m-stamp__word">Pickup</span>
-            </div>
+            <stamp word-for="Copy.DropAlertsStampWord" top-for="Copy.DropAlertsStampTop" bottom-for="Copy.DropAlertsStampBottom"/>
         </div>
     </div>
 
@@ -498,13 +462,13 @@
     <div class="visit__info">
         <h2 id="visit-heading" class="lockup lockup--flood" data-8b-motion="lockup">
             <span class="m-text-4">Pickup &amp; contact</span>
-            <span class="m-text-2" data-inline-field="HomeAboutHeading">@Model.Copy.HomeAboutHeading</span>
+            <span class="m-text-2" site-text-for="Copy.HomeAboutHeading"></span>
             <span class="m-text-4">@Model.StoreConfig.BasedLocation</span>
         </h2>
 
         @if (!string.IsNullOrWhiteSpace(Model.Copy.HomeAboutBody))
         {
-            <p class="m-text preserve-linebreaks visit__about" data-inline-field="HomeAboutBody" data-inline-multiline="true">@Model.Copy.HomeAboutBody</p>
+            <p class="m-text preserve-linebreaks visit__about" site-text-for="Copy.HomeAboutBody"></p>
         }
 
         <dl class="visit__list">
@@ -583,13 +547,7 @@
             }
         </div>
         <div class="visit__stamp">
-            <div class="m-stamp">
-                <svg class="m-stamp__ring" viewBox="0 0 200 200" aria-hidden="true">
-                    <defs><path id="ring-visit-stamp" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
-                    <text><textPath href="#ring-visit-stamp" textLength="490">Homemade cinnamon rolls · local pickup ·</textPath></text>
-                </svg>
-                <span class="m-stamp__word">Home</span>
-            </div>
+            <stamp word-for="Copy.HomeAboutStampWord" top-for="Copy.HomeAboutStampTop" bottom-for="Copy.HomeAboutStampBottom"/>
         </div>
     </div>
 </section>

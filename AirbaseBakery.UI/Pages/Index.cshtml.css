@@ -393,16 +393,16 @@
     border-top: var(--hairline) solid var(--color-primary);
 }
 
-.roast__cell .m-stamp {
+.roast__cell ::deep .m-stamp {
     width: min(11rem, 21svh);
     background: var(--color-surface);
 }
 
-.roast__cell .m-stamp__ring {
+.roast__cell ::deep .m-stamp__ring {
     font-size: 16px;
 }
 
-.roast__cell .m-stamp__word {
+.roast__cell ::deep .m-stamp__word {
     font-size: 1.35rem;
 }
 
@@ -571,16 +571,16 @@
     color: var(--color-primary);
 }
 
-.refills__lid .m-stamp {
+.refills__lid ::deep .m-stamp {
     width: 84%;
     background: var(--color-surface);
 }
 
-.refills__lid .m-stamp__ring {
+.refills__lid ::deep .m-stamp__ring {
     font-size: 14px;
 }
 
-.refills__lid .m-stamp__word {
+.refills__lid ::deep .m-stamp__word {
     font-size: clamp(1.6rem, 3vw, 2.6rem);
 }
 
@@ -723,7 +723,7 @@
     rotate: -10deg;
 }
 
-.visit__stamp .m-stamp {
+.visit__stamp ::deep .m-stamp {
     width: clamp(7rem, 10vw, 9rem);
     background: var(--color-primary);
     color: var(--color-surface);
@@ -824,15 +824,15 @@
         gap: 0.3rem;
     }
 
-    .roast__cell .m-stamp {
+    .roast__cell ::deep .m-stamp {
         width: min(6rem, 11svh);
     }
 
-    .roast__cell .m-stamp__ring {
+    .roast__cell ::deep .m-stamp__ring {
         font-size: 17px;
     }
 
-    .roast__cell .m-stamp__word {
+    .roast__cell ::deep .m-stamp__word {
         font-size: 0.82rem;
     }
 
@@ -853,11 +853,11 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .refills__lid .m-stamp__ring {
+    .refills__lid ::deep .m-stamp__ring {
         font-size: 17px;
     }
 
-    .refills__lid .m-stamp__word {
+    .refills__lid ::deep .m-stamp__word {
         font-size: 1.15rem;
     }
 

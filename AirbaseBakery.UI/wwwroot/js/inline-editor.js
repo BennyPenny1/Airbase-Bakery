@@ -1,209 +1,135 @@
-/* Owner-only inline storefront content editor.
-   Toggle "Edit page content" to click any [data-inline-field] text and edit in place. */
-(function () {
+/* Owner-only storefront text editor. In edit mode, clicking a [data-inline-field] opens it in a dialog;
+   clicking anywhere in a [data-inline-group] (such as a stamp) opens all of its fields together. */
+(() => {
     "use strict";
 
-    var editMode = false;
-    var activeEditor = null;
+    const FIELD = "[data-inline-field]";
+    const GROUP = "[data-inline-group]";
+    let editing = false;
 
-    function getToken() {
-        var meta = document.querySelector('meta[name="request-verification-token"]');
-        return meta ? meta.getAttribute("content") : "";
+    function create(tag, className, props = {}) {
+        return Object.assign(document.createElement(tag), { className }, props);
     }
 
-    function closeActive(restoreOriginal) {
-        if (!activeEditor) return;
-        var el = activeEditor.el;
-        var wrap = activeEditor.wrap;
-        if (restoreOriginal && el) {
-            el.style.display = activeEditor.prevDisplay;
-        }
-        if (wrap && wrap.parentNode) {
-            wrap.parentNode.removeChild(wrap);
-        }
-        activeEditor = null;
+    function toast(message) {
+        const note = create("div", "ld-inline-toast", { textContent: message });
+        note.setAttribute("role", "status");
+        document.body.append(note);
+        setTimeout(() => note.remove(), 2800);
     }
 
-    function showToast(msg, isError) {
-        var t = document.createElement("div");
-        t.className = "ld-inline-toast" + (isError ? " is-error" : "");
-        t.textContent = msg;
-        document.body.appendChild(t);
-        setTimeout(function () {
-            if (t.parentNode) t.parentNode.removeChild(t);
-        }, 2800);
-    }
-
-    function openEditor(el) {
-        if (!editMode) return;
-        if (activeEditor && activeEditor.el === el) return;
-        closeActive(true);
-
-        var field = el.getAttribute("data-inline-field");
-        var multiline = el.getAttribute("data-inline-multiline") === "true";
-        var originalText = (el.textContent || "").trim();
-
-        var wrap = document.createElement("div");
-        wrap.className = "ld-inline-edit-box";
-        wrap.addEventListener("click", function (e) { e.stopPropagation(); });
-
-        var input = document.createElement(multiline ? "textarea" : "input");
-        if (!multiline) input.type = "text";
-        else input.rows = Math.min(8, Math.max(3, originalText.split("\n").length + 1));
-        input.className = "ld-inline-edit-input";
-        input.value = originalText;
-
-        var actions = document.createElement("div");
-        actions.className = "ld-inline-edit-actions";
-
-        var saveBtn = document.createElement("button");
-        saveBtn.type = "button";
-        saveBtn.className = "ld-inline-save-btn";
-        saveBtn.textContent = "Save";
-
-        var cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "ld-inline-cancel-btn";
-        cancelBtn.textContent = "Cancel";
-
-        var hint = document.createElement("span");
-        hint.className = "ld-inline-edit-hint";
-        hint.textContent = field;
-
-        actions.appendChild(hint);
-        actions.appendChild(cancelBtn);
-        actions.appendChild(saveBtn);
-        wrap.appendChild(input);
-        wrap.appendChild(actions);
-
-        var prevDisplay = el.style.display;
-        el.style.display = "none";
-        el.parentNode.insertBefore(wrap, el.nextSibling);
-        activeEditor = { el: el, wrap: wrap, prevDisplay: prevDisplay };
-
-        input.focus();
-
-        cancelBtn.addEventListener("click", function () {
-            closeActive(true);
+    function createInput(element) {
+        const { inlineField, inlineMaxlength, inlineMultiline } = element.dataset;
+        const multiline = inlineMultiline === "true";
+        const value = element.textContent.trim();
+        const input = create(multiline ? "textarea" : "input", "ld-inline-edit-input", {
+            name: inlineField,
+            value,
+            maxLength: Number(inlineMaxlength)
         });
+        if (multiline) {
+            input.rows = Math.min(10, Math.max(3, Math.ceil(value.length / 60)));
+        }
+        return input;
+    }
 
-        saveBtn.addEventListener("click", function () {
-            saveBtn.disabled = true;
-            saveBtn.textContent = "Saving…";
-            fetch("/owner/inline-content", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "RequestVerificationToken": getToken()
-                },
-                body: JSON.stringify({ field: field, value: input.value })
-            })
-            .then(function (res) {
-                return res.json().then(function (data) { return { ok: res.ok, data: data }; });
-            })
-            .then(function (result) {
-                if (!result.ok || !result.data.ok) {
-                    throw new Error((result.data && result.data.error) || "Could not save changes.");
-                }
-                if (!input.value.trim()) {
-                    // Cleared: reload so the built-in default text (or nothing) shows, as customers will see it.
-                    window.location.reload();
-                    return;
-                }
-                el.textContent = input.value.trim();
-                closeActive(true);
-                showToast("Saved!", false);
-            })
-            .catch(function (err) {
-                saveBtn.disabled = false;
-                saveBtn.textContent = "Save";
-                showToast(err.message || "Could not save changes.", true);
-            });
+    async function save(values) {
+        const response = await fetch("/owner/inline-content", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "RequestVerificationToken": document.querySelector('meta[name="request-verification-token"]')?.content ?? ""
+            },
+            body: JSON.stringify({ fields: values })
         });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(result.error || "Could not save changes.");
+        }
+        return result.fields;
+    }
 
-        input.addEventListener("keydown", function (e) {
-            if (e.key === "Escape") {
-                closeActive(true);
-            } else if (!multiline && e.key === "Enter") {
-                e.preventDefault();
-                saveBtn.click();
+    function openEditor(elements) {
+        const dialog = create("dialog", "ld-inline-dialog");
+        const form = create("form", "ld-inline-edit-form");
+        for (const element of elements) {
+            const label = create("label", "ld-inline-edit-label", { textContent: element.dataset.inlineLabel });
+            label.append(createInput(element));
+            form.append(label);
+        }
+
+        const error = create("p", "ld-inline-edit-error", { hidden: true });
+        error.setAttribute("role", "alert");
+        const cancelButton = create("button", "ld-inline-cancel-btn", { type: "button", textContent: "Cancel" });
+        const saveButton = create("button", "ld-inline-save-btn", { type: "submit", textContent: "Save" });
+        const actions = create("div", "ld-inline-edit-actions");
+        actions.append(cancelButton, saveButton);
+        form.append(error, actions);
+        dialog.append(form);
+
+        cancelButton.addEventListener("click", () => dialog.close());
+        dialog.addEventListener("close", () => dialog.remove());
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            saveButton.disabled = true;
+            try {
+                // Only what changed, so untouched built-in text is not saved as the owner's own.
+                const changed = elements.filter(
+                    element => form.elements[element.dataset.inlineField].value.trim() !== element.textContent.trim());
+                const shown = await save(Object.fromEntries(
+                    changed.map(({ dataset }) => [dataset.inlineField, form.elements[dataset.inlineField].value])));
+                for (const element of changed) {
+                    element.textContent = shown[element.dataset.inlineField];
+                }
+                dialog.close();
+                toast("Saved!");
+            } catch (failure) {
+                saveButton.disabled = false;
+                error.textContent = failure.message;
+                error.hidden = false;
             }
         });
+
+        document.body.append(dialog);
+        dialog.showModal();
     }
 
-    function setEditMode(enabled) {
-        editMode = enabled;
-        document.documentElement.classList.toggle("ld-inline-editing", editMode);
-        if (!editMode) {
-            closeActive(true);
-        }
-        var toggle = document.getElementById("ld-inline-toggle-btn");
+    function setEditing(enabled) {
+        editing = enabled;
+        document.documentElement.classList.toggle("ld-inline-editing", editing);
+        const toggle = document.getElementById("ld-inline-toggle-btn");
         if (toggle) {
-            toggle.setAttribute("aria-pressed", editMode ? "true" : "false");
-            toggle.textContent = editMode ? "Done editing" : "Edit page content";
+            toggle.setAttribute("aria-pressed", String(editing));
+            toggle.textContent = editing ? "Done editing" : "Edit page content";
         }
-    }
-
-    function bindFields() {
-        document.querySelectorAll("[data-inline-field]").forEach(function (el) {
-            if (el.dataset.inlineBound === "true") return;
-            el.dataset.inlineBound = "true";
-            el.addEventListener("click", function (e) {
-                if (!editMode) return;
-                e.preventDefault();
-                e.stopPropagation();
-                openEditor(el);
-            });
-        });
     }
 
     function mountBar() {
-        var existing = document.getElementById("ld-inline-bar");
-        if (!document.querySelector("[data-inline-field]")) {
-            // Navigated to a page with nothing to edit (e.g. Owner tools).
-            if (existing) existing.remove();
-            if (editMode) setEditMode(false);
+        document.getElementById("ld-inline-bar")?.remove();
+        if (!document.querySelector(FIELD)) {
+            setEditing(false);
             return;
         }
-        if (existing) return;
 
-        var bar = document.createElement("div");
-        bar.id = "ld-inline-bar";
-        bar.className = "ld-inline-bar";
-
-        var toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.id = "ld-inline-toggle-btn";
-        toggle.className = "ld-inline-bar-btn is-primary";
-        toggle.setAttribute("aria-pressed", editMode ? "true" : "false");
-        toggle.textContent = editMode ? "Done editing" : "Edit page content";
-        toggle.addEventListener("click", function () {
-            setEditMode(!editMode);
-        });
-
-        var more = document.createElement("a");
-        more.href = "/Owner/SiteContent";
-        more.className = "ld-inline-bar-btn";
-        more.textContent = "Photos & editor";
-
-        bar.appendChild(toggle);
-        bar.appendChild(more);
-        document.body.appendChild(bar);
+        const bar = create("div", "ld-inline-bar", { id: "ld-inline-bar" });
+        const toggle = create("button", "ld-inline-bar-btn is-primary", { id: "ld-inline-toggle-btn", type: "button" });
+        toggle.addEventListener("click", () => setEditing(!editing));
+        bar.append(
+            toggle,
+            create("a", "ld-inline-bar-btn", { href: "/Owner/SiteContent", textContent: "Photos & editor" }));
+        document.body.append(bar);
+        setEditing(editing);
     }
 
-    function boot() {
-        bindFields();
-        mountBar();
-        if (editMode) document.documentElement.classList.add("ld-inline-editing");
-    }
+    // Capture phase, so editing text inside a link or button does not also trigger it.
+    document.addEventListener("click", event => {
+        const target = editing && event.target.closest(`${GROUP}, ${FIELD}`);
+        if (!target) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openEditor(target.matches(GROUP) ? [...target.querySelectorAll(FIELD)] : [target]);
+    }, true);
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", boot);
-    } else {
-        boot();
-    }
-    document.addEventListener("htmx:afterSettle", function () {
-        activeEditor = null;
-        boot();
-    });
+    mountBar();
+    document.addEventListener("htmx:afterSettle", mountBar);
 })();

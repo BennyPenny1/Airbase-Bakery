@@ -19,11 +19,11 @@
             <p class="m-text-3 mb-1">&copy; @DateTime.UtcNow.Year Airbase Bakery@(storeConfig is not null && !string.IsNullOrWhiteSpace(storeConfig.BasedLocation) ? $" · {storeConfig.BasedLocation}" : string.Empty)</p>
             @if (!string.IsNullOrWhiteSpace(Model.FooterAbout))
             {
-                <p class="small text-muted mb-0 footer__about" data-inline-field="FooterAbout" data-inline-multiline="true">@Model.FooterAbout</p>
+                <p class="small text-muted mb-0 footer__about" site-text-for="FooterAbout"></p>
             }
             @if (!string.IsNullOrWhiteSpace(Model.FooterVerse))
             {
-                <p class="small text-muted mb-0 footer__verse">&ldquo;<span data-inline-field="FooterVerse">@Model.FooterVerse</span>&rdquo; <span data-inline-field="FooterVerseReference">@Model.FooterVerseReference</span></p>
+                <p class="small text-muted mb-0 footer__verse">&ldquo;<span site-text-for="FooterVerse"></span>&rdquo; <span site-text-for="FooterVerseReference"></span></p>
             }
         </div>
 

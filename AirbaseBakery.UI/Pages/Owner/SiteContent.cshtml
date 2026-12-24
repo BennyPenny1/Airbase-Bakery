@@ -235,28 +235,16 @@
     </div>
 </form>
 
-<!-- 2–6. Written Copy Form -->
+<!-- 2–6. Written copy. Labels, limits, and example text come from the SiteCopy fields. -->
 <form method="post" asp-page-handler="Copy" class="d-flex flex-column gap-4 mb-4">
     <div asp-validation-summary="All" class="alert alert-danger mb-0" role="alert"></div>
 
-    <!-- Banner, Pickup Info & Privacy -->
     <section id="copy-banner" class="panel" aria-labelledby="copy-banner-heading">
         <p class="m-text-3 mb-1">Every page</p>
-        <h2 id="copy-banner-heading" class="h4 mb-1">Storefront banner &amp; pickup info</h2>
-        <p class="small text-muted mb-3">Site-wide messages shown at the top of every page, during checkout, and on the Privacy page.</p>
+        <h2 id="copy-banner-heading" class="h4 mb-3">Storefront banner &amp; pickup info</h2>
         <div class="row g-3">
-            <div class="col-lg-6">
-                <label class="form-label" asp-for="Copy.AnnouncementBar">Top announcement bar</label>
-                <input class="form-control" asp-for="Copy.AnnouncementBar" maxlength="240"
-                       placeholder="e.g. Homemade cinnamon rolls made to order — order online for local pickup"/>
-                <div class="form-text">Leave blank to hide the banner.</div>
-            </div>
-            <div class="col-lg-6">
-                <label class="form-label" asp-for="Copy.PickupInstructions">Pickup instructions <span class="text-muted fw-normal">(optional)</span></label>
-                <textarea class="form-control" asp-for="Copy.PickupInstructions" rows="2" maxlength="1000"
-                          placeholder="e.g. Porch pickup near the main gate during your window. Exact details sent when confirmed."></textarea>
-                <div class="form-text">Shown in the cart, on order confirmation, and on customers' order receipts.</div>
-            </div>
+            <site-copy-input for="Copy.AnnouncementBar" class="col-lg-6">Leave blank to hide the banner.</site-copy-input>
+            <site-copy-input for="Copy.PickupInstructions" class="col-lg-6">Shown in the cart, on order confirmation, and on customers' order receipts. Leave blank to hide.</site-copy-input>
             <div class="col-md-4">
                 <label class="form-label" for="privacy-last-updated">Privacy notice last updated</label>
                 <input class="form-control"
@@ -269,230 +257,123 @@
         </div>
     </section>
 
-    <!-- Homepage Hero -->
     <section id="copy-hero" class="panel" aria-labelledby="copy-hero-heading">
         <p class="m-text-3 mb-1">Homepage · top</p>
         <h2 id="copy-hero-heading" class="h4 mb-1">Hero text</h2>
-        <p class="small text-muted mb-3">Leave any field blank to use the built-in default copy.</p>
+        <p class="small text-muted mb-3">Gray example text is what customers see while a field is blank.</p>
         <div class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label" asp-for="Copy.HeroKickerTop">Top kicker line</label>
-                <input class="form-control" asp-for="Copy.HeroKickerTop" maxlength="120" placeholder="Homemade to order"/>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" asp-for="Copy.HeroKickerBottom">Bottom kicker line</label>
-                <input class="form-control" asp-for="Copy.HeroKickerBottom" maxlength="120" placeholder="Homemade cinnamon rolls"/>
-            </div>
-            <div class="col-12">
-                <label class="form-label" asp-for="Copy.HeroHeading">Main hero headline</label>
-                <input class="form-control" asp-for="Copy.HeroHeading" maxlength="160" placeholder="Fresh from the hangar"/>
-            </div>
-            <div class="col-12">
-                <label class="form-label" asp-for="Copy.HeroDescription">Hero description</label>
-                <textarea class="form-control" asp-for="Copy.HeroDescription" rows="3" maxlength="600"
-                          placeholder="Soft, generously swirled homemade cinnamon rolls prepared for scheduled pickup dates. Reserve your box online and collect during your scheduled window."></textarea>
-            </div>
+            <site-copy-input for="Copy.HeroKickerTop" class="col-md-6"></site-copy-input>
+            <site-copy-input for="Copy.HeroKickerBottom" class="col-md-6"></site-copy-input>
+            <site-copy-input for="Copy.HeroHeading" class="col-12"></site-copy-input>
+            <site-copy-input for="Copy.HeroDescription" class="col-12" rows="3"></site-copy-input>
         </div>
     </section>
 
-    <!-- Next Pickup Menu & How Ordering Works (4 Steps) -->
     <section id="copy-steps" class="panel" aria-labelledby="copy-steps-heading">
         <p class="m-text-3 mb-1">Homepage · lineup and steps</p>
         <h2 id="copy-steps-heading" class="h4 mb-1">Next pickup lineup &amp; 4-step ordering guide</h2>
-        <p class="small text-muted mb-3">Customize the intro next to the lineup and the four steps on the brass ordering band.</p>
-        <div class="row g-3 mb-4 pb-4 border-bottom">
-            <div class="col-12">
-                <label class="form-label" asp-for="Copy.MenuIntro">Next pickup lineup intro</label>
-                <textarea class="form-control" asp-for="Copy.MenuIntro" rows="2" maxlength="600"
-                          placeholder="Every roll is homemade from scratch for pickup. Add your favorites straight to your cart or view the full pickup schedule."></textarea>
-            </div>
-            <div class="col-md-5">
-                <label class="form-label" asp-for="Copy.OrderingHeading">Ordering section heading</label>
-                <input class="form-control" asp-for="Copy.OrderingHeading" maxlength="120" placeholder="Bake day"/>
-            </div>
-            <div class="col-md-7">
-                <label class="form-label" asp-for="Copy.OrderingIntro">Ordering section intro</label>
-                <textarea class="form-control" asp-for="Copy.OrderingIntro" rows="2" maxlength="600"
-                          placeholder="Reserve your homemade rolls online ahead of order cutoff and collect them during your scheduled pickup window."></textarea>
-            </div>
-        </div>
-
+        <p class="small text-muted mb-3">Each step has a stamp: one word in the middle, and two short sayings around the ring.</p>
         <div class="row g-3">
-            <div class="col-md-6">
-                <div class="p-3 border h-100" style="background: var(--color-surface-tint);">
-                    <p class="m-text-3 mb-2">Step 01</p>
-                    <div class="mb-2">
-                        <label class="form-label small" asp-for="Copy.Step1Title">Title</label>
-                        <input class="form-control form-control-sm" asp-for="Copy.Step1Title" maxlength="120" placeholder="Pick your date and rolls"/>
-                    </div>
-                    <div>
-                        <label class="form-label small" asp-for="Copy.Step1Body">Description</label>
-                        <textarea class="form-control form-control-sm" asp-for="Copy.Step1Body" rows="2" maxlength="400" placeholder="Choose an open pickup date, then your flavors from that date's lineup."></textarea>
-                    </div>
+            <site-copy-input for="Copy.MenuIntro" class="col-12"></site-copy-input>
+            <site-copy-input for="Copy.OrderingHeading" class="col-md-5"></site-copy-input>
+            <site-copy-input for="Copy.OrderingIntro" class="col-md-7"></site-copy-input>
+            <div class="col-lg-6">
+                <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                    <p class="m-text-3 col-12 mb-0">Step 01</p>
+                    <site-copy-input for="Copy.Step1Title" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step1Body" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step1StampWord" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step1StampTop" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.Step1StampBottom" class="col-sm-6"></site-copy-input>
                 </div>
             </div>
-            <div class="col-md-6">
-                <div class="p-3 border h-100" style="background: var(--color-surface-tint);">
-                    <p class="m-text-3 mb-2">Step 02</p>
-                    <div class="mb-2">
-                        <label class="form-label small" asp-for="Copy.Step2Title">Title</label>
-                        <input class="form-control form-control-sm" asp-for="Copy.Step2Title" maxlength="120" placeholder="Pay to reserve"/>
-                    </div>
-                    <div>
-                        <label class="form-label small" asp-for="Copy.Step2Body">Description</label>
-                        <textarea class="form-control form-control-sm" asp-for="Copy.Step2Body" rows="2" maxlength="400" placeholder="Check out securely online to reserve your rolls for that date."></textarea>
-                    </div>
+            <div class="col-lg-6">
+                <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                    <p class="m-text-3 col-12 mb-0">Step 02</p>
+                    <site-copy-input for="Copy.Step2Title" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step2Body" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step2StampWord" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step2StampTop" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.Step2StampBottom" class="col-sm-6"></site-copy-input>
                 </div>
             </div>
-            <div class="col-md-6">
-                <div class="p-3 border h-100" style="background: var(--color-surface-tint);">
-                    <p class="m-text-3 mb-2">Step 03</p>
-                    <div class="mb-2">
-                        <label class="form-label small" asp-for="Copy.Step3Title">Title</label>
-                        <input class="form-control form-control-sm" asp-for="Copy.Step3Title" maxlength="120" placeholder="Pull up with your confirmation"/>
-                    </div>
-                    <div>
-                        <label class="form-label small" asp-for="Copy.Step3Body">Description</label>
-                        <textarea class="form-control form-control-sm" asp-for="Copy.Step3Body" rows="2" maxlength="400" placeholder="Come during your pickup window and show your emailed confirmation, or open it in My Orders."></textarea>
-                    </div>
+            <div class="col-lg-6">
+                <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                    <p class="m-text-3 col-12 mb-0">Step 03</p>
+                    <site-copy-input for="Copy.Step3Title" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step3Body" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step3StampWord" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step3StampTop" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.Step3StampBottom" class="col-sm-6"></site-copy-input>
                 </div>
             </div>
-            <div class="col-md-6">
-                <div class="p-3 border h-100" style="background: var(--color-surface-tint);">
-                    <p class="m-text-3 mb-2">Step 04</p>
-                    <div class="mb-2">
-                        <label class="form-label small" asp-for="Copy.Step4Title">Title</label>
-                        <input class="form-control form-control-sm" asp-for="Copy.Step4Title" maxlength="120" placeholder="Dig in"/>
-                    </div>
-                    <div>
-                        <label class="form-label small" asp-for="Copy.Step4Body">Description</label>
-                        <textarea class="form-control form-control-sm" asp-for="Copy.Step4Body" rows="2" maxlength="400" placeholder="Bring your box home and enjoy with family, friends, or the whole squadron."></textarea>
-                    </div>
+            <div class="col-lg-6">
+                <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                    <p class="m-text-3 col-12 mb-0">Step 04</p>
+                    <site-copy-input for="Copy.Step4Title" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step4Body" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step4StampWord" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.Step4StampTop" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.Step4StampBottom" class="col-sm-6"></site-copy-input>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Drop Alerts & Order Page Header -->
     <section id="copy-alerts" class="panel" aria-labelledby="copy-alerts-heading">
         <p class="m-text-3 mb-1">Homepage and Order page · alerts</p>
-        <h2 id="copy-alerts-heading" class="h4 mb-1">Pickup alerts &amp; Order page header</h2>
-        <p class="small text-muted mb-3">Text for the "Never miss a pickup" email signup band and the Order page intro.</p>
+        <h2 id="copy-alerts-heading" class="h4 mb-3">Pickup alerts &amp; Order page header</h2>
         <div class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label" asp-for="Copy.DropAlertsHeading">Pickup alerts heading</label>
-                <input class="form-control" asp-for="Copy.DropAlertsHeading" maxlength="120" placeholder="Never miss a pickup"/>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" asp-for="Copy.CatalogHeading">Order page heading</label>
-                <input class="form-control" asp-for="Copy.CatalogHeading" maxlength="160" placeholder="Order cinnamon rolls"/>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" asp-for="Copy.DropAlertsBody">Pickup alerts body</label>
-                <textarea class="form-control" asp-for="Copy.DropAlertsBody" rows="2" maxlength="600"
-                          placeholder="Subscribers get an email the moment new pickup dates and seasonal flavors open for ordering. Unsubscribe in one click anytime."></textarea>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" asp-for="Copy.CatalogSubtitle">Order page subtitle</label>
-                <textarea class="form-control" asp-for="Copy.CatalogSubtitle" rows="2" maxlength="600"
-                          placeholder="Homemade from scratch for scheduled pickup dates. Pick a date below to reserve yours."></textarea>
-            </div>
+            <site-copy-input for="Copy.DropAlertsHeading" class="col-md-6"></site-copy-input>
+            <site-copy-input for="Copy.CatalogHeading" class="col-md-6"></site-copy-input>
+            <site-copy-input for="Copy.DropAlertsBody" class="col-md-6"></site-copy-input>
+            <site-copy-input for="Copy.CatalogSubtitle" class="col-md-6"></site-copy-input>
+            <site-copy-input for="Copy.DropAlertsStampWord" class="col-12"></site-copy-input>
+            <site-copy-input for="Copy.DropAlertsStampTop" class="col-sm-6"></site-copy-input>
+            <site-copy-input for="Copy.DropAlertsStampBottom" class="col-sm-6"></site-copy-input>
         </div>
     </section>
 
-    <!-- About Preview, Footer & About Page -->
     <section id="copy-about" class="panel" aria-labelledby="copy-about-heading">
         <p class="m-text-3 mb-1">Homepage, About page and footer</p>
         <h2 id="copy-about-heading" class="h4 mb-1">About section, About page &amp; footer</h2>
         <div class="row g-4 mt-1">
             <fieldset class="col-lg-6">
                 <legend class="h5">Home page &amp; footer</legend>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Copy.HomeAboutHeading">About Me heading</label>
-                    <input class="form-control" asp-for="Copy.HomeAboutHeading" required/>
+                <site-copy-input for="Copy.HomeAboutHeading" class="mb-3"></site-copy-input>
+                <site-copy-input for="Copy.HomeAboutBody" class="mb-3" rows="5"></site-copy-input>
+                <div class="row g-2 mb-3">
+                    <site-copy-input for="Copy.HomeAboutStampWord" class="col-12"></site-copy-input>
+                    <site-copy-input for="Copy.HomeAboutStampTop" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.HomeAboutStampBottom" class="col-sm-6"></site-copy-input>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Copy.HomeAboutBody">About Me preview</label>
-                    <textarea class="form-control" asp-for="Copy.HomeAboutBody" rows="5" required></textarea>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Copy.FooterAbout">Footer description</label>
-                    <textarea class="form-control" asp-for="Copy.FooterAbout" rows="2" required></textarea>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Copy.FooterVerse">Footer verse</label>
-                    <textarea class="form-control" asp-for="Copy.FooterVerse" rows="2"></textarea>
-                </div>
-                <div>
-                    <label class="form-label" asp-for="Copy.FooterVerseReference">Footer verse reference</label>
-                    <input class="form-control" asp-for="Copy.FooterVerseReference"/>
-                </div>
+                <site-copy-input for="Copy.FooterAbout" class="mb-3"></site-copy-input>
+                <site-copy-input for="Copy.FooterVerse" class="mb-3">Leave blank to hide it.</site-copy-input>
+                <site-copy-input for="Copy.FooterVerseReference" class="mb-3"></site-copy-input>
             </fieldset>
             <fieldset class="col-lg-6">
                 <legend class="h5">About Us page</legend>
                 <div class="row g-2 mb-3">
-                    <div class="col-sm-6">
-                        <label class="form-label small" asp-for="Copy.AboutKickerTop">Top kicker</label>
-                        <input class="form-control form-control-sm" asp-for="Copy.AboutKickerTop" placeholder="Two people"/>
-                    </div>
-                    <div class="col-sm-6">
-                        <label class="form-label small" asp-for="Copy.AboutKickerBottom">Bottom kicker</label>
-                        <input class="form-control form-control-sm" asp-for="Copy.AboutKickerBottom" placeholder="Homemade from scratch"/>
-                    </div>
+                    <site-copy-input for="Copy.AboutKickerTop" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.AboutKickerBottom" class="col-sm-6"></site-copy-input>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Copy.AboutHeading">Page heading</label>
-                    <input class="form-control" asp-for="Copy.AboutHeading" required/>
+                <site-copy-input for="Copy.AboutHeading" class="mb-3"></site-copy-input>
+                <site-copy-input for="Copy.AboutIntro" class="mb-3"></site-copy-input>
+                <div class="p-3 border mb-3 row g-2 mx-0 site-copy-group">
+                    <site-copy-input for="Copy.Owner1Name" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.Owner1Title" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.Owner1Bio" class="col-12"></site-copy-input>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Copy.AboutIntro">Introduction</label>
-                    <textarea class="form-control" asp-for="Copy.AboutIntro" rows="2" required></textarea>
+                <div class="p-3 border mb-3 row g-2 mx-0 site-copy-group">
+                    <site-copy-input for="Copy.Owner2Name" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.Owner2Title" class="col-sm-6"></site-copy-input>
+                    <site-copy-input for="Copy.Owner2Bio" class="col-12"></site-copy-input>
                 </div>
-                <div class="p-3 border mb-3" style="background: var(--color-surface-tint);">
-                    <p class="m-text-3 mb-2">Person 1</p>
-                    <div class="row g-2 mb-2">
-                        <div class="col-sm-6">
-                            <label class="form-label small" asp-for="Copy.Owner1Name">Name</label>
-                            <input class="form-control form-control-sm" asp-for="Copy.Owner1Name" placeholder="Carmen Raines"/>
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label small" asp-for="Copy.Owner1Title">Title</label>
-                            <input class="form-control form-control-sm" asp-for="Copy.Owner1Title" placeholder="The Baker"/>
-                        </div>
-                    </div>
-                    <label class="form-label small" asp-for="Copy.Owner1Bio">Description</label>
-                    <textarea class="form-control form-control-sm" asp-for="Copy.Owner1Bio" rows="2"></textarea>
-                </div>
-                <div class="p-3 border mb-3" style="background: var(--color-surface-tint);">
-                    <p class="m-text-3 mb-2">Person 2</p>
-                    <div class="row g-2 mb-2">
-                        <div class="col-sm-6">
-                            <label class="form-label small" asp-for="Copy.Owner2Name">Name</label>
-                            <input class="form-control form-control-sm" asp-for="Copy.Owner2Name" placeholder="Jason Raines"/>
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label small" asp-for="Copy.Owner2Title">Title</label>
-                            <input class="form-control form-control-sm" asp-for="Copy.Owner2Title" placeholder="Chief Financial Officer (CFO)"/>
-                        </div>
-                    </div>
-                    <label class="form-label small" asp-for="Copy.Owner2Bio">Description</label>
-                    <textarea class="form-control form-control-sm" asp-for="Copy.Owner2Bio" rows="2"></textarea>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Copy.AboutBody">Story</label>
-                    <textarea class="form-control" asp-for="Copy.AboutBody" rows="5" required></textarea>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Copy.AboutVerse">About Us verse</label>
-                    <textarea class="form-control" asp-for="Copy.AboutVerse" rows="2"></textarea>
-                </div>
-                <div>
-                    <label class="form-label" asp-for="Copy.AboutVerseReference">About Us verse reference</label>
-                    <input class="form-control" asp-for="Copy.AboutVerseReference"/>
-                </div>
+                <site-copy-input for="Copy.AboutBody" class="mb-3" rows="5"></site-copy-input>
+                <site-copy-input for="Copy.AboutVerse" class="mb-3">Leave blank to hide it.</site-copy-input>
+                <site-copy-input for="Copy.AboutVerseReference" class="mb-3"></site-copy-input>
             </fieldset>
         </div>
-        <div class="form-text mt-3">Leave a verse blank to hide it.</div>
         <button type="submit" class="btn btn-primary btn-lg mt-3">Save site copy</button>
     </section>
 </form>

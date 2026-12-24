@@ -2,6 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AirbaseBakery.Core.Models;
 
+/// <summary>
+/// The owner's storefront text and photos. To add editable text, add a property with [StringLength] and [Display]
+/// (plus [DefaultText] when blank should fall back to built-in text); see <see cref="SiteCopyField"/>.
+/// </summary>
 public sealed class SiteCopy
 {
     public const int SettingsId = 1;
@@ -10,27 +14,50 @@ public sealed class SiteCopy
 
     [Required]
     [StringLength(160)]
+    [Display(Name = "About Me heading")]
     public string HomeAboutHeading { get; set; } = "A little bit about me and my bakery.";
 
     [Required]
     [StringLength(4000)]
+    [Display(Name = "About Me preview")]
+    [DataType(DataType.MultilineText)]
     public string HomeAboutBody { get; set; } = """
                                                 Being a military spouse has meant living in unfamiliar places, sometimes in countries I never expected to call home. But baking for me has been a real joy for me shared around the table can make somewhere new feel a little more familiar.
 
                                                 Airbase Bakery grew from that kitchen table. Every roll is made by hand, with faith, gratitude and the same care I bake for my own family.
                                                 """;
 
+    [StringLength(12)]
+    [Display(Name = "About Me stamp word")]
+    [DefaultText("Home")]
+    public string? HomeAboutStampWord { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "About Me stamp top")]
+    [DefaultText("Homemade cinnamon rolls")]
+    public string? HomeAboutStampTop { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "About Me stamp bottom")]
+    [DefaultText("local pickup")]
+    public string? HomeAboutStampBottom { get; set; }
+
     [Required]
     [StringLength(160)]
+    [Display(Name = "Page heading")]
     public string AboutHeading { get; set; } = "Welcome to Airbase Bakery";
 
     [Required]
     [StringLength(600)]
+    [Display(Name = "Introduction")]
+    [DataType(DataType.MultilineText)]
     public string AboutIntro { get; set; } =
         "A home bakery inspired by military family life, faith, and the joy of gathering around something freshly baked.";
 
     [Required]
     [StringLength(6000)]
+    [Display(Name = "Story")]
+    [DataType(DataType.MultilineText)]
     public string AboutBody { get; set; } = """
                                             Military life means packing up, moving on and starting over, often far from family. Through every posting, the kitchen has been where a new house becomes a home: cinnamon rolls on a Saturday morning, a batch for the new neighbors, a tray for the squadron get-together.
 
@@ -40,85 +67,217 @@ public sealed class SiteCopy
                                             """;
 
     [StringLength(600)]
+    [Display(Name = "About Us verse")]
+    [DataType(DataType.MultilineText)]
     public string? AboutVerse { get; set; } = "Taste and see that the Lord is good.";
 
     [StringLength(100)]
+    [Display(Name = "About Us verse reference")]
     public string? AboutVerseReference { get; set; } = "Psalm 34:8";
 
     [Required]
     [StringLength(600)]
+    [Display(Name = "Footer description")]
+    [DataType(DataType.MultilineText)]
     public string FooterAbout { get; set; } =
         "A home bakery run by a military spouse and mom, sharing warm cinnamon rolls with my community, wherever the service takes me.";
 
     [StringLength(600)]
+    [Display(Name = "Footer verse")]
+    [DataType(DataType.MultilineText)]
     public string? FooterVerse { get; set; } = "Taste and see that the Lord is good.";
 
     [StringLength(100)]
+    [Display(Name = "Footer verse reference")]
     public string? FooterVerseReference { get; set; } = "Psalm 34:8";
 
     [StringLength(240)]
+    [Display(Name = "Top announcement bar")]
     public string? AnnouncementBar { get; set; } =
         "Homemade cinnamon rolls made to order — order online for local pickup";
 
     [StringLength(1000)]
+    [Display(Name = "Pickup instructions")]
+    [DataType(DataType.MultilineText)]
     public string? PickupInstructions { get; set; }
 
-    // Expanded storefront copy (nullable; blank values fall back to built-in defaults).
     [StringLength(120)]
+    [Display(Name = "Top kicker line")]
+    [DefaultText("Homemade to order")]
     public string? HeroKickerTop { get; set; }
 
     [StringLength(160)]
+    [Display(Name = "Main hero headline")]
+    [DefaultText("Fresh from the hangar")]
     public string? HeroHeading { get; set; }
 
     [StringLength(120)]
+    [Display(Name = "Bottom kicker line")]
+    [DefaultText("Homemade cinnamon rolls")]
     public string? HeroKickerBottom { get; set; }
 
     [StringLength(600)]
+    [Display(Name = "Hero description")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Soft, generously swirled homemade cinnamon rolls prepared for scheduled pickup dates. Reserve from the lineup online and collect during your pickup window.")]
     public string? HeroDescription { get; set; }
 
     [StringLength(600)]
+    [Display(Name = "Next pickup lineup intro")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Every roll is homemade from scratch. Reserve from the active pickup lineup or browse our full catalog.")]
     public string? MenuIntro { get; set; }
 
     [StringLength(120)]
+    [Display(Name = "Ordering section heading")]
+    [DefaultText("How pickup works")]
     public string? OrderingHeading { get; set; }
 
     [StringLength(600)]
+    [Display(Name = "Ordering section intro")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Reserve your homemade rolls from an open pickup date before the cutoff, save your confirmation, and collect during your pickup window.")]
     public string? OrderingIntro { get; set; }
 
     [StringLength(120)]
+    [Display(Name = "Step 1 title")]
+    [DefaultText("Pick your date and rolls")]
     public string? Step1Title { get; set; }
 
     [StringLength(400)]
+    [Display(Name = "Step 1 description")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Choose an open pickup date, then your flavors from that date's lineup.")]
     public string? Step1Body { get; set; }
 
+    [StringLength(12)]
+    [Display(Name = "Step 1 stamp word")]
+    [DefaultText("Pick")]
+    public string? Step1StampWord { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Step 1 stamp top")]
+    [DefaultText("Choose your date")]
+    public string? Step1StampTop { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Step 1 stamp bottom")]
+    [DefaultText("choose your rolls")]
+    public string? Step1StampBottom { get; set; }
+
     [StringLength(120)]
+    [Display(Name = "Step 2 title")]
+    [DefaultText("Pay to reserve")]
     public string? Step2Title { get; set; }
 
     [StringLength(400)]
+    [Display(Name = "Step 2 description")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Check out securely online to reserve your rolls for that date.")]
     public string? Step2Body { get; set; }
 
+    [StringLength(12)]
+    [Display(Name = "Step 2 stamp word")]
+    [DefaultText("Pay")]
+    public string? Step2StampWord { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Step 2 stamp top")]
+    [DefaultText("Reserve online")]
+    public string? Step2StampTop { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Step 2 stamp bottom")]
+    [DefaultText("secure checkout")]
+    public string? Step2StampBottom { get; set; }
+
     [StringLength(120)]
+    [Display(Name = "Step 3 title")]
+    [DefaultText("Pull up with your confirmation")]
     public string? Step3Title { get; set; }
 
     [StringLength(400)]
+    [Display(Name = "Step 3 description")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Come during your pickup window and show your emailed confirmation, or open it in My Orders.")]
     public string? Step3Body { get; set; }
 
+    [StringLength(12)]
+    [Display(Name = "Step 3 stamp word")]
+    [DefaultText("Pull up")]
+    public string? Step3StampWord { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Step 3 stamp top")]
+    [DefaultText("Bring your confirmation")]
+    public string? Step3StampTop { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Step 3 stamp bottom")]
+    [DefaultText("local pickup")]
+    public string? Step3StampBottom { get; set; }
+
     [StringLength(120)]
+    [Display(Name = "Step 4 title")]
+    [DefaultText("Dig in")]
     public string? Step4Title { get; set; }
 
     [StringLength(400)]
+    [Display(Name = "Step 4 description")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Bring your box home and enjoy with family, friends, or the whole squadron.")]
     public string? Step4Body { get; set; }
 
+    [StringLength(12)]
+    [Display(Name = "Step 4 stamp word")]
+    [DefaultText("Dig in")]
+    public string? Step4StampWord { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Step 4 stamp top")]
+    [DefaultText("Homemade glaze")]
+    public string? Step4StampTop { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Step 4 stamp bottom")]
+    [DefaultText("ready to share")]
+    public string? Step4StampBottom { get; set; }
+
     [StringLength(120)]
+    [Display(Name = "Pickup alerts heading")]
+    [DefaultText("Never miss a pickup")]
     public string? DropAlertsHeading { get; set; }
 
     [StringLength(600)]
+    [Display(Name = "Pickup alerts body")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Leave your email and I'll let you know when I'm baking next.")]
     public string? DropAlertsBody { get; set; }
 
+    [StringLength(12)]
+    [Display(Name = "Pickup alerts stamp word")]
+    [DefaultText("Pickup")]
+    public string? DropAlertsStampWord { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Pickup alerts stamp top")]
+    [DefaultText("New pickup dates")]
+    public string? DropAlertsStampTop { get; set; }
+
+    [StringLength(30)]
+    [Display(Name = "Pickup alerts stamp bottom")]
+    [DefaultText("homemade rolls")]
+    public string? DropAlertsStampBottom { get; set; }
+
     [StringLength(160)]
+    [Display(Name = "Order page heading")]
+    [DefaultText("Order cinnamon rolls")]
     public string? CatalogHeading { get; set; }
 
     [StringLength(600)]
+    [Display(Name = "Order page subtitle")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Homemade from scratch for scheduled pickup dates. Pick a date below to reserve from the lineup.")]
     public string? CatalogSubtitle { get; set; }
 
     // Customizable homepage photo overrides (null = automatic fallback to product photos).
@@ -135,59 +294,46 @@ public sealed class SiteCopy
     public string? AboutPagePhotoPath { get; set; }
 
     [StringLength(120)]
+    [Display(Name = "Top kicker")]
+    [DefaultText("The people behind the rolls")]
     public string? AboutKickerTop { get; set; }
 
     [StringLength(120)]
+    [Display(Name = "Bottom kicker")]
+    [DefaultText("Homemade from scratch")]
     public string? AboutKickerBottom { get; set; }
 
     [StringLength(120)]
+    [Display(Name = "Person 1 name")]
+    [DefaultText("Carmen Raines")]
     public string? Owner1Name { get; set; }
 
     [StringLength(120)]
+    [Display(Name = "Person 1 title")]
+    [DefaultText("The Baker")]
     public string? Owner1Title { get; set; }
 
     [StringLength(1000)]
+    [Display(Name = "Person 1 description")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Mixes, rolls, and glazes every cinnamon roll by hand from scratch. Each pickup lineup is tested, refined, and baked with care for our community.")]
     public string? Owner1Bio { get; set; }
 
     [StringLength(120)]
+    [Display(Name = "Person 2 name")]
+    [DefaultText("Jason Raines")]
     public string? Owner2Name { get; set; }
 
     [StringLength(120)]
+    [Display(Name = "Person 2 title")]
+    [DefaultText("Chief Financial Officer (CFO)")]
     public string? Owner2Title { get; set; }
 
     [StringLength(1000)]
+    [Display(Name = "Person 2 description")]
+    [DataType(DataType.MultilineText)]
+    [DefaultText("Keeps the books balanced, ingredient supply organized, and pickup days running smoothly behind the scenes so Carmen can stay focused on baking.")]
     public string? Owner2Bio { get; set; }
-
-    public string EffectiveHeroKickerTop => OrDefault(HeroKickerTop, "Homemade to order");
-    public string EffectiveHeroHeading => OrDefault(HeroHeading, "Fresh from the hangar");
-    public string EffectiveHeroKickerBottom => OrDefault(HeroKickerBottom, "Homemade cinnamon rolls");
-    public string EffectiveHeroDescription => OrDefault(HeroDescription, "Soft, generously swirled homemade cinnamon rolls prepared for scheduled pickup dates. Reserve from the lineup online and collect during your pickup window.");
-    public string EffectiveMenuIntro => OrDefault(MenuIntro, "Every roll is homemade from scratch. Reserve from the active pickup lineup or browse our full catalog.");
-    public string EffectiveOrderingHeading => OrDefault(OrderingHeading, "How pickup works");
-    public string EffectiveOrderingIntro => OrDefault(OrderingIntro, "Reserve your homemade rolls from an open pickup date before the cutoff, save your confirmation, and collect during your pickup window.");
-    public string EffectiveStep1Title => OrDefault(Step1Title, "Pick your date and rolls");
-    public string EffectiveStep1Body => OrDefault(Step1Body, "Choose an open pickup date, then your flavors from that date's lineup.");
-    public string EffectiveStep2Title => OrDefault(Step2Title, "Pay to reserve");
-    public string EffectiveStep2Body => OrDefault(Step2Body, "Check out securely online to reserve your rolls for that date.");
-    public string EffectiveStep3Title => OrDefault(Step3Title, "Pull up with your confirmation");
-    public string EffectiveStep3Body => OrDefault(Step3Body, "Come during your pickup window and show your emailed confirmation, or open it in My Orders.");
-    public string EffectiveStep4Title => OrDefault(Step4Title, "Dig in");
-    public string EffectiveStep4Body => OrDefault(Step4Body, "Bring your box home and enjoy with family, friends, or the whole squadron.");
-    public string EffectiveDropAlertsHeading => OrDefault(DropAlertsHeading, "Never miss a pickup");
-    public string EffectiveDropAlertsBody => OrDefault(DropAlertsBody, "Leave your email and I'll let you know when I'm baking next.");
-    public string EffectiveCatalogHeading => OrDefault(CatalogHeading, "Order cinnamon rolls");
-    public string EffectiveCatalogSubtitle => OrDefault(CatalogSubtitle, "Homemade from scratch for scheduled pickup dates. Pick a date below to reserve from the lineup.");
-    public string EffectiveAboutKickerTop => OrDefault(AboutKickerTop, "The people behind the rolls");
-    public string EffectiveAboutKickerBottom => OrDefault(AboutKickerBottom, "Homemade from scratch");
-    public string EffectiveOwner1Name => OrDefault(Owner1Name, "Carmen Raines");
-    public string EffectiveOwner1Title => OrDefault(Owner1Title, "The Baker");
-    public string EffectiveOwner1Bio => OrDefault(Owner1Bio, "Mixes, rolls, and glazes every cinnamon roll by hand from scratch. Each pickup lineup is tested, refined, and baked with care for our community.");
-    public string EffectiveOwner2Name => OrDefault(Owner2Name, "Jason Raines");
-    public string EffectiveOwner2Title => OrDefault(Owner2Title, "Chief Financial Officer (CFO)");
-    public string EffectiveOwner2Bio => OrDefault(Owner2Bio, "Keeps the books balanced, ingredient supply organized, and pickup days running smoothly behind the scenes so Carmen can stay focused on baking.");
-
-    private static string OrDefault(string? value, string fallback) =>
-        string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
 }
 
 public sealed class Testimonial

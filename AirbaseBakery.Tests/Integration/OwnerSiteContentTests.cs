@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
@@ -47,6 +50,86 @@ public class OwnerSiteContentTests
             .Contain("A neighborhood bakery.")
             .And.Contain("Weekend bake menu")
             .And.NotContain("Psalm 34:8", "the footer verse was cleared");
+    }
+
+    [Test]
+    public async Task OwnerEditsStampsInTheForm()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync(Editor)).Should()
+            .Contain("Step 1 stamp word")
+            .And.Contain("placeholder=\"Choose your date\"", "the example text is the built-in text");
+        Dictionary<string, string> copy = RequiredCopy();
+        copy["Copy.Step1StampWord"] = " Plan ";
+        copy["Copy.Step1StampTop"] = "Pick a day";
+
+        (await owner.PostFormAsync(Editor, copy, Editor + "?handler=Copy")).Location().Should().Be(Editor);
+
+        (await factory.CreateBrowser().GetStringAsync("/")).Should()
+            .Contain("<span class=\"m-stamp__word\">Plan</span>")
+            .And.Contain("<tspan>Pick a day</tspan>")
+            .And.Contain("<tspan>choose your rolls</tspan>", "a blank saying shows the built-in one");
+    }
+
+    [Test]
+    public async Task OwnerEditsAStampOnThePage()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync("/")).Should().Contain("data-inline-field=\"Step1StampWord\"");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("data-inline-field");
+
+        HttpResponseMessage saved = await SaveInlineAsync(owner, new() { ["Step1StampWord"] = "Plan", ["Step1StampTop"] = "" });
+
+        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await saved.Content.ReadAsStringAsync()).Should().Contain("Plan").And.Contain("Choose your date");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("<span class=\"m-stamp__word\">Plan</span>");
+    }
+
+    [TestCase("Step1StampWord", "Far too long for a stamp")]
+    [TestCase("AboutHeading", " ")]
+    [TestCase("HeroPhotoPath", "photo.png")]
+    [TestCase("Id", "2")]
+    public async Task InlineEditSavesNothingWhenOneFieldIsRejected(string field, string value)
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        HttpResponseMessage response = await SaveInlineAsync(owner, new() { ["HeroHeading"] = "Changed", [field] = value });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("Changed");
+    }
+
+    [Test]
+    public void EveryTextPropertyIsEditable()
+    {
+        IEnumerable<string> text = typeof(SiteCopy).GetProperties()
+            .Where(p => p.PropertyType == typeof(string) && !p.Name.EndsWith("PhotoPath"))
+            .Select(p => p.Name);
+
+        SiteCopyField.All.Keys.Should().BeEquivalentTo(text);
+        SiteCopyField.All.Values.Should().OnlyContain(f => f.Validate(f.DefaultText ?? "Text") == null);
+        SiteCopyField.All.Values.Select(f => f.Label).Should().OnlyHaveUniqueItems();
+    }
+
+    private static Dictionary<string, string> RequiredCopy() => new()
+    {
+        ["Copy.HomeAboutHeading"] = "About",
+        ["Copy.HomeAboutBody"] = "Body",
+        ["Copy.AboutHeading"] = "Heading",
+        ["Copy.AboutIntro"] = "Intro",
+        ["Copy.AboutBody"] = "Story",
+        ["Copy.FooterAbout"] = "Footer"
+    };
+
+    private static async Task<HttpResponseMessage> SaveInlineAsync(HttpClient client, Dictionary<string, string> fields)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/owner/inline-content");
+        request.Headers.Add("RequestVerificationToken", await client.TokenAsync(Editor));
+        request.Content = JsonContent.Create(new { fields });
+        return await client.SendAsync(request);
     }
 
     [Test]

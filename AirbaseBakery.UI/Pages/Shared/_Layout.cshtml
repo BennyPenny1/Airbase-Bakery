@@ -84,7 +84,7 @@
         @if (!isOwnerArea && !string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar))
         {
             <div class="announcement" hx-boost="true">
-                <span data-inline-field="AnnouncementBar">@siteCopy.AnnouncementBar</span>
+                <span site-text-for="@siteCopy.AnnouncementBar"></span>
                 <span aria-hidden="true">·</span>
                 <a class="m-link announcement__link" asp-area="" asp-page="/CustomRequest">Custom orders welcome</a>
             </div>

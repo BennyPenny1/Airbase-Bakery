@@ -618,6 +618,7 @@ textarea::-webkit-resizer {
 }
 
 /* Owner inline storefront content editor */
+.ld-inline-editing [data-inline-group],
 .ld-inline-editing [data-inline-field] {
     outline: 1.5px dashed var(--color-secondary);
     outline-offset: 4px;
@@ -635,6 +636,18 @@ textarea::-webkit-resizer {
     outline-color: currentColor;
 }
 
+/* A group opens as one, so only its outer edge is marked. */
+.ld-inline-editing [data-inline-group] {
+    outline-color: currentColor;
+    cursor: pointer;
+}
+
+.ld-inline-editing [data-inline-group] [data-inline-field] {
+    outline: none;
+    cursor: inherit;
+}
+
+.ld-inline-editing [data-inline-group]:hover,
 .ld-inline-editing [data-inline-field]:hover {
     outline-style: solid;
     background-color: color-mix(in srgb, var(--color-secondary) 14%, transparent);
@@ -678,19 +691,29 @@ textarea::-webkit-resizer {
     color: var(--color-primary);
 }
 
-.ld-inline-edit-box {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    padding: 0.5rem;
-    border: var(--hairline) solid var(--color-secondary);
+.ld-inline-dialog {
+    width: min(36rem, calc(100vw - 2rem));
+    padding: 1.25rem;
+    border: var(--hairline) solid var(--color-primary);
     background: var(--color-surface);
     color: var(--color-primary);
-    width: 100%;
-    max-width: 68ch;
-    z-index: 20;
-    text-transform: none;
-    letter-spacing: normal;
+}
+
+.ld-inline-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+
+.ld-inline-edit-form {
+    display: grid;
+    gap: 1rem;
+}
+
+.ld-inline-edit-label {
+    display: grid;
+    gap: 0.35rem;
+    font-family: var(--font-2);
+    font-size: 0.85rem;
+    font-weight: 700;
 }
 
 .ld-inline-edit-input {
@@ -707,18 +730,8 @@ textarea::-webkit-resizer {
 
 .ld-inline-edit-actions {
     display: flex;
-    align-items: center;
+    justify-content: flex-end;
     gap: 0.4rem;
-}
-
-.ld-inline-edit-hint {
-    margin-right: auto;
-    font-family: var(--font-2);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-muted);
 }
 
 .ld-inline-save-btn,
@@ -764,9 +777,8 @@ textarea::-webkit-resizer {
     text-transform: uppercase;
 }
 
-.ld-inline-toast.is-error {
-    background: var(--color-error-bg);
-    border-color: var(--color-error);
+.ld-inline-edit-error {
+    margin: 0;
     color: var(--color-error);
 }
 

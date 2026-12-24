@@ -9,10 +9,10 @@
 
 <article class="about-editorial">
     <header class="about-head">
-        <p class="m-text-3 about-kicker-top mb-1" data-inline-field="AboutKickerTop">@Model.Copy.EffectiveAboutKickerTop</p>
-        <h1 class="m-text-2 about-display mb-2" data-inline-field="AboutHeading">@Model.Copy.AboutHeading</h1>
-        <p class="m-text-3 about-kicker-bottom mb-4" data-inline-field="AboutKickerBottom">@Model.Copy.EffectiveAboutKickerBottom</p>
-        <p class="about-intro mb-0" data-inline-field="AboutIntro" data-inline-multiline="true">@Model.Copy.AboutIntro</p>
+        <p class="m-text-3 about-kicker-top mb-1" site-text-for="Copy.AboutKickerTop"></p>
+        <h1 class="m-text-2 about-display mb-2" site-text-for="Copy.AboutHeading"></h1>
+        <p class="m-text-3 about-kicker-bottom mb-4" site-text-for="Copy.AboutKickerBottom"></p>
+        <p class="about-intro mb-0" site-text-for="Copy.AboutIntro"></p>
     </header>
 
     <figure class="about-photo-frame">
@@ -45,15 +45,15 @@
 
     <section class="about-team" aria-label="Meet the team">
         <div class="about-person">
-            <h2 class="about-person-name m-text-2" data-inline-field="Owner1Name">@Model.Copy.EffectiveOwner1Name</h2>
-            <p class="about-person-role m-text-3" data-inline-field="Owner1Title">@Model.Copy.EffectiveOwner1Title</p>
-            <p class="about-person-bio preserve-linebreaks mb-0" data-inline-field="Owner1Bio" data-inline-multiline="true">@Model.Copy.EffectiveOwner1Bio</p>
+            <h2 class="about-person-name m-text-2" site-text-for="Copy.Owner1Name"></h2>
+            <p class="about-person-role m-text-3" site-text-for="Copy.Owner1Title"></p>
+            <p class="about-person-bio preserve-linebreaks mb-0" site-text-for="Copy.Owner1Bio"></p>
         </div>
 
         <div class="about-person">
-            <h2 class="about-person-name m-text-2" data-inline-field="Owner2Name">@Model.Copy.EffectiveOwner2Name</h2>
-            <p class="about-person-role m-text-3" data-inline-field="Owner2Title">@Model.Copy.EffectiveOwner2Title</p>
-            <p class="about-person-bio preserve-linebreaks mb-0" data-inline-field="Owner2Bio" data-inline-multiline="true">@Model.Copy.EffectiveOwner2Bio</p>
+            <h2 class="about-person-name m-text-2" site-text-for="Copy.Owner2Name"></h2>
+            <p class="about-person-role m-text-3" site-text-for="Copy.Owner2Title"></p>
+            <p class="about-person-bio preserve-linebreaks mb-0" site-text-for="Copy.Owner2Bio"></p>
         </div>
     </section>
 
@@ -61,7 +61,7 @@
         <div class="row g-4 g-lg-5 align-items-start">
             <div class="col-lg-7">
                 <p class="m-text-3 mb-2">Our story</p>
-                <p class="preserve-linebreaks about-story-body mb-4" data-inline-field="AboutBody" data-inline-multiline="true">@Model.Copy.AboutBody</p>
+                <p class="preserve-linebreaks about-story-body mb-4" site-text-for="Copy.AboutBody"></p>
                 <div class="d-flex flex-wrap align-items-center gap-3">
                     <partial name="/Pages/Shared/Partials/_Button.cshtml"
                              model='new ButtonModel("View pickup lineup", Variant: "primary", AspPage: "/Catalog")'/>
@@ -76,10 +76,10 @@
                 {
                     <div class="about-verse-panel">
                         <p class="m-text-3 mb-3">Baked with heart</p>
-                        <blockquote class="about-verse-quote mb-2">&ldquo;<span data-inline-field="AboutVerse">@Model.Copy.AboutVerse</span>&rdquo;</blockquote>
+                        <blockquote class="about-verse-quote mb-2">&ldquo;<span site-text-for="Copy.AboutVerse"></span>&rdquo;</blockquote>
                         @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutVerseReference))
                         {
-                            <p class="m-text-3 mb-0" data-inline-field="AboutVerseReference">@Model.Copy.AboutVerseReference</p>
+                            <p class="m-text-3 mb-0" site-text-for="Copy.AboutVerseReference"></p>
                         }
                     </div>
                 }

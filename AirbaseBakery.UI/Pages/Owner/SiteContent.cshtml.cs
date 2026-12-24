@@ -55,13 +55,7 @@ public class SiteContentModel(
 
     public async Task<IActionResult> OnPostPhotosAsync()
     {
-        SiteCopy? existing = await db.SiteCopy.FindAsync(SiteCopy.SettingsId);
-        if (existing is null)
-        {
-            existing = new SiteCopy { Id = SiteCopy.SettingsId };
-            db.SiteCopy.Add(existing);
-        }
-
+        SiteCopy existing = await reader.GetForEditAsync();
         var oldPathsToConsider = new List<string>();
         var newlySaved = new List<string>();
 
@@ -160,27 +154,17 @@ public class SiteContentModel(
         [Bind(Prefix = nameof(Copy))] SiteCopy input,
         DateOnly? privacyLastUpdated)
     {
-        input.Id = SiteCopy.SettingsId;
         if (!ModelState.IsValid)
         {
-            Copy = input;
+            Copy = await reader.GetAsync();
             await LoadMetaAsync();
             return Page();
         }
 
-        SiteCopy? existing = await db.SiteCopy.FindAsync(SiteCopy.SettingsId);
-        if (existing is null)
+        SiteCopy existing = await reader.GetForEditAsync();
+        foreach (SiteCopyField field in SiteCopyField.All.Values)
         {
-            db.SiteCopy.Add(input);
-        }
-        else
-        {
-            // Preserve saved storefront photo paths when updating written copy.
-            input.HeroPhotoPath = existing.HeroPhotoPath;
-            input.DropAlertsPhotoPath = existing.DropAlertsPhotoPath;
-            input.AboutPhotoPath = existing.AboutPhotoPath;
-            input.AboutPagePhotoPath = existing.AboutPagePhotoPath;
-            db.Entry(existing).CurrentValues.SetValues(input);
+            field.Set(existing, field.Get(input));
         }
 
         if (privacyLastUpdated is { } updated)

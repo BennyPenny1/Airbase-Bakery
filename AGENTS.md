@@ -14,6 +14,7 @@ Before creating or editing any Razor Page (`.cshtml`), layout, partial, styleshe
    - Hairlines: `1.5px` (`--hairline`). Zero drop shadows.
    - Radii: `0px` square corners everywhere (`--radius-none`), pill buttons only for bag/menu icons (`--radius-pill`), and circles only for circular photo frames and rubber stamps.
 5. **Reuse shared UI partials** under `AirbaseBakery.UI/Pages/Shared/Partials/` (`_TopBar.cshtml`, `_SidebarNav.cshtml`, `_Button.cshtml`, `_Badge.cshtml`, `_SectionHeader.cshtml`, `_Card.cshtml`, `_Footer.cshtml`) and preserve all configurable `SiteCopy` / `StoreSettings` / `ContactChannelConfig` content.
+6. **Owner-editable text** is declared once, as a `SiteCopy` property with `[StringLength]` and `[Display]` (plus `[DefaultText]` when blank should show built-in text). Show it with `site-text-for`, or `<stamp>` for a rubber stamp, and add it to the owner form with `<site-copy-input>`. Do not repeat labels, limits, or default text in pages, scripts, or controllers.
 
 ## Build, CSS Bundling & Verification
 
