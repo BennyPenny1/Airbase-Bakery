@@ -10,7 +10,7 @@
     <meta name="robots" content="noindex, nofollow"/>
     <meta name="theme-color" content="#10251d"/>
     <link rel="icon" href="~/img/brand-icon.svg"/>
-    <title>Merry Christmas, Nerd</title>
+    <title>Whatup nerd</title>
     <style>
         *, *::before, *::after {
             box-sizing: border-box;
@@ -117,14 +117,6 @@
             box-shadow: 0 8px 20px rgba(140, 23, 30, .28);
         }
 
-        .from-line {
-            font-size: .92rem;
-            color: var(--muted);
-            margin: 0 0 1.25rem;
-            font-style: italic;
-            font-family: var(--serif);
-        }
-
         .scene {
             animation: sceneIn .48s cubic-bezier(.22, 1, .36, 1) both;
         }
@@ -138,7 +130,7 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
-        h1, .prompt-title {
+        h1 {
             font-family: var(--serif);
             color: var(--pine-deep);
             line-height: 1.22;
@@ -151,29 +143,11 @@
             font-size: clamp(1.9rem, 7vw, 2.45rem);
         }
 
-        .prompt-title {
-            font-size: clamp(1.45rem, 5.5vw, 1.85rem);
-        }
-
         .prompt-sub {
             color: var(--muted);
             font-size: .98rem;
             line-height: 1.55;
             margin: 0 0 1.35rem;
-        }
-
-        .choice-stack {
-            display: flex;
-            flex-direction: column;
-            gap: .65rem;
-            margin-top: .5rem;
-        }
-
-        .choice-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: .65rem;
-            margin-top: .5rem;
         }
 
         .btn-festive {
@@ -206,132 +180,37 @@
             transform: scale(.97);
         }
 
-        .btn-pine {
-            background: linear-gradient(180deg, #1f6b4b, #144d35);
-            box-shadow: 0 8px 20px rgba(20, 77, 53, .28);
+        .answer {
+            display: grid;
+            gap: .75rem;
         }
 
-        .btn-pine:hover {
-            box-shadow: 0 12px 24px rgba(20, 77, 53, .36);
+        .answer label {
+            font-weight: 700;
         }
 
-        .btn-outline {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
+        .answer input {
+            width: 100%;
             min-height: 50px;
             padding: .75rem 1.25rem;
-            border: 1.5px solid rgba(23, 56, 43, .26);
+            border: 1.5px solid var(--muted);
             border-radius: 999px;
             background: #fff;
-            color: var(--pine-deep);
+            color: var(--ink);
             font: inherit;
-            font-size: .96rem;
-            font-weight: 700;
-            cursor: pointer;
-            touch-action: manipulation;
-            transition: border-color .18s ease, background-color .18s ease, transform .18s ease;
+            text-align: center;
         }
 
-        .btn-outline:hover {
-            border-color: var(--crimson);
-            background: rgba(181, 35, 43, .05);
+        .answer input:focus-visible, .btn-festive:focus-visible {
+            outline: 3px solid var(--gold);
+            outline-offset: 2px;
         }
 
-        .btn-outline:active {
-            transform: scale(.98);
-        }
-
-        /* Timeout card styling */
-        .timeout-badge {
-            display: inline-block;
-            font-size: .78rem;
-            font-weight: 700;
-            letter-spacing: .06em;
-            text-transform: uppercase;
-            color: var(--crimson);
-            background: rgba(181, 35, 43, .09);
-            border: 1px solid rgba(181, 35, 43, .2);
-            padding: .28rem .8rem;
-            border-radius: 999px;
-            margin-bottom: .75rem;
-        }
-
-        .timeout-clock {
-            font-variant-numeric: tabular-nums;
-            font-size: clamp(2.8rem, 12vw, 3.6rem);
-            font-weight: 800;
-            letter-spacing: -.03em;
-            color: var(--pine-deep);
-            line-height: 1;
-            margin: .35rem 0 1rem;
-        }
-
-        .timeout-track {
-            width: 100%;
-            height: 7px;
-            border-radius: 999px;
-            background: rgba(23, 56, 43, .12);
-            overflow: hidden;
-            margin-bottom: 1.15rem;
-        }
-
-        .timeout-fill {
-            height: 100%;
-            width: 0%;
-            border-radius: 999px;
-            background: linear-gradient(90deg, var(--crimson), var(--gold));
-            transition: width .5s linear;
-        }
-
-        .timeout-saying {
-            min-height: 3.4rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: .75rem 1rem;
-            border-radius: 16px;
-            background: rgba(23, 56, 43, .05);
-            border: 1px solid rgba(23, 56, 43, .1);
-            font-family: var(--serif);
-            font-size: 1.05rem;
-            line-height: 1.4;
-            color: var(--pine-deep);
-            margin-bottom: 1rem;
-            animation: sceneIn .35s ease both;
-        }
-
-        .lesson-box {
-            margin-top: .85rem;
-            padding: 1rem;
-            border-radius: 18px;
-            background: var(--gold-soft);
-            border: 1px solid rgba(217, 174, 76, .55);
-            animation: sceneIn .4s cubic-bezier(.22, 1, .36, 1) both;
-        }
-
-        .lesson-box[hidden] {
-            display: none !important;
-        }
-
-        .lesson-title {
-            font-family: var(--serif);
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: var(--pine-deep);
-            margin: 0 0 .75rem;
-        }
-
-        .wait-note {
-            margin-top: .75rem;
-            font-size: .95rem;
+        .reply {
+            min-height: 1.5em;
+            margin: 0;
             font-weight: 700;
             color: var(--crimson);
-            animation: sceneIn .3s ease both;
-        }
-
-        .wait-note[hidden] {
-            display: none !important;
         }
 
         .redirect-bar {
@@ -371,7 +250,7 @@
         }
 
         @@media (prefers-reduced-motion: reduce) {
-            .flake, .scene, .timeout-saying, .lesson-box, .confetti {
+            .flake, .scene, .confetti {
                 animation: none !important;
             }
         }
@@ -393,79 +272,37 @@
             </svg>
         </div>
 
-        <p class="from-line">From your favorite brother</p>
-
-        <!-- Scene 0: Opening -->
-        <section class="scene" id="scene-welcome">
-            <h1>Merry Christmas, nerd.</h1>
-            <p class="prompt-sub">I wrapped something up for you.</p>
-            <button type="button" class="btn-festive" id="btn-start">Continue</button>
+        <!-- suprise.js shows these in order -->
+        <section class="scene" data-scene="hello">
+            <h1>Whatup nerd</h1>
         </section>
 
-        <!-- Scene 1: Would you like to see it? -->
-        <section class="scene" id="scene-ask-see" hidden>
-            <h2 class="prompt-title">I made you a website, would you like to see it?</h2>
-            <div class="choice-row">
-                <button type="button" class="btn-festive btn-pine" id="btn-see-yes">Yes</button>
-                <button type="button" class="btn-outline" id="btn-see-no">No</button>
-            </div>
+        <section class="scene" data-scene="gift" hidden>
+            <h1>I got you a website for Christmas</h1>
+            <!-- Opens in a new tab, so the punchline is waiting here when she comes back. -->
+            <a class="btn-festive" id="rick-roll" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener">Go to website</a>
         </section>
 
-        <!-- Scene 1B: Clicked No on seeing it -->
-        <section class="scene" id="scene-refused" hidden>
-            <h2 class="prompt-title">Fine, I didn&rsquo;t want to show you it anyways.</h2>
-            <p class="prompt-sub">Enjoy this instead.</p>
+        <section class="scene" data-scene="rolled" hidden>
+            <h1>lol get rick rolled</h1>
+            <button type="button" class="btn-festive" id="try-again">Go to website</button>
+        </section>
+
+        <section class="scene" data-scene="question" hidden>
+            <h1>Stop.</h1>
+            <form class="answer" id="brother-form">
+                <label for="brother">Who is your favorite brother?</label>
+                <input id="brother" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" required/>
+                <p class="reply" id="reply" role="status"></p>
+                <button type="submit" class="btn-festive">Answer</button>
+            </form>
+        </section>
+
+        <section class="scene" data-scene="correct" hidden>
+            <h1>Correct.</h1>
+            <p class="prompt-sub">Taking you to your website&hellip;</p>
             <div class="redirect-bar" aria-hidden="true">
-                <div class="redirect-fill" id="refused-fill"></div>
-            </div>
-        </section>
-
-        <!-- Scene 2: Grow up check -->
-        <section class="scene" id="scene-grow-up" hidden>
-            <h2 class="prompt-title">Well&hellip; you did say I need to grow up a few days ago.</h2>
-            <p class="prompt-sub">Should I even give you this gift?</p>
-            <div class="choice-stack">
-                <button type="button" class="btn-festive btn-pine" id="btn-gift-yes">Yes</button>
-                <button type="button" class="btn-outline" id="btn-gift-no">No, you still need to grow up</button>
-            </div>
-        </section>
-
-        <!-- Scene 2A: Forgiven -->
-        <section class="scene" id="scene-forgive" hidden>
-            <h2 class="prompt-title">Fine, I forgive you, I guess.</h2>
-            <p class="prompt-sub">Taking you to your Christmas gift&hellip;</p>
-            <div class="redirect-bar" aria-hidden="true">
-                <div class="redirect-fill" id="forgive-fill"></div>
-            </div>
-        </section>
-
-        <!-- Scene 3: 2-Minute Timeout -->
-        <section class="scene" id="scene-timeout" hidden>
-            <span class="timeout-badge">Timeout corner</span>
-            <h2 class="prompt-title" id="timeout-heading">Fine. Then I&rsquo;m putting you in timeout.</h2>
-            <div class="timeout-clock" id="timeout-clock" aria-live="off">02:00</div>
-            <div class="timeout-track" aria-hidden="true">
-                <div class="timeout-fill" id="timeout-fill"></div>
-            </div>
-            <p class="timeout-saying" id="timeout-saying"></p>
-
-            <div class="lesson-box" id="lesson-box" hidden>
-                <p class="lesson-title">Have you learned your lesson?</p>
-                <div class="choice-row">
-                    <button type="button" class="btn-festive btn-pine" id="btn-lesson-yes">Yes</button>
-                    <button type="button" class="btn-outline" id="btn-lesson-no">No</button>
-                </div>
-            </div>
-
-            <p class="wait-note" id="wait-note" hidden>Ok then. We&rsquo;ll wait.</p>
-        </section>
-
-        <!-- Scene 3B: Timeout finished -->
-        <section class="scene" id="scene-timeout-done" hidden>
-            <h2 class="prompt-title">I will now begrudgingly take you to your gift.</h2>
-            <p class="prompt-sub">Merry Christmas, Carmen.</p>
-            <div class="redirect-bar" aria-hidden="true">
-                <div class="redirect-fill" id="begrudging-fill"></div>
+                <div class="redirect-fill" id="redirect-fill"></div>
             </div>
         </section>
     </article>

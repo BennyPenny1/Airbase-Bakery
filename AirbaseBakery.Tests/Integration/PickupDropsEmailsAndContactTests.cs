@@ -266,13 +266,10 @@ public class PickupDropsEmailsAndContactTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         string html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
         html.Should()
-            .Contain("Merry Christmas, nerd.")
-            .And.Contain("From your favorite brother")
-            .And.Contain("I made you a website, would you like to see it?")
-            .And.Contain("No, you still need to grow up")
-            .And.Contain("Fine, I forgive you, I guess.")
-            .And.Contain("Have you learned your lesson?")
-            .And.Contain("I will now begrudgingly take you to your gift.")
+            .Contain("Whatup nerd")
+            .And.Contain("I got you a website for Christmas")
+            .And.Contain("lol get rick rolled")
+            .And.Contain("Who is your favorite brother?")
             .And.NotContain("site-footer", "the surprise page is segmented off from the rest of the app");
 
         using HttpResponseMessage alias = await visitor.GetAsync("/surprise");
