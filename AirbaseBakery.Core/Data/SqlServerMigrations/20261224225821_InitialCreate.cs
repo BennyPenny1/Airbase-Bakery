@@ -173,7 +173,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CustomerId = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    CustomerId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: false),
                     PickupDate = table.Column<DateOnly>(type: "date", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     PaymentStatus = table.Column<string>(type: "nvarchar(max)", nullable: false),
@@ -1078,6 +1078,16 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 name: "IX_Orders_ConfirmationCode",
                 table: "Orders",
                 column: "ConfirmationCode");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Orders_CustomerId",
+                table: "Orders",
+                column: "CustomerId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Orders_PickupDate",
+                table: "Orders",
+                column: "PickupDate");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Orders_StripePaymentIntentId",

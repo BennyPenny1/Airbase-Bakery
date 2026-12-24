@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AirbaseBakery.Core.Data.SqlServerMigrations
 {
     [DbContext(typeof(SqlServerStoreDbContext))]
-    [Migration("20261224211146_InitialCreate")]
+    [Migration("20261224225821_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -595,7 +595,8 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.Property<string>("CustomerId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("CustomerNotes")
                         .HasMaxLength(500)
@@ -655,6 +656,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.HasKey("Id");
 
                     b.HasIndex("ConfirmationCode");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("PickupDate");
 
                     b.HasIndex("StripePaymentIntentId")
                         .IsUnique()

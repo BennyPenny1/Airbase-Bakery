@@ -592,7 +592,8 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.Property<string>("CustomerId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("CustomerNotes")
                         .HasMaxLength(500)
@@ -652,6 +653,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.HasKey("Id");
 
                     b.HasIndex("ConfirmationCode");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("PickupDate");
 
                     b.HasIndex("StripePaymentIntentId")
                         .IsUnique()

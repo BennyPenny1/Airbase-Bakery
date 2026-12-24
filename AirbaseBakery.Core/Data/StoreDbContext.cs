@@ -47,6 +47,10 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<SiteTheme>().Property(t => t.Id).ValueGeneratedNever();
         builder.Entity<BlockedDate>().HasIndex(x => x.Date).IsUnique();
         builder.Entity<Order>().HasIndex(x => x.StripePaymentIntentId).IsUnique();
+        // Every order list and the live stock counts look orders up by one of these.
+        builder.Entity<Order>().Property(x => x.CustomerId).HasMaxLength(450);
+        builder.Entity<Order>().HasIndex(x => x.CustomerId);
+        builder.Entity<Order>().HasIndex(x => x.PickupDate);
         builder.Entity<Order>().Ignore(x => x.SubtotalCents);
         builder.Entity<Order>().Ignore(x => x.TotalCents);
         builder.Entity<PromoCode>().HasIndex(x => x.Code).IsUnique();

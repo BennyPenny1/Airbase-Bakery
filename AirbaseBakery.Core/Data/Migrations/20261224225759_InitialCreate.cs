@@ -173,7 +173,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    CustomerId = table.Column<string>(type: "TEXT", nullable: false),
+                    CustomerId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: false),
                     PickupDate = table.Column<DateOnly>(type: "TEXT", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
                     PaymentStatus = table.Column<string>(type: "TEXT", nullable: false),
@@ -1075,6 +1075,16 @@ namespace AirbaseBakery.Core.Data.Migrations
                 name: "IX_Orders_ConfirmationCode",
                 table: "Orders",
                 column: "ConfirmationCode");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Orders_CustomerId",
+                table: "Orders",
+                column: "CustomerId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Orders_PickupDate",
+                table: "Orders",
+                column: "PickupDate");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Orders_StripePaymentIntentId",

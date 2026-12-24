@@ -560,6 +560,7 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<string>("CustomerId")
                         .IsRequired()
+                        .HasMaxLength(450)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("CustomerNotes")
@@ -620,6 +621,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ConfirmationCode");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("PickupDate");
 
                     b.HasIndex("StripePaymentIntentId")
                         .IsUnique();
