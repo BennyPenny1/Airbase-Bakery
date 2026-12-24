@@ -132,37 +132,6 @@
 @if (!Model.Cancelled && !Model.PaymentConfirmed && Model.Order is not null)
 {
     @section Scripts {
-        <script>
-            (function () {
-                const el = document.getElementById('payment-poll');
-                if (!el) return;
-                const url = el.dataset.statusUrl;
-                let attempts = 0;
-                const maxAttempts = 24;
-                async function poll() {
-                    attempts++;
-                    try {
-                        const res = await fetch(url, { credentials: 'same-origin' });
-                        if (res.ok) {
-                            const data = await res.json();
-                            if (data.paid) {
-                                window.location.reload();
-                                return;
-                            }
-                        }
-                    } catch (_) { /* retry */ }
-                    if (attempts < maxAttempts) {
-                        setTimeout(poll, 2500);
-                    } else {
-                        const link = document.createElement('a');
-                        link.className = 'btn btn-sm btn-outline-primary';
-                        link.href = window.location.href;
-                        link.textContent = 'Refresh status';
-                        el.replaceChildren(link);
-                    }
-                }
-                setTimeout(poll, 2000);
-            })();
-        </script>
+        <script src="~/js/payment-poll.js" asp-append-version="true" defer></script>
     }
 }

@@ -123,14 +123,28 @@ public class StorefrontFeaturesTests
         order.PromoCode.Should().Be("MILITARY20");
         order.CustomerNotes.Should().Be("Extra frosting on the side please");
 
-        // An unpaid pending order must not exhaust a limited promo code.
-        Order pendingSecond = await orders.CreateAsync(
+        // While someone is paying with the last use, nobody else can use it too.
+        Func<Task> second = () => orders.CreateAsync(
             "customer-2",
             calendar.Today.AddDays(5),
             new Dictionary<int, int> { [product.Id] = 1 },
             customerNotes: null,
             promoCode: "MILITARY20");
-        pendingSecond.PromoCode.Should().Be("MILITARY20");
+        await second.Should().ThrowAsync<ArgumentException>().WithMessage("*usage limit*");
+
+        // An abandoned checkout gives the use back.
+        order.PaymentStatus = PaymentStatuses.Expired;
+        await db.SaveChangesAsync();
+        Order retry = await orders.CreateAsync(
+            "customer-2",
+            calendar.Today.AddDays(5),
+            new Dictionary<int, int> { [product.Id] = 1 },
+            customerNotes: null,
+            promoCode: "MILITARY20");
+        retry.PromoCode.Should().Be("MILITARY20");
+        retry.PaymentStatus = PaymentStatuses.Expired;
+        order.PaymentStatus = PaymentStatuses.Pending;
+        await db.SaveChangesAsync();
 
         // Once the first order is confirmed paid via StripeWebhook, TimesUsed increments and blocks further use.
         await orders.AttachPaymentIntentAsync(order, "pi_promo_1");

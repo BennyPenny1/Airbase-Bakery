@@ -116,9 +116,18 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                 throw new ArgumentException("That promo code has expired.");
             }
 
-            if (appliedPromo.MaxUses is > 0 && appliedPromo.TimesUsed >= appliedPromo.MaxUses.Value)
+            if (appliedPromo.MaxUses is > 0)
             {
-                throw new ArgumentException("That promo code has reached its usage limit.");
+                // Checkouts other customers are paying for right now count too, or a one-use code could be used by several.
+                int inCheckout = await db.Orders.CountAsync(
+                    o => o.PromoCode == normalized &&
+                         o.PaymentStatus == PaymentStatuses.Pending &&
+                         o.CustomerId != customerId,
+                    cancellationToken);
+                if (appliedPromo.TimesUsed + inCheckout >= appliedPromo.MaxUses.Value)
+                {
+                    throw new ArgumentException("That promo code has reached its usage limit.");
+                }
             }
 
             if (appliedPromo.IsRestrictedToRecipients)
@@ -129,7 +138,8 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                     .FirstOrDefaultAsync(cancellationToken);
                 bool allowed = appliedPromo.Recipients.Any(r =>
                     (!string.IsNullOrEmpty(r.UserId) && string.Equals(r.UserId, customerId, StringComparison.Ordinal)) ||
-                    (!string.IsNullOrWhiteSpace(userEmail) && string.Equals(r.Email, userEmail, StringComparison.OrdinalIgnoreCase)));
+                    // An address alone isn't proof of who someone is, so it only counts when no account was picked.
+                    (string.IsNullOrEmpty(r.UserId) && !string.IsNullOrWhiteSpace(userEmail) && string.Equals(r.Email, userEmail, StringComparison.OrdinalIgnoreCase)));
                 if (!allowed)
                 {
                     throw new ArgumentException("This promo code is reserved for specific customers.");

@@ -7,7 +7,8 @@ internal static class SecurityConfiguration
 {
     private const string ContentSecurityPolicy =
         "default-src 'self'; " +
-        "script-src 'self' 'unsafe-inline' https://js.stripe.com; " +
+        // No inline scripts: text that slips past encoding still can't run. Page scripts live in wwwroot/js.
+        "script-src 'self' https://js.stripe.com; " +
         "style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data: blob:; " +
         "font-src 'self' data:; " +
@@ -81,7 +82,34 @@ internal static class SecurityConfiguration
                         });
                 }
 
-                return RateLimitPartition.GetNoLimiter("other");
+                if (string.Equals(context.Request.Query["handler"], "SubscribeAlerts", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"alerts:{ip}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 10,
+                            Window = TimeSpan.FromMinutes(10),
+                            QueueLimit = 0
+                        });
+                }
+
+                // Owner tools are behind sign-in, and Stripe retries webhooks from a few shared addresses.
+                if (path.StartsWithSegments("/Owner", StringComparison.OrdinalIgnoreCase) ||
+                    path.StartsWithSegments("/api/stripe", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RateLimitPartition.GetNoLimiter("other");
+                }
+
+                // Cart, checkout and everything else. Generous, because homes and offices share one address.
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    $"post:{ip}",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 120,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    });
             });
         });
 
@@ -96,6 +124,7 @@ internal static class SecurityConfiguration
             headers["X-Frame-Options"] = "DENY";
             headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
             headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+            headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups";
             headers["Content-Security-Policy"] = ContentSecurityPolicy;
             await next();
         });

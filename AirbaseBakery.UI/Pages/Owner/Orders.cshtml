@@ -278,7 +278,7 @@
                     &middot; @Model.PrepSummary.Sum(x => x.TotalQuantity) total item@(Model.PrepSummary.Sum(x => x.TotalQuantity) == 1 ? string.Empty : "s")
                 </div>
             </div>
-            <button type="button" class="btn btn-outline-primary btn-sm d-print-none" onclick="window.print()">Print baking sheet</button>
+            <button type="button" class="btn btn-outline-primary btn-sm d-print-none" data-print>Print baking sheet</button>
         </div>
         <div class="row g-2 mt-1">
             @foreach ((string productName, int totalQty) in Model.PrepSummary)

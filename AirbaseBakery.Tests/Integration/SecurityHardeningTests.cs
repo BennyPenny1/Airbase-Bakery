@@ -23,7 +23,46 @@ public class SecurityHardeningTests
         response.Headers.GetValues("Referrer-Policy").Should().ContainSingle().Which.Should().Be("strict-origin-when-cross-origin");
         response.Headers.GetValues("Permissions-Policy").Should().ContainSingle();
         response.Headers.GetValues("Content-Security-Policy").Should().ContainSingle()
-            .Which.Should().Contain("frame-ancestors 'none'");
+            .Which.Should().Contain("frame-ancestors 'none'").And.Contain("script-src 'self' https://js.stripe.com;");
+    }
+
+    /// <summary>The CSP blocks inline scripts, so one added to a page would silently do nothing.</summary>
+    [Test]
+    public async Task StorefrontAndOwnerPagesHaveNoInlineScripts()
+    {
+        using var factory = new StoreFactory();
+        await factory.SeedProductAsync("Roll", 500);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        string[] pages =
+        [
+            "/", "/Catalog", "/Cart", "/Contact", "/About", "/CustomRequest", "/Orders", "/Owner", "/Owner/Orders", "/Owner/Calendar",
+            "/Owner/PickupDates", "/Owner/PickupDateWizard", "/Owner/Planner", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Promos",
+            "/Owner/CustomRequests", "/Owner/Emails", "/Owner/Financials", "/Owner/Theme", "/Owner/SiteContent", "/Owner/Settings",
+            "/Identity/Account/Manage", "/Identity/Account/Manage/TwoStep"
+        ];
+        foreach (string page in pages)
+        {
+            string html = await owner.GetStringAsync(page);
+            System.Text.RegularExpressions.Regex.IsMatch(html, @"<script(?![^>]*(\bsrc=|application/json))[^>]*>").Should().BeFalse($"{page} has an inline script");
+            System.Text.RegularExpressions.Regex.IsMatch(html, @"<[a-z][^>]*\son[a-z]+=").Should().BeFalse($"{page} has an inline event handler");
+        }
+    }
+
+    [Test]
+    public async Task SigningInNeverRedirectsToAnotherSite()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = factory.CreateBrowser();
+        await client.RegisterAsync("local@example.com");
+        await client.PostEmptyFormAsync("/", "/Identity/Account/Logout");
+
+        using HttpResponseMessage response = await client.PostFormAsync(
+            "/Identity/Account/Login",
+            new Dictionary<string, string> { ["Input.Email"] = "local@example.com", ["Input.Password"] = StoreFactory.CustomerPassword },
+            "/Identity/Account/Login?returnUrl=https://evil.example/");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Location().Should().Be("/");
     }
 
     [Test]

@@ -46,7 +46,7 @@ public class LoginModel(SignInManager<IdentityUser> signInManager, ILogger<Login
 
     public async Task<IActionResult> OnPostAsync(string? returnUrl = null)
     {
-        returnUrl ??= Url.Content("~/");
+        returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/");
         ReturnUrl = returnUrl;
 
         if (!ModelState.IsValid)

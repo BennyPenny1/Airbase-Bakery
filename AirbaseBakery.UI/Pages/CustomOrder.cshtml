@@ -54,6 +54,7 @@
                     Your order will be confirmed automatically in just a moment. You can leave this page open while we verify.
                 </p>
                 <div id="custom-payment-poll"
+                     data-done-url="@Request.Path"
                      class="custom-poll-pill d-inline-flex align-items-center gap-2 mt-3"
                      data-status-url="@Url.Page("/CustomOrder", "Status", new { token = Model.Token })">
                     <div class="spinner-border spinner-border-sm custom-poll-spinner" role="status" aria-hidden="true"></div>
@@ -333,37 +334,6 @@
     }
     @if (Model.IsProcessingPayment)
     {
-        <script>
-            (function () {
-                const el = document.getElementById('custom-payment-poll');
-                if (!el) return;
-                const url = el.dataset.statusUrl;
-                let attempts = 0;
-                const maxAttempts = 24;
-                async function poll() {
-                    attempts++;
-                    try {
-                        const res = await fetch(url, { credentials: 'same-origin' });
-                        if (res.ok) {
-                            const data = await res.json();
-                            if (data.paid) {
-                                window.location.assign(window.location.pathname);
-                                return;
-                            }
-                        }
-                    } catch (_) { /* retry */ }
-                    if (attempts < maxAttempts) {
-                        setTimeout(poll, 2500);
-                    } else {
-                        const link = document.createElement('a');
-                        link.className = 'btn btn-sm btn-outline-primary';
-                        link.href = window.location.pathname;
-                        link.textContent = 'Refresh status';
-                        el.replaceChildren(link);
-                    }
-                }
-                setTimeout(poll, 2000);
-            })();
-        </script>
+        <script src="~/js/payment-poll.js" asp-append-version="true" defer></script>
     }
 }
