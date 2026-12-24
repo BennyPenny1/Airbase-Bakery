@@ -44,9 +44,10 @@
                     @for (int i = 0; i < photos.Count; i++)
                     {
                         <div class="carousel-item h-100 @(i == 0 ? "active" : string.Empty)">
-                            <img src="@MediaController.MediaUrl(photos[i])"
+                            <img src="@MediaController.MediaUrl(photos[i], 960)"
+                                 srcset="@MediaController.SrcSet(photos[i])" sizes="(max-width: 575px) 92vw, (max-width: 991px) 46vw, 360px"
                                  alt="@(i == 0 ? product.Name : product.Name + ", photo " + (i + 1))"
-                                 loading="@(i == 0 ? "lazy" : "eager")"
+                                 loading="lazy"
                                  width="800"
                                  height="600"/>
                         </div>
@@ -64,7 +65,7 @@
         }
         else if (photos.Count == 1)
         {
-            <img src="@MediaController.MediaUrl(photos[0])" alt="@product.Name" loading="lazy" width="800" height="600"/>
+            <img src="@MediaController.MediaUrl(photos[0], 960)" srcset="@MediaController.SrcSet(photos[0])" sizes="(max-width: 575px) 92vw, (max-width: 991px) 46vw, 360px" alt="@product.Name" loading="lazy" width="800" height="600"/>
         }
         else
         {

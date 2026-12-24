@@ -44,10 +44,7 @@
             }
             else
             {
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-                    <h2 class="m-text-3 mb-0">Send a message</h2>
-                    <span class="m-badge m-badge--dark">Replies by email</span>
-                </div>
+                <h2 class="m-text-3 mb-1">Send a message</h2>
                 <p class="contact-form-lead mb-4">I'll reply directly to your email address.</p>
                 <form method="post" asp-page-handler="SendMessage">
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
@@ -163,7 +160,10 @@
                 <div class="contact-next-drop mt-3">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
                         <span class="m-badge m-badge--dark">Next scheduled pickup</span>
-                        <span class="m-badge tabular-nums">@nextDrop.TotalRemaining rolls remaining</span>
+                        @if (nextDrop.TotalRemaining is int left)
+                        {
+                            <span class="m-badge tabular-nums">@left roll@(left == 1 ? "" : "s") left</span>
+                        }
                     </div>
                     <div class="fw-bold fs-5 mt-1">@Format.LongDate(nextDrop.PickupDay.Date)</div>
                     <div class="small text-muted mb-3">@(nextDrop.PickupDay.PickupWindow ?? "Free local pickup")</div>
@@ -182,7 +182,6 @@
                 <icon name="bell" size="18"/>
                 <h2 id="contact-alerts-heading" class="m-text-3 mb-0">Pickup date email alerts</h2>
             </div>
-            <p class="small mb-3">Get notified the moment a new pickup date opens.</p>
             <form method="post" asp-page-handler="SubscribeAlerts" class="d-flex flex-column flex-sm-row gap-2">
                 <label class="visually-hidden" asp-for="AlertSignup.Email">Email address</label>
                 <input class="form-control" asp-for="AlertSignup.Email" type="email" placeholder="you@example.com" required/>
@@ -206,7 +205,7 @@
                     <span>How do pickup dates work?</span>
                     <span class="contact-faq-plus" aria-hidden="true"></span>
                 </summary>
-                <p class="contact-faq-answer mb-0">I bake in small, fresh batches for specific scheduled pickup dates. Choose your preferred date on the Order page to see which flavors are available and how many rolls remain.</p>
+                <p class="contact-faq-answer mb-0">I bake for scheduled pickup dates. Choose your preferred date on the Order page to see which flavors are available and how many rolls remain.</p>
             </details>
             <details class="contact-faq-item">
                 <summary>

@@ -4,7 +4,6 @@
 @model AirbaseBakery.UI.Pages.Owner.IndexModel
 @{
     ViewData["Title"] = "Dashboard";
-    ViewData["OwnerSubtitle"] = "Your bakery at a glance — upcoming pickup dates, active orders, and sales.";
 }
 <partial name="_OwnerNav"/>
 
@@ -58,22 +57,12 @@ else if (Model.StripeTestMode)
     </div>
 </div>
 
-<div class="row g-4 mb-4">
-    <div class="col-lg-8">
-        <section class="panel h-100" aria-labelledby="upcoming-pickups-heading">
+<div class="mb-4">
+    <div>
+        <section class="panel" aria-labelledby="upcoming-pickups-heading">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div>
-                    <h2 id="upcoming-pickups-heading" class="h5 mb-0">Upcoming pickup dates</h2>
-                    <p class="text-muted small mb-0">Schedule a bake day, set stock limits, and notify subscribers.</p>
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Planner">Bake planner</a>
-                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDates">Manage all</a>
-                    <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/PickupDateWizard">
-                        <icon name="plus" size="15"/>
-                        <span>Add pickup date</span>
-                    </a>
-                </div>
+                <h2 id="upcoming-pickups-heading" class="h5 mb-0">Upcoming pickup dates</h2>
+                <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDates">Manage all</a>
             </div>
 
             @if (Model.UpcomingPickups.Count == 0)
@@ -143,25 +132,6 @@ else if (Model.StripeTestMode)
         </section>
     </div>
 
-    <div class="col-lg-4">
-        <section class="panel h-100 d-flex flex-column justify-content-between" aria-labelledby="financials-heading">
-            <div>
-                <h2 id="financials-heading" class="h5 mb-1">Financial record</h2>
-                <p class="text-muted small mb-3">Permanent sales, costs, and profit tracking across all time.</p>
-                <div class="owner-revenue-callout">
-                    <div class="small text-muted">All-time sales</div>
-                    <div class="owner-revenue-value">@Format.Money(Model.AllTimeRevenue)</div>
-                    <div class="small text-muted mt-1 tabular-nums">@Format.Money(Model.Revenue30Days) in the last 30 days</div>
-                </div>
-                <div class="small text-muted mb-3">
-                    @Model.TotalBakes bake@(Model.TotalBakes == 1 ? "" : "s") in your recipe library (@Model.VisibleBakes active).
-                </div>
-            </div>
-            <div class="d-flex flex-column gap-2">
-                <a class="btn btn-outline-primary w-100" asp-page="/Owner/Financials">Open Financials</a>
-            </div>
-        </section>
-    </div>
 </div>
 
 @if (!Model.HasProducts)

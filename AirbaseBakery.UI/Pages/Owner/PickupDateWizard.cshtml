@@ -271,7 +271,7 @@
                                     <input type="hidden" name="Input.Products[@i].Selected" value="false"/>
                                     @if (product.ImagePath is not null)
                                     {
-                                        <img src="@MediaController.MediaUrl(product.ImagePath)" alt="" class="wiz-product-thumb"/>
+                                        <img src="@MediaController.MediaUrl(product.ImagePath, 160)" alt="" class="wiz-product-thumb"/>
                                     }
                                     else
                                     {

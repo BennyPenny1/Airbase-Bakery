@@ -168,24 +168,93 @@
     border-radius: 0px !important;
 }
 
-/* Owner Orders toolbar: align date picker, Baking sheet button, and segmented buttons pixel-even */
+/* Two dates and a button stay on one line */
+.finance-range {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.finance-range .ld-dp-wrap {
+    width: 9.5rem;
+}
+
+/* A pickup date's lineup in owner tools: ruled rows, not boxes in boxes */
+.owner-lineup__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding: 0.5rem 0;
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+@media (max-width: 575.98px) {
+    .finance-range {
+        width: 100%;
+    }
+
+    .finance-range .ld-dp-wrap {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+}
+
+/* Owner Orders toolbar: one row, one height. List on the left, baking sheet next, code check at the far end. */
+.orders-toolbar,
+.orders-toolbar__date {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.orders-toolbar {
+    gap: 0.75rem 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.orders-toolbar__date {
+    flex-wrap: nowrap;
+}
+
+.orders-toolbar__date .ld-dp-wrap {
+    width: 10.5rem;
+}
+
+.orders-toolbar__verify {
+    margin-left: auto;
+}
+
 .orders-toolbar .form-control-sm,
-.orders-toolbar .btn-sm,
-.orders-toolbar .btn-group > .btn {
-    height: 2.35rem;
-    min-height: 2.35rem;
-    padding-top: 0;
-    padding-bottom: 0;
+.orders-toolbar .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    line-height: 1;
     box-sizing: border-box;
+    height: 2.35rem;
+    min-height: 2.35rem;
+    padding: 0 0.75rem;
+    line-height: 1;
+    white-space: nowrap;
 }
 
-.orders-toolbar .form-control-sm {
-    padding-left: 0.65rem;
-    padding-right: 0.65rem;
+.orders-toolbar .ld-dp-trigger {
+    justify-content: space-between;
+}
+
+@media (max-width: 575.98px) {
+    .orders-toolbar > * {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .orders-toolbar__date .ld-dp-wrap {
+        flex: 1;
+        width: auto;
+    }
 }
 
 .account-panel hr {

@@ -64,14 +64,14 @@
         <a class="seg-btn @ActiveRange(FinancialsModel.Range30D)" asp-route-range="@FinancialsModel.Range30D">30 days</a>
         <a class="seg-btn @ActiveRange(FinancialsModel.RangeMonth)" asp-route-range="@FinancialsModel.RangeMonth">This month</a>
     </div>
-    <form method="get" class="d-flex flex-wrap align-items-center gap-2 ms-lg-auto">
+    <form method="get" class="finance-range">
         <input type="hidden" name="range" value="@FinancialsModel.RangeCustom"/>
         <label class="visually-hidden" for="fin-from">From date</label>
-        <input id="fin-from" name="from" type="date" class="form-control form-control-sm" style="width: auto;"
+        <input id="fin-from" name="from" type="date" class="form-control form-control-sm"
                value="@(Model.From is { } f ? Format.Iso(f) : string.Empty)" max="@Format.Iso(Model.Today)"/>
         <span class="text-muted small">to</span>
         <label class="visually-hidden" for="fin-to">To date</label>
-        <input id="fin-to" name="to" type="date" class="form-control form-control-sm" style="width: auto;"
+        <input id="fin-to" name="to" type="date" class="form-control form-control-sm"
                value="@(Model.To is { } t ? Format.Iso(t) : string.Empty)" max="@Format.Iso(Model.Today)"/>
         <button class="btn btn-outline-primary btn-sm" type="submit">Apply</button>
     </form>

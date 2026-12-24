@@ -674,7 +674,7 @@ else
                         </a>
                         <details class="d-inline-block">
                             <summary class="small text-danger" style="cursor: pointer;">Decline request</summary>
-                            <form method="post" asp-page-handler="Decline" class="mt-2 p-3 rounded border bg-white" style="min-width: min(320px, 100%);">
+                            <form method="post" asp-page-handler="Decline" class="mt-2 p-3 border bg-white" style="min-width: min(320px, 100%);">
                                 <input type="hidden" name="requestId" value="@req.Id"/>
                                 <label class="form-label small mb-1" for="quick-decline-@req.Id">Polite note <span class="text-muted">(optional)</span></label>
                                 <textarea class="form-control form-control-sm mb-2" id="quick-decline-@req.Id" name="declineMessage" rows="2" maxlength="2000"></textarea>

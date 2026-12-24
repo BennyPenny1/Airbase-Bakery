@@ -9,13 +9,8 @@
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">Pickup dates</h1>
-        <p class="owner-page-subtitle">Schedule bake days, assign bakes with stock limits &amp; day-specific sales, and notify subscribers.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/Planner">
-            <icon name="clipboard-list" size="15"/>
-            <span>Bake planner</span>
-        </a>
         <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Calendar">Calendar settings</a>
         <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/PickupDateWizard">
             <icon name="plus" size="16"/>
@@ -115,24 +110,11 @@ else
                                     }
                                     @(string.IsNullOrWhiteSpace(drop.PickupDay.PickupWindow) ? "Standard pickup" : drop.PickupDay.PickupWindow)
                                 </div>
-                                <div class="d-flex flex-wrap gap-2 mt-2 small">
-                                    <span class="d-inline-flex align-items-center gap-1 px-2 py-1 rounded-2 border text-muted" style="background: var(--ab-surface-subtle);">
-                                        <icon name="clock" size="13"/>
-                                        @if (drop.PickupDay.OrderCutoffDate is { } cutoff)
-                                        {
-                                            <span>Cutoff: <strong class="text-body">@Format.Date(cutoff)</strong></span>
-                                        }
-                                        else
-                                        {
-                                            <span>No cutoff date</span>
-                                        }
-                                    </span>
+                                <div class="small text-muted mt-1">
+                                    @(drop.PickupDay.OrderCutoffDate is { } cutoff ? $"Orders close {Format.Date(cutoff)}" : "No order cutoff")
                                     @if (drop.PickupDay.FreeRefundDeadlineDate is { } refundDeadline)
                                     {
-                                        <span class="d-inline-flex align-items-center gap-1 px-2 py-1 rounded-2 border text-muted" style="background: var(--ab-surface-subtle);">
-                                            <icon name="refund" size="13"/>
-                                            <span>Free refunds through <strong class="text-body">@Format.Date(refundDeadline)</strong></span>
-                                        </span>
+                                        <text> · Free refunds through @Format.Date(refundDeadline)</text>
                                     }
                                 </div>
                             </div>
@@ -153,10 +135,10 @@ else
                             <div class="progress-bar" style="width: @pctSold%; background: var(--ab-blue-700);"></div>
                         </div>
 
-                        <div class="d-flex flex-column gap-2">
+                        <div class="owner-lineup">
                             @foreach (PickupDayItemSnapshot item in drop.Items)
                             {
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 rounded-3 border" style="background: var(--ab-surface-subtle);">
+                                <div class="owner-lineup__row">
                                     <div class="d-flex align-items-center gap-2 min-w-0">
                                         <span class="fw-semibold text-truncate">@item.Product.Name</span>
                                         @if (item.IsOnSale)
@@ -173,7 +155,7 @@ else
                                         {
                                             <span class="text-muted">max @item.Item.MaxPerOrder/order</span>
                                         }
-                                        <span class="status-pill @(item.IsSoldOut ? "status-SoldOut" : item.IsLowStock ? "status-LowStock" : "status-InStock")">
+                                        <span class="@(item.IsSoldOut ? "status-pill status-SoldOut" : item.IsLowStock ? "status-pill status-LowStock" : "text-muted")">
                                             @(item.IsSoldOut
                                                 ? "Sold out"
                                                 : item.RemainingStock is int itemRem && item.Item.StockLimit is int itemCap
@@ -187,56 +169,38 @@ else
                             }
                         </div>
 
-                        <div class="d-flex flex-wrap align-items-center gap-2 mt-auto pt-2 border-top">
-                            <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
-                               asp-page="/Owner/Planner"
-                               asp-route-pickupDayId="@drop.PickupDay.Id">
-                                <icon name="clipboard-list" size="14"/>
-                                <span>Bake planner</span>
-                            </a>
-                            @if (drop.PickupDay.OrdersClosedManually)
-                            {
-                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@drop.PickupDay.Id">
-                                    <button type="submit" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
-                                        <icon name="check" size="14"/>
-                                        <span>Reopen orders</span>
-                                    </button>
-                                </form>
-                            }
-                            else if (!drop.IsOrderCutoffPassed)
-                            {
-                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@drop.PickupDay.Id">
-                                    <button type="submit"
-                                            class="btn btn-accent btn-sm d-inline-flex align-items-center gap-1"
-                                            data-confirm="Stop accepting new orders for @Format.LongDate(drop.PickupDay.Date)? Customers won't be able to order for this date until you reopen it.">
-                                        <icon name="lock" size="14"/>
-                                        <span>Stop orders</span>
-                                    </button>
-                                </form>
-                            }
-                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDateWizard" asp-route-id="@drop.PickupDay.Id">Edit lineup &amp; stock</a>
-                            <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
-                               asp-page="/Owner/Emails"
-                               asp-route-pickupDayId="@drop.PickupDay.Id">
-                                <icon name="mail" size="14"/>
-                                <span>@(drop.PickupDay.AnnouncementSentAt.HasValue ? "Email again" : "Announce")</span>
-                            </a>
-                            <a class="btn btn-outline-primary btn-sm"
-                               asp-page="/Owner/Orders"
-                               asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">Baking sheet</a>
-                            <form method="post" asp-page-handler="TogglePublish" asp-route-id="@drop.PickupDay.Id" class="ms-auto">
-                                <button type="submit" class="btn btn-link btn-sm text-muted text-decoration-none">
-                                    @(drop.PickupDay.IsPublished ? "Unpublish" : "Publish")
-                                </button>
-                            </form>
-                            @if (drop.PaidOrderCount == 0)
-                            {
-                                <form method="post" asp-page-handler="Delete" asp-route-id="@drop.PickupDay.Id">
-                                    <button type="submit"
-                                            class="btn btn-link btn-sm text-danger text-decoration-none"
-                                            data-confirm="Delete pickup date @Format.LongDate(drop.PickupDay.Date)?">Delete</button>
-                                </form>
-                            }
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-auto">
+                            <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard" asp-route-id="@drop.PickupDay.Id">Edit date</a>
+                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Planner" asp-route-pickupDayId="@drop.PickupDay.Id">Bake planner</a>
+                            <div class="dropdown ms-auto">
+                                <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More</button>
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@drop.PickupDay.Id">@(drop.PickupDay.AnnouncementSentAt.HasValue ? "Email subscribers again" : "Email subscribers")</a>
+                                    <a class="dropdown-item" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">Baking sheet</a>
+                                    @if (drop.PickupDay.OrdersClosedManually)
+                                    {
+                                        <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@drop.PickupDay.Id">
+                                            <button type="submit" class="dropdown-item">Reopen orders</button>
+                                        </form>
+                                    }
+                                    else if (!drop.IsOrderCutoffPassed)
+                                    {
+                                        <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@drop.PickupDay.Id">
+                                            <button type="submit" class="dropdown-item"
+                                                    data-confirm="Stop accepting new orders for @Format.LongDate(drop.PickupDay.Date)? Customers won't be able to order for this date until you reopen it.">Stop orders</button>
+                                        </form>
+                                    }
+                                    <form method="post" asp-page-handler="TogglePublish" asp-route-id="@drop.PickupDay.Id">
+                                        <button type="submit" class="dropdown-item">@(drop.PickupDay.IsPublished ? "Unpublish" : "Publish")</button>
+                                    </form>
+                                    @if (drop.PaidOrderCount == 0)
+                                    {
+                                        <form method="post" asp-page-handler="Delete" asp-route-id="@drop.PickupDay.Id">
+                                            <button type="submit" class="dropdown-item text-danger" data-confirm="Delete pickup date @Format.LongDate(drop.PickupDay.Date)?">Delete</button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
                         </div>
                     </article>
                 </div>

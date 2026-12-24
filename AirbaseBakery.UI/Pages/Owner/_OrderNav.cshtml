@@ -1,8 +1,6 @@
 @model string
 @{
     bool isCalendar = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
-    bool isRequests = Model is OrdersModel.Requests or OrdersModel.HandledRequests;
-    bool isMessages = Model is OrdersModel.Messages or OrdersModel.HandledMessages;
     bool isPayments = Model == OrdersModel.Payments;
 
     string? Current(bool active)
@@ -11,14 +9,11 @@
     }
 }
 <nav class="nav nav-pills owner-subnav gap-1 mb-4" aria-label="Order management">
-    <a class="nav-link @(!isCalendar && !isRequests && !isMessages && !isPayments ? "active" : null)"
-       aria-current="@Current(!isCalendar && !isRequests && !isMessages && !isPayments)"
+    <a class="nav-link @(!isCalendar && !isPayments ? "active" : null)"
+       aria-current="@Current(!isCalendar && !isPayments)"
        asp-page="/Owner/Orders">Order queue</a>
     <a class="nav-link @(isCalendar ? "active" : null)" aria-current="@Current(isCalendar)"
        asp-page="/Owner/Calendar">Pickup calendar</a>
-    <a class="nav-link" asp-page="/Owner/CustomRequests">Custom requests</a>
-    <a class="nav-link @(isMessages ? "active" : null)" aria-current="@Current(isMessages)"
-       asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Messages">Contact messages</a>
     <a class="nav-link @(isPayments ? "active" : null)" aria-current="@Current(isPayments)"
        asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a>
 </nav>

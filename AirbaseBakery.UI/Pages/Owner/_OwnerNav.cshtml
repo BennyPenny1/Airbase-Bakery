@@ -7,19 +7,8 @@
             <p class="owner-page-subtitle">@subtitle</p>
         }
     </div>
-    <div class="d-flex flex-wrap align-items-center gap-2">
-        @if (ViewData["OwnerPrimaryActionUrl"] is string actionUrl && ViewData["OwnerPrimaryActionText"] is string actionText)
-        {
-            <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" href="@actionUrl">
-                @actionText
-            </a>
-        }
-        <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
-           asp-page="/Catalog"
-           target="_blank"
-           rel="noopener">
-            <icon name="external" size="15"/>
-            <span>View the shop</span>
-        </a>
-    </div>
+    @if (ViewData["OwnerPrimaryActionUrl"] is string actionUrl && ViewData["OwnerPrimaryActionText"] is string actionText)
+    {
+        <a class="btn btn-primary btn-sm" href="@actionUrl">@actionText</a>
+    }
 </header>

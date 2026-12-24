@@ -6,82 +6,6 @@
     gap: var(--sp-3);
 }
 
-.planner-date-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-2);
-}
-
-.planner-date-pills ::deep .planner-date-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
-    padding: var(--sp-2) var(--sp-4);
-    border-radius: var(--radius-pill);
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-    font-family: var(--font-1);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    text-decoration: none;
-    transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
-}
-
-.planner-date-pills ::deep .planner-date-pill:hover {
-    border-color: var(--color-primary);
-    background: var(--color-surface-brass);
-    color: var(--color-primary);
-}
-
-.planner-date-pills ::deep .planner-date-pill:focus-visible {
-    outline: 3px solid var(--color-secondary);
-    outline-offset: 2px;
-}
-
-.planner-date-pills ::deep .planner-date-pill.is-active {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-    color: var(--color-surface);
-}
-
-.planner-date-pills ::deep .planner-pill-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: var(--radius-pill);
-    border: 1.5px solid var(--color-primary);
-    flex: none;
-}
-
-.planner-date-pills ::deep .planner-pill-dot.is-open {
-    background: var(--color-secondary);
-}
-
-.planner-date-pills ::deep .planner-pill-dot.is-closed {
-    background: var(--color-muted);
-}
-
-.planner-date-pills ::deep .planner-pill-dot.is-stopped {
-    background: var(--color-error);
-}
-
-.planner-date-pills ::deep .planner-date-pill.is-active .planner-pill-dot {
-    border-color: var(--color-surface);
-}
-
-.planner-date-pills ::deep .planner-date-pill.is-active .planner-pill-dot.is-open {
-    background: var(--color-secondary);
-}
-
-.planner-date-pills ::deep .planner-date-pill.is-active .planner-pill-dot.is-closed {
-    background: var(--color-surface-tint);
-}
-
-.planner-date-pills ::deep .planner-date-pill.is-active .planner-pill-dot.is-stopped {
-    background: var(--color-surface-brass);
-}
-
 .planner-date-select-form {
     min-width: 220px;
     max-width: 100%;
@@ -90,7 +14,6 @@
 .planner-status-banner {
     background: var(--color-surface);
     border: var(--hairline) solid var(--color-primary);
-    border-left-width: 6px;
     border-radius: var(--radius-none);
     box-shadow: none;
     padding: clamp(20px, 2.5vw, 28px);

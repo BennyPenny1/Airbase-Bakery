@@ -222,10 +222,7 @@
 .stock-meter {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.45rem 0.6rem;
-    border: var(--hairline) solid var(--color-border-soft);
-    background: var(--color-surface-tint);
+    gap: 0.3rem;
 }
 
 .stock-track {

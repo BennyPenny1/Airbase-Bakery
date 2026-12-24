@@ -44,7 +44,7 @@
     color: var(--color-secondary);
 }
 
-.cart-checkout-panel {
+::deep .cart-checkout-panel {
     top: calc(var(--bar-height) + 20px);
     background: var(--color-surface-tint);
     color: var(--color-primary);

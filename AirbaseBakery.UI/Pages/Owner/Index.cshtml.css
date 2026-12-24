@@ -8,7 +8,7 @@
     border: var(--hairline) dashed var(--color-border-soft);
 }
 
-.owner-pickup-row {
+::deep .owner-pickup-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -23,12 +23,12 @@
     transition: background-color 0.2s ease;
 }
 
-.owner-pickup-row:hover {
+::deep .owner-pickup-row:hover {
     background: var(--color-surface-brass);
     color: var(--color-primary);
 }
 
-.owner-pickup-row:focus-visible {
+::deep .owner-pickup-row:focus-visible {
     outline: 2px solid var(--color-secondary);
     outline-offset: 2px;
 }

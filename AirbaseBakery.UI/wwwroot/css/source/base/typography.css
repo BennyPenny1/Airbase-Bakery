@@ -17,8 +17,24 @@ h1, h2, h3, h4, .display-font {
     letter-spacing: 0.005em;
 }
 
+code {
+    color: inherit;
+    font-size: 0.95em;
+}
+
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--color-primary);
+}
+
 .tabular-nums {
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
+}
+
+td.text-end,
+.tabular-nums td.text-end {
+    font-variant-numeric: lining-nums tabular-nums;
+    word-spacing: -0.25em;
 }
 
 .lead {

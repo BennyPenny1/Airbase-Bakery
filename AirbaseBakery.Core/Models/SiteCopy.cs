@@ -174,7 +174,7 @@ public sealed class SiteCopy
     public string EffectiveStep4Title => OrDefault(Step4Title, "Enjoy");
     public string EffectiveStep4Body => OrDefault(Step4Body, "Bring your box home and enjoy with family, friends, or the whole squadron.");
     public string EffectiveDropAlertsHeading => OrDefault(DropAlertsHeading, "Never miss a pickup");
-    public string EffectiveDropAlertsBody => OrDefault(DropAlertsBody, "Subscribers get an email the moment a new pickup date and lineup open for ordering. Unsubscribe in one click anytime.");
+    public string EffectiveDropAlertsBody => OrDefault(DropAlertsBody, "Leave your email and I'll let you know when I'm baking next.");
     public string EffectiveCatalogHeading => OrDefault(CatalogHeading, "Order cinnamon rolls");
     public string EffectiveCatalogSubtitle => OrDefault(CatalogSubtitle, "Homemade from scratch for scheduled pickup dates. Pick a date below to reserve from the lineup.");
     public string EffectiveAboutKickerTop => OrDefault(AboutKickerTop, "The people behind the rolls");

@@ -42,33 +42,30 @@
     bool isDashboard = path.Equals("/Owner", StringComparison.OrdinalIgnoreCase) || path.Equals("/Owner/Index", StringComparison.OrdinalIgnoreCase);
     bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase);
     bool isPlanner = path.Equals("/Owner/Planner", StringComparison.OrdinalIgnoreCase);
+    bool messagesTab = string.Equals(queryTab, OrdersModel.Messages, StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(queryTab, OrdersModel.HandledMessages, StringComparison.OrdinalIgnoreCase);
     bool isOrdersQueue = (path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
                           !string.Equals(queryTab, OrdersModel.Requests, StringComparison.OrdinalIgnoreCase) &&
                           !string.Equals(queryTab, OrdersModel.HandledRequests, StringComparison.OrdinalIgnoreCase) &&
-                          !string.Equals(queryTab, OrdersModel.Messages, StringComparison.OrdinalIgnoreCase)) ||
+                          !messagesTab) ||
                          path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
     bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase) ||
                             (path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
                              (string.Equals(queryTab, OrdersModel.Requests, StringComparison.OrdinalIgnoreCase) ||
                               string.Equals(queryTab, OrdersModel.HandledRequests, StringComparison.OrdinalIgnoreCase)));
     bool isMessages = path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
-                      string.Equals(queryTab, OrdersModel.Messages, StringComparison.OrdinalIgnoreCase);
+                      messagesTab;
     bool isBakes = path.Equals("/Owner/Products", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/Owner/ProductEdit", StringComparison.OrdinalIgnoreCase);
 
     int toPrepare = 0;
     int newRequests = 0;
     int unreadMessages = 0;
-    int subscriberCount = 0;
-    int upcomingDrops = 0;
     bool isPaused = false;
     try
     {
         toPrepare = await Db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
         newRequests = await Db.CustomRequests.CountAsync(r => r.Status == CustomRequestStatuses.New || (r.Status == string.Empty && r.HandledAt == null));
         unreadMessages = await Db.ContactMessages.CountAsync(m => m.HandledAt == null);
-        subscriberCount = await Db.PickupSubscribers.CountAsync(s => s.IsSubscribed);
-        DateOnly today = Calendar.Today;
-        upcomingDrops = await Db.PickupDays.CountAsync(d => d.Date >= today && d.IsPublished);
         (isPaused, _) = await Calendar.GetOrderPauseAsync();
     }
     catch
@@ -79,63 +76,42 @@
     <nav class="nav__rail nav__rail--owner" id="nav-rail" aria-label="Owner tools" popover>
         <div class="nav__groups">
             <a class="m-btn nav__owner-cta" asp-area="" asp-page="/Owner/PickupDateWizard">
-                <span class="m-btn__label">+ Add pickup</span>
+                <span class="m-btn__label">Add pickup date</span>
             </a>
 
             <div class="nav__group">
-                <p class="nav__group-label m-text-3">Overview</p>
                 <ul class="nav__list">
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Index" aria-current="@(isDashboard ? "page" : null)">Dashboard</a></li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Financials" aria-current="@CurrentExact("/Owner/Financials")">Financials</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Index" aria-current="@(isDashboard ? "page" : null)"><span>Dashboard</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" aria-current="@(isOrdersQueue ? "page" : null)"><span>Orders</span>@if (toPrepare > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@toPrepare<span class="visually-hidden"> waiting</span></span>}</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/PickupDates" aria-current="@(isPickupDates ? "page" : null)"><span>Pickup dates</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Planner" aria-current="@(isPlanner ? "page" : null)"><span>Bake planner</span></a></li>
                 </ul>
             </div>
 
             <div class="nav__group">
-                <p class="nav__group-label m-text-3">Baking</p>
+                <p class="nav__group-label">Customers</p>
                 <ul class="nav__list">
-                    <li>
-                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/PickupDates" aria-current="@(isPickupDates ? "page" : null)">
-                            <span>Pickup dates</span>@if (upcomingDrops > 0) {<text> </text><span class="nav__count tabular-nums">(@upcomingDrops)</span>}
-                        </a>
-                    </li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Planner" aria-current="@(isPlanner ? "page" : null)">Bake planner</a></li>
-                    <li>
-                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" aria-current="@(isOrdersQueue ? "page" : null)">
-                            <span>Orders</span>@if (toPrepare > 0) {<text> </text><span class="nav__count tabular-nums">(@toPrepare)</span>}
-                        </a>
-                    </li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Products" aria-current="@(isBakes ? "page" : null)">Catalog</a></li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Promos" aria-current="@CurrentExact("/Owner/Promos")">Promos</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/CustomRequests" aria-current="@(isCustomRequests ? "page" : null)"><span>Custom requests</span>@if (newRequests > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@newRequests<span class="visually-hidden"> waiting</span></span>}</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Messages" aria-current="@(isMessages ? "page" : null)"><span>Messages</span>@if (unreadMessages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@unreadMessages<span class="visually-hidden"> waiting</span></span>}</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Emails" aria-current="@(CurrentExact("/Owner/Emails"))"><span>Email studio</span></a></li>
                 </ul>
             </div>
 
             <div class="nav__group">
-                <p class="nav__group-label m-text-3">Customers</p>
+                <p class="nav__group-label">Shop</p>
                 <ul class="nav__list">
-                    <li>
-                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/CustomRequests" aria-current="@(isCustomRequests ? "page" : null)">
-                            <span>Custom requests</span>@if (newRequests > 0) {<text> </text><span class="nav__count tabular-nums">(@newRequests)</span>}
-                        </a>
-                    </li>
-                    <li>
-                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/Emails" aria-current="@CurrentExact("/Owner/Emails")">
-                            <span>Email Studio</span>@if (subscriberCount > 0) {<text> </text><span class="nav__count tabular-nums">(@subscriberCount)</span>}
-                        </a>
-                    </li>
-                    <li>
-                        <a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Messages" aria-current="@(isMessages ? "page" : null)">
-                            <span>Contact messages</span>@if (unreadMessages > 0) {<text> </text><span class="nav__count tabular-nums">(@unreadMessages)</span>}
-                        </a>
-                    </li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Products" aria-current="@(isBakes ? "page" : null)"><span>Catalog</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Promos" aria-current="@(CurrentExact("/Owner/Promos"))"><span>Promos</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Financials" aria-current="@(CurrentExact("/Owner/Financials"))"><span>Financials</span></a></li>
                 </ul>
             </div>
 
             <div class="nav__group">
-                <p class="nav__group-label m-text-3">Brand</p>
+                <p class="nav__group-label">Website</p>
                 <ul class="nav__list">
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Theme" aria-current="@CurrentExact("/Owner/Theme")">Theme &amp; Logos</a></li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/SiteContent" aria-current="@CurrentExact("/Owner/SiteContent")">Site content &amp; photos</a></li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Settings" aria-current="@CurrentExact("/Owner/Settings")">Store settings</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/SiteContent" aria-current="@(CurrentExact("/Owner/SiteContent"))"><span>Content &amp; photos</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Theme" aria-current="@(CurrentExact("/Owner/Theme"))"><span>Theme &amp; logos</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Settings" aria-current="@(CurrentExact("/Owner/Settings"))"><span>Store settings</span></a></li>
                 </ul>
             </div>
         </div>
@@ -154,6 +130,10 @@
                 }
             </div>
 
+            @if (isPaused)
+            {
+                <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">Ordering is paused</a></p>
+            }
             <p class="nav__note m-text-4">
                 <a class="nav__back-storefront m-link" asp-area="" asp-page="/Index">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">

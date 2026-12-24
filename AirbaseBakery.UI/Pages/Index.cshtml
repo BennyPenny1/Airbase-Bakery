@@ -118,7 +118,9 @@
             @if (Model.HeroImagePath is not null)
             {
                 <img fetchpriority="high"
-                     src="@MediaController.MediaUrl(Model.HeroImagePath)"
+                     src="@MediaController.MediaUrl(Model.HeroImagePath, 960)"
+                     srcset="@MediaController.SrcSet(Model.HeroImagePath)"
+                     sizes="(max-width: 1023px) 100vw, 34vw"
                      alt="Homemade cinnamon rolls from Airbase Bakery"
                      width="1000"
                      height="1200"/>
@@ -244,7 +246,9 @@
                             <div class="beans__shot @(i == 0 ? "is-active" : string.Empty)" data-roll-shot="@i">
                                 @if (roll.PhotoPath is not null)
                                 {
-                                    <img src="@MediaController.MediaUrl(roll.PhotoPath)"
+                                    <img src="@MediaController.MediaUrl(roll.PhotoPath, 960)"
+                     srcset="@MediaController.SrcSet(roll.PhotoPath)"
+                     sizes="(max-width: 1023px) 80vw, 380px"
                                          alt="@roll.Name"
                                          width="800"
                                          height="800"
@@ -414,24 +418,20 @@
             </form>
         </div>
 
-        <aside class="refills__cadence" aria-label="How pickup alerts work">
-            <p class="m-text-3 mb-1">Alert cadence</p>
-            <p class="refills__cadence-title m-text-2 mb-3">New pickup dates</p>
-            <ol class="refills__cadence-steps tabular-nums">
-                <li>
-                    <span class="refills__cadence-num">01</span>
-                    <span>Email sent the moment a new pickup date opens</span>
-                </li>
-                <li>
-                    <span class="refills__cadence-num">02</span>
-                    <span>Preview the lineup and reserve before cutoff</span>
-                </li>
-                <li>
-                    <span class="refills__cadence-num">03</span>
-                    <span>Zero spam &mdash; unsubscribe in one click anytime</span>
-                </li>
-            </ol>
-        </aside>
+        <dl class="refills__terms" aria-label="How pickup alerts work">
+            <div>
+                <dt class="m-text-4">When</dt>
+                <dd>The moment a new pickup date opens</dd>
+            </div>
+            <div>
+                <dt class="m-text-4">What&rsquo;s inside</dt>
+                <dd>The lineup, and a link to reserve before cutoff</dd>
+            </div>
+            <div>
+                <dt class="m-text-4">Zero spam</dt>
+                <dd>Unsubscribe in one click anytime</dd>
+            </div>
+        </dl>
     </div>
 
     <div class="refills__track">
@@ -439,7 +439,9 @@
             <div class="refills__tin">
                 @if (Model.DropImagePath is not null)
                 {
-                    <img src="@MediaController.MediaUrl(Model.DropImagePath)"
+                    <img src="@MediaController.MediaUrl(Model.DropImagePath, 960)"
+                     srcset="@MediaController.SrcSet(Model.DropImagePath)"
+                     sizes="(max-width: 1023px) 42vw, 330px"
                          alt="Top-down view of a frosted homemade cinnamon roll"
                          width="640"
                          height="640"
@@ -557,7 +559,9 @@
             <div class="visit__window">
                 @if (Model.VisitImagePath is not null)
                 {
-                    <img src="@MediaController.MediaUrl(Model.VisitImagePath)"
+                    <img src="@MediaController.MediaUrl(Model.VisitImagePath, 960)"
+                     srcset="@MediaController.SrcSet(Model.VisitImagePath)"
+                     sizes="(max-width: 1023px) 92vw, 470px"
                          alt="Airbase Bakery homemade cinnamon rolls"
                          width="900"
                          height="900"

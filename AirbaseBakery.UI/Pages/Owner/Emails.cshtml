@@ -15,7 +15,7 @@
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
         <span class="status-pill @(Model.EmailConfigured ? "status-Sent" : "status-Pending")">
-            @(Model.EmailConfigured ? "Email delivery connected" : "Preview mode (configure Email:Provider)")
+            @(Model.EmailConfigured ? "Email delivery connected" : "Sending is off: email isn't set up yet")
         </span>
         <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page-handler="ExportSubscribersCsv">
             <icon name="download" size="15"/>

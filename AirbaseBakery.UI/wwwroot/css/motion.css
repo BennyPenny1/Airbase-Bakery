@@ -390,3 +390,24 @@
         }
     }
 }
+
+/* About: the owners' photo slides together from four slats, alternately from above and below. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .about-photo-img {
+        --slat: linear-gradient(#000 0 0);
+        mask: var(--slat), var(--slat), var(--slat), var(--slat);
+        mask-repeat: no-repeat;
+        mask-position: 0 0, 33.333% 100%, 66.667% 0, 100% 100%;
+        mask-size: 25.2% 0%;
+    }
+
+    .about-photo-img.is-in {
+        animation: about-slats 0.9s cubic-bezier(0.6, 0, 0.2, 1) both;
+    }
+
+    @keyframes about-slats {
+        to {
+            mask-size: 25.2% 100%;
+        }
+    }
+}

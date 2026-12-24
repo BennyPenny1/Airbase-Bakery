@@ -41,7 +41,6 @@
 <header class="owner-page-header d-print-none">
     <div>
         <h1 class="owner-page-title">Bake planner</h1>
-        <p class="owner-page-subtitle">Live bake totals, order cutoff controls, and your auto-calculated grocery list for each pickup date.</p>
     </div>
     @if (selected is not null)
     {
@@ -81,34 +80,11 @@
 
 <!-- Date selector bar (hidden when printing) -->
 <section class="planner-date-bar d-print-none mb-4" aria-label="Select pickup date">
-    <div class="planner-date-pills">
-        @foreach (var drop in Model.UpcomingPickupDays.Take(5))
-        {
-            bool isSelected = drop.PickupDay.Id == selected.PickupDay.Id;
-            <a class="planner-date-pill @(isSelected ? "is-active" : string.Empty)"
-               asp-page="/Owner/Planner"
-               asp-route-pickupDayId="@drop.PickupDay.Id">
-                <span class="planner-pill-date">@Format.Date(drop.PickupDay.Date)</span>
-                @if (drop.PickupDay.OrdersClosedManually)
-                {
-                    <span class="planner-pill-dot is-stopped" title="Orders stopped"></span>
-                }
-                else if (drop.IsOrderCutoffPassed)
-                {
-                    <span class="planner-pill-dot is-closed" title="Cutoff passed"></span>
-                }
-                else
-                {
-                    <span class="planner-pill-dot is-open" title="Orders open"></span>
-                }
-            </a>
-        }
-    </div>
     <form method="get" class="planner-date-select-form">
-        <label for="planner-pickup-select" class="visually-hidden">Jump to pickup date</label>
+        <label for="planner-pickup-select" class="form-label small mb-1">Pickup date</label>
         <select id="planner-pickup-select"
                 name="pickupDayId"
-                class="form-select form-select-sm"
+                class="form-select"
                 onchange="this.form.submit()">
             @if (Model.UpcomingPickupDays.Count > 0)
             {
@@ -187,20 +163,20 @@
                 {
                     <span class="status-pill status-SoldOut">
                         <icon name="lock" size="13"/>
-                        <span>STOPPED MANUALLY (Final counts)</span>
+                        <span>Orders stopped · final counts</span>
                     </span>
                 }
                 else if (Model.OrderingStatus == PlannerModel.OrderingStatusState.CutoffPassed)
                 {
                     <span class="status-pill status-Collected">
                         <icon name="clock" size="13"/>
-                        <span>CLOSED (Cutoff passed — final counts)</span>
+                        <span>Orders closed · final counts</span>
                     </span>
                 }
                 else
                 {
                     <span class="status-pill status-Published">
-                        <span>OPEN (Ongoing — counts subject to change)</span>
+                        <span>Orders open · counts may still change</span>
                     </span>
                 }
                 @if (!selected.PickupDay.IsPublished)
@@ -306,17 +282,10 @@
         <div class="planner-kpi">
             <span class="planner-kpi-label">Grocery items</span>
             <strong class="planner-kpi-value">@Model.TotalShoppingItems</strong>
-            <span class="planner-kpi-sub">across @Model.ShoppingList.Count aisle@(Model.ShoppingList.Count == 1 ? "" : "s")</span>
+            <span class="planner-kpi-sub">@(Model.ShoppingList.Count == 0 ? "add ingredients to your bakes" : $"in {Model.ShoppingList.Count} aisle{(Model.ShoppingList.Count == 1 ? "" : "s")}")</span>
         </div>
     </div>
 
-    @if (Model.OrderingStatus == PlannerModel.OrderingStatusState.Open)
-    {
-        <div class="planner-open-notice" role="status">
-            <icon name="clock" size="16"/>
-            <span><strong>Orders are still open</strong> — bake totals and ingredient quantities are live and subject to change until orders close.</span>
-        </div>
-    }
 </section>
 
 <!-- 1. Baking Breakdown -->
@@ -355,7 +324,7 @@
                             <div class="d-flex align-items-center gap-2 min-w-0">
                                 @if (!string.IsNullOrWhiteSpace(row.ImagePath))
                                 {
-                                    <img src="@MediaController.MediaUrl(row.ImagePath)" alt="" class="planner-flavor-thumb d-print-none"/>
+                                    <img src="@MediaController.MediaUrl(row.ImagePath, 160)" alt="" class="planner-flavor-thumb d-print-none"/>
                                 }
                                 <div class="min-w-0">
                                     <div class="fw-semibold text-truncate">@row.ProductName</div>
@@ -410,10 +379,9 @@
                                 else
                                 {
                                     <div class="d-inline-flex align-items-center gap-2">
-                                        <span class="status-pill status-LowStock">No recipe</span>
-                                        <a class="btn btn-primary btn-sm"
+                                        <a class="btn btn-outline-primary btn-sm"
                                            asp-page="/Owner/ProductEdit"
-                                           asp-route-id="@prodId">Edit recipe</a>
+                                           asp-route-id="@prodId">Add recipe</a>
                                     </div>
                                 }
                             }
@@ -460,7 +428,7 @@
         <div class="planner-warning-bar mb-3 d-print-none">
             <span>
                 <strong>@Model.ProductsMissingRecipeCount ordered flavor@(Model.ProductsMissingRecipeCount == 1 ? "" : "s")</strong>
-                @(Model.ProductsMissingRecipeCount == 1 ? "doesn't" : "don't") have recipe ingredients set yet, so @(Model.ProductsMissingRecipeCount == 1 ? "its" : "their") supplies aren't included below. Click <strong>Edit recipe</strong> above to add them.
+                @(Model.ProductsMissingRecipeCount == 1 ? "doesn't" : "don't") have recipe ingredients set yet, so @(Model.ProductsMissingRecipeCount == 1 ? "its" : "their") supplies aren't included below. Choose <strong>Add recipe</strong> above to add them.
             </span>
         </div>
     }
@@ -483,7 +451,7 @@
     {
         <div class="planner-empty-grocery">
             <p class="fw-semibold mb-1">No recipe ingredients configured for these flavors yet</p>
-            <p class="small text-muted mb-0">Add recipe ingredients to each product using the <strong>Edit recipe</strong> links above, and your combined grocery list will calculate instantly.</p>
+            <p class="small text-muted mb-0">Add recipe ingredients to each product with the <strong>Add recipe</strong> links above, and your combined grocery list will calculate instantly.</p>
         </div>
     }
     else
