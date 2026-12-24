@@ -146,6 +146,31 @@ public partial class StorefrontTests
             .And.Contain("rel=\"icon\" href=\"/img/logo.png\"", "the tab uses the configured logo");
     }
 
+    [TestCase(false, false, "Menu")]
+    [TestCase(true, false, "Customer favorites")]
+    [TestCase(true, true, "Jan 1 lineup")]
+    public async Task HomepageLineupHeadingSaysWhatIsBelowIt(bool isFavorite, bool hasPickupDate, string expected)
+    {
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            var roll = new Product { Name = "Classic roll", IsAvailable = true, PriceCents = 500, IsFavorite = isFavorite, };
+            db.Products.Add(roll);
+            if (hasPickupDate)
+            {
+                db.PickupDays.Add(new PickupDay
+                {
+                    Date = StoreFactory.OpenPickupDate, IsPublished = true, Items = [new PickupDayItem { Product = roll, }],
+                });
+            }
+
+            await db.SaveChangesAsync();
+        });
+
+        (await factory.CreateBrowser().GetStringAsync("/")).Should()
+            .MatchRegex($@"Check out the</span>\s*<span[^>]*>\s*{expected}\s*</span>");
+    }
+
     // Guards the CSS build (the NUglify bundle and the scoped Razor CSS): if either is not generated or not
     // served, every page renders unstyled.
     [Test]

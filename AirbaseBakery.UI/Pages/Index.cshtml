@@ -83,10 +83,18 @@
         <div class="opening__ticket">
             <h2 class="m-text-5">@(nextDrop is not null ? "Next pickup ticket" : "Ordering status")</h2>
             <dl class="tabular-nums">
-                <div>
+                <div class="opening__ticket-date">
                     <dt class="m-text-4">Pickup date</dt>
-                    <dd class="m-text-6">
-                        @(nextDrop is not null ? Format.LongDate(nextDrop.PickupDay.Date) : "Announcing soon")
+                    <dd>
+                        @if (nextDrop is not null)
+                        {
+                            <span class="m-text-2">@nextDrop.PickupDay.Date.ToString("MMM d", usCulture)</span>
+                            <span class="m-text-6">@nextDrop.PickupDay.Date.ToString("dddd", usCulture)</span>
+                        }
+                        else
+                        {
+                            <span class="m-text-2">Coming soon</span>
+                        }
                     </dd>
                 </div>
                 <div>
@@ -117,7 +125,12 @@
                         }
                         else
                         {
-                            <text>@Model.TrayRolls.Count @(Model.TrayRolls.Count == 1 ? "flavor" : "flavors") in our catalog</text>
+                            @(Model.TotalLineupCount switch
+                            {
+                                0 => "By request",
+                                1 => "1 flavor in our catalog",
+                                int count => $"{count} flavors in our catalog"
+                            })
                         }
                     </dd>
                 </div>
@@ -143,9 +156,11 @@
 <section id="beans" class="beans" aria-labelledby="tray-heading">
     <div class="beans__head">
         <h2 id="tray-heading" class="lockup" data-8b-motion="lockup">
-            <span class="m-text-3">Next pickup lineup</span>
+            <span class="m-text-3">Check out the</span>
             <span class="m-text-2 tabular-nums">
-                @(nextDrop is not null ? nextDrop.PickupDay.Date.ToString("MMM d", usCulture) : "Customer favorites")
+                @(nextDrop is not null ? $"{nextDrop.PickupDay.Date.ToString("MMM d", usCulture)} lineup"
+                    : Model.Featured.Any(product => product.IsFavorite) ? "Customer favorites"
+                    : "Menu")
             </span>
             <span class="m-text-3">
                 @(nextDrop is not null

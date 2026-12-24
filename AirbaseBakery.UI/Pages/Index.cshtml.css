@@ -124,8 +124,10 @@
     color: inherit;
 }
 
+/* The date leads, with the other four details in pairs. */
 .opening__ticket dl {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 1.6rem;
     margin: 0;
 }
@@ -134,8 +136,29 @@
     display: grid;
     align-content: start;
     gap: 0.15rem;
-    padding: 0.72rem 0 0.68rem;
+    padding: 0.9rem 0;
+}
+
+.opening__ticket dl > .opening__ticket-date,
+.opening__ticket dl > div:nth-child(2),
+.opening__ticket dl > div:nth-child(3) {
     border-bottom: var(--hairline) solid currentColor;
+}
+
+.opening__ticket dl > .opening__ticket-date {
+    grid-column: 1 / -1;
+}
+
+.opening__ticket-date dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 0.9rem;
+    padding-top: 0.5rem;
+}
+
+.opening__ticket-date .m-text-2 {
+    font-size: clamp(2.2rem, 6cqi, 3.6rem);
 }
 
 .opening__ticket dt {
@@ -186,13 +209,14 @@
     }
 
     .opening__ticket dl {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
+        padding-top: 1.1rem;
     }
-}
 
-@container (min-width: 880px) {
-    .opening__ticket dl {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+    .opening__ticket dl > .opening__ticket-date {
+        grid-area: 1 / 1 / span 2 / auto;
+        border-right: var(--hairline) solid currentColor;
+        border-bottom: 0;
     }
 }
 
@@ -234,7 +258,21 @@
     }
 
     .opening__ticket dl {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        padding-top: 0;
+    }
+
+    .opening__ticket dl > .opening__ticket-date {
+        grid-area: auto;
+        border-right: 0;
+    }
+
+    .opening__ticket dl > div:not(:last-child) {
+        border-bottom: var(--hairline) solid currentColor;
+    }
+
+    .opening__ticket-date .m-text-2 {
+        font-size: clamp(2.2rem, 3.4cqi, 3.2rem);
     }
 }
 
