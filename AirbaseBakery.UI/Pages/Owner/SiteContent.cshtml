@@ -17,9 +17,9 @@
 </div>
 
 <nav class="site-content-jump mb-4" aria-label="Jump to section">
-    <a class="m-btn-outline btn-sm" href="#site-photos">Storefront Photos</a>
+    <a class="m-btn-outline btn-sm" href="#site-photos">Photos</a>
     <a class="m-btn-outline btn-sm" href="#copy-banner">Banner &amp; Pickup</a>
-    <a class="m-btn-outline btn-sm" href="#copy-hero">Hero Text</a>
+    <a class="m-btn-outline btn-sm" href="#copy-hero">Top of the homepage</a>
     <a class="m-btn-outline btn-sm" href="#copy-steps">Lineup &amp; Steps</a>
     <a class="m-btn-outline btn-sm" href="#copy-alerts">Alerts &amp; Order Page</a>
     <a class="m-btn-outline btn-sm" href="#copy-about">About &amp; Footer</a>
@@ -33,8 +33,8 @@
         <div>
             <h2 class="h4 mb-1">Homepage photos</h2>
             <p class="small text-muted mb-0">
-                Choose exactly which photo appears in each slot on the homepage. Leave a slot blank to automatically reuse a product photo.
-                (Each cinnamon roll's circular lineup photo is set on its <a asp-page="/Owner/Products">Catalog</a> page.)
+                Anything you leave empty uses one of your roll photos.
+                Photos of each roll are in your <a asp-page="/Owner/Products">Catalog</a>.
             </p>
         </div>
         <a class="m-link m-text-4" asp-page="/Index" target="_blank" rel="noopener">View homepage &rarr;</a>
@@ -45,10 +45,10 @@
         <div class="col-md-6 col-lg-3" id="site-photos-hero">
             <div class="site-photo-slot h-100">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                    <h3 class="h6 mb-0">Hero right panel</h3>
-                    <span class="m-badge">4:5 portrait</span>
+                    <h3 class="h6 mb-0">Main photo</h3>
+                    <span class="m-badge">Tall</span>
                 </div>
-                <p class="small text-muted mb-3">Top banner beside the main headline.</p>
+                <p class="small text-muted mb-3">The big photo at the top.</p>
 
                 <div class="site-photo-preview site-photo-preview--portrait mb-3">
                     @if (!string.IsNullOrWhiteSpace(Model.Copy.HeroPhotoPath))
@@ -62,15 +62,15 @@
                     }
                 </div>
 
-                <label class="form-label small mb-1" asp-for="Photos.HeroUpload">Upload new photo</label>
+                <label class="form-label small mb-1" asp-for="Photos.HeroUpload">Choose a photo</label>
                 <input class="form-control form-control-sm mb-2" asp-for="Photos.HeroUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-hero-slot" data-slot-empty="#empty-hero-slot"/>
                 <span asp-validation-for="Photos.HeroUpload" class="text-danger small d-block mb-2"></span>
 
                 @if (Model.CatalogPhotoChoices.Count > 0)
                 {
-                    <label class="form-label small mb-1" asp-for="Photos.HeroPick">Or pick an existing roll photo</label>
+                    <label class="form-label small mb-1" asp-for="Photos.HeroPick">Or use a roll photo</label>
                     <select class="form-select form-select-sm mb-2" asp-for="Photos.HeroPick">
-                        <option value="">Keep current / uploaded</option>
+                        <option value="">No change</option>
                         @foreach (var choice in Model.CatalogPhotoChoices)
                         {
                             <option value="@choice.ImagePath">@choice.Label</option>
@@ -82,7 +82,7 @@
                 {
                     <label class="form-check small text-danger mt-auto pt-2">
                         <input class="form-check-input" asp-for="Photos.RemoveHero"/>
-                        <span class="form-check-label">Reset to automatic</span>
+                        <span class="form-check-label">Go back to a roll photo</span>
                     </label>
                 }
             </div>
@@ -93,9 +93,9 @@
             <div class="site-photo-slot h-100">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
                     <h3 class="h6 mb-0">Never miss a pickup</h3>
-                    <span class="m-badge m-badge--outline-accent">1:1 circle</span>
+                    <span class="m-badge m-badge--outline-accent">Circle</span>
                 </div>
-                <p class="small text-muted mb-3">Rolling circle next to the email signup stamp.</p>
+                <p class="small text-muted mb-3">Next to the email signup.</p>
 
                 <div class="site-photo-preview site-photo-preview--circle mb-3 mx-auto">
                     @if (!string.IsNullOrWhiteSpace(Model.Copy.DropAlertsPhotoPath))
@@ -109,15 +109,15 @@
                     }
                 </div>
 
-                <label class="form-label small mb-1" asp-for="Photos.DropUpload">Upload new photo</label>
+                <label class="form-label small mb-1" asp-for="Photos.DropUpload">Choose a photo</label>
                 <input class="form-control form-control-sm mb-2" asp-for="Photos.DropUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-drop-slot" data-slot-empty="#empty-drop-slot"/>
                 <span asp-validation-for="Photos.DropUpload" class="text-danger small d-block mb-2"></span>
 
                 @if (Model.CatalogPhotoChoices.Count > 0)
                 {
-                    <label class="form-label small mb-1" asp-for="Photos.DropPick">Or pick an existing roll photo</label>
+                    <label class="form-label small mb-1" asp-for="Photos.DropPick">Or use a roll photo</label>
                     <select class="form-select form-select-sm mb-2" asp-for="Photos.DropPick">
-                        <option value="">Keep current / uploaded</option>
+                        <option value="">No change</option>
                         @foreach (var choice in Model.CatalogPhotoChoices)
                         {
                             <option value="@choice.ImagePath">@choice.Label</option>
@@ -129,7 +129,7 @@
                 {
                     <label class="form-check small text-danger mt-auto pt-2">
                         <input class="form-check-input" asp-for="Photos.RemoveDrop"/>
-                        <span class="form-check-label">Reset to automatic</span>
+                        <span class="form-check-label">Go back to a roll photo</span>
                     </label>
                 }
             </div>
@@ -140,7 +140,7 @@
             <div class="site-photo-slot h-100">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
                     <h3 class="h6 mb-0">About &amp; pickup</h3>
-                    <span class="m-badge">1:1 square</span>
+                    <span class="m-badge">Square</span>
                 </div>
                 <p class="small text-muted mb-3">Framed photo beside "A little bit about me and my bakery."</p>
 
@@ -156,15 +156,15 @@
                     }
                 </div>
 
-                <label class="form-label small mb-1" asp-for="Photos.AboutUpload">Upload new photo</label>
+                <label class="form-label small mb-1" asp-for="Photos.AboutUpload">Choose a photo</label>
                 <input class="form-control form-control-sm mb-2" asp-for="Photos.AboutUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-about-slot" data-slot-empty="#empty-about-slot"/>
                 <span asp-validation-for="Photos.AboutUpload" class="text-danger small d-block mb-2"></span>
 
                 @if (Model.CatalogPhotoChoices.Count > 0)
                 {
-                    <label class="form-label small mb-1" asp-for="Photos.AboutPick">Or pick an existing roll photo</label>
+                    <label class="form-label small mb-1" asp-for="Photos.AboutPick">Or use a roll photo</label>
                     <select class="form-select form-select-sm mb-2" asp-for="Photos.AboutPick">
-                        <option value="">Keep current / uploaded</option>
+                        <option value="">No change</option>
                         @foreach (var choice in Model.CatalogPhotoChoices)
                         {
                             <option value="@choice.ImagePath">@choice.Label</option>
@@ -176,7 +176,7 @@
                 {
                     <label class="form-check small text-danger mt-auto pt-2">
                         <input class="form-check-input" asp-for="Photos.RemoveAbout"/>
-                        <span class="form-check-label">Reset to automatic</span>
+                        <span class="form-check-label">Go back to a roll photo</span>
                     </label>
                 }
             </div>
@@ -187,7 +187,7 @@
             <div class="site-photo-slot h-100">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
                     <h3 class="h6 mb-0">About Us page</h3>
-                    <span class="m-badge m-badge--outline-accent">Wide photo</span>
+                    <span class="m-badge m-badge--outline-accent">Wide</span>
                 </div>
                 <p class="small text-muted mb-3">Team photo shown on the About Us page above Carmen &amp; Jason's bios.</p>
 
@@ -203,15 +203,15 @@
                     }
                 </div>
 
-                <label class="form-label small mb-1" asp-for="Photos.AboutPageUpload">Upload new photo</label>
+                <label class="form-label small mb-1" asp-for="Photos.AboutPageUpload">Choose a photo</label>
                 <input class="form-control form-control-sm mb-2" asp-for="Photos.AboutPageUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-aboutpage-slot" data-slot-empty="#empty-aboutpage-slot"/>
                 <span asp-validation-for="Photos.AboutPageUpload" class="text-danger small d-block mb-2"></span>
 
                 @if (Model.CatalogPhotoChoices.Count > 0)
                 {
-                    <label class="form-label small mb-1" asp-for="Photos.AboutPagePick">Or pick an existing roll photo</label>
+                    <label class="form-label small mb-1" asp-for="Photos.AboutPagePick">Or use a roll photo</label>
                     <select class="form-select form-select-sm mb-2" asp-for="Photos.AboutPagePick">
-                        <option value="">Keep current / uploaded</option>
+                        <option value="">No change</option>
                         @foreach (var choice in Model.CatalogPhotoChoices)
                         {
                             <option value="@choice.ImagePath">@choice.Label</option>
@@ -223,7 +223,7 @@
                 {
                     <label class="form-check small text-danger mt-auto pt-2">
                         <input class="form-check-input" asp-for="Photos.RemoveAboutPage"/>
-                        <span class="form-check-label">Reset to automatic</span>
+                        <span class="form-check-label">Go back to a roll photo</span>
                     </label>
                 }
             </div>
@@ -232,7 +232,7 @@
 
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 pt-3 border-top">
         <span class="small text-muted">PNG or JPEG, up to @Model.PhotoSizeLimit each.</span>
-        <button type="submit" class="btn btn-primary">Save storefront photos</button>
+        <button type="submit" class="btn btn-primary">Save photos</button>
     </div>
 </form>
 

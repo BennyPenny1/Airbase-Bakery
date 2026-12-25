@@ -41,7 +41,7 @@ public class OwnerOrderTests
         (await client.GetStringAsync("/Owner/Orders")).Should()
             .Contain($"Order #{orderId}")
             .And.Contain("$8.50")
-            .And.Contain("Mark ready for pickup");
+            .And.Contain("Ready for pickup");
     }
 
     [Test]
@@ -111,7 +111,7 @@ public class OwnerOrderTests
         (int orderId, _) = await SeedPaidOrderAsync(factory);
         HttpClient client = await factory.CreateOwnerBrowserAsync();
         await SetStatusAsync(client, orderId, "Collected");
-        (await client.GetStringAsync(PickupPage)).Should().Contain("Undo collected");
+        (await client.GetStringAsync(PickupPage)).Should().Contain("Not picked up after all");
 
         using HttpResponseMessage restored = await client.PostEmptyFormAsync(
             PickupPage,
@@ -137,7 +137,7 @@ public class OwnerOrderTests
         Order failed = await factory.QueryDbAsync(db => db.Orders.SingleAsync());
         failed.NotificationSentAt.Should().BeNull();
         failed.NotificationError.Should().NotBeNullOrEmpty();
-        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("Retry email");
+        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("Send it again");
 
         email.Fail = false;
         await client.PostEmptyFormAsync("/Owner/Orders", retry);
@@ -147,7 +147,7 @@ public class OwnerOrderTests
         sent.NotificationError.Should().BeNull();
         sent.NotificationAttempts.Should().Be(2);
         email.Sent.Should().ContainSingle().Which.Subject.Should().Contain($"#{orderId}");
-        (await client.GetStringAsync("/Owner/Orders")).Should().NotContain("Retry email");
+        (await client.GetStringAsync("/Owner/Orders")).Should().NotContain("Send it again");
     }
 
     [Test]

@@ -26,7 +26,7 @@
         </span>
         <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page-handler="ExportSubscribersCsv">
             <icon name="download" size="15"/>
-            <span>Export subscribers</span>
+            <span>Download the list</span>
         </a>
     </div>
 </header>
@@ -35,7 +35,7 @@
 <form method="post" enctype="multipart/form-data" id="email-studio-form" class="row g-4 mb-5">
     <div class="col-lg-6">
         <div class="panel h-100">
-            <h2 class="h5 mb-1">Compose announcement</h2>
+            <h2 class="h5 mb-1">Write your email</h2>
             <p class="small text-muted mb-3">Will be sent to <strong data-studio-recipients>@recipients</strong>.</p>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
@@ -43,11 +43,11 @@
                 <legend class="form-label">Send to</legend>
                 <div class="form-check">
                     <input class="form-check-input" type="radio" asp-for="Compose.Audience" value="@CampaignAudiences.Subscribers" id="studio-to-subscribers"/>
-                    <label class="form-check-label" for="studio-to-subscribers">Pickup alert subscribers</label>
+                    <label class="form-check-label" for="studio-to-subscribers">Everyone who signed up for alerts</label>
                 </div>
                 <div class="form-check">
                     <input class="form-check-input" type="radio" asp-for="Compose.Audience" value="@CampaignAudiences.PaidCustomers" id="studio-to-paid"/>
-                    <label class="form-check-label" for="studio-to-paid">Customers who paid for a pickup date</label>
+                    <label class="form-check-label" for="studio-to-paid">Only people who ordered for one date</label>
                 </div>
             </fieldset>
 
@@ -66,13 +66,13 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label" asp-for="Compose.Subject" for="studio-subject">Subject line</label>
+                <label class="form-label" asp-for="Compose.Subject" for="studio-subject">Subject</label>
                 <input class="form-control" asp-for="Compose.Subject" id="studio-subject" required/>
                 <span asp-validation-for="Compose.Subject" class="text-danger small"></span>
             </div>
 
             <div class="mb-3">
-                <label class="form-label" asp-for="Compose.Headline" for="studio-headline">Headline inside email</label>
+                <label class="form-label" asp-for="Compose.Headline" for="studio-headline">Big heading</label>
                 <input class="form-control" asp-for="Compose.Headline" id="studio-headline"/>
             </div>
 
@@ -83,7 +83,7 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Hero photo <span class="text-muted fw-normal">(optional)</span></label>
+                <label class="form-label">Photo <span class="text-muted fw-normal">(optional)</span></label>
                 <input type="hidden" asp-for="Compose.SelectedHeroImage" id="studio-hero-selected"/>
                 @if (Model.AvailablePhotos.Count > 0)
                 {
@@ -104,23 +104,23 @@
                         }
                     </div>
                 }
-                <input class="form-control form-control-sm" asp-for="Compose.UploadedHeroImage" type="file" aria-label="Upload a hero photo" accept="image/png,image/jpeg" id="studio-hero-upload"/>
+                <input class="form-control form-control-sm" asp-for="Compose.UploadedHeroImage" type="file" aria-label="Choose a photo" accept="image/png,image/jpeg" id="studio-hero-upload"/>
                 <span asp-validation-for="Compose.UploadedHeroImage" class="text-danger small"></span>
             </div>
 
             <div class="row g-2 mb-4">
                 <div class="col-sm-6">
-                    <label class="form-label small" asp-for="Compose.CtaLabel" for="studio-cta">Action button text</label>
+                    <label class="form-label small" asp-for="Compose.CtaLabel" for="studio-cta">Button says</label>
                     <input class="form-control form-control-sm" asp-for="Compose.CtaLabel" id="studio-cta"/>
                 </div>
                 <div class="col-sm-6 d-flex flex-column justify-content-end gap-1">
                     <div class="form-check" data-studio-audience="@CampaignAudiences.Subscribers" hidden="@forPaidCustomers">
                         <input class="form-check-input" asp-for="Compose.IncludeMenu" id="studio-inc-menu"/>
-                        <label class="form-check-label small" for="studio-inc-menu">Include the pickup lineup</label>
+                        <label class="form-check-label small" for="studio-inc-menu">Show the lineup</label>
                     </div>
                     <div class="form-check">
                         <input class="form-check-input" asp-for="Compose.IncludePickupInfo" id="studio-inc-info"/>
-                        <label class="form-check-label small" for="studio-inc-info">Include pickup date &amp; window</label>
+                        <label class="form-check-label small" for="studio-inc-info">Show the day and hours</label>
                     </div>
                 </div>
             </div>

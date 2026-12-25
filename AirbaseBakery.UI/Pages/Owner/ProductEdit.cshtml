@@ -6,14 +6,14 @@
 @model ProductEditModel
 @{
     bool isNew = Model.Input.Id is null;
-    ViewData["Title"] = isNew ? "Add to catalog" : "Edit " + Model.Input.Name;
+    ViewData["Title"] = isNew ? "Add a bake" : "Edit " + Model.Input.Name;
 }
 
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">@ViewData["Title"]</h1>
         <p class="owner-page-subtitle">
-            Saved to your reusable product catalog. To offer this bake to customers or put it on sale, select it when scheduling a <a asp-page="/Owner/PickupDateWizard">Pickup Date</a>.
+            A name and a price are enough. Customers can order it once you put it on a <a asp-page="/Owner/PickupDates">pickup date</a>.
         </p>
     </div>
     <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/Products">
@@ -33,7 +33,7 @@
         <div class="col-lg-7 d-flex flex-column gap-4">
             <!-- 1. Product Identity -->
             <section class="panel" aria-labelledby="cat-basics-heading">
-                <h2 id="cat-basics-heading" class="h5 mb-3">Product basics</h2>
+                <h2 id="cat-basics-heading" class="h5 mb-3">The basics</h2>
                 <div class="mb-3">
                     <label class="form-label" asp-for="Input.Name">Name</label>
                     <input class="form-control form-control-lg"
@@ -58,7 +58,7 @@
                     <div class="d-flex align-items-start justify-content-between gap-3">
                         <div>
                             <label class="fw-semibold d-block mb-0" asp-for="Input.IsFavorite">Customer favorite</label>
-                            <span class="small text-muted">Highlight this flavor in the homepage showcase (up to 5 favorites).</span>
+                            <span class="small text-muted">Show it on the homepage. You can pick up to 5.</span>
                             <div class="text-danger small" asp-validation-for="Input.IsFavorite"></div>
                         </div>
                         <div class="form-check form-switch fs-5 mb-0">
@@ -70,12 +70,12 @@
 
             <!-- 2. Standard Pricing & Default Volume Discount -->
             <section class="panel" aria-labelledby="cat-pricing-heading">
-                <h2 id="cat-pricing-heading" class="h5 mb-1">Standard catalog pricing</h2>
-                <p class="small text-muted mb-3">Base price per roll. Day-specific sales and limited stock are configured per pickup date.</p>
+                <h2 id="cat-pricing-heading" class="h5 mb-1">Price</h2>
+                <p class="small text-muted mb-3">You can still put it on sale for a single pickup date.</p>
 
                 <div class="row g-3 mb-3">
                     <div class="col-sm-4">
-                        <label class="form-label" asp-for="Input.Price">Standard price</label>
+                        <label class="form-label" asp-for="Input.Price">Price per roll</label>
                         <div class="input-group">
                             <span class="input-group-text">$</span>
                             <input class="form-control tabular-nums"
@@ -86,7 +86,7 @@
                         <span id="price-error" asp-validation-for="Input.Price" class="text-danger small" aria-live="polite"></span>
                     </div>
                     <div class="col-sm-4">
-                        <label class="form-label" asp-for="Input.UnitCost">Bake cost <span class="text-muted fw-normal">(opt.)</span></label>
+                        <label class="form-label" asp-for="Input.UnitCost">Costs you <span class="text-muted fw-normal">(optional)</span></label>
                         <div class="input-group">
                             <span class="input-group-text">$</span>
                             <input class="form-control tabular-nums"
@@ -94,11 +94,11 @@
                                    hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#cost-error"
                                    type="number" step="0.01" min="0" max="100000" placeholder="1.10"/>
                         </div>
-                        <div class="form-text">Used for Financials margins.</div>
+                        <div class="form-text">To make one roll. Shows your profit.</div>
                         <span id="cost-error" asp-validation-for="Input.UnitCost" class="text-danger small" aria-live="polite"></span>
                     </div>
                     <div class="col-sm-4">
-                        <label class="form-label" asp-for="Input.MinimumQuantity">Minimum order</label>
+                        <label class="form-label" asp-for="Input.MinimumQuantity">Smallest order</label>
                         <div class="input-group">
                             <input class="form-control tabular-nums"
                                    asp-for="Input.MinimumQuantity"
@@ -114,8 +114,8 @@
                 <div class="rolling-fields pt-3 border-top">
                     <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
                         <div>
-                            <label class="fw-semibold d-block mb-0" asp-for="Input.RollingPricingEnabled">Default volume pricing</label>
-                            <span class="small text-muted">Charge less per extra roll after the first few. Can be overridden or turned off for any individual pickup date.</span>
+                            <label class="fw-semibold d-block mb-0" asp-for="Input.RollingPricingEnabled">Cheaper when they buy more</label>
+                            <span class="small text-muted">Charge less for each extra roll after the first few.</span>
                         </div>
                         <div class="form-check form-switch fs-5 mb-0">
                             <input class="form-check-input" asp-for="Input.RollingPricingEnabled" role="switch"/>
@@ -159,7 +159,7 @@
                     <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
                         <div>
                             <label class="fw-semibold d-block mb-0" asp-for="Input.IsAvailable">Active in catalog</label>
-                            <span class="small text-muted">Turn off to archive this recipe without deleting past orders.</span>
+                            <span class="small text-muted">Turn off to put it away for now. Past orders stay.</span>
                         </div>
                         <div class="form-check form-switch fs-5 mb-0">
                             <input class="form-check-input" asp-for="Input.IsAvailable" role="switch"/>
@@ -446,10 +446,9 @@
         <!-- Right column: Homepage Top-Down Photo + Storefront Card Photos -->
         <div class="col-lg-5 d-flex flex-column gap-4">
             <section class="panel" aria-labelledby="cat-topdown-heading">
-                <h2 id="cat-topdown-heading" class="h5 mb-1">Homepage top-down photo <span class="m-badge m-badge--outline-accent ms-1">1:1 circle</span></h2>
+                <h2 id="cat-topdown-heading" class="h5 mb-1">Photo from above</h2>
                 <p class="small text-muted mb-3">
-                    Every cinnamon roll ought to have a top-down photo for the rotating circle in the homepage <strong>Next pickup lineup</strong>.
-                    If left blank, the homepage automatically reuses the previous roll's top-down photo.
+                    Shown in the circle on the homepage. Take it looking straight down at the roll. No photo is fine too.
                 </p>
 
                 <div class="d-flex align-items-center gap-3 mb-3">
@@ -469,7 +468,7 @@
                         }
                     </div>
                     <div class="min-w-0 flex-grow-1">
-                        <label class="form-label small mb-1" asp-for="Input.TopDownPhoto" for="topdown-file-input">Upload top-down photo</label>
+                        <label class="form-label small mb-1" asp-for="Input.TopDownPhoto" for="topdown-file-input">Choose a photo</label>
                         <input class="form-control form-control-sm"
                                asp-for="Input.TopDownPhoto"
                                type="file"
@@ -481,7 +480,7 @@
                         {
                             <label class="form-check mt-2 small text-danger">
                                 <input class="form-check-input" asp-for="Input.RemoveTopDownPhoto"/>
-                                <span class="form-check-label">Remove top-down photo on save</span>
+                                <span class="form-check-label">Remove this photo when I save</span>
                             </label>
                         }
                     </div>
@@ -489,8 +488,8 @@
             </section>
 
             <section class="panel catalog-photos-sticky" aria-labelledby="cat-photos-heading">
-                <h2 id="cat-photos-heading" class="h5 mb-1">Storefront card photos <span class="m-badge ms-1">4:3</span></h2>
-                <p class="small text-muted mb-3">Used on Order/Catalog cards and pickup announcements. First photo becomes the cover.</p>
+                <h2 id="cat-photos-heading" class="h5 mb-1">Photos for the order page</h2>
+                <p class="small text-muted mb-3">The first one is what customers see first.</p>
 
                 @if (Model.Media.Count > 0)
                 {
@@ -540,7 +539,7 @@
 
                 <div id="photo-preview-panel" class="photo-preview-panel mt-3" hidden>
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small fw-semibold">Storefront card frame (4:3)</span>
+                        <span class="small fw-semibold">How it will look</span>
                         <span id="photo-preview-filename" class="small text-muted text-truncate ms-2"></span>
                     </div>
                     <canvas id="photo-preview-canvas"

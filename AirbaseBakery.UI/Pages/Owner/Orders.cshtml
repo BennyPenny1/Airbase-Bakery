@@ -242,11 +242,11 @@
 <div class="orders-toolbar">
     <div class="btn-group btn-group-sm" role="group" aria-label="Order list">
         <a class="btn btn-outline-primary @(Model.Tab != OrdersModel.All && Model.PickupDate is null ? "active" : null)"
-           asp-route-tab="@OrdersModel.ToPrepare">To prepare@(Model.ToPrepareCount > 0 ? $" ({Model.ToPrepareCount})" : string.Empty)</a>
+           asp-route-tab="@OrdersModel.ToPrepare">To make@(Model.ToPrepareCount > 0 ? $" ({Model.ToPrepareCount})" : string.Empty)</a>
         <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.All && Model.PickupDate is null ? "active" : null)"
            asp-route-tab="@OrdersModel.All">All orders</a>
     </div>
-    <form method="get" class="orders-toolbar__date" aria-label="Baking sheet for one pickup date">
+    <form method="get" class="orders-toolbar__date" aria-label="Orders for one pickup date">
         <label for="pickupDateFilter" class="visually-hidden">Pickup date</label>
         <input id="pickupDateFilter"
                class="form-control form-control-sm"
@@ -254,13 +254,13 @@
                name="pickupDate"
                value="@pickupDate"
                required/>
-        <button class="btn btn-outline-primary btn-sm" type="submit">Baking sheet</button>
+        <button class="btn btn-outline-primary btn-sm" type="submit">Show this day</button>
         @if (Model.PickupDate is not null)
         {
             <a class="btn btn-link btn-sm" asp-page="/Owner/Orders">Clear</a>
         }
     </form>
-    <a class="btn btn-primary btn-sm orders-toolbar__verify" asp-page="/Owner/VerifyOrder">Verify a code</a>
+    <a class="btn btn-primary btn-sm orders-toolbar__verify" asp-page="/Owner/VerifyOrder">Check a pickup code</a>
 </div>
 @if (Model.PickupDate is { } selectedDate)
 {
@@ -273,7 +273,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
             <div>
                 <h3 class="h5 mb-0">
-                    @(Model.PickupDate is { } prepDay ? $"Baking sheet for {Format.LongDate(prepDay)}" : "Upcoming baking totals")
+                    @(Model.PickupDate is { } prepDay ? $"What to bake for {Format.LongDate(prepDay)}" : "What to bake, all dates")
                 </h3>
                 <div class="small text-muted">
                     @Model.Orders.Count(o => o.PaymentStatus == PaymentStatuses.Paid) paid order@(Model.Orders.Count(o => o.PaymentStatus == PaymentStatuses.Paid) == 1 ? string.Empty : "s")
@@ -283,13 +283,13 @@
             <div class="d-flex flex-wrap gap-2 d-print-none">
                 @if (Model.PickupDayId is { } pickupDayId)
                 {
-                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Emails" asp-route-pickupDayId="@pickupDayId" asp-route-audience="@CampaignAudiences.PaidCustomers">Email paid customers</a>
+                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Emails" asp-route-pickupDayId="@pickupDayId" asp-route-audience="@CampaignAudiences.PaidCustomers">Email people who ordered</a>
                 }
                 @if (pickupDate is not null)
                 {
                     <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Labels" asp-route-date="@pickupDate">Box labels</a>
                 }
-                <button type="button" class="btn btn-outline-primary btn-sm" data-print>Print baking sheet</button>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-print>Print this list</button>
             </div>
         </div>
         <div class="row g-2 mt-1">
@@ -339,10 +339,13 @@
                                 }
                             </div>
                             <div class="d-flex flex-wrap gap-1 justify-content-end flex-shrink-0">
-                                <span class="status-pill status-@order.PaymentStatus">@order.PaymentStatus</span>
+                                @if (order.PaymentStatus != PaymentStatuses.Paid)
+                                {
+                                    <span class="status-pill status-@order.PaymentStatus">@Labels.Payment(order.PaymentStatus)</span>
+                                }
                                 @if (order.PaymentStatus == PaymentStatuses.Paid)
                                 {
-                                    <span class="status-pill status-@order.FulfillmentStatus">@order.FulfillmentStatus</span>
+                                    <span class="status-pill status-@order.FulfillmentStatus">@Labels.Progress(order.FulfillmentStatus)</span>
                                 }
                             </div>
                         </div>
@@ -394,7 +397,7 @@
                                           asp-route-status="@FulfillmentStatuses.Ready"
                                           asp-route-tab="@Model.Tab"
                                           asp-route-pickupDate="@pickupDate">
-                                        <button class="btn btn-primary btn-sm">Mark ready for pickup</button>
+                                        <button class="btn btn-primary btn-sm">Ready for pickup</button>
                                     </form>
                                 }
                                 @if (order.FulfillmentStatus != FulfillmentStatuses.Collected)
@@ -405,7 +408,7 @@
                                           asp-route-status="@FulfillmentStatuses.Collected"
                                           asp-route-tab="@Model.Tab"
                                           asp-route-pickupDate="@pickupDate">
-                                        <button class="btn btn-outline-primary btn-sm">Mark collected</button>
+                                        <button class="btn btn-outline-primary btn-sm">Picked up</button>
                                     </form>
                                 }
                                 else
@@ -416,21 +419,20 @@
                                           asp-route-status="@FulfillmentStatuses.Pending"
                                           asp-route-tab="@Model.Tab"
                                           asp-route-pickupDate="@pickupDate">
-                                        <button class="btn btn-link btn-sm">Undo collected</button>
+                                        <button class="btn btn-link btn-sm">Not picked up after all</button>
                                     </form>
                                 }
                             </div>
                             <details class="mt-3 small">
-                                <summary>Production costs</summary>
+                                <summary>What it cost you</summary>
                                 @foreach (OrderItem item in order.Items)
                                 {
                                     <form method="post" asp-page-handler="OrderCost" asp-route-itemId="@item.Id"
                                           asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate" class="mt-2">
-                                        <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost
-                                            per item (USD)</label>
+                                        <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost to make one ($)</label>
                                         <div class="input-group input-group-sm order-cost-input">
                                             <input class="form-control" id="unit-cost-@item.Id" name="unitCost"
-                                                   type="number" min="0" max="100000" step="0.01" placeholder="Unknown"
+                                                   type="number" min="0" max="100000" step="0.01" placeholder="Not set"
                                                    value="@((item.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"/>
                                             <button class="btn btn-outline-primary">Save</button>
                                         </div>
@@ -440,33 +442,33 @@
                             @if ((order.IsCustomOrder || order.NotificationError != null) && order.NotificationSentAt == null)
                             {
                                 <div class="alert alert-warning small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                    <span>Order email not sent@(order.NotificationError != null ? ": " + order.NotificationError : ".") (attempts: @order.NotificationAttempts)</span>
+                                    <span>Order email not sent@(order.NotificationError != null ? ": " + order.NotificationError : ".")</span>
                                     <form method="post"
                                           asp-page-handler="Retry"
                                           asp-route-id="@order.Id"
                                           asp-route-tab="@Model.Tab"
                                           asp-route-pickupDate="@pickupDate">
-                                        <button type="submit" class="btn btn-sm btn-accent">Retry email</button>
+                                        <button type="submit" class="btn btn-sm btn-accent">Send it again</button>
                                     </form>
                                 </div>
                             }
                             <details class="mt-2 small">
-                                <summary class="text-danger">Issue refund</summary>
+                                <summary class="text-danger">Cancel and refund</summary>
                                 <form method="post"
                                       asp-page-handler="Refund"
                                       asp-route-id="@order.Id"
                                       asp-route-tab="@Model.Tab"
                                       asp-route-pickupDate="@pickupDate"
                                       class="order-refund-box">
-                                    <label class="form-label small mb-1" for="refund-reason-@order.Id">Reason / note for customer (optional)</label>
+                                    <label class="form-label small mb-1" for="refund-reason-@order.Id">Tell the customer why (optional)</label>
                                     <input class="form-control form-control-sm mb-2"
                                            id="refund-reason-@order.Id"
                                            name="reason"
                                            maxlength="500"
-                                           placeholder="e.g. Customer requested cancellation"/>
+                                           placeholder="e.g. The oven broke. So sorry!"/>
                                     <button type="submit"
                                             class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
-                                            data-confirm="Issue a full @Format.Money(order.TotalCents) Stripe refund for Order #@order.Id and return its rolls to stock?">
+                                            data-confirm="Refund @Format.Money(order.TotalCents) for order #@order.Id? The money goes back to their card, and the rolls go back on sale.">
                                         <icon name="refund" size="14"/>
                                         <span>Refund @Format.Money(order.TotalCents)</span>
                                     </button>

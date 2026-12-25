@@ -113,7 +113,7 @@
 
     <div class="col-lg-7">
         <div class="panel">
-            <h2 class="h4 mb-3">Existing promo codes</h2>
+            <h2 class="h4 mb-3">Your codes</h2>
             @if (Model.Promos.Count == 0)
             {
                 <p class="text-muted mb-0">No promo codes yet. Create one on the left to share with customers.</p>
@@ -121,15 +121,12 @@
             else
             {
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
+                    <table class="table align-middle mb-0 stack-table">
                         <thead>
                         <tr>
                             <th scope="col">Code</th>
-                            <th scope="col">Discount</th>
-                            <th scope="col">Recipients</th>
-                            <th scope="col">Uses</th>
                             <th scope="col">Status</th>
-                            <th scope="col" class="text-end">Actions</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
                         </tr>
                         </thead>
                         <tbody>
@@ -138,6 +135,11 @@
                             <tr>
                                 <td>
                                     <code class="fw-bold fs-6">@promo.Code</code>
+                                    <div class="tabular-nums">
+                                        @(promo.PercentOff is { } pct ? $"{pct}% off" : promo.AmountOffCents is { } amt ? $"{Format.Money(amt)} off" : "No discount")
+                                        for @(promo.IsRestrictedToRecipients ? $"{promo.Recipients.Count} {(promo.Recipients.Count == 1 ? "customer" : "customers")}" : "everyone")
+                                        · used @(promo.TimesUsed == 1 ? "once" : $"{promo.TimesUsed} times")@(promo.MaxUses is { } max ? $" of {max}" : string.Empty)
+                                    </div>
                                     @if (!string.IsNullOrWhiteSpace(promo.Description))
                                     {
                                         <div class="small text-muted">@promo.Description</div>
@@ -147,32 +149,12 @@
                                         <div class="small text-muted">Expires @Format.LongDate(exp)</div>
                                     }
                                 </td>
-                                <td class="tabular-nums">
-                                    @(promo.PercentOff is { } pct
-                                        ? $"{pct}% off"
-                                        : promo.AmountOffCents is { } amt
-                                            ? $"{Format.Money(amt)} off"
-                                            : "—")
-                                </td>
-                                <td class="small">
-                                    @if (promo.IsRestrictedToRecipients)
-                                    {
-                                        <span class="m-badge m-badge--accent tabular-nums">@promo.Recipients.Count @(promo.Recipients.Count == 1 ? "customer" : "customers")</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-muted">Everyone</span>
-                                    }
-                                </td>
-                                <td class="tabular-nums">
-                                    @promo.TimesUsed@(promo.MaxUses is { } max ? $" / {max}" : string.Empty)
-                                </td>
                                 <td>
                                     <span class="status-pill status-@(promo.IsActive ? "Visible" : "Hidden")">@(promo.IsActive ? "Active" : "Paused")</span>
                                 </td>
                                 <td class="text-end text-nowrap">
                                     <form method="post" asp-page-handler="Toggle" asp-route-id="@promo.Id" class="d-inline">
-                                        <button class="btn btn-outline-secondary btn-sm" type="submit">@(promo.IsActive ? "Pause" : "Activate")</button>
+                                        <button class="btn btn-outline-secondary btn-sm" type="submit">@(promo.IsActive ? "Pause" : "Turn on")</button>
                                     </form>
                                     <form method="post" asp-page-handler="Delete" asp-route-id="@promo.Id" class="d-inline">
                                         <button class="btn btn-link btn-sm text-danger"

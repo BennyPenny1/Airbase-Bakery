@@ -1,4 +1,4 @@
-﻿@page
+@page
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Security
 @using AirbaseBakery.Core.Services
@@ -133,15 +133,19 @@
                     </dd>
                 </div>
                 <div>
-                    <dt class="m-text-4">@(nextDrop is not null ? "Order cutoff" : "Requests")</dt>
+                    <dt class="m-text-4">@(nextDrop is not null ? "Last day to order" : "Requests")</dt>
                     <dd class="m-text-6">
                         @if (nextDrop?.PickupDay.OrderCutoffDate is { } cutoff)
                         {
                             @Format.Date(cutoff)
                         }
+                        else if (nextDrop is not null)
+                        {
+                            <text>Until sold out</text>
+                        }
                         else
                         {
-                            <a class="m-link" asp-page="/CustomRequest" asp-route-reason="next-order">Open for requests</a>
+                            <a class="m-link" asp-page="/CustomRequest" asp-route-reason="next-order">Ask for a flavor</a>
                         }
                     </dd>
                 </div>

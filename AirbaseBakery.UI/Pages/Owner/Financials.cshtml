@@ -33,7 +33,7 @@
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">Financials</h1>
-        <p class="owner-page-subtitle">Permanent accounting record · @Model.ActiveRangeLabel</p>
+        <p class="owner-page-subtitle">@Model.ActiveRangeLabel</p>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
         <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
@@ -42,7 +42,7 @@
            asp-route-from="@(Model.From is { } f1 ? Format.Iso(f1) : null)"
            asp-route-to="@(Model.To is { } t1 ? Format.Iso(t1) : null)">
             <icon name="download" size="15"/>
-            <span>Export P&amp;L CSV</span>
+            <span>Download monthly totals</span>
         </a>
         <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
            asp-page-handler="ExportLedgerCsv"
@@ -50,9 +50,9 @@
            asp-route-from="@(Model.From is { } f2 ? Format.Iso(f2) : null)"
            asp-route-to="@(Model.To is { } t2 ? Format.Iso(t2) : null)">
             <icon name="download" size="15"/>
-            <span>Export Ledger CSV</span>
+            <span>Download every entry</span>
         </a>
-        <a class="btn btn-primary btn-sm" href="#purchases">Record entry</a>
+        <a class="btn btn-primary btn-sm" href="#purchases">Add a cost</a>
     </div>
 </header>
 
@@ -63,7 +63,7 @@
         <strong class="lifetime-value tabular-nums">@Format.Money(Model.LifetimeRevenue)</strong>
     </div>
     <div class="lifetime-strip-item">
-        <span class="lifetime-label">All-time net profit</span>
+        <span class="lifetime-label">All-time profit</span>
         <strong class="lifetime-value tabular-nums @(Model.LifetimeNet < 0 ? "text-danger" : string.Empty)">@Format.Money(Model.LifetimeNet)</strong>
     </div>
     <div class="lifetime-strip-item">
@@ -71,7 +71,7 @@
         <strong class="lifetime-value tabular-nums">@Model.LifetimeRollsSold.ToString("N0")</strong>
     </div>
     <div class="lifetime-strip-item">
-        <span class="lifetime-label">Total entries</span>
+        <span class="lifetime-label">Sales and costs logged</span>
         <strong class="lifetime-value tabular-nums">@Model.LifetimeTransactionCount.ToString("N0")</strong>
     </div>
 </section>
@@ -80,7 +80,7 @@
 <section class="finance-toolbar mb-4" aria-label="Timeframe filter">
     <div class="segmented-control" role="group" aria-label="Quick date ranges">
         <a class="seg-btn @ActiveRange(FinancialsModel.RangeAll)" asp-route-range="@FinancialsModel.RangeAll">All time</a>
-        <a class="seg-btn @ActiveRange(FinancialsModel.RangeYtd)" asp-route-range="@FinancialsModel.RangeYtd">YTD</a>
+        <a class="seg-btn @ActiveRange(FinancialsModel.RangeYtd)" asp-route-range="@FinancialsModel.RangeYtd">This year</a>
         <a class="seg-btn @ActiveRange(FinancialsModel.Range12M)" asp-route-range="@FinancialsModel.Range12M">12 months</a>
         <a class="seg-btn @ActiveRange(FinancialsModel.Range90D)" asp-route-range="@FinancialsModel.Range90D">90 days</a>
         <a class="seg-btn @ActiveRange(FinancialsModel.Range30D)" asp-route-range="@FinancialsModel.Range30D">30 days</a>
@@ -103,8 +103,8 @@
 {
     <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4" role="note">
         <span>
-            <strong>@Model.MissingCosts sale line@(Model.MissingCosts == 1 ? " is" : "s are") missing a unit cost.</strong>
-            Add costs on orders or recorded payments for exact net profit.
+            <strong>@Model.MissingCosts sale line@(Model.MissingCosts == 1 ? " is" : "s are") missing what they cost to make.</strong>
+            Your profit looks higher than it is until you add it.
         </span>
         <div class="d-flex gap-2">
             <a class="btn btn-sm btn-outline-dark" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.All">All orders</a>
@@ -117,8 +117,8 @@
 <section class="panel mb-4" aria-labelledby="money-flow-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
         <div>
-            <h2 id="money-flow-heading" class="h5 mb-0">Cash flow</h2>
-            <p class="small text-muted mb-0">Where revenue comes from and how it splits across bake costs, expense categories, and net profit.</p>
+            <h2 id="money-flow-heading" class="h5 mb-0">Where the money goes</h2>
+            <p class="small text-muted mb-0">What came in, what it went on, and what you keep.</p>
         </div>
         <div class="small text-muted tabular-nums">
             <strong class="text-body">@Format.Money(Model.TotalSales)</strong> in ·
@@ -424,18 +424,18 @@
 <section id="ledger" class="panel" aria-labelledby="ledger-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <div>
-            <h2 id="ledger-heading" class="h5 mb-0">Financial ledger · @Model.ActiveRangeLabel</h2>
+            <h2 id="ledger-heading" class="h5 mb-0">Every sale and cost · @Model.ActiveRangeLabel</h2>
             <p class="small text-muted mb-0">Records are kept permanently and filtered to the timeframe above.</p>
         </div>
         <div class="d-flex flex-wrap gap-2 flex-grow-1 flex-sm-grow-0">
-            <select id="ledger-type-filter" class="form-select form-select-sm" style="width: auto;" aria-label="Filter ledger by entry type">
+            <select id="ledger-type-filter" class="form-select form-select-sm" style="width: auto;" aria-label="Show only one type">
                 <option value="all">All types (@Model.Ledger.Count)</option>
                 <option value="Online Sale">Online sales</option>
                 <option value="Recorded Payment">Recorded payments</option>
                 <option value="Purchase">Purchases</option>
             </select>
             <input id="ledger-search" type="search" class="form-control form-control-sm" style="min-width: 170px; flex: 1 1 190px;"
-                   placeholder="Search customer, item, vendor..." aria-label="Search ledger entries"/>
+                   placeholder="Search customer, item, vendor..." aria-label="Search sales and costs"/>
         </div>
     </div>
 

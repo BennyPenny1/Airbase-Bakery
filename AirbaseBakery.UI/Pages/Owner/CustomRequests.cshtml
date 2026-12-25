@@ -7,12 +7,12 @@
 @model AirbaseBakery.UI.Pages.Owner.CustomRequestsModel
 @{
     ViewData["Title"] = "Custom requests";
-    ViewData["OwnerSubtitle"] = "Review custom bake and private pickup date requests, build fixed-price quotes, and track paid custom orders.";
+    ViewData["OwnerSubtitle"] = "Set a price and the customer gets a link to pay. Nothing is booked until they do.";
 }
 <partial name="_OwnerNav"/>
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <nav class="segmented-control" aria-label="Custom request pipeline stages">
+    <nav class="segmented-control" aria-label="Custom requests by stage">
         <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabNew ? "active" : null)"
            asp-page="/Owner/CustomRequests"
            asp-route-tab="@CustomRequestsModel.TabNew">
@@ -60,10 +60,6 @@
         </a>
     </nav>
 
-    <div class="small text-muted">
-        Total active pipeline:
-        <strong class="tabular-nums">@(Model.NewCount + Model.QuotedCount + Model.PaidCount)</strong>
-    </div>
 </div>
 
 @if (Model.ActiveTab == CustomRequestsModel.TabTally)
@@ -240,7 +236,7 @@ else
                                    asp-page="/Owner/CustomRequests"
                                    asp-route-tab="@CustomRequestsModel.TabNew"
                                    asp-route-reviewId="@req.Id"
-                                   asp-fragment="request-@req.Id">Approve &amp; build quote</a>
+                                   asp-fragment="request-@req.Id">Set a price</a>
                             }
                         }
                         @if (req.Status == CustomRequestStatuses.Paid && req.Order is not null)
@@ -417,7 +413,7 @@ else
                                                placeholder="e.g. Raspberry White Chocolate Rolls"/>
                                     </div>
                                     <div class="col-6 col-md-2">
-                                        <label class="form-label small mb-1" for="cat-price-@req.Id">Standard price ($)</label>
+                                        <label class="form-label small mb-1" for="cat-price-@req.Id">Price per roll ($)</label>
                                         <input class="form-control form-control-sm tabular-nums"
                                                id="cat-price-@req.Id"
                                                name="CatalogInput.StandardPrice"
@@ -639,7 +635,7 @@ else
                                         </span>
                                         <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
                                             <icon name="send" size="15"/>
-                                            <span>Approve &amp; send quote</span>
+                                            <span>Send the price</span>
                                         </button>
                                     </div>
                                 </form>

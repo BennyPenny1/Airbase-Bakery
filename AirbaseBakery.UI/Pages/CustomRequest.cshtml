@@ -18,7 +18,7 @@
             <p class="lead mb-3" id="intro-copy-lead">
                 @(isDate
                     ? "Need cinnamon rolls on a date that isn't on the pickup schedule? Let me know the day you're hoping for and what you'd like."
-                    : "Tell me which active catalog flavors and quantities you'd love to see on the next pickup date — plus any custom bake idea.")
+                    : "Tell me which flavors and quantities you'd love to see on the next pickup date — plus any custom bake idea.")
             </p>
             <p class="mb-4" id="intro-copy-body">
                 @(isDate
@@ -137,7 +137,7 @@
                 <div class="mb-4" id="target-pickup-wrap" hidden="@isDate">
                     <label class="form-label" asp-for="Input.TargetPickupDayId">Which pickup is this for?</label>
                     <select class="form-select" asp-for="Input.TargetPickupDayId">
-                        <option value="">Next unscheduled pickup</option>
+                        <option value="">Whichever comes next</option>
                         @foreach (PickupDaySnapshot drop in Model.OpenUpcomingPickups)
                         {
                             <option value="@drop.PickupDay.Id">
@@ -151,7 +151,7 @@
             @if (Model.CatalogProducts.Count > 0)
             {
                 <section id="catalog-picker-section" class="mb-4" aria-labelledby="catalog-picker-heading">
-                    <h2 id="catalog-picker-heading" class="form-label fw-bold mb-2 fs-6">Choose catalog flavors &amp; quantities</h2>
+                    <h2 id="catalog-picker-heading" class="form-label fw-bold mb-2 fs-6">Which flavors, and how many?</h2>
                     <div class="catalog-req-list">
                         @for (int i = 0; i < Model.CatalogProducts.Count; i++)
                         {

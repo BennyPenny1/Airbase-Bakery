@@ -88,3 +88,24 @@ td.text-end {
     background: var(--color-secondary);
     color: var(--color-surface);
 }
+
+/* Tables whose rows wrap on phones, so the buttons at the end never slide out of view. */
+@media (max-width: 767.98px) {
+    .stack-table thead {
+        display: none;
+    }
+
+    .stack-table tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        padding: 12px 8px;
+        border-bottom: 1px solid var(--color-border-soft);
+    }
+
+    .stack-table td {
+        padding: 0;
+        border: 0;
+    }
+}

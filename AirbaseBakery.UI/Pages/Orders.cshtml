@@ -62,7 +62,7 @@ else
                             <div class="small text-muted">Pickup: <strong>@Format.LongDate(order.PickupDate)</strong></div>
                         </div>
                         <div class="d-flex gap-1 flex-wrap">
-                            <span class="status-pill status-@order.PaymentStatus">@order.PaymentStatus</span>
+                            <span class="status-pill status-@order.PaymentStatus">@Labels.Payment(order.PaymentStatus)</span>
                             @if (order.PaymentStatus == PaymentStatuses.Paid)
                             {
                                 <span class="status-pill status-@order.FulfillmentStatus">@fulfillmentLabel</span>

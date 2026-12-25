@@ -9,7 +9,7 @@
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">Store settings</h1>
-        <p class="owner-page-subtitle">Configure your location, most common pickup spot, contact channels, time zone, and maintenance mode.</p>
+        <p class="owner-page-subtitle">Where you are, how people reach you, and closing the site for a while.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Theme">Theme &amp; Logos</a>
@@ -71,9 +71,9 @@
 
         <!-- 2. Contact Channels -->
         <section class="panel" aria-labelledby="settings-channels-heading">
-            <h2 id="settings-channels-heading" class="h5 mb-1">Contact channels</h2>
+            <h2 id="settings-channels-heading" class="h5 mb-1">How people reach you</h2>
             <p class="small text-muted mb-3">
-                Choose the channel type (Social, Email, or Phone) — icons and action buttons on your Contact page adapt automatically.
+                These show on your Contact page.
             </p>
 
             @if (Model.Channels.Count > 0)
@@ -118,10 +118,10 @@
             }
 
             <form method="post" asp-page-handler="AddChannel" id="add-channel-form" class="p-3 border surface-tint">
-                <h3 class="h6 mb-3">Add a contact channel</h3>
+                <h3 class="h6 mb-3">Add another way</h3>
                 <div class="row g-3">
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.ChannelType" for="ch-type">Channel type</label>
+                        <label class="form-label small" asp-for="NewChannel.ChannelType" for="ch-type">What is it?</label>
                         <select class="form-select form-select-sm" asp-for="NewChannel.ChannelType" id="ch-type">
                             <option value="@ContactChannelTypes.Social">Social media / website</option>
                             <option value="@ContactChannelTypes.Email">Email</option>
@@ -129,7 +129,7 @@
                         </select>
                     </div>
                     <div class="col-sm-6" id="ch-platform-wrap">
-                        <label class="form-label small" asp-for="NewChannel.Platform" for="ch-platform">Platform (sets logo)</label>
+                        <label class="form-label small" asp-for="NewChannel.Platform" for="ch-platform">Which one?</label>
                         <select class="form-select form-select-sm" asp-for="NewChannel.Platform" id="ch-platform">
                             @foreach (string platform in SocialPlatforms.All)
                             {
@@ -138,12 +138,12 @@
                         </select>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.Name" for="ch-name">Display title</label>
+                        <label class="form-label small" asp-for="NewChannel.Name" for="ch-name">Name customers see</label>
                         <input class="form-control form-control-sm" asp-for="NewChannel.Name" id="ch-name" placeholder="e.g. Instagram, Email, Text me" required/>
                         <span asp-validation-for="NewChannel.Name" class="text-danger small"></span>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.Subtitle" for="ch-subtitle">Short subtitle <span class="text-muted fw-normal">(optional)</span></label>
+                        <label class="form-label small" asp-for="NewChannel.Subtitle" for="ch-subtitle">Extra line <span class="text-muted fw-normal">(optional)</span></label>
                         <input class="form-control form-control-sm" asp-for="NewChannel.Subtitle" id="ch-subtitle" placeholder="e.g. Fastest reply on bake days"/>
                     </div>
                     <div class="col-12">
@@ -172,7 +172,7 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-sm mt-3">Add channel</button>
+                <button type="submit" class="btn btn-primary btn-sm mt-3">Add it</button>
             </form>
         </section>
     </div>
@@ -181,33 +181,33 @@
     <div class="col-lg-5 d-flex flex-column gap-4">
         <section class="panel" aria-labelledby="settings-maint-heading">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                <h2 id="settings-maint-heading" class="h5 mb-0">Maintenance mode</h2>
+                <h2 id="settings-maint-heading" class="h5 mb-0">Close the site for a while</h2>
                 <span class="status-pill @(Model.Maintenance.Enabled ? "status-Pending" : "status-Published")">
-                    @(Model.Maintenance.Enabled ? "Enabled" : "Site live")
+                    @(Model.Maintenance.Enabled ? "Closed" : "Open")
                 </span>
             </div>
             <p class="small text-muted mb-3">
-                Turn on maintenance mode to show a friendly "Back Soon" sign to visitors while you work on the site.
-                You stay able to browse the full storefront while signed in as owner, and Stripe webhooks and the surprise page continue working.
+                Visitors see this sign instead of the site. You can still look around while signed in.
+                To only stop orders, <a asp-page="/Owner/Calendar" asp-fragment="pickup-settings">pause them</a> instead.
             </p>
 
             <form method="post" asp-page-handler="SaveMaintenance" id="maintenance-form">
                 <div class="d-flex align-items-center justify-content-between gap-3 mb-3 p-3 border surface-tint">
-                    <label class="fw-semibold small mb-0" for="maint-enabled">Show Back Soon maintenance page to visitors</label>
+                    <label class="fw-semibold small mb-0" for="maint-enabled">Show the closed sign</label>
                     <div class="form-check form-switch fs-5 mb-0 flex-shrink-0">
                         <input class="form-check-input" asp-for="Maintenance.Enabled" role="switch" id="maint-enabled"/>
                     </div>
                 </div>
                 <div class="mb-2">
-                    <label class="form-label small" asp-for="Maintenance.Badge" for="maint-badge">Sign badge</label>
+                    <label class="form-label small" asp-for="Maintenance.Badge" for="maint-badge">Small label</label>
                     <input class="form-control form-control-sm" asp-for="Maintenance.Badge" id="maint-badge" maxlength="80" placeholder="Oven warming up"/>
                 </div>
                 <div class="mb-2">
-                    <label class="form-label small" asp-for="Maintenance.Heading" for="maint-heading">Sign headline</label>
+                    <label class="form-label small" asp-for="Maintenance.Heading" for="maint-heading">Big words</label>
                     <input class="form-control form-control-sm" asp-for="Maintenance.Heading" id="maint-heading" maxlength="160" placeholder="We'll be back soon"/>
                 </div>
                 <div class="mb-2">
-                    <label class="form-label small" asp-for="Maintenance.Message" for="maint-message">Sign message</label>
+                    <label class="form-label small" asp-for="Maintenance.Message" for="maint-message">Message</label>
                     <textarea class="form-control form-control-sm" asp-for="Maintenance.Message" id="maint-message" rows="2" maxlength="600" placeholder="We are undergoing a little maintenance. Thanks for your patience."></textarea>
                 </div>
                 <div class="row g-2 mb-3">
@@ -216,14 +216,14 @@
                         <input class="form-control form-control-sm" asp-for="Maintenance.BackDate" id="maint-date" type="date"/>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="Maintenance.FooterNote" for="maint-footer">Bottom sign note</label>
+                        <label class="form-label small" asp-for="Maintenance.FooterNote" for="maint-footer">Last line</label>
                         <input class="form-control form-control-sm" asp-for="Maintenance.FooterNote" id="maint-footer" maxlength="120" placeholder="see you next pickup day!"/>
                     </div>
                 </div>
 
                 <!-- Live Hanging Sign Preview -->
                 <div class="p-3 mb-3 border text-center surface-brass">
-                    <div class="small fw-bold text-uppercase mb-2" style="letter-spacing: 0.1em; color: var(--color-secondary);">Live sign preview</div>
+                    <div class="small fw-bold text-uppercase mb-2" style="letter-spacing: 0.1em; color: var(--color-secondary);">What visitors see</div>
                     <div class="d-inline-block position-relative pt-3" style="max-width: 100%; width: 320px;">
                         <svg viewBox="0 0 100 22" style="width: 84px; height: 18px; display: block; margin: -12px auto 0;" aria-hidden="true">
                             <circle cx="50" cy="4" r="3" fill="var(--color-primary)"/>
@@ -242,14 +242,14 @@
                 </div>
 
                 <span asp-validation-for="Maintenance.BackDate" class="text-danger small d-block mb-2"></span>
-                <button type="submit" class="btn btn-primary w-100">Save maintenance settings</button>
+                <button type="submit" class="btn btn-primary w-100">Save</button>
             </form>
             <script src="~/js/maintenance-preview.js" asp-append-version="true" defer></script>
         </section>
 
         <section class="panel" aria-labelledby="settings-live-contact-heading">
             <h2 id="settings-live-contact-heading" class="h5 mb-1">Direct ways to reach me</h2>
-            <p class="small text-muted mb-3">Live preview of how your contact channels appear to customers.</p>
+            <p class="small text-muted mb-3">What customers see.</p>
             <div class="d-flex flex-column gap-2">
                 @foreach (ResolvedContactChannel ch in Model.Channels)
                 {
