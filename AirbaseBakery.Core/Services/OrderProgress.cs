@@ -29,7 +29,7 @@ public sealed class OrderProgress(StoreDbContext db, OrderNotifications notifica
 
     /// <summary>Marks everything still open for one day as picked up.</summary>
     public Task<Result> SetDayCollectedAsync(DateOnly date, CancellationToken cancellationToken = default) =>
-        MoveAsync(db.Orders.Where(o => o.PickupDate == date), FulfillmentStatuses.Collected, cancellationToken);
+        MoveAsync(db.Orders.Where(o => o.PickupDate == date && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)), FulfillmentStatuses.Collected, cancellationToken);
 
     /// <summary>Orders whose customer should have had an email by now and hasn't.</summary>
     public async Task<List<int>> UntoldAsync(CancellationToken cancellationToken = default)
@@ -38,7 +38,7 @@ public sealed class OrderProgress(StoreDbContext db, OrderNotifications notifica
         var candidates = await db.Orders.AsNoTracking()
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid &&
                         o.PickupDate >= today &&
-                        o.FulfillmentStatus != FulfillmentStatuses.Collected &&
+                        FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) &&
                         (o.CustomerConfirmationSentAt == null ||
                          (o.FulfillmentStatus == FulfillmentStatuses.Ready && o.ReadyEmailSentAt == null)))
             .Select(o => new { o.Id, o.CreatedAt, o.FulfillmentStatus, o.ReadyEmailSentAt })
@@ -57,7 +57,7 @@ public sealed class OrderProgress(StoreDbContext db, OrderNotifications notifica
             .OrderBy(o => o.Id)
             .Select(o => new { o.Id, o.ReadyEmailSentAt })
             .ToListAsync(cancellationToken);
-        string requestStatus = status == FulfillmentStatuses.Collected ? CustomRequestStatuses.Completed : CustomRequestStatuses.Paid;
+        string requestStatus = FulfillmentStatuses.Open.Contains(status) ? CustomRequestStatuses.Paid : CustomRequestStatuses.Completed;
         int changed = 0;
         var toTell = new List<int>();
         foreach (var order in candidates)

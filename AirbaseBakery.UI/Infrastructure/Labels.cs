@@ -18,6 +18,7 @@ public static class Labels
     {
         FulfillmentStatuses.Pending => "To make",
         FulfillmentStatuses.Collected => "Picked up",
+        FulfillmentStatuses.NoShow => "Didn't show up",
         _ => status
     };
 }

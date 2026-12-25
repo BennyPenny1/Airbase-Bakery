@@ -33,7 +33,7 @@ public class LabelsModel(
         List<Order> orders = await db.Orders
             .Include(o => o.Items)
             .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid &&
-                        o.FulfillmentStatus != FulfillmentStatuses.Collected)
+                        FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
             .ToListAsync(cancellationToken);
         Dictionary<int, OrderCustomer> people = await customers.FindAsync(orders, cancellationToken);
         var labels = new List<BoxLabel>();

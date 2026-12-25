@@ -16,6 +16,7 @@
 <footer id="footer" class="page-foot site-footer" hx-boost="true">
     <div class="footer__row">
         <div class="footer__meta">
+            <icon name="brand-wings" class="footer__wings" size="132"/>
             <p class="m-text-3 mb-1">&copy; @DateTime.UtcNow.Year Airbase Bakery@(storeConfig is not null && !string.IsNullOrWhiteSpace(storeConfig.BasedLocation) ? $" · {storeConfig.BasedLocation}" : string.Empty)</p>
             @if (!string.IsNullOrWhiteSpace(Model.FooterAbout))
             {

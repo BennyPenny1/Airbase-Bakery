@@ -1,7 +1,6 @@
 @using System.Security.Claims
 @using AirbaseBakery.Core.Data
 @using AirbaseBakery.Core.Models
-@using AirbaseBakery.UI.Infrastructure
 @using Microsoft.EntityFrameworkCore
 @inject StoreDbContext Db
 @{
@@ -28,7 +27,7 @@
             r.Order.PaymentStatus == PaymentStatuses.Pending &&
             (r.CustomerId == userId || r.Order.CustomerId == userId))
         .OrderByDescending(r => r.Id)
-        .Take(5)
+        .Take(20)
         .ToListAsync();
 
     if (pendingQuotes.Count == 0)

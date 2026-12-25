@@ -46,7 +46,7 @@
     font-size: var(--text-label);
     font-weight: 700;
     padding: 2px var(--sp-2);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-none);
 }
 
 .photo-tile:first-child .cover-badge {
@@ -58,7 +58,6 @@
     top: var(--sp-1);
     right: var(--sp-2);
     color: var(--color-surface);
-    text-shadow: 0 1px 3px color-mix(in srgb, var(--color-primary) 85%, transparent);
 }
 
 .photo-tile .remove {
@@ -66,7 +65,7 @@
     margin: var(--sp-2);
     padding: var(--sp-1) var(--sp-2);
     border: 2px solid var(--color-error);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-none);
     background: var(--color-surface-brass);
     color: var(--color-error);
     font-family: var(--font-1);
@@ -131,7 +130,7 @@
     font-size: var(--text-label);
     font-weight: 700;
     padding: 2px var(--sp-2);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-none);
 }
 
 .photo-tile[data-pending]:has(.remove input:checked) {

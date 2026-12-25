@@ -1,7 +1,6 @@
 @page
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
-@using AirbaseBakery.UI.Infrastructure
 @model AirbaseBakery.UI.Pages.Owner.PickupDatesModel
 @{
     ViewData["Title"] = "Pickup dates";
@@ -162,7 +161,7 @@ else
                                 <button type="submit" class="dropdown-item"
                                         data-confirm="@(day.IsPublished && Model.PaidDates.Contains(day.Date) ? "Hide this date? Nobody new can order. The paid orders you have stay, and nobody is emailed or refunded." : null)">@(day.IsPublished ? "Hide from the website" : "Show on the website (sends no email)")</button>
                             </form>
-                            @if (Model.PaidDates.Contains(day.Date))
+                            @if (Model.OrderedDates.Contains(day.Date))
                             {
                                 <a class="dropdown-item text-danger" asp-page="/Owner/PickupDates" asp-route-callOff="@Format.Iso(day.Date)">Call it off</a>
                             }

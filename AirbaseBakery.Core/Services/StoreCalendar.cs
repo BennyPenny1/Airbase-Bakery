@@ -52,7 +52,10 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
         return new DateTimeOffset(midnight, GetTimeZone().GetUtcOffset(midnight));
     }
 
-    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), GetTimeZone()).DateTime);
+    public DateOnly Today => DayOf(clock.GetUtcNow());
+
+    /// <summary>The day it was at the bakery.</summary>
+    public DateOnly DayOf(DateTimeOffset moment) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, GetTimeZone()).DateTime);
 
     public async Task<int> GetNoticeDaysAsync(CancellationToken cancellationToken = default) =>
         (await db.StoreSettings.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken))

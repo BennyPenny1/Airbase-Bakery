@@ -41,3 +41,14 @@ details ::deep .recorded-payment-cost-form {
     border: 2px solid var(--color-error);
     background: var(--color-error-bg);
 }
+
+@media (max-width: 575.98px) {
+    .orders-toolbar .btn-group {
+        display: grid;
+        width: 100%;
+    }
+
+    .orders-toolbar .btn-group .btn {
+        margin: 0 0 calc(-1 * var(--hairline));
+    }
+}

@@ -822,10 +822,7 @@ body:has(.sticky-bag-bar) .customer-view-bar {
 }
 
 .ok-auth-header .auth-mark {
-    width: 52px;
-    height: 52px;
     color: var(--color-surface);
-    display: inline-block;
 }
 
 .ok-auth-eyebrow {
@@ -891,4 +888,20 @@ body:has(.sticky-bag-bar) .customer-view-bar {
     font-family: var(--font-2);
     font-size: 0.95rem;
     color: var(--color-primary);
+}
+
+/* Keeps the save button in view on long forms. */
+.save-bar {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    margin-top: 1.5rem;
+    padding: 12px 0;
+    border-top: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
 }

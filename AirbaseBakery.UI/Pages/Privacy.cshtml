@@ -1,6 +1,4 @@
 @page
-@using AirbaseBakery.UI.ViewModels
-@using AirbaseBakery.UI.Infrastructure
 @model PrivacyModel
 @*
     Privacy notice for Airbase Bakery.
@@ -144,15 +142,18 @@
             site. Hungry? <a asp-page="/Catalog">Carmen's bakes</a>.
         </p>
         <ul>
-            <li><strong>Sign-in cookie:</strong> Keeps you signed in.</li>
+            <li><strong>Sign-in cookies:</strong> Keep you signed in, for up to 14 days if you ask for that.</li>
             <li><strong>Cart cookie:</strong> Remembers what's in your cart for up to 14 days.</li>
             <li><strong>Security cookie:</strong> Helps protect forms against malicious requests.</li>
+            <li><strong>Message cookie:</strong> Carries a short note, like "Added to your cart", to the next page.</li>
+            <li><strong>Stripe's cookies:</strong> Set on the payment page to prevent card fraud, for up to a year. See
+                <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe's privacy policy</a>.
+            </li>
         </ul>
         <p>
-            Stripe may set its own cookies when you visit its checkout page,
-            primarily for payment processing and fraud prevention. You can
-            read <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe's privacy policy</a>
-            for the details.
+            The shop can't work without these, which is why there's no pop-up asking you to accept them. There are no
+            advertising or tracking cookies. Your browser also remembers a few small things for you, such as a promo code
+            you've typed or whether you turned off the snow.
         </p>
 
         <h2 class="h4 mt-4">Who else sees your information?</h2>

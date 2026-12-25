@@ -14,12 +14,6 @@
     justify-content: center;
 }
 
-.access-denied-mark ::deep .brand-mark {
-    width: 80px;
-    height: auto;
-    display: block;
-}
-
 .access-denied-copy {
     max-width: 38ch;
     font-family: var(--font-2);

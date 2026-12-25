@@ -301,7 +301,11 @@ public static class FulfillmentStatuses
     public const string Pending = "Pending";
     public const string Ready = "Ready";
     public const string Collected = "Collected";
-    public static readonly IReadOnlyList<string> All = [Pending, Ready, Collected,];
+    public const string NoShow = "NoShow";
+    public static readonly IReadOnlyList<string> All = [Pending, Ready, Collected, NoShow];
+
+    /// <summary>Still to be handed over.</summary>
+    public static readonly IReadOnlyList<string> Open = [Pending, Ready];
 }
 
 public class Order

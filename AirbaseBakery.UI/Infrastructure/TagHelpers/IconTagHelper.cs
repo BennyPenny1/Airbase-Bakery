@@ -5,7 +5,7 @@ namespace AirbaseBakery.UI.Infrastructure.TagHelpers;
 
 /// <summary>
 /// Renders a vector icon from the shared <c>/img/icons.svg</c> sprite, or the
-/// uploaded logo when <see cref="Name"/> is <c>brand-mark</c>.
+/// uploaded logo when <see cref="Name"/> is <c>brand-mark</c> or <c>brand-wings</c>.
 /// </summary>
 [HtmlTargetElement("icon", TagStructure = TagStructure.WithoutEndTag)]
 public sealed class IconTagHelper(
@@ -17,6 +17,7 @@ public sealed class IconTagHelper(
     private static readonly Dictionary<string, string> ViewBoxes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["brand-mark"] = "0 0 64 64",
+        ["brand-wings"] = "8 6 184 51",
         ["cart"] = "0 0 24 24",
         ["custom-roll"] = "0 0 64 64",
         ["cinnamon-roll"] = "0 0 200 200"
@@ -47,7 +48,7 @@ public sealed class IconTagHelper(
             return;
         }
 
-        if (iconName == "brand-mark")
+        if (iconName is "brand-mark" or "brand-wings")
         {
             ResolvedTheme resolved = await themeReader.GetAsync();
             string? logoUrl = resolved.LogoUrl;
@@ -61,8 +62,9 @@ public sealed class IconTagHelper(
                 output.Attributes.SetAttribute("class", imgClass);
                 output.Attributes.SetAttribute("src", logoUrl);
                 output.Attributes.SetAttribute("alt", Label ?? string.Empty);
-                if (Size is int imgSize)
+                if (Size is int width)
                 {
+                    int imgSize = iconName == "brand-wings" ? width * 3 / 5 : width; // uploaded logos are square
                     output.Attributes.SetAttribute("width", imgSize);
                     output.Attributes.SetAttribute("height", imgSize);
                 }
@@ -84,7 +86,7 @@ public sealed class IconTagHelper(
         if (Size is int px)
         {
             output.Attributes.SetAttribute("width", px);
-            output.Attributes.SetAttribute("height", px);
+            output.Attributes.SetAttribute("height", iconName == "brand-wings" ? px * 51 / 184 : px);
         }
 
         if (string.IsNullOrWhiteSpace(Label))

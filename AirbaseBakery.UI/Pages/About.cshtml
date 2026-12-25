@@ -5,7 +5,6 @@
     bool isOwner = User.IsInRole(AirbaseBakery.Core.Security.Roles.Owner);
 }
 @using AirbaseBakery.UI.Controllers
-@using AirbaseBakery.UI.ViewModels
 @model AboutModel
 
 <article class="about-editorial">
@@ -30,7 +29,7 @@
         else
         {
             <div class="about-photo-placeholder" aria-hidden="true">
-                <icon name="brand-mark" size="96"/>
+                <icon name="brand-wings" size="220"/>
             </div>
         }
         @if (isOwner)

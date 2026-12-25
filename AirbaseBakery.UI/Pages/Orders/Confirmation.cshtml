@@ -1,6 +1,5 @@
 @page "/Orders/Confirmation/{id:int}"
 @using AirbaseBakery.Core.Models
-@using AirbaseBakery.UI.Infrastructure
 @model AirbaseBakery.UI.Pages.Orders.ConfirmationModel
 @{
     ViewData["Title"] = $"Order #{Model.Order.Id} confirmation";
@@ -8,6 +7,7 @@
     {
         FulfillmentStatuses.Ready => "Ready for pickup",
         FulfillmentStatuses.Collected => "Picked up",
+        FulfillmentStatuses.NoShow => "Not picked up",
         _ => "Confirmed"
     };
     bool paid = Model.Order.PaymentStatus == PaymentStatuses.Paid;
@@ -16,7 +16,7 @@
 <div class="pass-actions d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <a class="m-link m-text-4" asp-page="/Orders">&larr; Back to my orders</a>
     <div class="d-flex flex-wrap gap-2">
-        @if (Model.Order.PaymentStatus == PaymentStatuses.Paid && Model.Order.FulfillmentStatus != FulfillmentStatuses.Collected)
+        @if (Model.Order.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(Model.Order.FulfillmentStatus))
         {
             <a class="m-btn-outline" asp-page-handler="Calendar" asp-route-id="@Model.Order.Id">Add to calendar</a>
         }

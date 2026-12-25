@@ -10,11 +10,13 @@
     <!-- Site roundel: Air Force blue disc, silver ring, cinnamon-roll swirl, and white star outlined in red -->
     <symbol id="brand-mark" viewBox="0 0 64 64">
         <circle cx="32" cy="32" r="31" fill="var(--color-primary)"/>
-        <g fill="none" stroke="var(--color-surface)" stroke-linecap="round">
-            <circle cx="32" cy="32" r="27" stroke-width="2"/>
-            <path d="M32 37a2 2 0 0 1 4 0a4 4 0 0 1-8 0a6 6 0 0 1 12 0a8 8 0 0 1-16 0a10 10 0 0 1 20 0a12 12 0 0 1-24 0" stroke-width="2.4"/>
-        </g>
-        <path d="M32 9.5l1.41 4.06 4.3.09-3.43 2.59 1.25 4.11L32 17.9l-3.53 2.45 1.25-4.11-3.43-2.59 4.3-.09Z" fill="var(--color-surface)"/>
+        <path transform="translate(6.4 6.4) scale(.8)" d="M30.2 32a5.9 5.9 0 0 1 11.8 0a14.1 14.1 0 0 1-28.2 0a22.3 22.3 0 0 1 44.6 0A30.5 30.5 0 0 1 26.2 62.45A31 31 0 1 0 12.75 7.7A33.7 33.7 0 0 0 2.4 32a25.5 25.5 0 0 0 51 0a17.3 17.3 0 0 0-34.6 0a9.1 9.1 0 0 0 18.2 0a.9.9 0 0 0-1.8 0a2.5 2.5 0 0 1-5 0Z" fill="var(--color-surface)"/>
+    </symbol>
+
+    <!-- The same roll with pilot's wings, for places with room. Takes the text color. -->
+    <symbol id="brand-wings" viewBox="8 6 184 51">
+        <path transform="translate(75.2 7.2) scale(.775)" d="M30.2 32a5.9 5.9 0 0 1 11.8 0a14.1 14.1 0 0 1-28.2 0a22.3 22.3 0 0 1 44.6 0A30.5 30.5 0 0 1 26.2 62.45A31 31 0 1 0 12.75 7.7A33.7 33.7 0 0 0 2.4 32a25.5 25.5 0 0 0 51 0a17.3 17.3 0 0 0-34.6 0a9.1 9.1 0 0 0 18.2 0a.9.9 0 0 0-1.8 0a2.5 2.5 0 0 1-5 0Z" fill="currentColor"/>
+        <path d="M123.5 15.5Q157.3 15.5 191.2 6.5Q192.7 13.8 183.2 14.1Q153.3 21.1 123.5 21.1ZM76.5 15.5Q42.7 15.5 8.8 6.5Q7.3 13.8 16.8 14.1Q46.7 21.1 76.5 21.1ZM126.5 23Q156.3 23 186.2 16Q187.7 23 178.2 23.3Q152.3 28.6 126.5 28.6ZM73.5 23Q43.7 23 13.8 16Q12.3 23 21.8 23.3Q47.7 28.6 73.5 28.6ZM127.2 30.5Q152.2 30.5 177.2 25.5Q178.7 32.2 169.7 32.5Q148.4 36.1 127.2 36.1ZM72.8 30.5Q47.8 30.5 22.8 25.5Q21.3 32.2 30.3 32.5Q51.6 36.1 72.8 36.1ZM125.8 38Q145.5 38 165.2 35Q166.7 41.1 158.2 41.4Q142 43.4 125.8 43.4ZM74.2 38Q54.5 38 34.8 35Q33.3 41.1 41.8 41.4Q58 43.4 74.2 43.4ZM122.2 45.2Q136.7 45.2 151.2 43.7Q152.7 49 145.2 49.3Q133.7 50.2 122.2 50.2ZM77.8 45.2Q63.3 45.2 48.8 43.7Q47.3 49 54.8 49.3Q66.3 50.2 77.8 50.2Z" fill="currentColor"/>
     </symbol>
 
     <!-- Shopping bag/cart -->

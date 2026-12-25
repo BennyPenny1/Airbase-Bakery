@@ -400,7 +400,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             (!rangeEnd.HasValue || d <= rangeEnd.Value);
 
         List<Order> filteredOrders = allPaidOrders
-            .Where(o => InRange(DateOnly.FromDateTime(o.CreatedAt.UtcDateTime)))
+            .Where(o => InRange(calendar.DayOf(o.CreatedAt)))
             .ToList();
         List<ManualPayment> filteredManual = allManual
             .Where(p => InRange(p.Date))
@@ -413,7 +413,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         var saleLines = new List<SaleLine>();
         foreach (Order order in filteredOrders)
         {
-            DateOnly orderDate = DateOnly.FromDateTime(order.CreatedAt.UtcDateTime);
+            DateOnly orderDate = calendar.DayOf(order.CreatedAt);
             foreach (OrderItem item in order.Items)
             {
                 saleLines.Add(new SaleLine(
@@ -462,7 +462,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         var monthKeys = new SortedSet<string>(StringComparer.Ordinal);
         foreach (Order o in filteredOrders)
         {
-            DateOnly d = DateOnly.FromDateTime(o.CreatedAt.UtcDateTime);
+            DateOnly d = calendar.DayOf(o.CreatedAt);
             monthKeys.Add($"{d.Year:0000}-{d.Month:00}");
         }
         foreach (ManualPayment mp in filteredManual)
@@ -486,7 +486,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
             var mOrders = filteredOrders.Where(o =>
             {
-                DateOnly d = DateOnly.FromDateTime(o.CreatedAt.UtcDateTime);
+                DateOnly d = calendar.DayOf(o.CreatedAt);
                 return d.Year == year && d.Month == month;
             }).ToList();
             var mManual = filteredManual.Where(p => p.Date.Year == year && p.Date.Month == month).ToList();
@@ -526,7 +526,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         var ledger = new List<LedgerEntry>();
         foreach (Order o in filteredOrders)
         {
-            DateOnly d = DateOnly.FromDateTime(o.CreatedAt.UtcDateTime);
+            DateOnly d = calendar.DayOf(o.CreatedAt);
             string itemsDesc = string.Join(", ", o.Items.Select(i => $"{i.Quantity}× {i.ProductName}"));
             if (o.DiscountCents > 0 && !string.IsNullOrWhiteSpace(o.PromoCode))
             {

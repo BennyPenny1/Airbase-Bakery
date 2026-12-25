@@ -19,29 +19,6 @@
     max-width: 44ch;
 }
 
-.ld-card__photo {
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-    border: var(--hairline) solid var(--color-primary);
-    background: var(--color-surface-tint);
-}
-
-.ld-card__photo img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.ld-card__tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
 /* Panels — 0px square corners, 1.5px hairline border, zero shadow */
 .panel {
     background: var(--color-surface);

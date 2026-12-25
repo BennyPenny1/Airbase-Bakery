@@ -14,12 +14,6 @@
     justify-content: center;
 }
 
-.request-sent-mark ::deep .brand-mark {
-    width: 88px;
-    height: auto;
-    display: block;
-}
-
 .request-sent-copy {
     max-width: 44ch;
     font-family: var(--font-2);

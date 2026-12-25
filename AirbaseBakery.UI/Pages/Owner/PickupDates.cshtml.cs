@@ -25,6 +25,9 @@ public class PickupDatesModel(
     /// <summary>Upcoming days somebody has paid for, custom orders included.</summary>
     public HashSet<DateOnly> PaidDates { get; private set; } = [];
 
+    /// <summary>The same, plus days with a custom order that hasn't been paid yet.</summary>
+    public HashSet<DateOnly> OrderedDates { get; private set; } = [];
+
     /// <summary>What calling off a day would do, shown before anything happens.</summary>
     public CallOffPlan? CallingOff { get; private set; }
 
@@ -61,6 +64,7 @@ public class PickupDatesModel(
         daysOff = [.. await calendar.UpcomingBlockedDatesAsync()];
         (ordersPaused, _) = await calendar.GetOrderPauseAsync();
         PaidDates = [.. await db.Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= Today).Select(o => o.PickupDate).Distinct().ToListAsync()];
+        OrderedDates = [.. PaidDates, .. await db.Orders.Where(o => o.PaymentStatus == PaymentStatuses.Pending && o.IsCustomOrder && o.PickupDate >= Today).Select(o => o.PickupDate).Distinct().ToListAsync()];
         List<PickupDaySnapshot> all = await schedule.GetAllPickupDaysAsync();
         Upcoming = all.Where(d => d.PickupDay.Date >= Today).OrderBy(d => d.PickupDay.Date).ToList();
         Past = all.Where(d => d.PickupDay.Date < Today).OrderByDescending(d => d.PickupDay.Date).ToList();
@@ -194,7 +198,7 @@ public class PickupDatesModel(
         r.Status == CustomRequestStatuses.Quoted && r.Order!.PickupDate == date && r.Order.PaymentStatus == PaymentStatuses.Pending);
 
     private IQueryable<Order> ToRefund(DateOnly date) => db.Orders.Where(o =>
-        o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
+        o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
 
     public async Task<IActionResult> OnPostTogglePublishAsync(int id)
     {

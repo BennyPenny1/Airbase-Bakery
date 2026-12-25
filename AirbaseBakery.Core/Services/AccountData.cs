@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>What a customer's account holds about them: a copy to take away, and removing it for good.</summary>
-public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images)
+public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, TimeProvider clock)
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items);
 
@@ -56,21 +56,51 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         db.PickupSubscribers.RemoveRange(await db.PickupSubscribers.Where(s => s.UserId == user.Id).ToListAsync(cancellationToken));
         db.Conversations.RemoveRange(await db.Conversations.Where(c => c.CustomerId == user.Id).ToListAsync(cancellationToken));
         db.NextOrderRequests.RemoveRange(await db.NextOrderRequests.Where(r => r.CustomerId == user.Id).ToListAsync(cancellationToken));
-        List<CustomRequest> requests = await db.CustomRequests.Where(r => r.CustomerId == user.Id && r.OrderId == null).ToListAsync(cancellationToken);
-        List<int> requestIds = requests.Select(r => r.Id).ToList();
-        List<string> photos = await db.CustomRequestImages.Where(i => requestIds.Contains(i.CustomRequestId)).Select(i => i.ImagePath).ToListAsync(cancellationToken);
-        db.CustomRequests.RemoveRange(requests);
+        List<string> photos = await RemoveRequestsAsync(
+            await db.CustomRequests.Where(r => r.CustomerId == user.Id && r.OrderId == null).ToListAsync(cancellationToken), cancellationToken);
 
         IdentityResult deleted = await users.DeleteAsync(user); // saves everything above in the same step
         if (deleted.Succeeded)
         {
-            foreach (string photo in photos)
-            {
-                await images.DeleteAsync(photo, cancellationToken);
-            }
+            await DeletePhotosAsync(photos, cancellationToken);
         }
 
         return deleted;
+    }
+
+    /// <summary>The privacy page promises that requests which never became an order are gone after a year.</summary>
+    public async Task RemoveOldRequestsAsync(CancellationToken cancellationToken = default)
+    {
+        DateTimeOffset oldest = clock.GetUtcNow().AddMonths(-12);
+        var unordered = await db.CustomRequests.AsNoTracking().Where(r => r.OrderId == null).Select(r => new { r.Id, r.CreatedAt }).ToListAsync(cancellationToken);
+        List<int> old = unordered.Where(r => r.CreatedAt < oldest).Select(r => r.Id).ToList(); // compared here: SQLite can't compare these times
+        var flavors = await db.NextOrderRequests.AsNoTracking().Select(r => new { r.Id, r.CreatedAt }).ToListAsync(cancellationToken);
+        List<int> oldFlavors = flavors.Where(r => r.CreatedAt < oldest).Select(r => r.Id).ToList();
+        if (old.Count + oldFlavors.Count == 0)
+        {
+            return;
+        }
+
+        List<string> photos = await RemoveRequestsAsync(await db.CustomRequests.Where(r => old.Contains(r.Id)).ToListAsync(cancellationToken), cancellationToken);
+        db.NextOrderRequests.RemoveRange(await db.NextOrderRequests.Where(r => oldFlavors.Contains(r.Id)).ToListAsync(cancellationToken));
+        await db.SaveChangesAsync(cancellationToken);
+        await DeletePhotosAsync(photos, cancellationToken);
+    }
+
+    /// <returns>The photos to delete once the change is saved.</returns>
+    private async Task<List<string>> RemoveRequestsAsync(List<CustomRequest> requests, CancellationToken cancellationToken)
+    {
+        List<int> ids = requests.Select(r => r.Id).ToList();
+        db.CustomRequests.RemoveRange(requests);
+        return await db.CustomRequestImages.Where(i => ids.Contains(i.CustomRequestId)).Select(i => i.ImagePath).ToListAsync(cancellationToken);
+    }
+
+    private async Task DeletePhotosAsync(List<string> photos, CancellationToken cancellationToken)
+    {
+        foreach (string photo in photos)
+        {
+            await images.DeleteAsync(photo, cancellationToken);
+        }
     }
 
     /// <summary>Changes the address the customer signs in with, and sends their pickup alerts there too.</summary>

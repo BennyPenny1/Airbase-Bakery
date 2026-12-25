@@ -1,6 +1,5 @@
 @page
 @using AirbaseBakery.Core.Models
-@using AirbaseBakery.UI.Infrastructure
 @model CheckoutResultModel
 @{ ViewData["Title"] = Model.PaymentConfirmed ? "Payment confirmed" : Model.Processing ? "Payment processing" : "Your payment"; }
 @if (Model.Processing)
@@ -10,7 +9,7 @@
     }
 }
 <div class="panel text-center mx-auto py-5 checkout-result-panel @(Model.PaymentConfirmed ? "is-confirmed" : Model.Processing ? "is-processing" : "is-cancelled")">
-    <icon name="brand-mark" class="mb-3" size="72"/>
+    <icon name="brand-wings" class="mb-3" size="170"/>
     @if (Model.CanRetry)
     {
         <h1 class="checkout-result-title mb-2">Your payment didn't go through</h1>

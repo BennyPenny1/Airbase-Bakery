@@ -1,5 +1,4 @@
 @* Seasonal movement for the band it is placed in. It sits behind that band's words and photo, never over them. *@
-@using AirbaseBakery.UI.Infrastructure
 @inject StorefrontSeasonReader Season
 @if (await Season.GetAsync() is { } season && SeasonEffects.Find(season.Season.Key) is { } effect)
 {

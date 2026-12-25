@@ -3,6 +3,7 @@ using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
+using AirbaseBakery.UI.Controllers;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -266,9 +267,7 @@ public class CustomOrderModel(
 
         PublishableKey = options.PublishableKey!;
         CustomerEmail = User.FindFirstValue(ClaimTypes.Email) ?? CustomRequest.Email;
-        string origin = !string.IsNullOrWhiteSpace(options.PublicOrigin)
-            ? options.PublicOrigin.TrimEnd('/')
-            : $"{Request.Scheme}://{Request.Host}";
+        string origin = SearchEngineController.Origin(Request, options);
         ReturnUrl = $"{origin}/CustomOrder/{Uri.EscapeDataString(token)}?paid=1";
 
         try

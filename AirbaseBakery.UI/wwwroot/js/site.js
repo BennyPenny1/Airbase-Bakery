@@ -190,6 +190,19 @@
         box.showModal();
     };
 
+    // A double click must not send a form twice.
+    var sentAt = new WeakMap();
+    document.addEventListener("submit", function (event) {
+        var form = event.target;
+        if (form.hasAttribute("data-autosubmit")) return;
+        if (Date.now() - (sentAt.get(form) || 0) < 1500) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        sentAt.set(form, Date.now());
+    }, true);
+
     // Check before anything that can't be undone: <button data-confirm="Delete this? It can't be undone.">
     var confirmed = null;
     document.addEventListener("submit", function (event) {
@@ -199,6 +212,7 @@
         if (!message || confirmed === form) return;
         event.preventDefault();
         event.stopImmediatePropagation();
+        sentAt.delete(form); // only asked so far, not sent
         var split = message.indexOf("?") + 1 || message.length;
         window.askBakery({
             title: message.slice(0, split),

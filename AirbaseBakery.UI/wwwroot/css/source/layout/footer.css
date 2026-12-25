@@ -18,6 +18,11 @@
     max-width: 44ch;
 }
 
+#footer .footer__wings {
+    display: block;
+    margin-bottom: 12px;
+}
+
 #footer .footer__about {
     font-size: 0.85rem;
 }

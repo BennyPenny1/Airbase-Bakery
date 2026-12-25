@@ -1,7 +1,6 @@
 @page
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
-@using AirbaseBakery.UI.Infrastructure
 @inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model OrdersModel
 @{ ViewData["Title"] = "My orders"; }
@@ -27,7 +26,7 @@
 }
 
 @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions) &&
-     Model.Orders.Any(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected))
+     Model.Orders.Any(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)))
 {
     <div class="alert alert-info mb-4">
         <strong class="d-block mb-1">Pickup instructions</strong>
@@ -38,7 +37,7 @@
 @if (Model.Orders.Count == 0)
 {
     <div class="panel ld-card text-center py-5">
-        <icon name="brand-mark" class="mb-3" size="64"/>
+        <icon name="brand-wings" class="mb-3" size="150"/>
         <h2 class="h3 mb-2">No orders yet</h2>
         <p class="mb-4">Once you place an order, you can track its status and view your receipt here.</p>
         <div class="d-flex flex-wrap justify-content-center gap-3">
@@ -52,12 +51,14 @@
 else
 {
     <div class="row g-4">
-        @foreach (Order order in Model.Orders)
+        @* Orders waiting for payment through a price link are already in the panel at the top. *@
+        @foreach (Order order in Model.Orders.Where(o => !Model.QuoteTokens.ContainsKey(o.Id)))
         {
             string fulfillmentLabel = order.FulfillmentStatus switch
             {
                 FulfillmentStatuses.Ready => "Ready for pickup",
                 FulfillmentStatuses.Collected => "Picked up",
+                FulfillmentStatuses.NoShow => "Not picked up",
                 _ => "Confirmed"
             };
             bool canOrderAgain = Model.HasOpenPickupDate && !order.IsCustomOrder &&

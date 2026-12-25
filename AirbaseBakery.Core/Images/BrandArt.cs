@@ -11,24 +11,23 @@ public static class BrandArt
 {
     private const float ViewBox = 64;
 
-    private const string Swirl =
-        "M32 37a2 2 0 0 1 4 0a4 4 0 0 1-8 0a6 6 0 0 1 12 0a8 8 0 0 1-16 0a10 10 0 0 1 20 0a12 12 0 0 1-24 0";
+    /// <summary>A cinnamon roll with a loose end, 62 wide in the middle of the drawing.</summary>
+    private const string Roll =
+        "M30.2 32a5.9 5.9 0 0 1 11.8 0a14.1 14.1 0 0 1-28.2 0a22.3 22.3 0 0 1 44.6 0A30.5 30.5 0 0 1 26.2 62.45A31 31 0 1 0 12.75 7.7A33.7 33.7 0 0 0 2.4 32a25.5 25.5 0 0 0 51 0a17.3 17.3 0 0 0-34.6 0a9.1 9.1 0 0 0 18.2 0a.9.9 0 0 0-1.8 0a2.5 2.5 0 0 1-5 0Z";
 
-    private const string Star =
-        "M32 9.5l1.41 4.06 4.3.09-3.43 2.59 1.25 4.11L32 17.9l-3.53 2.45 1.25-4.11-3.43-2.59 4.3-.09Z";
+    private const float RollScale = 0.8f;
+
+    /// <summary>Raise this when the drawing changes, so browsers and mail apps stop using their saved copy.</summary>
+    private const string Drawing = "2";
 
     /// <summary>Changes with the colors, so saved copies of the logo are replaced when the theme is.</summary>
     public static string Version(SitePalette colors) =>
-        (SitePalette.Canonical(colors.Primary) + SitePalette.Canonical(colors.Surface)).Replace("#", string.Empty);
+        (Drawing + SitePalette.Canonical(colors.Primary) + SitePalette.Canonical(colors.Surface)).Replace("#", string.Empty);
 
     public static string Svg(SitePalette colors) => $"""
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
             <circle cx="32" cy="32" r="31" fill="{colors.Primary}"/>
-            <g fill="none" stroke="{colors.Surface}" stroke-linecap="round">
-                <circle cx="32" cy="32" r="27" stroke-width="2"/>
-                <path d="{Swirl}" stroke-width="2.4"/>
-            </g>
-            <path d="{Star}" fill="{colors.Surface}"/>
+            <path transform="translate(6.4 6.4) scale(.8)" d="{Roll}" fill="{colors.Surface}"/>
         </svg>
         """;
 
@@ -43,23 +42,16 @@ public static class BrandArt
         canvas.Scale(size / ViewBox);
         if (fillSquare)
         {
-            // Keeps the ring inside the part every phone shows.
+            // Keeps the roll inside the part every phone shows.
             canvas.Scale(0.86f, 0.86f, ViewBox / 2, ViewBox / 2);
         }
 
         using var fill = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill, Color = ink };
-        using var line = new SKPaint
-        {
-            IsAntialias = true, Style = SKPaintStyle.Stroke, Color = paper, StrokeWidth = 2, StrokeCap = SKStrokeCap.Round
-        };
         canvas.DrawCircle(32, 32, 31, fill);
-        canvas.DrawCircle(32, 32, 27, line);
-        using SKPath swirl = SKPath.ParseSvgPathData(Swirl);
-        line.StrokeWidth = 2.4f;
-        canvas.DrawPath(swirl, line);
-        using SKPath star = SKPath.ParseSvgPathData(Star);
+        using SKPath roll = SKPath.ParseSvgPathData(Roll);
         fill.Color = paper;
-        canvas.DrawPath(star, fill);
+        canvas.Scale(RollScale, RollScale, ViewBox / 2, ViewBox / 2);
+        canvas.DrawPath(roll, fill);
 
         using SKImage image = surface.Snapshot();
         using SKData png = image.Encode(SKEncodedImageFormat.Png, 100);

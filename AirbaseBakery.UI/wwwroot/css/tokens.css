@@ -696,14 +696,3 @@
     gap: var(--sp-3);
 }
 
-.ld-card--primary {
-    background: var(--color-primary);
-    color: var(--color-surface);
-    border-color: var(--color-surface);
-}
-
-.ld-card--secondary {
-    background: var(--color-secondary);
-    color: var(--color-surface);
-    border-color: var(--color-surface);
-}

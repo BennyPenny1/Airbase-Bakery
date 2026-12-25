@@ -64,7 +64,7 @@ public class IndexModel(
         Attention.Counts counts = await attention.GetAsync();
         DateOnly today = calendar.Today;
         int overdue = await db.Orders.CountAsync(o =>
-            o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected && o.PickupDate < today);
+            o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) && o.PickupDate < today);
         DateOnly tomorrow = today.AddDays(1);
         List<DateOnly> soon = await db.Orders
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending &&
@@ -116,7 +116,7 @@ public class IndexModel(
         PickupDaySnapshot? day = UpcomingPickups.FirstOrDefault(d => d.PickupDay.IsPublished);
         DateOnly today = calendar.Today;
         DateOnly? nextOrder = await db.Orders
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected && o.PickupDate >= today)
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) && o.PickupDate >= today)
             .MinAsync(o => (DateOnly?)o.PickupDate);
         if (nextOrder is { } date && (day is null || date < day.PickupDay.Date))
         {

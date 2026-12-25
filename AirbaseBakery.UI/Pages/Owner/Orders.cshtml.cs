@@ -95,7 +95,7 @@ public class OrdersModel(
             {
                 All => query.OrderByDescending(x => x.Id),
                 Late => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid &&
-                                         x.FulfillmentStatus != FulfillmentStatuses.Collected && x.PickupDate < Today)
+                                         FulfillmentStatuses.Open.Contains(x.FulfillmentStatus) && x.PickupDate < Today)
                     .OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
                 Untold => query.Where(x => UntoldIds.Contains(x.Id)).OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
                 _ => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus == stage)
@@ -145,6 +145,7 @@ public class OrdersModel(
             {
                 FulfillmentStatuses.Ready => $"Order #{id} is ready, and the customer knows.",
                 FulfillmentStatuses.Collected => $"Order #{id} is picked up. All done!",
+                FulfillmentStatuses.NoShow => $"Order #{id} is marked as not picked up. You can still refund it if you like.",
                 _ => $"Order #{id} is back on the list to make."
             });
         }

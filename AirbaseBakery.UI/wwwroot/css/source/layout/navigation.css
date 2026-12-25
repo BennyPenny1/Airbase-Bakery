@@ -19,43 +19,6 @@
     max-width: 240px;
 }
 
-.owner-nav {
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-.owner-nav .nav-link {
-    background: var(--color-surface);
-    border: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-    font-family: var(--font-2);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    border-radius: 0px;
-    padding: 0.5rem 0.9rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-}
-
-.owner-nav .nav-link:hover {
-    background: var(--color-surface-tint);
-}
-
-.owner-nav .nav-link.active {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-    color: var(--color-surface);
-}
-
-.owner-nav .badge {
-    background: var(--color-secondary);
-    color: var(--color-surface);
-    border-radius: 0px;
-}
-
 /* Positioned so that hidden labels are clipped too; otherwise one inside a wide table widens the page on phones. */
 .owner-main {
     position: relative;

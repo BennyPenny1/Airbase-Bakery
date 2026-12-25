@@ -1,7 +1,6 @@
 @page "/CustomOrder/{token}"
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Controllers
-@using AirbaseBakery.UI.Infrastructure
 @model CustomOrderModel
 @{
     bool isCustomDate = Model.CustomRequest.RequestType == CustomRequestTypes.CustomDate;

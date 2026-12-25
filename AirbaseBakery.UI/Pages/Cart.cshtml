@@ -2,7 +2,6 @@
 @using AirbaseBakery.Core.Cart
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
-@using AirbaseBakery.UI.Infrastructure
 @model CartModel
 @{ ViewData["Title"] = "Your cart"; }
 
@@ -25,7 +24,6 @@
 
 <h1 class="cart-page-title mb-4">Your cart</h1>
 
-<partial name="_PendingCustomQuotes"/>
 
 @if (Model.Notice is not null)
 {
@@ -35,7 +33,7 @@
 @if (Model.Summary.IsEmpty)
 {
     <div class="panel cart-empty-panel text-center py-4">
-        <icon name="brand-mark" class="mb-3" size="64"/>
+        <icon name="brand-wings" class="mb-3" size="150"/>
         <h2 class="h3 mb-2">Your cart is empty</h2>
         <p class="text-muted mb-4">Browse upcoming pickup dates and add your favorite cinnamon rolls.</p>
         <a class="m-btn" asp-page="/Catalog">
@@ -291,3 +289,8 @@ else
         </div>
     </div>
 }
+
+@* Below the cart, so what they came to pay for stays on top. *@
+<div class="mt-5">
+    <partial name="_PendingCustomQuotes"/>
+</div>

@@ -1,13 +1,7 @@
 @using AirbaseBakery.Core.Security
 @using Microsoft.AspNetCore.Identity
 @inject SignInManager<IdentityUser> SignInManager
-@{
-    // Signing in brings people back to the page they were on.
-    string path = Context.Request.Path.Value ?? "/";
-    string? comeBack = path.StartsWith("/Identity", StringComparison.OrdinalIgnoreCase) ? (string?)Context.Request.Query["returnUrl"]
-        : path is "/" or "/Error" || !HttpMethods.IsGet(Context.Request.Method) ? null
-        : path + Context.Request.QueryString;
-}
+@{ string? comeBack = ComeBack.Address(Context); }
 <div class="ld-auth-inline">
     @if (SignInManager.IsSignedIn(User))
     {

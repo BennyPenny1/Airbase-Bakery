@@ -183,12 +183,6 @@
     box-shadow: none;
 }
 
-.notice-sub {
-    color: var(--color-primary);
-    font-size: var(--text-sm);
-    margin-top: var(--sp-1);
-}
-
 /* Scoped styling for _PickupBakeCard elements rendered inside the pickup grid */
 .catalog-pickup-grid ::deep .pickup-price-tag {
     background: var(--color-surface-tint);

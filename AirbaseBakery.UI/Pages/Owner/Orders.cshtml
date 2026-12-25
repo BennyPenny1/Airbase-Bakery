@@ -1,7 +1,6 @@
 @page
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
-@using AirbaseBakery.UI.Infrastructure
 @inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model AirbaseBakery.UI.Pages.Owner.OrdersModel
 @{
@@ -201,7 +200,7 @@
         @{
             DateOnly? groupDay = group.Key ?? Model.PickupDate;
             int toMake = groupDay is null ? 0 : group.Count(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending);
-            int open = groupDay is null ? 0 : group.Count(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
+            int open = groupDay is null ? 0 : group.Count(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
         }
         @if (groupDay < Model.Today && groupDay is { } pastDay)
         {
@@ -298,13 +297,14 @@
                                     // Once the day has passed there is nothing left to tell anyone; before it, nobody can have picked up.
                                     (string Status, string Label)[] steps = order.FulfillmentStatus switch
                                     {
-                                        FulfillmentStatuses.Pending or FulfillmentStatuses.Ready when order.PickupDate < Model.Today => [(FulfillmentStatuses.Collected, "Picked up")],
+                                        FulfillmentStatuses.Pending or FulfillmentStatuses.Ready when order.PickupDate < Model.Today => [(FulfillmentStatuses.Collected, "Picked up"), (FulfillmentStatuses.NoShow, "Didn't show up")],
                                         FulfillmentStatuses.Pending when order.PickupDate > Model.Today => [(FulfillmentStatuses.Ready, "Ready: tell the customer")],
                                         FulfillmentStatuses.Pending => [(FulfillmentStatuses.Ready, "Ready: tell the customer"), (FulfillmentStatuses.Collected, "Picked up")],
                                         FulfillmentStatuses.Ready => [(FulfillmentStatuses.Collected, "Picked up"), (FulfillmentStatuses.Pending, "Not ready yet")],
+                                        FulfillmentStatuses.NoShow => [(FulfillmentStatuses.Collected, "Picked up after all")],
                                         _ => [(order.ReadyEmailSentAt is null ? FulfillmentStatuses.Pending : FulfillmentStatuses.Ready, "Not picked up after all")]
                                     };
-                                    bool finished = order.FulfillmentStatus == FulfillmentStatuses.Collected;
+                                    bool finished = !FulfillmentStatuses.Open.Contains(order.FulfillmentStatus);
                                 }
                                 @for (int step = 0; step < steps.Length; step++)
                                 {

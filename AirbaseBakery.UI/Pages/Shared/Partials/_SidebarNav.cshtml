@@ -2,7 +2,6 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Security
 @using AirbaseBakery.Core.Services
-@using AirbaseBakery.UI.Infrastructure
 @using AirbaseBakery.UI.Pages.Owner
 @using Microsoft.AspNetCore.Identity
 @using Microsoft.EntityFrameworkCore
@@ -36,10 +35,7 @@
         return null;
     }
 
-    // Signing in brings people back to the page they were on.
-    string? comeBack = path.StartsWith("/Identity", StringComparison.OrdinalIgnoreCase) ? (string?)Context.Request.Query["returnUrl"]
-        : path is "/" or "/Error" || !HttpMethods.IsGet(Context.Request.Method) ? null
-        : path + Context.Request.QueryString;
+    string? comeBack = ComeBack.Address(Context);
 }
 
 @if (isOwnerArea)

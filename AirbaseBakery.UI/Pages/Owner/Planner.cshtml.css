@@ -301,3 +301,32 @@
         text-decoration: none;
     }
 }
+
+/* Phones: the name and the number to bake stay side by side, with the rest underneath. */
+@media (max-width: 767.98px) {
+    .planner-breakdown-table thead {
+        display: none;
+    }
+
+    .planner-breakdown-table tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 6px 12px;
+        padding: 12px 0;
+        border-bottom: var(--hairline) solid var(--color-border-soft);
+    }
+
+    .planner-breakdown-table td {
+        padding: 0;
+        border: 0;
+    }
+
+    .planner-breakdown-table td:nth-child(3) {
+        text-align: left !important;
+    }
+
+    .planner-breakdown-table .text-truncate {
+        white-space: normal;
+    }
+}
