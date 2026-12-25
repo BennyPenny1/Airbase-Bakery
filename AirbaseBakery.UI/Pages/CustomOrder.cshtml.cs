@@ -2,7 +2,6 @@ using System.Security.Claims;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
-using AirbaseBakery.Core.Security;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
@@ -86,7 +85,7 @@ public class CustomOrderModel(
             return NotFound();
         }
 
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
 
         CustomRequest? req = await db.CustomRequests
             .Include(r => r.Order)
@@ -166,7 +165,7 @@ public class CustomOrderModel(
             return NotFound();
         }
 
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
 
         CustomRequest? req = await db.CustomRequests
             .Include(r => r.Order)
@@ -227,11 +226,9 @@ public class CustomOrderModel(
             return;
         }
 
-        // Do not reassign a guest customer's order to the bakery owner if the owner previews the link.
+        // The link may have been forwarded, or the owner may be looking: only the address it was sent to gets the order.
         string? signedInEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity.Name;
-        bool isOwnerPreviewing = User.IsInRole(Roles.Owner) &&
-                                 !string.Equals(signedInEmail, req.Email, StringComparison.OrdinalIgnoreCase);
-        if (isOwnerPreviewing)
+        if (!string.Equals(signedInEmail?.Trim(), req.Email.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return;
         }

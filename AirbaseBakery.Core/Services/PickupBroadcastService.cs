@@ -167,7 +167,7 @@ public class PickupBroadcastService(
     {
         if (!IsEmailConfigured)
         {
-            return (false, "Email sending is not configured yet (set Email:Provider in settings). Your preview above shows exactly what will be sent once connected.");
+            return (false, "Email isn't set up yet, so the test wasn't sent. Ask whoever looks after the site to connect it.");
         }
 
         PickupDaySnapshot? pickupDay = draft.PickupDayId is { } id
@@ -250,7 +250,7 @@ public class PickupBroadcastService(
         {
             campaign.Status = CampaignStatuses.Failed;
             campaign.FailedCount = recipients.Count;
-            campaign.ErrorSummary = "Email delivery is not configured (set Email:Provider). Campaign saved in history.";
+            campaign.ErrorSummary = "Email isn't set up yet, so nothing was sent.";
             await db.SaveChangesAsync(cancellationToken);
             return new CampaignSendResult(campaign, false);
         }

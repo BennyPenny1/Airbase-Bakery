@@ -12,8 +12,8 @@
         <p class="owner-page-subtitle">Where you are, how people reach you, and closing the site for a while.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Theme">Theme &amp; Logos</a>
-        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/SiteContent">Site content &amp; Privacy</a>
+        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Theme">Theme &amp; logos</a>
+        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/SiteContent">Content &amp; photos</a>
     </div>
 </header>
 
@@ -31,7 +31,7 @@
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Location.BasedLocation">Based out of</label>
                         <input class="form-control" asp-for="Location.BasedLocation" placeholder="e.g. St. Edmund, UK" required/>
-                        <div class="form-text">City, base, or community you operate from.</div>
+                        <div class="form-text">Your town, base or community.</div>
                         <span asp-validation-for="Location.BasedLocation" class="text-danger small"></span>
                     </div>
                     <div class="col-sm-6">
@@ -42,11 +42,11 @@
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Location.LocationAddress">Public address <span class="text-muted fw-normal">(optional)</span></label>
-                        <input class="form-control" asp-for="Location.LocationAddress" placeholder="Leave blank for home privacy"/>
+                        <input class="form-control" asp-for="Location.LocationAddress" placeholder="Leave blank to keep your address private"/>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label" asp-for="Location.LocationMapUrl">Map link <span class="text-muted fw-normal">(optional https://)</span></label>
-                        <input class="form-control" asp-for="Location.LocationMapUrl" type="url" placeholder="https://maps.google.com/..."/>
+                        <label class="form-label" asp-for="Location.LocationMapUrl">Map link <span class="text-muted fw-normal">(optional)</span></label>
+                        <input class="form-control" asp-for="Location.LocationMapUrl" inputmode="url" placeholder="Paste a link from Google Maps"/>
                         <span asp-validation-for="Location.LocationMapUrl" class="text-danger small"></span>
                     </div>
                     <div class="col-12">
@@ -61,7 +61,7 @@
                                 <option value="@tz.Id">@tz.Label</option>
                             }
                         </select>
-                        <div class="form-text">Controls pickup date cutoffs, refund deadlines, and daily schedules.</div>
+                        <div class="form-text">Decides when each day starts and ends for pickup dates and orders.</div>
                         <span asp-validation-for="Location.TimeZoneId" class="text-danger small"></span>
                     </div>
                 </div>
@@ -73,7 +73,7 @@
         <section class="panel" aria-labelledby="settings-channels-heading">
             <h2 id="settings-channels-heading" class="h5 mb-1">How people reach you</h2>
             <p class="small text-muted mb-3">
-                These show on your Contact page.
+                These show on your <a asp-page="/Contact">Contact page</a>.
             </p>
 
             @if (Model.Channels.Count > 0)
@@ -90,24 +90,24 @@
                                 <div class="min-w-0">
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                         <strong class="small">@ch.Name</strong>
-                                        <span class="status-pill status-Draft" style="font-size:.68rem;padding:.1rem .45rem;">
-                                            @(ch.IsSocial ? (ch.Platform ?? "Social") : ch.ChannelType)
-                                        </span>
                                     </div>
-                                    <div class="small text-muted text-truncate">@ch.DisplaySubtitle</div>
-                                    <div class="text-muted text-truncate" style="font-size:.74rem;">@ch.Value</div>
+                                    @if (!string.IsNullOrWhiteSpace(ch.Subtitle) && ch.Subtitle != ch.Value)
+                                    {
+                                        <div class="small text-muted text-truncate">@ch.Subtitle</div>
+                                    }
+                                    <div class="small text-muted text-truncate">@ch.Value</div>
                                 </div>
                             </div>
-                            @if (ch.Id is { } id)
+                            @if (Model.Channels.Count > 1)
                             {
                                 <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@id" asp-route-direction="-1">
-                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == 0)" aria-label="Move up">&uarr;</button>
+                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@ch.Id" asp-route-position="@i" asp-route-direction="-1">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == 0)" aria-label="Move @ch.Name up">&uarr;</button>
                                     </form>
-                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@id" asp-route-direction="1">
-                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == Model.Channels.Count - 1)" aria-label="Move down">&darr;</button>
+                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@ch.Id" asp-route-position="@i" asp-route-direction="1">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == Model.Channels.Count - 1)" aria-label="Move @ch.Name down">&darr;</button>
                                     </form>
-                                    <form method="post" asp-page-handler="DeleteChannel" asp-route-id="@id">
+                                    <form method="post" asp-page-handler="DeleteChannel" asp-route-id="@ch.Id" asp-route-position="@i">
                                         <button type="submit" class="btn btn-link btn-sm text-danger" data-confirm="Remove @ch.Name?">Remove</button>
                                     </form>
                                 </div>
@@ -138,8 +138,8 @@
                         </select>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.Name" for="ch-name">Name customers see</label>
-                        <input class="form-control form-control-sm" asp-for="NewChannel.Name" id="ch-name" placeholder="e.g. Instagram, Email, Text me" required/>
+                        <label class="form-label small" asp-for="NewChannel.Name" for="ch-name">Name customers see <span class="text-muted fw-normal">(optional)</span></label>
+                        <input class="form-control form-control-sm" asp-for="NewChannel.Name" id="ch-name" placeholder="e.g. Text me"/>
                         <span asp-validation-for="NewChannel.Name" class="text-danger small"></span>
                     </div>
                     <div class="col-sm-6">
@@ -147,7 +147,7 @@
                         <input class="form-control form-control-sm" asp-for="NewChannel.Subtitle" id="ch-subtitle" placeholder="e.g. Fastest reply on bake days"/>
                     </div>
                     <div class="col-12">
-                        <label class="form-label small" asp-for="NewChannel.Value" for="ch-value" id="ch-value-label">Link (https://)</label>
+                        <label class="form-label small" asp-for="NewChannel.Value" for="ch-value" id="ch-value-label">Link</label>
                         <input class="form-control form-control-sm" asp-for="NewChannel.Value" id="ch-value" placeholder="https://instagram.com/airbasebakery" required/>
                         <span asp-validation-for="NewChannel.Value" class="text-danger small"></span>
                     </div>
@@ -155,7 +155,7 @@
 
                 <!-- Instant Live Preview of the row being added -->
                 <div class="mt-3 pt-3 border-top">
-                    <div class="small fw-semibold text-muted mb-2">Preview in "Direct ways to reach me"</div>
+                    <div class="small fw-semibold text-muted mb-2">What customers will see</div>
                     <div class="settings-preview-row">
                         <div class="d-flex align-items-center gap-3 min-w-0">
                             <span class="settings-channel-icon" id="ch-prev-icon" aria-hidden="true">
@@ -166,9 +166,6 @@
                                 <div class="small text-muted text-truncate" id="ch-prev-sub">Message me on Facebook</div>
                             </div>
                         </div>
-                        <div class="d-flex align-items-center gap-1 flex-shrink-0" id="ch-prev-actions">
-                            <span class="btn btn-outline-primary btn-sm pe-none">Open</span>
-                        </div>
                     </div>
                 </div>
 
@@ -177,13 +174,13 @@
         </section>
     </div>
 
-    <!-- Right Column: Maintenance Mode + Live Contact Card Preview -->
+    <!-- Right Column: Closing the site -->
     <div class="col-lg-5 d-flex flex-column gap-4">
         <section class="panel" aria-labelledby="settings-maint-heading">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                 <h2 id="settings-maint-heading" class="h5 mb-0">Close the site for a while</h2>
-                <span class="status-pill @(Model.Maintenance.Enabled ? "status-Pending" : "status-Published")">
-                    @(Model.Maintenance.Enabled ? "Closed" : "Open")
+                <span class="status-pill @(Model.SiteClosed ? "status-Pending" : "status-Published")">
+                    @(Model.SiteClosed ? "Closed" : "Open")
                 </span>
             </div>
             <p class="small text-muted mb-3">
@@ -214,6 +211,7 @@
                     <div class="col-sm-6">
                         <label class="form-label small" asp-for="Maintenance.BackDate" for="maint-date">Reopens on</label>
                         <input class="form-control form-control-sm" asp-for="Maintenance.BackDate" id="maint-date" type="date"/>
+                        <span asp-validation-for="Maintenance.BackDate" class="text-danger small"></span>
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label small" asp-for="Maintenance.FooterNote" for="maint-footer">Last line</label>
@@ -241,48 +239,9 @@
                     </div>
                 </div>
 
-                <span asp-validation-for="Maintenance.BackDate" class="text-danger small d-block mb-2"></span>
                 <button type="submit" class="btn btn-primary w-100">Save</button>
             </form>
             <script src="~/js/maintenance-preview.js" asp-append-version="true" defer></script>
-        </section>
-
-        <section class="panel" aria-labelledby="settings-live-contact-heading">
-            <h2 id="settings-live-contact-heading" class="h5 mb-1">Direct ways to reach me</h2>
-            <p class="small text-muted mb-3">What customers see.</p>
-            <div class="d-flex flex-column gap-2">
-                @foreach (ResolvedContactChannel ch in Model.Channels)
-                {
-                    <div class="settings-preview-row">
-                        <div class="d-flex align-items-center gap-3 min-w-0">
-                            <span class="settings-channel-icon" aria-hidden="true">
-                                <icon name="@ch.IconName" size="18"/>
-                            </span>
-                            <div class="min-w-0">
-                                <div class="fw-semibold small text-truncate">@ch.Name</div>
-                                <div class="small text-muted text-truncate">@ch.DisplaySubtitle</div>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                            @if (ch.IsEmail)
-                            {
-                                <span class="btn btn-outline-secondary btn-sm pe-none">Copy</span>
-                                <span class="btn btn-outline-primary btn-sm pe-none">Email</span>
-                            }
-                            else if (ch.IsPhone)
-                            {
-                                <span class="btn btn-outline-secondary btn-sm pe-none">Copy</span>
-                                <span class="btn btn-outline-primary btn-sm pe-none">Call</span>
-                                <span class="btn btn-outline-primary btn-sm pe-none">Text</span>
-                            }
-                            else
-                            {
-                                <span class="btn btn-outline-primary btn-sm pe-none">Open</span>
-                            }
-                        </div>
-                    </div>
-                }
-            </div>
         </section>
     </div>
 </div>

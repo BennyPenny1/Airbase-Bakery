@@ -4,10 +4,6 @@
     #footer,
     .announcement,
     .skip-link,
-    .stripe-divider,
-    .owner-sidebar,
-    .owner-mobile-bar,
-    .owner-sidebar-backdrop,
     .pass-actions,
     .ld-inline-bar {
         display: none !important;
@@ -20,11 +16,6 @@
     .page {
         margin: 0 !important;
         padding: 0 !important;
-    }
-
-    .owner-shell {
-        display: block !important;
-        background: Canvas !important;
     }
 
     .owner-main {

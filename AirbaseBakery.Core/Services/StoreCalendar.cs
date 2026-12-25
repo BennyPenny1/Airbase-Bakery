@@ -59,18 +59,6 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
         ?.MinimumNoticeDays ??
         DefaultNoticeDays;
 
-    public async Task SetNoticeDaysAsync(int days, CancellationToken cancellationToken = default)
-    {
-        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
-        if (settings is null)
-        {
-            db.StoreSettings.Add(settings = new StoreSettings());
-        }
-
-        settings.MinimumNoticeDays = days;
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
     /// <summary>
     /// Notice needed for a cart: the longest of each bake's own notice (its override, or the store default).
     /// With no products, the store default.

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -33,20 +34,20 @@ public class RegisterModel(
         [Display(Name = "Your name")]
         public string FullName { get; set; } = string.Empty;
 
-        [Required]
-        [EmailAddress]
+        [Required(ErrorMessage = "Enter your email.")]
+        [EmailAddress(ErrorMessage = "That doesn't look like an email address.")]
         [Display(Name = "Email")]
         public string Email { get; set; } = string.Empty;
 
-        [Required]
-        [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at most {1} characters long.", MinimumLength = 10)]
+        [Required(ErrorMessage = "Choose a password.")]
+        [StringLength(100, ErrorMessage = "Use {2} to {1} characters.", MinimumLength = 10)]
         [DataType(DataType.Password)]
         [Display(Name = "Password")]
         public string Password { get; set; } = string.Empty;
 
         [DataType(DataType.Password)]
         [Display(Name = "Confirm password")]
-        [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
+        [Compare("Password", ErrorMessage = "The two passwords don't match.")]
         public string ConfirmPassword { get; set; } = string.Empty;
 
         [Display(Name = "Email me when new pickup dates open")]
@@ -94,11 +95,7 @@ public class RegisterModel(
             return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : LocalRedirect("~/");
         }
 
-        foreach (IdentityError error in result.Errors)
-        {
-            ModelState.AddModelError(string.Empty, error.Description);
-        }
-
+        ModelState.AddIdentityErrors(result, "Input.Password");
         return Page();
     }
 }

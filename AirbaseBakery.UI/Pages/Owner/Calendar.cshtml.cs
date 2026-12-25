@@ -31,6 +31,12 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     [BindProperty]
     public DateOnly? To { get; set; }
 
+    /// <summary>Sent once the owner has seen that the days have paid orders on them.</summary>
+    [BindProperty]
+    public bool KeepOrders { get; set; }
+
+    public int PaidOnThoseDays { get; private set; }
+
     /// <summary>Upcoming days off, with days in a row shown as one line.</summary>
     public List<DaysOffRange> TimeOff { get; private set; } = [];
 
@@ -86,6 +92,8 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
                 start = Format.Iso(day),
                 allDay = true,
                 url = Url.Page("/Owner/Orders", new { pickupDate = Format.Iso(day) }),
+                orders = count,
+                callOffUrl = day >= calendar.Today ? Url.Page("/Owner/PickupDates", new { callOff = Format.Iso(day) }) : null,
                 editUrl = dates.TryGetValue(day, out int id) ? Url.Page("/Owner/PickupDateWizard", new { id }) : null
             };
         });
@@ -197,8 +205,16 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
             ModelState.AddModelError(nameof(To), error);
         }
 
-        if (!ModelState.IsValid)
+        if (ModelState.IsValid && !KeepOrders)
         {
+            PaidOnThoseDays = await db.Orders.CountAsync(o =>
+                o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= From!.Value && o.PickupDate <= to!.Value);
+        }
+
+        if (!ModelState.IsValid || PaidOnThoseDays > 0)
+        {
+            MaxOrdersPerDay = await calendar.GetMaxOrdersPerDayAsync();
+            (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
             await LoadAsync();
             return Page();
         }

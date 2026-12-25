@@ -71,7 +71,7 @@ public class OwnerProductTests
 
         await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
 
-        (await client.GetStringAsync("/Owner/Products")).Should().Contain("is now hidden from the shop");
+        (await client.GetStringAsync("/Owner/Products")).Should().Contain("is put away");
         (await client.GetStringAsync("/Catalog")).Should().NotContain("Fresh roll");
     }
 

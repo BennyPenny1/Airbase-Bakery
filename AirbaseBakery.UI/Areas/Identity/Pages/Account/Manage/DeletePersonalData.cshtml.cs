@@ -16,8 +16,11 @@ public class DeletePersonalDataModel(
 {
     public int UpcomingOrders { get; private set; }
 
-    /// <summary>The owner's account can't be deleted: nobody else could run the bakery.</summary>
-    public bool IsOwner => User.IsInRole(Roles.Owner);
+    /// <summary>
+    /// The owner's account can't be deleted: nobody else could run the bakery. Read from the database, because the
+    /// signed-in user has no owner role while viewing the site as a customer.
+    /// </summary>
+    public bool IsOwner { get; private set; }
 
     public async Task<IActionResult> OnGetAsync() =>
         await userManager.GetUserAsync(User) is { } user ? await ShowAsync(user) : NotFound();
@@ -29,7 +32,7 @@ public class DeletePersonalDataModel(
             return NotFound();
         }
 
-        if (IsOwner || !await signInManager.ConfirmPasswordAsync(user, password, ModelState))
+        if (await userManager.IsInRoleAsync(user, Roles.Owner) || !await signInManager.ConfirmPasswordAsync(user, password, ModelState))
         {
             return await ShowAsync(user);
         }
@@ -50,6 +53,7 @@ public class DeletePersonalDataModel(
 
     private async Task<IActionResult> ShowAsync(IdentityUser user)
     {
+        IsOwner = await userManager.IsInRoleAsync(user, Roles.Owner);
         UpcomingOrders = await accountData.UpcomingOrdersAsync(user);
         return Page();
     }

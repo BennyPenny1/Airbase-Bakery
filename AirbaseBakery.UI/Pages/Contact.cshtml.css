@@ -24,23 +24,6 @@
     color: var(--color-muted);
 }
 
-.contact-sent-icon {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--color-secondary);
-    color: var(--color-surface);
-    border: var(--hairline) solid var(--color-primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.contact-sent-copy {
-    max-width: 44ch;
-    color: var(--color-primary);
-}
-
 .contact-channel-row {
     display: flex;
     flex-wrap: wrap;

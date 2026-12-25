@@ -2,9 +2,9 @@
 @{ ViewData["Title"] = "Locked for now"; }
 <div class="mx-auto ok-auth-wrap my-4">
     <div class="ok-auth-card">
-        <partial name="_AuthCard" model='("Sign in", "Locked for 15 minutes", "There were too many wrong passwords, so we paused sign-in to keep the account safe.")'/>
+        <partial name="_AuthCard" model='("Sign in", "Locked for 15 minutes", "There were too many wrong passwords, so sign-in is paused to keep the account safe. Choose a new password to get back in now.")'/>
         <div class="ok-auth-body">
-            <a class="m-btn m-btn--block" asp-page="./ForgotPassword">
+            <a class="m-btn m-btn--block" asp-page="./ForgotPassword" asp-route-returnUrl="@HttpContext.Request.Query["returnUrl"]">
                 <span class="m-btn__label">Reset my password</span>
             </a>
         </div>

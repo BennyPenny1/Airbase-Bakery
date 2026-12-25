@@ -16,7 +16,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    transition: border-color var(--transition-fast);
 }
 
 .studio-photo-btn img {
@@ -27,7 +27,7 @@
 
 .studio-photo-btn.is-active {
     border-color: var(--color-secondary);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-secondary) 28%, transparent);
+    outline: 2px solid var(--color-secondary);
 }
 
 .studio-test-box {
@@ -49,6 +49,7 @@
     border-radius: var(--radius-none);
     background: var(--color-surface-tint);
     overflow: hidden;
+    overflow-wrap: anywhere;
     transition: max-width var(--transition-fast);
     margin: 0 auto;
 }
@@ -73,13 +74,23 @@
     border: var(--hairline) solid var(--color-primary);
 }
 
-.studio-sample {
+.studio-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: var(--sp-4);
     padding: var(--sp-3) 0;
     border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.studio-row-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.studio-people {
+    max-height: 360px;
+    overflow-y: auto;
 }
 
 .studio-preview-logo {

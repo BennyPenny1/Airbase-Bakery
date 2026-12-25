@@ -25,21 +25,3 @@
     display: block;
     margin-inline: auto;
 }
-
-.custom-roll-art {
-    display: block;
-    width: 50%;
-    height: auto;
-    max-height: 85%;
-    color: var(--color-surface-brass);
-}
-
-.custom-roll-art.add-bake {
-    color: var(--color-secondary);
-}
-
-.cinnamon-roll {
-    display: block;
-    width: min(220px, 55vw);
-    height: auto;
-}

@@ -30,9 +30,18 @@
 @if (Model.CatalogProducts.Count == 0)
 {
     <section class="panel text-center py-5">
-        <h2 class="h4 mb-2">First, add something to bake</h2>
-        <p class="text-muted mb-4">Once you've added a bake with a price, you can open a pickup date for it.</p>
-        <a class="btn btn-primary" asp-page="/Owner/ProductEdit">Add your first bake</a>
+        @if (Model.AllPutAway)
+        {
+            <h2 class="h4 mb-2">All your bakes are put away</h2>
+            <p class="text-muted mb-4">Bring one back, then you can open a pickup date for it.</p>
+            <a class="btn btn-primary" asp-page="/Owner/Products">See your bakes</a>
+        }
+        else
+        {
+            <h2 class="h4 mb-2">First, add something to bake</h2>
+            <p class="text-muted mb-4">Once you've added a bake with a price, you can open a pickup date for it.</p>
+            <a class="btn btn-primary" asp-page="/Owner/ProductEdit">Add your first bake</a>
+        }
     </section>
     return;
 }
@@ -43,7 +52,7 @@
 
     <section class="panel mb-4" aria-labelledby="day-heading">
         <h2 id="day-heading" class="h4 mb-3">Which day?</h2>
-        <input type="hidden" name="Input.Date" id="wiz-date" value="@(Model.Input.Date is { } date ? Format.Iso(date) : string.Empty)"/>
+        <input type="hidden" id="wiz-date" value="@(Model.Input.Date is { } date ? Format.Iso(date) : string.Empty)"/>
         <div class="day-layout">
             <div id="wizard-calendar"
                  class="bake-calendar"
@@ -391,7 +400,7 @@
                     <input class="form-check-input" asp-for="Input.IsPublished" role="switch" id="wiz-published"/>
                     <label class="form-check-label" for="wiz-published">Show this date on the website</label>
                 </div>
-                <div class="form-text">Turn this off to save it for later. Nobody sees it or gets an email until you show it.</div>
+                <div class="form-text">Turn this off to save it for later. Showing it later doesn't send an email. When you're ready, choose More, then Email everyone about it, on the pickup dates page.</div>
             </div>
         </div>
     </details>

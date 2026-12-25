@@ -118,60 +118,6 @@
     color: var(--color-primary);
 }
 
-.account-panel .row > .col-md-6 {
-    width: 100%;
-    max-width: 520px;
-}
-
-.account-panel .form-floating {
-    margin-bottom: 1rem !important;
-}
-
-/* Clean Little Drum floating labels (removes Bootstrap grey backdrop pill behind floating label) */
-.form-floating > .form-control,
-.form-floating > .form-select {
-    height: calc(3.65rem + 3px);
-    min-height: calc(3.65rem + 3px);
-    padding: 1.7rem 0.85rem 0.55rem;
-    border-radius: 0px;
-    background-color: var(--color-surface);
-    color: var(--color-primary);
-}
-
-.form-floating > .form-control:disabled,
-.form-floating > .form-control[readonly] {
-    background-color: var(--color-surface-tint);
-    color: var(--color-primary);
-    opacity: 1;
-}
-
-.form-floating > label {
-    padding: 1rem 0.85rem;
-    color: var(--color-muted);
-    font-family: var(--font-2);
-    font-size: 0.78rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-
-.form-floating > .form-control:focus ~ label,
-.form-floating > .form-control:not(:placeholder-shown) ~ label,
-.form-floating > .form-control:disabled ~ label,
-.form-floating > .form-select ~ label {
-    color: var(--color-muted);
-    transform: scale(0.82) translateY(-0.55rem) translateX(0.15rem);
-}
-
-.form-floating > .form-control:focus ~ label::after,
-.form-floating > .form-control:not(:placeholder-shown) ~ label::after,
-.form-floating > .form-control:disabled ~ label::after,
-.form-floating > .form-select ~ label::after,
-.form-floating > :disabled ~ label::after {
-    background-color: transparent !important;
-    border-radius: 0px !important;
-}
-
 /* Two dates and a button stay on one line */
 .finance-range {
     display: flex;
@@ -259,10 +205,6 @@
         flex: 1;
         width: auto;
     }
-}
-
-.account-panel hr {
-    display: none;
 }
 
 .account-header {
@@ -403,37 +345,32 @@ input[type="number"] {
 
 /* Styled scrollbars across textareas and scrollable containers (Little Drum palette) */
 textarea,
-.form-control,
-.ld-scroll {
+.form-control {
     scrollbar-width: thin;
     scrollbar-color: var(--color-primary) var(--color-surface-tint);
 }
 
 textarea::-webkit-scrollbar,
-.form-control::-webkit-scrollbar,
-.ld-scroll::-webkit-scrollbar {
+.form-control::-webkit-scrollbar {
     width: 10px;
     height: 10px;
 }
 
 textarea::-webkit-scrollbar-track,
-.form-control::-webkit-scrollbar-track,
-.ld-scroll::-webkit-scrollbar-track {
+.form-control::-webkit-scrollbar-track {
     background: var(--color-surface-tint);
     border-left: 1px solid var(--color-border-soft);
 }
 
 textarea::-webkit-scrollbar-thumb,
-.form-control::-webkit-scrollbar-thumb,
-.ld-scroll::-webkit-scrollbar-thumb {
+.form-control::-webkit-scrollbar-thumb {
     background: var(--color-primary);
     border: 2px solid var(--color-surface-tint);
     border-radius: 0px;
 }
 
 textarea::-webkit-scrollbar-thumb:hover,
-.form-control::-webkit-scrollbar-thumb:hover,
-.ld-scroll::-webkit-scrollbar-thumb:hover {
+.form-control::-webkit-scrollbar-thumb:hover {
     background: var(--color-secondary);
 }
 
@@ -946,11 +883,6 @@ body:has(.sticky-bag-bar) .customer-view-bar {
     flex: 1;
     height: var(--hairline);
     background: var(--color-border-soft);
-}
-
-.ok-auth-help {
-    border-top: var(--hairline) solid var(--color-border-soft);
-    color: var(--color-muted);
 }
 
 .ok-auth-footer {

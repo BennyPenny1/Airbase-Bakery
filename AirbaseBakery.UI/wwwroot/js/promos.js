@@ -13,6 +13,10 @@
     const subjInput = document.getElementById('promo-email-subject');
     const bodyInput = document.getElementById('promo-email-body');
 
+    const saveButtons = document.querySelectorAll('[data-promo-save]');
+    const typeSelect = document.getElementById('Input_DiscountType');
+    const valueInput = document.getElementById('Input_Value');
+
     const data = JSON.parse(document.getElementById('promo-data').textContent);
     const tplEveryone = data.everyone;
     const tplIndividual = data.individual;
@@ -28,7 +32,7 @@
         hiddenBox.replaceChildren();
         selected.forEach((user, id) => {
             const chip = document.createElement('span');
-            chip.className = 'm-badge m-badge--dark d-inline-flex align-items-center gap-1';
+            chip.className = 'm-badge m-badge--dark text-wrap text-break';
             chip.textContent = user.name ? `${user.name} (${user.email})` : user.email;
             const rm = document.createElement('button');
             rm.type = 'button';
@@ -51,21 +55,36 @@
         const restricted = !!restrictToggle?.checked;
         if (picker) picker.hidden = !restricted;
         if (scopeHint) scopeHint.textContent = restricted
-            ? 'Only selected customers can redeem this code.'
-            : 'Default: anyone can use this promo code.';
+            ? 'Only the customers you choose can use it.'
+            : 'Off: anyone can use this code.';
         if (emailHint) emailHint.textContent = restricted
-            ? 'Sends a personal email only to the selected customers.'
-            : 'Emails active subscribers & registered customers.';
+            ? 'Goes only to the customers you choose.'
+            : 'Goes to everyone who signed up for emails or has an account.';
         if (!userEditedEmail && subjInput && bodyInput) {
             const tpl = restricted ? tplIndividual : tplEveryone;
             subjInput.value = tpl.subject;
             bodyInput.value = tpl.body;
         }
-        if (emailFields) emailFields.hidden = !emailToggle?.checked;
+        const emailing = !!emailToggle?.checked;
+        if (emailFields) emailFields.hidden = !emailing;
+        saveButtons.forEach(button => {
+            button.textContent = emailing ? 'Create and email it' : 'Create promo code';
+            if (emailing) button.dataset.confirm = `Create this code and email it to ${restricted ? 'the customers you chose' : 'everyone'}?`;
+            else delete button.dataset.confirm;
+        });
+    }
+
+    function syncAmount() {
+        const percent = typeSelect.value === 'percent';
+        valueInput.min = valueInput.step = percent ? '1' : '0.01';
+        valueInput.max = percent ? '100' : '10000';
     }
 
     restrictToggle?.addEventListener('change', syncToggles);
     emailToggle?.addEventListener('change', syncToggles);
+    typeSelect.addEventListener('change', syncAmount);
+    // Enter would otherwise create the code while the owner is still choosing people.
+    searchInput?.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
 
     let debounce = null;
     searchInput?.addEventListener('input', () => {
@@ -77,13 +96,17 @@
                 .then(users => {
                     resultsBox.replaceChildren();
                     if (!users.length) {
-                        resultsBox.hidden = true;
+                        const none = document.createElement('div');
+                        none.className = 'list-group-item small text-muted';
+                        none.textContent = 'No customer matches that.';
+                        resultsBox.appendChild(none);
+                        resultsBox.hidden = false;
                         return;
                     }
                     users.forEach(u => {
                         const btn = document.createElement('button');
                         btn.type = 'button';
-                        btn.className = 'list-group-item list-group-item-action py-2 px-3 small text-start';
+                        btn.className = 'list-group-item list-group-item-action py-2 px-3 small text-start text-break';
                         btn.textContent = u.name ? `${u.name} — ${u.email}` : u.email;
                         btn.addEventListener('click', () => {
                             selected.set(u.id, u);
@@ -102,4 +125,5 @@
     data.recipients.forEach(u => selected.set(u.id, u));
     renderSelected();
     syncToggles();
+    syncAmount();
 })();

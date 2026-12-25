@@ -86,6 +86,13 @@ public static class StripePayloads
     }
 
 
+    public static string RefundEvent(string eventId, string intentId, int amount) =>
+        Envelope(eventId, "charge.refunded", new Dictionary<string, object?>
+        {
+            ["object"] = "charge", ["id"] = "ch_" + intentId, ["payment_intent"] = intentId,
+            ["amount_refunded"] = amount, ["refunded"] = true
+        });
+
     /// <summary>Parses a payload without verifying a signature, as the webhook service does after verification.</summary>
     public static Event Parse(string payload) => EventUtility.ParseEvent(payload, false);
 

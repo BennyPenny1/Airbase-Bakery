@@ -219,7 +219,7 @@
     color: var(--color-primary);
 }
 
-.catalog-pickup-grid ::deep .pickup-details summary {
+.catalog-pickup-grid ::deep .bake-details summary {
     font-family: var(--font-1);
     color: var(--color-primary);
     cursor: pointer;

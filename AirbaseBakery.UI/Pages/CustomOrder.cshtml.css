@@ -79,30 +79,6 @@
     color: var(--color-secondary);
 }
 
-.custom-pickup-box {
-    padding: var(--sp-4) var(--sp-5);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-}
-
-.custom-pickup-label {
-    font-family: var(--font-1);
-    font-size: var(--text-xs);
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    color: var(--color-secondary);
-}
-
-.custom-pickup-date {
-    font-family: var(--font-1);
-    font-size: 22px;
-    font-weight: 800;
-    color: var(--color-primary);
-}
-
 .custom-owner-note {
     padding: var(--sp-4);
     border-radius: var(--radius-none);
@@ -130,17 +106,6 @@
     font-family: var(--font-1);
     font-size: 17px;
     font-weight: 800;
-    color: var(--color-primary);
-}
-
-.baking-notice {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--sp-3);
-    padding: var(--sp-4);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
     color: var(--color-primary);
 }
 

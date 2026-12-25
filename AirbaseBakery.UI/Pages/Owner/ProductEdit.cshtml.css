@@ -2,11 +2,19 @@
     max-width: 100%;
 }
 
-@media (min-width: 992px) {
-    .catalog-photos-sticky {
-        position: sticky;
-        top: 84px;
-    }
+.save-bar {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    margin-top: 1.5rem;
+    padding: 12px 0;
+    border-top: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
 }
 
 .catalog-favorite-box,
@@ -33,23 +41,6 @@
     height: 100%;
     object-fit: cover;
     display: block;
-}
-
-.catalog-sale-note {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--sp-2);
-    padding: var(--sp-3) var(--sp-4);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-}
-
-.catalog-sale-note .icon {
-    color: var(--color-secondary);
-    flex: none;
-    margin-top: 2px;
 }
 
 .rolling-preview {
@@ -92,20 +83,6 @@
 .rolling-preview-tiers ::deep .tier-avg {
     color: var(--color-muted);
     font-size: var(--text-xs);
-}
-
-#sale-calendar {
-    margin-top: var(--sp-2);
-}
-
-.image-preview {
-    width: 100%;
-    max-width: 280px;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    border-radius: var(--radius-none);
-    border: var(--hairline) solid var(--color-primary);
-    background: var(--color-surface-tint);
 }
 
 .photo-preview-panel {
@@ -167,14 +144,6 @@
     height: 100%;
     object-fit: cover;
     display: block;
-}
-
-.recipe-ingredients-empty {
-    padding: var(--sp-4);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-    border: 2px dashed var(--color-border-soft);
-    margin-top: var(--sp-3);
 }
 
 .recipe-ingredients-list {

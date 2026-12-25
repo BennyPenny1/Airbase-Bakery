@@ -21,6 +21,41 @@
     </div>
 </header>
 
+@if (Model.CallingOff is { } plan)
+{
+    <section class="panel mb-4" aria-labelledby="call-off-heading">
+        <h2 id="call-off-heading" class="h4 mb-2">Call off @Format.LongDate(plan.Date)?</h2>
+        <form method="post" asp-page-handler="CallOff">
+            <input type="hidden" name="date" value="@Format.Iso(plan.Date)"/>
+            @if (plan.Orders == 0)
+            {
+                <p>Nobody has a paid order to refund. The date comes off the website.</p>
+            }
+            else
+            {
+                <p>
+                    @plan.Orders paid order@(plan.Orders == 1 ? "" : "s"), custom orders included, will be refunded in full:
+                    <strong class="tabular-nums">@Format.Money(plan.Cents)</strong>. Each customer gets an email with your note.
+                    The date comes off the website. Refunds can't be undone.
+                </p>
+            }
+            @if (plan.Unpaid > 0)
+            {
+                <p>@plan.Unpaid custom order@(plan.Unpaid == 1 ? "" : "s") nobody has paid for yet will be cancelled, and @(plan.Unpaid == 1 ? "that customer gets" : "those customers get") an email too.</p>
+            }
+            @if (plan.Orders + plan.Unpaid > 0)
+            {
+                <label class="form-label" for="call-off-reason">Your note to them</label>
+                <input class="form-control mb-3" id="call-off-reason" name="reason" maxlength="500" value="I'm so sorry, I have to call off this pickup."/>
+            }
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary">@(plan.Orders == 0 ? "Call it off" : "Call it off and refund everyone")</button>
+                <a class="btn btn-outline-primary" asp-page="/Owner/PickupDates">Never mind</a>
+            </div>
+        </form>
+    </section>
+}
+
 @if (Model.NextOrderTallyCount > 0)
 {
     <section class="panel mb-4 surface-brass d-flex flex-wrap justify-content-between align-items-center gap-3" aria-labelledby="tally-banner-heading">
@@ -124,9 +159,14 @@ else
                                 </form>
                             }
                             <form method="post" asp-page-handler="TogglePublish" asp-route-id="@day.Id">
-                                <button type="submit" class="dropdown-item">@(day.IsPublished ? "Hide from the website" : "Show on the website")</button>
+                                <button type="submit" class="dropdown-item"
+                                        data-confirm="@(day.IsPublished && Model.PaidDates.Contains(day.Date) ? "Hide this date? Nobody new can order. The paid orders you have stay, and nobody is emailed or refunded." : null)">@(day.IsPublished ? "Hide from the website" : "Show on the website (sends no email)")</button>
                             </form>
-                            @if (drop.PaidOrderCount == 0)
+                            @if (Model.PaidDates.Contains(day.Date))
+                            {
+                                <a class="dropdown-item text-danger" asp-page="/Owner/PickupDates" asp-route-callOff="@Format.Iso(day.Date)">Call it off</a>
+                            }
+                            else
                             {
                                 <form method="post" asp-page-handler="Delete" asp-route-id="@day.Id">
                                     <button type="submit" class="dropdown-item text-danger" data-confirm="Delete @Format.LongDate(day.Date)? Nobody has ordered for it. This can't be undone.">Delete</button>
@@ -144,31 +184,20 @@ else
 {
     <details>
         <summary class="h5">Past pickup dates (@Model.Past.Count)</summary>
-        <div class="table-responsive mt-3">
-            <table class="table align-middle mb-0 tabular-nums">
-                <thead>
-                <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col" class="text-end">Orders</th>
-                    <th scope="col" class="text-end">Rolls sold</th>
-                    <th scope="col"><span class="visually-hidden">Actions</span></th>
-                </tr>
-                </thead>
-                <tbody>
-                @foreach (PickupDaySnapshot drop in Model.Past)
-                {
-                    <tr>
-                        <th scope="row" class="text-nowrap">@Format.Date(drop.PickupDay.Date)</th>
-                        <td class="text-end">@drop.PaidOrderCount</td>
-                        <td class="text-end">@drop.TotalReserved</td>
-                        <td class="text-end text-nowrap">
-                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">See orders</a>
-                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDateWizard" asp-route-copy="@drop.PickupDay.Id">Do it again</a>
-                        </td>
-                    </tr>
-                }
-                </tbody>
-            </table>
+        <div class="owner-lineup mt-3 tabular-nums">
+            @foreach (PickupDaySnapshot drop in Model.Past)
+            {
+                <div class="owner-lineup__row">
+                    <div>
+                        <strong>@Format.Date(drop.PickupDay.Date)</strong>
+                        <div class="small text-muted">@drop.PaidOrderCount order@(drop.PaidOrderCount == 1 ? "" : "s"), @drop.TotalReserved roll@(drop.TotalReserved == 1 ? "" : "s") sold</div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">See orders</a>
+                        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDateWizard" asp-route-copy="@drop.PickupDay.Id">Do it again</a>
+                    </div>
+                </div>
+            }
         </div>
     </details>
 }

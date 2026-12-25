@@ -66,13 +66,15 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = false;
         options.User.RequireUniqueEmail = true;
+        options.User.AllowedUserNameCharacters += "'"; // the email is the username, and o'brien@ is a real address
         options.Password.RequiredLength = 10;
         options.Lockout.AllowedForNewUsers = true;
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<StoreDbContext>();
+    .AddEntityFrameworkStores<StoreDbContext>()
+    .AddErrorDescriber<PlainIdentityErrors>();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.HttpOnly = true;
@@ -156,8 +158,8 @@ app.UseStatusCodePagesWithReExecute("/Error", "?code={0}");
 app.UseHttpsRedirection();
 app.UseResponseCompression();
 
-// One structured event per request: method, path, status and timing only (no query string, headers or body).
-app.UseSerilogRequestLogging();
+// One structured event per request: method, path, status and timing only (no query string, headers, body or private link codes).
+app.UseSerilogRequestLogging(options => options.GetMessageTemplateProperties = PrivateLinks.LogProperties);
 
 app.UseRouting();
 app.UseRateLimiter();

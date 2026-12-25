@@ -37,12 +37,25 @@
         const seasons = list(board.dataset.seasons).map((range) => range.split("/"));
         const buttonText = byId("wiz-submit-label").textContent;
 
-        // Text that follows the chosen day until the owner types their own.
+        // The browser ignores <noscript>, but a page swapped in by htmx can still hold its date field.
+        board.querySelector("noscript")?.remove();
+        dateInput.name = "Input.Date";
+
+        // Wording that follows the chosen day for as long as it still says what the site wrote.
+        const longDay = (iso) => words(iso, {weekday: "long", month: "long", day: "numeric"});
+        const wording = {
+            "wiz-email-subject": (iso) => `Fresh cinnamon rolls open for pickup — ${longDay(iso)}!`,
+            "wiz-email-headline": (iso) => `${longDay(iso)} Bake Is Open`
+        };
+        if (!editing) wording["wiz-title"] = (iso) => `${words(iso, {weekday: "long"})} Bake`;
+
+        // The deadlines keep their distance from the pickup day until the owner sets one.
         const typed = new Set();
         form.addEventListener("input", (event) => typed.add(event.target.id));
-        const follow = (id, value) => {
-            if (!typed.has(id)) byId(id).value = value;
-        };
+        const gaps = {};
+        for (const id of ["wiz-cutoff", "wiz-refund-deadline"]) {
+            if (dateInput.value && byId(id).value) gaps[id] = Math.max(0, daysBetween(byId(id).value, dateInput.value));
+        }
 
         const canPick = (iso) => (editing || iso >= today) && !taken.has(iso) && !daysOff.has(iso);
 
@@ -50,18 +63,13 @@
             if (!canPick(iso)) return;
             const previous = dateInput.value;
             dateInput.value = iso;
-            const weekday = words(iso, {weekday: "long"});
-            const day = words(iso, {weekday: "long", month: "long", day: "numeric"});
-            if (!editing) follow("wiz-title", `${weekday} Bake`);
-            follow("wiz-email-subject", `Fresh cinnamon rolls open for pickup — ${day}!`);
-            follow("wiz-email-headline", `${day} Bake Is Open`);
-            if (previous) {
-                for (const id of ["wiz-cutoff", "wiz-refund-deadline"]) {
-                    const input = byId(id);
-                    if (!input.value) continue;
-                    const moved = addDays(iso, daysBetween(previous, input.value));
-                    follow(id, moved < today ? today : moved);
-                }
+            for (const [id, write] of Object.entries(wording)) {
+                if (byId(id).value === (previous ? write(previous) : "")) byId(id).value = write(iso);
+            }
+            for (const [id, gap] of Object.entries(gaps)) {
+                if (typed.has(id)) continue;
+                const moved = addDays(iso, -gap);
+                byId(id).value = moved < today ? today : moved;
             }
             leaveOutOfSeason(iso);
             refresh();

@@ -1,6 +1,9 @@
 using System.Security.Claims;
 using AirbaseBakery.Core.Cart;
+using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Infrastructure;
 
@@ -20,6 +23,7 @@ public sealed class LiveCartService(
     CartCookie cartCookie,
     CartPricing pricing,
     PickupScheduleService schedule,
+    StoreDbContext db,
     IHttpContextAccessor http)
 {
     private LiveCartState? cached;
@@ -48,6 +52,15 @@ public sealed class LiveCartService(
         string? customerId = http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
         schedule.CurrentCustomerId = customerId;
         pricing.CurrentCustomerId = customerId;
+        if (cartCookie.OrderId is { } orderId &&
+            await db.Orders.AnyAsync(
+                o => o.Id == orderId &&
+                     (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding || o.PaymentStatus == PaymentStatuses.Refunded),
+                cancellationToken))
+        {
+            cartCookie.Clear(); // paid, even if they closed the page before seeing it, so it can't be bought twice
+        }
+
         IReadOnlyDictionary<int, int> rawItems = cartCookie.Read();
         if (rawItems.Count == 0)
         {
@@ -118,9 +131,11 @@ public sealed class LiveCartService(
                     string? moved = cookieDate is { } wanted && wanted != effectiveDate
                         ? $"Ordering closed for {Format.Date(wanted)}, so your cart moved to {Format.Date(effectiveDate.Value)}."
                         : null;
-                    string? fewer = summary.UnavailableProductIds.Count > 0 || qtyChanged
+                    bool soldOut = summary.UnavailableProductIds.Count > 0 ||
+                                   summary.Lines.Any(l => l.RemainingStock < rawItems.GetValueOrDefault(l.ProductId));
+                    string? fewer = soldOut
                         ? "Some rolls sold out, so your cart has fewer than you picked."
-                        : null;
+                        : qtyChanged ? "An amount in your cart changed to fit the limit for that roll." : null;
                     string notice = string.Join(" ", new[] { moved, fewer }.OfType<string>());
                     cartCookie.Sync(effectiveDate, syncedItems, notice.Length > 0 ? notice : null);
                     wasPruned = summary.UnavailableProductIds.Count > 0 || qtyChanged;

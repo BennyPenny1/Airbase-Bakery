@@ -7,7 +7,6 @@
         root.dataset.ingredientsBound = "true";
 
         var list = root.querySelector("[data-ingredient-list]");
-        var emptyState = root.querySelector("[data-ingredient-empty]");
         var countPill = root.querySelector("[data-ingredient-count]");
         var addBtn = root.querySelector("[data-ingredient-add]");
         var template = document.getElementById("recipe-ingredient-row-template");
@@ -31,9 +30,6 @@
                 });
             });
 
-            if (emptyState) {
-                emptyState.hidden = rows.length > 0;
-            }
             if (countPill) {
                 countPill.textContent = rows.length + " ingredient" + (rows.length === 1 ? "" : "s");
             }

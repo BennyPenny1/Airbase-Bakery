@@ -140,26 +140,27 @@
                 {
                     <span class="status-pill status-SoldOut">
                         <icon name="lock" size="13"/>
-                        <span>You stopped orders. These are your final numbers.</span>
+                        <span>You stopped orders</span>
                     </span>
                 }
                 else if (Model.OrderingStatus == PlannerModel.OrderingStatusState.CutoffPassed)
                 {
                     <span class="status-pill status-Collected">
                         <icon name="clock" size="13"/>
-                        <span>Orders are closed. These are your final numbers.</span>
+                        <span>Orders closed</span>
                     </span>
                 }
                 else
                 {
                     <span class="status-pill status-Published">
-                        <span>Still taking orders, so numbers can go up</span>
+                        <span>Taking orders</span>
                     </span>
                 }
                 @if (!selected.PickupDay.IsPublished)
                 {
                     <span class="status-pill status-Draft">Hidden</span>
                 }
+                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? "Numbers can still go up." : "These are your final numbers.")</span>
             </div>
 
             <h2 id="planner-status-heading" class="h4 mb-1">

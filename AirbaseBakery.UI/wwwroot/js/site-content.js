@@ -1,11 +1,32 @@
-// Site content: hide the empty placeholder once a photo is chosen.
+// Content & photos: show the photo each spot will get, whether it's a new file or one of the roll photos.
 (function () {
-    document.querySelectorAll('input[type="file"][data-slot-empty]').forEach(function (input) {
-        input.addEventListener('change', function () {
-            var empty = document.querySelector(input.dataset.slotEmpty);
-            if (empty && input.files && input.files[0]) {
-                empty.hidden = true;
-            }
+    document.querySelectorAll("[data-photo-slot]").forEach(function (slot) {
+        var file = slot.querySelector("input[type=file]");
+        var pick = slot.querySelector("select");
+        var remove = slot.querySelector("input[type=checkbox]");
+        var preview = slot.querySelector("img");
+        var empty = slot.querySelector("[data-slot-empty]");
+        var current = preview.getAttribute("src");
+
+        function show(url) {
+            preview.hidden = !url;
+            empty.hidden = !!url;
+            if (url) preview.src = url;
+        }
+
+        // site.js shows the chosen file itself (data-preview).
+        file.addEventListener("change", function () {
+            var chosen = file.files.length > 0;
+            if (pick) pick.value = "";
+            if (chosen && remove) remove.checked = false;
+            if (chosen) empty.hidden = true;
+            else show(current);
+        });
+
+        if (pick) pick.addEventListener("change", function () {
+            file.value = "";
+            if (pick.value && remove) remove.checked = false;
+            show(pick.selectedOptions[0].dataset.photoUrl || current);
         });
     });
 })();

@@ -58,8 +58,8 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
         await db.SaveChangesAsync();
         TempData.Success(
             product.IsAvailable
-                ? $"{product.Name} is now showing in the shop."
-                : $"{product.Name} is now hidden from the shop.");
+                ? $"{product.Name} is back. Customers can order it on the pickup dates it's on."
+                : $"{product.Name} is put away. Customers can't order it until you bring it back.");
         return RedirectToPage();
     }
 
@@ -117,7 +117,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
         db.Products.Add(copy);
         await db.SaveChangesAsync();
 
-        TempData.Success($"Duplicated {source.Name}. It's hidden from the shop until you're ready to publish.");
+        TempData.Success($"This is a copy of {source.Name}. Customers can't order it until you turn on “Ready to sell”.");
         return RedirectToPage("/Owner/ProductEdit", new { id = copy.Id, });
     }
 
@@ -132,14 +132,9 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
         db.Products.Remove(product);
         await db.SaveChangesAsync();
         // Past orders keep their own copy of the name and price, so deleting a listing never changes order history.
-        foreach (string path in product.Images.Select(i => i.ImagePath)
-                     .Append(product.ImagePath ?? string.Empty)
-                     .Append(product.TopDownImagePath ?? string.Empty)
-                     .Where(p => !string.IsNullOrWhiteSpace(p))
-                     .Distinct())
-        {
-            await images.DeleteAsync(path);
-        }
+        await images.DeleteUnusedAsync(
+            db,
+            product.Images.Select(i => i.ImagePath).Append(product.ImagePath).Append(product.TopDownImagePath));
 
         TempData.Success($"{product.Name} was deleted.");
         return RedirectToPage();

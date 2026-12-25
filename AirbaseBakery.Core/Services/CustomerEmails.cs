@@ -118,13 +118,15 @@ public static partial class CustomerEmails
         return Message(to, $"Refund confirmation for Airbase Bakery order #{order.Id}", text, "Your refund is on its way", html, look);
     }
 
-    public static EmailMessage RequestReceived(string to, string name, string url, EmailLook look)
+    /// <summary>Leaves out the name that was typed: anyone can put any address in the form, and any words in the name.</summary>
+    public static EmailMessage RequestReceived(string to, string url, EmailLook look)
     {
+        const string thanks = "Thank you! I got your request.";
         const string next = "Nothing is booked or charged yet. I'll look at it and email you a price or a question.";
-        string html = EmailLayout.Paragraph($"Hi {name}, thank you! I got your request.") +
+        string html = EmailLayout.Paragraph(thanks) +
                       EmailLayout.Paragraph(next) +
                       EmailLayout.Button(url, "Add something or ask a question");
-        return Message(to, "I got your request", [$"Hi {name}, thank you! I got your request.", next, $"Add something or ask a question:\n{url}"],
+        return Message(to, "I got your request", [thanks, next, $"Add something or ask a question:\n{url}"],
             "Request received", html, look);
     }
 

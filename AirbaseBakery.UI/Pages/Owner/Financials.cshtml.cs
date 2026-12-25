@@ -49,25 +49,21 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     // Filtered range KPIs
     public long OnlineRevenue { get; private set; }
     public long RecordedRevenue { get; private set; }
-    public long TotalDiscounts { get; private set; }
     public long TotalSales => OnlineRevenue + RecordedRevenue;
     public long BakeCosts => Products.Sum(p => p.CostCents);
     public long OtherExpenses => Purchases.Where(p => !p.IncludedInBakeCosts).Sum(p => p.AmountCents);
-    public long TotalCosts => BakeCosts + OtherExpenses;
     public long EstimatedNet => TotalSales - BakeCosts - OtherExpenses;
     public decimal NetMarginPercent => TotalSales > 0 ? Math.Round(EstimatedNet * 100m / TotalSales, 1) : 0m;
-    public long TaxReserveEstimate => EstimatedNet > 0 ? (long)Math.Round(EstimatedNet * 0.25m, MidpointRounding.AwayFromZero) : 0;
     public int MissingCosts => Products.Sum(p => p.MissingCosts);
     public int OrderCount { get; private set; }
-    public int TotalRollsSold { get; private set; }
     public long AverageOrderValue => OrderCount > 0 ? TotalSales / OrderCount : 0;
 
     public List<Purchase> Purchases { get; private set; } = [];
     public List<ProductMargin> Products { get; private set; } = [];
     public List<MonthlyPnlRow> MonthlyPnl { get; private set; } = [];
     public List<LedgerEntry> Ledger { get; private set; } = [];
-    public List<(string Label, long AmountCents, string Color)> SankeyIn { get; private set; } = [];
-    public List<(string Label, long AmountCents, string Color)> SankeyOut { get; private set; } = [];
+    public List<(string Label, long AmountCents)> SankeyIn { get; private set; } = [];
+    public List<(string Label, long AmountCents)> SankeyOut { get; private set; } = [];
     public List<(int Id, string Name)> ProductChoices { get; private set; } = [];
     public string ChartsJson { get; private set; } = "{}";
 
@@ -120,15 +116,15 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
     public class PurchaseInput
     {
-        [Required]
+        [Required(ErrorMessage = "Choose the date.")]
         public DateOnly? Date { get; set; }
 
-        [Required]
+        [Required(ErrorMessage = "Say what you bought.")]
         [StringLength(200)]
         public string Description { get; set; } = string.Empty;
 
-        [Required]
-        [Range(typeof(decimal), "0.01", "1000000")]
+        [Required(ErrorMessage = "Enter the amount.")]
+        [Range(typeof(decimal), "0.01", "1000000", ErrorMessage = "Enter an amount above zero.")]
         [Display(Name = "Amount (USD)")]
         public decimal? Amount { get; set; }
 
@@ -149,11 +145,11 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
     public class QuickPaymentInput
     {
-        [Required]
+        [Required(ErrorMessage = "Choose the date.")]
         public DateOnly? Date { get; set; }
 
-        [Required]
-        [Range(typeof(decimal), "0.01", "1000000")]
+        [Required(ErrorMessage = "Enter the amount.")]
+        [Range(typeof(decimal), "0.01", "1000000", ErrorMessage = "Enter an amount above zero.")]
         [Display(Name = "Amount (USD)")]
         public decimal? Amount { get; set; }
 
@@ -213,7 +209,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 IncludedInBakeCosts = Input.IncludedInBakeCosts
             });
         await db.SaveChangesAsync();
-        TempData.Success("Purchase recorded to your permanent financial ledger.");
+        TempData.Success("Cost saved.");
         return RedirectToPage(null, null, new { range = Range, from = FormatIso(From), to = FormatIso(To) }, "purchases");
     }
 
@@ -280,7 +276,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
         db.Purchases.Remove(purchase);
         await db.SaveChangesAsync();
-        TempData.Success("Purchase deleted.");
+        TempData.Success("Cost deleted.");
         return RedirectToPage(null, null, new { range = Range, from = FormatIso(From), to = FormatIso(To) }, "purchases");
     }
 
@@ -445,11 +441,9 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 string.IsNullOrWhiteSpace(mp.PaymentMethod) ? PaymentMethods.Other : mp.PaymentMethod));
         }
 
-        TotalDiscounts = filteredOrders.Sum(o => o.DiscountCents);
         OnlineRevenue = filteredOrders.Sum(o => o.TotalCents);
         RecordedRevenue = filteredManual.Sum(p => p.AmountCents);
         OrderCount = filteredOrders.Count + filteredManual.Count;
-        TotalRollsSold = saleLines.Sum(l => l.Quantity);
 
         Products = saleLines
             .GroupBy(l => (l.ProductId, Name: l.ProductId is null ? l.Name : null))
@@ -608,7 +602,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         var expenseByCategory = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         if (BakeCosts > 0)
         {
-            expenseByCategory["Bake costs (COGS)"] = BakeCosts;
+            expenseByCategory["Baking costs"] = BakeCosts;
         }
         foreach (Purchase p in Purchases.Where(x => !x.IncludedInBakeCosts))
         {
@@ -617,29 +611,25 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         }
 
         // Build Sankey flows: Money In by payment channel -> Costs & Expenses by category + Net Profit
-        string[] inColors = ["#24477e", "#3d6b99", "#5b84b1", "#2b8a8a", "#6d5b97", "#7c6855"];
-        var sankeyIn = new List<(string Label, long AmountCents, string Color)>();
-        int inIdx = 0;
+        var sankeyIn = new List<(string Label, long AmountCents)>();
         foreach (KeyValuePair<string, long> kv in channelTotals.OrderByDescending(x => x.Value))
         {
-            sankeyIn.Add((kv.Key, kv.Value, inColors[inIdx++ % inColors.Length]));
+            sankeyIn.Add((kv.Key, kv.Value));
         }
         if (EstimatedNet < 0)
         {
-            sankeyIn.Add(("Uncovered costs", -EstimatedNet, "#a01f25"));
+            sankeyIn.Add(("Uncovered costs", -EstimatedNet));
         }
         SankeyIn = sankeyIn;
 
-        string[] outColors = ["#c27c2c", "#a01f25", "#b55d3c", "#8c4a5e", "#7d6b4f", "#5e6f82", "#9c6f44"];
-        var sankeyOut = new List<(string Label, long AmountCents, string Color)>();
-        int outIdx = 0;
+        var sankeyOut = new List<(string Label, long AmountCents)>();
         foreach (KeyValuePair<string, long> kv in expenseByCategory.OrderByDescending(x => x.Value))
         {
-            sankeyOut.Add((kv.Key, kv.Value, outColors[outIdx++ % outColors.Length]));
+            sankeyOut.Add((kv.Key, kv.Value));
         }
         if (EstimatedNet > 0)
         {
-            sankeyOut.Add(($"Estimated net ({NetMarginPercent:0.0}%)", EstimatedNet, "#1a6b4e"));
+            sankeyOut.Add(($"Estimated net ({NetMarginPercent:0.0}%)", EstimatedNet));
         }
         SankeyOut = sankeyOut;
 

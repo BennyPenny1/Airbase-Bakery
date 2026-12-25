@@ -14,13 +14,9 @@
 
 <section class="panel mb-4">
     <form method="get" class="row g-3 align-items-end">
-        <div class="col-md-3">
-            <label class="form-label" for="verify-id">Order # <span class="text-muted fw-normal">(optional)</span></label>
-            <input class="form-control tabular-nums" id="verify-id" name="id" type="number" min="1" value="@Model.Id" placeholder="e.g. 42"/>
-        </div>
-        <div class="col-md-6">
+        <div class="col-md-9">
             <label class="form-label" for="verify-code">Confirmation code</label>
-            <input class="form-control text-uppercase" id="verify-code" name="code" value="@Model.Code" placeholder="AB-XXXX-XXXX" required/>
+            <input class="form-control text-uppercase" id="verify-code" name="code" value="@Model.Code" placeholder="AB-XXXX-XXXX" autocomplete="off" required/>
         </div>
         <div class="col-md-3">
             <button type="submit" class="btn btn-primary w-100">Check</button>
@@ -87,8 +83,6 @@
                 {
                     <form method="post" asp-page-handler="MarkPickedUp">
                         <input type="hidden" name="orderId" value="@order.Id"/>
-                        <input type="hidden" name="sig" value="@Model.Sig"/>
-                        <input type="hidden" name="code" value="@Model.Code"/>
                         <button type="submit" class="btn btn-primary">Mark as picked up</button>
                     </form>
                 }

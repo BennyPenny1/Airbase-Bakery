@@ -22,6 +22,7 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
         new("announcement", "Pickup announcement", "You send it to subscribers from this page"),
         new("paid-customers", "Update for paid customers", "You send it for one pickup date from this page"),
         new("order-confirmed", "Order confirmed", "Right after a customer pays"),
+        new("request-received", "Request received", "Right after someone sends a custom request"),
         new("ready", "Ready for pickup", "When you mark an order ready"),
         new("message", "Message from you", "When you write to a customer"),
         new("refund", "Refund", "When you refund an order"),
@@ -113,6 +114,8 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
                     look);
             case "order-confirmed":
                 return CustomerEmails.OrderConfirmed(order, to, name, "SAMPLE-1024", origin + SamplePath, instructions, SamplePlace, look);
+            case "request-received":
+                return CustomerEmails.RequestReceived(to, origin + SamplePath, look);
             case "ready":
                 return CustomerEmails.ReadyForPickup(order, to, instructions, SamplePlace, look);
             case "message":

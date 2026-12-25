@@ -40,7 +40,7 @@ public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpCo
         return cached = IsOwner
             ? new Counts(
                 await db.Conversations.CountAsync(c => c.NeedsReply),
-                await db.CustomRequests.CountAsync(r => r.Status == CustomRequestStatuses.New || (r.Status == string.Empty && r.HandledAt == null)),
+                await db.CustomRequests.CountAsync(r => r.Status == CustomRequestStatuses.New),
                 (await progress.UntoldAsync()).Count)
             : new Counts(await db.Conversations.CountAsync(c => c.CustomerId == userId && c.CustomerUnread), 0, 0);
     }

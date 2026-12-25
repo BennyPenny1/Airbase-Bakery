@@ -20,17 +20,21 @@ public class LoginModel(SignInManager<IdentityUser> signInManager, ILogger<Login
 
     public class InputModel
     {
-        [Required]
-        [EmailAddress]
+        [Required(ErrorMessage = "Enter your email.")]
+        [EmailAddress(ErrorMessage = "That doesn't look like an email address.")]
         public string Email { get; set; } = string.Empty;
 
-        [Required]
+        [Required(ErrorMessage = "Enter your password.")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = string.Empty;
 
         [Display(Name = "Keep me signed in")]
         public bool RememberMe { get; set; }
     }
+
+    /// <summary>They came here to finish an order, so the page says their cart is safe.</summary>
+    internal static bool IsFromCart(string? returnUrl) =>
+        returnUrl?.StartsWith("/Cart", StringComparison.OrdinalIgnoreCase) == true;
 
     public async Task OnGetAsync(string? returnUrl = null)
     {
@@ -55,7 +59,7 @@ public class LoginModel(SignInManager<IdentityUser> signInManager, ILogger<Login
         }
 
         Microsoft.AspNetCore.Identity.SignInResult result = await signInManager.PasswordSignInAsync(
-            Input.Email,
+            Input.Email.Trim(),
             Input.Password,
             Input.RememberMe,
             lockoutOnFailure: true);
@@ -74,10 +78,10 @@ public class LoginModel(SignInManager<IdentityUser> signInManager, ILogger<Login
         if (result.IsLockedOut)
         {
             logger.LogWarning("User account locked out.");
-            return RedirectToPage("./Lockout");
+            return RedirectToPage("./Lockout", new { returnUrl });
         }
 
-        ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+        ModelState.AddModelError(string.Empty, "That email or password isn't right. Please check both and try again.");
         return Page();
     }
 }

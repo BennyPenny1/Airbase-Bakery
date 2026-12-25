@@ -1,10 +1,15 @@
 @page
 @model AirbaseBakery.UI.Areas.Identity.Pages.Account.RegisterModel
-@{ ViewData["Title"] = "Create an account"; }
+@{
+    ViewData["Title"] = "Create an account";
+    string subtitle = AirbaseBakery.UI.Areas.Identity.Pages.Account.LoginModel.IsFromCart(Model.ReturnUrl)
+        ? "Your cart is saved. Create an account to finish your order."
+        : "Create an account to reserve from the pickup lineup and save your order confirmations.";
+}
 <div class="mx-auto account-form-width my-4">
     <div class="ok-auth-card">
         <partial name="_AuthCard"
-                 model='("Welcome", "Create an account", "Create an account to reserve from the pickup lineup and save your order confirmations.")'/>
+                 model='("Welcome", "Create an account", subtitle)'/>
         <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post" class="ok-auth-body">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 

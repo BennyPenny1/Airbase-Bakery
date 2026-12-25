@@ -20,6 +20,12 @@
     {
         <p class="text-muted mb-0">Pickup @Format.LongDate(order.PickupDate)</p>
     }
+    @if (Model.Conversation.CustomRequest is { Status: CustomRequestStatuses.Quoted, QuoteToken: { } quote })
+    {
+        <a class="m-btn mt-3" asp-page="/CustomOrder" asp-route-token="@quote">
+            <span class="m-btn__label">See the price and pay</span>
+        </a>
+    }
 
     <partial name="_ConversationMessages" model="new ConversationView(Model.Conversation, false)"/>
 

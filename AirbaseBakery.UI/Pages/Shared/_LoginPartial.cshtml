@@ -1,6 +1,13 @@
 @using AirbaseBakery.Core.Security
 @using Microsoft.AspNetCore.Identity
 @inject SignInManager<IdentityUser> SignInManager
+@{
+    // Signing in brings people back to the page they were on.
+    string path = Context.Request.Path.Value ?? "/";
+    string? comeBack = path.StartsWith("/Identity", StringComparison.OrdinalIgnoreCase) ? (string?)Context.Request.Query["returnUrl"]
+        : path is "/" or "/Error" || !HttpMethods.IsGet(Context.Request.Method) ? null
+        : path + Context.Request.QueryString;
+}
 <div class="ld-auth-inline">
     @if (SignInManager.IsSignedIn(User))
     {
@@ -35,8 +42,8 @@
     }
     else
     {
-        <a class="m-link m-text-4" asp-area="Identity" asp-page="/Account/Login">Sign in</a>
-        <a class="m-btn ld-btn-join" asp-area="Identity" asp-page="/Account/Register">
+        <a class="m-link m-text-4" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@comeBack">Sign in</a>
+        <a class="m-btn ld-btn-join" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="@comeBack">
             <span class="m-btn__label">Join</span>
         </a>
     }

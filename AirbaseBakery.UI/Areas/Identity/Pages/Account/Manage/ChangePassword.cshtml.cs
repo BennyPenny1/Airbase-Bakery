@@ -44,11 +44,7 @@ public class ChangePasswordModel(
         IdentityResult result = await userManager.ChangePasswordAsync(user, Input.OldPassword, Input.NewPassword);
         if (!result.Succeeded)
         {
-            foreach (IdentityError error in result.Errors)
-            {
-                ModelState.AddModelError("Input.NewPassword", error.Description);
-            }
-
+            ModelState.AddIdentityErrors(result, "Input.NewPassword");
             return Page();
         }
 

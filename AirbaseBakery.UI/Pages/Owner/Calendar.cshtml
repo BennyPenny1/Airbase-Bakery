@@ -69,7 +69,15 @@
                 </div>
                 <span asp-validation-for="From" class="text-danger small d-block"></span>
                 <span asp-validation-for="To" class="text-danger small d-block"></span>
-                <button class="btn btn-primary mt-3">Take these days off</button>
+                @if (Model.PaidOnThoseDays > 0)
+                {
+                    <p class="mt-3 mb-0" role="alert">
+                        @Model.PaidOnThoseDays paid order@(Model.PaidOnThoseDays == 1 ? " is" : "s are") booked on those days. Taking the days off only stops new orders.
+                        To refund the ones you have, tap the day on the calendar and choose Call it off.
+                    </p>
+                    <input type="hidden" name="KeepOrders" value="true"/>
+                }
+                <button class="btn btn-primary mt-3">@(Model.PaidOnThoseDays > 0 ? "Keep the orders and take the days off" : "Take these days off")</button>
             </form>
             @if (Model.TimeOff.Count > 0)
             {

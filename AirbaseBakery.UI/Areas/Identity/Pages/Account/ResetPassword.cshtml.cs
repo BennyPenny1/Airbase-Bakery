@@ -1,10 +1,9 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.AspNetCore.WebUtilities;
 
 namespace AirbaseBakery.UI.Areas.Identity.Pages.Account;
 
@@ -14,20 +13,23 @@ public class ResetPasswordModel(UserManager<IdentityUser> userManager) : PageMod
     [BindProperty]
     public InputModel Input { get; set; } = new();
 
+    [BindProperty(SupportsGet = true)]
+    public string? ReturnUrl { get; set; }
+
     public class InputModel
     {
-        [Required]
-        [EmailAddress]
+        [Required(ErrorMessage = "Enter your email.")]
+        [EmailAddress(ErrorMessage = "That doesn't look like an email address.")]
         public string Email { get; set; } = string.Empty;
 
-        [Required]
-        [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at most {1} characters long.", MinimumLength = 10)]
+        [Required(ErrorMessage = "Choose a new password.")]
+        [StringLength(100, ErrorMessage = "Use {2} to {1} characters.", MinimumLength = 10)]
         [DataType(DataType.Password)]
         public string Password { get; set; } = string.Empty;
 
         [DataType(DataType.Password)]
         [Display(Name = "Confirm password")]
-        [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
+        [Compare("Password", ErrorMessage = "The two passwords don't match.")]
         public string ConfirmPassword { get; set; } = string.Empty;
 
         [Required]
@@ -36,20 +38,10 @@ public class ResetPasswordModel(UserManager<IdentityUser> userManager) : PageMod
 
     public IActionResult OnGet(string? code = null, string? email = null)
     {
-        string token;
-        try
+        if (EmailedLinks.Decode(code) is not { Length: > 0 } token)
         {
-            token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code ?? string.Empty));
-        }
-        catch (FormatException)
-        {
-            token = string.Empty;
-        }
-
-        if (token.Length == 0)
-        {
-            // Missing or mangled link: let them request a new one.
-            return RedirectToPage("./ForgotPassword");
+            TempData.Error("That link didn't work. Enter your email to get a new one.");
+            return RedirectToPage("./ForgotPassword", new { ReturnUrl });
         }
 
         Input = new InputModel
@@ -68,22 +60,19 @@ public class ResetPasswordModel(UserManager<IdentityUser> userManager) : PageMod
         }
 
         IdentityUser? user = await userManager.FindByEmailAsync(Input.Email.Trim());
-        if (user is null)
+        // An unknown email gets the same answer as a bad link, so this page doesn't tell who has an account.
+        IdentityResult result = user is null
+            ? IdentityResult.Failed(userManager.ErrorDescriber.InvalidToken())
+            : await userManager.ResetPasswordAsync(user, Input.Code, Input.Password);
+        if (user is not null && result.Succeeded)
         {
-            return RedirectToPage("./ResetPasswordConfirmation");
+            // The locked-out page sends people here, so a new password lets them back in.
+            await userManager.SetLockoutEndDateAsync(user, null);
+            await userManager.ResetAccessFailedCountAsync(user);
+            return RedirectToPage("./ResetPasswordConfirmation", new { ReturnUrl });
         }
 
-        IdentityResult result = await userManager.ResetPasswordAsync(user, Input.Code, Input.Password);
-        if (result.Succeeded)
-        {
-            return RedirectToPage("./ResetPasswordConfirmation");
-        }
-
-        foreach (IdentityError error in result.Errors)
-        {
-            ModelState.AddModelError(string.Empty, error.Description);
-        }
-
+        ModelState.AddIdentityErrors(result, "Input.Password");
         return Page();
     }
 }

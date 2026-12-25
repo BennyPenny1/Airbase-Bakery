@@ -41,7 +41,7 @@ public class EmailsModel(
     public string OwnerEmail { get; private set; } = string.Empty;
     public string? LogoUrl { get; private set; }
     public string StudioJson { get; private set; } = "{}";
-    public string SubscriberRecipients => Count(ActiveSubscriberCount, "active subscriber", "active subscribers");
+    public string SubscriberRecipients => Count(ActiveSubscriberCount, "person who signed up", "people who signed up");
 
     /// <summary>Who a paid-customer email would reach, by pickup day id.</summary>
     public Dictionary<int, string> PaidRecipients { get; private set; } = [];
@@ -95,9 +95,11 @@ public class EmailsModel(
         public string? Name { get; set; }
     }
 
-    public async Task OnGetAsync(int? pickupDayId = null, string? audience = null)
+    public Task OnGetAsync(int? pickupDayId = null, string? audience = null) => StartEmailAsync(pickupDayId, audience);
+
+    private async Task StartEmailAsync(int? pickupDayId = null, string? audience = null)
     {
-        Compose.PickupDayId = pickupDayId;
+        Compose = new ComposeInput { PickupDayId = pickupDayId };
         if (CampaignAudiences.All.Contains(audience))
         {
             Compose.Audience = audience!;
@@ -130,14 +132,13 @@ public class EmailsModel(
             ModelState.AddModelError("Compose.TestRecipient", "Enter an email address to send the test preview to.");
         }
 
-        string? uploadedHero = await TrySaveHeroUploadAsync();
+        await SaveHeroUploadAsync();
         if (!ModelState.IsValid)
         {
-            if (uploadedHero is not null) await images.DeleteAsync(uploadedHero);
             return Page();
         }
 
-        var draft = BuildDraft(uploadedHero ?? Compose.SelectedHeroImage.TrimToNull());
+        EmailDraft draft = BuildDraft();
         string origin = $"{Request.Scheme}://{Request.Host}";
         (bool success, string message) = await broadcast.SendTestAsync(draft, recipient, origin);
 
@@ -150,7 +151,7 @@ public class EmailsModel(
             TempData.Error(message);
         }
 
-        return RedirectToPage(new { pickupDayId = Compose.PickupDayId, audience = Compose.Audience });
+        return Page();
     }
 
     public async Task<IActionResult> OnPostSendCampaignAsync()
@@ -160,27 +161,26 @@ public class EmailsModel(
         await LoadAsync();
         RequirePickupForPaidCustomers();
 
-        string? uploadedHero = await TrySaveHeroUploadAsync();
+        await SaveHeroUploadAsync();
         if (!ModelState.IsValid)
         {
-            if (uploadedHero is not null) await images.DeleteAsync(uploadedHero);
             return Page();
         }
 
-        var draft = BuildDraft(uploadedHero ?? Compose.SelectedHeroImage.TrimToNull());
+        EmailDraft draft = BuildDraft();
         string origin = $"{Request.Scheme}://{Request.Host}";
         CampaignSendResult result = await broadcast.SendCampaignAsync(draft, origin);
 
         string noun = draft.IsForPaidCustomers ? "customer" : "subscriber";
         if (!result.EmailConfigured)
         {
-            TempData.Error("Campaign saved to history, but email sending is not configured yet (set Email:Provider in appsettings).");
+            TempData.Error("Nothing was sent: email isn't set up yet. Ask whoever looks after the site to connect it.");
         }
         else if (result.Campaign.RecipientCount == 0)
         {
             TempData.Error(draft.IsForPaidCustomers
                 ? "Nobody has a paid order for that pickup date."
-                : "No active subscribers to send to yet.");
+                : "Nobody has signed up for emails yet.");
         }
         else if (result.Campaign.FailedCount > 0)
         {
@@ -220,7 +220,7 @@ public class EmailsModel(
         TryValidateModel(NewSubscriber, nameof(NewSubscriber));
         if (!ModelState.IsValid)
         {
-            await LoadAsync();
+            await StartEmailAsync();
             return Page();
         }
 
@@ -271,33 +271,33 @@ public class EmailsModel(
         }
     }
 
-    private EmailDraft BuildDraft(string? heroPath) => new(
+    private EmailDraft BuildDraft() => new(
         Subject: Compose.Subject.Trim(),
         Headline: Compose.Headline.TrimToNull() ?? Compose.Subject.Trim(),
         MessageBody: Compose.MessageBody.Trim(),
         PickupDayId: Compose.PickupDayId,
-        HeroImagePath: heroPath,
+        HeroImagePath: Compose.SelectedHeroImage.TrimToNull(),
         CtaLabel: Compose.CtaLabel.TrimToNull(),
         IncludeMenu: Compose.IncludeMenu,
         IncludePickupInfo: Compose.IncludePickupInfo,
         Audience: Compose.Audience);
 
-    private async Task<string?> TrySaveHeroUploadAsync()
+    /// <summary>Keeps an uploaded photo as the chosen one, so it is still there if the page comes back.</summary>
+    private async Task SaveHeroUploadAsync()
     {
         if (Compose.UploadedHeroImage is not { Length: > 0 } file)
         {
-            return null;
+            return;
         }
 
         try
         {
             await using Stream stream = file.OpenReadStream();
-            return await images.SaveAsync(stream, file.Length, HttpContext.RequestAborted);
+            Compose.SelectedHeroImage = await images.SaveAsync(stream, file.Length, HttpContext.RequestAborted);
         }
         catch (InvalidDataException ex)
         {
             ModelState.AddModelError("Compose.UploadedHeroImage", ex.Message);
-            return null;
         }
     }
 
@@ -350,6 +350,7 @@ public class EmailsModel(
             new
             {
                 subscribers = SubscriberRecipients,
+                hasSubscribers = ActiveSubscriberCount > 0,
                 suggested = SuggestForEachAudience(null),
                 pickups = UpcomingPickups.ToDictionary(
                     p => p.PickupDay.Id.ToString(CultureInfo.InvariantCulture),
@@ -366,6 +367,7 @@ public class EmailsModel(
                             regularCents = i.Product.PriceCents,
                             effectiveCents = i.EffectiveUnitPriceCents,
                             isOnSale = i.IsOnSale,
+                            soldOut = i.IsSoldOut,
                             remaining = i.RemainingStock,
                             maxPerOrder = i.Item.MaxPerOrder
                         }).ToArray()

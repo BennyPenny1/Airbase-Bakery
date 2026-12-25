@@ -8,7 +8,7 @@
 <partial name="_OwnerNav"/>
 
 <section class="needs-you mb-4" aria-labelledby="needs-you-heading">
-    <h2 id="needs-you-heading" class="h4 mb-2">@(Model.Waiting.Count > 0 ? "Needs you" : "You're all caught up")</h2>
+    <h2 id="needs-you-heading" class="h4 mb-2">@(Model.Waiting.Count > 0 ? "Needs you now" : "Nothing is waiting for you")</h2>
     @if (Model.Waiting.Count > 0)
     {
         <ul class="needs-you__list">
@@ -23,6 +23,10 @@
                 </li>
             }
         </ul>
+    }
+    else
+    {
+        <p class="text-muted mb-0">Messages, requests and orders that need you will show up here.</p>
     }
 </section>
 

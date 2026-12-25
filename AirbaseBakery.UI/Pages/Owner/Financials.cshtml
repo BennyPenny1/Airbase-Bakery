@@ -145,7 +145,7 @@
                 <ul id="finance-in" class="list-unstyled small mb-0 finance-legend-list">
                     @for (int i = 0; i < Model.SankeyIn.Count; i++)
                     {
-                        (string label, long cents, string _) = Model.SankeyIn[i];
+                        (string label, long cents) = Model.SankeyIn[i];
                         string token = string.Equals(label, "Uncovered costs", StringComparison.OrdinalIgnoreCase)
                             ? "var(--color-error)"
                             : sankeyInTokens[i % sankeyInTokens.Length];
@@ -164,7 +164,7 @@
                 <ul id="finance-out" class="list-unstyled small mb-0 finance-legend-list">
                     @for (int i = 0; i < Model.SankeyOut.Count; i++)
                     {
-                        (string label, long cents, string _) = Model.SankeyOut[i];
+                        (string label, long cents) = Model.SankeyOut[i];
                         string token = label.StartsWith("Estimated net", StringComparison.OrdinalIgnoreCase)
                             ? "var(--color-secondary)"
                             : sankeyOutTokens[i % sankeyOutTokens.Length];
@@ -183,8 +183,8 @@
 <section class="row g-4 mb-4" aria-label="Performance trends">
     <div class="col-lg-7">
         <div class="panel h-100">
-            <h2 class="h5 mb-0">Monthly revenue, costs &amp; net profit</h2>
-            <p class="small text-muted mb-3">Compare monthly sales against costs with net profit trend.</p>
+            <h2 class="h5 mb-0">Month by month</h2>
+            <p class="small text-muted mb-3">What came in, what it cost, and what you kept.</p>
             @if (Model.MonthlyPnl.Count == 0)
             {
                 <div class="chart-empty">Monthly bars will appear as sales and expenses are recorded.</div>
@@ -199,11 +199,11 @@
     </div>
     <div class="col-lg-5">
         <div class="panel h-100">
-            <h2 class="h5 mb-0">Cumulative growth</h2>
-            <p class="small text-muted mb-3">Running total of sales and net profit piling up over time.</p>
+            <h2 class="h5 mb-0">Running total</h2>
+            <p class="small text-muted mb-3">Sales and profit added up month after month.</p>
             @if (Model.MonthlyPnl.Count == 0)
             {
-                <div class="chart-empty">Cumulative growth builds automatically month by month.</div>
+                <div class="chart-empty">This fills in by itself, month by month.</div>
             }
             else
             {
@@ -240,7 +240,7 @@
                             <th scope="col" class="text-end">Purchases</th>
                             <th scope="col" class="text-end">Net profit</th>
                             <th scope="col" class="text-end">Margin</th>
-                            <th scope="col" class="text-end">Cumulative net</th>
+                            <th scope="col" class="text-end">Running profit</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -370,7 +370,7 @@
     <div class="col-lg-6">
         <form method="post" asp-page-handler="AddQuickPayment" asp-fragment="ledger" class="panel h-100">
             <h2 class="h5 mb-1">Record an outside payment</h2>
-            <p class="text-muted small mb-3">Log cash, Venmo, Zelle, or direct sales into your permanent record.</p>
+            <p class="text-muted small mb-3">For cash, Venmo, Zelle, or anything else not paid on the website.</p>
             <div class="row g-3">
                 <div class="col-sm-6">
                     <label class="form-label" asp-for="QuickPayment.Date"></label>
@@ -425,7 +425,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <div>
             <h2 id="ledger-heading" class="h5 mb-0">Every sale and cost · @Model.ActiveRangeLabel</h2>
-            <p class="small text-muted mb-0">Records are kept permanently and filtered to the timeframe above.</p>
+            <p class="small text-muted mb-0">Everything is kept. Change the dates at the top to see more or less.</p>
         </div>
         <div class="d-flex flex-wrap gap-2 flex-grow-1 flex-sm-grow-0">
             <select id="ledger-type-filter" class="form-select form-select-sm" style="width: auto;" aria-label="Show only one type">
@@ -446,7 +446,7 @@
     else
     {
         <div class="table-responsive" tabindex="0">
-            <table class="table table-sm align-middle mb-0 tabular-nums" id="ledger-table" data-initial-limit="@initialLedgerLimit">
+            <table class="table table-sm align-middle mb-0 tabular-nums stack-table" id="ledger-table" data-initial-limit="@initialLedgerLimit">
                 <thead>
                 <tr>
                     <th scope="col">Date</th>

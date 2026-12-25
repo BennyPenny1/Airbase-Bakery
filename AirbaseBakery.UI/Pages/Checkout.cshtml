@@ -2,6 +2,8 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.UI.Infrastructure
+@using AirbaseBakery.Core.Services
+@inject StoreCalendar Clock
 @model CheckoutModel
 @{ ViewData["Title"] = "Checkout"; }
 
@@ -23,8 +25,6 @@
 </nav>
 
 <h1 class="checkout-title mb-2">Checkout</h1>
-<p class="checkout-lead mb-4">Your rolls are held for 30 minutes while you pay.</p>
-
 @if (Model.ErrorMessage is not null)
 {
     <div class="panel mx-auto checkout-error-panel">
@@ -38,6 +38,7 @@
 }
 else
 {
+    <p class="checkout-lead mb-4">Your rolls are held until @CheckoutHolds.HeldUntil(Model.Order, Clock) while you pay.</p>
     <div class="row g-4 align-items-start">
         <div class="col-lg-7">
             <section class="panel" aria-labelledby="order-summary-heading">

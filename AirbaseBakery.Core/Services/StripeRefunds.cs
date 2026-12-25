@@ -1,3 +1,4 @@
+using System.Globalization;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
@@ -7,7 +8,7 @@ using Order = AirbaseBakery.Core.Models.Order;
 
 namespace AirbaseBakery.Core.Services;
 
-public sealed record RefundResult(bool Succeeded, string Message, string? StripeRefundId = null);
+public sealed record RefundResult(bool Succeeded, string Message, string? StripeRefundId = null, bool CustomerTold = true);
 
 /// <summary>
 /// Issues full Stripe refunds for paid orders (either customer self-service before the free refund deadline
@@ -24,6 +25,8 @@ public sealed class StripeRefunds(
 {
     public const string ByCustomer = "Customer";
     public const string ByOwner = "Owner";
+    private const int MaxReasonLength = 500;
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
     /// <summary>
     /// Returns true if a customer is allowed to self-refund this order without owner approval:
@@ -121,6 +124,8 @@ public sealed class StripeRefunds(
             return new RefundResult(false, "This order has already been refunded or is currently being processed.");
         }
 
+        // From here on, leaving the page must not stop halfway: the money may already be on its way back.
+        cancellationToken = CancellationToken.None;
         string? stripeRefundId = null;
         if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
         {
@@ -141,7 +146,7 @@ public sealed class StripeRefunds(
                         Reason = RefundReasons.RequestedByCustomer,
                         Metadata = new Dictionary<string, string>
                         {
-                            ["order_id"] = order.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            ["order_id"] = order.Id.ToString(CultureInfo.InvariantCulture),
                             ["refunded_by"] = refundedBy
                         }
                     },
@@ -166,6 +171,11 @@ public sealed class StripeRefunds(
 
         DateTimeOffset refundedAt = clock.GetUtcNow();
         string? cleanReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (cleanReason?.Length > MaxReasonLength)
+        {
+            cleanReason = cleanReason[..MaxReasonLength];
+        }
+
         await db.Orders
             .Where(o => o.Id == orderId)
             .ExecuteUpdateAsync(
@@ -194,9 +204,10 @@ public sealed class StripeRefunds(
 
         return new RefundResult(
             true,
-            $"Order #{order.Id} has been refunded ({order.TotalCents / 100m:C}) and its rolls were returned to stock." +
+            $"Order #{order.Id} has been refunded ({(order.TotalCents / 100m).ToString("C", Us)})." +
             (emailed || isCustomer ? string.Empty : " The refund email didn't send, so please let them know yourself."),
-            stripeRefundId);
+            stripeRefundId,
+            emailed);
     }
 
     private Task RevertClaimAsync(int orderId, CancellationToken cancellationToken) =>

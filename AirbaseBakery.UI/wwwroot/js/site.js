@@ -92,17 +92,24 @@
     document.addEventListener("click", function (event) {
         var copyBtn = event.target.closest("[data-copy], [data-copy-text]");
         if (!copyBtn) return;
-        var text = copyBtn.dataset.copyText;
-        if (!text && copyBtn.dataset.copy) {
-            var target = document.querySelector(copyBtn.dataset.copy);
-            if (target) text = target.value !== undefined ? target.value : target.textContent;
+        var target = copyBtn.dataset.copy && document.querySelector(copyBtn.dataset.copy);
+        var text = copyBtn.dataset.copyText || (target && (target.value !== undefined ? target.value : target.textContent));
+        if (!text) return;
+
+        function say(words) {
+            var label = copyBtn.dataset.label = copyBtn.dataset.label || copyBtn.textContent;
+            copyBtn.textContent = words;
+            setTimeout(function () { copyBtn.textContent = label; }, 2000);
         }
-        if (!text || !navigator.clipboard) return;
-        navigator.clipboard.writeText(text.trim()).then(function () {
-            var original = copyBtn.textContent;
-            copyBtn.textContent = "Copied";
-            setTimeout(function () { copyBtn.textContent = original; }, 1600);
-        });
+
+        function copyByHand() {
+            if (!target || !target.select) return say("Couldn't copy");
+            target.select();
+            say("Press Ctrl+C");
+        }
+
+        if (!navigator.clipboard) return copyByHand();
+        navigator.clipboard.writeText(text.trim()).then(function () { say("Copied"); }, copyByHand);
     });
 
     // Quantity steppers: <div data-qty><button data-step="-1"> <input type="number"> <button data-step="1"></div>

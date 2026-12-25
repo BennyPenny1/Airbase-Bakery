@@ -5,7 +5,7 @@
         const rootStyle = getComputedStyle(document.documentElement);
         let value = (raw || "").trim();
         if (!value) {
-            return rootStyle.getPropertyValue("--color-2").trim() || "CanvasText";
+            return rootStyle.getPropertyValue("--color-primary").trim() || "CanvasText";
         }
         if (value.startsWith("--")) {
             value = "var(" + value + ")";

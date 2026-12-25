@@ -40,10 +40,7 @@ public class CustomRequestModel(
     public List<PickupDaySnapshot> OpenUpcomingPickups { get; private set; } = [];
 
     public bool IsCustomDateRequest =>
-        string.Equals(Reason, "date", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Input.RequestType, CustomRequestTypes.CustomDate, StringComparison.OrdinalIgnoreCase);
-
-    public bool IsNextOrderRequest => !IsCustomDateRequest;
 
     [BindProperty]
     public RequestInput Input { get; set; } = new();
@@ -184,7 +181,10 @@ public class CustomRequestModel(
                     Quantity = x.Qty
                 }).ToList()
             };
-            db.NextOrderRequests.Add(tally);
+            if (pickedItems.Count > 0)
+            {
+                db.NextOrderRequests.Add(tally);
+            }
 
             // A typed idea needs an answer, so it also becomes a request the owner can price or reply to.
             CustomRequest? linkedCustom = null;

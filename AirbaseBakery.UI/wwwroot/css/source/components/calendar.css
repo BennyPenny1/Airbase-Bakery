@@ -106,10 +106,6 @@
     color: var(--color-surface);
 }
 
-.bake-calendar .fc-list-event-title a {
-    color: inherit;
-}
-
 @media (max-width: 575.98px) {
     .bake-calendar .fc-header-toolbar {
         gap: 8px;

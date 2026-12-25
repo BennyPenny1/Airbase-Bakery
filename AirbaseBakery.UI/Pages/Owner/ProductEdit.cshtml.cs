@@ -32,7 +32,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     public sealed record MediaTile(string Key, string ImagePath, bool IsPending);
 
     public DateOnly Today => calendar.Today;
-    public int DefaultNoticeDays { get; private set; }
     public string? ExistingTopDownImagePath { get; private set; }
 
     public class ProductInput
@@ -81,7 +80,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Minimum order")]
         public int? MinimumQuantity { get; set; } = 1;
 
-        [Display(Name = "Active in catalog")]
+        [Display(Name = "Ready to sell")]
         public bool IsAvailable { get; set; }
 
         /// <summary>Keys of the seasons ticked; none means all year.</summary>
@@ -133,7 +132,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
     public async Task<IActionResult> OnGetAsync(int? id)
     {
-        DefaultNoticeDays = await calendar.GetNoticeDaysAsync();
         if (id is null)
         {
             return Page();
@@ -386,8 +384,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             }
         }
 
-        // Files chosen but not sent with "Add files" are still added, at the end.
-        ExistingTopDownImagePath = product.TopDownImagePath;
         string? newTopDownPath = null;
         if (Input.TopDownPhoto is { Length: > 0 } topDownUpload)
         {
@@ -402,6 +398,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             }
         }
 
+        // Files chosen but not sent with "Add files" are still added, at the end.
         if (!ModelState.IsValid || await StoreUploadsAsync(product) is not { } added)
         {
             if (newTopDownPath is not null)
@@ -441,16 +438,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.Allergens = string.IsNullOrWhiteSpace(Input.Allergens) ? null : Input.Allergens.Trim();
         product.Ingredients = string.IsNullOrWhiteSpace(Input.Ingredients) ? null : Input.Ingredients.Trim();
 
-        string? oldTopDownToDelete = null;
-        if (newTopDownPath is not null)
+        if (newTopDownPath is not null || Input.RemoveTopDownPhoto)
         {
-            oldTopDownToDelete = product.TopDownImagePath;
             product.TopDownImagePath = newTopDownPath;
-        }
-        else if (Input.RemoveTopDownPhoto && product.TopDownImagePath is not null)
-        {
-            oldTopDownToDelete = product.TopDownImagePath;
-            product.TopDownImagePath = null;
         }
 
         if (product.RecipeIngredients.Count > 0)
@@ -498,31 +488,31 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             return Page();
         }
 
-        IEnumerable<string> discarded = removedSaved.Select(p => p.ImagePath)
-            .Concat(Media.Where(t => t.IsPending && IsRemoved(t.Key)).Select(t => t.ImagePath));
-        if (oldTopDownToDelete is not null)
-        {
-            discarded = discarded.Append(oldTopDownToDelete);
-        }
-        foreach (string name in discarded)
-        {
-            await images.DeleteAsync(name);
-        }
+        // The photo from above is only deleted if it was replaced or removed; this keeps files still in use.
+        await images.DeleteUnusedAsync(
+            db,
+            removedSaved.Select(p => p.ImagePath)
+                .Concat(Media.Where(t => t.IsPending && IsRemoved(t.Key)).Select(t => t.ImagePath))
+                .Append(ExistingTopDownImagePath));
 
-        TempData.Success(Input.Id is null ? $"{product.Name} was added." : $"{product.Name} was saved.");
+        TempData.Success(
+            Input.Id is null
+                ? $"{product.Name} was added. Next, put it on a pickup date so customers can order it."
+                : $"{product.Name} was saved.");
         // Back to the list, where the new or edited bake is visible (redirecting to this page showed a blank form).
         return RedirectToPage("/Owner/Products");
     }
 
     private async Task<Product?> LoadProductAsync()
     {
-        DefaultNoticeDays = await calendar.GetNoticeDaysAsync();
-        return Input.Id is null
+        Product? product = Input.Id is null
             ? new Product()
             : await db.Products
                 .Include(p => p.Images)
                 .Include(p => p.RecipeIngredients)
                 .FirstOrDefaultAsync(p => p.Id == Input.Id);
+        ExistingTopDownImagePath = product?.TopDownImagePath;
+        return product;
     }
 
     /// <summary>Stores <see cref="ProductInput.NewMedia"/>; null (with a model error) if rejected or over the limit.</summary>

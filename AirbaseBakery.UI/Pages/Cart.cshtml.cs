@@ -24,7 +24,9 @@ public class CartModel(
     ILogger<CartModel> logger) : PageModel
 {
     public CartSummary Summary { get; private set; } = new([], []);
-    public List<PickupDaySnapshot> UpcomingPickups { get; private set; } = [];
+
+    /// <summary>The dates this whole cart can move to without losing anything, and the date it is for now.</summary>
+    public List<PickupDaySnapshot> PickupChoices { get; private set; } = [];
     public PickupDaySnapshot? SelectedPickupDay { get; private set; }
     public bool OrdersPaused { get; private set; }
     public string? OrdersPausedMessage { get; private set; }
@@ -54,6 +56,8 @@ public class CartModel(
         DateOnly? pickupDate = null,
         string? returnUrl = null)
     {
+        schedule.CurrentCustomerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
         // No date chosen: use the date the cart is already for, or the next open one.
         pickupDate ??= (await liveCart.GetAsync()).EffectivePickupDate;
         if (pickupDate is null)
@@ -72,13 +76,17 @@ public class CartModel(
             {
                 int currentInCart = cart.PickupDate == targetDate ? cart.Read().GetValueOrDefault(productId) : 0;
                 int clampedAdd = Math.Clamp(quantity, 1, CartLimits.MaxQuantityPerProduct);
-                int desiredTotal = Math.Min(currentInCart + clampedAdd, item.MaxOrderableQuantity);
-                if (desiredTotal <= 0)
+                int wantedTotal = Math.Max(currentInCart + clampedAdd, item.Product.MinimumQuantity);
+                int desiredTotal = Math.Min(wantedTotal, item.MaxOrderableQuantity);
+                if (desiredTotal <= currentInCart)
                 {
-                    TempData.Error($"{item.Product.Name} is sold out for {Format.Date(targetDate)}.");
+                    TempData.Error($"You already have all the {item.Product.Name} you can order for {Format.Date(targetDate)}.");
                 }
                 else
                 {
+                    string replaced = cart.PickupDate is { } before && before != targetDate && cart.ItemCount > 0
+                        ? $" It replaced your cart for {Format.Date(before)}."
+                        : string.Empty;
                     if (cart.PickupDate != targetDate)
                     {
                         cart.Add(productId, desiredTotal, targetDate);
@@ -89,10 +97,11 @@ public class CartModel(
                         cart.SetPickupDate(targetDate);
                     }
 
-                    TempData.Success($"Added {item.Product.Name} for {Format.Date(targetDate)} pickup.");
+                    TempData.Success(desiredTotal < wantedTotal
+                        ? $"Your cart has {desiredTotal} {item.Product.Name}, the most you can order for {Format.Date(targetDate)}.{replaced}"
+                        : $"Added {item.Product.Name} for {Format.Date(targetDate)} pickup.{replaced}");
                 }
             }
-
         }
 
         return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage();
@@ -111,9 +120,18 @@ public class CartModel(
         return RedirectToPage();
     }
 
-    public IActionResult OnPostChangeDate(DateOnly pickupDate)
+    public async Task<IActionResult> OnPostChangeDateAsync(DateOnly pickupDate)
     {
-        cart.SetPickupDate(pickupDate);
+        LiveCartState state = await liveCart.GetAsync();
+        if (state.UpcomingPickups.FirstOrDefault(d => d.PickupDay.Date == pickupDate) is { } day && HasEverything(day, state.Summary))
+        {
+            cart.SetPickupDate(pickupDate);
+        }
+        else
+        {
+            TempData.Error($"Not everything in your cart is available for {Format.Date(pickupDate)}, so the date wasn't changed.");
+        }
+
         return RedirectToPage();
     }
 
@@ -126,10 +144,12 @@ public class CartModel(
 
         DateOnly? requestedDate = PickupDate;
         await LoadAsync();
-        if (cartChanged || (requestedDate is not null && PickupDate is not null && requestedDate != PickupDate))
+        // A note they haven't seen yet means the cart changed after this page was opened.
+        if (cartChanged || Notice is not null || (requestedDate is not null && PickupDate is not null && requestedDate != PickupDate))
         {
             // Never quietly charge for a different date or amount than the customer was looking at.
             ModelState.Clear();
+            Notice = Summary.IsEmpty ? Notice : null; // the message below says it
             ModelState.AddModelError(
                 string.Empty,
                 requestedDate is { } wanted && PickupDate is { } offered && wanted != offered
@@ -170,6 +190,7 @@ public class CartModel(
                 PromoCode);
             Stripe.PaymentIntent paymentIntent = await stripe.CreateAsync(order);
             await orders.AttachPaymentIntentAsync(order, paymentIntent.Id);
+            cart.CheckedOutAs(order.Id);
             return RedirectToPage("/Checkout", new { orderId = order.Id, });
         }
         catch (ArgumentException ex)
@@ -190,7 +211,9 @@ public class CartModel(
     private async Task LoadAsync()
     {
         LiveCartState state = await liveCart.GetAsync(PickupDate, includeScheduleIfEmpty: true);
-        UpcomingPickups = state.UpcomingPickups.Where(d => !d.IsOrderCutoffPassed).ToList();
+        PickupChoices = state.UpcomingPickups
+            .Where(d => d.PickupDay.Id == state.SelectedPickupDay?.PickupDay.Id || HasEverything(d, state.Summary))
+            .ToList();
         SelectedPickupDay = state.SelectedPickupDay;
         PickupDate = state.EffectivePickupDate;
         Summary = state.Summary;
@@ -200,4 +223,9 @@ public class CartModel(
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
         PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
     }
+
+    private static bool HasEverything(PickupDaySnapshot day, CartSummary cart) =>
+        day.IsOrderable &&
+        (day.TotalRemaining ?? int.MaxValue) >= cart.ItemCount &&
+        cart.Lines.All(line => day.Items.Any(i => i.Product.Id == line.ProductId && i.MaxOrderableQuantity >= line.Quantity));
 }

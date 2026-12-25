@@ -48,6 +48,17 @@
     gap: var(--sp-3);
 }
 
+/* Two dates and a button don't fit side by side on a phone. */
+@media (max-width: 575.98px) {
+    .finance-toolbar ::deep .finance-range {
+        flex-wrap: wrap;
+    }
+
+    .finance-toolbar ::deep .finance-range .btn {
+        width: 100%;
+    }
+}
+
 .chart-box {
     position: relative;
     height: 280px;

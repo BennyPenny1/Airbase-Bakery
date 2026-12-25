@@ -66,7 +66,7 @@
             {
                 <p class="small mb-3">You're welcome to <a asp-area="Identity"
                                                            asp-page="/Account/Login"
-                                                           asp-route-returnUrl="/CustomRequest">sign in</a>, but it isn't required.</p>
+                                                           asp-route-returnUrl="@(HttpContext.Request.Path + HttpContext.Request.QueryString)">sign in</a>, but it isn't required.</p>
             }
             <div class="d-none d-lg-block">
                 <p class="small fw-bold mb-2">Prefer to chat first?</p>
@@ -213,6 +213,7 @@
                     <input class="form-control"
                            asp-for="Input.ApproximateDate"
                            type="date"
+                           min="@Format.Iso(Model.Today)"
                            id="req-date-input"
                            required="@isDate"/>
                 </div>

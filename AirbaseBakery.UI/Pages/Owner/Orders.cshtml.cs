@@ -156,6 +156,11 @@ public class OrdersModel(
     public async Task<IActionResult> OnPostDayReadyAsync(DateOnly day)
     {
         OrderProgress.Result result = await progress.SetDayReadyAsync(day);
+        if (result.Changed == 0)
+        {
+            return BackToList(); // a second click: the first one did it
+        }
+
         string orders = result.Changed == 1 ? "1 order is" : $"{result.Changed} orders are";
         if (result.NotTold.Count > 0)
         {
@@ -164,6 +169,18 @@ public class OrdersModel(
         else
         {
             TempData.Success($"{orders} ready, and every customer knows.");
+        }
+
+        return BackToList();
+    }
+
+    /// <summary>Clears a day that has passed in one go.</summary>
+    public async Task<IActionResult> OnPostDayCollectedAsync(DateOnly day)
+    {
+        OrderProgress.Result result = await progress.SetDayCollectedAsync(day);
+        if (result.Changed > 0)
+        {
+            TempData.Success($"{Format.MonthDay(day)} is all done.");
         }
 
         return BackToList();
@@ -178,7 +195,14 @@ public class OrdersModel(
             return NotFound();
         }
 
-        bool sent = order.FulfillmentStatus == FulfillmentStatuses.Ready
+        bool readyMissing = order is { FulfillmentStatus: FulfillmentStatuses.Ready, ReadyEmailSentAt: null };
+        if (!readyMissing && order.CustomerConfirmationSentAt is not null)
+        {
+            TempData.Success($"The customer for order #{id} already knows.");
+            return BackToList();
+        }
+
+        bool sent = readyMissing
             ? await notifications.SendReadyForPickupAsync(id)
             : await notifications.SendCustomerOrderConfirmationAsync(id, site.Value.PublicOrigin);
         if (sent)

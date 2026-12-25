@@ -10,7 +10,7 @@
 <nav class="nav nav-pills owner-subnav gap-1 mb-4" aria-label="Orders">
     <a class="nav-link @(!isPayments ? "active" : null)"
        aria-current="@Current(!isPayments)"
-       asp-page="/Owner/Orders">Orders to make</a>
+       asp-page="/Owner/Orders">Orders</a>
     <a class="nav-link @(isPayments ? "active" : null)" aria-current="@Current(isPayments)"
        asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a>
 </nav>

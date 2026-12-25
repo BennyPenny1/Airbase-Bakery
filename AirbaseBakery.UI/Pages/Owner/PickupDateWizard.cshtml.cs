@@ -74,7 +74,9 @@ public class PickupDateWizardModel(
     [BindProperty]
     public WizardInput Input { get; set; } = new();
 
+    /// <summary>The bakes that can go on a lineup. Ones that are put away never sell, so they are left out.</summary>
     public List<Product> CatalogProducts { get; private set; } = [];
+    public bool AllPutAway { get; private set; }
     public List<PhotoChoice> AvailablePhotos { get; private set; } = [];
     public List<DateOnly> ExistingDates { get; private set; } = [];
     public List<DateOnly> DaysOff { get; private set; } = [];
@@ -209,7 +211,8 @@ public class PickupDateWizardModel(
             Input.EndTime = end;
             Input.PickupWindow = existing.PickupWindow;
             Input.OrderCutoffDate = existing.OrderCutoffDate;
-            Input.FreeRefundDeadlineDate = existing.FreeRefundDeadlineDate;
+            // Filled in even while cancelling is off, so switching it on only takes one tap.
+            Input.FreeRefundDeadlineDate = existing.FreeRefundDeadlineDate ?? DefaultRefundDeadline(existing.Date, existing.OrderCutoffDate);
             Input.AllowFreeRefunds = existing.FreeRefundDeadlineDate.HasValue;
             Input.MaxTotalRolls = existing.MaxTotalRolls;
             Input.Notes = existing.Notes;
@@ -276,13 +279,22 @@ public class PickupDateWizardModel(
         DateOnly NotBeforeToday(DateOnly day) => day < Today ? Today : day;
     }
 
+    /// <summary>Never in the past, and never after the last day to order.</summary>
+    private DateOnly DefaultRefundDeadline(DateOnly date, DateOnly? cutoff)
+    {
+        DateOnly latest = cutoff is { } last && last < date ? last : date;
+        DateOnly usual = date.AddDays(-DefaultCutoffGap - DefaultRefundGap);
+        DateOnly day = usual < Today ? Today : usual;
+        return day > latest ? latest : day;
+    }
+
     /// <summary>The same weekday as last time, on the next week that is free and leaves enough notice.</summary>
     private async Task<DateOnly> SuggestDateAsync(DateOnly? last)
     {
         DateOnly earliest = Today.AddDays(Math.Max(DefaultCutoffGap, await calendar.GetNoticeDaysAsync()));
         if (last is not { } day)
         {
-            return QuickDateSuggestions.Count > 0 ? QuickDateSuggestions[0] : earliest.AddDays(DefaultCutoffGap);
+            return QuickDateSuggestions.Count > 0 ? QuickDateSuggestions.OrderBy(d => d.DayOfWeek != DayOfWeek.Saturday).First() : earliest.AddDays(DefaultCutoffGap);
         }
 
         do
@@ -335,6 +347,12 @@ public class PickupDateWizardModel(
         if (!Input.AllowFreeRefunds)
         {
             Input.FreeRefundDeadlineDate = null;
+        }
+
+        bool filledRefundDeadline = Input.AllowFreeRefunds && Input.FreeRefundDeadlineDate is null && Input.Date.HasValue;
+        if (filledRefundDeadline)
+        {
+            Input.FreeRefundDeadlineDate = DefaultRefundDeadline(Input.Date!.Value, Input.OrderCutoffDate);
         }
 
         if (Input.Date is null)
@@ -515,14 +533,24 @@ public class PickupDateWizardModel(
         if (Input.Id is int existingId)
         {
             pickupDay = await db.PickupDays.Include(d => d.Items).FirstAsync(d => d.Id == existingId);
-            db.PickupDayItems.RemoveRange(pickupDay.Items);
-            pickupDay.Items.Clear();
+            // A bake that is put away isn't on the form. It keeps its place for when it comes back.
+            foreach (PickupDayItem item in pickupDay.Items.Where(i => catalogById.ContainsKey(i.ProductId)).ToList())
+            {
+                pickupDay.Items.Remove(item);
+                db.PickupDayItems.Remove(item);
+            }
+
             Apply(pickupDay, Input.Date!.Value, selectedItems, catalogById);
             successMsg = $"Saved {Format.LongDate(pickupDay.Date)}.";
         }
         else
         {
             (pickupDay, successMsg) = AddDates(selectedItems, catalogById);
+        }
+
+        if (filledRefundDeadline)
+        {
+            successMsg += $" Customers can cancel until {Format.ShortDate(pickupDay.FreeRefundDeadlineDate!.Value)}.";
         }
 
         await db.SaveChangesAsync();
@@ -646,10 +674,12 @@ public class PickupDateWizardModel(
     {
         Today = calendar.Today;
         CatalogProducts = await db.Products.AsNoTracking()
-            .Where(p => p.PriceCents > 0)
+            .Where(p => p.PriceCents > 0 && p.IsAvailable)
             .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
             .ThenBy(p => p.Name)
             .ToListAsync();
+
+        AllPutAway = CatalogProducts.Count == 0 && await db.Products.AnyAsync(p => p.PriceCents > 0);
 
         ExistingDates = await db.PickupDays.AsNoTracking()
             .Where(d => d.Date >= Today && (!editingId.HasValue || d.Id != editingId.Value))

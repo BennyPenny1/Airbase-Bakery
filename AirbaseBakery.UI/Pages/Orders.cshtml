@@ -1,5 +1,6 @@
 @page
 @using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Infrastructure
 @inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model OrdersModel
@@ -25,7 +26,8 @@
     </div>
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
+@if (!string.IsNullOrWhiteSpace(Model.PickupInstructions) &&
+     Model.Orders.Any(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected))
 {
     <div class="alert alert-info mb-4">
         <strong class="d-block mb-1">Pickup instructions</strong>
@@ -81,14 +83,16 @@ else
                             }
                         </div>
                     </div>
-                    <div class="mb-3"><partial name="_PickupDetails" model="order"/></div>
+                    @if (order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Pending)
+                    {
+                        <div class="mb-3"><partial name="_PickupDetails" model="order"/></div>
+                    }
                     <ul class="list-unstyled mb-2 small">
                         @foreach (OrderItem item in order.Items)
                         {
                             long lineTotal = item.GetLineTotalCents();
-                            bool hasVolumeDiscount = !order.IsCustomOrder && lineTotal < (long)item.UnitPriceCents * item.Quantity;
                             <li class="d-flex justify-content-between py-2 border-bottom">
-                                <span>@item.Quantity &times; @item.ProductName@(hasVolumeDiscount ? "" : string.Empty)</span>
+                                <span>@item.Quantity &times; @item.ProductName</span>
                                 <span class="tabular-nums fw-bold">@Format.Money(lineTotal)</span>
                             </li>
                         }
@@ -119,7 +123,8 @@ else
                             {
                                 <text> on @Format.Timestamp(Clock.Local(refundedAt))</text>
                             }
-                            @if (!string.IsNullOrWhiteSpace(order.RefundReason))
+                            <div class="mt-1">The money goes back to the card you paid with, usually within 5 to 10 days.</div>
+                            @if (!string.IsNullOrWhiteSpace(order.RefundReason) && order.RefundedBy != StripeRefunds.ByCustomer)
                             {
                                 <div class="mt-1">@order.RefundReason</div>
                             }
@@ -145,7 +150,7 @@ else
                                     <form method="post" asp-page-handler="SelfRefund" asp-route-id="@order.Id">
                                         <button type="submit"
                                                 class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1"
-                                                data-confirm="Cancel Order #@order.Id for a full @Format.Money(order.TotalCents) refund to your original card? Your rolls will be returned to stock.">
+                                                data-confirm="Cancel order #@order.Id? You'll get @Format.Money(order.TotalCents) back on your card.">
                                             <icon name="refund" size="14"/>
                                             <span>Cancel &amp; refund</span>
                                         </button>
@@ -163,7 +168,7 @@ else
                             }
                             else if (!order.IsCustomOrder)
                             {
-                                <p class="small mb-2">Your rolls are held for 30 minutes.</p>
+                                <p class="small mb-2">Not paid yet. Your rolls are held until @(CheckoutHolds.HeldUntil(order, Clock)).</p>
                                 <a class="m-btn m-btn--block" asp-page="/Checkout" asp-route-orderId="@order.Id"><span class="m-btn__label">Finish paying</span></a>
                             }
                         </div>

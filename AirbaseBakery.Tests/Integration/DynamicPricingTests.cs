@@ -184,7 +184,7 @@ public class DynamicPricingTests
             .Contain("$20.00")
             .And.Contain("Add 1 more roll for just")
             .And.Contain("+1 for $3.50")
-            .And.NotContain("Volume savings");
+            .And.NotContain("You save");
 
         // Use the quick-add +1 update to 5 rolls ($23.50, saving $1.50)
         await client.PostFormAsync(
@@ -198,7 +198,7 @@ public class DynamicPricingTests
             .And.Contain("$25.00")
             .And.Contain("4 × $5.00 + 1 × $3.50")
             .And.Contain("Saved $1.50")
-            .And.Contain("Volume savings")
+            .And.Contain("You save")
             .And.Contain("−$1.50");
 
         // Update to 7 rolls ($30.50, non-divisible into integer unit cents)
@@ -244,7 +244,7 @@ public class DynamicPricingTests
         string checkoutHtml = WebUtility.HtmlDecode(await customer.GetStringAsync($"/Checkout?orderId={orderId}"));
         checkoutHtml.Should()
             .Contain("$30.50")
-            .And.Contain("7 rolls (volume pricing)")
+            .And.Contain("7 rolls")
             .And.NotContain("7 × $5.00");
 
         // Mark order paid via verified Stripe webhook for exact 3050 cents
@@ -258,16 +258,14 @@ public class DynamicPricingTests
 
         // Customer receipt & order history reflect exact $30.50
         (await customer.GetStringAsync($"/CheckoutResult?orderId={orderId}")).Should()
-            .Contain("$30.50")
-            .And.Contain("volume pricing");
+            .Contain("$30.50");
         (await customer.GetStringAsync("/Orders")).Should()
-            .Contain("$30.50")
-            .And.Contain("volume pricing");
+            .Contain("$30.50");
 
         // Owner dashboard, orders, and financials reflect exact $30.50 revenue and $23.50 margin ($30.50 - 7 * $1.00)
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         (await owner.GetStringAsync("/Owner/Orders?tab=all")).Should()
-            .Contain("$30.50 total, volume pricing");
+            .Contain("$30.50 total");
         (await owner.GetStringAsync("/Owner")).Should().Contain("$30.50");
         (await owner.GetStringAsync("/Owner/Financials")).Should()
             .Contain("$30.50")

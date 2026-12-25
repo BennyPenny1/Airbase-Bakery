@@ -181,13 +181,12 @@ else
 
                 @if (Model.SelectedPickupDay is { } selected)
                 {
-                    List<PickupDaySnapshot> open = Model.UpcomingPickups.Where(d => d.IsOrderable || d.PickupDay.Id == selected.PickupDay.Id).ToList();
                     <form method="post" asp-page-handler="ChangeDate" class="cart-pickup-card mb-3">
-                        <label class="cart-pickup-label" for="cart-date">Pickup date</label>
-                        @if (open.Count > 1)
+                        @if (Model.PickupChoices.Count > 1)
                         {
+                            <label class="cart-pickup-label" for="cart-date">Pickup date</label>
                             <select class="form-select mt-1" id="cart-date" name="pickupDate" data-submit-on-change>
-                                @foreach (PickupDaySnapshot day in open)
+                                @foreach (PickupDaySnapshot day in Model.PickupChoices)
                                 {
                                     <option value="@Format.Iso(day.PickupDay.Date)" selected="@(day.PickupDay.Id == selected.PickupDay.Id)">@Format.LongDate(day.PickupDay.Date)</option>
                                 }
@@ -196,7 +195,8 @@ else
                         }
                         else
                         {
-                            <div class="cart-pickup-date" id="cart-date">@Format.LongDate(selected.PickupDay.Date)</div>
+                            <span class="cart-pickup-label">Pickup date</span>
+                            <div class="cart-pickup-date">@Format.LongDate(selected.PickupDay.Date)</div>
                         }
                         @if (!string.IsNullOrWhiteSpace(selected.PickupDay.PickupWindow))
                         {
@@ -222,6 +222,8 @@ else
                 {
                     <input type="hidden" asp-for="PickupDate" value="@Format.Iso(chosen.PickupDay.Date)"/>
                 }
+                @if (!Model.OrdersPaused && Model.SelectedPickupDay is not null)
+                {
                 <div class="mt-3">
                     <label class="form-label" asp-for="PromoCode">Promo code <span class="cart-optional-tag">(optional)</span></label>
                     <input class="form-control text-uppercase"
@@ -241,6 +243,7 @@ else
                               placeholder="e.g. Nut allergy, or extra frosting on the side"></textarea>
                     <span asp-validation-for="CustomerNotes" class="cart-field-error small"></span>
                 </div>
+                }
                 <div class="mt-4 tabular-nums">
                     <div class="summary-row"><span>Items</span><strong>@Model.Summary.ItemCount</strong></div>
                     <div class="summary-row"><span>Pickup</span><strong>Free</strong></div>

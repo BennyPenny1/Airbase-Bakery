@@ -41,7 +41,7 @@ public class OwnerOrderTests
         (await client.GetStringAsync("/Owner/Orders")).Should()
             .Contain($"Order #{orderId}")
             .And.Contain("$8.50")
-            .And.Contain("handler=Status&amp;id=" + orderId + "&amp;status=Ready", "one click moves it on");
+            .And.Contain("id=" + orderId + "&amp;status=Ready", "one click moves it on");
     }
 
     [Test]

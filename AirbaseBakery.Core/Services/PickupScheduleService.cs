@@ -118,8 +118,6 @@ public sealed record PickupDaySnapshot(
 
     public bool IsSoldOut => Items.Count == 0 || IsAtOrderCapacity || TotalRemaining is <= 0 || Items.All(x => x.IsSoldOut);
     public bool IsOrderable => PickupDay.IsPublished && !IsOrderCutoffPassed && !IsSoldOut;
-    public bool IsFreeRefundOpen(DateOnly today) =>
-        PickupDay.FreeRefundDeadlineDate is { } deadline && today <= deadline && today <= PickupDay.Date;
 }
 
 /// <summary>

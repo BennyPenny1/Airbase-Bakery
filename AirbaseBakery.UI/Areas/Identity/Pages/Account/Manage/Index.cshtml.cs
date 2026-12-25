@@ -30,7 +30,7 @@ public class IndexModel(
         [Display(Name = "Your name")]
         public string FullName { get; set; } = string.Empty;
 
-        [Phone]
+        [Phone(ErrorMessage = "That doesn't look like a phone number.")]
         [Display(Name = "Phone number")]
         public string? PhoneNumber { get; set; }
     }
@@ -97,13 +97,13 @@ public class IndexModel(
             IdentityResult setPhone = await userManager.SetPhoneNumberAsync(user, Input.PhoneNumber);
             if (!setPhone.Succeeded)
             {
-                StatusMessage = "Error: Unexpected error when trying to set phone number.";
+                StatusMessage = "Error: your phone number didn't save. Please try again.";
                 return RedirectToPage();
             }
         }
 
         await signInManager.RefreshSignInAsync(user);
-        StatusMessage = "Your profile has been updated.";
+        StatusMessage = "Saved.";
         return RedirectToPage();
     }
 }

@@ -12,17 +12,18 @@
 <div class="chat">
     <a class="m-link m-text-4" asp-page="/Owner/Messages/Index">&larr; All messages</a>
 
-    @if (order is not null)
+    @if (order is not null && (order.PaymentStatus == PaymentStatuses.Paid || conversation.CustomRequest is null))
     {
-        <a class="chat__about" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(order.PickupDate)" asp-fragment="order-@order.Id">
+        bool paid = order.PaymentStatus == PaymentStatuses.Paid;
+        <a class="chat__about" asp-page="/Owner/Orders" asp-route-pickupDate="@(paid ? Format.Iso(order.PickupDate) : null)" asp-route-tab="@(paid ? null : OrdersModel.All)" asp-fragment="order-@order.Id">
             <strong>Order #@order.Id</strong>
             <span>@string.Join(", ", order.Items.Select(i => $"{i.Quantity} × {i.ProductName}"))</span>
-            <span>Pickup @Format.LongDate(order.PickupDate) · @(order.PaymentStatus == PaymentStatuses.Paid ? Labels.Progress(order.FulfillmentStatus) : Labels.Payment(order.PaymentStatus))</span>
+            <span>Pickup @Format.LongDate(order.PickupDate) · @(paid ? Labels.Progress(order.FulfillmentStatus) : Labels.Payment(order.PaymentStatus))</span>
         </a>
     }
     else if (conversation.CustomRequest is { } request)
     {
-        <a class="chat__about" asp-page="/Owner/CustomRequests" asp-route-reviewId="@(request.Status == CustomRequestStatuses.New ? request.Id : null)" asp-fragment="request-@request.Id">
+        <a class="chat__about" asp-page="/Owner/CustomRequests" asp-route-reviewId="@request.Id" asp-fragment="request-@request.Id">
             <strong>Their request</strong>
             <span class="preserve-linebreaks">@request.Description</span>
         </a>
@@ -43,7 +44,7 @@
             @if (conversation.Messages.Count > 0)
             {
                 <button type="submit" class="btn btn-link text-danger ms-auto" asp-page-handler="Delete" formnovalidate
-                        data-confirm="Delete this conversation? The customer won't be able to see it either.">Delete</button>
+                        data-confirm="Delete this conversation? The customer loses it too.">Delete</button>
             }
         </div>
     </form>

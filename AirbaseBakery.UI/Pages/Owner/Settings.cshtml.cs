@@ -13,17 +13,17 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
 {
     public static readonly IReadOnlyList<(string Id, string Label)> CommonTimeZones =
     [
-        ("Europe/London", "United Kingdom (Europe/London)"),
-        ("Europe/Berlin", "Central Europe / Germany / Italy (Europe/Berlin)"),
-        ("America/New_York", "US Eastern (America/New_York)"),
-        ("America/Chicago", "US Central (America/Chicago)"),
-        ("America/Denver", "US Mountain (America/Denver)"),
-        ("America/Los_Angeles", "US Pacific (America/Los_Angeles)"),
-        ("America/Anchorage", "US Alaska (America/Anchorage)"),
-        ("Pacific/Honolulu", "US Hawaii (Pacific/Honolulu)"),
-        ("Asia/Tokyo", "Japan (Asia/Tokyo)"),
-        ("Asia/Seoul", "South Korea (Asia/Seoul)"),
-        ("Pacific/Guam", "Guam (Pacific/Guam)"),
+        ("Europe/London", "United Kingdom"),
+        ("Europe/Berlin", "Central Europe / Germany / Italy"),
+        ("America/New_York", "US Eastern"),
+        ("America/Chicago", "US Central"),
+        ("America/Denver", "US Mountain"),
+        ("America/Los_Angeles", "US Pacific"),
+        ("America/Anchorage", "US Alaska"),
+        ("Pacific/Honolulu", "US Hawaii"),
+        ("Asia/Tokyo", "Japan"),
+        ("Asia/Seoul", "South Korea"),
+        ("Pacific/Guam", "Guam"),
         ("UTC", "UTC")
     ];
 
@@ -37,7 +37,7 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
     public ChannelInput NewChannel { get; set; } = new();
 
     public IReadOnlyList<ResolvedContactChannel> Channels { get; private set; } = [];
-    public bool ChannelsCustomizedInDb { get; private set; }
+    public bool SiteClosed { get; private set; }
 
     public class LocationInput
     {
@@ -85,40 +85,18 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
 
         public string? Platform { get; set; } = SocialPlatforms.Facebook;
 
-        [Required(ErrorMessage = "Enter a display label.")]
         [StringLength(120)]
-        public string Name { get; set; } = string.Empty;
+        public string? Name { get; set; }
 
         [StringLength(240)]
         public string? Subtitle { get; set; }
 
-        [Required(ErrorMessage = "Enter an email, phone number, or https:// link.")]
+        [Required(ErrorMessage = "Enter the email, phone number or link.")]
         [StringLength(500)]
         public string Value { get; set; } = string.Empty;
     }
 
-    public async Task OnGetAsync()
-    {
-        await LoadAsync();
-        ResolvedStoreConfig cfg = await configReader.GetAsync();
-        Location = new LocationInput
-        {
-            BasedLocation = cfg.BasedLocation,
-            CommonPickupLocation = cfg.CommonPickupLocation,
-            LocationAddress = cfg.LocationAddress,
-            LocationMapUrl = cfg.LocationMapUrl,
-            TimeZoneId = cfg.TimeZoneId
-        };
-        Maintenance = new MaintenanceInput
-        {
-            Enabled = cfg.MaintenanceEnabled,
-            BackDate = DateOnly.FromDateTime(cfg.MaintenanceBackDate),
-            Badge = cfg.MaintenanceBadge,
-            Heading = cfg.MaintenanceHeading,
-            Message = cfg.MaintenanceMessage,
-            FooterNote = cfg.MaintenanceFooterNote
-        };
-    }
+    public Task OnGetAsync() => LoadAsync();
 
     public async Task<IActionResult> OnPostSaveLocationAsync()
     {
@@ -127,33 +105,29 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
 
         if (!StoreConfigReader.IsValidTimeZone(Location.TimeZoneId))
         {
-            ModelState.AddModelError("Location.TimeZoneId", "Choose a valid time zone.");
+            ModelState.AddModelError("Location.TimeZoneId", "Choose a time zone from the list.");
         }
 
-        if (!string.IsNullOrWhiteSpace(Location.LocationMapUrl))
+        string? mapLink = WebLink(Location.LocationMapUrl);
+        if (mapLink is null && !string.IsNullOrWhiteSpace(Location.LocationMapUrl))
         {
-            string trimmed = Location.LocationMapUrl.Trim();
-            if (!(Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps))
-            {
-                ModelState.AddModelError("Location.LocationMapUrl", "Map URL must start with https://.");
-            }
+            ModelState.AddModelError("Location.LocationMapUrl", LinkHelp);
         }
 
         if (!ModelState.IsValid)
         {
-            await LoadAsync();
-            return Page();
+            return await NotSavedAsync(Location);
         }
 
         StoreSettings settings = await GetOrCreateSettingsAsync();
         settings.BasedLocation = Location.BasedLocation.Trim();
         settings.CommonPickupLocation = Location.CommonPickupLocation.Trim();
-        settings.LocationAddress = string.IsNullOrWhiteSpace(Location.LocationAddress) ? null : Location.LocationAddress.Trim();
-        settings.LocationMapUrl = string.IsNullOrWhiteSpace(Location.LocationMapUrl) ? null : Location.LocationMapUrl.Trim();
+        settings.LocationAddress = Location.LocationAddress.TrimToNull();
+        settings.LocationMapUrl = mapLink;
         settings.TimeZoneId = Location.TimeZoneId.Trim();
         await db.SaveChangesAsync();
 
-        TempData.Success("Location, pickup area, and time zone saved.");
+        TempData.Success("Location and time zone saved.");
         return RedirectToPage();
     }
 
@@ -164,13 +138,12 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
 
         if (Maintenance.Enabled && Maintenance.BackDate is null)
         {
-            ModelState.AddModelError("Maintenance.BackDate", "Choose an expected return date when maintenance mode is enabled.");
+            ModelState.AddModelError("Maintenance.BackDate", "Choose the day you expect to reopen.");
         }
 
         if (!ModelState.IsValid)
         {
-            await LoadAsync();
-            return Page();
+            return await NotSavedAsync(Maintenance);
         }
 
         StoreSettings settings = await GetOrCreateSettingsAsync();
@@ -179,15 +152,15 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
         {
             settings.MaintenanceBackDate = d.ToDateTime(TimeOnly.MinValue);
         }
-        settings.MaintenanceBadge = string.IsNullOrWhiteSpace(Maintenance.Badge) ? null : Maintenance.Badge.Trim();
-        settings.MaintenanceHeading = string.IsNullOrWhiteSpace(Maintenance.Heading) ? null : Maintenance.Heading.Trim();
-        settings.MaintenanceMessage = string.IsNullOrWhiteSpace(Maintenance.Message) ? null : Maintenance.Message.Trim();
-        settings.MaintenanceFooterNote = string.IsNullOrWhiteSpace(Maintenance.FooterNote) ? null : Maintenance.FooterNote.Trim();
+        settings.MaintenanceBadge = Maintenance.Badge.TrimToNull();
+        settings.MaintenanceHeading = Maintenance.Heading.TrimToNull();
+        settings.MaintenanceMessage = Maintenance.Message.TrimToNull();
+        settings.MaintenanceFooterNote = Maintenance.FooterNote.TrimToNull();
 
         await db.SaveChangesAsync();
         TempData.Success(Maintenance.Enabled
-            ? "Maintenance mode enabled. Visitors now see the Back Soon page while you keep full owner access."
-            : "Maintenance mode disabled. Your storefront is open to visitors.");
+            ? "Your site is closed. Visitors see the sign, and you can still look around while signed in."
+            : "Saved. Your site is open to visitors.");
         return RedirectToPage();
     }
 
@@ -218,41 +191,52 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
         }
         else
         {
-            if (!(Uri.TryCreate(val, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps))
+            if (WebLink(val) is { } link)
             {
-                ModelState.AddModelError("NewChannel.Value", "Social and website links must start with https://.");
+                val = link;
+            }
+            else
+            {
+                ModelState.AddModelError("NewChannel.Value", LinkHelp);
             }
         }
 
         if (!ModelState.IsValid)
         {
-            await LoadAsync();
-            return Page();
+            return await NotSavedAsync(NewChannel);
         }
 
+        string? platform = type == ContactChannelTypes.Social ? NewChannel.Platform ?? SocialPlatforms.Website : null;
+        string name = NewChannel.Name.TrimToNull() ?? platform ?? type;
         await EnsureDbChannelsSeededAsync();
         int nextSort = await db.ContactChannels.Select(c => (int?)c.SortOrder).MaxAsync() ?? -1;
 
         db.ContactChannels.Add(new ContactChannelConfig
         {
             ChannelType = type,
-            Platform = type == ContactChannelTypes.Social ? (NewChannel.Platform ?? SocialPlatforms.Website) : null,
-            Name = NewChannel.Name.Trim(),
-            Subtitle = string.IsNullOrWhiteSpace(NewChannel.Subtitle) ? null : NewChannel.Subtitle.Trim(),
+            Platform = platform,
+            Name = name,
+            Subtitle = NewChannel.Subtitle.TrimToNull(),
             Value = val,
             SortOrder = nextSort + 1
         });
         await db.SaveChangesAsync();
 
-        TempData.Success($"Added {NewChannel.Name.Trim()} to your contact channels.");
+        TempData.Success($"Added {name} to your Contact page.");
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostDeleteChannelAsync(int id)
+    public async Task<IActionResult> OnPostDeleteChannelAsync(int? id, int position)
     {
         await EnsureDbChannelsSeededAsync();
-        ContactChannelConfig? item = await db.ContactChannels.FirstOrDefaultAsync(c => c.Id == id);
-        if (item is not null)
+        List<ContactChannelConfig> all = await OrderedChannelsAsync();
+        ContactChannelConfig? item = all.ElementAtOrDefault(IndexOf(all, id, position));
+        if (item is not null && all.Count == 1)
+        {
+            // With none left, the built-in ones would come back.
+            TempData.Error("Keep at least one way for customers to reach you. Add the new one first.");
+        }
+        else if (item is not null)
         {
             db.ContactChannels.Remove(item);
             await db.SaveChangesAsync();
@@ -262,13 +246,13 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostMoveChannelAsync(int id, int direction)
+    public async Task<IActionResult> OnPostMoveChannelAsync(int? id, int position, int direction)
     {
         await EnsureDbChannelsSeededAsync();
-        List<ContactChannelConfig> all = await db.ContactChannels.OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToListAsync();
-        int index = all.FindIndex(c => c.Id == id);
+        List<ContactChannelConfig> all = await OrderedChannelsAsync();
+        int index = IndexOf(all, id, position);
         int target = index + (direction < 0 ? -1 : 1);
-        if (index >= 0 && target >= 0 && target < all.Count)
+        if (index >= 0 && index < all.Count && target >= 0 && target < all.Count)
         {
             (all[index], all[target]) = (all[target], all[index]);
             for (int i = 0; i < all.Count; i++)
@@ -278,14 +262,79 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
             await db.SaveChangesAsync();
         }
 
-        return RedirectToPage();
+        return RedirectToPage(null, null, null, "settings-channels-heading");
     }
 
-    private async Task LoadAsync()
+    private const string LinkHelp = "Copy the whole link from your browser and paste it here. It should start with https://.";
+
+    /// <summary>The link with https:// added when it was left off, or null when it isn't a safe web link.</summary>
+    private static string? WebLink(string? value)
+    {
+        if (value.TrimToNull() is not { } link)
+        {
+            return null;
+        }
+
+        if (!link.Contains("://"))
+        {
+            link = "https://" + link;
+        }
+
+        return Uri.TryCreate(link, UriKind.Absolute, out Uri? uri) &&
+               uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0 && uri.Host.Contains('.')
+            ? link
+            : null;
+    }
+
+    private Task<List<ContactChannelConfig>> OrderedChannelsAsync() =>
+        db.ContactChannels.OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToListAsync();
+
+    /// <summary>Built-in channels have no id until they are first saved, so those are found by their place in the list.</summary>
+    private static int IndexOf(List<ContactChannelConfig> all, int? id, int position) =>
+        id is null ? position : all.FindIndex(c => c.Id == id);
+
+    private async Task<IActionResult> NotSavedAsync(object posted)
+    {
+        await LoadAsync(posted);
+        TempData.Error("Not saved yet. Fix the part marked in red below, then save again.");
+        return Page();
+    }
+
+    /// <summary>Fills every form from what is saved, except the one that was just posted.</summary>
+    private async Task LoadAsync(object? posted = null)
     {
         ResolvedStoreConfig cfg = await configReader.GetAsync();
         Channels = cfg.Channels;
-        ChannelsCustomizedInDb = await db.ContactChannels.AnyAsync();
+        SiteClosed = cfg.MaintenanceEnabled;
+        if (posted is not LocationInput)
+        {
+            Location = new LocationInput
+            {
+                BasedLocation = cfg.BasedLocation,
+                CommonPickupLocation = cfg.CommonPickupLocation,
+                LocationAddress = cfg.LocationAddress,
+                LocationMapUrl = cfg.LocationMapUrl,
+                TimeZoneId = cfg.TimeZoneId
+            };
+        }
+
+        if (posted is not MaintenanceInput)
+        {
+            Maintenance = new MaintenanceInput
+            {
+                Enabled = cfg.MaintenanceEnabled,
+                BackDate = DateOnly.FromDateTime(cfg.MaintenanceBackDate),
+                Badge = cfg.MaintenanceBadge,
+                Heading = cfg.MaintenanceHeading,
+                Message = cfg.MaintenanceMessage,
+                FooterNote = cfg.MaintenanceFooterNote
+            };
+        }
+
+        if (posted is not ChannelInput)
+        {
+            NewChannel = new ChannelInput();
+        }
     }
 
     private async Task EnsureDbChannelsSeededAsync()

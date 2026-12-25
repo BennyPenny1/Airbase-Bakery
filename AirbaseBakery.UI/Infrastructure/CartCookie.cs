@@ -16,7 +16,8 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     private CartState? cached;
 
     /// <param name="Notice">What changed by itself since the customer last looked at the cart.</param>
-    private sealed record CartState(DateOnly? PickupDate, Dictionary<int, int> Items, string? Notice = null);
+    /// <param name="OrderId">The order this exact cart went to checkout as. Forgotten as soon as the customer changes the cart.</param>
+    private sealed record CartState(DateOnly? PickupDate, Dictionary<int, int> Items, string? Notice = null, int? OrderId = null);
 
     private HttpContext Http => accessor.HttpContext ?? throw new InvalidOperationException("No active HTTP request.");
 
@@ -47,7 +48,11 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
 
                     var rawItems = JsonSerializer.Deserialize<Dictionary<int, int>>(itemsEl.GetRawText()) ?? [];
                     string? notice = doc.RootElement.TryGetProperty("Notice", out JsonElement noticeEl) ? noticeEl.GetString() : null;
-                    cached = new CartState(date, CartLimits.Normalize(rawItems), notice);
+                    int? orderId = doc.RootElement.TryGetProperty("OrderId", out JsonElement orderEl) &&
+                                   orderEl.ValueKind == JsonValueKind.Number
+                        ? orderEl.GetInt32()
+                        : null;
+                    cached = new CartState(date, CartLimits.Normalize(rawItems), notice, orderId);
                 }
                 else
                 {
@@ -69,6 +74,19 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     public DateOnly? PickupDate => ReadState().PickupDate;
 
     public int ItemCount => ReadState().Items.Values.Sum();
+
+    public int? OrderId => ReadState().OrderId;
+
+    public void CheckedOutAs(int orderId) => Write(ReadState() with { OrderId = orderId });
+
+    /// <summary>Empties the cart once its order is paid. A cart filled since then is left alone.</summary>
+    public void ClearIfCheckedOutAs(int orderId)
+    {
+        if (OrderId == orderId)
+        {
+            Clear();
+        }
+    }
 
     public void SetPickupDate(DateOnly? pickupDate)
     {
@@ -105,7 +123,7 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
 
     /// <summary>Matches the cart to what can still be ordered, keeping a note to show the customer when that changed something.</summary>
     public void Sync(DateOnly? pickupDate, IReadOnlyDictionary<int, int> validItems, string? notice = null) =>
-        Write(new CartState(pickupDate, CartLimits.Normalize(validItems), notice ?? ReadState().Notice));
+        Write(new CartState(pickupDate, CartLimits.Normalize(validItems), notice ?? ReadState().Notice, OrderId));
 
     /// <summary>The note about what changed, once.</summary>
     public string? TakeNotice()
@@ -131,7 +149,7 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     private void Write(CartState state)
     {
         Dictionary<int, int> normalized = CartLimits.Normalize(state.Items);
-        cached = new CartState(normalized.Count == 0 ? null : state.PickupDate, normalized, state.Notice);
+        cached = state with { PickupDate = normalized.Count == 0 ? null : state.PickupDate, Items = normalized };
         if (Http.Response.HasStarted)
         {
             return;

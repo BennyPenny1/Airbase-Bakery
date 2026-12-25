@@ -37,7 +37,7 @@ public class CustomRequestTests
                     ["Input.ApproximateDate"] = "2030-01-02", ["Input.CustomerId"] = "forged"
                 });
 
-        response.Location().Should().Be("/CustomRequestSent");
+        response.Location().Should().StartWith("/CustomRequestSent?conversation=");
         CustomRequest saved = await factory.QueryDbAsync(db => db.CustomRequests.SingleAsync());
         saved.CustomerId.Should().BeNull();
         saved.ApproximateDate.Should().Be(new DateOnly(2030, 1, 2));

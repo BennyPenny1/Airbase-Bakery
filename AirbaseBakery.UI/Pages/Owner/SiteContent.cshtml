@@ -3,246 +3,105 @@
 @using AirbaseBakery.UI.Controllers
 @model SiteContentModel
 @{
-    ViewData["Title"] = "Site content & photos";
-    ViewData["OwnerSubtitle"] = "Customize the homepage photos, headlines, instructions, and story text across your storefront.";
-    ViewData["OwnerPrimaryActionUrl"] = Url.Page("/Owner/Theme");
-    ViewData["OwnerPrimaryActionText"] = "Theme & Logos";
+    ViewData["Title"] = "Content & photos";
+    (string Key, string Field, string Title, string Where, string Shape, string Empty, string? Path)[] photoSlots =
+    [
+        ("hero", "Hero", "Main photo", "The big photo at the top of the homepage.", "portrait", "Uses a roll photo", Model.Copy.HeroPhotoPath),
+        ("drop", "Drop", "Pickup emails", "In the circle next to the email signup.", "circle", "Uses a roll photo", Model.Copy.DropAlertsPhotoPath),
+        ("about", "About", "About and pickup", "Next to the words about you on the homepage.", "square", "Uses a roll photo", Model.Copy.AboutPhotoPath),
+        ("aboutpage", "AboutPage", "About Us page", "Above your names on the About Us page.", "square", "Uses your other photos", Model.Copy.AboutPagePhotoPath)
+    ];
 }
-<partial name="_OwnerNav"/>
-
-<div class="alert alert-info mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div class="small">
-        <strong>Tip:</strong> You can also edit text directly on the storefront — visit <a class="fw-bold" asp-page="/Index">Home</a>, <a class="fw-bold" asp-page="/About">About Us</a>, or <a class="fw-bold" asp-page="/Catalog">Order</a> and click <strong>Edit page content</strong> in the bottom-right corner.
+<header class="owner-page-header">
+    <div>
+        <h1 class="owner-page-title">Content &amp; photos</h1>
+        <p class="owner-page-subtitle">The photos and words on your site.</p>
     </div>
-</div>
+    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Theme">Theme &amp; logos</a>
+</header>
+
+<p class="small text-muted mb-4">
+    You can also change words right on the page: open <a asp-page="/Index">Home</a>, <a asp-page="/About">About Us</a> or <a asp-page="/Catalog">Order</a> and press <strong>Edit page content</strong> in the bottom-right corner.
+</p>
 
 <nav class="site-content-jump mb-4" aria-label="Jump to section">
     <a class="m-btn-outline btn-sm" href="#site-photos">Photos</a>
-    <a class="m-btn-outline btn-sm" href="#copy-banner">Banner &amp; Pickup</a>
+    <a class="m-btn-outline btn-sm" href="#copy-banner">Banner &amp; pickup</a>
     <a class="m-btn-outline btn-sm" href="#copy-hero">Top of the homepage</a>
-    <a class="m-btn-outline btn-sm" href="#copy-steps">Lineup &amp; Steps</a>
-    <a class="m-btn-outline btn-sm" href="#copy-alerts">Alerts &amp; Order Page</a>
-    <a class="m-btn-outline btn-sm" href="#copy-about">About &amp; Footer</a>
+    <a class="m-btn-outline btn-sm" href="#copy-steps">Lineup &amp; steps</a>
+    <a class="m-btn-outline btn-sm" href="#copy-alerts">Pickup emails &amp; order page</a>
+    <a class="m-btn-outline btn-sm" href="#copy-about">About &amp; footer</a>
     <a class="m-btn-outline btn-sm" href="#questions">Common questions</a>
     <a class="m-btn-outline btn-sm" href="#testimonials">Testimonials</a>
 </nav>
 
-<!-- 1. Homepage Photos (Top-level, super visual & intuitive) -->
 <form method="post" asp-page-handler="Photos" enctype="multipart/form-data" id="site-photos" class="panel mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
         <div>
-            <h2 class="h4 mb-1">Homepage photos</h2>
+            <h2 class="h4 mb-1">Photos</h2>
             <p class="small text-muted mb-0">
                 Anything you leave empty uses one of your roll photos.
-                Photos of each roll are in your <a asp-page="/Owner/Products">Catalog</a>.
+                To change a roll's own photo, open it in your <a asp-page="/Owner/Products">Catalog</a>.
             </p>
         </div>
         <a class="m-link m-text-4" asp-page="/Index" target="_blank" rel="noopener">View homepage &rarr;</a>
     </div>
 
     <div class="row g-4">
-        <!-- Slot 1: Hero Photo -->
-        <div class="col-md-6 col-lg-3" id="site-photos-hero">
-            <div class="site-photo-slot h-100">
-                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                    <h3 class="h6 mb-0">Main photo</h3>
-                    <span class="m-badge">Tall</span>
-                </div>
-                <p class="small text-muted mb-3">The big photo at the top.</p>
+        @foreach (var slot in photoSlots)
+        {
+            bool hasPhoto = !string.IsNullOrWhiteSpace(slot.Path);
+            <div class="col-md-6 col-lg-3" id="site-photos-@slot.Key">
+                <div class="site-photo-slot h-100" data-photo-slot>
+                    <h3 class="h6 mb-1">@slot.Title</h3>
+                    <p class="small text-muted mb-3">@slot.Where</p>
 
-                <div class="site-photo-preview site-photo-preview--portrait mb-3">
-                    @if (!string.IsNullOrWhiteSpace(Model.Copy.HeroPhotoPath))
+                    <div class="site-photo-preview site-photo-preview--@slot.Shape mb-3 mx-auto">
+                        <img src="@(hasPhoto ? MediaController.MediaUrl(slot.Path!, 480) : string.Empty)" alt="" id="preview-@slot.Key-slot" hidden="@(!hasPhoto)"/>
+                        <span class="small text-muted text-center px-2" data-slot-empty hidden="@hasPhoto">@slot.Empty</span>
+                    </div>
+
+                    <label class="form-label small mb-1" for="upload-@slot.Key">Choose a new photo</label>
+                    <input class="form-control form-control-sm mb-2" id="upload-@slot.Key" name="Photos.@(slot.Field)Upload" type="file" accept="image/png,image/jpeg" data-preview="#preview-@slot.Key-slot"/>
+                    @Html.ValidationMessage($"Photos.{slot.Field}Upload", new { @class = "text-danger small d-block mb-2" })
+
+                    @if (Model.CatalogPhotoChoices.Count > 0)
                     {
-                        <img src="@MediaController.MediaUrl(Model.Copy.HeroPhotoPath, 480)" alt="Current hero photo" id="preview-hero-slot"/>
+                        <label class="form-label small mb-1" for="pick-@slot.Key">Or use a roll photo</label>
+                        <select class="form-select form-select-sm mb-2" id="pick-@slot.Key" name="Photos.@(slot.Field)Pick">
+                            <option value="">No change</option>
+                            @foreach (var choice in Model.CatalogPhotoChoices)
+                            {
+                                <option value="@choice.ImagePath" data-photo-url="@MediaController.MediaUrl(choice.ImagePath, 480)">@choice.Label</option>
+                            }
+                        </select>
                     }
-                    else
+
+                    @if (hasPhoto)
                     {
-                        <img src="" alt="" id="preview-hero-slot" hidden/>
-                        <span class="small text-muted text-center px-2" id="empty-hero-slot">Auto-uses first roll photo</span>
+                        <label class="form-check small text-danger mt-auto pt-2">
+                            <input class="form-check-input" type="checkbox" name="Photos.Remove@(slot.Field)" value="true"/>
+                            <span class="form-check-label">Remove this photo when I save</span>
+                        </label>
                     }
                 </div>
-
-                <label class="form-label small mb-1" asp-for="Photos.HeroUpload">Choose a photo</label>
-                <input class="form-control form-control-sm mb-2" asp-for="Photos.HeroUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-hero-slot" data-slot-empty="#empty-hero-slot"/>
-                <span asp-validation-for="Photos.HeroUpload" class="text-danger small d-block mb-2"></span>
-
-                @if (Model.CatalogPhotoChoices.Count > 0)
-                {
-                    <label class="form-label small mb-1" asp-for="Photos.HeroPick">Or use a roll photo</label>
-                    <select class="form-select form-select-sm mb-2" asp-for="Photos.HeroPick">
-                        <option value="">No change</option>
-                        @foreach (var choice in Model.CatalogPhotoChoices)
-                        {
-                            <option value="@choice.ImagePath">@choice.Label</option>
-                        }
-                    </select>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(Model.Copy.HeroPhotoPath))
-                {
-                    <label class="form-check small text-danger mt-auto pt-2">
-                        <input class="form-check-input" asp-for="Photos.RemoveHero"/>
-                        <span class="form-check-label">Go back to a roll photo</span>
-                    </label>
-                }
             </div>
-        </div>
-
-        <!-- Slot 2: Never Miss a Drop Circular Photo -->
-        <div class="col-md-6 col-lg-3" id="site-photos-drop">
-            <div class="site-photo-slot h-100">
-                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                    <h3 class="h6 mb-0">Never miss a pickup</h3>
-                    <span class="m-badge m-badge--outline-accent">Circle</span>
-                </div>
-                <p class="small text-muted mb-3">Next to the email signup.</p>
-
-                <div class="site-photo-preview site-photo-preview--circle mb-3 mx-auto">
-                    @if (!string.IsNullOrWhiteSpace(Model.Copy.DropAlertsPhotoPath))
-                    {
-                        <img src="@MediaController.MediaUrl(Model.Copy.DropAlertsPhotoPath, 480)" alt="Current drop alerts photo" id="preview-drop-slot"/>
-                    }
-                    else
-                    {
-                        <img src="" alt="" id="preview-drop-slot" hidden/>
-                        <span class="small text-muted text-center px-2" id="empty-drop-slot">Auto-uses roll photo</span>
-                    }
-                </div>
-
-                <label class="form-label small mb-1" asp-for="Photos.DropUpload">Choose a photo</label>
-                <input class="form-control form-control-sm mb-2" asp-for="Photos.DropUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-drop-slot" data-slot-empty="#empty-drop-slot"/>
-                <span asp-validation-for="Photos.DropUpload" class="text-danger small d-block mb-2"></span>
-
-                @if (Model.CatalogPhotoChoices.Count > 0)
-                {
-                    <label class="form-label small mb-1" asp-for="Photos.DropPick">Or use a roll photo</label>
-                    <select class="form-select form-select-sm mb-2" asp-for="Photos.DropPick">
-                        <option value="">No change</option>
-                        @foreach (var choice in Model.CatalogPhotoChoices)
-                        {
-                            <option value="@choice.ImagePath">@choice.Label</option>
-                        }
-                    </select>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(Model.Copy.DropAlertsPhotoPath))
-                {
-                    <label class="form-check small text-danger mt-auto pt-2">
-                        <input class="form-check-input" asp-for="Photos.RemoveDrop"/>
-                        <span class="form-check-label">Go back to a roll photo</span>
-                    </label>
-                }
-            </div>
-        </div>
-
-        <!-- Slot 3: About Me & Pickup Photo -->
-        <div class="col-md-6 col-lg-3" id="site-photos-about">
-            <div class="site-photo-slot h-100">
-                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                    <h3 class="h6 mb-0">About &amp; pickup</h3>
-                    <span class="m-badge">Square</span>
-                </div>
-                <p class="small text-muted mb-3">Framed photo beside "A little bit about me and my bakery."</p>
-
-                <div class="site-photo-preview site-photo-preview--square mb-3 mx-auto">
-                    @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutPhotoPath))
-                    {
-                        <img src="@MediaController.MediaUrl(Model.Copy.AboutPhotoPath, 480)" alt="Current about section photo" id="preview-about-slot"/>
-                    }
-                    else
-                    {
-                        <img src="" alt="" id="preview-about-slot" hidden/>
-                        <span class="small text-muted text-center px-2" id="empty-about-slot">Auto-uses roll photo</span>
-                    }
-                </div>
-
-                <label class="form-label small mb-1" asp-for="Photos.AboutUpload">Choose a photo</label>
-                <input class="form-control form-control-sm mb-2" asp-for="Photos.AboutUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-about-slot" data-slot-empty="#empty-about-slot"/>
-                <span asp-validation-for="Photos.AboutUpload" class="text-danger small d-block mb-2"></span>
-
-                @if (Model.CatalogPhotoChoices.Count > 0)
-                {
-                    <label class="form-label small mb-1" asp-for="Photos.AboutPick">Or use a roll photo</label>
-                    <select class="form-select form-select-sm mb-2" asp-for="Photos.AboutPick">
-                        <option value="">No change</option>
-                        @foreach (var choice in Model.CatalogPhotoChoices)
-                        {
-                            <option value="@choice.ImagePath">@choice.Label</option>
-                        }
-                    </select>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutPhotoPath))
-                {
-                    <label class="form-check small text-danger mt-auto pt-2">
-                        <input class="form-check-input" asp-for="Photos.RemoveAbout"/>
-                        <span class="form-check-label">Go back to a roll photo</span>
-                    </label>
-                }
-            </div>
-        </div>
-
-        <!-- Slot 4: About Us Page Team Photo -->
-        <div class="col-md-6 col-lg-3" id="site-photos-aboutpage">
-            <div class="site-photo-slot h-100">
-                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                    <h3 class="h6 mb-0">About Us page</h3>
-                    <span class="m-badge m-badge--outline-accent">Wide</span>
-                </div>
-                <p class="small text-muted mb-3">Team photo shown on the About Us page above Carmen &amp; Jason's bios.</p>
-
-                <div class="site-photo-preview site-photo-preview--square mb-3 mx-auto">
-                    @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutPagePhotoPath))
-                    {
-                        <img src="@MediaController.MediaUrl(Model.Copy.AboutPagePhotoPath, 480)" alt="Current About Us page photo" id="preview-aboutpage-slot"/>
-                    }
-                    else
-                    {
-                        <img src="" alt="" id="preview-aboutpage-slot" hidden/>
-                        <span class="small text-muted text-center px-2" id="empty-aboutpage-slot">Auto-uses About photo</span>
-                    }
-                </div>
-
-                <label class="form-label small mb-1" asp-for="Photos.AboutPageUpload">Choose a photo</label>
-                <input class="form-control form-control-sm mb-2" asp-for="Photos.AboutPageUpload" type="file" accept="image/png,image/jpeg" data-preview="#preview-aboutpage-slot" data-slot-empty="#empty-aboutpage-slot"/>
-                <span asp-validation-for="Photos.AboutPageUpload" class="text-danger small d-block mb-2"></span>
-
-                @if (Model.CatalogPhotoChoices.Count > 0)
-                {
-                    <label class="form-label small mb-1" asp-for="Photos.AboutPagePick">Or use a roll photo</label>
-                    <select class="form-select form-select-sm mb-2" asp-for="Photos.AboutPagePick">
-                        <option value="">No change</option>
-                        @foreach (var choice in Model.CatalogPhotoChoices)
-                        {
-                            <option value="@choice.ImagePath">@choice.Label</option>
-                        }
-                    </select>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutPagePhotoPath))
-                {
-                    <label class="form-check small text-danger mt-auto pt-2">
-                        <input class="form-check-input" asp-for="Photos.RemoveAboutPage"/>
-                        <span class="form-check-label">Go back to a roll photo</span>
-                    </label>
-                }
-            </div>
-        </div>
+        }
     </div>
 
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 pt-3 border-top">
+    <div class="save-bar">
         <span class="small text-muted">PNG or JPEG, up to @Model.PhotoSizeLimit each.</span>
         <button type="submit" class="btn btn-primary">Save photos</button>
     </div>
 </form>
 
-<!-- 2–6. Written copy. Labels, limits, and example text come from the SiteCopy fields. -->
+<!-- Labels, limits, and example text come from the SiteCopy fields. -->
 <form method="post" asp-page-handler="Copy" class="d-flex flex-column gap-4 mb-4">
     <div asp-validation-summary="All" class="alert alert-danger mb-0" role="alert"></div>
 
     <section id="copy-banner" class="panel" aria-labelledby="copy-banner-heading">
         <p class="m-text-3 mb-1">Every page</p>
-        <h2 id="copy-banner-heading" class="h4 mb-3">Storefront banner &amp; pickup info</h2>
+        <h2 id="copy-banner-heading" class="h4 mb-3">Banner &amp; pickup</h2>
         <div class="row g-3">
             <site-copy-input for="Copy.AnnouncementBar" class="col-lg-6">Leave blank to hide the banner.</site-copy-input>
             <site-copy-input for="Copy.PickupInstructions" class="col-lg-6">Shown in the cart, on order confirmation, and on customers' order receipts. Leave blank to hide.</site-copy-input>
@@ -259,8 +118,8 @@
     </section>
 
     <section id="copy-hero" class="panel" aria-labelledby="copy-hero-heading">
-        <p class="m-text-3 mb-1">Homepage · top</p>
-        <h2 id="copy-hero-heading" class="h4 mb-1">Hero text</h2>
+        <p class="m-text-3 mb-1">Homepage</p>
+        <h2 id="copy-hero-heading" class="h4 mb-1">Top of the homepage</h2>
         <p class="small text-muted mb-3">Gray example text is what customers see while a field is blank.</p>
         <div class="row g-3">
             <site-copy-input for="Copy.HeroKickerTop" class="col-md-6"></site-copy-input>
@@ -271,8 +130,8 @@
     </section>
 
     <section id="copy-steps" class="panel" aria-labelledby="copy-steps-heading">
-        <p class="m-text-3 mb-1">Homepage · lineup and steps</p>
-        <h2 id="copy-steps-heading" class="h4 mb-1">Next pickup lineup &amp; 4-step ordering guide</h2>
+        <p class="m-text-3 mb-1">Homepage</p>
+        <h2 id="copy-steps-heading" class="h4 mb-1">Lineup &amp; steps</h2>
         <p class="small text-muted mb-3">Each step has a stamp: one word in the middle, and two short sayings around the ring.</p>
         <div class="row g-3">
             <site-copy-input for="Copy.MenuIntro" class="col-12"></site-copy-input>
@@ -322,8 +181,8 @@
     </section>
 
     <section id="copy-alerts" class="panel" aria-labelledby="copy-alerts-heading">
-        <p class="m-text-3 mb-1">Homepage and Order page · alerts</p>
-        <h2 id="copy-alerts-heading" class="h4 mb-3">Pickup alerts &amp; Order page header</h2>
+        <p class="m-text-3 mb-1">Homepage and Order page</p>
+        <h2 id="copy-alerts-heading" class="h4 mb-3">Pickup emails &amp; order page</h2>
         <div class="row g-3">
             <site-copy-input for="Copy.DropAlertsHeading" class="col-md-6"></site-copy-input>
             <site-copy-input for="Copy.CatalogHeading" class="col-md-6"></site-copy-input>
@@ -337,10 +196,10 @@
 
     <section id="copy-about" class="panel" aria-labelledby="copy-about-heading">
         <p class="m-text-3 mb-1">Homepage, About page and footer</p>
-        <h2 id="copy-about-heading" class="h4 mb-1">About section, About page &amp; footer</h2>
+        <h2 id="copy-about-heading" class="h4 mb-1">About &amp; footer</h2>
         <div class="row g-4 mt-1">
             <fieldset class="col-lg-6">
-                <legend class="h5">Home page &amp; footer</legend>
+                <legend class="h5">Homepage &amp; footer</legend>
                 <site-copy-input for="Copy.HomeAboutHeading" class="mb-3"></site-copy-input>
                 <site-copy-input for="Copy.HomeAboutBody" class="mb-3" rows="5"></site-copy-input>
                 <div class="row g-2 mb-3">
@@ -375,8 +234,12 @@
                 <site-copy-input for="Copy.AboutVerseReference" class="mb-3"></site-copy-input>
             </fieldset>
         </div>
-        <button type="submit" class="btn btn-primary btn-lg mt-3">Save site copy</button>
     </section>
+
+    <div class="save-bar">
+        <span class="small text-muted">Saves all the words above, for every page.</span>
+        <button type="submit" class="btn btn-primary">Save wording</button>
+    </div>
 </form>
 
 <section id="questions" class="panel mb-4" aria-labelledby="questions-title">
@@ -413,8 +276,8 @@
 </section>
 
 <section id="testimonials" class="panel" aria-labelledby="testimonials-title">
-    <p class="m-text-3 mb-1">Homepage · Social proof</p>
-    <h2 id="testimonials-title" class="h4">Homepage testimonials</h2>
+    <p class="m-text-3 mb-1">Homepage</p>
+    <h2 id="testimonials-title" class="h4">Testimonials</h2>
     <partial name="_TestimonialForm" model="new Testimonial()"/>
     @foreach (Testimonial testimonial in Model.Testimonials)
     {

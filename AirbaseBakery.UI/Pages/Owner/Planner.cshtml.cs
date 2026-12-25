@@ -268,28 +268,7 @@ public class PlannerModel(
             return NotFound();
         }
 
-        day.OrdersClosedManually = !day.OrdersClosedManually;
-        await db.SaveChangesAsync();
-
-        if (day.OrdersClosedManually)
-        {
-            string? plannerPath = Url.Page("/Owner/Planner", new { pickupDayId = day.Id });
-            string? plannerUrl = string.IsNullOrWhiteSpace(plannerPath)
-                ? null
-                : $"{Request.Scheme}://{Request.Host}{plannerPath}";
-            bool summarySent = await notifications.SendPickupCutoffSummaryAsync(day.Id, plannerUrl);
-            TempData.Success(summarySent
-                ? $"Orders stopped for {Format.LongDate(day.Date)} — final bake counts are locked and your summary email has been sent."
-                : $"Orders stopped for {Format.LongDate(day.Date)} — final bake counts are now locked in.");
-        }
-        else
-        {
-            bool cutoffAlreadyPassed = day.OrderCutoffDate is { } cutoff && calendar.Today > cutoff;
-            TempData.Success(cutoffAlreadyPassed
-                ? $"Manual stop cleared for {Format.LongDate(day.Date)}. Note: the scheduled cutoff date ({Format.Date(day.OrderCutoffDate!.Value)}) has already passed — edit the pickup date to extend ordering."
-                : $"Orders reopened for {Format.LongDate(day.Date)}. Bake totals are live again.");
-        }
-
+        await PickupDatesModel.ToggleOrdersAsync(this, day, db, calendar, notifications);
         return RedirectToPage(new { pickupDayId = day.Id });
     }
 

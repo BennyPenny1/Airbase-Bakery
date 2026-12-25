@@ -4,6 +4,21 @@
     gap: 0.5rem;
 }
 
+.save-bar {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-top: 1.5rem;
+    padding: 12px 0;
+    border-top: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
+}
+
 .site-photo-slot {
     display: flex;
     flex-direction: column;

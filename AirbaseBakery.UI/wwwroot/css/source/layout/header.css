@@ -252,14 +252,8 @@
     text-align: center;
 }
 
-#nav .nav__dot {
-    width: 9px;
-    height: 9px;
-    margin-left: 6px;
-    background: var(--color-secondary);
-}
-
 #nav .nav__count {
+    margin-left: 0.4em;
     color: var(--color-secondary);
     font-weight: 700;
 }
@@ -350,6 +344,13 @@
 
     #nav .nav__owner-cta {
         margin-bottom: 0.5rem;
+    }
+}
+
+/* The numbers need the room on a phone; the logo still says whose site it is. */
+@media (max-width: 540px) {
+    #nav .nav__bar--waiting .nav__logo span {
+        display: none;
     }
 }
 

@@ -75,21 +75,3 @@ main.page > section {
 img {
     max-width: 100%;
 }
-
-.skip-link {
-    position: absolute;
-    left: -9999px;
-    top: 0;
-    z-index: 2000;
-    background: var(--color-primary);
-    color: var(--color-surface);
-    padding: 10px 16px;
-    font-family: var(--font-2);
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.skip-link:focus {
-    left: 12px;
-    top: 12px;
-}

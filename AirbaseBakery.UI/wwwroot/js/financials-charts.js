@@ -81,9 +81,9 @@
                 data: {
                     labels: data.monthly.labels,
                     datasets: [
-                        { label: "Online sales", data: data.monthly.onlineSales, backgroundColor: palette.primary, borderRadius: 6, stack: "sales" },
-                        { label: "Recorded payments", data: data.monthly.manualSales, backgroundColor: palette.tertiary, borderRadius: 6, stack: "sales" },
-                        { label: "Total costs", data: data.monthly.costs, backgroundColor: palette.wineBar, borderRadius: 6, stack: "costs" },
+                        { label: "Online sales", data: data.monthly.onlineSales, backgroundColor: palette.primary, stack: "sales" },
+                        { label: "Recorded payments", data: data.monthly.manualSales, backgroundColor: palette.tertiary, stack: "sales" },
+                        { label: "Total costs", data: data.monthly.costs, backgroundColor: palette.wineBar, stack: "costs" },
                         {
                             type: "line",
                             label: "Net profit",
@@ -121,7 +121,7 @@
                     labels: data.monthly.labels,
                     datasets: [
                         {
-                            label: "Cumulative sales",
+                            label: "Sales so far",
                             data: data.monthly.cumulativeRevenue,
                             borderColor: palette.primary,
                             backgroundColor: palette.primaryFill,
@@ -134,7 +134,7 @@
                             tension: 0.28
                         },
                         {
-                            label: "Cumulative net profit",
+                            label: "Profit so far",
                             data: data.monthly.cumulativeNet,
                             borderColor: palette.success,
                             backgroundColor: palette.cyanFill,

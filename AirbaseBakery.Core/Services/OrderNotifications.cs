@@ -28,6 +28,12 @@ public class OrderNotifications(
     PickupPlaces places,
     ILogger<OrderNotifications> logger)
 {
+    /// <summary>
+    /// With this many requests unanswered, new ones stop sending email, so someone flooding the form can't use it to
+    /// write to strangers or use up the day's email. The owner is told once that this has happened.
+    /// </summary>
+    private const int MostWaiting = 25;
+
     public async Task SendAsync(int orderId, CancellationToken cancellationToken = default)
     {
         Order order = await db.Orders.Include(x => x.Items).SingleAsync(x => x.Id == orderId, cancellationToken);
@@ -77,6 +83,16 @@ public class OrderNotifications(
             return false;
         }
 
+        int ahead = await WaitingBeforeAsync(customRequestId, cancellationToken);
+        if (ahead >= MostWaiting)
+        {
+            return ahead == MostWaiting && await TellOwnerAsync(
+                "Lots of custom requests are waiting",
+                $"More than {MostWaiting} custom requests are waiting for you, so you won't get an email about each new one until you catch up." +
+                (string.IsNullOrWhiteSpace(adminUrl) ? string.Empty : $"\n\nAnswer them:\n{adminUrl}"),
+                cancellationToken);
+        }
+
         string kindLabel = req.RequestType switch
         {
             CustomRequestTypes.CustomDate => "custom pickup date request",
@@ -111,10 +127,15 @@ public class OrderNotifications(
     /// <summary>Lets the customer know their request arrived, with a link to add to it.</summary>
     public async Task SendRequestReceivedAsync(CustomRequest request, string conversationUrl, CancellationToken cancellationToken = default)
     {
+        if (await WaitingBeforeAsync(request.Id, cancellationToken) >= MostWaiting)
+        {
+            return;
+        }
+
         try
         {
             await email.SendAsync(
-                CustomerEmails.RequestReceived(request.Email, request.Name, conversationUrl, await brand.GetLookAsync(cancellationToken)),
+                CustomerEmails.RequestReceived(request.Email, conversationUrl, await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
         }
         catch (Exception ex)
@@ -122,6 +143,10 @@ public class OrderNotifications(
             logger.LogWarning(ex, "Could not confirm custom request {RequestId} to the customer", request.Id);
         }
     }
+
+    /// <summary>Counting only earlier ones gives each request its own place in line, even when several arrive at once.</summary>
+    private Task<int> WaitingBeforeAsync(int requestId, CancellationToken cancellationToken) =>
+        db.CustomRequests.CountAsync(r => r.Status == CustomRequestStatuses.New && r.Id < requestId, cancellationToken);
 
     /// <summary>Emails the customer when their custom bake or custom date request is approved with a fixed price to pay.</summary>
     public async Task<bool> SendCustomQuoteToCustomerAsync(

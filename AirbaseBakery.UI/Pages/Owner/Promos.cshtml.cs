@@ -15,6 +15,7 @@ public class PromosModel(
     StoreDbContext db,
     OrderNotifications notifications,
     IOptions<EmailOptions> emailOptions,
+    StoreCalendar calendar,
     TimeProvider clock) : PageModel
 {
     public const string DefaultEveryoneSubject = "A fresh promo from Airbase Bakery — {{Discount}}!";
@@ -39,6 +40,12 @@ public class PromosModel(
 
     public List<PromoCode> Promos { get; private set; } = [];
 
+    /// <summary>"Expired" or "Used up" when customers can no longer use the code, otherwise null.</summary>
+    public string? Finished(PromoCode promo) =>
+        promo.ExpiresOn < calendar.Today ? "Expired"
+        : promo.MaxUses is > 0 && promo.TimesUsed >= promo.MaxUses ? "Used up"
+        : null;
+
     /// <summary>True after a test email, so the page keeps the wording the owner typed.</summary>
     public bool KeepEmailText { get; private set; }
 
@@ -59,15 +66,16 @@ public class PromosModel(
         public string? Description { get; set; }
 
         [Required]
+        [AllowedValues("percent", "amount", ErrorMessage = "Choose percent or dollars off.")]
         public string DiscountType { get; set; } = "percent";
 
-        [Required(ErrorMessage = "Enter a discount value.")]
-        [Range(0.01, 10000, ErrorMessage = "Enter a positive discount value.")]
+        [Required(ErrorMessage = "Enter how much to take off.")]
+        [Range(0.01, 10000, ErrorMessage = "Enter how much to take off, more than 0.")]
         public decimal? Value { get; set; }
 
         public DateOnly? ExpiresOn { get; set; }
 
-        [Range(1, 100000, ErrorMessage = "Max uses must be at least 1.")]
+        [Range(1, 100000, ErrorMessage = "Enter 1 or more, or leave it blank for no limit.")]
         public int? MaxUses { get; set; }
 
         public bool RestrictToRecipients { get; set; }
@@ -126,7 +134,7 @@ public class PromosModel(
             ModelState.AddModelError("Input.Code", $"Promo code '{normalized}' already exists.");
         }
 
-        CheckPercentage();
+        CheckDiscountAndExpiry();
 
         List<string> selectedIds = (Input.RecipientUserIds ?? [])
             .Where(id => !string.IsNullOrWhiteSpace(id))
@@ -135,7 +143,7 @@ public class PromosModel(
 
         if (Input.RestrictToRecipients && selectedIds.Count == 0)
         {
-            ModelState.AddModelError("Input.RecipientUserIds", "Select at least one customer when limiting this promo to specific people.");
+            ModelState.AddModelError("Input.RecipientUserIds", "Choose at least one customer, or let anyone use it.");
         }
 
         if (!ModelState.IsValid)
@@ -180,6 +188,7 @@ public class PromosModel(
         await db.SaveChangesAsync(cancellationToken);
 
         string message = $"Promo code {promo.Code} created.";
+        bool emailProblem = false;
         if (Input.SendEmail)
         {
             List<PromoEmailRecipient> targets;
@@ -221,22 +230,32 @@ public class PromosModel(
             message += sent > 0
                 ? $" Emailed {sent} recipient{(sent == 1 ? "" : "s")}" + (failed > 0 ? $" ({failed} failed)." : ".")
                 : targets.Count == 0
-                    ? " No email recipients found."
+                    ? " There was nobody to email."
                     : " No emails were sent.";
             if (error is not null)
             {
                 message += " " + error;
             }
+
+            emailProblem = sent == 0 || failed > 0;
         }
 
-        TempData.Success(message);
+        if (emailProblem)
+        {
+            TempData.Error(message);
+        }
+        else
+        {
+            TempData.Success(message);
+        }
+
         return RedirectToPage();
     }
 
     /// <summary>Emails the owner this promo exactly as customers would see it. Nothing is saved.</summary>
     public async Task<IActionResult> OnPostSendTestAsync(CancellationToken cancellationToken)
     {
-        CheckPercentage();
+        CheckDiscountAndExpiry();
         if (ModelState.IsValid)
         {
             PromoCode promo = BuildPromo(Input.Code.Trim().ToUpperInvariant());
@@ -264,11 +283,17 @@ public class PromosModel(
         return Page();
     }
 
-    private void CheckPercentage()
+    private void CheckDiscountAndExpiry()
     {
-        if (Input.DiscountType == "percent" && Input.Value is > 100)
+        if (Input.DiscountType == "percent" && Input.Value is { } percent &&
+            (percent is < 1 or > 100 || percent != decimal.Truncate(percent)))
         {
-            ModelState.AddModelError("Input.Value", "Percentage discount must be between 1 and 100.");
+            ModelState.AddModelError("Input.Value", "Enter a whole number from 1 to 100.");
+        }
+
+        if (Input.ExpiresOn < calendar.Today)
+        {
+            ModelState.AddModelError("Input.ExpiresOn", "That day has passed. Choose today or later, or leave it blank.");
         }
     }
 
@@ -277,7 +302,7 @@ public class PromosModel(
         Code = code,
         Description = string.IsNullOrWhiteSpace(Input.Description) ? null : Input.Description.Trim(),
         PercentOff = Input.DiscountType == "percent"
-            ? (int)Math.Round(Input.Value!.Value, MidpointRounding.AwayFromZero)
+            ? (int)Input.Value!.Value
             : null,
         AmountOffCents = Input.DiscountType == "amount"
             ? (int)Math.Round(Input.Value!.Value * 100m, MidpointRounding.AwayFromZero)
@@ -343,10 +368,11 @@ public class PromosModel(
                 .ToList();
         }
 
-        Promos = await db.PromoCodes.AsNoTracking()
+        List<PromoCode> all = await db.PromoCodes.AsNoTracking()
             .Include(x => x.Recipients)
             .OrderByDescending(x => x.IsActive)
             .ThenByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
+        Promos = all.OrderBy(x => Finished(x) is not null).ToList();
     }
 }

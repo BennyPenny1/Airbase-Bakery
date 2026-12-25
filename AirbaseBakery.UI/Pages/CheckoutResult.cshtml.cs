@@ -18,7 +18,6 @@ public class CheckoutResultModel(
     StripePaymentIntents stripe,
     ILogger<CheckoutResultModel> logger) : PageModel
 {
-    public bool Cancelled { get; private set; }
     public bool PaymentConfirmed { get; private set; }
 
     /// <summary>The card was refused or the bank check failed, and the rolls are still held.</summary>
@@ -27,25 +26,18 @@ public class CheckoutResultModel(
     /// <summary>The hold ran out before they paid.</summary>
     public bool TimedOut { get; private set; }
     public bool Refunded { get; private set; }
-    public bool Processing => !Cancelled && !PaymentConfirmed && !CanRetry && !TimedOut && !Refunded && Order is not null;
-    public Order? Order { get; private set; }
+    public bool Processing => !PaymentConfirmed && !CanRetry && !TimedOut && !Refunded;
+    public Order Order { get; private set; } = null!;
     public string? VerificationCode { get; private set; }
     public string? PickupInstructions { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(
         int? orderId,
-        bool cancelled = false,
         CancellationToken cancellationToken = default)
     {
-        Cancelled = cancelled;
         if (orderId is null)
         {
-            if (!cancelled)
-            {
-                cart.Clear();
-            }
-
-            return Page();
+            return RedirectToPage("/Orders");
         }
 
         string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -66,7 +58,7 @@ public class CheckoutResultModel(
         PaymentConfirmed = order.PaymentStatus == PaymentStatuses.Paid;
         if (PaymentConfirmed)
         {
-            cart.Clear();
+            cart.ClearIfCheckedOutAs(order.Id);
             VerificationCode = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
             PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
         }
@@ -98,7 +90,7 @@ public class CheckoutResultModel(
             TimedOut = status == "canceled";
             if (status is "succeeded" or "processing")
             {
-                cart.Clear(); // paid for, so it can't be bought twice while the confirmation is on its way
+                cart.ClearIfCheckedOutAs(order.Id); // paid for, so it can't be bought twice while the confirmation is on its way
             }
         }
         catch (Exception ex)

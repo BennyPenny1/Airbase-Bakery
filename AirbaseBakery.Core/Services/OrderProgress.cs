@@ -27,6 +27,10 @@ public sealed class OrderProgress(StoreDbContext db, OrderNotifications notifica
             FulfillmentStatuses.Ready,
             cancellationToken);
 
+    /// <summary>Marks everything still open for one day as picked up.</summary>
+    public Task<Result> SetDayCollectedAsync(DateOnly date, CancellationToken cancellationToken = default) =>
+        MoveAsync(db.Orders.Where(o => o.PickupDate == date), FulfillmentStatuses.Collected, cancellationToken);
+
     /// <summary>Orders whose customer should have had an email by now and hasn't.</summary>
     public async Task<List<int>> UntoldAsync(CancellationToken cancellationToken = default)
     {
@@ -48,39 +52,50 @@ public sealed class OrderProgress(StoreDbContext db, OrderNotifications notifica
 
     private async Task<Result> MoveAsync(IQueryable<Order> which, string status, CancellationToken cancellationToken)
     {
-        List<Order> orders = await which
+        var candidates = await which.AsNoTracking()
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != status)
+            .OrderBy(o => o.Id)
+            .Select(o => new { o.Id, o.ReadyEmailSentAt })
             .ToListAsync(cancellationToken);
-        var requestIds = orders.Select(o => o.CustomRequestId).OfType<int>().ToList();
-        List<CustomRequest> requests = await db.CustomRequests.Where(r => requestIds.Contains(r.Id)).ToListAsync(cancellationToken);
-        foreach (Order order in orders)
+        string requestStatus = status == FulfillmentStatuses.Collected ? CustomRequestStatuses.Completed : CustomRequestStatuses.Paid;
+        int changed = 0;
+        var toTell = new List<int>();
+        foreach (var order in candidates)
         {
-            order.FulfillmentStatus = status;
-            if (status == FulfillmentStatuses.Pending)
+            // Checked again as it is saved, so a second click or a refund at the same moment can't move it or email twice.
+            IQueryable<Order> still = db.Orders.Where(o =>
+                o.Id == order.Id && o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != status);
+            int moved = status == FulfillmentStatuses.Pending
+                ? await still.ExecuteUpdateAsync(
+                    s => s.SetProperty(o => o.FulfillmentStatus, status)
+                        .SetProperty(o => o.ReadyEmailSentAt, (DateTimeOffset?)null), // so they hear about it again when it really is ready
+                    cancellationToken)
+                : await still.ExecuteUpdateAsync(s => s.SetProperty(o => o.FulfillmentStatus, status), cancellationToken);
+            if (moved == 0)
             {
-                order.ReadyEmailSentAt = null; // so they hear about it again when it really is ready
+                continue;
             }
-        }
 
-        foreach (CustomRequest request in requests)
-        {
-            request.Status = status == FulfillmentStatuses.Collected ? CustomRequestStatuses.Completed : CustomRequestStatuses.Paid;
-        }
+            changed++;
+            if (status == FulfillmentStatuses.Ready && order.ReadyEmailSentAt is null)
+            {
+                toTell.Add(order.Id);
+            }
 
-        await db.SaveChangesAsync(cancellationToken);
+            await db.CustomRequests
+                .Where(r => r.OrderId == order.Id && (r.Status == CustomRequestStatuses.Paid || r.Status == CustomRequestStatuses.Completed))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, requestStatus), cancellationToken);
+        }
 
         var notTold = new List<int>();
-        if (status == FulfillmentStatuses.Ready)
+        foreach (int orderId in toTell)
         {
-            foreach (Order order in orders.Where(o => o.ReadyEmailSentAt is null))
+            if (!await notifications.SendReadyForPickupAsync(orderId, cancellationToken))
             {
-                if (!await notifications.SendReadyForPickupAsync(order.Id, cancellationToken))
-                {
-                    notTold.Add(order.Id);
-                }
+                notTold.Add(orderId);
             }
         }
 
-        return new Result(orders.Count, notTold);
+        return new Result(changed, notTold);
     }
 }

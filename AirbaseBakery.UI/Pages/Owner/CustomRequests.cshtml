@@ -34,7 +34,7 @@
         <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabQuoted ? "active" : null)"
            asp-page="/Owner/CustomRequests"
            asp-route-tab="@CustomRequestsModel.TabQuoted">
-            Awaiting payment
+            Waiting for payment
             @if (Model.QuotedCount > 0)
             {
                 <span class="pipeline-tab-count tabular-nums">@Model.QuotedCount</span>
@@ -43,7 +43,7 @@
         <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabPaid ? "active" : null)"
            asp-page="/Owner/CustomRequests"
            asp-route-tab="@CustomRequestsModel.TabPaid">
-            Paid &amp; ready to bake
+            Paid
             @if (Model.PaidCount > 0)
             {
                 <span class="pipeline-tab-count is-sage tabular-nums">@Model.PaidCount</span>
@@ -67,15 +67,15 @@
     <section class="panel mb-4" aria-labelledby="tally-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
             <div>
-                <h2 id="tally-heading" class="h5 mb-1">Next-order requests</h2>
-                <p class="small text-muted mb-0">Catalog flavors and quantities customers would like to see on the next pickup date. Not confirmed orders.</p>
+                <h2 id="tally-heading" class="h5 mb-1">Flavors people asked for</h2>
+                <p class="small text-muted mb-0">Ideas for your next lineup. These aren't orders.</p>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard">Schedule next pickup</a>
+                <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard">Plan a pickup date</a>
                 @if (Model.TallyRequests.Count > 0)
                 {
                     <form method="post" asp-page-handler="ArchiveTally">
-                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Archive all active tally requests?">Archive / clear tally</button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Put away every flavor request on this page?">Put all away</button>
                     </form>
                 }
             </div>
@@ -88,8 +88,8 @@
                     <thead>
                     <tr>
                         <th scope="col">Flavor</th>
-                        <th scope="col" class="text-end">Total rolls requested</th>
-                        <th scope="col" class="text-end">Requests</th>
+                        <th scope="col" class="text-end">Rolls</th>
+                        <th scope="col" class="text-end">People</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -108,7 +108,7 @@
 
         @if (Model.TallyRequests.Count == 0)
         {
-            <p class="text-muted text-center py-4 mb-0">No next-order requests right now.</p>
+            <p class="text-muted text-center py-4 mb-0">No flavor requests right now.</p>
         }
         else
         {
@@ -126,10 +126,6 @@
                                 {
                                     <span class="m-badge m-badge--outline-accent">For @Format.Day(td.Date)</span>
                                 }
-                                else
-                                {
-                                    <span class="m-badge">Next pickup tally</span>
-                                }
                                 <span class="small text-muted">@Format.Timestamp(Clock.Local(tr.CreatedAt))</span>
                             </div>
                         </div>
@@ -144,8 +140,16 @@
                         }
                         @if (!string.IsNullOrWhiteSpace(tr.CustomBakeNotes))
                         {
-                            <div class="small mt-2 pt-2 border-top preserve-linebreaks"><strong>Custom idea:</strong> @tr.CustomBakeNotes</div>
+                            <div class="small mt-2 pt-2 border-top preserve-linebreaks"><strong>Their idea:</strong> @tr.CustomBakeNotes</div>
                         }
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <form method="post" asp-page="/Owner/Messages/Index" asp-page-handler="About" asp-route-flavorsId="@tr.Id">
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Reply</button>
+                            </form>
+                            <form method="post" asp-page-handler="PutAway" asp-route-id="@tr.Id">
+                                <button type="submit" class="btn btn-link btn-sm">Put away</button>
+                            </form>
+                        </div>
                     </article>
                 }
             </div>
@@ -160,7 +164,7 @@ else if (Model.Requests.Count == 0)
             @(Model.ActiveTab switch
             {
                 CustomRequestsModel.TabQuoted => "Nobody has a price to pay right now",
-                CustomRequestsModel.TabPaid => "No paid custom orders in the queue",
+                CustomRequestsModel.TabPaid => "No paid custom orders right now",
                 CustomRequestsModel.TabClosed => "No closed custom requests yet",
                 _ => "No new custom requests right now"
             })
@@ -169,9 +173,9 @@ else if (Model.Requests.Count == 0)
             @(Model.ActiveTab switch
             {
                 CustomRequestsModel.TabQuoted => "Requests you have priced wait here until the customer pays.",
-                CustomRequestsModel.TabPaid => "Paid custom orders appear here automatically as soon as Stripe confirms payment.",
-                CustomRequestsModel.TabClosed => "Completed, declined, expired, and customer-declined requests are archived here.",
-                _ => "You're all caught up! New custom bake and private pickup date requests will appear here."
+                CustomRequestsModel.TabPaid => "Custom orders show up here once they are paid.",
+                CustomRequestsModel.TabClosed => "Finished and turned-down requests are kept here.",
+                _ => "You're all caught up!"
             })
         </p>
     </div>
@@ -183,9 +187,6 @@ else
         {
             bool isCustomDate = req.RequestType == CustomRequestTypes.CustomDate;
             bool isReviewOpen = req.Status == CustomRequestStatuses.New && Model.ReviewId == req.Id;
-            Product? linkedCatalogProduct = req.CatalogProductId is { } cid && Model.ProductsById.TryGetValue(cid, out Product? cp)
-                ? cp
-                : null;
 
             <article id="request-@req.Id" class="panel request-pipeline-card @(isReviewOpen ? "is-reviewing" : null)">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
@@ -194,9 +195,9 @@ else
                             <span class="status-pill status-@req.RequestType">
                                 @(req.RequestType switch
                                 {
-                                    CustomRequestTypes.CustomDate => "Custom Date",
-                                    CustomRequestTypes.CatalogRequest => "Next Order Request",
-                                    _ => "Custom Bake"
+                                    CustomRequestTypes.CustomDate => "Their own date",
+                                    CustomRequestTypes.CatalogRequest => "Next order",
+                                    _ => "Custom bake"
                                 })
                             </span>
                             <span class="status-pill status-@req.Status">
@@ -248,7 +249,7 @@ else
                         <form method="post" asp-page="/Owner/Messages/Index" asp-page-handler="About" asp-route-requestId="@req.Id" class="d-inline">
                             <button type="submit" class="btn btn-outline-primary btn-sm">Message</button>
                         </form>
-                        @if (req.Status != CustomRequestStatuses.Paid)
+                        @if (req.Status is not (CustomRequestStatuses.Paid or CustomRequestStatuses.New))
                         {
                             <form method="post" asp-page-handler="Delete" class="d-inline">
                                 <input type="hidden" name="requestId" value="@req.Id"/>
@@ -386,25 +387,12 @@ else
                 @if (isReviewOpen)
                 {
                     <div class="quote-builder-shell mt-4">
-                        @* Step A: Add custom bake to private catalog (for Custom Bake requests) *@
+                        @* A bake that is only for this customer *@
                         @if (!isCustomDate)
                         {
-                            <section class="quote-step-card mb-3" aria-labelledby="step-a-@req.Id">
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <span class="quote-step-badge">Step A</span>
-                                        <h3 id="step-a-@req.Id" class="h6 mb-0">Add custom bake to catalog <span class="text-muted fw-normal">(optional)</span></h3>
-                                    </div>
-                                    @if (linkedCatalogProduct is not null)
-                                    {
-                                        <span class="status-pill status-Paid">
-                                            Linked: @linkedCatalogProduct.Name (@Format.Money(linkedCatalogProduct.PriceCents))
-                                        </span>
-                                    }
-                                </div>
-                                <p class="small text-muted mb-3">
-                                    Save a one-off custom bake to your catalog for Financials and order tracking. It stays hidden from the public shop and is never added to any scheduled pickup date unless you choose to schedule it.
-                                </p>
+                            <details class="quote-step-card mb-3" open="@(Model.ActiveValidationForm == "catalog" || Model.AllProducts.Count == 0)">
+                                <summary class="fw-semibold">Not a bake you have yet? Add it first</summary>
+                                <p class="small text-muted mt-2 mb-3">Customers won't see it in the shop.</p>
 
                                 @if (Model.ActiveValidationForm == "catalog" && !ViewData.ModelState.IsValid)
                                 {
@@ -460,21 +448,17 @@ else
                                     <div class="col-12 mt-2">
                                         <button type="submit" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
                                             <icon name="plus" size="14"/>
-                                            <span>Add custom bake to catalog</span>
+                                            <span>Add it</span>
                                         </button>
                                     </div>
                                 </form>
-                            </section>
+                            </details>
                         }
 
-                        @* Step B: Build fixed-price custom order & send quote *@
+                        @* The price *@
                         <section class="quote-step-card mb-3" aria-labelledby="step-b-@req.Id">
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="quote-step-badge">@(isCustomDate ? "Build Quote" : "Step B")</span>
-                                    <h3 id="step-b-@req.Id" class="h6 mb-0">Build fixed-price custom order</h3>
-                                </div>
-                                <span class="small text-muted">Fixed-price only &middot; volume discounts do not apply</span>
+                                <h3 id="step-b-@req.Id" class="h6 mb-0">What are they getting, and for how much?</h3>
                             </div>
 
                             @if (Model.ActiveValidationForm == "quote" && !ViewData.ModelState.IsValid)
@@ -485,7 +469,7 @@ else
                             @if (Model.AllProducts.Count == 0)
                             {
                                 <div class="alert alert-warning small mb-0">
-                                    Your catalog has no bakes yet. Add a bake above or in <a asp-page="/Owner/ProductEdit">Catalog</a> before building a quote.
+                                    You have no bakes yet. <a asp-page="/Owner/ProductEdit">Add a bake</a> first, then set a price.
                                 </div>
                             }
                             else
@@ -495,10 +479,10 @@ else
 
                                     <div class="quote-lines-table mb-3">
                                         <div class="quote-line-head small fw-semibold text-muted">
-                                            <span>Product</span>
-                                            <span>Qty</span>
-                                            <span>Fixed unit price ($)</span>
-                                            <span class="text-end">Line total</span>
+                                            <span>Bake</span>
+                                            <span>How many</span>
+                                            <span>Price for one ($)</span>
+                                            <span class="text-end">Total</span>
                                         </div>
                                         @for (int i = 0; i < Model.QuoteRowCount; i++)
                                         {
@@ -520,7 +504,7 @@ else
                                                             <option value="@product.Id"
                                                                     selected="@isSelected"
                                                                     data-unit-price="@((product.PriceCents / 100m).ToString("0.00", CultureInfo.InvariantCulture))">
-                                                                @product.Name — @Format.Money(product.PriceCents)@(!product.IsAvailable ? " (private catalog)" : string.Empty)
+                                                                @product.Name — @Format.Money(product.PriceCents)@(!product.IsAvailable ? " (not in the shop)" : string.Empty)
                                                             </option>
                                                         }
                                                     </select>
@@ -561,14 +545,14 @@ else
                                             <span>Add another item</span>
                                         </button>
                                         <div class="fs-6 tabular-nums">
-                                            <span class="text-muted me-2">Fixed order total:</span>
+                                            <span class="text-muted me-2">Total:</span>
                                             <strong class="fs-5 quote-grand-total" data-quote-grand-total>$0.00</strong>
                                         </div>
                                     </div>
 
                                     <div class="row g-3">
                                         <div class="col-md-4">
-                                            <label class="form-label small fw-semibold" for="q-date-@req.Id">Approved pickup date</label>
+                                            <label class="form-label small fw-semibold" for="q-date-@req.Id">Pickup date</label>
                                             <input class="form-control"
                                                    id="q-date-@req.Id"
                                                    name="QuoteInput.ApprovedPickupDate"
@@ -576,17 +560,17 @@ else
                                                    value="@(Model.QuoteInput.ApprovedPickupDate is { } d ? Format.Iso(d) : null)"
                                                    required/>
                                         </div>
-                                        <div class="col-md-5">
-                                            <label class="form-label small fw-semibold" for="q-start-@req.Id">Pickup window</label>
+                                        <div class="col-md-8">
+                                            <label class="form-label small fw-semibold" for="q-start-@req.Id">Pickup hours</label>
                                             <div class="quote-time-range">
-                                                <select class="form-select" id="q-start-@req.Id" name="QuoteInput.StartTime" aria-label="Pickup window start">
+                                                <select class="form-select" id="q-start-@req.Id" name="QuoteInput.StartTime" aria-label="Pickup from">
                                                     @foreach (var slot in PickupDateWizardModel.TimeSlots)
                                                     {
                                                         <option value="@slot.Value" selected="@(Model.QuoteInput.StartTime == slot.Value)">@slot.Label</option>
                                                     }
                                                 </select>
                                                 <span class="small text-muted fw-semibold">to</span>
-                                                <select class="form-select" id="q-end-@req.Id" name="QuoteInput.EndTime" aria-label="Pickup window end">
+                                                <select class="form-select" id="q-end-@req.Id" name="QuoteInput.EndTime" aria-label="Pickup until">
                                                     @foreach (var slot in PickupDateWizardModel.TimeSlots)
                                                     {
                                                         <option value="@slot.Value" selected="@(Model.QuoteInput.EndTime == slot.Value)">@slot.Label</option>
@@ -594,28 +578,19 @@ else
                                                 </select>
                                             </div>
                                         </div>
-                                        <div class="col-md-3">
-                                            <label class="form-label small fw-semibold" for="q-win-@req.Id">Custom window <span class="text-muted fw-normal">(opt.)</span></label>
-                                            <input class="form-control"
-                                                   id="q-win-@req.Id"
-                                                   name="QuoteInput.ApprovedPickupWindow"
-                                                   value="@Model.QuoteInput.ApprovedPickupWindow"
-                                                   maxlength="120"
-                                                   placeholder="Overrides times"/>
-                                        </div>
                                         <div class="col-md-4">
-                                            <label class="form-label small fw-semibold" for="q-paycutoff-@req.Id">Payment cutoff date</label>
+                                            <label class="form-label small fw-semibold" for="q-paycutoff-@req.Id">Pay by</label>
                                             <input class="form-control"
                                                    id="q-paycutoff-@req.Id"
                                                    name="QuoteInput.PaymentCutoffDate"
                                                    type="date"
                                                    value="@(Model.QuoteInput.PaymentCutoffDate is { } pcd ? Format.Iso(pcd) : string.Empty)"
                                                    required/>
-                                            <div class="form-text">If they haven't paid by the end of this day, the request cancels itself.</div>
+                                            <div class="form-text">Not paid by then? It cancels by itself.</div>
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label small fw-semibold" for="q-fee-@req.Id">
-                                                @(isCustomDate ? "Private pickup service fee ($)" : "Extra service fee ($)") <span class="text-muted fw-normal">(opt.)</span>
+                                                Extra fee ($) <span class="text-muted fw-normal">(optional)</span>
                                             </label>
                                             <input class="form-control tabular-nums"
                                                    id="q-fee-@req.Id"
@@ -627,22 +602,21 @@ else
                                                    value="@(Model.QuoteInput.ServiceFee?.ToString("0.00", CultureInfo.InvariantCulture))"
                                                    placeholder="0.00"
                                                    data-quote-service-fee/>
-                                            <div class="form-text">Added as an itemized line on the customer's quote &amp; receipt.</div>
                                         </div>
                                         <div class="col-md-4">
-                                            <label class="form-label small fw-semibold" for="q-msg-@req.Id">Friendly message to @req.Name <span class="text-muted fw-normal">(optional)</span></label>
+                                            <label class="form-label small fw-semibold" for="q-msg-@req.Id">Message to @req.Name <span class="text-muted fw-normal">(optional)</span></label>
                                             <textarea class="form-control"
                                                       id="q-msg-@req.Id"
                                                       name="QuoteInput.OwnerResponse"
                                                       rows="2"
                                                       maxlength="2000"
-                                                      placeholder="e.g. I'd love to bake these for your event! Please complete payment when ready so I can reserve your ingredients.">@Model.QuoteInput.OwnerResponse</textarea>
+                                                      placeholder="e.g. I'd love to bake these for you!">@Model.QuoteInput.OwnerResponse</textarea>
                                         </div>
                                     </div>
 
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4">
                                         <span class="small text-muted">
-                                            Creates a fixed-price custom order and emails @req.Email their private checkout link.
+                                            @req.Name gets an email with a link to pay.
                                         </span>
                                         <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
                                             <icon name="send" size="15"/>
@@ -655,39 +629,27 @@ else
 
                         @* Decline request option *@
                         <details class="quote-decline-box">
-                            <summary class="small fw-semibold text-danger">Decline this request instead</summary>
+                            <summary class="small fw-semibold text-danger">Say no instead</summary>
                             <form method="post" asp-page-handler="Decline" class="mt-3">
                                 <input type="hidden" name="requestId" value="@req.Id"/>
-                                <label class="form-label small" for="decline-msg-@req.Id">Polite reason to include in the email <span class="text-muted fw-normal">(optional)</span></label>
+                                <label class="form-label small" for="decline-msg-@req.Id">Tell them why <span class="text-muted fw-normal">(optional)</span></label>
                                 <textarea class="form-control form-control-sm mb-2"
                                           id="decline-msg-@req.Id"
                                           name="declineMessage"
                                           rows="2"
                                           maxlength="2000"
-                                          placeholder="e.g. We're fully booked that weekend, but we'd love to bake for you on a future date!"></textarea>
+                                          placeholder="e.g. I'm fully booked that weekend. So sorry!"></textarea>
                                 <button type="submit"
                                         class="btn btn-outline-danger btn-sm"
-                                        data-confirm="Decline this custom request and email the customer?">
-                                    Decline &amp; notify customer
+                                        data-confirm="Say no to @req.Name and email them?">
+                                    Say no and email them
                                 </button>
                             </form>
-                        </details>
-                    </div>
-                }
-                else if (req.Status == CustomRequestStatuses.New)
-                {
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
-                        <details class="d-inline-block">
-                            <summary class="small text-danger">Decline request</summary>
-                            <form method="post" asp-page-handler="Decline" class="mt-2 p-3 border bg-white" style="min-width: min(320px, 100%);">
+                            <form method="post" asp-page-handler="Delete" class="mt-2">
                                 <input type="hidden" name="requestId" value="@req.Id"/>
-                                <label class="form-label small mb-1" for="quick-decline-@req.Id">Polite note <span class="text-muted">(optional)</span></label>
-                                <textarea class="form-control form-control-sm mb-2" id="quick-decline-@req.Id" name="declineMessage" rows="2" maxlength="2000"></textarea>
-                                <button type="submit"
-                                        class="btn btn-outline-danger btn-sm"
-                                        data-confirm="Decline this custom request and email the customer?">
-                                    Decline &amp; notify
-                                </button>
+                                <input type="hidden" name="tab" value="@Model.ActiveTab"/>
+                                <button type="submit" class="btn btn-link btn-sm text-danger px-0"
+                                        data-confirm="Delete this request and its photos? @req.Name won't be told.">Spam? Delete it without an email</button>
                             </form>
                         </details>
                     </div>

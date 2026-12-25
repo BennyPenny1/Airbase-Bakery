@@ -11,6 +11,10 @@
     {
         <span>@place.Hours</span>
     }
+    else if (Model.PaymentStatus == PaymentStatuses.Paid)
+    {
+        <span>I'll email you when it's ready.</span>
+    }
     @if (place.Where is not null)
     {
         <span>@place.Where</span>

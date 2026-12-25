@@ -1,4 +1,5 @@
 using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>What a customer's account holds about them: a copy to take away, and removing it for good.</summary>
-public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar)
+public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images)
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items);
 
@@ -48,13 +49,28 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
             cancellationToken);
     }
 
-    /// <summary>Removes the sign-in, name, messages and pickup alerts together. Order records stay, because tax rules require them.</summary>
+    /// <summary>Removes the sign-in, name, messages, pickup alerts and requests that never became an order. Order records stay, because tax rules require them.</summary>
     public async Task<IdentityResult> DeleteAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
         db.CustomerProfiles.RemoveRange(await db.CustomerProfiles.Where(p => p.UserId == user.Id).ToListAsync(cancellationToken));
         db.PickupSubscribers.RemoveRange(await db.PickupSubscribers.Where(s => s.UserId == user.Id).ToListAsync(cancellationToken));
         db.Conversations.RemoveRange(await db.Conversations.Where(c => c.CustomerId == user.Id).ToListAsync(cancellationToken));
-        return await users.DeleteAsync(user); // saves everything above in the same step
+        db.NextOrderRequests.RemoveRange(await db.NextOrderRequests.Where(r => r.CustomerId == user.Id).ToListAsync(cancellationToken));
+        List<CustomRequest> requests = await db.CustomRequests.Where(r => r.CustomerId == user.Id && r.OrderId == null).ToListAsync(cancellationToken);
+        List<int> requestIds = requests.Select(r => r.Id).ToList();
+        List<string> photos = await db.CustomRequestImages.Where(i => requestIds.Contains(i.CustomRequestId)).Select(i => i.ImagePath).ToListAsync(cancellationToken);
+        db.CustomRequests.RemoveRange(requests);
+
+        IdentityResult deleted = await users.DeleteAsync(user); // saves everything above in the same step
+        if (deleted.Succeeded)
+        {
+            foreach (string photo in photos)
+            {
+                await images.DeleteAsync(photo, cancellationToken);
+            }
+        }
+
+        return deleted;
     }
 
     /// <summary>Changes the address the customer signs in with, and sends their pickup alerts there too.</summary>

@@ -20,6 +20,9 @@ public sealed class Conversations(
     TimeProvider clock,
     ILogger<Conversations> logger)
 {
+    /// <summary>With more customers waiting than this, the owner is told so once and gets no email for each new one.</summary>
+    private const int MostWaiting = 25;
+
     public async Task<Conversation> StartAsync(
         string name, string address, string topic, string? customerId, CancellationToken cancellationToken = default) =>
         await AddAsync(new Conversation { Name = name, Email = address, Topic = topic, CustomerId = customerId }, cancellationToken);
@@ -75,14 +78,58 @@ public sealed class Conversations(
             }, cancellationToken);
     }
 
+    /// <summary>The conversation about one person's flavor request. Null when there is no such request.</summary>
+    public async Task<Conversation?> AboutFlavorsAsync(int nextOrderRequestId, CancellationToken cancellationToken = default)
+    {
+        if (await db.NextOrderRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == nextOrderRequestId, cancellationToken) is not { } wish)
+        {
+            return null;
+        }
+
+        // A typed idea was also saved as a custom request at the same moment, so both lists open one conversation.
+        int? requestId = await db.CustomRequests
+            .Where(r => r.Email == wish.Email && r.CustomerId == wish.CustomerId && r.CreatedAt == wish.CreatedAt)
+            .Select(r => (int?)r.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (requestId is { } id)
+        {
+            return await AboutRequestAsync(id, cancellationToken);
+        }
+
+        string topic = $"Request #{wish.Id} for next order";
+        return await db.Conversations.FirstOrDefaultAsync(
+                   c => c.Topic == topic && c.Email == wish.Email && c.CustomerId == wish.CustomerId, cancellationToken)
+               ?? await StartAsync(wish.Name, wish.Email, topic, wish.CustomerId, cancellationToken);
+    }
+
     /// <summary>Adds the customer's message and lets the owner know, once, until they answer.</summary>
     public async Task FromCustomerAsync(Conversation conversation, string body, string ownerUrl, CancellationToken cancellationToken = default)
     {
-        bool alreadyWaiting = conversation.NeedsReply;
-        conversation.NeedsReply = true;
-        conversation.CustomerUnread = false;
-        await SaveAsync(conversation, body, false, cancellationToken);
-        if (!alreadyWaiting && !string.IsNullOrWhiteSpace(options.Value.Owner))
+        if (!await SaveAsync(conversation, body, false, cancellationToken))
+        {
+            return;
+        }
+
+        // Set in the database rather than on the loaded copy: the owner may have answered in the meantime, and only
+        // the message that starts the wait sends an email.
+        await db.Conversations.Where(c => c.Id == conversation.Id && c.CustomerUnread)
+            .ExecuteUpdateAsync(c => c.SetProperty(x => x.CustomerUnread, false), cancellationToken);
+        bool startsWaiting = await db.Conversations.Where(c => c.Id == conversation.Id && !c.NeedsReply)
+            .ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, true), cancellationToken) > 0;
+        if (!startsWaiting || string.IsNullOrWhiteSpace(options.Value.Owner))
+        {
+            return;
+        }
+
+        int waiting = await db.Conversations.CountAsync(c => c.NeedsReply, cancellationToken);
+        if (waiting == MostWaiting + 1)
+        {
+            await SendAsync(
+                new EmailMessage(options.Value.Owner, "Lots of messages are waiting",
+                    $"More than {MostWaiting} customers are waiting for a reply, so you won't get an email about each new message until you catch up.\n\nRead them:\n{ownerUrl}"),
+                conversation, cancellationToken);
+        }
+        else if (waiting <= MostWaiting)
         {
             await SendAsync(
                 CustomerEmails.MessageForOwner(conversation, body.Trim(), options.Value.Owner, ownerUrl, await brand.GetLookAsync(cancellationToken)),
@@ -93,9 +140,13 @@ public sealed class Conversations(
     /// <summary>Adds the bakery's message and emails it to the customer. False when the email couldn't be sent.</summary>
     public async Task<bool> FromBakeryAsync(Conversation conversation, string body, string customerUrl, CancellationToken cancellationToken = default)
     {
-        conversation.NeedsReply = false;
-        conversation.CustomerUnread = true;
-        await SaveAsync(conversation, body, true, cancellationToken);
+        if (!await SaveAsync(conversation, body, true, cancellationToken))
+        {
+            return true;
+        }
+
+        await db.Conversations.Where(c => c.Id == conversation.Id)
+            .ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, false).SetProperty(x => x.CustomerUnread, true), cancellationToken);
         return !string.IsNullOrWhiteSpace(conversation.Email) &&
                await SendAsync(
                    CustomerEmails.MessageForCustomer(conversation, body.Trim(), customerUrl, await brand.GetLookAsync(cancellationToken)),
@@ -123,16 +174,29 @@ public sealed class Conversations(
         }
     }
 
-    private async Task SaveAsync(Conversation conversation, string body, bool fromBakery, CancellationToken cancellationToken)
+    /// <summary>False when this is the same message again, from a second click on Send.</summary>
+    private async Task<bool> SaveAsync(Conversation conversation, string body, bool fromBakery, CancellationToken cancellationToken)
     {
+        body = body.Trim();
+        DateTimeOffset now = clock.GetUtcNow();
+        ConversationMessage? last = await db.ConversationMessages.AsNoTracking()
+            .Where(m => m.ConversationId == conversation.Id)
+            .OrderByDescending(m => m.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (last is not null && last.FromBakery == fromBakery && last.Body == body && now - last.SentAt < TimeSpan.FromMinutes(1))
+        {
+            return false;
+        }
+
         db.ConversationMessages.Add(new ConversationMessage
         {
             ConversationId = conversation.Id,
             FromBakery = fromBakery,
-            Body = body.Trim(),
-            SentAt = clock.GetUtcNow()
+            Body = body,
+            SentAt = now
         });
         await db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     private async Task<bool> SendAsync(EmailMessage message, Conversation conversation, CancellationToken cancellationToken)

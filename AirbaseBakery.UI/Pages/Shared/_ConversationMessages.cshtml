@@ -16,6 +16,10 @@
             <p class="preserve-linebreaks mb-0">@message.Body</p>
         </article>
     }
+    @if (Model.ForBakery && Model.Conversation.Messages.Count > 0)
+    {
+        <input type="hidden" name="seen" form="reply" value="@Model.Conversation.Messages[^1].Id"/>
+    }
     @if (!Model.ForBakery && Model.Conversation.NeedsReply)
     {
         <p class="chat__status">Sent. I usually answer within a day.</p>

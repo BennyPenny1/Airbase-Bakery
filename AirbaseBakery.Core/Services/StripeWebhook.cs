@@ -76,7 +76,13 @@ public class StripeWebhook(
 
                     Order? refundedOrder = await db.Orders
                         .FirstOrDefaultAsync(o => o.StripePaymentIntentId == charge.PaymentIntentId, cancellationToken);
-                    if (refundedOrder is { PaymentStatus: PaymentStatuses.Paid } && charge.Refunded)
+                    if (charge.Refunded && refundedOrder is { PaymentStatus: PaymentStatuses.Pending or PaymentStatuses.Expired })
+                    {
+                        // Stripe sends it again later, by which time the payment has been recorded.
+                        throw new InvalidOperationException("The refund arrived before its payment.");
+                    }
+
+                    if (refundedOrder is { PaymentStatus: PaymentStatuses.Paid or PaymentStatuses.Refunding } && charge.Refunded)
                     {
                         refundedOrder.PaymentStatus = PaymentStatuses.Refunded;
                         refundedOrder.RefundedAt ??= clock.GetUtcNow();
@@ -177,7 +183,10 @@ public class StripeWebhook(
                 throw new InvalidDataException("Payment amount or currency mismatch.");
             }
 
-            order.PaymentStatus = PaymentStatuses.Paid;
+            if (order.PaymentStatus is not (PaymentStatuses.Refunded or PaymentStatuses.Refunding))
+            {
+                order.PaymentStatus = PaymentStatuses.Paid;
+            }
         }
         else if (type == EventTypes.PaymentIntentCanceled && order.PaymentStatus == PaymentStatuses.Pending)
         {

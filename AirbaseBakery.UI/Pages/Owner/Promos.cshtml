@@ -9,9 +9,9 @@
     <div class="col-lg-5">
         <form method="post" asp-page-handler="Create" class="panel" id="promo-create-form">
             @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
-            <button type="submit" hidden></button>
+            <button type="submit" hidden data-promo-save>Create promo code</button>
             <h2 class="h4 mb-1">Create a promo code</h2>
-            <p class="text-muted small mb-3">Offer a percentage or dollar discount to everyone or specific customers.</p>
+            <p class="text-muted small mb-3">Customers type the code at checkout to get money off.</p>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
             <div class="mb-3">
@@ -23,34 +23,35 @@
 
             <div class="row g-3 mb-3">
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.DiscountType">Discount type</label>
+                    <label class="form-label" asp-for="Input.DiscountType">Kind of discount</label>
                     <select class="form-select" asp-for="Input.DiscountType">
                         <option value="percent">Percent off (%)</option>
                         <option value="amount">Dollar amount off ($)</option>
                     </select>
                 </div>
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.Value">Amount</label>
+                    <label class="form-label" asp-for="Input.Value">How much off</label>
                     <input class="form-control tabular-nums" asp-for="Input.Value" type="number" step="0.01" min="0.01"
                            placeholder="e.g. 10"/>
                     <span asp-validation-for="Input.Value" class="text-danger small"></span>
                 </div>
             </div>
 
-            <div class="row g-3 mb-3">
+            <div class="row g-3 mb-3 align-items-end">
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.ExpiresOn">Expires on (optional)</label>
+                    <label class="form-label" asp-for="Input.ExpiresOn">Last day it works (optional)</label>
                     <input class="form-control" asp-for="Input.ExpiresOn" type="date"/>
+                    <span asp-validation-for="Input.ExpiresOn" class="text-danger small"></span>
                 </div>
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.MaxUses">Max uses (optional)</label>
-                    <input class="form-control tabular-nums" asp-for="Input.MaxUses" type="number" min="1" placeholder="Unlimited"/>
+                    <label class="form-label" asp-for="Input.MaxUses">How many times it can be used (optional)</label>
+                    <input class="form-control tabular-nums" asp-for="Input.MaxUses" type="number" min="1" placeholder="No limit"/>
                     <span asp-validation-for="Input.MaxUses" class="text-danger small"></span>
                 </div>
             </div>
 
             <div class="mb-3">
-                <label class="form-label" asp-for="Input.Description">Note (optional, owner-only)</label>
+                <label class="form-label" asp-for="Input.Description">Note to yourself (optional)</label>
                 <input class="form-control" asp-for="Input.Description" maxlength="200"
                        placeholder="e.g. Military appreciation week"/>
             </div>
@@ -59,8 +60,8 @@
             <div class="p-3 border mb-3 surface-tint">
                 <div class="d-flex align-items-center justify-content-between gap-2">
                     <div>
-                        <label class="fw-bold small mb-0" for="promo-restrict-toggle">Limit to specific customers</label>
-                        <div class="small text-muted" id="promo-scope-hint">Default: anyone can use this promo code.</div>
+                        <label class="fw-bold small mb-0" for="promo-restrict-toggle">Only for certain customers</label>
+                        <div class="small text-muted" id="promo-scope-hint">Off: anyone can use this code.</div>
                     </div>
                     <div class="form-check form-switch mb-0">
                         <input class="form-check-input" asp-for="Input.RestrictToRecipients" role="switch" id="promo-restrict-toggle"/>
@@ -68,7 +69,7 @@
                 </div>
 
                 <div id="promo-recipient-picker" class="mt-3 pt-3 border-top" hidden="@(!Model.Input.RestrictToRecipients)">
-                    <label class="form-label small mb-1" for="promo-user-search">Search customers by name or email</label>
+                    <label class="form-label small mb-1" for="promo-user-search">Find a customer</label>
                     <input type="search"
                            id="promo-user-search"
                            class="form-control form-control-sm"
@@ -85,8 +86,8 @@
             <div class="p-3 border mb-4 surface-tint">
                 <div class="d-flex align-items-center justify-content-between gap-2">
                     <div>
-                        <label class="fw-bold small mb-0" for="promo-email-toggle">Send promo email</label>
-                        <div class="small text-muted" id="promo-email-hint">Emails subscribers &amp; customers (or only selected recipients).</div>
+                        <label class="fw-bold small mb-0" for="promo-email-toggle">Email the code to customers</label>
+                        <div class="small text-muted" id="promo-email-hint">Goes to everyone who signed up for emails or has an account.</div>
                     </div>
                     <div class="form-check form-switch mb-0">
                         <input class="form-check-input" asp-for="Input.SendEmail" role="switch" id="promo-email-toggle"/>
@@ -101,13 +102,13 @@
                     <div>
                         <label class="form-label small mb-1" asp-for="Input.EmailBody" for="promo-email-body">Email message</label>
                         <textarea class="form-control form-control-sm" asp-for="Input.EmailBody" id="promo-email-body" rows="5" maxlength="4000"></textarea>
-                        <div class="form-text">Supports <code>{{Name}}</code>, <code>{{Code}}</code>, <code>{{Discount}}</code>, and <code>{{Expiry}}</code>.</div>
+                        <div class="form-text">The parts in {{ }} fill themselves in: {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} (the last day it works).</div>
                     </div>
                     <button class="btn btn-outline-primary btn-sm mt-2" type="submit" asp-page-handler="SendTest">Send me a test first</button>
                 </div>
             </div>
 
-            <button class="btn btn-primary w-100" type="submit">Create promo code</button>
+            <button class="btn btn-primary w-100" type="submit" data-promo-save>Create promo code</button>
         </form>
     </div>
 
@@ -116,7 +117,7 @@
             <h2 class="h4 mb-3">Your codes</h2>
             @if (Model.Promos.Count == 0)
             {
-                <p class="text-muted mb-0">No promo codes yet. Create one on the left to share with customers.</p>
+                <p class="text-muted mb-0">No promo codes yet.</p>
             }
             else
             {
@@ -132,9 +133,10 @@
                         <tbody>
                         @foreach (PromoCode promo in Model.Promos)
                         {
+                            string? finished = Model.Finished(promo);
                             <tr>
                                 <td>
-                                    <code class="fw-bold fs-6">@promo.Code</code>
+                                    <code class="fw-bold fs-6 text-break">@promo.Code</code>
                                     <div class="tabular-nums">
                                         @(promo.PercentOff is { } pct ? $"{pct}% off" : promo.AmountOffCents is { } amt ? $"{Format.Money(amt)} off" : "No discount")
                                         for @(promo.IsRestrictedToRecipients ? $"{promo.Recipients.Count} {(promo.Recipients.Count == 1 ? "customer" : "customers")}" : "everyone")
@@ -146,16 +148,19 @@
                                     }
                                     @if (promo.ExpiresOn is { } exp)
                                     {
-                                        <div class="small text-muted">Expires @Format.LongDate(exp)</div>
+                                        <div class="small text-muted">Last day: @Format.LongDate(exp)</div>
                                     }
                                 </td>
                                 <td>
-                                    <span class="status-pill status-@(promo.IsActive ? "Visible" : "Hidden")">@(promo.IsActive ? "Active" : "Paused")</span>
+                                    <span class="status-pill status-@(finished is not null ? "Expired" : promo.IsActive ? "Visible" : "Hidden")">@(finished ?? (promo.IsActive ? "Active" : "Paused"))</span>
                                 </td>
                                 <td class="text-end text-nowrap">
-                                    <form method="post" asp-page-handler="Toggle" asp-route-id="@promo.Id" class="d-inline">
-                                        <button class="btn btn-outline-secondary btn-sm" type="submit">@(promo.IsActive ? "Pause" : "Turn on")</button>
-                                    </form>
+                                    @if (finished is null)
+                                    {
+                                        <form method="post" asp-page-handler="Toggle" asp-route-id="@promo.Id" class="d-inline">
+                                            <button class="btn btn-outline-secondary btn-sm" type="submit">@(promo.IsActive ? "Pause" : "Turn on")</button>
+                                        </form>
+                                    }
                                     <form method="post" asp-page-handler="Delete" asp-route-id="@promo.Id" class="d-inline">
                                         <button class="btn btn-link btn-sm text-danger"
                                                 data-confirm="Delete promo code @promo.Code?">Delete</button>

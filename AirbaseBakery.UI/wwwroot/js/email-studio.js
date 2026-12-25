@@ -51,7 +51,8 @@
             });
             var send = document.getElementById("studio-send");
             send.dataset.confirm = "Send this email to " + recipients + "?";
-            send.disabled = forPaid && !(chosen && chosen.hasPaidCustomers);
+            send.disabled = forPaid ? !(chosen && chosen.hasPaidCustomers) : !data.hasSubscribers;
+            document.getElementById("studio-date-options").hidden = !chosen;
         }
 
         function render() {
@@ -95,7 +96,8 @@
                         var meta = document.createElement("div");
                         meta.className = "text-muted";
                         meta.style.fontSize = "12px";
-                        meta.textContent = item.remaining + " available" + (item.maxPerOrder ? " · max " + item.maxPerOrder + "/order" : "");
+                        meta.textContent = (item.soldOut ? "Sold out" : item.remaining === null ? "Available" : item.remaining + " rolls available") +
+                            (item.maxPerOrder && !item.soldOut ? " · max " + item.maxPerOrder + "/order" : "");
                         left.appendChild(name);
                         left.appendChild(meta);
 
@@ -138,6 +140,8 @@
                 form.querySelectorAll("[data-studio-hero]").forEach(function (b) {
                     b.classList.toggle("is-active", b === heroBtn);
                 });
+                // An uploaded photo would otherwise still be the one that's sent.
+                document.getElementById("studio-hero-upload").value = "";
                 var img = document.getElementById("studio-prev-hero");
                 if (heroBtn.dataset.studioHeroUrl) {
                     img.src = heroBtn.dataset.studioHeroUrl;
@@ -166,6 +170,10 @@
                 if (upload.files && upload.files[0]) {
                     img.src = URL.createObjectURL(upload.files[0]);
                     img.hidden = false;
+                    document.getElementById("studio-hero-selected").value = "";
+                    form.querySelectorAll("[data-studio-hero]").forEach(function (b) {
+                        b.classList.remove("is-active");
+                    });
                 }
             });
         }

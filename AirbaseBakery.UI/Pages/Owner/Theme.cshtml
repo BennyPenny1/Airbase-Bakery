@@ -4,7 +4,7 @@
 @using AirbaseBakery.UI.Pages.Owner
 @model ThemeModel
 @{
-    ViewData["Title"] = "Theme & Logos";
+    ViewData["Title"] = "Theme & logos";
     bool ownIcon = Model.CurrentTheme.IconUrl.StartsWith("/media/", StringComparison.Ordinal) &&
                    Model.CurrentTheme.IconUrl.Split('?')[0] != Model.CurrentTheme.LogoUrl?.Split('?')[0];
     (string Field, string Key, string Label, string Hint, string Value)[] colors =
@@ -17,7 +17,7 @@
 
 <header class="owner-page-header">
     <div>
-        <h1 class="owner-page-title">Theme &amp; Logos</h1>
+        <h1 class="owner-page-title">Theme &amp; logos</h1>
         <p class="owner-page-subtitle">Three colors and a logo set the look of the whole site and its emails.</p>
     </div>
     <form method="post" asp-page-handler="Reset">
@@ -168,7 +168,7 @@
                         <div class="logo-frame-wrap">
                             <canvas class="logo-crop-canvas shape-square" width="192" height="192" data-slot-canvas
                                     data-current-url="@(ownIcon ? Model.CurrentTheme.IconUrl : string.Empty)"
-                                    aria-label="Favicon crop preview"></canvas>
+                                    aria-label="Browser tab icon preview"></canvas>
                             <div class="logo-drop-hint" data-slot-empty hidden="@ownIcon">
                                 <icon name="brand-mark" size="64"/>
                             </div>

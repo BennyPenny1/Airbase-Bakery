@@ -23,6 +23,9 @@ public class CatalogModel(
     public PickupDaySnapshot? SelectedPickup { get; private set; }
     public DateOnly Today => calendar.Today;
     public List<Product> Products { get; private set; } = [];
+
+    /// <summary>The date they came for, when it can't be ordered for any more.</summary>
+    public DateOnly? ClosedDate { get; private set; }
     public bool OrdersPaused { get; private set; }
     public string? OrdersPausedMessage { get; private set; }
     public CartSummary CurrentCart { get; private set; } = new([], []);
@@ -80,6 +83,7 @@ public class CatalogModel(
         if (requestedDate.HasValue)
         {
             SelectedPickup = UpcomingPickups.FirstOrDefault(p => p.PickupDay.Date == requestedDate.Value);
+            ClosedDate = SelectedPickup is null ? requestedDate : null;
         }
 
         SelectedPickup ??= UpcomingPickups.FirstOrDefault(p => p.IsOrderable)

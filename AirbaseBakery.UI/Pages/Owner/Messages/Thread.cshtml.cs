@@ -50,9 +50,18 @@ public class ThreadModel(StoreDbContext db, Conversations conversations, IOption
         return RedirectToPage(new { id });
     }
 
-    public async Task<IActionResult> OnPostDoneAsync(int id)
+    /// <param name="seen">The newest message that was on the page, so one that arrived since isn't put aside unread.</param>
+    public async Task<IActionResult> OnPostDoneAsync(int id, int? seen)
     {
-        await db.Conversations.Where(c => c.Id == id).ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, false));
+        int put = await db.Conversations
+            .Where(c => c.Id == id && (seen == null || !c.Messages.Any(m => !m.FromBakery && m.Id > seen)))
+            .ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, false));
+        if (put == 0)
+        {
+            TempData.Error("They just wrote again. Have a look first.");
+            return RedirectToPage(new { id });
+        }
+
         return RedirectToPage("/Owner/Messages/Index");
     }
 

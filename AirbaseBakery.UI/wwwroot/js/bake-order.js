@@ -11,6 +11,8 @@
         if (!list) return;
 
         function announce(row) {
+            form.hidden = false;
+            form.classList.add("d-flex");
             if (status) {
                 status.textContent = row.dataset.bakeName + " moved to position " + (row.sectionRowIndex + 1) + ".";
             }
@@ -48,8 +50,6 @@
         document.querySelectorAll("[data-bake-order-control]").forEach(cell => {
             cell.hidden = false;
         });
-        form.hidden = false;
-        form.classList.add("d-flex");
     }
 
     initBakeOrder();

@@ -2,20 +2,6 @@
 (function () {
     "use strict";
 
-    document.addEventListener("click", async (event) => {
-        const button = event.target.closest("[data-copy]");
-        if (!button) return;
-        const input = document.querySelector(button.dataset.copy);
-        try {
-            await navigator.clipboard.writeText(input.value);
-            button.textContent = "Copied";
-        } catch {
-            input.select();
-            button.textContent = "Press Ctrl+C";
-        }
-        setTimeout(() => button.textContent = "Copy", 2000);
-    });
-
     const board = document.getElementById("owner-calendar");
     if (!board || !window.FullCalendar) return;
 
@@ -50,6 +36,7 @@
         if (pickup) {
             const actions = [{label: "See orders", href: pickup.url, primary: true}];
             if (pickup.editUrl && !past) actions.push({label: "Edit pickup date", href: pickup.editUrl});
+            if (pickup.callOffUrl) actions.push({label: "Call it off", href: pickup.callOffUrl});
             if (closed.has(iso)) actions.push(toggle("Open this day again"));
             window.askBakery({title, text: pickup.title + (closed.has(iso) ? ". You marked this day off, so nobody new can order." : "."), actions, cancel: "Close"});
         } else if (closed.has(iso)) {
@@ -77,7 +64,7 @@
             const data = await response.json();
             closed = new Set(data.closed.map((e) => e.start));
             pickups = new Map(data.pickups.map((e) => [e.start, e]));
-            return data.closed.concat(data.pickups.map(({url, editUrl, ...event}) => event));
+            return data.closed.concat(data.pickups.map(({url, editUrl, callOffUrl, orders, ...event}) => event));
         },
         dayCellDidMount: ({el}) => {
             if (el.dataset.date < today) return;
@@ -91,10 +78,11 @@
             last.setDate(last.getDate() - 1); // the end is the day after
             const to = [last.getFullYear(), String(last.getMonth() + 1).padStart(2, "0"), String(last.getDate()).padStart(2, "0")].join("-");
             calendar.unselect();
-            if (to === range.startStr) openDay(to);
-            else window.askBakery({
+            if (to === range.startStr) return; // a shaky click: dateClick has already opened the day
+            const paid = [...pickups].reduce((sum, [day, pickup]) => day >= range.startStr && day <= to ? sum + pickup.orders : sum, 0);
+            window.askBakery({
                 title: "Take these days off?",
-                text: `${range.start.toLocaleDateString("en-US", {month: "long", day: "numeric"})} to ${last.toLocaleDateString("en-US", {month: "long", day: "numeric"})}. Nobody can pick up on those days.`,
+                text: `${range.start.toLocaleDateString("en-US", {month: "long", day: "numeric"})} to ${last.toLocaleDateString("en-US", {month: "long", day: "numeric"})}. Nobody new can order for those days.${paid ? ` The ${paid} paid order${paid === 1 ? "" : "s"} you have stay${paid === 1 ? "s" : ""}. To refund a day, tap it and choose Call it off.` : ""}`,
                 actions: [{label: "Take them off", primary: true, run: () => save(rangeUrl, {from: range.startStr, to})}]
             });
         }

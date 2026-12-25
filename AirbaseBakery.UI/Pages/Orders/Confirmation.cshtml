@@ -34,7 +34,7 @@
             <h1 class="m-text-2 mb-0 tabular-nums">Order #@Model.Order.Id</h1>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <span class="status-pill status-@Model.Order.PaymentStatus">@Model.Order.PaymentStatus</span>
+            <span class="status-pill status-@Model.Order.PaymentStatus">@Labels.Payment(Model.Order.PaymentStatus)</span>
             @if (Model.Order.PaymentStatus == PaymentStatuses.Paid)
             {
                 <span class="status-pill status-@Model.Order.FulfillmentStatus">@fulfillmentLabel</span>
@@ -50,12 +50,14 @@
     }
     else
     {
-        <div class="pass-alert"><strong>This order was refunded.</strong> There's nothing to pick up.</div>
+        <div class="pass-alert"><strong>This order was refunded.</strong> The money goes back to the card you paid with, usually within 5 to 10 days.</div>
     }
 
     <div class="pass-body">
+        @if (paid)
+        {
         <div class="mb-3"><partial name="_PickupDetails" model="Model.Order"/></div>
-        <div class="pass-verify-grid" hidden="@(!paid)">
+        <div class="pass-verify-grid">
             <div>
                 <p class="m-text-3 mb-1">Pickup code</p>
                 <div class="pass-code tabular-nums mb-2">@Model.VerificationCode</div>
@@ -74,6 +76,7 @@
                 @Html.Raw(Model.QrSvg)
             </div>
         </div>
+        }
 
         <h2 class="m-text-3 mb-2">Order items</h2>
         <ul class="list-unstyled mb-3">
@@ -107,7 +110,7 @@
             </div>
         }
 
-        @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
+        @if (paid && !string.IsNullOrWhiteSpace(Model.PickupInstructions))
         {
             <div class="mt-3 p-3 border surface-tint">
                 <p class="m-text-3 mb-1">Pickup instructions</p>

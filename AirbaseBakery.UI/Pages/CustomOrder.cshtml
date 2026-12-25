@@ -51,7 +51,7 @@
                 <span class="status-pill status-Quoted mb-2">Confirming payment</span>
                 <h1 class="custom-status-title mb-1">Checking your payment</h1>
                 <p class="mb-0 small">
-                    Your order will be confirmed automatically in just a moment. You can leave this page open while we verify.
+                    This takes a few seconds. The page updates by itself.
                 </p>
                 <div id="custom-payment-poll"
                      data-done-url="@Request.Path"
@@ -78,11 +78,10 @@
                 </div>
                 <h1 class="custom-status-title mb-1">Your custom order is approved, @Model.CustomRequest.Name!</h1>
                 <p class="mb-0 small">
-                    Review your private pickup details and fixed-price order below, then complete payment securely to confirm.
-                    <strong>We only begin preparing your order after payment is received.</strong>
+                    Check the order below, then pay to confirm it. I start baking once payment is received.
                     @if (Model.CustomRequest.PaymentCutoffDate is { } payCutoff)
                     {
-                        <br /><text>Please pay by <strong>@Format.LongDate(payCutoff)</strong>, or it cancels by itself.</text>
+                        <text>Please pay by <strong>@Format.LongDate(payCutoff)</strong>, or it cancels by itself.</text>
                     }
                 </p>
             </div>
@@ -97,7 +96,7 @@
             <div class="min-w-0">
                 <span class="status-pill status-Declined mb-2">Declined</span>
                 <h1 class="custom-status-title mb-1">This custom request was declined</h1>
-                <p class="mb-0 small">We weren't able to fit this request into our schedule right now, and no payment was taken.</p>
+                <p class="mb-0 small">I can't fit this one in. You haven't been charged.</p>
             </div>
         </div>
     }
@@ -129,18 +128,10 @@
                     <span class="m-badge">Fixed-price custom order</span>
                 </div>
 
-                @* Private pickup date & window highlight *@
-                <div class="custom-pickup-box mb-4">
-                    <div class="custom-pickup-label mb-1">Private pickup schedule</div>
-                    <div class="custom-pickup-date">@Format.LongDate(Model.Order.PickupDate)</div>
-                    @if (!string.IsNullOrWhiteSpace(Model.CustomRequest.ApprovedPickupWindow))
-                    {
-                        <div class="small d-inline-flex align-items-center gap-1 mt-1">
-                            <icon name="clock" size="14"/>
-                            <span>@Model.CustomRequest.ApprovedPickupWindow</span>
-                        </div>
-                    }
-                </div>
+                @if (Model.IsPaid || Model.IsAwaitingPayment)
+                {
+                    <div class="mb-4"><partial name="_PickupDetails" model="Model.Order"/></div>
+                }
 
                 @* Owner message *@
                 @if (!string.IsNullOrWhiteSpace(Model.CustomRequest.OwnerResponse))
@@ -192,17 +183,6 @@
                     </div>
                 </div>
 
-                @if (Model.IsAwaitingPayment)
-                {
-                    <div class="baking-notice mt-4" role="note">
-                        <icon name="clock" size="18" class="flex-shrink-0 mt-1"/>
-                        <div>
-                            <strong class="d-block">Baking begins once payment is received.</strong>
-                            <span class="small">Please pay soon to confirm and hold your date.</span>
-                        </div>
-                    </div>
-                }
-
                 @if (Model.IsPaid && !string.IsNullOrWhiteSpace(Model.PickupInstructions))
                 {
                     <div class="custom-instructions-box small mt-4 mb-0">
@@ -221,10 +201,6 @@
                         <h2 class="h3 mb-0" id="custom-payment-heading">Pay &amp; confirm order</h2>
                         <span class="m-badge">Secure</span>
                     </div>
-                    <p class="small text-muted mb-3">
-                        Baking begins once payment is received. Please pay soon to confirm and hold your date.
-                    </p>
-
                     @if (User.Identity?.IsAuthenticated != true)
                     {
                         <div class="custom-guest-tip small mb-3">
@@ -244,6 +220,10 @@
                     }
                     else if (Model.CanPayNow)
                     {
+                        @if (Model.JustPaid)
+                        {
+                            <div class="alert alert-warning small mb-3" role="alert">Your payment didn't go through. You haven't been charged. Please try again.</div>
+                        }
                         <form id="checkout-form"
                               data-publishable-key="@Model.PublishableKey"
                               data-client-secret="@Model.ClientSecret"
@@ -293,7 +273,7 @@
                             <p class="m-text-3 mb-1">Confirmation code</p>
                             <div class="fs-4 fw-bold tabular-nums mb-2">@Model.VerificationCode</div>
                             <div class="mx-auto mb-2" style="width: 148px; color: var(--color-primary);">@Html.Raw(Model.QrSvg)</div>
-                            <p class="small mb-0"><strong>Save this confirmation</strong> and show it at pickup as proof of purchase. We've emailed you a copy too.</p>
+                            <p class="small mb-0"><strong>Save this confirmation</strong> and show it at pickup as proof of purchase. It's in your email too.</p>
                         </div>
                     }
                     <p class="small mb-3">
@@ -319,7 +299,7 @@
                 <section class="panel">
                     <h2 class="h4 mb-2">Want to try another date or bake?</h2>
                     <p class="small text-muted mb-3">
-                        Check out our upcoming scheduled pickup dates or submit a new custom request anytime.
+                        Pick a date from the lineup, or send me a new request.
                     </p>
                     <div class="d-flex flex-column gap-2">
                         <a class="m-btn m-btn--block" asp-page="/Catalog">

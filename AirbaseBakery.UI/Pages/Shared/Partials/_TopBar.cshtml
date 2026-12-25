@@ -4,11 +4,22 @@
 @inject Attention Attention
 @model SiteCopy
 @{
-    int cartCount = await LiveCart.GetItemCountAsync();
-    Attention.Counts waiting = await Attention.GetAsync();
+    int cartCount = 0;
+    Attention.Counts waiting = Attention.Counts.None;
+    try
+    {
+        cartCount = await LiveCart.GetItemCountAsync();
+        waiting = await Attention.GetAsync();
+    }
+    catch
+    {
+        // The error page shows this bar too, and the database may be what failed.
+    }
+
+    int jobs = waiting.Requests + waiting.FailedEmails;
     string inbox = Attention.IsOwner ? "/Owner/Messages/Index" : "/Messages/Index";
 }
-<div class="nav__bar">
+<div class="nav__bar @(waiting.Total > 0 ? "nav__bar--waiting" : null)">
     <a class="nav__logo m-text-7" asp-area="" asp-page="/Index" aria-label="Airbase Bakery, home">
         <icon name="brand-mark" class="nav__mark" size="28"/>
         <span>Airbase Bakery</span>
@@ -40,16 +51,15 @@
 
         <button class="m-icon-btn nav__menu-btn"
                 type="button"
-                popovertarget="nav-rail"
-                aria-label="Toggle navigation menu">
+                popovertarget="nav-rail">
             <svg class="m-icon-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                 <circle cx="12" cy="12" r="8.5"/>
                 <path d="M8 10.5h8M8 13.5h8"/>
             </svg>
             <span class="nav__menu-label">Menu</span>
-            @if (waiting.Requests + waiting.FailedEmails > 0)
+            @if (jobs > 0)
             {
-                <span class="nav__dot"><span class="visually-hidden">Something needs you</span></span>
+                <span class="nav__alert tabular-nums"><span class="visually-hidden">, </span>@jobs<span class="visually-hidden"> waiting for you</span></span>
             }
         </button>
     </div>

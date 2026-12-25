@@ -9,6 +9,7 @@ using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Pages.Owner;
@@ -95,7 +96,7 @@ public class CustomRequestsModel(
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
         await ResolveActiveTabAsync(cancellationToken);
         await LoadAsync(cancellationToken);
 
@@ -176,7 +177,7 @@ public class CustomRequestsModel(
         req.CatalogProductId = product.Id;
         await db.SaveChangesAsync(cancellationToken);
 
-        TempData.Success($"Added \"{product.Name}\" ({Format.Money(product.PriceCents)}) to your private catalog and pre-selected it for this quote.");
+        TempData.Success($"Added {product.Name}. Now set the price below.");
         return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
     }
 
@@ -194,7 +195,6 @@ public class CustomRequestsModel(
 
         if (req.Status != CustomRequestStatuses.New)
         {
-            TempData.Error("This custom request has already been processed.");
             return RedirectToPage(new { tab = TabForStatus(req.Status) });
         }
 
@@ -357,16 +357,13 @@ public class CustomRequestsModel(
             FulfillmentStatus = FulfillmentStatuses.Pending,
             IsCustomOrder = true,
             CustomRequestId = req.Id,
-            CustomerNotes = req.Description.TrimToNull(),
+            CustomerNotes = Clip(req.Description.TrimToNull(), 4000),
             Items = orderItems
         };
 
-        db.Orders.Add(order);
-        await db.SaveChangesAsync(cancellationToken);
-
         string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
         req.Status = CustomRequestStatuses.Quoted;
-        req.OrderId = order.Id;
+        req.Order = order;
         req.ApprovedPickupDate = QuoteInput.ApprovedPickupDate!.Value;
         req.ApprovedPickupWindow = resolvedWindow;
         req.ServiceFeeCents = serviceFeeCents;
@@ -375,8 +372,26 @@ public class CustomRequestsModel(
         req.QuotedAt = now;
         req.QuoteToken = token;
         req.HandledAt = now;
-        await db.SaveChangesAsync(cancellationToken);
+        // The order and the request are saved together, and only once however often the button is pressed.
+        bool saved = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            if (await db.CustomRequests.Where(r => r.Id == req.Id && r.Status == CustomRequestStatuses.New)
+                    .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, CustomRequestStatuses.Quoted), cancellationToken) == 0)
+            {
+                return false;
+            }
 
+            await db.SaveChangesAsync(false, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        });
+        if (!saved)
+        {
+            return RedirectToPage(new { tab = TabQuoted });
+        }
+
+        db.ChangeTracker.AcceptAllChanges();
         string quoteUrl = GetQuoteUrl(token);
         bool emailed = await notifications.SendCustomQuoteToCustomerAsync(req.Id, quoteUrl, cancellationToken);
 
@@ -390,23 +405,26 @@ public class CustomRequestsModel(
         string? declineMessage,
         CancellationToken cancellationToken)
     {
-        CustomRequest? req = await db.CustomRequests.FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
+        CustomRequest? req = await db.CustomRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
         if (req is null)
         {
             return NotFound();
         }
 
-        if (req.Status != CustomRequestStatuses.New)
-        {
-            TempData.Error("That request already has a price, so it can't be turned down here.");
-            return RedirectToPage();
-        }
-
         DateTimeOffset now = clock.GetUtcNow();
-        req.Status = CustomRequestStatuses.Declined;
-        req.OwnerResponse = declineMessage.TrimToNull();
-        req.HandledAt = now;
-        await db.SaveChangesAsync(cancellationToken);
+        string? note = Clip(declineMessage.TrimToNull(), 2000);
+        int declined = await db.CustomRequests
+            .Where(r => r.Id == requestId && r.Status == CustomRequestStatuses.New)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(r => r.Status, CustomRequestStatuses.Declined)
+                    .SetProperty(r => r.OwnerResponse, note)
+                    .SetProperty(r => r.HandledAt, now),
+                cancellationToken);
+        if (declined == 0)
+        {
+            TempData.Error("That request was already answered.");
+            return RedirectToPage(new { tab = TabForStatus(req.Status) });
+        }
 
         bool emailed = await notifications.SendCustomDeclinedToCustomerAsync(req.Id, cancellationToken);
         if (emailed)
@@ -439,8 +457,18 @@ public class CustomRequestsModel(
     public async Task<IActionResult> OnPostChangePriceAsync(int requestId, CancellationToken cancellationToken)
     {
         CustomRequest? req = await db.CustomRequests.Include(r => r.Order)
-            .FirstOrDefaultAsync(r => r.Id == requestId && r.Status == CustomRequestStatuses.Quoted, cancellationToken);
-        if (req?.Order is not { PaymentStatus: PaymentStatuses.Pending } order || !await stripe.TryCancelAsync(order, cancellationToken))
+            .FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
+        if (req is null)
+        {
+            return NotFound();
+        }
+
+        if (req.Status != CustomRequestStatuses.Quoted)
+        {
+            return RedirectToPage(new { tab = TabForStatus(req.Status), reviewId = req.Id }); // a second click, or they just answered
+        }
+
+        if (req.Order is not { PaymentStatus: PaymentStatuses.Pending } order || !await stripe.TryCancelAsync(order, cancellationToken))
         {
             TempData.Error("They're already paying, so the price can't change now.");
             return RedirectToPage(new { tab = TabQuoted });
@@ -473,7 +501,17 @@ public class CustomRequestsModel(
         int count = await db.NextOrderRequests
             .Where(r => r.ArchivedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now), cancellationToken);
-        TempData.Success($"Archived {count} next-order request{(count == 1 ? "" : "s")}.");
+        TempData.Success($"Put away {count} request{(count == 1 ? "" : "s")}.");
+        return RedirectToPage(new { tab = TabTally });
+    }
+
+    /// <summary>Puts away one person's flavor request.</summary>
+    public async Task<IActionResult> OnPostPutAwayAsync(int id, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        await db.NextOrderRequests
+            .Where(r => r.Id == id && r.ArchivedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now), cancellationToken);
         return RedirectToPage(new { tab = TabTally });
     }
 
@@ -488,7 +526,7 @@ public class CustomRequestsModel(
             return NotFound();
         }
 
-        if (req.Order is { PaymentStatus: PaymentStatuses.Paid })
+        if (req.Order is { PaymentStatus: PaymentStatuses.Paid or PaymentStatuses.Refunding })
         {
             TempData.Error("They paid for this one, so it has to stay. Refund the order first if you're cancelling it.");
             return RedirectToPage(new { tab = NormalizeTab(tab) });
@@ -529,13 +567,13 @@ public class CustomRequestsModel(
     public static string StatusLabel(string status) => status switch
     {
         CustomRequestStatuses.New => "New",
-        CustomRequestStatuses.Quoted => "Awaiting payment",
-        CustomRequestStatuses.Paid => "Paid & ready to bake",
-        CustomRequestStatuses.Completed => "Completed",
-        CustomRequestStatuses.Declined => "Declined",
-        CustomRequestStatuses.RejectedByCustomer => "Declined by customer",
+        CustomRequestStatuses.Quoted => "Waiting for payment",
+        CustomRequestStatuses.Paid => "Paid",
+        CustomRequestStatuses.Completed => "Picked up",
+        CustomRequestStatuses.Declined => "You said no",
+        CustomRequestStatuses.RejectedByCustomer => "They said no",
         CustomRequestStatuses.Refunded => "Refunded",
-        CustomRequestStatuses.Expired => "Expired (unpaid)",
+        CustomRequestStatuses.Expired => "Not paid in time",
         _ => status
     };
 
@@ -575,7 +613,7 @@ public class CustomRequestsModel(
         QuotedCount = counts.Where(c => c.Status == CustomRequestStatuses.Quoted).Sum(c => c.Count);
         PaidCount = counts.Where(c => c.Status == CustomRequestStatuses.Paid).Sum(c => c.Count);
         ClosedCount = counts.Where(c =>
-            c.Status is CustomRequestStatuses.Completed or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired)
+            c.Status is CustomRequestStatuses.Completed or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired or CustomRequestStatuses.Refunded)
             .Sum(c => c.Count);
 
         if (ActiveTab == TabTally)
@@ -589,7 +627,6 @@ public class CustomRequestsModel(
                 .ToListAsync(cancellationToken);
 
             TallySummary = TallyRequests
-                .Where(r => r.TargetPickupDayId == null)
                 .SelectMany(r => r.Items)
                 .GroupBy(i => i.Product.Name)
                 .Select(g => (
@@ -692,6 +729,8 @@ public class CustomRequestsModel(
         return cutoff < today ? today : cutoff;
     }
 
+    private static string? Clip(string? text, int length) => text?.Length > length ? text[..length] : text;
+
     private void PadQuoteLines()
     {
         QuoteInput.Lines ??= [];
@@ -714,7 +753,7 @@ public class CustomRequestsModel(
     {
         CustomRequestStatuses.Quoted => TabQuoted,
         CustomRequestStatuses.Paid => TabPaid,
-        CustomRequestStatuses.Completed or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired => TabClosed,
+        CustomRequestStatuses.Completed or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired or CustomRequestStatuses.Refunded => TabClosed,
         _ => TabNew
     };
 }

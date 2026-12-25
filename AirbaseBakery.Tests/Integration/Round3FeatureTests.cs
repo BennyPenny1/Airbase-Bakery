@@ -39,7 +39,7 @@ public class Round3FeatureTests
         });
 
         string confirmHtml = await alice.GetStringAsync($"/Orders/Confirmation/{orderId}");
-        confirmHtml.Should().Contain($"Order #{orderId}").And.Contain("<svg").And.Contain("Save this confirmation");
+        confirmHtml.Should().Contain($"Order #{orderId}").And.Contain("<svg").And.Contain("Show this at pickup");
 
         string code = await factory.QueryDbAsync(db => db.Orders.Where(o => o.Id == orderId).Select(o => o.ConfirmationCode!).SingleAsync());
         code.Should().StartWith("AB-");
@@ -52,11 +52,11 @@ public class Round3FeatureTests
         // Owner verifies valid code and marks picked up
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         string verifiedHtml = await owner.GetStringAsync($"/Owner/VerifyOrder?id={orderId}&code={Uri.EscapeDataString(code)}");
-        verifiedHtml.Should().Contain("AUTHENTIC").And.Contain("Alice Baker").And.Contain("VALID FOR PICKUP");
+        verifiedHtml.Should().Contain("This is a real order").And.Contain("Alice Baker").And.Contain("This is a real order");
 
         // Tampered code fails verification
         string tamperedHtml = await owner.GetStringAsync($"/Owner/VerifyOrder?id={orderId}&code=AB-ZZZZ-ZZZZ");
-        tamperedHtml.Should().Contain("INVALID / UNVERIFIED CONFIRMATION");
+        tamperedHtml.Should().Contain("This code doesn't match an order");
 
         using HttpResponseMessage markRes = await owner.PostFormAsync(
             $"/Owner/VerifyOrder?id={orderId}&code={Uri.EscapeDataString(code)}",
@@ -238,7 +238,7 @@ public class Round3FeatureTests
         (await factory.QueryDbAsync(db => db.Orders.Select(o => o.CustomerId).SingleAsync())).Should().NotStartWith("guest:");
 
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        (await owner.GetStringAsync($"/Owner/VerifyOrder?id={orderId}&code={code}")).Should().Contain("VALID FOR PICKUP");
+        (await owner.GetStringAsync($"/Owner/VerifyOrder?id={orderId}&code={code}")).Should().Contain("This is a real order");
     }
 
     [Test]

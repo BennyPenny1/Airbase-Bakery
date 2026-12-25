@@ -35,6 +35,11 @@
         }
         return null;
     }
+
+    // Signing in brings people back to the page they were on.
+    string? comeBack = path.StartsWith("/Identity", StringComparison.OrdinalIgnoreCase) ? (string?)Context.Request.Query["returnUrl"]
+        : path is "/" or "/Error" || !HttpMethods.IsGet(Context.Request.Method) ? null
+        : path + Context.Request.QueryString;
 }
 
 @if (isOwnerArea)
@@ -42,8 +47,8 @@
     bool isDashboard = path.Equals("/Owner", StringComparison.OrdinalIgnoreCase) || path.Equals("/Owner/Index", StringComparison.OrdinalIgnoreCase);
     bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase) ||
                          path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
-    bool isPlanner = path.Equals("/Owner/Planner", StringComparison.OrdinalIgnoreCase);
-    bool isOrdersQueue = path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase);
+    string? planner = CurrentExact("/Owner/Planner", "/Owner/Labels");
+    string? orders = CurrentExact("/Owner/Orders", "/Owner/VerifyOrder");
     bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase);
     bool isMessages = path.StartsWith("/Owner/Messages", StringComparison.OrdinalIgnoreCase);
     bool isBakes = path.Equals("/Owner/Products", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/Owner/ProductEdit", StringComparison.OrdinalIgnoreCase);
@@ -71,9 +76,9 @@
             <div class="nav__group">
                 <ul class="nav__list">
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Index" aria-current="@(isDashboard ? "page" : null)"><span>Dashboard</span></a></li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" aria-current="@(isOrdersQueue ? "page" : null)"><span>Orders</span>@if (toPrepare > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@toPrepare<span class="visually-hidden"> waiting</span></span>}</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" aria-current="@orders"><span>Orders</span>@if (toPrepare > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@toPrepare<span class="visually-hidden"> to make</span></span>}</a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/PickupDates" aria-current="@(isPickupDates ? "page" : null)"><span>Pickup dates</span></a></li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Planner" aria-current="@(isPlanner ? "page" : null)"><span>Bake planner</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Planner" aria-current="@planner"><span>Bake planner</span></a></li>
                 </ul>
             </div>
 
@@ -82,6 +87,10 @@
                 <ul class="nav__list">
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/CustomRequests" aria-current="@(isCustomRequests ? "page" : null)"><span>Custom requests</span>@if (waiting.Requests > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.Requests<span class="visually-hidden"> waiting</span></span>}</a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Messages/Index" aria-current="@(isMessages ? "page" : null)"><span>Messages</span>@if (waiting.Messages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.Messages<span class="visually-hidden"> waiting</span></span>}</a></li>
+                    @if (waiting.FailedEmails > 0)
+                    {
+                        <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Untold"><span>Emails not sent</span><span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.FailedEmails<span class="visually-hidden"> waiting</span></span></a></li>
+                    }
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Emails" aria-current="@(CurrentExact("/Owner/Emails"))"><span>Email studio</span></a></li>
                 </ul>
             </div>
@@ -90,7 +99,7 @@
                 <p class="nav__group-label">Shop</p>
                 <ul class="nav__list">
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Products" aria-current="@(isBakes ? "page" : null)"><span>Catalog</span></a></li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Promos" aria-current="@(CurrentExact("/Owner/Promos"))"><span>Promos</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Promos" aria-current="@(CurrentExact("/Owner/Promos"))"><span>Promo codes</span></a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Financials" aria-current="@(CurrentExact("/Owner/Financials"))"><span>Financials</span></a></li>
                 </ul>
             </div>
@@ -109,6 +118,7 @@
             <div class="nav__mobile-auth">
                 @if (SignInManager.IsSignedIn(User))
                 {
+                    <p class="mb-3"><a class="m-link m-text-4" asp-area="Identity" asp-page="/Account/Manage/Index">Your account and password</a></p>
                     <form asp-area="Identity"
                           asp-page="/Account/Logout"
                           asp-route-returnUrl="/"
@@ -131,7 +141,7 @@
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
                         <path d="M19 12H5M11 6l-6 6 6 6"/>
                     </svg>
-                    <span>Back to storefront</span>
+                    <span>Go to the shop</span>
                 </a>
             </p>
         </div>
@@ -140,10 +150,12 @@
 else
 {
     PickupDaySnapshot? nextPickup = null;
-    int customerMessages = 0;
+    Attention.Counts waiting = Attention.Counts.None;
+    int ownerJobs = 0;
     try
     {
-        customerMessages = Attention.IsOwner ? 0 : (await Attention.GetAsync()).Messages;
+        waiting = await Attention.GetAsync();
+        ownerJobs = waiting.Requests + waiting.FailedEmails;
         List<PickupDaySnapshot> upcoming = await Schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         nextPickup = upcoming.FirstOrDefault(p => p.IsOrderable);
     }
@@ -162,11 +174,11 @@ else
             @if (SignInManager.IsSignedIn(User))
             {
                 <li><a class="m-link m-text-4" asp-area="" asp-page="/Orders" aria-current="@Current("/Orders")">My orders</a></li>
-                <li><a class="m-link m-text-4" asp-area="" asp-page="/Messages/Index" aria-current="@Current("/Messages")"><span>Messages</span>@if (customerMessages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@customerMessages<span class="visually-hidden"> new</span></span>}</a></li>
+                <li><a class="m-link m-text-4" asp-area="" asp-page="@(Attention.IsOwner ? "/Owner/Messages/Index" : "/Messages/Index")" aria-current="@Current("/Messages")"><span>Messages</span>@if (waiting.Messages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.Messages<span class="visually-hidden"> new</span></span>}</a></li>
                 <li><a class="m-link m-text-4" asp-area="Identity" asp-page="/Account/Manage/Index" aria-current="@Current("/Identity/Account/Manage")">Account</a></li>
                 @if (User.IsInRole(Roles.Owner))
                 {
-                    <li><a class="m-link m-text-4 nav__owner-link" asp-area="" asp-page="/Owner/Index" aria-current="@Current("/Owner")">Owner tools</a></li>
+                    <li><a class="m-link m-text-4 nav__owner-link" asp-area="" asp-page="/Owner/Index" aria-current="@Current("/Owner")"><span>Owner tools</span>@if (ownerJobs > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@ownerJobs<span class="visually-hidden"> waiting</span></span>}</a></li>
                 }
             }
         </ul>
@@ -186,8 +198,8 @@ else
                 else
                 {
                     <div class="d-flex flex-wrap gap-2">
-                        <a class="m-btn-outline" asp-area="Identity" asp-page="/Account/Login">Sign in</a>
-                        <a class="m-btn" asp-area="Identity" asp-page="/Account/Register">
+                        <a class="m-btn-outline" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@comeBack">Sign in</a>
+                        <a class="m-btn" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="@comeBack">
                             <span class="m-btn__label">Join</span>
                         </a>
                     </div>

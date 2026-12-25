@@ -201,8 +201,18 @@
         @{
             DateOnly? groupDay = group.Key ?? Model.PickupDate;
             int toMake = groupDay is null ? 0 : group.Count(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending);
+            int open = groupDay is null ? 0 : group.Count(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
         }
-        @if (groupDay is { } bakeDay && toMake > 1)
+        @if (groupDay < Model.Today && groupDay is { } pastDay)
+        {
+            @if (open > 1)
+            {
+                <form method="post" asp-page-handler="DayCollected" asp-route-day="@Format.Iso(pastDay)" asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate" class="mb-3">
+                    <button class="btn btn-primary" data-confirm="Mark every open order for @Format.MonthDay(pastDay) picked up?">Everyone picked up</button>
+                </form>
+            }
+        }
+        else if (groupDay is { } bakeDay && toMake > 1)
         {
             <form method="post" asp-page-handler="DayReady" asp-route-day="@Format.Iso(bakeDay)" asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate" class="mb-3">
                 <button class="btn btn-primary" data-confirm="Mark all @toMake orders ready? Each customer gets an email that theirs is ready to pick up.">All @toMake are ready: tell everyone</button>
@@ -269,7 +279,7 @@
                         }
                         @if (order.CustomRequestId is { } requestId)
                         {
-                            <a class="small fw-semibold mb-2" asp-page="/Owner/CustomRequests" asp-route-tab="@CustomRequestsModel.TabPaid" asp-fragment="request-@requestId">See their request and photos</a>
+                            <a class="small fw-semibold mb-2" asp-page="/Owner/CustomRequests" asp-route-reviewId="@requestId" asp-fragment="request-@requestId">See their request and photos</a>
                         }
                         @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
                         {
@@ -285,11 +295,14 @@
                         {
                             <div class="d-flex flex-wrap gap-2 mt-auto">
                                 @{
+                                    // Once the day has passed there is nothing left to tell anyone; before it, nobody can have picked up.
                                     (string Status, string Label)[] steps = order.FulfillmentStatus switch
                                     {
+                                        FulfillmentStatuses.Pending or FulfillmentStatuses.Ready when order.PickupDate < Model.Today => [(FulfillmentStatuses.Collected, "Picked up")],
+                                        FulfillmentStatuses.Pending when order.PickupDate > Model.Today => [(FulfillmentStatuses.Ready, "Ready: tell the customer")],
                                         FulfillmentStatuses.Pending => [(FulfillmentStatuses.Ready, "Ready: tell the customer"), (FulfillmentStatuses.Collected, "Picked up")],
                                         FulfillmentStatuses.Ready => [(FulfillmentStatuses.Collected, "Picked up"), (FulfillmentStatuses.Pending, "Not ready yet")],
-                                        _ => [(FulfillmentStatuses.Ready, "Not picked up after all")]
+                                        _ => [(order.ReadyEmailSentAt is null ? FulfillmentStatuses.Pending : FulfillmentStatuses.Ready, "Not picked up after all")]
                                     };
                                     bool finished = order.FulfillmentStatus == FulfillmentStatuses.Collected;
                                 }
@@ -310,7 +323,7 @@
                             </div>
                             @if (Model.UntoldIds.Contains(order.Id))
                             {
-                                bool ready = order.FulfillmentStatus == FulfillmentStatuses.Ready;
+                                bool ready = order.FulfillmentStatus == FulfillmentStatuses.Ready && order.ReadyEmailSentAt is null;
                                 <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-0">
                                     <span>@(ready ? "The customer doesn't know it's ready yet." : "The customer never got their confirmation.")</span>
                                     <form method="post" asp-page-handler="Tell" asp-route-id="@order.Id" asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate">

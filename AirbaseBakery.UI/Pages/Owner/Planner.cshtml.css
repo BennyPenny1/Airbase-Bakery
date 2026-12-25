@@ -108,24 +108,6 @@
     color: var(--color-muted);
 }
 
-.planner-open-notice {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--sp-2);
-    padding: var(--sp-3) var(--sp-4);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-    font-family: var(--font-2);
-    font-size: var(--text-sm);
-}
-
-.planner-open-notice .icon {
-    margin-top: 2px;
-    flex: none;
-}
-
 .planner-warning-bar {
     padding: var(--sp-3) var(--sp-4);
     border-radius: var(--radius-none);

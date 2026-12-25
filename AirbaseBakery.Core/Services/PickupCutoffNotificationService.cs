@@ -65,7 +65,7 @@ public sealed class PickupCutoffNotificationService(
         TimeProvider clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
         await scope.ServiceProvider.GetRequiredService<CheckoutHolds>().ReleaseAbandonedAsync(cancellationToken);
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
 
         DateOnly today = calendar.Today;
         await notifications.RetryUnsentConfirmationsAsync(today, publicOrigin, cancellationToken);

@@ -123,31 +123,16 @@ public class SiteContentModel(
                 await images.DeleteAsync(tmp);
             }
 
-            Copy = existing;
+            Copy = await reader.GetAsync();
             await LoadMetaAsync();
             return Page();
         }
 
         await db.SaveChangesAsync();
 
-        // Only delete old image files if no other slot or product still references them.
-        foreach (string old in oldPathsToConsider.Distinct())
-        {
-            bool stillUsedInCopy = existing.HeroPhotoPath == old ||
-                                   existing.DropAlertsPhotoPath == old ||
-                                   existing.AboutPhotoPath == old ||
-                                   existing.AboutPagePhotoPath == old;
-            if (stillUsedInCopy) continue;
+        await images.DeleteUnusedAsync(db, oldPathsToConsider);
 
-            bool stillUsedInProducts = await db.Products.AnyAsync(p => p.ImagePath == old || p.TopDownImagePath == old) ||
-                                       await db.ProductImages.AnyAsync(i => i.ImagePath == old);
-            if (!stillUsedInProducts)
-            {
-                await images.DeleteAsync(old);
-            }
-        }
-
-        TempData.Success("Homepage photos saved.");
+        TempData.Success("Photos saved.");
         return RedirectToPage(null, null, null, "site-photos");
     }
 
@@ -181,7 +166,7 @@ public class SiteContentModel(
         }
 
         await db.SaveChangesAsync();
-        TempData.Success("Site copy and privacy date saved.");
+        TempData.Success("Wording saved.");
         return RedirectToPage();
     }
 
@@ -317,7 +302,7 @@ public class SiteContentModel(
 
             if (!string.IsNullOrWhiteSpace(p.TopDownImagePath) && choices.All(c => c.ImagePath != p.TopDownImagePath))
             {
-                choices.Add(new PhotoChoice(p.TopDownImagePath, $"{p.Name} (top-down)"));
+                choices.Add(new PhotoChoice(p.TopDownImagePath, $"{p.Name}, from above"));
             }
         }
         CatalogPhotoChoices = choices;

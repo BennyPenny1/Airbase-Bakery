@@ -22,13 +22,13 @@ public class LoginWith2faModel(SignInManager<IdentityUser> signInManager, ILogge
     public string? ReturnUrl { get; set; }
 
     public async Task<IActionResult> OnGetAsync() =>
-        await signInManager.GetTwoFactorAuthenticationUserAsync() is null ? RedirectToPage("./Login") : Page();
+        await signInManager.GetTwoFactorAuthenticationUserAsync() is null ? RedirectToPage("./Login", new { ReturnUrl }) : Page();
 
     public async Task<IActionResult> OnPostAsync()
     {
         if (await signInManager.GetTwoFactorAuthenticationUserAsync() is not { } user)
         {
-            return RedirectToPage("./Login");
+            return RedirectToPage("./Login", new { ReturnUrl });
         }
 
         if (!ModelState.IsValid)
@@ -61,7 +61,7 @@ public class LoginWith2faModel(SignInManager<IdentityUser> signInManager, ILogge
 
         if (result.IsLockedOut || await signInManager.UserManager.IsLockedOutAsync(user))
         {
-            return RedirectToPage("./Lockout");
+            return RedirectToPage("./Lockout", new { ReturnUrl });
         }
 
         ModelState.AddModelError(string.Empty, "That code didn't work. Try the newest code in the app.");

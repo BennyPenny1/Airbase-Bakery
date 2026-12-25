@@ -2,7 +2,7 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Infrastructure
 @model CheckoutResultModel
-@{ ViewData["Title"] = Model.Cancelled ? "Checkout cancelled" : Model.PaymentConfirmed ? "Payment confirmed" : Model.Processing ? "Payment processing" : "Your payment"; }
+@{ ViewData["Title"] = Model.PaymentConfirmed ? "Payment confirmed" : Model.Processing ? "Payment processing" : "Your payment"; }
 @if (Model.Processing)
 {
     @section Head {
@@ -11,29 +11,18 @@
 }
 <div class="panel text-center mx-auto py-5 checkout-result-panel @(Model.PaymentConfirmed ? "is-confirmed" : Model.Processing ? "is-processing" : "is-cancelled")">
     <icon name="brand-mark" class="mb-3" size="72"/>
-    @if (Model.Cancelled)
-    {
-        <div class="mb-2">
-            <span class="status-pill status-Expired">Cancelled</span>
-        </div>
-        <h1 class="checkout-result-title mb-2">Checkout cancelled</h1>
-        <p class="checkout-result-sub mb-4">No payment was taken. Your cart is still saved whenever you're ready.</p>
-        <a class="m-btn" asp-page="/Cart">
-            <span class="m-btn__label">Return to your cart</span>
-        </a>
-    }
-    else if (Model.CanRetry)
+    @if (Model.CanRetry)
     {
         <h1 class="checkout-result-title mb-2">Your payment didn't go through</h1>
         <p class="checkout-result-sub mb-4">You haven't been charged. Your rolls are still held for a few minutes.</p>
-        <a class="m-btn" asp-page="/Checkout" asp-route-orderId="@Model.Order!.Id">
+        <a class="m-btn" asp-page="/Checkout" asp-route-orderId="@Model.Order.Id">
             <span class="m-btn__label">Try again</span>
         </a>
     }
     else if (Model.TimedOut)
     {
         <h1 class="checkout-result-title mb-2">This checkout timed out</h1>
-        <p class="checkout-result-sub mb-4">You haven't been charged. The rolls went back on sale, so grab them again from your cart.</p>
+        <p class="checkout-result-sub mb-4">You haven't been charged. Your cart is saved, so you can check out again.</p>
         <a class="m-btn" asp-page="/Cart">
             <span class="m-btn__label">Return to your cart</span>
         </a>
@@ -46,108 +35,70 @@
             <span class="m-btn__label">View my orders</span>
         </a>
     }
+    else if (Model.PaymentConfirmed)
+    {
+        <p class="m-text-3 mb-2" data-forget>Oven preheating soon!</p>
+        <h1 class="checkout-result-title mb-2">Thank you for your order!</h1>
+        <p class="checkout-result-lead mb-0">Your payment is confirmed.</p>
+        <div class="checkout-receipt text-start my-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <strong class="checkout-receipt__id">Order #@Model.Order.Id</strong>
+                <span class="status-pill status-Paid">Paid</span>
+            </div>
+            <div class="mb-3"><partial name="_PickupDetails" model="Model.Order"/></div>
+            <div class="p-3 border mb-3 surface-tint">
+                <p class="m-text-3 mb-1">Pickup code</p>
+                <div class="fs-5 fw-bold tabular-nums mb-1">@Model.VerificationCode</div>
+                <div class="small">Show this at pickup. It's in your email too.</div>
+            </div>
+            <ul class="list-unstyled mb-2 small">
+                @foreach (OrderItem item in Model.Order.Items)
+                {
+                    <li class="checkout-receipt__row d-flex justify-content-between py-2">
+                        <span>@item.Quantity &times; @item.ProductName</span>
+                        <span class="tabular-nums fw-bold">@Format.Money(item.GetLineTotalCents())</span>
+                    </li>
+                }
+            </ul>
+            @if (Model.Order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(Model.Order.PromoCode))
+            {
+                <div class="checkout-receipt__row checkout-receipt__promo d-flex justify-content-between small py-2 tabular-nums">
+                    <span>Promo (<code>@Model.Order.PromoCode</code>)</span>
+                    <span>−@Format.Money(Model.Order.DiscountCents)</span>
+                </div>
+            }
+            <div class="checkout-receipt__total d-flex justify-content-between pt-2 tabular-nums">
+                <span>Total</span>
+                <span>@Format.Money(Model.Order.TotalCents)</span>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.Order.CustomerNotes))
+            {
+                <div class="checkout-receipt__notes small text-muted mt-3 pt-2">
+                    <strong>Your notes:</strong> <span class="preserve-linebreaks">@Model.Order.CustomerNotes</span>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
+            {
+                <div class="checkout-receipt__instructions small mt-3 mb-0">
+                    <strong class="d-block mb-1">Pickup instructions</strong>
+                    @Model.PickupInstructions
+                </div>
+            }
+        </div>
+        <a class="m-btn" asp-page="/Orders/Confirmation" asp-route-id="@Model.Order.Id">
+            <span class="m-btn__label">Open my pickup pass</span>
+        </a>
+        <p class="mt-3 mb-0"><a class="m-link fw-bold" asp-page="/Orders">View my orders</a></p>
+    }
     else
     {
-        @if (Model.PaymentConfirmed)
-        {
-            <p class="m-text-3 mb-2" data-forget>Oven preheating soon!</p>
-            <h1 class="checkout-result-title mb-2">Thank you for your order!</h1>
-            <p class="checkout-result-lead mb-0">Your payment is confirmed.</p>
-            @if (Model.Order is not null)
-            {
-                <div class="checkout-receipt text-start my-4">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <strong class="checkout-receipt__id">Order #@Model.Order.Id</strong>
-                        <span class="status-pill status-Paid">Paid</span>
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(Model.VerificationCode))
-                    {
-                        <div class="p-3 border mb-3" style="background: var(--color-surface-brass); border-color: var(--color-secondary) !important;">
-                            <div class="small fw-bold text-uppercase" style="letter-spacing: 0.08em;">Pickup code</div>
-                            <div class="fs-5 fw-bold font-monospace mb-1">@Model.VerificationCode</div>
-                            <div class="small"><strong>Save this confirmation</strong> (also emailed to you) and show it at pickup as proof of purchase.</div>
-                            <a class="m-btn btn-sm mt-2" asp-page="/Orders/Confirmation" asp-route-id="@Model.Order.Id">
-                                <span class="m-btn__label">Open pickup confirmation &amp; QR</span>
-                            </a>
-                        </div>
-                    }
-                    <div class="mb-3"><partial name="_PickupDetails" model="Model.Order"/></div>
-                    <ul class="list-unstyled mb-2 small">
-                        @foreach (OrderItem item in Model.Order.Items)
-                        {
-                            long lineTotal = item.GetLineTotalCents();
-                            bool hasVolumeDiscount = lineTotal < (long)item.UnitPriceCents * item.Quantity;
-                            <li class="checkout-receipt__row d-flex justify-content-between py-2">
-                                <span>@item.Quantity &times; @item.ProductName@(hasVolumeDiscount ? "" : string.Empty)</span>
-                                <span class="tabular-nums fw-bold">@Format.Money(lineTotal)</span>
-                            </li>
-                        }
-                    </ul>
-                    @if (Model.Order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(Model.Order.PromoCode))
-                    {
-                        <div class="checkout-receipt__row checkout-receipt__promo d-flex justify-content-between small py-2 tabular-nums">
-                            <span>Promo (<code>@Model.Order.PromoCode</code>)</span>
-                            <span>−@Format.Money(Model.Order.DiscountCents)</span>
-                        </div>
-                    }
-                    <div class="checkout-receipt__total d-flex justify-content-between pt-2 tabular-nums">
-                        <span>Total</span>
-                        <span>@Format.Money(Model.Order.TotalCents)</span>
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(Model.Order.CustomerNotes))
-                    {
-                        <div class="checkout-receipt__notes small text-muted mt-3 pt-2">
-                            <strong>Your notes:</strong> <span class="preserve-linebreaks">@Model.Order.CustomerNotes</span>
-                        </div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
-                    {
-                        <div class="checkout-receipt__instructions small mt-3 mb-0">
-                            <strong class="d-block mb-1">Pickup instructions</strong>
-                            @Model.PickupInstructions
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <p class="checkout-result-sub mt-2">I'll be in touch about pickup.</p>
-            }
-        }
-        else
-        {
-            <div class="mb-2">
-                <span class="status-pill status-Pending">Processing</span>
-            </div>
-            <h1 class="checkout-result-title mb-2">Thank you!</h1>
-            <p class="checkout-result-lead mb-2">Checking your payment.</p>
-            <p class="checkout-result-sub">This takes a few seconds. The page updates by itself.</p>
-            @if (Model.Order is not null)
-            {
-                <div id="payment-poll"
-                     class="checkout-poll-box my-3"
-                     data-status-url="@Url.Page("/CheckoutResult", "Status", new { orderId = Model.Order.Id })">
-                    <div class="spinner-border spinner-border-sm checkout-poll-spinner me-2" role="status" aria-hidden="true"></div>
-                    <span class="small fw-bold">Checking payment status…</span>
-                </div>
-            }
-        }
-
-        <div class="d-flex justify-content-center gap-3 flex-wrap mt-4">
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                <a class="m-btn" asp-page="/Orders">
-                    <span class="m-btn__label">View my orders</span>
-                </a>
-                <a class="m-btn-outline" asp-page="/Catalog">Back to my bakes</a>
-            }
-            else
-            {
-                <a class="m-btn" asp-page="/Catalog">
-                    <span class="m-btn__label">Back to my bakes</span>
-                </a>
-                <a class="m-btn-outline" asp-page="/Index">Home</a>
-            }
+        <h1 class="checkout-result-title mb-2">Checking your payment</h1>
+        <p class="checkout-result-sub">This takes a few seconds. The page updates by itself.</p>
+        <div id="payment-poll"
+             class="checkout-poll-box my-3"
+             data-status-url="@Url.Page("/CheckoutResult", "Status", new { orderId = Model.Order.Id })">
+            <div class="spinner-border spinner-border-sm checkout-poll-spinner me-2" role="status" aria-hidden="true"></div>
+            <span class="small fw-bold">Checking…</span>
         </div>
     }
 </div>

@@ -12,11 +12,27 @@ public class PickupDatesModel(
     StoreDbContext db,
     StoreCalendar calendar,
     PickupScheduleService schedule,
-    OrderNotifications notifications) : PageModel
+    OrderNotifications notifications,
+    CheckoutHolds holds,
+    StripeRefunds refunds,
+    StripePaymentIntents stripe,
+    TimeProvider clock) : PageModel
 {
     public DateOnly Today { get; private set; }
     public List<PickupDaySnapshot> Upcoming { get; private set; } = [];
     public List<PickupDaySnapshot> Past { get; private set; } = [];
+
+    /// <summary>Upcoming days somebody has paid for, custom orders included.</summary>
+    public HashSet<DateOnly> PaidDates { get; private set; } = [];
+
+    /// <summary>What calling off a day would do, shown before anything happens.</summary>
+    public CallOffPlan? CallingOff { get; private set; }
+
+    public sealed record CallOffPlan(DateOnly Date, int Orders, long Cents, int Unpaid);
+
+    private HashSet<DateOnly> daysOff = [];
+    private bool ordersPaused;
+
     public int NextOrderTallyCount { get; private set; }
     public List<(string ProductName, int TotalRolls, int RequesterCount)> DemandSummary { get; private set; } = [];
 
@@ -25,15 +41,26 @@ public class PickupDatesModel(
     {
         { PickupDay.IsPublished: false } => ("Hidden", "status-Draft"),
         { PickupDay.OrdersClosedManually: true } => ("You stopped orders", "status-SoldOut"),
+        _ when daysOff.Contains(day.PickupDay.Date) => ("Day off", "status-SoldOut"),
         { IsOrderCutoffPassed: true } => ("Orders closed", "status-Collected"),
         { IsSoldOut: true } => ("Sold out", "status-SoldOut"),
         { IsAtOrderCapacity: true } => ("Full", "status-SoldOut"),
+        _ when ordersPaused => ("Orders are paused", "status-SoldOut"),
         _ => ("Taking orders", "status-Published")
     };
 
-    public async Task OnGetAsync()
+    public async Task OnGetAsync(DateOnly? callOff = null)
     {
         Today = calendar.Today;
+        if (callOff is { } wanted && wanted >= Today)
+        {
+            List<Order> orders = await ToRefund(wanted).AsNoTracking().Include(o => o.Items).ToListAsync();
+            CallingOff = new CallOffPlan(wanted, orders.Count, orders.Sum(o => o.TotalCents), await UnpaidQuotes(wanted).CountAsync());
+        }
+
+        daysOff = [.. await calendar.UpcomingBlockedDatesAsync()];
+        (ordersPaused, _) = await calendar.GetOrderPauseAsync();
+        PaidDates = [.. await db.Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= Today).Select(o => o.PickupDate).Distinct().ToListAsync()];
         List<PickupDaySnapshot> all = await schedule.GetAllPickupDaysAsync();
         Upcoming = all.Where(d => d.PickupDay.Date >= Today).OrderBy(d => d.PickupDay.Date).ToList();
         Past = all.Where(d => d.PickupDay.Date < Today).OrderByDescending(d => d.PickupDay.Date).ToList();
@@ -60,30 +87,114 @@ public class PickupDatesModel(
             return NotFound();
         }
 
+        await ToggleOrdersAsync(this, day, db, calendar, notifications);
+        return RedirectToPage();
+    }
+
+    /// <summary>Stops or restarts orders for a day and says what happened. The bake planner has the same button.</summary>
+    internal static async Task ToggleOrdersAsync(
+        PageModel page, PickupDay day, StoreDbContext db, StoreCalendar calendar, OrderNotifications notifications)
+    {
         day.OrdersClosedManually = !day.OrdersClosedManually;
         await db.SaveChangesAsync();
 
         if (day.OrdersClosedManually)
         {
-            string? plannerPath = Url.Page("/Owner/Planner", new { pickupDayId = day.Id });
+            string? plannerPath = page.Url.Page("/Owner/Planner", new { pickupDayId = day.Id });
             string? plannerUrl = string.IsNullOrWhiteSpace(plannerPath)
                 ? null
-                : $"{Request.Scheme}://{Request.Host}{plannerPath}";
+                : $"{page.Request.Scheme}://{page.Request.Host}{plannerPath}";
             bool summarySent = await notifications.SendPickupCutoffSummaryAsync(day.Id, plannerUrl);
-            TempData.Success(summarySent
+            page.TempData.Success(summarySent
                 ? $"Orders stopped for {Format.LongDate(day.Date)}. Your baking list is in your email."
                 : $"Orders stopped for {Format.LongDate(day.Date)}. The bake planner has your final list.");
         }
         else
         {
             bool cutoffAlreadyPassed = day.OrderCutoffDate is { } cutoff && calendar.Today > cutoff;
-            TempData.Success(cutoffAlreadyPassed
-                ? $"The last day to order for {Format.LongDate(day.Date)} was {Format.ShortDate(day.OrderCutoffDate!.Value)}, so it is still closed. Choose Edit, then More options, to give people longer."
+            page.TempData.Success(cutoffAlreadyPassed
+                ? $"The last day to order for {Format.LongDate(day.Date)} was {Format.ShortDate(day.OrderCutoffDate!.Value)}, so it is still closed. Edit the date and open More options to give people longer."
                 : $"You're taking orders for {Format.LongDate(day.Date)} again.");
+        }
+    }
+
+    /// <summary>Takes a day off the website and gives everyone who paid for it their money back.</summary>
+    public async Task<IActionResult> OnPostCallOffAsync(DateOnly date, string? reason)
+    {
+        if (date < calendar.Today)
+        {
+            return BadRequest();
+        }
+
+        await db.PickupDays.Where(d => d.Date == date).ExecuteUpdateAsync(s => s.SetProperty(d => d.IsPublished, false));
+
+        var problems = new List<string>();
+        List<string> checkingOut = await db.Orders
+            .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder)
+            .Select(o => o.CustomerId).Distinct().ToListAsync();
+        foreach (string customer in checkingOut)
+        {
+            if (await holds.ReleaseForCustomerAsync(customer) is { } paying && paying.PickupDate == date)
+            {
+                problems.Add($"Order #{paying.Id} is being paid for right now. If it shows up in Orders, refund it there.");
+            }
+        }
+
+        // Before the refunds, so one that turns out to be paid already is refunded with the rest.
+        int cancelled = 0;
+        string? note = reason.TrimToNull();
+        foreach (CustomRequest request in await UnpaidQuotes(date).AsNoTracking().Include(r => r.Order).OrderBy(r => r.Id).ToListAsync())
+        {
+            if (!await CustomRequestExpiry.CancelUnpaidAsync(db, stripe, request, CustomRequestStatuses.Declined, clock.GetUtcNow()))
+            {
+                if (await db.CustomRequests.AnyAsync(r => r.Id == request.Id && r.Status == CustomRequestStatuses.Quoted))
+                {
+                    problems.Add($"{request.Name}'s custom order is being paid for right now, so it was not cancelled. If it shows up in Orders, refund it there.");
+                }
+
+                continue;
+            }
+
+            cancelled++;
+            await db.CustomRequests.Where(r => r.Id == request.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.OwnerResponse, note));
+            if (!await notifications.SendCustomDeclinedToCustomerAsync(request.Id))
+            {
+                problems.Add($"{request.Name}'s unpaid custom order was cancelled, but the email didn't send. Please tell them yourself: {request.Email}");
+            }
+        }
+
+        int refunded = 0;
+        foreach (int id in await ToRefund(date).OrderBy(o => o.Id).Select(o => o.Id).ToListAsync())
+        {
+            RefundResult result = await refunds.RefundOrderAsync(id, StripeRefunds.ByOwner, reason);
+            refunded += result.Succeeded ? 1 : 0;
+            if (!result.Succeeded)
+            {
+                problems.Add($"Order #{id} was not refunded: {result.Message}");
+            }
+            else if (!result.CustomerTold)
+            {
+                problems.Add($"Order #{id} was refunded, but the email didn't send. Please tell them yourself.");
+            }
+        }
+
+        TempData.Success($"{Format.LongDate(date)} is called off." +
+                         (refunded == 0 ? string.Empty : $" {refunded} order{(refunded == 1 ? " was" : "s were")} refunded.") +
+                         (cancelled == 0 ? string.Empty : $" {cancelled} unpaid custom order{(cancelled == 1 ? " was" : "s were")} cancelled."));
+        if (problems.Count > 0)
+        {
+            TempData.Error(string.Join(" ", problems));
         }
 
         return RedirectToPage();
     }
+
+    /// <summary>Custom orders with a price for this day that nobody has paid yet.</summary>
+    private IQueryable<CustomRequest> UnpaidQuotes(DateOnly date) => db.CustomRequests.Where(r =>
+        r.Status == CustomRequestStatuses.Quoted && r.Order!.PickupDate == date && r.Order.PaymentStatus == PaymentStatuses.Pending);
+
+    private IQueryable<Order> ToRefund(DateOnly date) => db.Orders.Where(o =>
+        o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
 
     public async Task<IActionResult> OnPostTogglePublishAsync(int id)
     {
@@ -96,7 +207,7 @@ public class PickupDatesModel(
         day.IsPublished = !day.IsPublished;
         await db.SaveChangesAsync();
         TempData.Success(day.IsPublished
-            ? $"{Format.LongDate(day.Date)} is on the website now."
+            ? $"{Format.LongDate(day.Date)} is on the website now. No email was sent. To tell people, choose More, then Email everyone about it."
             : $"{Format.LongDate(day.Date)} is hidden from the website.");
         return RedirectToPage();
     }
@@ -113,7 +224,7 @@ public class PickupDatesModel(
             o.PickupDate == day.Date && o.PaymentStatus == PaymentStatuses.Paid);
         if (hasPaidOrders)
         {
-            TempData.Error($"{Format.LongDate(day.Date)} has paid orders, so it can't be deleted. You can hide it instead.");
+            TempData.Error($"{Format.LongDate(day.Date)} has paid orders, so it can't be deleted. Call it off instead, and everyone gets their money back.");
             return RedirectToPage();
         }
 

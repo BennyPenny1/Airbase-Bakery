@@ -10,11 +10,11 @@
 <partial name="_OwnerNav"/>
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <p class="text-muted small mb-0">@Model.Products.Count catalog item@(Model.Products.Count == 1 ? "" : "s") · @Model.FavoriteCount of @BakeFavorites.Limit homepage favorites</p>
+    <p class="text-muted small mb-0">@Model.Products.Count bake@(Model.Products.Count == 1 ? "" : "s") · @Model.FavoriteCount of @BakeFavorites.Limit homepage favorites</p>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/ProductEdit">
             <icon name="plus" size="15"/>
-            <span>Add to catalog</span>
+            <span>Add a bake</span>
         </a>
     </div>
 </div>
@@ -22,9 +22,9 @@
 @if (Model.Products.Count == 0)
 {
     <div class="panel text-center py-5">
-        <h2 class="h5 mb-2">Your catalog is empty</h2>
-        <p class="text-muted mx-auto mb-4 text-measure">Add your first cinnamon roll with a name, description, standard price, and photo. Once it's in your catalog, you can schedule it onto any pickup date.</p>
-        <a class="btn btn-primary" asp-page="/Owner/ProductEdit">Add first catalog item</a>
+        <h2 class="h5 mb-2">No bakes yet</h2>
+        <p class="text-muted mx-auto mb-4 text-measure">Start with a name and a price. You can add a photo and the rest whenever you like.</p>
+        <a class="btn btn-primary" asp-page="/Owner/ProductEdit">Add your first bake</a>
     </div>
 }
 else
@@ -58,7 +58,7 @@ else
                 <tr data-bake-name="@product.Name">
                     @if (Model.Products.Count > 1)
                     {
-                        <td data-bake-order-control hidden>
+                        <td class="bake-order-cell" data-bake-order-control hidden>
                             <input type="hidden" form="bake-order-form" name="bakeIds" value="@product.Id"/>
                             <div class="d-flex gap-1 align-items-center">
                                 <span data-bake-drag
@@ -74,7 +74,7 @@ else
                             </div>
                         </td>
                     }
-                    <td>
+                    <td class="bake-name-cell">
                         <div class="d-flex align-items-center gap-3">
                             @if (product.ImagePath is not null)
                             {
@@ -91,7 +91,7 @@ else
                                 </div>
                             }
                             <div class="min-w-0">
-                                <a class="fw-bold text-decoration-none d-block text-truncate"
+                                <a class="fw-bold text-decoration-none d-block text-break"
                                    asp-page="/Owner/ProductEdit"
                                    asp-route-id="@product.Id">@product.Name</a>
                                 @if (!product.IsAvailable)

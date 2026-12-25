@@ -49,17 +49,16 @@ public class VerifyOrderModel(
         }
     }
 
-    public async Task<IActionResult> OnPostMarkPickedUpAsync(int orderId, string? sig, string? code, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnPostMarkPickedUpAsync(int orderId, CancellationToken cancellationToken)
     {
-        Order? order = await db.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid, cancellationToken);
-        if (order is null)
+        if (!await db.Orders.AnyAsync(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid, cancellationToken))
         {
             TempData.Error("Order not found or not paid.");
             return RedirectToPage();
         }
 
-        await progress.SetAsync(order.Id, FulfillmentStatuses.Collected, cancellationToken);
-        TempData.Success($"Order #{order.Id} marked as picked up.");
-        return RedirectToPage(new { id = orderId, sig, code });
+        await progress.SetAsync(orderId, FulfillmentStatuses.Collected, cancellationToken);
+        TempData.Success($"Order #{orderId} is picked up. Ready for the next customer.");
+        return RedirectToPage();
     }
 }

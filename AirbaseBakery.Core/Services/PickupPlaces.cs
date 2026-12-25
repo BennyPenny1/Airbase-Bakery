@@ -21,7 +21,10 @@ public sealed class PickupPlaces(StoreDbContext db, StoreConfigReader store)
             hours = await db.PickupDays.Where(d => d.Date == order.PickupDate).Select(d => d.PickupWindow).FirstOrDefaultAsync(cancellationToken);
         }
 
-        string where = (await store.GetAsync()).CommonPickupLocation;
+        ResolvedStoreConfig config = await store.GetAsync();
+        string where = string.Join(", ", new[] { config.CommonPickupLocation, config.LocationAddress }
+            .Where(part => !string.IsNullOrWhiteSpace(part))
+            .Distinct(StringComparer.OrdinalIgnoreCase));
         return new PickupPlace(
             string.IsNullOrWhiteSpace(hours) ? null : hours,
             string.IsNullOrWhiteSpace(where) ? null : where);

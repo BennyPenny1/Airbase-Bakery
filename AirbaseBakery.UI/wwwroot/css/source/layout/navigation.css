@@ -56,7 +56,9 @@
     border-radius: 0px;
 }
 
+/* Positioned so that hidden labels are clipped too; otherwise one inside a wide table widens the page on phones. */
 .owner-main {
+    position: relative;
     padding: clamp(24px, 3vw, 44px) var(--gutter) 3.5rem;
     max-width: 1360px;
     width: 100%;

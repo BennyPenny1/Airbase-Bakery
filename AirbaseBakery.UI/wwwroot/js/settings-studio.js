@@ -27,7 +27,6 @@
         var prevIcon = document.getElementById("ch-prev-icon");
         var prevName = document.getElementById("ch-prev-name");
         var prevSub = document.getElementById("ch-prev-sub");
-        var prevActions = document.getElementById("ch-prev-actions");
 
         function setIcon(iconName) {
             if (!prevIcon) return;
@@ -56,29 +55,14 @@
             } else {
                 var plat = platformSelect ? platformSelect.value : "Facebook";
                 iconName = platformIcons[plat] || "globe";
-                if (valueLabel) valueLabel.textContent = "Profile or website link (https://)";
-                if (valueInput) valueInput.placeholder = "https://" + plat.toLowerCase() + ".com/airbasebakery";
+                if (valueLabel) valueLabel.textContent = "Link to your page";
+                if (valueInput) valueInput.placeholder = plat === "Website" ? "https://example.com" : "https://" + plat.toLowerCase() + ".com/airbasebakery";
             }
             setIcon(iconName);
 
             var fallbackName = type === "Social" ? (platformSelect ? platformSelect.value : "Social") : type;
             if (prevName) prevName.textContent = (nameInput && nameInput.value.trim()) || fallbackName;
-            if (prevSub) prevSub.textContent = (subtitleInput && subtitleInput.value.trim()) || (valueInput && valueInput.value.trim()) || "Shown under the channel name";
-
-            if (prevActions) {
-                prevActions.replaceChildren();
-                var btns = type === "Email"
-                    ? [["Copy", "btn-outline-secondary"], ["Email", "btn-outline-primary"]]
-                    : type === "Phone"
-                        ? [["Copy", "btn-outline-secondary"], ["Call", "btn-outline-primary"], ["Text", "btn-outline-primary"]]
-                        : [["Open", "btn-outline-primary"]];
-                btns.forEach(function (pair) {
-                    var s = document.createElement("span");
-                    s.className = "btn " + pair[1] + " btn-sm pe-none";
-                    s.textContent = pair[0];
-                    prevActions.appendChild(s);
-                });
-            }
+            if (prevSub) prevSub.textContent = (subtitleInput && subtitleInput.value.trim()) || (valueInput && valueInput.value.trim()) || "Shown under the name";
         }
 
         form.addEventListener("input", update);

@@ -22,10 +22,14 @@
     </a>
 </header>
 
-<form asp-page="/Owner/ProductEdit" method="post" enctype="multipart/form-data" class="catalog-editor-form">
+<form asp-page="/Owner/ProductEdit" method="post" enctype="multipart/form-data" class="catalog-editor-form"
+      hx-select="unset" hx-swap="innerHTML">
     @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
     <button type="submit" hidden></button>
-    <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-4" role="alert"></div>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-danger mb-4" role="alert">Not saved yet. Fix the parts marked in red, then save again.</div>
+    }
     <input asp-for="Input.Id" type="hidden"/>
 
     <div class="row g-4 align-items-start">
@@ -40,7 +44,7 @@
                            asp-for="Input.Name"
                            hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#name-error"
                            placeholder="e.g. Classic Cinnamon Roll"
-                           autofocus/>
+                           autofocus="@isNew"/>
                     <span id="name-error" asp-validation-for="Input.Name" class="text-danger small" aria-live="polite"></span>
                 </div>
 
@@ -147,18 +151,17 @@
                             </div>
                         </div>
                         <div id="rolling-preview" class="rolling-preview mt-3" aria-live="polite" hidden>
-                            <div class="rolling-preview-title">Default customer pricing preview</div>
+                            <div class="rolling-preview-title">What customers pay</div>
                             <p id="rolling-preview-summary" class="small mb-2"></p>
                             <ul id="rolling-preview-tiers" class="rolling-preview-tiers list-unstyled mb-0"></ul>
                         </div>
                     </div>
                 </div>
 
-                <!-- Active in catalog and seasons -->
                 <div class="pt-3 mt-3 border-top">
                     <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
                         <div>
-                            <label class="fw-semibold d-block mb-0" asp-for="Input.IsAvailable">Active in catalog</label>
+                            <label class="fw-semibold d-block mb-0" asp-for="Input.IsAvailable">Ready to sell</label>
                             <span class="small text-muted">Turn off to put it away for now. Past orders stay.</span>
                         </div>
                         <div class="form-check form-switch fs-5 mb-0">
@@ -192,53 +195,46 @@
                     </fieldset>
                 </div>
 
-                <div class="catalog-sale-note mt-3">
-                    <icon name="tag" size="16"/>
-                    <span class="small"><strong>Want to put this bake on sale?</strong> Sales are set per pickup date so each order window can have its own special price.</span>
-                </div>
-
-                @* Legacy product-level sale schedule: only shown if a legacy sale is already configured on this item. *@
+                @* Sales are normally set on a pickup date; this only shows for a bake that still has its own. *@
                 @if (Model.Input.SaleEnabled)
                 {
-                    <details class="mt-3 pt-3 border-top">
-                        <summary class="small fw-semibold text-muted">Legacy product sale schedule (active)</summary>
-                        <div class="mt-2">
-                            <div class="form-check form-switch mb-2">
-                                <input class="form-check-input" asp-for="Input.SaleEnabled" role="switch"/>
-                                <label class="form-check-label small" asp-for="Input.SaleEnabled">Keep legacy sale active</label>
+                    <div class="mt-3 pt-3 border-top">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" asp-for="Input.SaleEnabled" role="switch"/>
+                            <label class="form-check-label fw-semibold" asp-for="Input.SaleEnabled">On sale between two dates</label>
+                        </div>
+                        <p class="small text-muted mb-2">Turn off and save to end this sale.</p>
+                        <div class="row g-2">
+                            <div class="col-sm-4">
+                                <label class="form-label small" asp-for="Input.SalePrice"></label>
+                                <input class="form-control form-control-sm" asp-for="Input.SalePrice" type="number" step="any"/>
+                                <span asp-validation-for="Input.SalePrice" class="text-danger small"></span>
                             </div>
-                            <div id="sale-details" class="row g-2">
-                                <div class="col-sm-4">
-                                    <label class="form-label small" asp-for="Input.SalePrice"></label>
-                                    <input class="form-control form-control-sm" asp-for="Input.SalePrice" type="number" step="any"/>
-                                    <span asp-validation-for="Input.SalePrice" class="text-danger small"></span>
-                                </div>
-                                <div class="col-sm-4">
-                                    <label class="form-label small" asp-for="Input.SaleStartDate"></label>
-                                    <input class="form-control form-control-sm" asp-for="Input.SaleStartDate" type="date"/>
-                                    <span asp-validation-for="Input.SaleStartDate" class="text-danger small"></span>
-                                </div>
-                                <div class="col-sm-4">
-                                    <label class="form-label small" asp-for="Input.SaleEndDate"></label>
-                                    <input class="form-control form-control-sm" asp-for="Input.SaleEndDate" type="date"/>
-                                    <span asp-validation-for="Input.SaleEndDate" class="text-danger small"></span>
-                                </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small" asp-for="Input.SaleStartDate"></label>
+                                <input class="form-control form-control-sm" asp-for="Input.SaleStartDate" type="date"/>
+                                <span asp-validation-for="Input.SaleStartDate" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small" asp-for="Input.SaleEndDate"></label>
+                                <input class="form-control form-control-sm" asp-for="Input.SaleEndDate" type="date"/>
+                                <span asp-validation-for="Input.SaleEndDate" class="text-danger small"></span>
                             </div>
                         </div>
-                    </details>
+                    </div>
                 }
             </section>
 
-            <!-- 3. Recipe Ingredients (for Bake Planner) -->
+            <!-- 3. Recipe ingredients (for the Bake Planner) -->
             <section class="panel" aria-labelledby="cat-recipe-heading" data-recipe-ingredients>
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                     <div>
                         <h2 id="cat-recipe-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
                             <icon name="clipboard-list" size="18"/>
-                            <span>Recipe ingredients <span class="text-muted fw-normal small">(for Bake Planner)</span></span>
+                            <span>Recipe ingredients <span class="text-muted fw-normal small">(optional)</span></span>
                         </h2>
                         <p class="small text-muted mb-0">
-                            Enter how much of each ingredient a batch uses (e.g. per 12 rolls or per 1 roll). The <a asp-page="/Owner/Planner">Bake Planner</a> scales and combines these into your grocery list.
+                            Only you see this. The <a asp-page="/Owner/Planner">Bake Planner</a> turns it into a grocery list for each pickup date.
                         </p>
                     </div>
                     <span class="status-pill status-Collected tabular-nums" data-ingredient-count>
@@ -252,12 +248,6 @@
                         <option value="@unit"></option>
                     }
                 </datalist>
-
-                <div class="recipe-ingredients-empty" data-ingredient-empty hidden="@(Model.Input.RecipeIngredients.Count > 0)">
-                    <p class="small text-muted mb-0">
-                        No recipe ingredients yet. Add flour, butter, cinnamon, boxes, or any supply you want automatically tallied for each pickup date.
-                    </p>
-                </div>
 
                 <div class="recipe-ingredients-list" data-ingredient-list>
                     @for (int i = 0; i < Model.Input.RecipeIngredients.Count; i++)
@@ -349,7 +339,7 @@
                         <icon name="plus" size="15"/>
                         <span>Add ingredient</span>
                     </button>
-                    <span class="small text-muted">Tip: use identical names &amp; units across flavors so totals combine automatically.</span>
+                    <span class="small text-muted">Use the same names and units in every bake so they add up.</span>
                 </div>
 
                 <template id="recipe-ingredient-row-template">
@@ -415,15 +405,14 @@
                 </template>
             </section>
 
-            <!-- 4. Allergens & Product Details (always visible — no dropdown) -->
+            <!-- 4. Allergens & details (always visible, no dropdown) -->
             <section class="panel" aria-labelledby="cat-allergens-heading">
-                <h2 id="cat-allergens-heading" class="h5 mb-1">Allergens &amp; product details</h2>
-                <p class="small text-muted mb-3">Allergens are important food-safety info for customers. Ingredients and serving size are optional.</p>
+                <h2 id="cat-allergens-heading" class="h5 mb-1">Allergens &amp; details</h2>
+                <p class="small text-muted mb-3">Customers see these on the order page.</p>
 
                 <div class="mb-3">
                     <label class="form-label" asp-for="Input.Allergens">Allergens</label>
                     <input class="form-control" asp-for="Input.Allergens" maxlength="500" placeholder="e.g. Wheat, Milk, Eggs, Tree Nuts (or None)"/>
-                    <div class="form-text">Displayed clearly to customers on the lineup and product cards.</div>
                     <span asp-validation-for="Input.Allergens" class="text-danger small"></span>
                 </div>
 
@@ -443,57 +432,14 @@
             </section>
         </div>
 
-        <!-- Right column: Homepage Top-Down Photo + Storefront Card Photos -->
         <div class="col-lg-5 d-flex flex-column gap-4">
-            <section class="panel" aria-labelledby="cat-topdown-heading">
-                <h2 id="cat-topdown-heading" class="h5 mb-1">Photo from above</h2>
-                <p class="small text-muted mb-3">
-                    Shown in the circle on the homepage. Take it looking straight down at the roll. No photo is fine too.
-                </p>
-
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="topdown-preview-ring flex-shrink-0">
-                        @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
-                        {
-                            <img src="@MediaController.MediaUrl(Model.ExistingTopDownImagePath, 480)"
-                                 alt="Current top-down photo"
-                                 id="topdown-preview-img"
-                                 width="96"
-                                 height="96"/>
-                        }
-                        else
-                        {
-                            <img src="" alt="" id="topdown-preview-img" width="96" height="96" hidden/>
-                            <span class="small text-muted text-center px-1" id="topdown-placeholder">No photo yet</span>
-                        }
-                    </div>
-                    <div class="min-w-0 flex-grow-1">
-                        <label class="form-label small mb-1" asp-for="Input.TopDownPhoto" for="topdown-file-input">Choose a photo</label>
-                        <input class="form-control form-control-sm"
-                               asp-for="Input.TopDownPhoto"
-                               type="file"
-                               accept="image/png,image/jpeg"
-                               id="topdown-file-input"
-                               data-preview="#topdown-preview-img"/>
-                        <span asp-validation-for="Input.TopDownPhoto" class="text-danger small"></span>
-                        @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
-                        {
-                            <label class="form-check mt-2 small text-danger">
-                                <input class="form-check-input" asp-for="Input.RemoveTopDownPhoto"/>
-                                <span class="form-check-label">Remove this photo when I save</span>
-                            </label>
-                        }
-                    </div>
-                </div>
-            </section>
-
-            <section class="panel catalog-photos-sticky" aria-labelledby="cat-photos-heading">
+            <section class="panel" aria-labelledby="cat-photos-heading">
                 <h2 id="cat-photos-heading" class="h5 mb-1">Photos for the order page</h2>
                 <p class="small text-muted mb-3">The first one is what customers see first.</p>
 
                 @if (Model.Media.Count > 0)
                 {
-                    <p class="form-text mt-0">Drag to reorder · check Remove to delete on save.</p>
+                    <p class="form-text mt-0">Drag to change the order. Photos marked Remove go when you save.</p>
                     <ol class="photo-sorter list-unstyled" data-sortable>
                         @foreach (ProductEditModel.MediaTile tile in Model.Media)
                         {
@@ -560,18 +506,57 @@
                     <div id="photo-preview-thumbs" class="photo-preview-thumbs mt-2" hidden></div>
                 </div>
 
-                <div class="form-text">PNG or JPEG, up to @Model.PhotoSizeLimit each.</div>
+                <div class="form-text">PNG or JPEG, up to @Model.PhotoSizeLimit each. They're added when you save.</div>
                 <span asp-validation-for="Input.NewMedia" class="text-danger small"></span>
+            </section>
 
-                <hr class="my-4"/>
-                <div class="d-flex flex-column gap-2">
-                    <button class="btn btn-primary btn-lg w-100" type="submit">
-                        @(isNew ? "Save to catalog" : "Save changes")
-                    </button>
-                    <a class="btn btn-outline-secondary w-100" asp-page="/Owner/Products">Cancel</a>
+            <section class="panel" aria-labelledby="cat-topdown-heading">
+                <h2 id="cat-topdown-heading" class="h5 mb-1">Photo from above</h2>
+                <p class="small text-muted mb-3">
+                    Shown in the circle on the homepage. Take it looking straight down at the roll. No photo is fine too.
+                </p>
+
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="topdown-preview-ring flex-shrink-0">
+                        @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
+                        {
+                            <img src="@MediaController.MediaUrl(Model.ExistingTopDownImagePath, 480)"
+                                 alt="Current top-down photo"
+                                 id="topdown-preview-img"
+                                 width="96"
+                                 height="96"/>
+                        }
+                        else
+                        {
+                            <img src="" alt="" id="topdown-preview-img" width="96" height="96" hidden/>
+                            <span class="small text-muted text-center px-1" id="topdown-placeholder">No photo yet</span>
+                        }
+                    </div>
+                    <div class="min-w-0 flex-grow-1">
+                        <label class="form-label small mb-1" asp-for="Input.TopDownPhoto" for="topdown-file-input">Choose a photo</label>
+                        <input class="form-control form-control-sm"
+                               asp-for="Input.TopDownPhoto"
+                               type="file"
+                               accept="image/png,image/jpeg"
+                               id="topdown-file-input"
+                               data-preview="#topdown-preview-img"/>
+                        <span asp-validation-for="Input.TopDownPhoto" class="text-danger small"></span>
+                        @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
+                        {
+                            <label class="form-check mt-2 small text-danger">
+                                <input class="form-check-input" asp-for="Input.RemoveTopDownPhoto"/>
+                                <span class="form-check-label">Remove this photo when I save</span>
+                            </label>
+                        }
+                    </div>
                 </div>
             </section>
         </div>
+    </div>
+
+    <div class="save-bar">
+        <a class="btn btn-outline-primary" asp-page="/Owner/Products">Cancel</a>
+        <button class="btn btn-primary" type="submit">@(isNew ? "Add this bake" : "Save changes")</button>
     </div>
 </form>
 

@@ -83,6 +83,19 @@ internal static class SecurityConfiguration
                         });
                 }
 
+                // A new account can hold rolls without paying, so one address can't make them by the dozen.
+                if (path.StartsWithSegments("/Identity/Account/Register", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"register:{ip}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 10,
+                            Window = TimeSpan.FromMinutes(10),
+                            QueueLimit = 0
+                        });
+                }
+
                 if (path.StartsWithSegments("/Identity/Account", StringComparison.OrdinalIgnoreCase))
                 {
                     return RateLimitPartition.GetFixedWindowLimiter(
@@ -146,13 +159,18 @@ internal static class SecurityConfiguration
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>
         app.Use(async (context, next) =>
         {
-            IHeaderDictionary headers = context.Response.Headers;
-            headers["X-Content-Type-Options"] = "nosniff";
-            headers["X-Frame-Options"] = "DENY";
-            headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-            headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-            headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups";
-            headers["Content-Security-Policy"] = ContentSecurityPolicy;
+            // Set as the response starts, because the error page clears anything set earlier.
+            context.Response.OnStarting(() =>
+            {
+                IHeaderDictionary headers = context.Response.Headers;
+                headers["X-Content-Type-Options"] = "nosniff";
+                headers["X-Frame-Options"] = "DENY";
+                headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+                headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+                headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups";
+                headers["Content-Security-Policy"] = ContentSecurityPolicy;
+                return Task.CompletedTask;
+            });
             await next();
         });
 }

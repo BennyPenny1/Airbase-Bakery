@@ -49,8 +49,7 @@
     --bs-btn-disabled-border-color: var(--color-muted);
 }
 
-.btn-accent,
-.btn-warning {
+.btn-accent {
     --bs-btn-color: var(--color-surface);
     --bs-btn-bg: var(--color-secondary);
     --bs-btn-border-color: var(--color-secondary);
@@ -74,8 +73,7 @@
     --bs-btn-active-border-color: var(--color-primary);
 }
 
-.btn-outline-secondary,
-.btn-secondary {
+.btn-outline-secondary {
     --bs-btn-color: var(--color-primary);
     --bs-btn-bg: var(--color-surface);
     --bs-btn-border-color: var(--color-border-soft);
@@ -100,15 +98,6 @@
     --bs-btn-active-border-color: var(--color-error);
 }
 
-.btn-light {
-    --bs-btn-color: var(--color-primary);
-    --bs-btn-bg: var(--color-surface);
-    --bs-btn-border-color: var(--color-primary);
-    --bs-btn-hover-color: var(--color-surface);
-    --bs-btn-hover-bg: var(--color-primary);
-    --bs-btn-hover-border-color: var(--color-primary);
-}
-
 .btn-link {
     --bs-btn-color: var(--color-primary);
     --bs-btn-hover-color: var(--color-secondary);
@@ -116,26 +105,6 @@
     border-width: 0;
     text-transform: none;
     letter-spacing: 0;
-}
-
-/* Matching height for header action bars mixing .m-btn-outline and Bootstrap .btn */
-.theme-header-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.theme-header-actions .m-btn-outline,
-.theme-header-actions .btn {
-    height: 2.75rem;
-    min-height: 2.75rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 1rem;
-    line-height: 1;
-    box-sizing: border-box;
 }
 
 /* Owner-only inline "Change photo" shortcuts on storefront bands (global so Tag Helpers keep styling) */
@@ -173,25 +142,4 @@
 .owner-photo-edit-link--light:hover {
     background: var(--color-surface);
     color: var(--color-primary);
-}
-
-/* Uniform button alignment in Catalog notice bar (mixes .m-btn-outline and _ContactOptions .btn) */
-.catalog-notice-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.catalog-notice-actions .btn,
-.catalog-notice-actions .m-btn-outline {
-    height: 2.5rem;
-    min-height: 2.5rem;
-    padding: 0 0.9rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    box-sizing: border-box;
-    font-size: 0.78rem;
 }

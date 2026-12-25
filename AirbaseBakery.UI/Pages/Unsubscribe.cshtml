@@ -4,7 +4,7 @@
 @{ ViewData["Title"] = "Unsubscribe"; }
 
 <div class="mx-auto my-4 narrow-page">
-    <div class="panel @(Model.Unsubscribed ? "ld-card" : "ld-card") text-center py-5 px-4">
+    <div class="panel ld-card text-center py-5 px-4">
         @if (Model.Unsubscribed)
         {
             <div class="mb-3">
@@ -24,8 +24,8 @@
                 <partial name="/Pages/Shared/Partials/_Badge.cshtml"
                          model='new BadgeModel("Link expired", Variant: "wine")'/>
             </div>
-            <h1 class="m-text-6 mb-3">Unsubscribe link not recognized</h1>
-            <p class="mb-4">That link may have expired or already been used. If you have an account, you can manage alerts directly in your account settings.</p>
+            <h1 class="m-text-6 mb-3">That link didn't work</h1>
+            <p class="mb-4">It may be old or cut short. If you have an account, you can turn the emails off in your <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Manage/Notifications">account settings</a>. Otherwise, message me and I'll take you off the list.</p>
             <div class="d-flex flex-wrap justify-content-center gap-3">
                 <partial name="/Pages/Shared/Partials/_Button.cshtml"
                          model='new ButtonModel("Contact Airbase Bakery", Variant: "primary", AspPage: "/Contact")'/>

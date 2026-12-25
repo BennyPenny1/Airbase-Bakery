@@ -14,6 +14,7 @@ namespace AirbaseBakery.UI.Pages;
 public class OrdersModel(
     StoreDbContext db,
     StoreCalendar calendar,
+    OrderNotifications notifications,
     TimeProvider clock,
     SiteCopyReader siteCopyReader,
     StripeRefunds stripeRefunds,
@@ -41,7 +42,7 @@ public class OrdersModel(
             return;
         }
 
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, clock, cancellationToken);
+        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
 
         Orders = (await db.Orders
                 .Include(o => o.Items)
@@ -96,6 +97,7 @@ public class OrdersModel(
             return NotFound();
         }
 
+        schedule.CurrentCustomerId = customerId;
         if (await NextOpenDateAsync(cancellationToken) is not { } day)
         {
             TempData.Error("No pickup date is open right now. You can request flavors for the next order instead.");
@@ -151,13 +153,13 @@ public class OrdersModel(
         RefundResult result = await stripeRefunds.RefundOrderAsync(
             id,
             StripeRefunds.ByCustomer,
-            "Cancelled by customer before free refund deadline",
+            "Cancelled by the customer",
             cancellationToken,
             requestingCustomerId: customerId);
 
         if (result.Succeeded)
         {
-            TempData.Success(result.Message);
+            TempData.Success($"Order #{id} is cancelled. Your money goes back to your card, usually within 5 to 10 days.");
         }
         else
         {

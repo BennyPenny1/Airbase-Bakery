@@ -675,7 +675,7 @@ public class PickupDropsEmailsAndContactTests
             });
         reqPost.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
-        fakeEmail.Sent.Should().ContainSingle(m => m.To == "owner@example.com" && m.Subject.Contains("Custom Bake Request"));
+        fakeEmail.Sent.Should().ContainSingle(m => m.To == "owner@example.com" && m.Subject.Contains("custom bake request"));
         CustomRequest req = await factory.QueryDbAsync(db => db.CustomRequests.SingleAsync());
         req.RequestType.Should().Be(CustomRequestTypes.CustomBake);
         req.Status.Should().Be(CustomRequestStatuses.New);
@@ -806,7 +806,7 @@ public class PickupDropsEmailsAndContactTests
 
         // Customer sees Cancel & refund on open order, and a contact link (never the refund date) on a past-deadline order
         string myOrdersHtml = await customer.GetStringAsync("/Orders");
-        myOrdersHtml.Should().Contain("Cancel &amp; refund").And.Contain("Changed your mind or need help with this order?").And.NotContain("final after");
+        myOrdersHtml.Should().Contain("Cancel &amp; refund").And.Contain("Ask about this order").And.NotContain("final after");
 
         // Customer self-refunds open order -> calls Stripe /v1/refunds, marks Refunded, stock returns to 10/10!
         using HttpResponseMessage selfRefund = await customer.PostFormAsync(
@@ -1152,7 +1152,7 @@ public class PickupDropsEmailsAndContactTests
                 ["Input.Description"] = "Please bring back lemon glaze too!"
             },
             "/CustomRequest?reason=next-order");
-        submit.Location().Should().Be("/CustomRequestSent?mode=tally");
+        submit.Location().Should().StartWith("/CustomRequestSent?conversation=", "a typed idea needs an answer");
 
         (await factory.QueryDbAsync(db => db.NextOrderRequests.Include(r => r.Items).CountAsync())).Should().Be(1);
 
