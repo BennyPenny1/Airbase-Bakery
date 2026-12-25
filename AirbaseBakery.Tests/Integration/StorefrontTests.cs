@@ -157,6 +157,25 @@ public partial class StorefrontTests
             .MatchRegex($@"Check out the</span>\s*<span[^>]*>\s*{expected}\s*</span>");
     }
 
+    /// <summary>Before the script runs, and without it, the lineup shows its first roll and lights that row only.</summary>
+    [Test]
+    public async Task HomepageLineupStartsOnItsFirstRollWithOnePhotoPerRow()
+    {
+        using var factory = new StoreFactory();
+        await factory.SeedProductAsync("Maple pecan", 500, schedule: false);
+        await factory.SeedProductAsync("Orange cardamom", 500, schedule: false);
+
+        string html = await factory.CreateBrowser().GetStringAsync("/");
+
+        Regex.Count(html, "class=\"beans__row ").Should().Be(2);
+        Regex.Count(html, "class=\"beans__shot ").Should().Be(2);
+        html.IndexOf("beans__row is-active", StringComparison.Ordinal).Should()
+            .Be(html.IndexOf("beans__row ", StringComparison.Ordinal)).And.BePositive();
+        html.IndexOf("beans__shot is-open", StringComparison.Ordinal).Should()
+            .Be(html.IndexOf("beans__shot ", StringComparison.Ordinal)).And.BePositive();
+        Regex.Count(html, "is-active\"|is-open\"").Should().Be(2);
+    }
+
     // Guards the CSS build (the NUglify bundle and the scoped Razor CSS): if either is not generated or not
     // served, every page renders unstyled.
     [Test]

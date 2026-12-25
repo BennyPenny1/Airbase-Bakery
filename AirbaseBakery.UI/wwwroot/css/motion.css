@@ -171,7 +171,7 @@
 @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
         /* Band 2: the picture rolls exactly while it travels: one turn from the moment it leaves its dock at the
-           first row to the moment it docks at the last. The inset is the bottom edge of the picture's resting place. */
+           first row to the moment it docks at the last (a single roll has nowhere to roll to). The inset is the bottom edge of the picture's resting place. */
         #beans {
             timeline-scope: --beans-list-tl;
         }
@@ -179,7 +179,7 @@
             view-timeline: --beans-list-tl block;
             view-timeline-inset: calc(var(--beans-top) + var(--beans-frame) + var(--beans-dock)) 0px;
         }
-        #beans .beans__turn {
+        #beans .beans__list:has(> :nth-child(2)) + .beans__stage .beans__turn {
             animation-name: beans-turn-rotate;
             animation-timeline: --beans-list-tl;
             animation-range: exit-crossing calc(var(--beans-frame) + 2 * var(--beans-dock)) exit-crossing 100%;

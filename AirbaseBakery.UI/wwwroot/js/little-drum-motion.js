@@ -98,7 +98,7 @@
         }
 
         // Browsers without scroll-driven animations get the same turn from here (see motion.css).
-        if (!scrollTimelines && lineup.turn && !reducedMotion()) {
+        if (!scrollTimelines && lineup.turn && last > 0 && !reducedMotion()) {
             var box = lineup.list.getBoundingClientRect();
             var margin = parseFloat(getComputedStyle(lineup.frame).marginTop) || 0;
             var travel = box.height - size - 2 * margin;

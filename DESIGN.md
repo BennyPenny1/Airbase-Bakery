@@ -153,6 +153,8 @@ Corners are square, apart from the pill-shaped bag and Menu buttons. Circles are
 
 There is no animation library. All of it is in `wwwroot/css/motion.css`: headings rise line by line, rules draw from the left, stamps drop in, and a few homepage photos turn or open as the page scrolls. `little-drum-motion.js` adds `is-in` to `data-8b-motion` elements as they arrive. `season-scene.js` draws the movement behind the homepage heading during a season.
 
+The homepage lineup follows the middle of the screen and nothing else: no hover, no focus. The picture is `position: sticky` with its center on that line, docks at the first and last rows, and makes one turn while it travels between them. The row crossing the line is lit with a deeper ground, a cinnamon name and a heavy rule. Photos are a stack in roll order; the script opens every photo up to the current one, so each opens over the one before it and closes again on the way back. Rows are never shorter than the docked picture.
+
 With reduced motion on, nothing moves and every section shows its finished layout. Browsers without scroll-driven animations skip those scenes only.
 
 ## Components
