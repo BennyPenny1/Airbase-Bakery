@@ -127,7 +127,7 @@
                 <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">Ordering is paused</a></p>
             }
             <form method="post" action="~/customer-view/start" asp-antiforgery="true" hx-boost="false">
-                <button type="submit" class="m-btn m-btn--block nav__view-as"><span class="m-btn__label">See site as customer</span></button>
+                <button type="submit" class="nav__view-as">See site as customer <span aria-hidden="true">&rarr;</span></button>
             </form>
         </div>
     </nav>

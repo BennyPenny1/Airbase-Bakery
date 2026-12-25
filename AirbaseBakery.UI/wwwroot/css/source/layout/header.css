@@ -184,10 +184,20 @@
 }
 
 #nav .nav__view-as {
-    min-height: 2.5rem;
-    padding: 0.45rem 0.5rem 0.4rem;
-    font-size: 0.72rem;
+    padding: 0.45rem 0 0.2rem;
+    background: none;
+    border: 0;
+    border-bottom: var(--hairline) solid currentColor;
+    color: var(--color-primary);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
     white-space: nowrap;
+    cursor: pointer;
+}
+
+#nav .nav__view-as:hover {
+    color: var(--color-secondary);
 }
 
 #nav .nav__group-label {
@@ -318,6 +328,11 @@
 
     #nav .nav__note {
         text-align: left;
+    }
+
+    #nav .nav__view-as {
+        padding-top: 0.75rem;
+        font-size: 1.05rem;
     }
 
     #nav .nav__rail--owner .nav__list {
