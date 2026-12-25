@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using AirbaseBakery.Core.Services;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -63,7 +64,7 @@ public class TwoStepModel(
             return RedirectToPage();
         }
 
-        return await ConfirmPasswordAsync(user, password) ? await ShowWithNewCodesAsync(user) : await ShowAsync(user);
+        return await signInManager.ConfirmPasswordAsync(user, password, ModelState) ? await ShowWithNewCodesAsync(user) : await ShowAsync(user);
     }
 
     public async Task<IActionResult> OnPostTurnOffAsync(string? password)
@@ -73,7 +74,7 @@ public class TwoStepModel(
             return NotFound();
         }
 
-        if (!await ConfirmPasswordAsync(user, password))
+        if (!await signInManager.ConfirmPasswordAsync(user, password, ModelState))
         {
             return await ShowAsync(user);
         }
@@ -83,22 +84,6 @@ public class TwoStepModel(
         await signInManager.RefreshSignInAsync(user);
         logger.LogInformation("Two-step sign-in turned off");
         return RedirectToPage();
-    }
-
-    /// <summary>Wrong passwords count toward the account's normal lockout, so this can't be used to guess one.</summary>
-    private async Task<bool> ConfirmPasswordAsync(IdentityUser user, string? password)
-    {
-        Microsoft.AspNetCore.Identity.SignInResult result =
-            await signInManager.CheckPasswordSignInAsync(user, password ?? string.Empty, lockoutOnFailure: true);
-        if (result.Succeeded)
-        {
-            return true;
-        }
-
-        ModelState.AddModelError(string.Empty, result.IsLockedOut
-            ? "Too many wrong passwords. Try again in 15 minutes."
-            : "That password isn't right.");
-        return false;
     }
 
     private async Task<IActionResult> ShowWithNewCodesAsync(IdentityUser user)

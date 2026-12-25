@@ -1,4 +1,4 @@
-﻿using AirbaseBakery.Core.Options;
+using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Security;
 using AirbaseBakery.UI.Pages;
 using AirbaseBakery.UI.Pages.Owner;
@@ -18,15 +18,18 @@ internal sealed class RazorPagesConfiguration(IOptions<ImageStorageOptions> imag
     /// </summary>
     private static readonly string[] UnusedAccountPages =
     [
+        "/Account/ConfirmEmail",
         "/Account/ExternalLogin",
         "/Account/LoginWithRecoveryCode",
         "/Account/RegisterConfirmation",
         "/Account/ResendEmailConfirmation",
         "/Account/Manage/Disable2fa",
+        "/Account/Manage/DownloadPersonalData",
         "/Account/Manage/EnableAuthenticator",
         "/Account/Manage/ExternalLogins",
         "/Account/Manage/GenerateRecoveryCodes",
         "/Account/Manage/ResetAuthenticator",
+        "/Account/Manage/SetPassword",
         "/Account/Manage/ShowRecoveryCodes",
         "/Account/Manage/TwoFactorAuthentication"
     ];

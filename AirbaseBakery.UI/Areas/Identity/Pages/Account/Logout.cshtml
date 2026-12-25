@@ -1,0 +1,11 @@
+@page
+@model AirbaseBakery.UI.Areas.Identity.Pages.Account.LogoutModel
+@{ ViewData["Title"] = "Sign out"; }
+<div class="mx-auto ok-auth-wrap my-4">
+    <div class="ok-auth-card">
+        <partial name="_AuthCard" model='("Your account", "Sign out?", "Your cart stays on this device.")'/>
+        <form method="post" class="ok-auth-body">
+            <button type="submit" class="m-btn m-btn--block"><span class="m-btn__label">Sign out</span></button>
+        </form>
+    </div>
+</div>

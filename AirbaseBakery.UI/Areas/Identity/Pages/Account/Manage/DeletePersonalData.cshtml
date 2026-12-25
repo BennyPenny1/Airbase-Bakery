@@ -1,0 +1,50 @@
+@page
+@model AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage.DeletePersonalDataModel
+@{
+    ViewData["Title"] = "Delete your account";
+}
+
+<h2 class="m-text-3 mb-3">Delete your account</h2>
+
+@if (Model.IsOwner)
+{
+    <p class="text-measure">This account runs the bakery, so it can't be deleted here. Without it, nobody could manage orders.</p>
+    <a class="btn btn-primary" asp-page="./PersonalData">Go back</a>
+    return;
+}
+
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+@if (Model.UpcomingOrders > 0)
+{
+    <div class="alert alert-warning" role="status">
+        You still have <strong>@Model.UpcomingOrders order@(Model.UpcomingOrders == 1 ? "" : "s")</strong> to pick up.
+        @(Model.UpcomingOrders == 1 ? "It" : "They") won't be canceled, but you won't be able to look @(Model.UpcomingOrders == 1 ? "it" : "them") up here.
+        Save your confirmation email first.
+    </div>
+}
+
+<div class="row g-4 mb-4 text-measure">
+    <div class="col-sm-6">
+        <h3>What goes</h3>
+        <ul class="ps-3 mb-0">
+            <li>Your sign-in and password</li>
+            <li>Your name and phone number</li>
+            <li>Your pickup alerts</li>
+        </ul>
+    </div>
+    <div class="col-sm-6">
+        <h3>What stays</h3>
+        <ul class="ps-3 mb-0">
+            <li>Records of past orders, because tax rules require them</li>
+        </ul>
+    </div>
+</div>
+
+<form method="post" class="account-form">
+    <partial name="_PasswordField" model='("Password", "Type your password to confirm", "current-password", (string?)null)'/>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-danger" data-confirm="Delete your account? This can't be undone.">Delete my account</button>
+        <a class="btn btn-outline-primary" asp-page="./PersonalData">Keep my account</a>
+    </div>
+</form>

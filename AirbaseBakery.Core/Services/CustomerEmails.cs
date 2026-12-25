@@ -219,6 +219,13 @@ public static partial class CustomerEmails
         EmailLayout.Button(resetUrl, "Reset password") +
         $"""<p style="margin:18px 0 0;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(resetUrl)}</p>""";
 
+    public const string EmailChangeSubject = "Confirm your new email";
+
+    public static string EmailChangeBody(string confirmUrl) =>
+        EmailLayout.Paragraph("Use the button below to start signing in to Airbase Bakery with this email address:") +
+        EmailLayout.Button(confirmUrl, "Use this email") +
+        $"""<p style="margin:18px 0 0;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(confirmUrl)}</p>""";
+
     private static EmailMessage Message(
         string to, string subject, IEnumerable<string> text, string heading, string bodyHtml, EmailLook look) =>
         new(to, subject, string.Join("\n\n", text), EmailLayout.Render(look, heading, bodyHtml));

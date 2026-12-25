@@ -1,0 +1,26 @@
+@page
+@model AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage.EmailModel
+@{
+    ViewData["Title"] = "Email";
+}
+
+<h2 class="m-text-3 mb-3">Your email</h2>
+<p>You sign in with <strong>@Model.CurrentEmail</strong>. Order updates go there too.</p>
+
+@if (!Model.CanSend)
+{
+    <p class="text-muted">Email isn't set up on this site yet, so the address can't be changed right now.</p>
+    return;
+}
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+<form method="post" class="account-form">
+    <div class="mb-3">
+        <label class="form-label" asp-for="Input.NewEmail">New email</label>
+        <input class="form-control" asp-for="Input.NewEmail" type="email" autocomplete="email" aria-describedby="new-email-help"/>
+        <div class="form-text" id="new-email-help">We'll send a link there. Nothing changes until you open it.</div>
+        <span asp-validation-for="Input.NewEmail" class="text-danger small"></span>
+    </div>
+    <partial name="_PasswordField" model='("Input.Password", "Your password", "current-password", (string?)null)'/>
+    <button type="submit" class="btn btn-primary">Send the link</button>
+</form>

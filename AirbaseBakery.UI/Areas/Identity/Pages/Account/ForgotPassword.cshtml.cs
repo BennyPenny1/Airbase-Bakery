@@ -1,13 +1,12 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text;
 using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Areas.Identity.Pages.Account;
@@ -38,20 +37,10 @@ public class ForgotPasswordModel(UserManager<IdentityUser> userManager, IEmailSe
         if (user is not null)
         {
             string code = await userManager.GeneratePasswordResetTokenAsync(user);
-            code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-            string callbackUrl = Url.Page(
+            string callbackUrl = Url.EmailedAccountLink(
                 "/Account/ResetPassword",
-                pageHandler: null,
-                values: new { area = "Identity", code, email = user.Email },
-                protocol: Request.Scheme) ?? string.Empty;
-
-            // Use the configured site address when there is one: the Host header comes from the visitor, and a forged
-            // one would put someone else's domain in the reset link.
-            string? origin = siteOptions.Value.PublicOrigin;
-            if (!string.IsNullOrWhiteSpace(origin) && Uri.TryCreate(callbackUrl, UriKind.Absolute, out Uri? link))
-            {
-                callbackUrl = origin.TrimEnd('/') + link.PathAndQuery;
-            }
+                new { area = "Identity", code = EmailedLinks.Encode(code), email = user.Email },
+                siteOptions.Value);
 
             await emailSender.SendEmailAsync(
                 Input.Email.Trim(),

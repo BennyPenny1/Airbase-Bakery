@@ -105,6 +105,10 @@
 }
 
 /* Account management shell */
+.account-form {
+    max-width: 520px;
+}
+
 .account-panel h3 {
     font-family: var(--font-1);
     font-size: 1.4rem;

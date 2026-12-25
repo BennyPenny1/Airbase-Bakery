@@ -220,6 +220,8 @@ public class SecurityHardeningTests
     /// <summary>The built-in pages would switch two-step sign-in off, or send email, without asking for a password.</summary>
     [TestCase("ResetAuthenticator")]
     [TestCase("Disable2fa")]
+    [TestCase("SetPassword")]
+    [TestCase("DownloadPersonalData")]
     [TestCase("GenerateRecoveryCodes")]
     [TestCase("EnableAuthenticator")]
     [TestCase("TwoFactorAuthentication")]
@@ -255,6 +257,7 @@ public class SecurityHardeningTests
     [TestCase("ChangePassword")]
     [TestCase("PersonalData")]
     [TestCase("DeletePersonalData")]
+    [TestCase("")]
     [TestCase("TwoStep")]
     public async Task AccountPagesInTheMenuStillWork(string page)
     {

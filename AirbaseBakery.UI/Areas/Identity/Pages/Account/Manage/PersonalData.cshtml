@@ -1,0 +1,21 @@
+@page
+@model AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage.PersonalDataModel
+@{
+    ViewData["Title"] = "Your data";
+}
+
+<h2 class="m-text-3 mb-3">Your data</h2>
+
+<section class="mb-5">
+    <h3>Get a copy</h3>
+    <p class="text-measure">Everything saved with your account in one file: your name, email, phone number, pickup alerts and orders.</p>
+    <form method="post" asp-page-handler="Download">
+        <button type="submit" class="btn btn-outline-primary">Download my data</button>
+    </form>
+</section>
+
+<section>
+    <h3>Delete your account</h3>
+    <p class="text-measure">Removes your sign-in, name, phone number and pickup alerts for good.</p>
+    <a class="btn btn-outline-danger" asp-page="./DeletePersonalData">Delete my account</a>
+</section>

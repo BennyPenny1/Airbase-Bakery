@@ -16,7 +16,6 @@ public class IndexModel(
     StoreDbContext db,
     TimeProvider clock) : PageModel
 {
-    public string Username { get; set; } = string.Empty;
 
     [TempData]
     public string? StatusMessage { get; set; }
@@ -38,7 +37,6 @@ public class IndexModel(
 
     private async Task LoadAsync(IdentityUser user)
     {
-        Username = await userManager.GetUserNameAsync(user) ?? string.Empty;
         string? phoneNumber = await userManager.GetPhoneNumberAsync(user);
         CustomerProfile? profile = await db.CustomerProfiles.AsNoTracking()
             .FirstOrDefaultAsync(p => p.UserId == user.Id);
