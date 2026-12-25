@@ -5,12 +5,6 @@ on:
     # dev is only tested; main is tested and then goes live.
     branches: [main, dev]
   workflow_dispatch:
-    inputs:
-      reset_database:
-        description: "Pre-1.0 ONLY: Drop all tables in Azure SQL before applying the clean InitialCreate schema"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -92,42 +86,6 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Reset Azure SQL database (pre-1.0 opt-in only)
-        if: github.event_name == 'workflow_dispatch' && inputs.reset_database == true
-        run: |
-          cat << 'EOF' > ${{ runner.temp }}/reset.sql
-          -- Never erase real sales or customers: stop, and say how many there are.
-          DECLARE @paid INT = 0, @customers INT = 0;
-          IF COL_LENGTH('dbo.Orders', 'PaymentStatus') IS NOT NULL
-            EXEC sp_executesql N'SELECT @n = COUNT(*) FROM dbo.Orders WHERE PaymentStatus IN (''Paid'', ''Refunding'', ''Refunded'')', N'@n INT OUTPUT', @paid OUTPUT;
-          IF OBJECT_ID('dbo.AspNetUsers') IS NOT NULL
-            EXEC sp_executesql N'SELECT @n = COUNT(*) FROM dbo.AspNetUsers u WHERE NOT EXISTS (SELECT 1 FROM dbo.AspNetUserRoles r WHERE r.UserId = u.Id)', N'@n INT OUTPUT', @customers OUTPUT;
-          IF @paid + @customers > 0
-          BEGIN
-            DECLARE @why NVARCHAR(200) = CONCAT(N'Nothing was erased: found ', @paid, N' paid or refunded orders and ', @customers, N' customer accounts.');
-            THROW 50001, @why, 1;
-          END;
-
-          DECLARE @sql NVARCHAR(MAX) = N'';
-          SELECT @sql += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(parent_object_id)) + N' DROP CONSTRAINT ' + QUOTENAME(name) + N';'
-          FROM sys.foreign_keys;
-          EXEC sp_executesql @sql;
-
-          SET @sql = N'';
-          SELECT @sql += N'DROP TABLE ' + QUOTENAME(TABLE_SCHEMA) + N'.' + QUOTENAME(TABLE_NAME) + N';'
-          FROM INFORMATION_SCHEMA.TABLES
-          WHERE TABLE_TYPE = 'BASE TABLE';
-          EXEC sp_executesql @sql;
-          EOF
-
-      - name: Execute Azure SQL reset
-        if: github.event_name == 'workflow_dispatch' && inputs.reset_database == true
-        uses: azure/sql-action@v2.4
-        with:
-          connection-string: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
-          path: ${{ runner.temp }}/reset.sql
-          arguments: '-b' # stop, and fail, at the first error
 
       - name: Apply migrations to Azure SQL
         uses: azure/sql-action@v2.4
