@@ -29,3 +29,17 @@
         flex-wrap: nowrap;
     }
 }
+
+.owner-emails > div {
+    padding-block: 10px;
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.owner-emails dt {
+    font-weight: 600;
+}
+
+.owner-emails dd {
+    margin: 0;
+    font-size: 0.9rem;
+}

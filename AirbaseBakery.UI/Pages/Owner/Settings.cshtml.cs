@@ -1,16 +1,33 @@
 using System.ComponentModel.DataAnnotations;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
-public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, StoreCalendar calendar) : PageModel
+public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, StoreCalendar calendar, IOptions<EmailOptions> email) : PageModel
 {
+    /// <summary>Where the site emails the owner. Null when email isn't set up.</summary>
+    public string? OwnerInbox => string.IsNullOrWhiteSpace(email.Value.Provider) ? null : email.Value.Owner.TrimToNull();
+
+    /// <summary>Every email the site sends the owner. Keep it in step with OrderNotifications and Conversations.</summary>
+    public static readonly IReadOnlyList<(string When, string What)> OwnerEmails =
+    [
+        ("Someone sends you a message", "One email, then no more about that conversation until you reply."),
+        ("Someone asks for something", "Custom bakes, other pickup dates and requests for the next order."),
+        ("A custom order is paid", "What to bake and when they pick it up."),
+        ("A custom order falls through", "They said no to the price, or didn't pay in time."),
+        ("A customer cancels their order", "What not to bake. Their money goes back by itself."),
+        ("Orders close for a pickup date", "The final count of every roll to bake."),
+        ("Something is wrong with a payment", "A refund that failed, or a bank asking for money back.")
+    ];
+
     public DateOnly Today => calendar.Today;
 
     public static readonly IReadOnlyList<(string Id, string Label)> CommonTimeZones =

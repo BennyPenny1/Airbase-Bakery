@@ -9,6 +9,21 @@ namespace AirbaseBakery.Tests;
 [Category("Owner")]
 public class OwnerFormsTests
 {
+    [Test]
+    public async Task StoreSettingsSayWhichEmailsTheOwnerGetsAndWhere()
+    {
+        using var off = new StoreFactory();
+        HttpClient owner = await off.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync("/Owner/Settings")).Should().Contain("Orders close for a pickup date").And.Contain("Email isn't set up yet");
+
+        using var on = new StoreFactory(new Dictionary<string, string?>
+        {
+            ["Email:Provider"] = "Smtp", ["Email:Host"] = "localhost", ["Email:From"] = "shop@example.com", ["Email:Owner"] = "inbox@example.com"
+        });
+        owner = await on.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync("/Owner/Settings")).Should().Contain("inbox@example.com").And.NotContain("Email isn't set up yet");
+    }
+
     private const string Settings = "/Owner/Settings";
     private const string Emails = "/Owner/Emails";
     private const string Promos = "/Owner/Promos";
