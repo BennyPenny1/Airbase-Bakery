@@ -243,6 +243,39 @@
                 <button type="submit" class="btn btn-primary w-100">Save</button>
             </form>
             <script src="~/js/maintenance-preview.js" asp-append-version="true" defer></script>
+
+            <div class="border-top mt-4 pt-4">
+                <h3 id="settings-visitor-heading" class="h6">Let someone in early</h3>
+                <p class="small text-muted mb-3">
+                    A private link that skips the closed sign, with no access code. They see the site like a customer, and can't open your owner tools.
+                </p>
+                @if (Model.VisitorPassToken is { } pass)
+                {
+                    <label class="form-label small" for="visitor-link">Straight to the site</label>
+                    <div class="input-group mb-3">
+                        <input id="visitor-link" class="form-control form-control-sm" value="@VisitorPass.Url(Request, pass)" readonly data-select-all/>
+                        <button class="btn btn-outline-primary btn-sm" type="button" data-copy="#visitor-link" aria-label="Copy the link straight to the site">Copy</button>
+                    </div>
+                    <label class="form-label small" for="visitor-surprise">Your surprise page first, then the site</label>
+                    <div class="input-group mb-3">
+                        <input id="visitor-surprise" class="form-control form-control-sm" value="@VisitorPass.Url(Request, pass, true)" readonly data-select-all/>
+                        <button class="btn btn-outline-primary btn-sm" type="button" data-copy="#visitor-surprise" aria-label="Copy the link to your surprise page">Copy</button>
+                    </div>
+                    <p class="small text-muted mb-3">Anyone who has the link can use it, on any phone or computer.</p>
+                    <form method="post" asp-page-handler="VisitorLink" class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-outline-primary btn-sm" name="on" value="true"
+                                data-confirm="Make a new link? The old one stops working, and whoever used it sees the closed sign again.">Make a new link</button>
+                        <button class="btn btn-outline-danger btn-sm" name="on" value="false"
+                                data-confirm="Turn the link off? Whoever used it sees the closed sign again.">Turn it off</button>
+                    </form>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="VisitorLink">
+                        <button class="btn btn-outline-primary" name="on" value="true">Make a link</button>
+                    </form>
+                }
+            </div>
         </section>
     </div>
 </div>

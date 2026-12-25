@@ -6,7 +6,7 @@ namespace AirbaseBakery.UI.Infrastructure;
 /// <summary>Keeps the secret part of emailed links out of the server log. Anyone holding the code can open the page.</summary>
 public static class PrivateLinks
 {
-    private static readonly string[] Prefixes = ["/Messages/", "/CustomOrder/", "/calendar-feed/"];
+    private static readonly string[] Prefixes = ["/Messages/", "/CustomOrder/", "/calendar-feed/", VisitorPass.PathPrefix + "/"];
 
     public static string Hide(string path) =>
         Prefixes.FirstOrDefault(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase)) is { } prefix && path.Length > prefix.Length

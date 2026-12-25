@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net;
 using AirbaseBakery.Tests.TestSupport;
+using AirbaseBakery.UI.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Tests;
 
@@ -86,6 +88,63 @@ public class MaintenanceTests
         (await browser.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await browser.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+    }
+
+    [Test]
+    public async Task APrivateLinkSkipsTheClosedSignUntilTheOwnerTurnsItOff()
+    {
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        const string settings = "/Owner/Settings", change = "/Owner/Settings?handler=VisitorLink";
+        async Task<string> MakeAsync()
+        {
+            await owner.PostFormAsync(settings, new Dictionary<string, string> { ["on"] = "true" }, change);
+            string token = (await factory.QueryDbAsync(db => db.StoreSettings.SingleAsync())).VisitorPassToken!;
+            (await owner.GetStringAsync(settings)).Should().Contain($"/welcome/{token}\"").And.Contain($"/welcome/{token}/surprise\"");
+            return "/welcome/" + token;
+        }
+
+        // Before there is a link, no address gets anyone in.
+        HttpClient stranger = factory.CreateBrowser();
+        (await stranger.GetAsync("/welcome/" + new string('0', 48))).Location().Should().Be("/");
+        (await stranger.GetAsync("/welcome")).Location().Should().NotContain("Catalog");
+        (await stranger.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+
+        string link = await MakeAsync();
+        HttpClient friend = factory.CreateBrowser(), surprised = factory.CreateBrowser();
+        (await friend.GetAsync(link)).Location().Should().Be("/");
+        (await surprised.GetAsync(link + "/surprise")).Location().Should().Be("/suprise");
+        foreach (HttpClient guest in new[] { friend, surprised })
+        {
+            (await guest.GetAsync("/")).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await guest.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await guest.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect, "it is not an owner's pass");
+        }
+
+        (await stranger.GetAsync(link[..^1] + "x")).Location().Should().Be("/");
+        (await stranger.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+
+        string newer = await MakeAsync();
+        newer.Should().NotBe(link);
+        (await friend.GetAsync("/Catalog")).Location().Should().Be("/Maintenance", "a new link replaces the old one");
+        await friend.GetAsync(newer);
+        (await friend.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await owner.PostFormAsync(settings, new Dictionary<string, string> { ["on"] = "false" }, change);
+        (await friend.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+        (await friend.GetAsync(newer)).Location().Should().Be("/");
+        (await friend.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+    }
+
+    [Test]
+    public async Task OnlyTheOwnerCanMakeAPrivateLink()
+    {
+        using var factory = new StoreFactory();
+        HttpClient customer = factory.CreateBrowser();
+        await customer.RegisterAsync("customer@example.com");
+        (await customer.PostFormAsync("/Catalog", new Dictionary<string, string> { ["on"] = "true" }, "/Owner/Settings?handler=VisitorLink"))
+            .Location().Should().Contain("AccessDenied");
+        PrivateLinks.Hide("/welcome/abc/surprise").Should().Be("/welcome/***", "the log must not hold the link");
     }
 
     [Test]

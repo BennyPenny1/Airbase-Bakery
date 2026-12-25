@@ -23,7 +23,7 @@ public sealed class MaintenanceMiddleware(
         }
 
         ResolvedStoreConfig config = await storeConfig.GetAsync(context.RequestAborted);
-        if (!config.MaintenanceEnabled)
+        if (!config.MaintenanceEnabled || VisitorPass.IsHeld(context.Request, config.VisitorPassToken))
         {
             await next(context);
             return;
@@ -58,6 +58,7 @@ public sealed class MaintenanceMiddleware(
         path.StartsWithSegments("/suprise", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/surprise", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/healthz") ||
+        path.StartsWithSegments(VisitorPass.PathPrefix) || // checks its own secret
         path.Equals("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/Identity/Account/LoginWith2fa", StringComparison.OrdinalIgnoreCase) ||
         // Whoever forgot the password, or was locked out by someone guessing it, must be able to get back in.

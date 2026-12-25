@@ -41,6 +41,9 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
     public IReadOnlyList<ResolvedContactChannel> Channels { get; private set; } = [];
     public bool SiteClosed { get; private set; }
 
+    /// <summary>The secret in the link that lets someone past the closed sign, if there is one.</summary>
+    public string? VisitorPassToken { get; private set; }
+
     public class LocationInput
     {
         [Required(ErrorMessage = "Enter where your bakery is based out of.")]
@@ -168,6 +171,19 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
             ? "Your site is closed. Visitors see the sign, and you can still look around while signed in."
             : "Saved. Your site is open to visitors.");
         return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostVisitorLinkAsync(bool on)
+    {
+        StoreSettings settings = await GetOrCreateSettingsAsync();
+        bool replaced = settings.VisitorPassToken is not null;
+        settings.VisitorPassToken = on ? VisitorPass.NewToken() : null;
+        await db.SaveChangesAsync();
+        TempData.Success(
+            !on ? "The link is off. Whoever used it sees the closed sign again."
+            : replaced ? "New link made. The old one no longer works."
+            : "Your link is ready to copy.");
+        return RedirectToPage(null, null, null, "settings-visitor-heading");
     }
 
     public async Task<IActionResult> OnPostAddChannelAsync()
@@ -312,6 +328,7 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
         ResolvedStoreConfig cfg = await configReader.GetAsync();
         Channels = cfg.Channels;
         SiteClosed = cfg.MaintenanceEnabled;
+        VisitorPassToken = cfg.VisitorPassToken;
         if (posted is not LocationInput)
         {
             Location = new LocationInput

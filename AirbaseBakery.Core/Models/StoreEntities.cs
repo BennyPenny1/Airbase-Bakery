@@ -173,6 +173,10 @@ public class StoreSettings
     [MaxLength(64)]
     public string? CalendarFeedToken { get; set; }
 
+    /// <summary>Secret in the link that lets someone past the closed sign. Null when no link is in use; clearing it shuts out everyone who used it.</summary>
+    [MaxLength(64)]
+    public string? VisitorPassToken { get; set; }
+
     /// <summary>When true, customers cannot place new online orders.</summary>
     public bool OrdersPaused { get; set; }
 

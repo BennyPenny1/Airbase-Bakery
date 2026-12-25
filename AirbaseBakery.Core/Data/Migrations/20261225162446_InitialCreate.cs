@@ -407,6 +407,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                     MinimumNoticeDays = table.Column<int>(type: "INTEGER", nullable: false),
                     TimeZoneId = table.Column<string>(type: "TEXT", nullable: false),
                     CalendarFeedToken = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    VisitorPassToken = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
                     OrdersPaused = table.Column<bool>(type: "INTEGER", nullable: false),
                     OrdersPausedMessage = table.Column<string>(type: "TEXT", maxLength: 400, nullable: true),
                     SeasonalThemeEnabled = table.Column<bool>(type: "INTEGER", nullable: false),
