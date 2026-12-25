@@ -90,6 +90,41 @@ public class OwnerJourneyTests
     }
 
     [Test]
+    public async Task ChangingAPriceDoesNotBringBackABakeThatWasLeftOut()
+    {
+        using StoreFactory factory = Create(new FakeEmail());
+        int cinnamon = await factory.SeedProductAsync("Cinnamon");
+        int lavender = await factory.SeedProductAsync("Lavender");
+        await factory.WithDbAsync(async db =>
+        {
+            db.CustomRequests.Add(new CustomRequest { Name = "Gail", Email = "gail@example.com", Description = "Lavender?", CatalogProductId = lavender });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await owner.PostFormAsync(Requests, new Dictionary<string, string>
+        {
+            ["QuoteInput.RequestId"] = "1", ["QuoteInput.ApprovedPickupDate"] = "2099-01-01",
+            ["QuoteInput.Location"] = "Gate", ["QuoteInput.Instructions"] = "Text me",
+            ["QuoteInput.Lines[0].ProductId"] = cinnamon.ToString(), ["QuoteInput.Lines[0].Quantity"] = "12", ["QuoteInput.Lines[0].UnitPrice"] = "5.00"
+        }, Requests + "?handler=ApproveQuote");
+        await factory.WithDbAsync(db => db.CustomRequests.ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, CustomRequestStatuses.New)));
+
+        string again = await owner.GetStringAsync(Requests + "?reviewId=1");
+        again.Should().MatchRegex($"value=\"{cinnamon}\"[^>]*selected").And.NotMatchRegex($"value=\"{lavender}\"[^>]*selected");
+        (await owner.GetStringAsync($"{Requests}?reviewId=1&added={lavender}")).Should().MatchRegex($"value=\"{lavender}\"[^>]*selected");
+    }
+
+    [TestCase("TRACE")]
+    [TestCase("OPTIONS")]
+    [TestCase("PUT")]
+    public async Task UnusedMethodsAreRefusedNotErrors(string method)
+    {
+        using StoreFactory factory = Create(new FakeEmail());
+        HttpResponseMessage answer = await factory.CreateBrowser().SendAsync(new HttpRequestMessage(new HttpMethod(method), "/"));
+        answer.StatusCode.Should().Be(System.Net.HttpStatusCode.MethodNotAllowed);
+    }
+
+    [Test]
     public async Task TheMenuSaysWhenTheSiteIsClosed()
     {
         using StoreFactory factory = Create(new FakeEmail());

@@ -255,7 +255,7 @@
             if (event.defaultPrevented) return;
             leavingOnPurpose = true;
             event.target._unsaved = false;
-            showBusy(event.submitter);
+            if (!event.target.hasAttribute("data-downloads")) showBusy(event.submitter);
         });
     });
     // A slow save, such as photos from a phone, must not look as if nothing happened.

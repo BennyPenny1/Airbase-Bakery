@@ -30,7 +30,11 @@
         if (dateWrap) dateWrap.hidden = !isDate;
         if (dateInput) dateInput.required = isDate;
         if (emailWrap) emailWrap.hidden = isDate;
-        if (photosWrap) photosWrap.hidden = !isDate;
+        if (photosWrap) {
+            photosWrap.hidden = !isDate;
+            // Or a photo that can't be used would stop the form from where nobody sees it.
+            photosWrap.querySelectorAll('input').forEach(input => { input.disabled = !isDate; });
+        }
         if (heading) heading.textContent = isDate ? 'Request a custom pickup date' : 'Next order request';
         if (introLead) {
             introLead.textContent = isDate

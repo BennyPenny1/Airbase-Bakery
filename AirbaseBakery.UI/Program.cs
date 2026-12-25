@@ -64,6 +64,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 
+if (!builder.Environment.IsDevelopment())
+{
+    // Behind App Service the app can't see which port is the secure one, and would answer http:// with an error.
+    builder.Services.AddHttpsRedirection(options => options.HttpsPort = 443);
+}
+
 builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = false;
@@ -162,6 +168,20 @@ app.UseResponseCompression();
 
 // One structured event per request: method, path, status and timing only (no query string, headers, body or private link codes).
 app.UseSerilogRequestLogging(options => options.GetMessageTemplateProperties = PrivateLinks.LogProperties);
+
+// Pages answer anything but these with an error.
+app.Use((context, next) =>
+{
+    string method = context.Request.Method;
+    if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsPost(method))
+    {
+        return next(context);
+    }
+
+    context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+    context.Response.Headers.Allow = "GET, HEAD, POST";
+    return context.Response.CompleteAsync();
+});
 
 app.UseRouting();
 app.UseRateLimiter();

@@ -471,7 +471,7 @@ else
                             }
                             else
                             {
-                                <form method="post" asp-page-handler="ApproveQuote" data-quote-builder data-warn-unsaved>
+                                <form method="post" asp-page-handler="ApproveQuote" data-quote-builder data-added="@Model.Added" data-warn-unsaved>
                                     <input type="hidden" name="QuoteInput.RequestId" value="@req.Id"/>
                                     @if (Model.ActiveValidationForm == "quote" && !ViewData.ModelState.IsValid)
                                     {

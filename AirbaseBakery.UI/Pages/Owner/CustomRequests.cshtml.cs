@@ -46,6 +46,10 @@ public class CustomRequestsModel(
     [BindProperty(SupportsGet = true)]
     public int? ReviewId { get; set; }
 
+    /// <summary>The bake just made with "Add it".</summary>
+    [BindProperty(SupportsGet = true)]
+    public int? Added { get; set; }
+
     [BindProperty]
     public CatalogBakeInput CatalogInput { get; set; } = new();
 
@@ -186,7 +190,7 @@ public class CustomRequestsModel(
         await db.SaveChangesAsync(cancellationToken);
 
         TempData.Success($"Added {product.Name}. Now set the price below.");
-        return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
+        return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id, added = product.Id }, $"request-{req.Id}");
     }
 
     public async Task<IActionResult> OnPostApproveQuoteAsync(CancellationToken cancellationToken)
@@ -793,7 +797,12 @@ public class CustomRequestsModel(
             .Where(i => i.ProductId is { } id && ProductsById.ContainsKey(id))
             .Select(i => new QuoteLineInput { ProductId = i.ProductId, Quantity = i.Quantity, UnitPrice = i.UnitPriceCents / 100m })
             .ToList();
-        AddLinkedBake(req);
+        // An older one may have been left out of that price on purpose.
+        if (req.CatalogProductId == Added)
+        {
+            AddLinkedBake(req);
+        }
+
         PadQuoteLines();
     }
 

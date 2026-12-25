@@ -105,7 +105,7 @@
                         }
                     </div>
                 }
-                <input class="form-control form-control-sm" asp-for="Compose.UploadedHeroImage" type="file" aria-label="Choose a photo" accept="image/png,image/jpeg" id="studio-hero-upload" data-frame="16/9"/>
+                <input class="form-control form-control-sm" asp-for="Compose.UploadedHeroImage" type="file" aria-label="Choose a photo" accept="image/png,image/jpeg" id="studio-hero-upload" data-frame="16/9" data-puts-back="#studio-prev-hero, #studio-hero-selected, [data-studio-hero]"/>
                 <span asp-validation-for="Compose.UploadedHeroImage" class="text-danger small"></span>
             </div>
 

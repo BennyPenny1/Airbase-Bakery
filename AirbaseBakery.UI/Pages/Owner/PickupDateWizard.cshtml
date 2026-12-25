@@ -335,7 +335,7 @@
                     </div>
                 }
                 <label class="form-label small text-muted" asp-for="Input.UploadedHeroImage" for="wiz-hero-upload">Or use a new photo</label>
-                <input class="form-control form-control-sm" asp-for="Input.UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="wiz-hero-upload" data-frame="16/9"/>
+                <input class="form-control form-control-sm" asp-for="Input.UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="wiz-hero-upload" data-frame="16/9" data-puts-back="#preview-hero-img, #wiz-hero-selected, [data-hero-pick]"/>
                 <span asp-validation-for="Input.UploadedHeroImage" class="text-danger small"></span>
             </div>
 

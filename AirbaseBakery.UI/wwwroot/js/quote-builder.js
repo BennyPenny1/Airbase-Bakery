@@ -101,17 +101,16 @@
         sessionStorage.removeItem(key);
         if (typed) {
             const products = () => rows.map(row => row.querySelector('[data-quote-product]'));
-            const given = products().filter(p => p.value).map(p => p.value);
             typed.forEach(([name, value]) => {
                 const field = form.elements[name];
                 if (field) field.value = value;
             });
-            given.filter(id => products().every(p => p.value !== id)).forEach(id => {
-                const empty = products().find(p => !p.value);
-                if (!empty) return;
-                empty.value = id;
+            const added = form.dataset.added;
+            const empty = added && products().every(p => p.value !== added) && products().find(p => !p.value);
+            if (empty) {
+                empty.value = added;
                 empty.dispatchEvent(new Event('change', {bubbles: true}));
-            });
+            }
             rows.forEach(row => { row.hidden = row.hidden && !row.querySelector('[data-quote-product]').value; });
             window.markUnsaved(form);
         }

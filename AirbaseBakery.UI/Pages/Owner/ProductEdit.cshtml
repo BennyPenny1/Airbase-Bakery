@@ -518,7 +518,8 @@
                                id="topdown-file-input"
                                data-frame="1"
                                data-frame-shape="circle"
-                               data-preview="#topdown-preview-img"/>
+                               data-preview="#topdown-preview-img"
+                               data-puts-back="#topdown-preview-img, #topdown-placeholder"/>
                         <span asp-validation-for="Input.TopDownPhoto" class="text-danger small"></span>
                         @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
                         {

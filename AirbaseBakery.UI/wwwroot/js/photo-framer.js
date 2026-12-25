@@ -7,6 +7,7 @@
     const LONGEST_SIDE = 1600;
     const FULL_SIDE = 2400;
     const LEFT_OUT = Symbol("left out");
+    const before = new WeakMap(); // what the page showed before a photo was chosen, for "Don't add this one"
     const originals = new WeakMap(); // the untouched photos, for "Adjust photo"
 
     function make(tag, className, text) {
@@ -273,6 +274,7 @@
         input.files = framed.files;
         if (kept.length > 0) sendAlong(input, whole.files);
         input.dispatchEvent(new CustomEvent("change", {bubbles: true, detail: "framed"}));
+        if (kept.length === 0) putBack(input);
     }
 
     /** Forgets the photos chosen before; also needed when a page empties the file box itself ("photo-cleared"). */
@@ -281,11 +283,40 @@
         input.form?.elements.namedItem(input.name + ".Full")?.remove();
     }
 
-    document.addEventListener("photo-cleared", (event) => forget(event.target));
+    document.addEventListener("photo-cleared", (event) => {
+        forget(event.target);
+        before.delete(event.target);
+    });
+
+    /* <input data-puts-back="#preview, #chosen-photo">: what to put back when the photo is left out after all. */
+    function remember(input) {
+        if (!input.dataset.putsBack || before.has(input)) return;
+        before.set(input, Array.from(document.querySelectorAll(input.dataset.putsBack), (element) =>
+            ({element, src: element.getAttribute("src"), value: element.value, hidden: element.hidden, active: element.classList.contains("is-active")})));
+    }
+
+    function putBack(input) {
+        for (const {element, src, value, hidden, active} of before.get(input) || []) {
+            if (src !== null) element.setAttribute("src", src);
+            else element.removeAttribute("src");
+            if (element.matches("input")) element.value = value;
+            element.hidden = hidden;
+            element.classList.toggle("is-active", active);
+        }
+        before.delete(input);
+        const saved = document.querySelector(`[data-adjust-input="#${input.id}"]`);
+        if (saved) saved.hidden = false;
+    }
+
+    // Before the page's own scripts show the new photo.
+    document.addEventListener("change", (event) => {
+        if (event.target.matches("input[type=file][data-puts-back]") && event.detail !== "framed" && event.target.files.length > 0) remember(event.target);
+    }, true);
 
     document.addEventListener("change", (event) => {
         const input = event.target;
         if (!input.matches("input[type=file][data-frame]") || event.detail === "framed") return;
+        if (input.files.length === 0) putBack(input);
         const spot = input.closest("[data-upload-picker]") || input;
         forget(input);
         originals.set(input, Array.from(input.files));
