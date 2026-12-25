@@ -86,22 +86,6 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<int?> GetMaxOrdersPerDayAsync(CancellationToken cancellationToken = default) =>
-        (await db.StoreSettings.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken))
-        ?.MaxOrdersPerDay;
-
-    public async Task SetMaxOrdersPerDayAsync(int? maxOrders, CancellationToken cancellationToken = default)
-    {
-        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
-        if (settings is null)
-        {
-            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = DefaultNoticeDays, });
-        }
-
-        settings.MaxOrdersPerDay = maxOrders is > 0 ? maxOrders : null;
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
     /// <summary>Returns the calendar feed token, creating one on first use.</summary>
     public async Task<string> GetOrCreateFeedTokenAsync(
         bool regenerate = false,

@@ -61,12 +61,11 @@ public sealed record PickupDaySnapshot(
     IReadOnlyList<PickupDayItemSnapshot> Items,
     int PaidOrderCount,
     bool IsOrderCutoffPassed,
-    bool IsAtOrderCapacity,
     int TotalReserved)
 {
     /// <summary>A day with custom orders only, which was never opened to everyone.</summary>
     public static PickupDaySnapshot Private(DateOnly date) =>
-        new(new PickupDay { Date = date, Title = "Custom orders only" }, [], 0, true, false, 0);
+        new(new PickupDay { Date = date, Title = "Custom orders only" }, [], 0, true, 0);
 
     /// <summary>Paid custom orders for the day. They don't use up its limits, but they are orders to bake.</summary>
     public int CustomOrderCount { get; init; }
@@ -122,7 +121,7 @@ public sealed record PickupDaySnapshot(
         }
     }
 
-    public bool IsSoldOut => Items.Count == 0 || IsAtOrderCapacity || TotalRemaining is <= 0 || Items.All(x => x.IsSoldOut);
+    public bool IsSoldOut => Items.Count == 0 || TotalRemaining is <= 0 || Items.All(x => x.IsSoldOut);
     public bool IsOrderable => PickupDay.IsPublished && !IsOrderCutoffPassed && !IsSoldOut;
 }
 
@@ -251,11 +250,6 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             return $"Ordering for {pickupDate:dddd, MMMM d} has closed. Please choose another pickup date.";
         }
 
-        if (snapshot.IsAtOrderCapacity)
-        {
-            return $"Pickup for {pickupDate:dddd, MMMM d} is full. Please choose another pickup date.";
-        }
-
         if (snapshot.PickupDay.MaxTotalRolls is > 0)
         {
             int requestedTotalRolls = quantities.Values.Sum();
@@ -330,18 +324,6 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             .GroupBy(o => o.PickupDate)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        int? maxOrdersPerDay = await calendar.GetMaxOrdersPerDayAsync(cancellationToken);
-        Dictionary<DateOnly, int> heldCountsByDate = maxOrdersPerDay is > 0
-            ? (await db.Orders.AsNoTracking()
-                .Where(o => (o.PaymentStatus == PaymentStatuses.Refunding ||
-                             (o.PaymentStatus == PaymentStatuses.Pending && o.CustomerId != CurrentCustomerId)) &&
-                            !o.IsCustomOrder && dates.Contains(o.PickupDate))
-                .Select(o => o.PickupDate)
-                .ToListAsync(cancellationToken))
-            .GroupBy(d => d)
-            .ToDictionary(g => g.Key, g => g.Count())
-            : [];
-
         var reservedLines = await db.OrderItems.AsNoTracking()
             .Where(i => (i.Order.PaymentStatus == PaymentStatuses.Paid ||
                          i.Order.PaymentStatus == PaymentStatuses.Refunding ||
@@ -368,8 +350,6 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         foreach (PickupDay day in days)
         {
             int paidCount = orderCountsByDate.GetValueOrDefault(day.Date);
-            bool isAtCapacity = maxOrdersPerDay is > 0 &&
-                                paidCount + heldCountsByDate.GetValueOrDefault(day.Date) >= maxOrdersPerDay;
             bool cutoffPassed = day.OrdersClosedManually || day.Date < today || (day.OrderCutoffDate is { } cutoff && today > cutoff);
 
             // Every roll sold or held for the date counts, even a flavor since taken off the lineup.
@@ -417,7 +397,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 })
                 .ToList();
 
-            result.Add(new PickupDaySnapshot(day, itemSnapshots, paidCount, cutoffPassed, isAtCapacity, dayReservedTotal)
+            result.Add(new PickupDaySnapshot(day, itemSnapshots, paidCount, cutoffPassed, dayReservedTotal)
             {
                 CustomOrderCount = customOrders[day.Date].Count(),
                 CustomRolls = customOrders[day.Date].Sum()

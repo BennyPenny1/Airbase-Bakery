@@ -15,10 +15,6 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     private const int MaxRangeDays = 120;
 
     [BindProperty]
-    [Range(0, 500, ErrorMessage = "Daily order limit must be between 0 (unlimited) and 500.")]
-    public int? MaxOrdersPerDay { get; set; }
-
-    [BindProperty]
     public bool OrdersPaused { get; set; }
 
     [BindProperty]
@@ -49,7 +45,6 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
 
     public async Task OnGetAsync()
     {
-        MaxOrdersPerDay = await calendar.GetMaxOrdersPerDayAsync();
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
         await LoadAsync();
     }
@@ -73,12 +68,6 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
                 display = "background"
             });
 
-        int? maxOrders = await calendar.GetMaxOrdersPerDayAsync();
-        // Custom orders don't use up the day's limit in the shop.
-        Dictionary<DateOnly, int> counted = await db.Orders.AsNoTracking()
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && !o.IsCustomOrder && o.PickupDate >= from && o.PickupDate < to)
-            .GroupBy(o => o.PickupDate)
-            .ToDictionaryAsync(g => g.Key, g => g.Count());
         Dictionary<DateOnly, int> orders = await db.Orders.AsNoTracking()
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= from && o.PickupDate < to)
             .GroupBy(o => o.PickupDate)
@@ -93,7 +82,7 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
             return new
             {
                 id = "pickups-" + Format.Iso(day),
-                title = maxOrders is > 0 and var most && counted.GetValueOrDefault(day) >= most ? label + " (full)" : label,
+                title = label,
                 start = Format.Iso(day),
                 allDay = true,
                 url = Url.Page("/Owner/Orders", new { pickupDate = Format.Iso(day) }),
@@ -157,35 +146,12 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostDailyLimitAsync()
-    {
-        ModelState.Remove(nameof(From));
-        ModelState.Remove(nameof(To));
-        ModelState.Remove(nameof(OrdersPaused));
-        ModelState.Remove(nameof(OrdersPausedMessage));
-        if (!ModelState.IsValid)
-        {
-            (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
-            await LoadAsync();
-            return Page();
-        }
-
-        await calendar.SetMaxOrdersPerDayAsync(MaxOrdersPerDay);
-        TempData.Success(
-            MaxOrdersPerDay is > 0
-                ? $"Each day now stops at {MaxOrdersPerDay} order{(MaxOrdersPerDay == 1 ? string.Empty : "s")}."
-                : "No limit on orders per day now.");
-        return RedirectToPage();
-    }
-
     public async Task<IActionResult> OnPostPauseAsync()
     {
         ModelState.Remove(nameof(From));
         ModelState.Remove(nameof(To));
-        ModelState.Remove(nameof(MaxOrdersPerDay));
         if (!ModelState.IsValid)
         {
-            MaxOrdersPerDay = await calendar.GetMaxOrdersPerDayAsync();
             await LoadAsync();
             return Page();
         }
@@ -198,7 +164,6 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     /// <summary>Form fallback for closing a range without JavaScript.</summary>
     public async Task<IActionResult> OnPostBlockAsync()
     {
-        ModelState.Remove(nameof(MaxOrdersPerDay));
         ModelState.Remove(nameof(OrdersPaused));
         ModelState.Remove(nameof(OrdersPausedMessage));
         DateOnly? to = To ?? From;
@@ -219,7 +184,6 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
 
         if (!ModelState.IsValid || PaidOnThoseDays > 0)
         {
-            MaxOrdersPerDay = await calendar.GetMaxOrdersPerDayAsync();
             (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
             await LoadAsync();
             return Page();

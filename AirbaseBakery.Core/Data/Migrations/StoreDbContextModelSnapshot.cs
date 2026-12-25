@@ -1566,9 +1566,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(600)
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("MaxOrdersPerDay")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("MinimumNoticeDays")
                         .HasColumnType("INTEGER");
 

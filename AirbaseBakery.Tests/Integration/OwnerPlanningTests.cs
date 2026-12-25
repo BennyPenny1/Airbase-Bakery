@@ -73,14 +73,13 @@ public class OwnerPlanningTests
     {
         using var factory = new StoreFactory();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        await owner.PostFormAsync(Calendar, new Dictionary<string, string> { ["MaxOrdersPerDay"] = "17" }, $"{Calendar}?handler=DailyLimit");
         await owner.PostFormAsync(Calendar, new Dictionary<string, string> { ["OrdersPaused"] = "true" }, $"{Calendar}?handler=Pause");
 
         using HttpResponseMessage response = await owner.PostFormAsync(
             Calendar, new Dictionary<string, string> { ["From"] = "2099-01-05", ["To"] = "2099-01-02" }, $"{Calendar}?handler=Block");
 
         Text(await response.Content.ReadAsStringAsync()).Should()
-            .Contain("The last day must be on or after the first day").And.Contain("Orders are paused").And.Contain("value=\"17\"");
+            .Contain("The last day must be on or after the first day").And.Contain("Orders are paused");
     }
 
     [Test]

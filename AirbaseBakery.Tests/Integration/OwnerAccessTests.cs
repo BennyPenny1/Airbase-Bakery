@@ -44,8 +44,8 @@ public class OwnerAccessTests
 
         HttpResponseMessage deniedPost = await client.PostFormAsync(
             "/Catalog",
-            new Dictionary<string, string> { ["MaxOrdersPerDay"] = "1", },
-            "/Owner/Calendar?handler=DailyLimit");
+            new Dictionary<string, string> { ["OrdersPaused"] = "true", },
+            "/Owner/Calendar?handler=Pause");
         deniedPost.Location().Should().Contain("AccessDenied");
     }
 

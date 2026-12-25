@@ -159,6 +159,5 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
             .ToList(),
         PaidOrderCount: 0,
         IsOrderCutoffPassed: false,
-        IsAtOrderCapacity: false,
         TotalReserved: 0);
 }

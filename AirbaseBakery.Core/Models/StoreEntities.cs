@@ -179,9 +179,6 @@ public class StoreSettings
     [MaxLength(400)]
     public string? OrdersPausedMessage { get; set; }
 
-    /// <summary>Maximum number of paid pickup orders allowed per day. Null or &lt;= 0 means unlimited.</summary>
-    public int? MaxOrdersPerDay { get; set; }
-
     /// <summary>Whether the storefront shows seasonal banners and effects at all.</summary>
     public bool SeasonalThemeEnabled { get; set; } = true;
 

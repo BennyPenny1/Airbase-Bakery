@@ -1629,9 +1629,6 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(600)
                         .HasColumnType("nvarchar(600)");
 
-                    b.Property<int?>("MaxOrdersPerDay")
-                        .HasColumnType("int");
-
                     b.Property<int>("MinimumNoticeDays")
                         .HasColumnType("int");
 

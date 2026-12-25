@@ -99,21 +99,7 @@
             }
         </div>
     </div>
-    <div class="col-lg-6">
-        <form method="post" asp-page-handler="DailyLimit" class="panel h-100">
-            <h2 class="h4">Most orders in one day</h2>
-            <p class="text-muted">A day stops taking orders once it has this many, however many rolls are left. Leave it blank for no limit.</p>
-            <div class="d-flex gap-3">
-                <div class="daily-limit">
-                    <input class="form-control" asp-for="MaxOrdersPerDay" type="number" inputmode="numeric" min="0" max="500"
-                           placeholder="No limit" aria-label="Most orders in one day"/>
-                </div>
-                <button class="btn btn-primary">Save</button>
-            </div>
-            <span asp-validation-for="MaxOrdersPerDay" class="text-danger small"></span>
-        </form>
-    </div>
-    <div class="col-lg-6">
+    <div class="col-12">
         <div class="panel h-100">
             <h2 class="h4">See pickups on your phone</h2>
             <p class="text-muted">Copy this link, then add it in your phone's calendar app as a subscribed calendar. New orders show up by themselves.</p>

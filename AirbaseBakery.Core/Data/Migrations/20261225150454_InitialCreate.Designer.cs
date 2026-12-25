@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AirbaseBakery.Core.Data.Migrations
 {
     [DbContext(typeof(StoreDbContext))]
-    [Migration("20261225144825_InitialCreate")]
+    [Migration("20261225150454_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -1568,9 +1568,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<string>("MaintenanceMessage")
                         .HasMaxLength(600)
                         .HasColumnType("TEXT");
-
-                    b.Property<int?>("MaxOrdersPerDay")
-                        .HasColumnType("INTEGER");
 
                     b.Property<int>("MinimumNoticeDays")
                         .HasColumnType("INTEGER");

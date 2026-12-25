@@ -409,7 +409,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                     CalendarFeedToken = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
                     OrdersPaused = table.Column<bool>(type: "INTEGER", nullable: false),
                     OrdersPausedMessage = table.Column<string>(type: "TEXT", maxLength: 400, nullable: true),
-                    MaxOrdersPerDay = table.Column<int>(type: "INTEGER", nullable: true),
                     SeasonalThemeEnabled = table.Column<bool>(type: "INTEGER", nullable: false),
                     DisabledSeasonKeys = table.Column<string>(type: "TEXT", nullable: false),
                     BasedLocation = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),

@@ -97,19 +97,6 @@ public class OrderCreationTests
     }
 
     [Test]
-    public async Task TheDailyOrderLimitClosesTheDate()
-    {
-        await new StoreCalendar(store.Db, clock).SetMaxOrdersPerDayAsync(1);
-        await PlaceAsync(OpenDate, roll);
-
-        await FluentActions
-            .Awaiting(() => orders.CreateAsync("someone-else", OpenDate, new Dictionary<int, int> { [roll.Id] = 1, }))
-            .Should()
-            .ThrowAsync<ArgumentException>()
-            .WithMessage("*is full*");
-    }
-
-    [Test]
     public async Task HiddenProductCannotBeOrdered() =>
         await FluentActions.Awaiting(() => PlaceAsync(OpenDate, hidden))
             .Should()

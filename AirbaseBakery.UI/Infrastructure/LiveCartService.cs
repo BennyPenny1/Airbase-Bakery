@@ -66,7 +66,7 @@ public sealed class LiveCartService(
         foreach (DateOnly date in cart.Dates)
         {
             IReadOnlyDictionary<int, int> wanted = cart.Read(date);
-            PickupDaySnapshot? day = upcoming.FirstOrDefault(d => d.PickupDay.Date == date && !d.IsOrderCutoffPassed && !d.IsAtOrderCapacity);
+            PickupDaySnapshot? day = upcoming.FirstOrDefault(d => d.PickupDay.Date == date && !d.IsOrderCutoffPassed);
             // Never mixed into a date that already has rolls: those are another order.
             day ??= upcoming.FirstOrDefault(d => d.IsOrderable && !cart.Dates.Contains(d.PickupDay.Date));
             if (day is null)

@@ -322,10 +322,10 @@ public class LaunchAuditTests
         await factory.SeedProductAsync();
         int id = await AddAsync(factory, NewOrder(PaymentStatuses.Refunding, "pi_1"));
         int dayId = await factory.QueryDbAsync(db => db.PickupDays.Where(d => d.Date == Day).Select(d => d.Id).SingleAsync());
-        await RunAsync<StoreCalendar>(factory, c => c.SetMaxOrdersPerDayAsync(1));
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.MaxTotalRolls, 1)));
 
         await RunAsync<PickupScheduleService>(factory, async schedule =>
-            (await schedule.GetUpcomingPickupDaysAsync()).Single(d => d.PickupDay.Id == dayId).IsAtOrderCapacity.Should().BeTrue());
+            (await schedule.GetUpcomingPickupDaysAsync()).Single(d => d.PickupDay.Id == dayId).IsSoldOut.Should().BeTrue());
         await RunAsync<OrderNotifications>(factory, async n => (await n.SendPickupCutoffSummaryAsync(dayId, null)).Should().BeFalse());
         await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid)));
         await RunAsync<OrderNotifications>(factory, async n => (await n.SendPickupCutoffSummaryAsync(dayId, null)).Should().BeTrue());
