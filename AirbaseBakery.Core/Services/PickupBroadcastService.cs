@@ -434,6 +434,8 @@ public class PickupBroadcastService(
             {
                 o.Id,
                 o.PickupDate,
+                o.GuestEmail,
+                o.GuestKey,
                 AccountEmail = db.Users.Where(u => u.Id == o.CustomerId).Select(u => u.Email).FirstOrDefault(),
                 Guest = db.CustomRequests.Where(r => r.Id == o.CustomRequestId)
                     .Select(r => new { r.Email, r.QuoteToken })
@@ -441,10 +443,12 @@ public class PickupBroadcastService(
             })
             .ToListAsync(cancellationToken);
 
-        // Guests have no account to sign in to, so they get the private page for their custom order.
+        // Guests have no account to sign in to, so they get the private page for their order.
         return orders
             .Select(o => !string.IsNullOrWhiteSpace(o.AccountEmail)
                 ? new PaidCustomer(o.PickupDate, o.AccountEmail.Trim(), "/Orders", o.Id)
+                : o.GuestEmail is not null
+                ? new PaidCustomer(o.PickupDate, o.GuestEmail, Order.PassPath(o.Id, o.GuestKey), o.Id)
                 : new PaidCustomer(
                     o.PickupDate,
                     o.Guest?.Email.Trim() ?? string.Empty,

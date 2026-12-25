@@ -3,6 +3,7 @@ using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ public class CheckoutModel(
     StoreDbContext db,
     StripePaymentIntents stripe,
     IOptions<StripeOptions> stripeOptions,
+    GuestCustomer guest,
     ILogger<CheckoutModel> logger) : PageModel
 {
     public Order Order { get; private set; } = null!;
@@ -26,15 +28,15 @@ public class CheckoutModel(
 
     public async Task<IActionResult> OnGetAsync(int orderId, CancellationToken cancellationToken)
     {
-        string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(customerId))
+        List<string> ids = guest.Ids;
+        if (ids.Count == 0)
         {
             return Challenge();
         }
 
         Order? order = await db.Orders.AsNoTracking()
             .Include(x => x.Items)
-            .SingleOrDefaultAsync(x => x.Id == orderId && x.CustomerId == customerId, cancellationToken);
+            .SingleOrDefaultAsync(x => x.Id == orderId && ids.Contains(x.CustomerId), cancellationToken);
         if (order is null)
         {
             return NotFound();
@@ -46,7 +48,7 @@ public class CheckoutModel(
         }
 
         Order = order;
-        CustomerEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
+        CustomerEmail = order.GuestEmail ?? User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
         var productIds = order.Items.Where(x => x.ProductId.HasValue).Select(x => x.ProductId!.Value).ToList();
         ImagePaths = await db.Products.AsNoTracking()
             .Where(x => productIds.Contains(x.Id))

@@ -543,7 +543,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 "Stripe",
                 $"Order #{o.Id}",
                 itemsDesc,
-                customerEmails.GetValueOrDefault(o.CustomerId) ?? "Customer",
+                customerEmails.GetValueOrDefault(o.CustomerId) ?? o.GuestEmail ?? "Customer",
                 o.KeptCents,
                 cost));
         }

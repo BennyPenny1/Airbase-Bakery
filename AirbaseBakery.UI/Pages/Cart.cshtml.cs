@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
@@ -11,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages;
 
-/// <summary>Cart review and order creation. Guests can build a cart; checkout requires an account.</summary>
+/// <summary>Cart review and order creation. Guests can build a cart; and check out with just a name and email.</summary>
 public class CartModel(
     CartCookie cart,
     LiveCartService liveCart,
@@ -21,6 +20,7 @@ public class CartModel(
     CheckoutHolds holds,
     StripePaymentIntents stripe,
     StoreDbContext db,
+    GuestCustomer guest,
     ILogger<CartModel> logger) : PageModel
 {
     /// <summary>One section per pickup date. Each is its own order.</summary>
@@ -45,6 +45,13 @@ public class CartModel(
     [BindProperty]
     [StringLength(500, ErrorMessage = "Order notes must be 500 characters or fewer.")]
     public string? CustomerNotes { get; set; }
+
+    /// <summary>Asked only of someone who isn't signed in.</summary>
+    [BindProperty]
+    public string? GuestName { get; set; }
+
+    [BindProperty]
+    public string? GuestEmail { get; set; }
 
     /// <summary>The code on each date's order and what it takes off, or why it doesn't work.</summary>
     public Dictionary<DateOnly, AppliedPromo> Promos { get; } = [];
@@ -161,11 +168,6 @@ public class CartModel(
 
     public async Task<IActionResult> OnPostCheckoutAsync()
     {
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            return Challenge();
-        }
-
         await LoadAsync();
         CartPickup? pickup = PickupDate is null && Cart.Pickups.Count == 1
             ? Cart.Pickups[0]
@@ -188,12 +190,13 @@ public class CartModel(
                 : "Choose which pickup date to check out.");
         }
 
+        GuestDetails? details = guest.AccountId is null && ModelState.IsValid ? ReadGuestDetails() : null;
         if (!ModelState.IsValid)
         {
             return Page();
         }
 
-        string customerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        string customerId = guest.EnsureId();
         PickupDate = pickup!.Date;
         if (!string.IsNullOrWhiteSpace(PromoCode) && !await ApplyPromoAsync(pickup, PromoCode))
         {
@@ -214,7 +217,8 @@ public class CartModel(
                 pickup!.Date,
                 pickup.Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity),
                 CustomerNotes,
-                PromoCode);
+                PromoCode,
+                guest: details);
             Stripe.PaymentIntent paymentIntent = await stripe.CreateAsync(order);
             await orders.AttachPaymentIntentAsync(order, paymentIntent.Id);
             cart.CheckedOutAs(pickup.Date, order.Id);
@@ -239,6 +243,32 @@ public class CartModel(
         }
 
         return Page();
+    }
+
+    private GuestDetails? ReadGuestDetails()
+    {
+        string? name = GuestName.TrimToNull();
+        string? email = GuestEmail.TrimToNull();
+        if (name is null)
+        {
+            ModelState.AddModelError(nameof(GuestName), "Enter your name.");
+        }
+        else if (name.Length > 120)
+        {
+            ModelState.AddModelError(nameof(GuestName), "That name is too long.");
+        }
+
+        var address = new FullEmailAttribute();
+        if (email is null || !address.IsValid(email))
+        {
+            ModelState.AddModelError(nameof(GuestEmail), address.ErrorMessage!);
+        }
+        else if (email.Length > 254)
+        {
+            ModelState.AddModelError(nameof(GuestEmail), "That email is too long.");
+        }
+
+        return ModelState.IsValid ? new GuestDetails(name!, email!) : null;
     }
 
     /// <summary>The dates these rolls can move to without losing any or mixing with another order, and the date they are for now.</summary>
@@ -269,7 +299,7 @@ public class CartModel(
         string code = typed.Trim().ToUpperInvariant();
         try
         {
-            (_, long discount) = await orders.CheckPromoAsync(User.FindFirstValue(ClaimTypes.NameIdentifier), code, pickup.Summary.TotalCents);
+            (_, long discount) = await orders.CheckPromoAsync(guest.CustomerId, code, pickup.Summary.TotalCents);
             cart.SetPromo(pickup.Date, code);
             Promos[pickup.Date] = new AppliedPromo(code, discount);
             return true;

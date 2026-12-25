@@ -456,7 +456,7 @@ public class OrderNotifications(
             return false;
         }
 
-        (string? customerEmail, string? customerName, string? quoteToken) = await ResolveCustomerAsync(order, cancellationToken);
+        (string? customerEmail, string? customerName, string? guestPath) = await ResolveCustomerAsync(order, cancellationToken);
         if (string.IsNullOrWhiteSpace(customerEmail))
         {
             return false;
@@ -465,9 +465,7 @@ public class OrderNotifications(
         string code = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
         string? confirmationUrl = string.IsNullOrWhiteSpace(baseOrigin)
             ? null
-            : quoteToken is not null
-                ? $"{baseOrigin.TrimEnd('/')}/CustomOrder/{Uri.EscapeDataString(quoteToken)}"
-                : $"{baseOrigin.TrimEnd('/')}/Orders/Confirmation/{order.Id}";
+            : baseOrigin.TrimEnd('/') + (guestPath ?? Order.PassPath(order.Id, null));
 
         try
         {
@@ -528,8 +526,8 @@ public class OrderNotifications(
         }
     }
 
-    /// <summary>Finds who to email. Guests who paid a custom order have no account, so their request holds the details.</summary>
-    private async Task<(string? Email, string? Name, string? QuoteToken)> ResolveCustomerAsync(
+    /// <summary>Finds who to email. Guests have no account: their order or custom request holds the details, and they get a private link.</summary>
+    private async Task<(string? Email, string? Name, string? GuestPath)> ResolveCustomerAsync(
         Order order,
         CancellationToken cancellationToken)
     {
@@ -546,13 +544,18 @@ public class OrderNotifications(
             return (accountEmail, name, null);
         }
 
+        if (order.GuestEmail is not null)
+        {
+            return (order.GuestEmail, order.GuestName, Order.PassPath(order.Id, order.GuestKey));
+        }
+
         var guest = order.CustomRequestId is { } requestId
             ? await db.CustomRequests.AsNoTracking()
                 .Where(r => r.Id == requestId)
                 .Select(r => new { r.Email, r.Name, r.QuoteToken })
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
-        return (guest?.Email, guest?.Name, guest?.QuoteToken);
+        return (guest?.Email, guest?.Name, guest?.QuoteToken is { } token ? $"/CustomOrder/{Uri.EscapeDataString(token)}" : null);
     }
 
     /// <summary>Sends a promo code email. Recipients with an unsubscribe token get a one-click opt-out link.</summary>

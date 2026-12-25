@@ -156,6 +156,7 @@ public class OrdersModel(
         return orders.Where(o =>
             db.Users.Any(u => u.Id == o.CustomerId && u.NormalizedEmail!.Contains(text)) ||
             db.CustomerProfiles.Any(p => p.UserId == o.CustomerId && p.FullName.ToUpper().Contains(text)) ||
+            o.GuestName!.ToUpper().Contains(text) || o.GuestEmail!.ToUpper().Contains(text) ||
             db.CustomRequests.Any(c => c.Id == o.CustomRequestId &&
                                        (c.Name.ToUpper().Contains(text) || c.Email.ToUpper().Contains(text))));
     }

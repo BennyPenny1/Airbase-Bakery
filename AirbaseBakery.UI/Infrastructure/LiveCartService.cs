@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
@@ -31,7 +30,7 @@ public sealed class LiveCartService(
     CartPricing pricing,
     PickupScheduleService schedule,
     StoreDbContext db,
-    IHttpContextAccessor http)
+    GuestCustomer customer)
 {
     private LiveCart? cached;
 
@@ -40,7 +39,19 @@ public sealed class LiveCartService(
 
     private async Task<LiveCart> LoadAsync(CancellationToken cancellationToken)
     {
-        string? customerId = http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (customer is { AccountId: { } account, GuestId: { } guest })
+        {
+            // They signed in halfway through checkout: the rolls being held are still theirs.
+            await db.Orders.Where(o => o.CustomerId == guest && o.PaymentStatus == PaymentStatuses.Pending)
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(o => o.CustomerId, account)
+                        .SetProperty(o => o.GuestName, (string?)null)
+                        .SetProperty(o => o.GuestEmail, (string?)null)
+                        .SetProperty(o => o.GuestKey, (string?)null),
+                    cancellationToken);
+        }
+
+        string? customerId = customer.CustomerId;
         schedule.CurrentCustomerId = customerId;
         pricing.CurrentCustomerId = customerId;
         await RemovePaidAsync(cancellationToken);

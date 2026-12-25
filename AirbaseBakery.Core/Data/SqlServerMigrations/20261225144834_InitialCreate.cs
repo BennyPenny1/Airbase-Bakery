@@ -140,6 +140,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     CustomerId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: false),
+                    GuestName = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: true),
+                    GuestEmail = table.Column<string>(type: "nvarchar(254)", maxLength: 254, nullable: true),
+                    GuestKey = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
                     PickupDate = table.Column<DateOnly>(type: "date", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     PaymentStatus = table.Column<string>(type: "nvarchar(max)", nullable: false),

@@ -42,7 +42,7 @@ public class CartTests
             .Contain("Classic roll")
             .And.Contain("$12.75")
             .And.Contain("value=\"3\"")
-            .And.Contain("Sign in to check out");
+            .And.Contain("No account needed.");
     }
 
     [Test]
@@ -130,7 +130,7 @@ public class CartTests
     }
 
     [Test]
-    public async Task CheckoutRequiresSignInAndKeepsTheCart()
+    public async Task CheckoutWithoutANameOrEmailAsksForThemAndKeepsTheCart()
     {
         using var factory = new StoreFactory();
         int rollId = await factory.SeedProductAsync();
@@ -139,13 +139,14 @@ public class CartTests
 
         using HttpResponseMessage response = await client.CheckoutAsync();
 
-        response.Location().Should().Contain("/Identity/Account/Login");
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Enter your name.").And.Contain("Enter a full email address");
+        (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(0);
         await client.RegisterAsync("customer@example.com");
         (await client.GetStringAsync("/Cart")).Should().Contain("Classic roll").And.Contain("Continue to checkout");
     }
 
     [Test]
-    public async Task CheckoutPageRequiresSignIn()
+    public async Task CheckoutPageIsNotForStrangers()
     {
         using var factory = new StoreFactory();
 

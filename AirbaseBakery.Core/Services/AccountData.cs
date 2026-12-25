@@ -95,6 +95,9 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         if (deleted.Succeeded)
         {
             await DeletePhotosAsync(photos, cancellationToken);
+            // The private link to an order from before they had an account.
+            await db.Orders.Where(o => o.CustomerId == user.Id && o.GuestKey != null)
+                .ExecuteUpdateAsync(s => s.SetProperty(o => o.GuestKey, (string?)null), cancellationToken);
         }
 
         return deleted;

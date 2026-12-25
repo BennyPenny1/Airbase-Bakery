@@ -13,7 +13,7 @@ public sealed record OrderCustomer(string? Name, string? Email)
 }
 
 /// <summary>
-/// Finds who placed each order, all in one go. Guests with a custom order have no account, so theirs comes from the request.
+/// Finds who placed each order, all in one go. Guests have no account, so theirs comes from the order, or from the request for a custom order.
 /// </summary>
 public sealed class OrderCustomers(StoreDbContext db)
 {
@@ -34,7 +34,7 @@ public sealed class OrderCustomers(StoreDbContext db)
 
         return orders.ToDictionary(o => o.Id, o =>
         {
-            OrderCustomer guest = o.CustomRequestId is { } id ? guests.GetValueOrDefault(id, OrderCustomer.Unknown) : OrderCustomer.Unknown;
+            OrderCustomer guest = o.CustomRequestId is { } id ? guests.GetValueOrDefault(id, OrderCustomer.Unknown) : new OrderCustomer(o.GuestName, o.GuestEmail);
             string? name = names.GetValueOrDefault(o.CustomerId);
             return new OrderCustomer(
                 string.IsNullOrWhiteSpace(name) ? guest.Name : name,

@@ -134,6 +134,12 @@
         if (!event.target.matches("[data-keep]")) return;
         try { sessionStorage.setItem("keep-" + event.target.dataset.keep, event.target.value); } catch (_) { /* storage switched off */ }
     });
+    // <input data-enter="#button">: Enter presses this button instead of the first one in the form.
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" || !event.target.matches("[data-enter]")) return;
+        event.preventDefault();
+        document.querySelector(event.target.dataset.enter).click();
+    });
     document.addEventListener("DOMContentLoaded", keepNotes);
     document.addEventListener("htmx:afterSettle", keepNotes);
 

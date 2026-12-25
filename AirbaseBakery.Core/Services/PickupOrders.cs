@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
@@ -26,14 +27,15 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         IReadOnlyDictionary<int, int> quantities,
         string? customerNotes,
         string? promoCode,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        GuestDetails? guest = null)
     {
         await StockGate.WaitAsync(cancellationToken);
         try
         {
             if (!db.Database.IsSqlServer())
             {
-                return await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, cancellationToken);
+                return await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, cancellationToken);
             }
 
             // SQL Server means there may be several web servers, so the database has to serialize this step too.
@@ -42,7 +44,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                 await using var transaction = await db.Database.BeginTransactionAsync(
                     System.Data.IsolationLevel.Serializable,
                     cancellationToken);
-                Order order = await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, cancellationToken);
+                Order order = await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return order;
             });
@@ -91,7 +93,8 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
 
         if (promo.IsRestrictedToRecipients)
         {
-            if (customerId is null)
+            // The address a guest types isn't proof of who they are.
+            if (customerId is null || customerId.StartsWith(Order.GuestPrefix, StringComparison.Ordinal))
             {
                 throw new ArgumentException("Sign in to use that promo code.");
             }
@@ -119,6 +122,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         IReadOnlyDictionary<int, int> quantities,
         string? customerNotes,
         string? promoCode,
+        GuestDetails? guest,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(customerId) ||
@@ -179,6 +183,9 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         var order = new Order
         {
             CustomerId = customerId,
+            GuestName = guest?.Name,
+            GuestEmail = guest?.Email,
+            GuestKey = guest is null ? null : RandomNumberGenerator.GetHexString(40, lowercase: true),
             PickupDate = pickupDate,
             CreatedAt = clock.GetUtcNow(),
             CustomerNotes = cleanedNotes,

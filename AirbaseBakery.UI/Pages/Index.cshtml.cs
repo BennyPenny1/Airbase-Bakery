@@ -13,7 +13,8 @@ public class IndexModel(
     StoreCalendar calendar,
     PickupScheduleService schedule,
     SiteCopyReader copy,
-    StoreConfigReader storeConfig) : PageModel
+    StoreConfigReader storeConfig,
+    AirbaseBakery.UI.Infrastructure.GuestCustomer guest) : PageModel
 {
     public sealed record TrayRoll(
         int ProductId,
@@ -41,7 +42,7 @@ public class IndexModel(
 
     public async Task OnGetAsync()
     {
-        schedule.CurrentCustomerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        schedule.CurrentCustomerId = guest.CustomerId;
         List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         // Once orders close for a pickup date, always move on to the next open/orderable pickup date.
         // While orders are paused nothing can be bought, so the page asks for requests instead.

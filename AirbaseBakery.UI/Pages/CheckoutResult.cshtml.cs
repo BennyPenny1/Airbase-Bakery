@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
@@ -15,6 +14,7 @@ public class CheckoutResultModel(
     StoreDbContext db,
     OrderConfirmationService confirmations,
     StripePaymentIntents stripe,
+    GuestCustomer guest,
     ILogger<CheckoutResultModel> logger) : PageModel
 {
     /// <summary>Other pickup dates they haven't checked out yet.</summary>
@@ -40,15 +40,15 @@ public class CheckoutResultModel(
             return RedirectToPage("/Orders");
         }
 
-        string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(customerId))
+        List<string> ids = guest.Ids;
+        if (ids.Count == 0)
         {
             return Challenge();
         }
 
         Order? order = await db.Orders
             .Include(x => x.Items)
-            .SingleOrDefaultAsync(x => x.Id == orderId && x.CustomerId == customerId, cancellationToken);
+            .SingleOrDefaultAsync(x => x.Id == orderId && ids.Contains(x.CustomerId), cancellationToken);
         if (order is null)
         {
             return NotFound();
@@ -101,14 +101,14 @@ public class CheckoutResultModel(
 
     public async Task<IActionResult> OnGetStatusAsync(int orderId, CancellationToken cancellationToken = default)
     {
-        string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrWhiteSpace(customerId))
+        List<string> ids = guest.Ids;
+        if (ids.Count == 0)
         {
             return Unauthorized();
         }
 
         string? status = await db.Orders.AsNoTracking()
-            .Where(x => x.Id == orderId && x.CustomerId == customerId)
+            .Where(x => x.Id == orderId && ids.Contains(x.CustomerId))
             .Select(x => x.PaymentStatus)
             .SingleOrDefaultAsync(cancellationToken);
         if (status is null)

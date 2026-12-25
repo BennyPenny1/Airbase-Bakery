@@ -50,7 +50,10 @@ public sealed class CheckoutHolds(StoreDbContext db, StripePaymentIntents stripe
             await db.Orders
                 .Where(o => o.Id == order.Id && o.PaymentStatus == PaymentStatuses.Pending)
                 .ExecuteUpdateAsync(
-                    s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Expired),
+                    // Nothing was bought, so there is no reason to keep who it was.
+                    s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Expired)
+                        .SetProperty(o => o.GuestName, (string?)null)
+                        .SetProperty(o => o.GuestEmail, (string?)null),
                     cancellationToken);
             db.Entry(order).State = EntityState.Detached;
         }

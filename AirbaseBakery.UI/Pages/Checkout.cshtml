@@ -78,6 +78,10 @@ else
                     </div>
                 }
                 <div class="mt-4"><partial name="_PickupDetails" model="Model.Order"/></div>
+                @if (Model.Order.IsGuest)
+                {
+                    <p class="mt-3 mb-0">Your confirmation goes to <strong class="text-break">@Model.Order.GuestEmail</strong>. Not right? <a class="m-link fw-bold" asp-page="/Cart">Change it in your cart</a>.</p>
+                }
                 <div class="summary-row mt-3"><span>Pickup</span><strong>Free</strong></div>
                 @if (Model.Order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(Model.Order.PromoCode))
                 {

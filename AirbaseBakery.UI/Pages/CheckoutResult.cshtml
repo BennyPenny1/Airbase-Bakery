@@ -30,9 +30,12 @@
     {
         <h1 class="checkout-result-title mb-2">This order was refunded</h1>
         <p class="checkout-result-sub mb-4">The money goes back to the card you paid with, usually within 5 to 10 days.</p>
-        <a class="m-btn" asp-page="/Orders">
-            <span class="m-btn__label">View my orders</span>
-        </a>
+        @if (!Model.Order.IsGuest)
+        {
+            <a class="m-btn" asp-page="/Orders">
+                <span class="m-btn__label">View my orders</span>
+            </a>
+        }
     }
     else if (Model.PaymentConfirmed)
     {
@@ -48,7 +51,7 @@
             <div class="p-3 border mb-3 surface-tint">
                 <p class="m-text-3 mb-1">Pickup code</p>
                 <div class="fs-5 fw-bold tabular-nums mb-1">@Model.VerificationCode</div>
-                <div class="small">Show this at pickup. It's in your email too.</div>
+                <div class="small">Show this at pickup. @(Model.Order.IsGuest ? $"I'm emailing it to {Model.Order.GuestEmail} too." : "It's in your email too.")</div>
             </div>
             <ul class="list-unstyled mb-2 small">
                 @foreach (OrderItem item in Model.Order.Items)
@@ -77,10 +80,13 @@
                 </div>
             }
         </div>
-        <a class="m-btn" asp-page="/Orders/Confirmation" asp-route-id="@Model.Order.Id">
+        <a class="m-btn" asp-page="/Orders/Confirmation" asp-route-id="@Model.Order.Id" asp-route-key="@Model.Order.GuestKey">
             <span class="m-btn__label">Open my pickup pass</span>
         </a>
-        <p class="mt-3 mb-0"><a class="m-link fw-bold" asp-page="/Orders">View my orders</a></p>
+        @if (!Model.Order.IsGuest)
+        {
+            <p class="mt-3 mb-0"><a class="m-link fw-bold" asp-page="/Orders">View my orders</a></p>
+        }
         @if (Model.StillInCart.Count > 0)
         {
             <div class="alert alert-warning mt-4 mb-0">

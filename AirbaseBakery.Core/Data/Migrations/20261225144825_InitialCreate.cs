@@ -140,6 +140,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     CustomerId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: false),
+                    GuestName = table.Column<string>(type: "TEXT", maxLength: 120, nullable: true),
+                    GuestEmail = table.Column<string>(type: "TEXT", maxLength: 254, nullable: true),
+                    GuestKey = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
                     PickupDate = table.Column<DateOnly>(type: "TEXT", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
                     PaymentStatus = table.Column<string>(type: "TEXT", nullable: false),

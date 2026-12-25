@@ -135,6 +135,19 @@ internal static class SecurityConfiguration
                         });
                 }
 
+                // Every guest checkout holds rolls for a while, so one person can't be allowed to hold them all.
+                if (string.Equals(handler, "Checkout", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"checkout:{ip}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 40,
+                            Window = TimeSpan.FromMinutes(10),
+                            QueueLimit = 0
+                        });
+                }
+
                 // Owner tools are behind sign-in, and Stripe retries webhooks from a few shared addresses.
                 if (path.StartsWithSegments("/Owner", StringComparison.OrdinalIgnoreCase) ||
                     path.StartsWithSegments("/api/stripe", StringComparison.OrdinalIgnoreCase))

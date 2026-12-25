@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AirbaseBakery.Core.Data.SqlServerMigrations
 {
     [DbContext(typeof(SqlServerStoreDbContext))]
-    [Migration("20261225121436_InitialCreate")]
+    [Migration("20261225144834_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -660,6 +660,18 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<string>("FulfillmentStatus")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("GuestEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("GuestKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("GuestName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
 
                     b.Property<bool>("IsCustomOrder")
                         .HasColumnType("bit");

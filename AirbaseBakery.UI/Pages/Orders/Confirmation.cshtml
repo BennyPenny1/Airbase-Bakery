@@ -15,13 +15,20 @@
 }
 
 <div class="pass-actions d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <a class="m-link m-text-4" asp-page="/Orders">&larr; Back to my orders</a>
+    @if (Model.Key is null)
+    {
+        <a class="m-link m-text-4" asp-page="/Orders">&larr; Back to my orders</a>
+    }
+    else
+    {
+        <a class="m-link m-text-4" asp-page="/Catalog">&larr; See the lineup</a>
+    }
     <div class="d-flex flex-wrap gap-2">
         @if (waiting)
         {
-            <a class="m-btn-outline" asp-page-handler="Calendar" asp-route-id="@Model.Order.Id">Add to calendar</a>
+            <a class="m-btn-outline" asp-page-handler="Calendar" asp-route-id="@Model.Order.Id" asp-route-key="@Model.Key">Add to calendar</a>
         }
-        <form method="post" asp-page="/Messages/Index" asp-page-handler="About" asp-route-orderId="@Model.Order.Id">
+        <form method="post" asp-page-handler="Ask" asp-route-id="@Model.Order.Id" asp-route-key="@Model.Key">
             <button type="submit" class="m-btn-outline">Ask a question</button>
         </form>
         <button type="button" class="m-btn-outline" data-print>Print / save PDF</button>
@@ -123,3 +130,24 @@
 
     </div>
 </article>
+
+@if (Model.Key is not null)
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
+        @if (User.Identity?.IsAuthenticated != true)
+        {
+            <p class="mb-0">Want all your orders in one place? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="@Order.PassPath(Model.Order.Id, Model.Key)">Create an account</a> with the same email.</p>
+        }
+        @if (Model.CanCancel)
+        {
+            <form method="post" asp-page-handler="Cancel" asp-route-id="@Model.Order.Id" asp-route-key="@Model.Key">
+                <button type="submit"
+                        class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
+                        data-confirm="Cancel order #@Model.Order.Id? You'll get @Format.Money(Model.Order.KeptCents) back on your card.">
+                    <icon name="refund" size="14"/>
+                    <span>Cancel &amp; refund</span>
+                </button>
+            </form>
+        }
+    </div>
+}

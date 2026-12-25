@@ -238,7 +238,7 @@ else
                                 <div class="input-group">
                                     <input class="form-control text-uppercase" id="promo-@iso" name="PromoCode" data-keep="promo-@iso" data-refused="@(promo?.Problem is not null ? "true" : null)" maxlength="40"
                                            value="@(promo?.Code ?? (posted ? Model.PromoCode : null))" placeholder="Enter code"/>
-                                    <button type="submit" class="btn btn-outline-primary" asp-page-handler="Promo">Apply</button>
+                                    <button type="submit" class="btn btn-outline-primary" asp-page-handler="Promo" formnovalidate>Apply</button>
                                 </div>
                                 @if (promo?.Problem is { } problem)
                                 {
@@ -279,22 +279,33 @@ else
                                 <span class="m-btn__label">Request for next order</span>
                             </a>
                         }
-                        else if (User.Identity?.IsAuthenticated == true)
+                        else
                         {
-                            <button type="submit" class="m-btn m-btn--fill m-btn--block mt-3">
+                            bool signedIn = User.Identity?.IsAuthenticated == true;
+                            @if (!signedIn)
+                            {
+                                <div class="mt-4 mb-3">
+                                    <label class="form-label" for="guest-name-@iso">Your name</label>
+                                    <input class="form-control" id="guest-name-@iso" name="GuestName" data-keep="guest-name" data-enter="#checkout-@iso" maxlength="120" autocomplete="name" required
+                                           value="@(posted ? Model.GuestName : null)"/>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" for="guest-email-@iso">Email</label>
+                                    <input class="form-control" id="guest-email-@iso" name="GuestEmail" type="email" data-keep="guest-email" data-enter="#checkout-@iso" maxlength="254" autocomplete="email" required
+                                           value="@(posted ? Model.GuestEmail : null)" aria-describedby="guest-help-@iso"/>
+                                    <div class="form-text" id="guest-help-@iso">Your pickup code goes here.</div>
+                                </div>
+                            }
+                            <button type="submit" id="checkout-@iso" class="m-btn m-btn--fill m-btn--block mt-3">
                                 <span class="m-btn__label">@(several ? $"Check out for {Format.Day(pickup.Date)}" : "Continue to checkout")</span>
                             </button>
                             <p class="cart-helper-text mt-2 mb-0 text-center">Secure card payment powered by Stripe.</p>
-                        }
-                        else
-                        {
-                            <a class="m-btn m-btn--fill m-btn--block mt-3" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">
-                                <span class="m-btn__label">Sign in to check out</span>
-                            </a>
-                            <a class="m-btn m-btn--block mt-2" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Cart">
-                                <span class="m-btn__label">New here? Create an account</span>
-                            </a>
-                            <p class="cart-helper-text mt-2 mb-0 text-center">Your cart will be waiting.</p>
+                            @if (!signedIn)
+                            {
+                                <p class="cart-helper-text mt-3 mb-0 text-center">
+                                    No account needed. Have one? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">Sign in</a>
+                                </p>
+                            }
                         }
                     </form>
                 </div>

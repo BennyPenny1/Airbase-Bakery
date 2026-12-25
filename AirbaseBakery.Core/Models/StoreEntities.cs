@@ -305,10 +305,35 @@ public static class FulfillmentStatuses
     public static readonly IReadOnlyList<string> Open = [Pending, Ready];
 }
 
+/// <summary>Who to hand the order to and where to send the confirmation, when they have no account.</summary>
+public sealed record GuestDetails(string Name, string Email);
+
 public class Order
 {
+    public const string GuestPrefix = "guest:";
+
     public int Id { get; set; }
+
+    /// <summary>The account, or <see cref="GuestPrefix"/> and an id for someone without one.</summary>
     public string CustomerId { get; set; } = string.Empty;
+
+    [MaxLength(120)]
+    public string? GuestName { get; set; }
+
+    [MaxLength(254)]
+    public string? GuestEmail { get; set; }
+
+    /// <summary>The secret in a guest's link to their order. Whoever has it can see and cancel the order.</summary>
+    [MaxLength(64)]
+    public string? GuestKey { get; set; }
+
+    [NotMapped]
+    public bool IsGuest => CustomerId.StartsWith(GuestPrefix, StringComparison.Ordinal);
+
+    /// <summary>The page with their pickup code. Guests need the key in it, because they can't sign in.</summary>
+    public static string PassPath(int id, string? guestKey) =>
+        $"/Orders/Confirmation/{id}" + (guestKey is null ? string.Empty : $"?key={guestKey}");
+
     public DateOnly PickupDate { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public string PaymentStatus { get; set; } = PaymentStatuses.Pending;

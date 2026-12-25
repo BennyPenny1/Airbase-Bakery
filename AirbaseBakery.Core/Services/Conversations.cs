@@ -50,7 +50,7 @@ public sealed class Conversations(
         return await AddAsync(new Conversation
         {
             OrderId = order.Id,
-            CustomerId = string.IsNullOrEmpty(order.CustomerId) ? null : order.CustomerId,
+            CustomerId = string.IsNullOrEmpty(order.CustomerId) || order.IsGuest ? null : order.CustomerId,
             Name = customer.Label,
             Email = customer.Email ?? string.Empty,
             Topic = $"Order #{order.Id}"
