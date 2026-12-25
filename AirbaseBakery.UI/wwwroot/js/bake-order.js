@@ -27,19 +27,21 @@
                 });
         }
 
-        list.addEventListener("click", function (event) {
-            const button = event.target.closest("[data-bake-move]");
-            if (!button) return;
+        // The handle also works without a mouse or finger.
+        list.addEventListener("keydown", function (event) {
+            const handle = event.target.closest("[data-bake-drag]");
+            if (!handle || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
 
-            const row = button.closest("tr");
-            if (button.dataset.bakeMove === "up" && row.previousElementSibling) {
+            event.preventDefault();
+            const row = handle.closest("tr");
+            if (event.key === "ArrowUp" && row.previousElementSibling) {
                 list.insertBefore(row, row.previousElementSibling);
-            } else if (button.dataset.bakeMove === "down" && row.nextElementSibling) {
+            } else if (event.key === "ArrowDown" && row.nextElementSibling) {
                 list.insertBefore(row.nextElementSibling, row);
             } else {
                 return;
             }
-            button.focus();
+            handle.focus();
             save(row);
         });
 

@@ -45,6 +45,26 @@ public class OwnerProductTests
     }
 
     [Test]
+    public async Task AddingABakeSaysSoAndTheSameOneCannotBeAddedTwice()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await AddProductWithPhotoAsync(client);
+        (await client.GetStringAsync("/Owner/Products")).Should().Contain("Fresh roll is in your catalog").And.Contain("Just added");
+        (await client.GetStringAsync("/Owner/Products")).Should().NotContain("is in your catalog", "it is only said once");
+
+        using HttpResponseMessage again = await AddProductWithPhotoAsync(client);
+
+        (await again.Content.ReadAsStringAsync()).Should().Contain("Fresh roll is already in your catalog");
+        int id = (await factory.QueryDbAsync(db => db.Products.SingleAsync())).Id;
+        using HttpResponseMessage edited = await client.PostMultipartAsync(
+            $"/Owner/ProductEdit/{id}",
+            new Dictionary<string, string> { ["Input.Id"] = id.ToString(), ["Input.Name"] = "Fresh Roll", ["Input.Price"] = "6", },
+            null);
+        edited.Location().Should().Be("/Owner/Products", "a bake can keep its own name");
+    }
+
+    [Test]
     public async Task ZeroPriceIsRejected()
     {
         using var factory = new StoreFactory();

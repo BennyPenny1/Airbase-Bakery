@@ -164,7 +164,7 @@
                     <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
                         <div>
                             <label class="fw-semibold d-block mb-0" asp-for="Input.IsAvailable">Ready to sell</label>
-                            <span class="small text-muted">Turn off to put it away for now. Past orders stay.</span>
+                            <span class="small text-muted">Turn off to put it away: customers won't see it anywhere until you turn it back on. Past orders stay.</span>
                         </div>
                         <div class="form-check form-switch fs-5 mb-0">
                             <input class="form-check-input" asp-for="Input.IsAvailable" role="switch"/>
@@ -173,7 +173,7 @@
 
                     <fieldset class="catalog-seasonal-box mt-3">
                         <legend class="fw-semibold fs-6 mb-0">Seasons</legend>
-                        <p class="small text-muted mb-3">Tick the seasons this bake is for, and it can only be reserved for pickup dates in them. Leave all unticked to offer it all year.</p>
+                        <p class="small text-muted mb-3">Tick the seasons this bake is for. Out of season it hides by itself, unless you put it on a pickup date, where it sells like any other bake. Leave all unticked to offer it all year.</p>
                         <div class="row g-2">
                             @foreach (Season season in Seasons.All)
                             {
@@ -427,6 +427,7 @@
         <div class="col-lg-5 d-flex flex-column gap-4">
             <section class="panel" aria-labelledby="cat-photos-heading">
                 <h2 id="cat-photos-heading" class="h5 mb-1">Photos for the order page</h2>
+                <div id="bake-photos">
                 <p class="small text-muted mb-3">The first one is what customers see first.</p>
 
                 @if (Model.Media.Count > 0)
@@ -463,7 +464,7 @@
                     </ol>
                 }
 
-                <label class="form-label mt-2" asp-for="Input.NewMedia">Upload photos</label>
+                <label class="form-label mt-2" asp-for="Input.NewMedia">@(Model.Media.Count > 0 ? "Add more photos" : "Add photos")</label>
                 <div class="d-flex flex-wrap gap-2 align-items-start" data-upload-picker>
                     <input class="form-control"
                            asp-for="Input.NewMedia"
@@ -483,8 +484,10 @@
 
                 <div id="new-photos" class="new-photos"></div>
 
-                <div class="form-text">PNG or JPEG, up to @Model.PhotoSizeLimit each. Add them now, or they're added when you save.</div>
+                <div class="form-text">PNG or JPEG, up to @Model.PhotoSizeLimit each.</div>
                 <span asp-validation-for="Input.NewMedia" class="text-danger small"></span>
+                </div>
+                <p id="bake-photos-status" class="small fw-semibold mt-2 mb-0" role="status"></p>
             </section>
 
             <section class="panel" aria-labelledby="cat-topdown-heading">

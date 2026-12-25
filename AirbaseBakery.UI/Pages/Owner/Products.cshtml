@@ -18,6 +18,24 @@
     </div>
 </div>
 
+@if (Model.JustAdded is { } justAdded)
+{
+    <section class="panel just-added mb-4" role="status">
+        @if (justAdded.ImagePath is not null)
+        {
+            <img class="thumb flex-shrink-0" src="@MediaController.MediaUrl(justAdded.ImagePath, 160)" alt="" width="60" height="45"/>
+        }
+        <div class="me-auto min-w-0">
+            <h2 class="h5 mb-1 text-break">&#10004; @justAdded.Name is in your catalog</h2>
+            <p class="small mb-0">Next, put it on a pickup date so customers can order it.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDates">Go to pickup dates</a>
+            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/ProductEdit">Add another bake</a>
+        </div>
+    </section>
+}
+
 @if (Model.Products.Count == 0)
 {
     <div class="panel text-center py-5">
@@ -31,8 +49,10 @@ else
     @if (Model.Products.Count > 1)
     {
         <form id="bake-order-form" method="post" asp-page-handler="Reorder"></form>
-        <p class="text-muted small mb-3">Customers see your bakes in this order. <span id="bake-order-status" class="fw-semibold" role="status"></span></p>
+        <p class="text-muted small mb-1">Drag <span aria-hidden="true">&#x2630;</span> to change the order customers see. <span id="bake-order-status" class="fw-semibold" role="status"></span></p>
     }
+
+    <p class="text-muted small mb-3">Put away hides a bake from customers everywhere, custom orders too, until you bring it back. Seasonal bakes hide by themselves out of season, except on pickup dates you put them on.</p>
 
     <div class="owner-table table-responsive">
         <table class="table align-middle mb-0 stack-table">
@@ -50,23 +70,18 @@ else
             <tbody id="bake-order-list">
             @foreach (Product product in Model.Products)
             {
-                <tr data-bake-name="@product.Name">
+                <tr data-bake-name="@product.Name" class="@(product.Id == Model.JustAdded?.Id ? "is-just-added" : null)">
                     @if (Model.Products.Count > 1)
                     {
                         <td class="bake-order-cell" data-bake-order-control hidden>
                             <input type="hidden" form="bake-order-form" name="bakeIds" value="@product.Id"/>
-                            <div class="d-flex gap-1 align-items-center">
-                                <span data-bake-drag
-                                      class="px-1 text-muted bake-reorder-handle"
-                                      aria-hidden="true"
-                                      title="Drag to reorder">&#x2630;</span>
-                                <button class="btn btn-sm btn-outline-primary" type="button" data-bake-move="up"
-                                        aria-label="Move @product.Name up">&uarr;
-                                </button>
-                                <button class="btn btn-sm btn-outline-primary" type="button" data-bake-move="down"
-                                        aria-label="Move @product.Name down">&darr;
-                                </button>
-                            </div>
+                            @* Not a real button: Firefox can't drag one. *@
+                            <span data-bake-drag
+                                  class="bake-reorder-handle"
+                                  role="button"
+                                  tabindex="0"
+                                  aria-label="Move @product.Name. Drag it, or press the up and down arrow keys."
+                                  title="Drag to reorder">&#x2630;</span>
                         </td>
                     }
                     <td class="bake-name-cell">
@@ -92,6 +107,14 @@ else
                                 @if (!product.IsAvailable)
                                 {
                                     <span class="status-pill status-Hidden">Put away</span>
+                                }
+                                else if (!product.IsInSeason(Model.Today))
+                                {
+                                    <span class="status-pill status-Hidden">Out of season</span>
+                                }
+                                @if (product.Id == Model.JustAdded?.Id)
+                                {
+                                    <span class="m-badge m-badge--outline-accent">Just added</span>
                                 }
                                 @foreach (string seasonKey in product.SeasonKeys)
                                 {

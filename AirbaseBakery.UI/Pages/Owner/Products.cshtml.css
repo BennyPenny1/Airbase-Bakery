@@ -1,6 +1,30 @@
 .bake-reorder-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    color: var(--color-muted);
+    font-size: 1.15rem;
     cursor: grab;
     touch-action: none;
+    user-select: none;
+}
+
+.bake-reorder-handle:hover,
+.bake-reorder-handle:focus-visible {
+    color: var(--color-primary);
+}
+
+.just-added {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3) var(--sp-4);
+}
+
+.is-just-added > td {
+    background: var(--color-surface-tint);
 }
 
 /* Both labels take the same room, so the buttons line up from row to row. */
@@ -38,7 +62,7 @@
     }
 }
 
-/* On a phone each bake is a small block: its name first, the arrows for reordering last. */
+/* On a phone each bake is a small block: its name first, the handle for reordering last. */
 @media (max-width: 767.98px) {
     .owner-table .bake-name-cell {
         flex: 1 1 100%;

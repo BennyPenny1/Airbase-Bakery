@@ -191,7 +191,8 @@
     document.addEventListener("submit", function (event) {
         var form = event.target;
         if (form.hasAttribute("data-autosubmit")) return;
-        if (Date.now() - (sentAt.get(form) || 0) < 1500) {
+        // Still on its way, such as photos from a phone (is-busy), or only just sent.
+        if (form.querySelector(".is-busy") || Date.now() - (sentAt.get(form) || 0) < 1500) {
             event.preventDefault();
             event.stopImmediatePropagation();
             return;
@@ -277,6 +278,7 @@
             button.removeAttribute("aria-busy");
         }
         window.addEventListener("pageshow", done, {once: true}); // back to this page
+        document.addEventListener("htmx:afterRequest", done, {once: true});
         setTimeout(done, 60000);
     }
     window.addEventListener("beforeunload", function (event) {
@@ -613,6 +615,11 @@
         }
     });
     document.addEventListener("htmx:historyRestore", initialize);
+    // A script put a fresh copy of one part of the page in place.
+    document.addEventListener("part-replaced", function () {
+        initializeUploads();
+        initializeSortable();
+    });
     document.addEventListener("load", function (event) {
         if (event.target.tagName === "SCRIPT" && window.Sortable) initializeSortable();
     }, true);

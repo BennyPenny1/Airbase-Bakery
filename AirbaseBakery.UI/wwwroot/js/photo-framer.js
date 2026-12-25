@@ -8,7 +8,7 @@
     const LONGEST_SIDE = 1600;
     const FULL_SIDE = 2400;
     const LEFT_OUT = Symbol("left out");
-    const before = new WeakMap(); // what the page showed before a photo was chosen, for "Don't add this one"
+    const before = new WeakMap(); // what the page showed before a photo was chosen, for when it is left out after all
     const originals = new WeakMap(); // the untouched photos, for "Adjust photo"
 
     function make(tag, className, text) {
@@ -69,11 +69,11 @@
     }
 
     /**
-     * Asks how to frame one photo. Gives back the framed file or LEFT_OUT. If they leave it as it is, that's the one
-     * already chosen, or its middle when it hasn't been framed and isn't the shape the site shows.
+     * Asks how to frame one photo, and gives back the framed file. Cancel gives back whenCancelled: LEFT_OUT for a new
+     * photo, or what was there before for one that is only being adjusted.
      */
-    function frame(name, chosen, image, [aspect, isCircle], count, isFramed) {
-        const asItIs = isFramed || fits(image, aspect);
+    function frame(file, image, [aspect, isCircle], count, whenCancelled) {
+        const isNew = whenCancelled === LEFT_OUT;
         return new Promise((resolve) => {
             const view = {zoom: 1, turn: 0, x: 0, y: 0}; // x and y: how far it's moved, as a share of the frame's width
             const dialog = make("dialog", "ask photo-framer");
@@ -155,9 +155,15 @@
                 show();
             });
 
-            let result = chosen;
+            let result = whenCancelled;
 
             function render() {
+                // Already the right shape and left alone: keep the file itself, which is sharper than a copy.
+                if (isNew && fits(image, aspect) && view.zoom === 1 && !view.turn && !view.x && !view.y) {
+                    result = file;
+                    return;
+                }
+
                 // As sharp as the photo allows, without blowing it up.
                 const perPixel = draw(canvas);
                 const width = Math.min(canvas.width / perPixel, LONGEST_SIDE * Math.min(1, aspect));
@@ -165,7 +171,7 @@
                 output.width = Math.max(1, Math.round(width));
                 output.height = Math.max(1, Math.round(width / aspect));
                 draw(output);
-                result = toFile(output, name);
+                result = toFile(output, file.name);
             }
 
             function reset() {
@@ -183,24 +189,14 @@
                 button("Reset", "btn-outline-primary btn-sm", reset));
             const actions = make("div", "ask__actions");
             actions.append(
-                button("Use this photo", "btn-primary", () => {
+                button(isNew ? "Add photo" : "Save photo", "btn-primary", () => {
                     render();
                     dialog.close();
                 }),
-                button(!chosen ? "Never mind" : asItIs ? "Use it as it is" : "Use the middle of it", "btn-outline-primary", () => dialog.close()));
-            if (chosen) {
-                actions.append(button("Don't add this one", "btn-link", () => {
-                    result = LEFT_OUT;
-                    dialog.close();
-                }));
-            }
+                button("Cancel", "btn-outline-primary", () => dialog.close()));
 
             dialog.append(title, hint, canvas, zoomRow, tools, actions);
             dialog.addEventListener("close", () => {
-                if (chosen && result === chosen && !asItIs) {
-                    reset();
-                    render();
-                }
                 dialog.remove();
                 resolve(result);
             });
@@ -229,7 +225,7 @@
         try {
             const image = await load(`/owner/photos/${old}/full`);
             if (!image) throw new Error("The photo couldn't be opened. Reload the page and try again.");
-            const file = await frame(old, null, image, shapeOf(opener), "");
+            const file = await frame({name: old}, image, shapeOf(opener), "", null);
             if (!file) return;
 
             opener.textContent = "Saving…";
@@ -265,7 +261,7 @@
         if (opener) void adjustSaved(opener);
     });
 
-    async function frameAll(input) {
+    async function frameAll(input, isAgain) {
         const files = originals.get(input);
         const chosen = Array.from(input.files);
         const framed = new DataTransfer();
@@ -274,7 +270,7 @@
         for (const [index, file] of files.entries()) {
             const image = await load(URL.createObjectURL(file));
             const result = image
-                ? await frame(file.name, chosen[index] || file, image, shapeOf(input), files.length > 1 ? `Photo ${index + 1} of ${files.length}` : "", Boolean(chosen[index]) && chosen[index] !== file)
+                ? await frame(file, image, shapeOf(input), files.length > 1 ? `Photo ${index + 1} of ${files.length}` : "", isAgain ? chosen[index] : LEFT_OUT)
                 : file;
             if (result !== LEFT_OUT) {
                 kept.push(file);
@@ -286,8 +282,6 @@
         }
         originals.set(input, kept);
         if (kept.length === 0) forget(input);
-        const again = (input.closest("[data-upload-picker]") || input).parentElement.querySelector(".photo-framer__again");
-        if (again) again.textContent = kept.length > 1 ? "Adjust photos" : "Adjust photo";
         input.files = framed.files;
         if (kept.length > 0) sendAlong(input, whole.files);
         input.dispatchEvent(new CustomEvent("change", {bubbles: true, detail: "framed"}));
@@ -332,7 +326,7 @@
 
     /** Forgets the photos chosen before; also needed when a page empties the file box itself ("photo-cleared"). */
     function forget(input) {
-        (input.closest("[data-upload-picker]") || input).parentElement.querySelector(".photo-framer__again")?.remove();
+        (input.closest("[data-upload-picker]") || input).parentElement.querySelectorAll(".photo-framer__again").forEach((link) => link.remove());
         input.form?.elements.namedItem(input.name + ".Full")?.remove();
     }
 
@@ -377,7 +371,13 @@
         const saved = document.querySelector(`[data-adjust-input="#${input.id}"]`);
         if (saved) saved.hidden = input.files.length > 0;
         if (!Array.from(input.files).some((file) => /^image\/(png|jpeg)$/.test(file.type))) return;
-        spot.after(button("Adjust photo", "btn-link btn-sm px-0 photo-framer__again", () => frameAll(input)));
+        const photos = input.files.length > 1 ? "photos" : "photo";
+        spot.after(
+            button("Adjust " + photos, "btn-link btn-sm px-0 me-3 photo-framer__again", () => frameAll(input, true)),
+            button("Remove " + photos, "btn-link btn-sm px-0 photo-framer__again", () => {
+                input.value = "";
+                input.dispatchEvent(new CustomEvent("change", {bubbles: true}));
+            }));
         void frameAll(input);
     });
 })();

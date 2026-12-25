@@ -1,6 +1,7 @@
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -9,17 +10,25 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
-public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
+public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar calendar) : PageModel
 {
+    public const string JustAddedKey = "JustAddedBake";
+
     public List<Product> Products { get; private set; } = [];
     public int FavoriteCount => Products.Count(p => p.IsFavorite);
 
-    public async Task OnGetAsync() =>
+    public Product? JustAdded { get; private set; }
+    public DateOnly Today => calendar.Today;
+
+    public async Task OnGetAsync()
+    {
         Products = await db.Products.AsNoTracking()
             .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
             .ThenBy(p => p.Name)
             .ThenBy(p => p.Id)
             .ToListAsync();
+        JustAdded = TempData[JustAddedKey] is int added ? Products.Find(p => p.Id == added) : null;
+    }
 
     public async Task<IActionResult> OnPostReorderAsync(int[] bakeIds)
     {

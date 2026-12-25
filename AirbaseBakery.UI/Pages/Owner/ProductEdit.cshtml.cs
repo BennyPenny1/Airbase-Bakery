@@ -247,6 +247,17 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             return NotFound();
         }
 
+        // Also catches the same form sent twice, or sent again after going back to it.
+        string name = Input.Name.TrimToNull() ?? string.Empty;
+        if (name.Length > 0 && !string.Equals(name, product.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            string lowered = name.ToLower();
+            if (await db.Products.AnyAsync(p => p.Id != product.Id && p.Name.ToLower() == lowered))
+            {
+                ModelState.AddModelError("Input.Name", $"{name} is already in your catalog. Use a different name, or go back and edit that one.");
+            }
+        }
+
         if (Input.RollingPricingEnabled)
         {
             if (!Input.RollingPriceStartQuantity.HasValue ||
@@ -501,10 +512,15 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
                 .Concat(Media.Where(t => t.IsPending && IsRemoved(t.Key)).Select(t => t.ImagePath))
                 .Append(ExistingTopDownImagePath));
 
-        TempData.Success(
-            Input.Id is null
-                ? $"{product.Name} was added. Next, put it on a pickup date so customers can order it."
-                : $"{product.Name} was saved.");
+        if (Input.Id is null)
+        {
+            TempData[ProductsModel.JustAddedKey] = product.Id; // the list says so, and points it out
+        }
+        else
+        {
+            TempData.Success($"{product.Name} was saved.");
+        }
+
         // Back to the list, where the new or edited bake is visible (redirecting to this page showed a blank form).
         return RedirectToPage("/Owner/Products");
     }
