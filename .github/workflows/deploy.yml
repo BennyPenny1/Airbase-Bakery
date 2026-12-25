@@ -2,7 +2,8 @@ name: Build, migrate and deploy
 
 on:
   push:
-    branches: [main]
+    # dev is only tested; main is tested and then goes live.
+    branches: [main, dev]
   workflow_dispatch:
     inputs:
       reset_database:
@@ -15,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-production
+  group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -96,6 +97,18 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.reset_database == true
         run: |
           cat << 'EOF' > ${{ runner.temp }}/reset.sql
+          -- Never erase real sales or customers: stop, and say how many there are.
+          DECLARE @paid INT = 0, @customers INT = 0;
+          IF COL_LENGTH('dbo.Orders', 'PaymentStatus') IS NOT NULL
+            EXEC sp_executesql N'SELECT @n = COUNT(*) FROM dbo.Orders WHERE PaymentStatus IN (''Paid'', ''Refunding'', ''Refunded'')', N'@n INT OUTPUT', @paid OUTPUT;
+          IF OBJECT_ID('dbo.AspNetUsers') IS NOT NULL
+            EXEC sp_executesql N'SELECT @n = COUNT(*) FROM dbo.AspNetUsers u WHERE NOT EXISTS (SELECT 1 FROM dbo.AspNetUserRoles r WHERE r.UserId = u.Id)', N'@n INT OUTPUT', @customers OUTPUT;
+          IF @paid + @customers > 0
+          BEGIN
+            DECLARE @why NVARCHAR(200) = CONCAT(N'Nothing was erased: found ', @paid, N' paid or refunded orders and ', @customers, N' customer accounts.');
+            THROW 50001, @why, 1;
+          END;
+
           DECLARE @sql NVARCHAR(MAX) = N'';
           SELECT @sql += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(parent_object_id)) + N' DROP CONSTRAINT ' + QUOTENAME(name) + N';'
           FROM sys.foreign_keys;
