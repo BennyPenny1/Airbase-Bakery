@@ -45,20 +45,12 @@
     <section class="panel catalog-empty text-center py-5 mb-4">
         <icon name="calendar" size="36" class="mb-3" />
         <h2 class="h3 mb-2">No pickup date scheduled yet</h2>
-        @if (User.IsInRole(Roles.Owner))
-        {
-            <p class="text-muted mx-auto mb-4 text-measure">Customers can order as soon as you add one. Until then, they can only send requests.</p>
-            <partial name="_AddPickupDate"/>
-        }
-        else
-        {
-            <p class="text-muted mx-auto mb-4 text-measure">
-                Request the flavors you'd like for the next order, or get an email when a new date opens.
-            </p>
-            <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-                <span class="m-btn__label">Request for next order</span>
-            </a>
-        }
+        <p class="text-muted mx-auto mb-4 text-measure">
+            Request the flavors you'd like for the next order, or get an email when a new date opens.
+        </p>
+        <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
+            <span class="m-btn__label">Request for next order</span>
+        </a>
     </section>
 
     @if (Model.Products.Count > 0)
@@ -108,16 +100,9 @@
                                     <p class="small text-muted mb-2"><strong>Contains:</strong> @product.Allergens</p>
                                 }
                                 <div class="mt-auto pt-2">
-                                    @if (User.IsInRole(Roles.Owner))
-                                    {
-                                        <a class="m-btn-outline w-100" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id">Edit this bake</a>
-                                    }
-                                    else
-                                    {
-                                        <a class="m-btn m-btn--block" asp-page="/CustomRequest" asp-route-reason="catalog" asp-route-productId="@product.Id">
-                                            <span class="m-btn__label">Request this flavor</span>
-                                        </a>
-                                    }
+                                    <a class="m-btn m-btn--block" asp-page="/CustomRequest" asp-route-reason="catalog" asp-route-productId="@product.Id">
+                                        <span class="m-btn__label">Request this flavor</span>
+                                    </a>
                                 </div>
                             </div>
                         </article>
@@ -139,10 +124,6 @@ else
                 <span class="step-badge">1</span>
                 <h2 id="step1-heading" class="catalog-step-heading mb-0">Select your pickup date</h2>
             </div>
-            @if (User.IsInRole(Roles.Owner))
-            {
-                <a class="m-btn-outline btn-sm" asp-page="/Owner/PickupDateWizard">+ Schedule another date</a>
-            }
         </div>
 
         <div class="pickup-date-rail" role="group" aria-label="Available pickup dates">
@@ -297,7 +278,7 @@ else
 </section>
 
 <!-- Sticky Order Bag Bar when user has items -->
-@if (Model.Cart.ItemCount > 0 && !Model.OrdersPaused && !User.IsInRole(Roles.Owner))
+@if (Model.Cart.ItemCount > 0 && !Model.OrdersPaused)
 {
     <div class="sticky-bag-bar" role="region" aria-label="Cart summary">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">

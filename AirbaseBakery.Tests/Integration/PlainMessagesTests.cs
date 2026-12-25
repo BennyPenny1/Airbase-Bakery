@@ -136,7 +136,7 @@ public class PlainMessagesTests
         });
 
         (await TextAsync(owner, "/Owner")).Should().Contain("custom request needs a price").And.Contain("waiting for you</span>");
-        (await TextAsync(owner, "/")).Should().Contain("waiting for you</span>", "it shows on the shop's own pages too");
+        (await TextAsync(owner, "/Owner/Settings")).Should().Contain("waiting for you</span>", "every admin page shows it");
     }
 
     private static async Task<string> RegisterAsync(HttpClient client, string email, string password)

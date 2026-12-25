@@ -15,7 +15,11 @@ public class ImageUploadTests
     {
         using var factory = new StoreFactory(new Dictionary<string, string?> { ["Images:MaxPhotoBytes"] = "32", });
         HttpClient client = factory.CreateBrowser();
-        await client.SignInAsOwnerAsync();
+        if (path.StartsWith("/Owner", StringComparison.Ordinal))
+        {
+            await client.SignInAsOwnerAsync();
+        }
+
         (await client.GetStringAsync(path)).Should().Contain("32 bytes");
 
         using HttpResponseMessage response = await client.PostMultipartAsync(

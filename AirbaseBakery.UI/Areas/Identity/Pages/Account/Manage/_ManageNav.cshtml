@@ -14,10 +14,13 @@
         <icon name="mail" size="16"/>
         <span>Email</span>
     </a>
-    <a class="account-nav-link m-link m-text-4 @(isNotifications ? "active" : null)" id="notifications" asp-page="./Notifications">
-        <icon name="bell" size="16"/>
-        <span>Pickup notifications</span>
-    </a>
+    @if (!User.IsInRole(Roles.Owner))
+    {
+        <a class="account-nav-link m-link m-text-4 @(isNotifications ? "active" : null)" id="notifications" asp-page="./Notifications">
+            <icon name="bell" size="16"/>
+            <span>Pickup notifications</span>
+        </a>
+    }
     <a class="account-nav-link m-link m-text-4 @ManageNavPages.ChangePasswordNavClass(ViewContext)" id="change-password" asp-page="./ChangePassword">
         <icon name="lock" size="16"/>
         <span>Password</span>
@@ -30,12 +33,4 @@
         <icon name="download" size="16"/>
         <span>Your data</span>
     </a>
-    @if (User.IsInRole(Roles.Owner))
-    {
-        <div class="account-nav-divider"></div>
-        <a class="account-nav-link account-nav-owner m-link m-text-4" asp-area="" asp-page="/Owner/Index">
-            <icon name="dashboard" size="16"/>
-            <span>Owner tools</span>
-        </a>
-    }
 </nav>

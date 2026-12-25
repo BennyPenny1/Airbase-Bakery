@@ -14,12 +14,12 @@
     bool isErrorPage = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Error", StringComparison.OrdinalIgnoreCase) &&
                        Context.Request.Query["code"] != "404";
     SiteCopy siteCopy = isErrorPage ? new SiteCopy() : await SiteCopyReader.GetAsync();
-    bool isOwnerArea = (Context.Request.Path.Value ?? string.Empty).StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);
+    bool isOwnerArea = AdminModeMiddleware.IsAdminScreen(Context);
     // The owner's tools keep the saved colors while another palette is being tried out on the storefront.
     ResolvedTheme theme = isErrorPage ? SiteThemeReader.GetDefault()
         : isOwnerArea ? await SiteThemeReader.GetSavedAsync()
         : await SiteThemeReader.GetAsync();
-    bool enableInlineEditor = !isErrorPage && User.IsInRole(Roles.Owner);
+    bool enableInlineEditor = !isErrorPage && AdminModeMiddleware.IsEditing(Context);
     StorefrontSeason? season = isErrorPage ? null : await Season.GetAsync();
     // Pages where customers pay stay plain.
     bool showSeasonBorder = season is not null && !isOwnerArea && ViewContext.RouteData.Values["page"] is not ("/Checkout" or "/CustomOrder");
@@ -155,9 +155,8 @@
     @if (CustomerViewMiddleware.IsActive(Context))
     {
         <form class="ld-inline-bar customer-view-bar" method="post" action="~/customer-view/stop" asp-antiforgery="true">
-            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)"/>
-            <span class="customer-view-bar__note">Viewing as a customer</span>
-            <button type="submit" class="ld-inline-bar-btn is-primary">Become admin again</button>
+            <span class="customer-view-bar__note">You're seeing the site as a customer</span>
+            <button type="submit" class="ld-inline-bar-btn is-primary">Back to admin</button>
         </form>
     }
     @await RenderSectionAsync("Scripts", false)

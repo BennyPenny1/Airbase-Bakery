@@ -51,6 +51,7 @@ public class MaintenanceTests
         using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
+        await owner.GetAsync("/edit-site");
         (await owner.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await owner.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");

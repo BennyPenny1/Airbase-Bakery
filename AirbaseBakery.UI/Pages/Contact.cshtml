@@ -180,7 +180,7 @@
         <div class="contact-faq-inner">
             <div class="text-center mb-4">
                 <h2 id="faq-heading" class="m-text-2 mb-0">Common questions</h2>
-                @if (User.IsInRole(Roles.Owner))
+                @if (AdminModeMiddleware.IsEditing(HttpContext))
                 {
                     <a class="owner-photo-edit-link" asp-page="/Owner/SiteContent" asp-fragment="questions">
                         <icon name="edit" size="13"/>

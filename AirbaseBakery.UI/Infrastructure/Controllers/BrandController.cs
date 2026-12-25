@@ -64,6 +64,7 @@ public sealed class BrandController(SiteThemeReader themes, ImageUploads images)
             {
                 Path = "/", HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, IsEssential = true
             });
+            AdminModeMiddleware.StartEditing(HttpContext);
         }
 
         return LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl : "~/");

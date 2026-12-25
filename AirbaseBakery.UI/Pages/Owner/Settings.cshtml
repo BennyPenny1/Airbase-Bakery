@@ -73,7 +73,7 @@
         <section class="panel" aria-labelledby="settings-channels-heading">
             <h2 id="settings-channels-heading" class="h5 mb-1">How people reach you</h2>
             <p class="small text-muted mb-3">
-                These show on your <a asp-page="/Contact">Contact page</a>.
+                These show on your <a href="~/edit-site?page=/Contact" hx-boost="false">Contact page</a>.
             </p>
 
             @if (Model.Channels.Count > 0)

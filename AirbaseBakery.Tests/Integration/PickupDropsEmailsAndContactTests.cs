@@ -326,6 +326,7 @@ public class PickupDropsEmailsAndContactTests
             .Contain("--color-primary:#2C1E16")
             .And.Contain("--color-surface:#FAF6F0")
             .And.Contain("--color-secondary:#9E5226");
+        await owner.GetAsync("/edit-site");
         (await owner.GetStringAsync("/")).Should().NotContain("look-preview", "using a palette ends the try-out");
 
         using HttpResponseMessage reset = await owner.PostFormAsync(
@@ -571,6 +572,7 @@ public class PickupDropsEmailsAndContactTests
         HttpClient guest = factory.CreateBrowser();
         (await guest.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
         (await guest.GetStringAsync("/Maintenance")).Should().Contain("February 1, 2027");
+        await owner.GetAsync("/edit-site");
         (await owner.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -1276,6 +1278,7 @@ public class PickupDropsEmailsAndContactTests
         (await factory.QueryDbAsync(db => db.SiteCopy.SingleAsync())).HeroPhotoPath.Should().Be(saved.HeroPhotoPath);
 
         // Owner sees Change photo links on /, guest does NOT
+        await owner.GetAsync("/edit-site");
         (await owner.GetStringAsync("/")).Should().Contain("Change hero photo").And.Contain(heroUrl);
         (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("Change hero photo").And.Contain(heroUrl);
     }

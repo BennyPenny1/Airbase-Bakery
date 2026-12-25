@@ -34,8 +34,7 @@ public class ConfirmationModel(
         }
 
         string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        bool isOwner = User.IsInRole(Roles.Owner);
-        if (!isOwner && !string.Equals(order.CustomerId, userId, StringComparison.Ordinal))
+        if (!string.Equals(order.CustomerId, userId, StringComparison.Ordinal))
         {
             return Forbid();
         }

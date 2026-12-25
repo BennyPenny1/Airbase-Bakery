@@ -8,6 +8,7 @@
     else
         Layout = "/Areas/Identity/Pages/_Layout.cshtml";
 
+    bool isOwner = User.IsInRole(AirbaseBakery.Core.Security.Roles.Owner);
     string userEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
     bool alertsOn = !string.IsNullOrWhiteSpace(userEmail) && await Broadcast.IsSubscribedAsync(userEmail);
     string initial = !string.IsNullOrWhiteSpace(userEmail) ? userEmail[..1].ToUpperInvariant() : "A";
@@ -21,23 +22,29 @@
                 <h1 class="h2 mb-1">Account settings</h1>
                 <div class="d-flex flex-wrap align-items-center gap-2 small">
                     <span class="fw-semibold">@userEmail</span>
-                    <span aria-hidden="true">·</span>
-                    <a class="text-decoration-none" asp-page="./Notifications">
-                        <span class="status-pill @(alertsOn ? "status-Sent" : "status-Collected")">
-                            @(alertsOn ? "Pickup alerts on" : "Pickup alerts off")
-                        </span>
-                    </a>
+                    @if (!isOwner)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <a class="text-decoration-none" asp-page="./Notifications">
+                            <span class="status-pill @(alertsOn ? "status-Sent" : "status-Collected")">
+                                @(alertsOn ? "Pickup alerts on" : "Pickup alerts off")
+                            </span>
+                        </a>
+                    }
                 </div>
             </div>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <a class="m-btn-outline" asp-area="" asp-page="/Orders">
-                <icon name="orders" size="15"/>
-                <span>My orders</span>
-            </a>
-            <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                     model='new ButtonModel("Browse pickup dates", Variant: "secondary", AspPage: "/Catalog", AspArea: "")'/>
-        </div>
+        @if (!isOwner)
+        {
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a class="m-btn-outline" asp-area="" asp-page="/Orders">
+                    <icon name="orders" size="15"/>
+                    <span>My orders</span>
+                </a>
+                <partial name="/Pages/Shared/Partials/_Button.cshtml"
+                         model='new ButtonModel("Browse pickup dates", Variant: "secondary", AspPage: "/Catalog", AspArea: "")'/>
+            </div>
+        }
     </div>
 </section>
 

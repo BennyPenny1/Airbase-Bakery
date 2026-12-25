@@ -51,7 +51,8 @@ Global CSS lives in `AirbaseBakery.UI/wwwroot/css/source`. Each build joins it w
 - **Email studio** and **Promos** send announcements and promo codes, with a test email first.
 - **Catalog** manages bakes: photos, prices, costs, recipes, order and up to five homepage favorites.
 - **Financials** shows sales, costs and estimated net. A sale keeps the bake's cost from when it was made. Mark purchases already included in bake costs so they aren't deducted twice.
-- **Content & photos**, **Theme & logos** and **Store settings** change the site itself. The owner can also use **Edit page content** on the storefront.
+- **Content & photos**, **Theme & logos** and **Store settings** change the site itself. **Content & photos** also opens shop pages for changing words in place.
+- Signed in as the owner, every page is an admin tool: shop pages lead to their admin version (`AdminModeMiddleware`). **See the site as a customer** in the top bar opens the shop exactly as customers get it.
 
 ## Messages and emails
 

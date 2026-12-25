@@ -23,7 +23,7 @@ public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpCo
 
     private ClaimsPrincipal? User => http.HttpContext?.User;
 
-    public bool IsOwner => User?.IsInRole(Roles.Owner) == true;
+    private bool IsOwner => User?.IsInRole(Roles.Owner) == true;
 
     public async Task<Counts> GetAsync()
     {

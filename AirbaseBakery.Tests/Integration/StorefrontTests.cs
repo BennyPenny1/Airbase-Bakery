@@ -73,17 +73,12 @@ public partial class StorefrontTests
     }
 
     [Test]
-    public async Task OwnerSeesEditInsteadOfAddToCart()
+    public async Task ABakeWithNoPickupDateCanOnlyBeRequested()
     {
         using var factory = new StoreFactory();
         await factory.SeedProductAsync("Roll", 400, schedule: false);
         HttpClient client = factory.CreateBrowser();
         (await client.GetStringAsync("/Catalog")).Should().Contain("Request this flavor").And.NotContain("Add to cart").And.NotContain("Add a new bake");
-
-        await client.SignInAsOwnerAsync();
-
-        string html = await client.GetStringAsync("/Catalog");
-        html.Should().MatchRegex(@"Edit\s+this bake").And.NotContain("Add to cart").And.NotContain("Add a new bake");
     }
 
     [Test]

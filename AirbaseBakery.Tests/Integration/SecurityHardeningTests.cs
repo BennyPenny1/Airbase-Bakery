@@ -33,6 +33,8 @@ public class SecurityHardeningTests
         using var factory = new StoreFactory();
         await factory.SeedProductAsync("Roll", 500);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        HttpClient customer = factory.CreateBrowser();
+        await customer.RegisterAsync("customer@example.com", fullName: "Cam Customer");
         string[] pages =
         [
             "/", "/Catalog", "/Cart", "/Contact", "/About", "/CustomRequest", "/Orders", "/Owner", "/Owner/Orders", "/Owner/Calendar",
@@ -42,7 +44,7 @@ public class SecurityHardeningTests
         ];
         foreach (string page in pages)
         {
-            string html = await owner.GetStringAsync(page);
+            string html = await (page.StartsWith("/Owner", StringComparison.Ordinal) ? owner : customer).GetStringAsync(page);
             System.Text.RegularExpressions.Regex.IsMatch(html, @"<script(?![^>]*(\bsrc=|type=""application/(json|ld&#x2B;json)""))[^>]*>").Should().BeFalse($"{page} has an inline script");
             System.Text.RegularExpressions.Regex.IsMatch(html, @"<[a-z][^>]*\son[a-z]+=").Should().BeFalse($"{page} has an inline event handler");
         }

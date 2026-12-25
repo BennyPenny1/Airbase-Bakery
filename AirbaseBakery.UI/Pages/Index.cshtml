@@ -9,7 +9,7 @@
     ViewData["FullWidth"] = true;
     PickupDaySnapshot? nextDrop = Model.NextPickup;
     string? nextDateIso = nextDrop is not null ? Format.Iso(nextDrop.PickupDay.Date) : null;
-    bool isOwner = User.IsInRole(Roles.Owner);
+    bool isEditing = AdminModeMiddleware.IsEditing(HttpContext);
     bool showRequestMode = nextDrop is null;
 }
 
@@ -68,7 +68,7 @@
                     ? $"Homemade cinnamon rolls scheduled for {Format.Day(nextDrop.PickupDay.Date)}."
                     : $"Homemade from scratch in {Model.StoreConfig.BasedLocation}.")
             </p>
-            @if (isOwner)
+            @if (isEditing)
             {
                 <a class="owner-photo-edit-link owner-photo-edit-link--light" asp-page="/Owner/SiteContent" asp-fragment="site-photos-hero">
                     <icon name="edit" size="13"/>
@@ -149,12 +149,6 @@
                     </dd>
                 </div>
             </dl>
-            @if (isOwner && nextDrop is null)
-            {
-                <div class="mt-3">
-                    <partial name="_AddPickupDate"/>
-                </div>
-            }
         </div>
     </div>
 </section>
@@ -216,13 +210,7 @@
                                 }
                                 @Format.Money(roll.UnitPriceCents)
                             </span>
-                            @if (isOwner)
-                            {
-                                <a class="m-btn" asp-page="/Owner/ProductEdit" asp-route-id="@roll.ProductId">
-                                    <span class="m-btn__label">Edit bake</span>
-                                </a>
-                            }
-                            else if (showRequestMode)
+                            @if (showRequestMode)
                             {
                                 <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog" asp-route-productId="@roll.ProductId">
                                     <span class="m-btn__label">Request</span>
@@ -297,21 +285,13 @@
     else
     {
         <div class="beans__empty">
-            @if (isOwner)
-            {
-                <p class="m-text mb-3">No pickup date scheduled yet. Add one and its lineup shows here.</p>
-                <partial name="_AddPickupDate"/>
-            }
-            else
-            {
-                <p class="m-text mb-3">Our next pickup lineup is being prepared. Request your favorite flavors for the next order or sign up for alerts below.</p>
-                <div class="d-flex flex-wrap gap-3">
-                    <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-                        <span class="m-btn__label">Request for next order</span>
-                    </a>
-                    <a class="m-btn-outline" asp-page="/Catalog">Browse catalog</a>
-                </div>
-            }
+            <p class="m-text mb-3">Our next pickup lineup is being prepared. Request your favorite flavors for the next order or sign up for alerts below.</p>
+            <div class="d-flex flex-wrap gap-3">
+                <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
+                    <span class="m-btn__label">Request for next order</span>
+                </a>
+                <a class="m-btn-outline" asp-page="/Catalog">Browse catalog</a>
+            </div>
         </div>
     }
 </section>
@@ -451,7 +431,7 @@
                     </div>
                 }
             </div>
-            @if (isOwner)
+            @if (isEditing)
             {
                 <a class="owner-photo-edit-link mt-2" asp-page="/Owner/SiteContent" asp-fragment="site-photos-drop">
                     <icon name="edit" size="13"/>
@@ -565,7 +545,7 @@
                     </div>
                 }
             </div>
-            @if (isOwner)
+            @if (isEditing)
             {
                 <a class="owner-photo-edit-link owner-photo-edit-link--light mt-3" asp-page="/Owner/SiteContent" asp-fragment="site-photos-about">
                     <icon name="edit" size="13"/>

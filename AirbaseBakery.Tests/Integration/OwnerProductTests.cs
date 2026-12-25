@@ -41,7 +41,7 @@ public class OwnerProductTests
         Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
         product.PriceCents.Should().Be(550);
         product.ImagePath.Should().NotBeNull();
-        (await client.GetStringAsync("/Catalog")).Should().Contain("Fresh roll").And.Contain("$5.50");
+        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().Contain("Fresh roll").And.Contain("$5.50");
     }
 
     [Test]
@@ -72,7 +72,7 @@ public class OwnerProductTests
         await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
 
         (await client.GetStringAsync("/Owner/Products")).Should().Contain("is put away");
-        (await client.GetStringAsync("/Catalog")).Should().NotContain("Fresh roll");
+        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().NotContain("Fresh roll");
     }
 
     [Test]
@@ -180,7 +180,7 @@ public class OwnerProductTests
         HttpClient client = await factory.CreateOwnerBrowserAsync();
         await SeedReorderedBunsAsync(factory, client);
 
-        string catalog = await client.GetStringAsync("/Catalog");
+        string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
 
         catalog.Should().Contain("Delta bun").And.Contain("Alpha bun");
         catalog.IndexOf("Delta bun", StringComparison.Ordinal)
@@ -223,7 +223,7 @@ public class OwnerProductTests
         (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id == sixth.Id))).IsFavorite.Should()
             .BeFalse("the editor cannot exceed five favorites either");
 
-        string home = await client.GetStringAsync("/");
+        string home = await factory.CreateBrowser().GetStringAsync("/");
 
         home.Should().Contain("Charlie bun").And.Contain("Alpha bun").And.NotContain("Foxtrot bun");
         home.IndexOf("Charlie bun", StringComparison.Ordinal)

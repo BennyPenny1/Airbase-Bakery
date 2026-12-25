@@ -13,7 +13,8 @@
 @model SiteCopy
 @{
     string path = Context.Request.Path.Value ?? "/";
-    bool isOwnerArea = path.StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);
+    bool isOwnerArea = AdminModeMiddleware.IsAdminScreen(Context);
+    bool isCustomer = SignInManager.IsSignedIn(User) && !User.IsInRole(Roles.Owner);
 
     string? Current(string prefix)
     {
@@ -129,17 +130,6 @@
             {
                 <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">Ordering is paused</a></p>
             }
-            <form class="nav__note m-text-4" method="post" action="~/customer-view/start" asp-antiforgery="true" hx-boost="false">
-                <button type="submit" class="nav__view-as m-link">View as a customer</button>
-            </form>
-            <p class="nav__note m-text-4">
-                <a class="nav__back-storefront m-link" asp-area="" asp-page="/Index">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
-                        <path d="M19 12H5M11 6l-6 6 6 6"/>
-                    </svg>
-                    <span>Go to the shop</span>
-                </a>
-            </p>
         </div>
     </nav>
 }
@@ -147,11 +137,9 @@ else
 {
     PickupDaySnapshot? nextPickup = null;
     Attention.Counts waiting = Attention.Counts.None;
-    int ownerJobs = 0;
     try
     {
         waiting = await Attention.GetAsync();
-        ownerJobs = waiting.Requests + waiting.FailedEmails;
         List<PickupDaySnapshot> upcoming = await Schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         nextPickup = upcoming.FirstOrDefault(p => p.IsOrderable);
     }
@@ -167,21 +155,17 @@ else
             <li><a class="m-link m-text-4" asp-area="" asp-page="/CustomRequest" asp-route-reason="date" aria-current="@Current("/CustomRequest")">Custom orders</a></li>
             <li><a class="m-link m-text-4" asp-area="" asp-page="/About" aria-current="@Current("/About")">About</a></li>
             <li><a class="m-link m-text-4" asp-area="" asp-page="/Contact" aria-current="@Current("/Contact")">Contact</a></li>
-            @if (SignInManager.IsSignedIn(User))
+            @if (isCustomer)
             {
                 <li><a class="m-link m-text-4" asp-area="" asp-page="/Orders" aria-current="@Current("/Orders")">My orders</a></li>
-                <li><a class="m-link m-text-4" asp-area="" asp-page="@(Attention.IsOwner ? "/Owner/Messages/Index" : "/Messages/Index")" aria-current="@Current("/Messages")"><span>Messages</span>@if (waiting.Messages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.Messages<span class="visually-hidden"> new</span></span>}</a></li>
+                <li><a class="m-link m-text-4" asp-area="" asp-page="/Messages/Index" aria-current="@Current("/Messages")"><span>Messages</span>@if (waiting.Messages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.Messages<span class="visually-hidden"> new</span></span>}</a></li>
                 <li><a class="m-link m-text-4" asp-area="Identity" asp-page="/Account/Manage/Index" aria-current="@Current("/Identity/Account/Manage")">Account</a></li>
-                @if (User.IsInRole(Roles.Owner))
-                {
-                    <li><a class="m-link m-text-4 nav__owner-link" asp-area="" asp-page="/Owner/Index" aria-current="@Current("/Owner")"><span>Owner tools</span>@if (ownerJobs > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@ownerJobs<span class="visually-hidden"> waiting</span></span>}</a></li>
-                }
             }
         </ul>
 
         <div class="nav__rail-foot">
             <div class="nav__mobile-auth">
-                @if (SignInManager.IsSignedIn(User))
+                @if (isCustomer)
                 {
                     <form asp-area="Identity"
                           asp-page="/Account/Logout"
@@ -191,7 +175,7 @@ else
                         <button type="submit" class="m-btn-outline m-btn--block">Log out</button>
                     </form>
                 }
-                else
+                else if (!SignInManager.IsSignedIn(User))
                 {
                     <div class="d-flex flex-wrap gap-2">
                         <a class="m-btn-outline" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@comeBack">Sign in</a>

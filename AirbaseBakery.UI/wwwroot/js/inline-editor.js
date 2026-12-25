@@ -106,17 +106,19 @@
 
     function mountBar() {
         document.getElementById("ld-inline-bar")?.remove();
-        if (!document.querySelector(FIELD)) {
+        // The menu can swap an admin page in without reloading; the editor belongs to shop pages only.
+        if (document.querySelector(".site-header--owner")) {
             setEditing(false);
             return;
         }
 
         const bar = create("div", "ld-inline-bar", { id: "ld-inline-bar" });
-        const toggle = create("button", "ld-inline-bar-btn is-primary", { id: "ld-inline-toggle-btn", type: "button" });
-        toggle.addEventListener("click", () => setEditing(!editing));
-        bar.append(
-            toggle,
-            create("a", "ld-inline-bar-btn", { href: "/Owner/SiteContent", textContent: "Photos & editor" }));
+        if (document.querySelector(FIELD)) {
+            const toggle = create("button", "ld-inline-bar-btn is-primary", { id: "ld-inline-toggle-btn", type: "button" });
+            toggle.addEventListener("click", () => setEditing(!editing));
+            bar.append(toggle);
+        }
+        bar.append(create("a", "ld-inline-bar-btn", { href: "/Owner/SiteContent", textContent: "Back to admin" }));
         document.body.append(bar);
         setEditing(editing);
     }

@@ -15,7 +15,6 @@
     }
 
     string carouselId = "pickup-bake-photos-" + day.PickupDay.Id + "-" + product.Id;
-    bool isOwner = User.IsInRole(Roles.Owner);
     int minimum = Math.Max(1, product.MinimumQuantity);
     int maxOrderable = item.MaxOrderableQuantity;
     bool paused = ViewData["OrdersPaused"] is true;
@@ -195,14 +194,7 @@
             </details>
         }
 
-        @if (isOwner)
-        {
-            <div class="mt-auto pt-2 d-flex gap-2">
-                <a class="m-btn-outline btn-sm flex-grow-1" asp-page="/Owner/PickupDateWizard" asp-route-id="@day.PickupDay.Id">Edit lineup &amp; stock</a>
-                <a class="btn btn-outline-secondary btn-sm" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id">Edit this bake</a>
-            </div>
-        }
-        else if (!canOrder)
+        @if (!canOrder)
         {
             <div class="mt-auto pt-2">
                 <button type="button" class="m-btn m-btn--block" disabled>

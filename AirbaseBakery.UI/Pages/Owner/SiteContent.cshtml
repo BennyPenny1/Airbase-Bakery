@@ -21,7 +21,7 @@
 </header>
 
 <p class="small text-muted mb-4">
-    You can also change words right on the page: open <a asp-page="/Index">Home</a>, <a asp-page="/About">About Us</a> or <a asp-page="/Catalog">Order</a> and press <strong>Edit page content</strong> in the bottom-right corner.
+    You can also change words right on the page: <a href="~/edit-site?page=/" hx-boost="false">Home</a>, <a href="~/edit-site?page=/About" hx-boost="false">About Us</a>, <a href="~/edit-site?page=/Catalog" hx-boost="false">Order</a> or <a href="~/edit-site?page=/Contact" hx-boost="false">Contact</a>.
 </p>
 
 <nav class="site-content-jump mb-4" aria-label="Jump to section">
@@ -44,7 +44,7 @@
                 To change a roll's own photo, open it in your <a asp-page="/Owner/Products">Catalog</a>.
             </p>
         </div>
-        <a class="m-link m-text-4" asp-page="/Index" target="_blank" rel="noopener">View homepage &rarr;</a>
+        <a class="m-link m-text-4" href="~/edit-site?page=/" hx-boost="false">View homepage &rarr;</a>
     </div>
 
     <div class="row g-4">

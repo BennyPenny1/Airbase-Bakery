@@ -58,10 +58,11 @@ public class SeasonTests
         const string border = "/img/seasons/halloween.svg";
         const string scene = "id=\"season-scene\"";
 
-        (await owner.GetStringAsync("/")).Should().Contain(border).And.Contain(scene).And.Contain("data-effect-name=\"bats\"");
+        HttpClient visitor = factory.CreateBrowser();
+        (await visitor.GetStringAsync("/")).Should().Contain(border).And.Contain(scene).And.Contain("data-effect-name=\"bats\"");
         foreach (string page in new[] { "/Catalog", "/About", "/Contact" })
         {
-            (await owner.GetStringAsync(page)).Should().Contain(border).And.NotContain(scene);
+            (await visitor.GetStringAsync(page)).Should().Contain(border).And.NotContain(scene);
         }
 
         (await owner.GetStringAsync(ThemePage)).Should().NotContain(border).And.NotContain("Happy Halloween");
@@ -71,16 +72,17 @@ public class SeasonTests
     public async Task PaymentPageStaysPlain()
     {
         using StoreFactory factory = On(2027, 10, 8);
-        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        HttpClient customer = factory.CreateBrowser();
+        await customer.RegisterAsync("customer@example.com", fullName: "Cam Customer");
         var order = new Order { PickupDate = InHalloween, PaymentStatus = PaymentStatuses.Pending, };
         await factory.WithDbAsync(async db =>
         {
-            order.CustomerId = (await db.Users.SingleAsync()).Id;
+            order.CustomerId = (await db.Users.SingleAsync(u => u.Email == "customer@example.com")).Id;
             db.Orders.Add(order);
             await db.SaveChangesAsync();
         });
 
-        (await owner.GetStringAsync($"/Checkout?orderId={order.Id}")).Should()
+        (await customer.GetStringAsync($"/Checkout?orderId={order.Id}")).Should()
             .Contain("id=\"nav\"")
             .And.NotContain("/img/seasons/")
             .And.NotContain("id=\"season-scene\"");

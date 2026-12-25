@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "About Us";
     ViewData["Description"] = "Meet the military spouse and mom who bakes every Airbase Bakery cinnamon roll at home.";
-    bool isOwner = User.IsInRole(AirbaseBakery.Core.Security.Roles.Owner);
+    bool isEditing = AdminModeMiddleware.IsEditing(HttpContext);
 }
 @using AirbaseBakery.UI.Controllers
 @model AboutModel
@@ -32,7 +32,7 @@
                 <icon name="brand-wings" size="220"/>
             </div>
         }
-        @if (isOwner)
+        @if (isEditing)
         {
             <figcaption class="about-photo-caption">
                 <a class="owner-photo-edit-link" asp-page="/Owner/SiteContent" asp-fragment="site-photos-aboutpage">

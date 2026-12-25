@@ -9,17 +9,11 @@
             <a class="m-link m-text-4 dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Account</a>
             <ul class="dropdown-menu dropdown-menu-end ld-dropdown">
                 <li><span class="dropdown-item-text small text-muted text-truncate d-block ld-dropdown-user">@User.Identity?.Name</span></li>
-                @if (User.IsInRole(Roles.Owner))
+                @if (!User.IsInRole(Roles.Owner))
                 {
-                    <li><a class="dropdown-item" asp-area="" asp-page="/Owner/Index">Owner tools</a></li>
-                    <li>
-                        <form method="post" action="~/customer-view/start" asp-antiforgery="true" hx-boost="false">
-                            <button type="submit" class="dropdown-item">View as a customer</button>
-                        </form>
-                    </li>
+                    <li><a class="dropdown-item" asp-area="" asp-page="/Orders">My orders</a></li>
+                    <li><a class="dropdown-item" asp-area="" asp-page="/Messages/Index">Messages</a></li>
                 }
-                <li><a class="dropdown-item" asp-area="" asp-page="/Orders">My orders</a></li>
-                <li><a class="dropdown-item" asp-area="" asp-page="/Messages/Index">Messages</a></li>
                 <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Account settings</a></li>
                 <li><hr class="dropdown-divider"/></li>
                 <li>

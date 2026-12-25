@@ -17,7 +17,7 @@ public class OwnerSiteContentTests
     {
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
-        (await client.GetStringAsync("/About")).Should().Contain("Welcome to Airbase Bakery").And.Contain("Psalm 34:8");
+        (await factory.CreateBrowser().GetStringAsync("/About")).Should().Contain("Welcome to Airbase Bakery").And.Contain("Psalm 34:8");
         var copy = new Dictionary<string, string>
         {
             ["Copy.HomeAboutHeading"] = "About our kitchen",
@@ -37,16 +37,16 @@ public class OwnerSiteContentTests
 
         (await client.PostFormAsync(Editor, copy, Editor + "?handler=Copy")).Location().Should().Be(Editor);
 
-        (await client.GetStringAsync("/")).Should()
+        (await factory.CreateBrowser().GetStringAsync("/")).Should()
             .Contain("About our kitchen")
             .And.Contain("I bake every batch by hand.")
             .And.Contain("Custom hangar headline")
             .And.Contain("Get roll alerts");
-        (await client.GetStringAsync("/About")).Should()
+        (await factory.CreateBrowser().GetStringAsync("/About")).Should()
             .Contain("Meet the baker")
             .And.Contain("My updated story.")
             .And.Contain("1 Corinthians 16:14");
-        (await client.GetStringAsync("/Catalog")).Should()
+        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should()
             .Contain("A neighborhood bakery.")
             .And.Contain("Weekend bake menu")
             .And.NotContain("Psalm 34:8", "the footer verse was cleared");
@@ -77,6 +77,7 @@ public class OwnerSiteContentTests
     {
         using var factory = new StoreFactory();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await owner.GetAsync("/edit-site");
         (await owner.GetStringAsync("/")).Should().Contain("data-inline-field=\"Step1StampWord\"");
         (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("data-inline-field");
 
@@ -138,6 +139,7 @@ public class OwnerSiteContentTests
         using var factory = new StoreFactory();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         HttpClient guest = factory.CreateBrowser();
+        await owner.GetAsync("/edit-site");
         (await owner.GetStringAsync("/Contact")).Should().Contain("Edit questions");
         (await guest.GetStringAsync("/Contact")).Should()
             .Contain("What about food allergies?")
@@ -233,14 +235,14 @@ public class OwnerSiteContentTests
         (await client.PostFormAsync(Editor, quote, Editor + "?handler=Testimonial")).Location()
             .Should()
             .Contain("#testimonials");
-        (await client.GetStringAsync("/")).Should().Contain("Delicious &lt;rolls&gt;!", "quotes are HTML-encoded").And.Contain("Sam");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Delicious &lt;rolls&gt;!", "quotes are HTML-encoded").And.Contain("Sam");
 
         int id = await factory.QueryDbAsync(db => db.Testimonials.Select(t => t.Id).SingleAsync());
         quote["input.Quote"] = "Even better warm.";
         await client.PostFormAsync(Editor, quote, Editor + $"?handler=Testimonial&id={id}");
-        (await client.GetStringAsync("/")).Should().Contain("Even better warm.").And.NotContain("Delicious");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Even better warm.").And.NotContain("Delicious");
 
         await client.PostEmptyFormAsync(Editor, Editor + $"?handler=DeleteTestimonial&id={id}");
-        (await client.GetStringAsync("/")).Should().NotContain("What customers say");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("What customers say");
     }
 }
