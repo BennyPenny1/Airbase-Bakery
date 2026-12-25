@@ -1,0 +1,7 @@
+@* "Open in Maps" for a pickup place that is a full address. *@
+@using AirbaseBakery.Core.Services
+@model string
+@if (PickupPlace.MapUrl(Model) is { } url)
+{
+    <a class="map-link" href="@url" target="_blank" rel="noopener">Open in Maps</a>
+}

@@ -86,6 +86,7 @@ Keep production credentials in Azure Key Vault or another deployment secret stor
 | `Maintenance:Enabled`, `Maintenance:BackDate`, `Maintenance:OwnerAccessCode` | Public maintenance page, return date, and optional bypass code. Store the code as a secret. |
 | `Store:TimeZoneId` | Store calendar time zone for sale and pickup dates; defaults to `Europe/London`. Use a server-supported time zone ID and restart the app after changing it. The environment variable is `Store__TimeZoneId`. |
 | `Store:Location`, `Store:Channels`, `Branding:LogoUrl`, `Privacy` | Public contact links, a fallback logo, and privacy notice details. Colors and logos are chosen in the owner tools under Theme & logos. See [appsettings.json](AirbaseBakery.UI/appsettings.json). |
+| `Maps:Key` | Azure Maps key that suggests addresses in the pickup forms. In Key Vault it is `maps-key`. Without it, the pickup address is a plain text box. |
 | `KeyVault:Uri` | Load deployment secrets from Azure Key Vault. Conventional names use `--` for nested keys, for example `Stripe--SecretKey`. Existing aliases are listed in [AzureHosting.cs](AirbaseBakery.UI/Infrastructure/AzureHosting.cs). |
 | `DataProtection:BlobUri`, `DataProtection:KeyVaultKeyId` | Share the Data Protection key ring across instances and wrap it with a Key Vault key. |
 | `Serilog:MinimumLevel` | Log verbosity. Logs are readable in development and JSON elsewhere. |

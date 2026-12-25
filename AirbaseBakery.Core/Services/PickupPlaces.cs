@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using Microsoft.EntityFrameworkCore;
@@ -7,13 +8,23 @@ namespace AirbaseBakery.Core.Services;
 
 /// <summary>When on the day, where, and how an order is handed over. Any of them can be unknown.</summary>
 /// <param name="CancelRule">Until when the customer can cancel for a refund, in words. Null for a custom order, which is agreed by message.</param>
-public sealed record PickupPlace(string? Hours, string? Where, string? Instructions = null, string? CancelRule = null)
+public sealed partial record PickupPlace(string? Hours, string? Where, string? Instructions = null, string? CancelRule = null)
 {
     /// <summary>What customers are told before and after paying, so the last day to cancel is never a surprise.</summary>
     public static string CancelRuleFor(DateOnly? lastDay, DateOnly today) =>
         lastDay is { } day && today <= day
             ? $"Cancel by {day.ToString("dddd, MMMM d", CultureInfo.GetCultureInfo("en-US"))} for a full refund. After that, all orders are final."
             : "All orders for this pickup date are final.";
+
+    /// <summary>A map link for a full address. Null for a loose description ("by the main gate"), which a map would get wrong.</summary>
+    public static string? MapUrl(string? where) =>
+        where is not null && Postcode().IsMatch(where)
+            ? $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(where.Trim())}"
+            : null;
+
+    // A UK postcode, or a US state and ZIP code.
+    [GeneratedRegex(@"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b|\b[A-Z]{2} \d{5}\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Postcode();
 }
 
 /// <summary>Answers "what time, where and how?" for an order, the same way on every page and in every email.</summary>

@@ -1195,8 +1195,8 @@ input[type="search"]::-webkit-search-cancel-button {
     cursor: pointer;
 }
 
-/* Nor under the save bar. */
-html:has(.save-bar) {
+/* Nor under a bar stuck to the bottom. */
+html:has(.save-bar, .finish-bar) {
     scroll-padding-bottom: 5.5rem;
 }
 
@@ -1204,4 +1204,42 @@ html:has(.save-bar) {
 .list-group-item-action:focus {
     background: var(--color-surface-brass);
     color: var(--color-primary);
+}
+
+/* Addresses suggested under a pickup place. */
+.address-field {
+    position: relative;
+}
+
+.address-options {
+    position: absolute;
+    z-index: 20;
+    left: calc(var(--bs-gutter-x, 0px) * 0.5);
+    right: calc(var(--bs-gutter-x, 0px) * 0.5);
+    margin: -1px 0 0;
+    padding: 0;
+    list-style: none;
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.address-options li {
+    padding: 12px 14px;
+    cursor: pointer;
+}
+
+.address-options li + li {
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.address-options li:hover,
+.address-options li[aria-selected="true"] {
+    background: var(--color-surface-brass);
+}
+
+.map-link {
+    display: inline-block;
+    width: fit-content;
+    padding-block: 4px;
+    font-size: 0.9rem;
 }

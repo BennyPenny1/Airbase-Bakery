@@ -46,7 +46,7 @@ public static partial class CustomerEmails
                       EmailLayout.Code("Pickup code", code, "Save this email and show the code at pickup as proof of purchase.") +
                       EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));
-        AddInstructions(text, ref html, place.Instructions);
+        AddDirections(text, ref html, place);
         if (place.CancelRule is { } cancelRule)
         {
             text.Add(cancelRule);
@@ -73,7 +73,7 @@ public static partial class CustomerEmails
         string html = EmailLayout.Paragraph($"Good news! Your order #{order.Id} is ready for pickup.") +
                       EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(order.Items.Select(x => (x.ProductName, $"× {x.Quantity}")));
-        AddInstructions(text, ref html, place.Instructions);
+        AddDirections(text, ref html, place);
         const string thanks = "Thank you for ordering from Airbase Bakery!";
         text.Add(thanks);
         html += EmailLayout.Paragraph(thanks);
@@ -287,7 +287,7 @@ public static partial class CustomerEmails
         const string intro = "The pickup details for your order have changed. Please use the ones below.";
         var text = new List<string> { intro, $"Order #{order.Id}", $"Pickup: {When(order, place)}" };
         string html = EmailLayout.Paragraph(intro) + EmailLayout.Note($"Pickup for order #{order.Id}", When(order, place));
-        AddInstructions(text, ref html, place.Instructions);
+        AddDirections(text, ref html, place);
         const string help = "If this doesn't work for you, reply to this email and I'll help.";
         text.Add(help);
         html += EmailLayout.Paragraph(help);
@@ -297,15 +297,21 @@ public static partial class CustomerEmails
     private static string When(Order order, PickupPlace place) =>
         string.Join("\n", new[] { LongDate(order.PickupDate), place.Hours, place.Where }.Where(line => line is not null));
 
-    private static void AddInstructions(List<string> text, ref string html, string? instructions)
+    private static void AddDirections(List<string> text, ref string html, PickupPlace place)
     {
-        if (string.IsNullOrWhiteSpace(instructions))
+        if (PickupPlace.MapUrl(place.Where) is { } map)
+        {
+            text.Add($"Open in Maps: {map}");
+            html += $"""<p style="margin:0 0 16px;">{EmailLayout.Link(map, "Open in Maps")}</p>""";
+        }
+
+        if (string.IsNullOrWhiteSpace(place.Instructions))
         {
             return;
         }
 
-        text.Add($"Pickup instructions:\n{instructions}");
-        html += EmailLayout.Note("Pickup instructions", instructions);
+        text.Add($"Pickup instructions:\n{place.Instructions}");
+        html += EmailLayout.Note("Pickup instructions", place.Instructions);
     }
 
     private static string PricedItems(Order order) =>

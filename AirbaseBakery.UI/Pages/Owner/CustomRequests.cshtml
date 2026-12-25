@@ -580,9 +580,9 @@ else
                                                 </select>
                                             </div>
                                         </div>
-                                        <div class="col-md-4">
-                                            <label class="form-label small fw-semibold" for="q-place-@req.Id">Pickup place</label>
-                                            <input class="form-control" id="q-place-@req.Id" name="QuoteInput.Location" maxlength="200" value="@Model.QuoteInput.Location"/>
+                                        <div class="col-md-4 address-field">
+                                            <label class="form-label small fw-semibold" for="q-place-@req.Id">Pickup address</label>
+                                            <partial name="_AddressInput" model='($"q-place-{req.Id}", "QuoteInput.Location", Model.QuoteInput.Location)'/>
                                             @Html.ValidationMessage("QuoteInput.Location", new { @class = "text-danger small" })
                                         </div>
                                         <div class="col-md-8">
@@ -672,5 +672,6 @@ else
 }
 
 @section Scripts {
+    <script src="~/js/address-picker.js" asp-append-version="true" defer></script>
     <script src="~/js/quote-builder.js" asp-append-version="true" defer></script>
 }

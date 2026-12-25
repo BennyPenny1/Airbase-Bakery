@@ -91,6 +91,7 @@ else
                     <div class="cart-pickup__place">
                         <p class="cart-pickup__eyebrow">Where</p>
                         <p class="cart-pickup__where">@pickup.Day.PickupDay.Location</p>
+                        <partial name="_MapLink" model="pickup.Day.PickupDay.Location"/>
                         <p class="mb-0 small preserve-linebreaks">@pickup.Day.PickupDay.Instructions</p>
                     </div>
                 }

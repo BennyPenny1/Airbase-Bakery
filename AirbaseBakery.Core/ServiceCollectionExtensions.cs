@@ -25,6 +25,7 @@ public static class ServiceCollectionExtensions
     {
         services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.Section));
         services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.Section));
+        services.Configure<MapsOptions>(configuration.GetSection(MapsOptions.Section));
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
         services.AddOptions<EmailOptions>()
             .Bind(configuration.GetSection(EmailOptions.Section))
@@ -72,6 +73,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<PickupCutoffNotificationService>();
         services.AddHttpClient(StripeClients.HttpClientName);
         services.AddSingleton<StripeClients>();
+        services.AddHttpClient(AddressSearch.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5));
+        services.AddScoped<AddressSearch>();
         services.AddScoped<StripePaymentIntents>();
         services.AddScoped<OwnerSeeder>();
         services.AddScoped<DatabaseInitializer>();

@@ -62,6 +62,7 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             ["DataProtection:BlobUri"] = null,
             ["Email:Provider"] = null,
             ["Images:Provider"] = "Local",
+            ["Maps:Key"] = null,
             ["Stripe:SecretKey"] = null,
             ["Stripe:WebhookSecret"] = null,
             ["Stripe:PublicOrigin"] = null,

@@ -18,6 +18,7 @@
     @if (place.Where is not null)
     {
         <span>@place.Where</span>
+        <partial name="_MapLink" model="place.Where"/>
     }
     @if (place.Instructions is not null)
     {

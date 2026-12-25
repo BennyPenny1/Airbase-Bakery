@@ -1,0 +1,15 @@
+@* The box for a pickup address. It suggests real ones when address search is set up. *@
+@using AirbaseBakery.Core.Services
+@inject AddressSearch Addresses
+@model (string Id, string Name, string? Value)
+@{ string? search = Addresses.IsOn ? "/owner/addresses" : null; }
+<input class="form-control" id="@Model.Id" name="@Model.Name" value="@Model.Value" maxlength="200" autocomplete="off"
+       placeholder="@(search is null ? "e.g. Base housing, 12 Elm Road" : "Start typing an address")"
+       data-address-search="@search" role="@(search is null ? null : "combobox")"
+       aria-autocomplete="@(search is null ? null : "list")" aria-expanded="@(search is null ? null : "false")"/>
+@if (search is not null)
+{
+    <span class="form-text" data-address-status role="status"></span>
+    <a class="map-link" data-address-map target="_blank" rel="noopener" hidden="@string.IsNullOrWhiteSpace(Model.Value)"
+       href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(Model.Value ?? string.Empty)">Check it on the map</a>
+}

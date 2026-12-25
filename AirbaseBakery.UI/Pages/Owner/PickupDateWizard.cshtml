@@ -119,11 +119,11 @@
 
     <section class="panel mb-4" aria-labelledby="place-heading">
         <h2 id="place-heading" class="h4 mb-1">Where do they pick up?</h2>
-        <p class="text-muted mb-3">Customers see this in their cart, with their order and in their emails.</p>
+        <p class="text-muted mb-3">Everyone can see this on the Order page. It is also in the cart, with their order and in their emails.</p>
         <div class="row g-3">
-            <div class="col-md-5">
-                <label class="form-label" asp-for="Input.Location">Place</label>
-                <input class="form-control" asp-for="Input.Location" placeholder="e.g. Base housing, 12 Elm Road"/>
+            <div class="col-md-5 address-field">
+                <label class="form-label" asp-for="Input.Location">Address</label>
+                <partial name="_AddressInput" model='("Input_Location", "Input.Location", Model.Input.Location)'/>
                 <span asp-validation-for="Input.Location" class="text-danger small"></span>
             </div>
             <div class="col-md-7">
@@ -438,5 +438,6 @@
 
 @section Scripts {
     <script src="~/lib/fullcalendar/index.global.min.js"></script>
+    <script src="~/js/address-picker.js" asp-append-version="true"></script>
     <script src="~/js/pickup-wizard.js" asp-append-version="true"></script>
 }

@@ -195,6 +195,7 @@ else
         {
             <div class="alert alert-info mb-4">
                 <strong>Pick up at @selected.PickupDay.Location</strong>
+                <partial name="_MapLink" model="selected.PickupDay.Location"/>
                 <span class="d-block small mt-1 preserve-linebreaks">@selected.PickupDay.Instructions</span>
             </div>
         }
