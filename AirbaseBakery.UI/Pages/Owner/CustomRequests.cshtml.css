@@ -79,7 +79,7 @@
 .quote-line-head,
 .quote-line-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 86px 140px 96px;
+    grid-template-columns: minmax(0, 1fr) 112px 130px 90px;
     gap: var(--sp-3);
     align-items: center;
 }
