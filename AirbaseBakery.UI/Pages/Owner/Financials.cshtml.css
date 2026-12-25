@@ -57,15 +57,25 @@
         width: 100%;
     }
 
-    .finance-toolbar nav.segmented-control {
+    .finance-toolbar .segmented-control {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
+        gap: var(--hairline);
         width: 100%;
+        background: var(--color-primary);
     }
 
     .finance-toolbar ::deep .seg-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
         padding-inline: 0.25rem;
-        text-align: center;
+        border-right: 0;
+    }
+
+    .finance-toolbar ::deep .seg-btn:not(.active) {
+        background: var(--color-surface);
     }
 }
 

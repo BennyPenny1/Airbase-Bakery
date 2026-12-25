@@ -143,3 +143,12 @@
     background: var(--color-surface);
     color: var(--color-primary);
 }
+
+/* Bootstrap turns switched-off buttons blue. */
+.btn:disabled,
+.btn.disabled {
+    color: var(--bs-btn-color);
+    background-color: var(--bs-btn-bg);
+    border-color: var(--bs-btn-border-color);
+    opacity: 0.5;
+}
