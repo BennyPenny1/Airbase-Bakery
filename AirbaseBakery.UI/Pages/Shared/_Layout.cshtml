@@ -155,7 +155,7 @@
     @if (CustomerViewMiddleware.IsActive(Context))
     {
         <form class="ld-inline-bar customer-view-bar" method="post" action="~/customer-view/stop" asp-antiforgery="true">
-            <span class="customer-view-bar__note">You're seeing the site as a customer</span>
+            <span class="ld-inline-bar__note"><icon name="users" size="16"/> Viewing as a customer</span>
             <button type="submit" class="ld-inline-bar-btn is-primary">Back to admin</button>
         </form>
     }

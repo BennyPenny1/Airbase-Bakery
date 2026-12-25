@@ -102,6 +102,7 @@
     bottom: 0;
     left: 0;
     width: var(--rail-width);
+    height: auto; /* a popover is otherwise as tall as its links, and a long menu couldn't scroll */
     padding: 2.2rem 1.4rem 2rem;
     background: var(--color-surface);
     border-right: var(--hairline) solid var(--color-primary);
@@ -169,25 +170,28 @@
 
 /* Owner tools: one left edge for labels, links and buttons; numbers only where something is waiting. */
 #nav .nav__rail--owner {
-    padding: 1.5rem 1.25rem 1.25rem;
+    padding: 2rem 1.25rem 1.5rem;
     gap: 1.5rem;
 }
 
+/* On a short screen only the links scroll, so the button under them stays in reach. */
 #nav .nav__groups {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 2rem;
+    min-height: 0;
+    overflow-y: auto;
 }
 
-#nav .nav__owner-cta {
-    width: 100%;
+#nav .nav__view-as {
     min-height: 2.5rem;
-    padding: 0.45rem 0.6rem 0.4rem;
-    font-size: 0.78rem;
+    padding: 0.45rem 0.5rem 0.4rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
 }
 
 #nav .nav__group-label {
-    margin: 0 0 0.6rem;
+    margin: 0 0 0.75rem;
     color: var(--color-muted);
     font-family: var(--font-2);
     font-size: 0.8rem;
@@ -195,7 +199,7 @@
 }
 
 #nav .nav__rail--owner .nav__list {
-    gap: 0.2rem;
+    gap: 0.35rem;
     text-align: left;
 }
 
@@ -204,7 +208,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.32rem 0 0.26rem;
+    padding: 0.45rem 0 0.39rem;
     font-size: 0.8rem;
     letter-spacing: 0.04em;
     line-height: 1.3;
@@ -328,8 +332,9 @@
         letter-spacing: 0;
     }
 
-    #nav .nav__owner-cta {
-        margin-bottom: 0.5rem;
+    #nav .nav__groups {
+        flex: none; /* the whole menu scrolls instead */
+        overflow: visible;
     }
 }
 
@@ -351,31 +356,5 @@
 
     #nav .nav__tools {
         gap: 0.25rem;
-    }
-}
-
-#nav .nav__view-as {
-    min-height: 2.25rem;
-    padding: 0.4rem 0.9rem 0.35rem;
-    font-size: 0.78rem;
-    white-space: nowrap;
-}
-
-.nav__view-as-short {
-    display: none;
-}
-
-@media (max-width: 540px) {
-    .nav__view-as-long {
-        display: none;
-    }
-
-    .nav__view-as-short {
-        display: inline;
-    }
-
-    #nav .nav__view-as {
-        padding-inline: 0.6rem;
-        font-size: 0.7rem;
     }
 }

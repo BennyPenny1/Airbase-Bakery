@@ -1,5 +1,12 @@
 // Content & photos: show the photo each spot will get, whether it's a new file or one of the roll photos.
 (function () {
+    // The browser can't point at a mistake inside a closed part, so open it first.
+    document.querySelectorAll(".copy-part").forEach(function (part) {
+        part.addEventListener("invalid", function () {
+            part.open = true;
+        }, true);
+    });
+
     document.querySelectorAll("[data-photo-slot]").forEach(function (slot) {
         var file = slot.querySelector("input[type=file]");
         var pick = slot.querySelector("select");

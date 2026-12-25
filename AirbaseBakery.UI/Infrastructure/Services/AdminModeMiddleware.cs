@@ -37,6 +37,13 @@ public sealed class AdminModeMiddleware(RequestDelegate next)
         Path = "/", HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, IsEssential = true
     };
 
+    /// <summary>Addresses that are only ever used by the owner, as the owner.</summary>
+    public static bool IsAdminAddress(PathString path) =>
+        path.StartsWithSegments(Dashboard, StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/edit-site") ||
+        path.StartsWithSegments("/theme-preview") ||
+        path.StartsWithSegments("/customer-view/start");
+
     /// <summary>The owner is on a shop page to change how it looks or reads.</summary>
     public static bool IsEditing(HttpContext context) => context.Items.ContainsKey(EditingKey);
 
@@ -87,7 +94,7 @@ public sealed class AdminModeMiddleware(RequestDelegate next)
     }
 
     /// <summary>False for a page refreshing part of itself in another tab.</summary>
-    private static bool IsNavigation(HttpRequest request) =>
+    public static bool IsNavigation(HttpRequest request) =>
         !request.Headers.ContainsKey("HX-Request") || request.Headers.ContainsKey("HX-Boosted");
 
     private static Task GoTo(HttpContext context, string page)

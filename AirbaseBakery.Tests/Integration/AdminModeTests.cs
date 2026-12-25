@@ -31,7 +31,7 @@ public class AdminModeTests
         using var factory = new StoreFactory();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        (await owner.GetStringAsync(page)).Should().Contain(AdminMenu).And.Contain("See the site as a customer")
+        (await owner.GetStringAsync(page)).Should().Contain(AdminMenu).And.Contain("See site as customer")
             .And.NotContain("My orders").And.NotContain("data-cart-count");
     }
 

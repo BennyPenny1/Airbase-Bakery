@@ -4,6 +4,8 @@
 @model SiteContentModel
 @{
     ViewData["Title"] = "Content & photos";
+    // Closed parts would hide what went wrong.
+    bool hasErrors = !ViewData.ModelState.IsValid;
     (string Key, string Field, string Title, string Where, string Shape, string Empty, string? Path)[] photoSlots =
     [
         ("hero", "Hero", "Main photo", "The big photo at the top of the homepage.", "portrait", "Uses a roll photo", Model.Copy.HeroPhotoPath),
@@ -20,23 +22,33 @@
     <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Theme">Theme &amp; logos</a>
 </header>
 
-<p class="small text-muted mb-4">
-    You can also change words right on the page: <a href="~/edit-site?page=/" hx-boost="false">Home</a>, <a href="~/edit-site?page=/About" hx-boost="false">About Us</a>, <a href="~/edit-site?page=/Catalog" hx-boost="false">Order</a> or <a href="~/edit-site?page=/Contact" hx-boost="false">Contact</a>.
-</p>
+<section class="live-editor mb-4" aria-labelledby="live-editor-heading">
+    <div>
+        <h2 id="live-editor-heading" class="live-editor__title">Edit right on your site</h2>
+        <p class="live-editor__text">Open a page the way customers see it, then click any words to change them.</p>
+    </div>
+    <div class="live-editor__pages" hx-boost="false">
+        <a class="m-btn-2" href="~/edit-site?page=/"><span class="m-btn__label">Edit homepage</span></a>
+        <a class="m-btn-2" href="~/edit-site?page=/About"><span class="m-btn__label">Edit About page</span></a>
+        <a class="m-btn-2" href="~/edit-site?page=/Catalog"><span class="m-btn__label">Edit Order page</span></a>
+        <a class="m-btn-2" href="~/edit-site?page=/Contact"><span class="m-btn__label">Edit Contact page</span></a>
+    </div>
+</section>
 
+<h2 class="h4 mb-1">Or change it here</h2>
+<p class="small text-muted mb-3">Everything below is grouped by the page it shows on.</p>
 <nav class="site-content-jump mb-4" aria-label="Jump to section">
     <a class="m-btn-outline btn-sm" href="#site-photos">Photos</a>
-    <a class="m-btn-outline btn-sm" href="#copy-banner">Banner &amp; pickup</a>
-    <a class="m-btn-outline btn-sm" href="#copy-hero">Top of the homepage</a>
-    <a class="m-btn-outline btn-sm" href="#copy-steps">Lineup &amp; steps</a>
-    <a class="m-btn-outline btn-sm" href="#copy-alerts">Pickup emails &amp; order page</a>
-    <a class="m-btn-outline btn-sm" href="#copy-about">About &amp; footer</a>
-    <a class="m-btn-outline btn-sm" href="#questions">Common questions</a>
+    <a class="m-btn-outline btn-sm" href="#copy-home">Homepage</a>
     <a class="m-btn-outline btn-sm" href="#testimonials">Testimonials</a>
+    <a class="m-btn-outline btn-sm" href="#copy-about">About page</a>
+    <a class="m-btn-outline btn-sm" href="#copy-order">Order page</a>
+    <a class="m-btn-outline btn-sm" href="#questions">Contact page</a>
+    <a class="m-btn-outline btn-sm" href="#copy-shared">Every page</a>
 </nav>
 
 <form method="post" asp-page-handler="Photos" enctype="multipart/form-data" id="site-photos" class="panel mb-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div class="page-card__head">
         <div>
             <h2 class="h4 mb-1">Photos</h2>
             <p class="small text-muted mb-0">
@@ -44,7 +56,10 @@
                 To change a roll's own photo, open it in your <a asp-page="/Owner/Products">Catalog</a>.
             </p>
         </div>
-        <a class="m-link m-text-4" href="~/edit-site?page=/" hx-boost="false">View homepage &rarr;</a>
+        <div class="page-card__links" hx-boost="false">
+            <a class="m-btn-outline btn-sm" href="~/edit-site?page=/">View homepage</a>
+            <a class="m-btn-outline btn-sm" href="~/edit-site?page=/About">View About page</a>
+        </div>
     </div>
 
     <div class="row g-4">
@@ -99,141 +114,214 @@
 <form method="post" asp-page-handler="Copy" class="d-flex flex-column gap-4 mb-4">
     <div asp-validation-summary="All" class="alert alert-danger mb-0" role="alert"></div>
 
-    <section id="copy-banner" class="panel" aria-labelledby="copy-banner-heading">
-        <p class="m-text-3 mb-1">Every page</p>
-        <h2 id="copy-banner-heading" class="h4 mb-3">Banner &amp; pickup</h2>
-        <div class="row g-3">
-            <site-copy-input for="Copy.AnnouncementBar" class="col-lg-6">Leave blank to hide the banner.</site-copy-input>
-            <site-copy-input for="Copy.PickupInstructions" class="col-lg-6">General pickup info for the home and contact pages. Each pickup date has its own place and instructions, which customers see in their cart and with their order.</site-copy-input>
-            <div class="col-md-4">
-                <label class="form-label" for="privacy-last-updated">Privacy notice last updated</label>
-                <input class="form-control"
-                       id="privacy-last-updated"
-                       name="privacyLastUpdated"
-                       type="date"
-                       value="@Model.PrivacyLastUpdated.ToString("yyyy-MM-dd")"/>
-                <div class="form-text">Displayed at the bottom of your <a asp-page="/Privacy">Privacy page</a>.</div>
+    <section id="copy-home" class="panel" aria-labelledby="copy-home-heading">
+        <div class="page-card__head">
+            <div>
+                <h2 id="copy-home-heading" class="h4 mb-1">Homepage</h2>
+                <p class="small text-muted mb-0">Gray example text is what customers see while a box is blank.</p>
+            </div>
+            <div class="page-card__links" hx-boost="false">
+                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/">View homepage</a>
             </div>
         </div>
-    </section>
-
-    <section id="copy-hero" class="panel" aria-labelledby="copy-hero-heading">
-        <p class="m-text-3 mb-1">Homepage</p>
-        <h2 id="copy-hero-heading" class="h4 mb-1">Top of the homepage</h2>
-        <p class="small text-muted mb-3">Gray example text is what customers see while a field is blank.</p>
-        <div class="row g-3">
-            <site-copy-input for="Copy.HeroKickerTop" class="col-md-6"></site-copy-input>
-            <site-copy-input for="Copy.HeroKickerBottom" class="col-md-6"></site-copy-input>
-            <site-copy-input for="Copy.HeroHeading" class="col-12"></site-copy-input>
-            <site-copy-input for="Copy.HeroDescription" class="col-12" rows="3"></site-copy-input>
-        </div>
-    </section>
-
-    <section id="copy-steps" class="panel" aria-labelledby="copy-steps-heading">
-        <p class="m-text-3 mb-1">Homepage</p>
-        <h2 id="copy-steps-heading" class="h4 mb-1">Lineup &amp; steps</h2>
-        <p class="small text-muted mb-3">Each step has a stamp: one word in the middle, and two short sayings around the ring.</p>
-        <div class="row g-3">
-            <site-copy-input for="Copy.MenuIntro" class="col-12"></site-copy-input>
-            <site-copy-input for="Copy.OrderingHeading" class="col-md-5"></site-copy-input>
-            <site-copy-input for="Copy.OrderingIntro" class="col-md-7"></site-copy-input>
-            <div class="col-lg-6">
-                <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
-                    <p class="m-text-3 col-12 mb-0">Step 01</p>
-                    <site-copy-input for="Copy.Step1Title" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step1Body" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step1StampWord" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step1StampTop" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.Step1StampBottom" class="col-sm-6"></site-copy-input>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Top of the page</summary>
+            <div class="row g-3">
+                <site-copy-input for="Copy.HeroKickerTop" class="col-md-6"></site-copy-input>
+                <site-copy-input for="Copy.HeroKickerBottom" class="col-md-6"></site-copy-input>
+                <site-copy-input for="Copy.HeroHeading" class="col-12"></site-copy-input>
+                <site-copy-input for="Copy.HeroDescription" class="col-12" rows="3"></site-copy-input>
+            </div>
+        </details>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Next pickup lineup</summary>
+            <div class="row g-3">
+                <site-copy-input for="Copy.MenuIntro" class="col-12"></site-copy-input>
+            </div>
+        </details>
+        <details class="copy-part" open="@hasErrors">
+            <summary>How pickup works</summary>
+            <p class="small text-muted mb-3">Each step has a stamp: one word in the middle, and two short sayings around the ring.</p>
+            <div class="row g-3">
+                <site-copy-input for="Copy.OrderingHeading" class="col-md-5"></site-copy-input>
+                <site-copy-input for="Copy.OrderingIntro" class="col-md-7"></site-copy-input>
+                <div class="col-lg-6">
+                    <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                        <p class="m-text-3 col-12 mb-0">Step 01</p>
+                        <site-copy-input for="Copy.Step1Title" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step1Body" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step1StampWord" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step1StampTop" class="col-sm-6"></site-copy-input>
+                        <site-copy-input for="Copy.Step1StampBottom" class="col-sm-6"></site-copy-input>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                        <p class="m-text-3 col-12 mb-0">Step 02</p>
+                        <site-copy-input for="Copy.Step2Title" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step2Body" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step2StampWord" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step2StampTop" class="col-sm-6"></site-copy-input>
+                        <site-copy-input for="Copy.Step2StampBottom" class="col-sm-6"></site-copy-input>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                        <p class="m-text-3 col-12 mb-0">Step 03</p>
+                        <site-copy-input for="Copy.Step3Title" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step3Body" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step3StampWord" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step3StampTop" class="col-sm-6"></site-copy-input>
+                        <site-copy-input for="Copy.Step3StampBottom" class="col-sm-6"></site-copy-input>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                        <p class="m-text-3 col-12 mb-0">Step 04</p>
+                        <site-copy-input for="Copy.Step4Title" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step4Body" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step4StampWord" class="col-12"></site-copy-input>
+                        <site-copy-input for="Copy.Step4StampTop" class="col-sm-6"></site-copy-input>
+                        <site-copy-input for="Copy.Step4StampBottom" class="col-sm-6"></site-copy-input>
+                    </div>
                 </div>
             </div>
-            <div class="col-lg-6">
-                <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
-                    <p class="m-text-3 col-12 mb-0">Step 02</p>
-                    <site-copy-input for="Copy.Step2Title" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step2Body" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step2StampWord" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step2StampTop" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.Step2StampBottom" class="col-sm-6"></site-copy-input>
-                </div>
+        </details>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Pickup email signup</summary>
+            <div class="row g-3">
+                <site-copy-input for="Copy.DropAlertsHeading" class="col-md-6"></site-copy-input>
+                <site-copy-input for="Copy.DropAlertsBody" class="col-md-6"></site-copy-input>
+                <site-copy-input for="Copy.DropAlertsStampWord" class="col-12"></site-copy-input>
+                <site-copy-input for="Copy.DropAlertsStampTop" class="col-sm-6"></site-copy-input>
+                <site-copy-input for="Copy.DropAlertsStampBottom" class="col-sm-6"></site-copy-input>
             </div>
-            <div class="col-lg-6">
-                <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
-                    <p class="m-text-3 col-12 mb-0">Step 03</p>
-                    <site-copy-input for="Copy.Step3Title" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step3Body" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step3StampWord" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step3StampTop" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.Step3StampBottom" class="col-sm-6"></site-copy-input>
-                </div>
+        </details>
+        <details class="copy-part" open="@hasErrors">
+            <summary>About me</summary>
+            <div class="row g-3">
+                <site-copy-input for="Copy.HomeAboutHeading" class="col-12"></site-copy-input>
+                <site-copy-input for="Copy.HomeAboutBody" class="col-12" rows="5"></site-copy-input>
+                <site-copy-input for="Copy.HomeAboutStampWord" class="col-12"></site-copy-input>
+                <site-copy-input for="Copy.HomeAboutStampTop" class="col-sm-6"></site-copy-input>
+                <site-copy-input for="Copy.HomeAboutStampBottom" class="col-sm-6"></site-copy-input>
             </div>
-            <div class="col-lg-6">
-                <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
-                    <p class="m-text-3 col-12 mb-0">Step 04</p>
-                    <site-copy-input for="Copy.Step4Title" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step4Body" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step4StampWord" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.Step4StampTop" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.Step4StampBottom" class="col-sm-6"></site-copy-input>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section id="copy-alerts" class="panel" aria-labelledby="copy-alerts-heading">
-        <p class="m-text-3 mb-1">Homepage and Order page</p>
-        <h2 id="copy-alerts-heading" class="h4 mb-3">Pickup emails &amp; order page</h2>
-        <div class="row g-3">
-            <site-copy-input for="Copy.DropAlertsHeading" class="col-md-6"></site-copy-input>
-            <site-copy-input for="Copy.CatalogHeading" class="col-md-6"></site-copy-input>
-            <site-copy-input for="Copy.DropAlertsBody" class="col-md-6"></site-copy-input>
-            <site-copy-input for="Copy.CatalogSubtitle" class="col-md-6"></site-copy-input>
-            <site-copy-input for="Copy.DropAlertsStampWord" class="col-12"></site-copy-input>
-            <site-copy-input for="Copy.DropAlertsStampTop" class="col-sm-6"></site-copy-input>
-            <site-copy-input for="Copy.DropAlertsStampBottom" class="col-sm-6"></site-copy-input>
-        </div>
+        </details>
     </section>
 
     <section id="copy-about" class="panel" aria-labelledby="copy-about-heading">
-        <p class="m-text-3 mb-1">Homepage, About page and footer</p>
-        <h2 id="copy-about-heading" class="h4 mb-1">About &amp; footer</h2>
-        <div class="row g-4 mt-1">
-            <fieldset class="col-lg-6">
-                <legend class="h5">Homepage &amp; footer</legend>
-                <site-copy-input for="Copy.HomeAboutHeading" class="mb-3"></site-copy-input>
-                <site-copy-input for="Copy.HomeAboutBody" class="mb-3" rows="5"></site-copy-input>
-                <div class="row g-2 mb-3">
-                    <site-copy-input for="Copy.HomeAboutStampWord" class="col-12"></site-copy-input>
-                    <site-copy-input for="Copy.HomeAboutStampTop" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.HomeAboutStampBottom" class="col-sm-6"></site-copy-input>
-                </div>
-                <site-copy-input for="Copy.FooterAbout" class="mb-3"></site-copy-input>
-                <site-copy-input for="Copy.FooterVerse" class="mb-3">Leave blank to hide it.</site-copy-input>
-                <site-copy-input for="Copy.FooterVerseReference" class="mb-3"></site-copy-input>
-            </fieldset>
-            <fieldset class="col-lg-6">
-                <legend class="h5">About Us page</legend>
-                <div class="row g-2 mb-3">
-                    <site-copy-input for="Copy.AboutKickerTop" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.AboutKickerBottom" class="col-sm-6"></site-copy-input>
-                </div>
-                <site-copy-input for="Copy.AboutHeading" class="mb-3"></site-copy-input>
-                <site-copy-input for="Copy.AboutIntro" class="mb-3"></site-copy-input>
-                <div class="p-3 border mb-3 row g-2 mx-0 site-copy-group">
-                    <site-copy-input for="Copy.Owner1Name" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.Owner1Title" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.Owner1Bio" class="col-12"></site-copy-input>
-                </div>
-                <div class="p-3 border mb-3 row g-2 mx-0 site-copy-group">
-                    <site-copy-input for="Copy.Owner2Name" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.Owner2Title" class="col-sm-6"></site-copy-input>
-                    <site-copy-input for="Copy.Owner2Bio" class="col-12"></site-copy-input>
-                </div>
-                <site-copy-input for="Copy.AboutBody" class="mb-3" rows="5"></site-copy-input>
-                <site-copy-input for="Copy.AboutVerse" class="mb-3">Leave blank to hide it.</site-copy-input>
-                <site-copy-input for="Copy.AboutVerseReference" class="mb-3"></site-copy-input>
-            </fieldset>
+        <div class="page-card__head">
+            <div>
+                <h2 id="copy-about-heading" class="h4 mb-1">About page</h2>
+                <p class="small text-muted mb-0">Your names, story and verse.</p>
+            </div>
+            <div class="page-card__links" hx-boost="false">
+                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/About">View About page</a>
+            </div>
         </div>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Top of the page</summary>
+            <div class="row g-3">
+                <site-copy-input for="Copy.AboutKickerTop" class="col-sm-6"></site-copy-input>
+                <site-copy-input for="Copy.AboutKickerBottom" class="col-sm-6"></site-copy-input>
+                <site-copy-input for="Copy.AboutHeading" class="col-12"></site-copy-input>
+                <site-copy-input for="Copy.AboutIntro" class="col-12"></site-copy-input>
+            </div>
+        </details>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Who you are</summary>
+            <div class="row g-3">
+                <div class="col-lg-6">
+                    <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                        <site-copy-input for="Copy.Owner1Name" class="col-sm-6"></site-copy-input>
+                        <site-copy-input for="Copy.Owner1Title" class="col-sm-6"></site-copy-input>
+                        <site-copy-input for="Copy.Owner1Bio" class="col-12"></site-copy-input>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="p-3 border h-100 row g-2 mx-0 site-copy-group">
+                        <site-copy-input for="Copy.Owner2Name" class="col-sm-6"></site-copy-input>
+                        <site-copy-input for="Copy.Owner2Title" class="col-sm-6"></site-copy-input>
+                        <site-copy-input for="Copy.Owner2Bio" class="col-12"></site-copy-input>
+                    </div>
+                </div>
+            </div>
+        </details>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Your story</summary>
+            <div class="row g-3">
+                <site-copy-input for="Copy.AboutBody" class="col-12" rows="5"></site-copy-input>
+                <site-copy-input for="Copy.AboutVerse" class="col-md-8">Leave blank to hide it.</site-copy-input>
+                <site-copy-input for="Copy.AboutVerseReference" class="col-md-4"></site-copy-input>
+            </div>
+        </details>
+    </section>
+
+    <section id="copy-order" class="panel" aria-labelledby="copy-order-heading">
+        <div class="page-card__head">
+            <div>
+                <h2 id="copy-order-heading" class="h4 mb-1">Order page</h2>
+                <p class="small text-muted mb-0">Where customers pick a date and rolls.</p>
+            </div>
+            <div class="page-card__links" hx-boost="false">
+                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/Catalog">View Order page</a>
+            </div>
+        </div>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Top of the page</summary>
+            <div class="row g-3">
+                <site-copy-input for="Copy.CatalogHeading" class="col-md-6"></site-copy-input>
+                <site-copy-input for="Copy.CatalogSubtitle" class="col-md-6"></site-copy-input>
+            </div>
+        </details>
+    </section>
+
+    <section id="copy-shared" class="panel" aria-labelledby="copy-shared-heading">
+        <div class="page-card__head">
+            <div>
+                <h2 id="copy-shared-heading" class="h4 mb-1">Every page</h2>
+                <p class="small text-muted mb-0">Words that show on more than one page.</p>
+            </div>
+            <div class="page-card__links" hx-boost="false">
+                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/">View homepage</a>
+                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/Contact">View Contact page</a>
+            </div>
+        </div>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Banner</summary>
+            <div class="row g-3">
+                <site-copy-input for="Copy.AnnouncementBar" class="col-12">Leave blank to hide the banner.</site-copy-input>
+            </div>
+        </details>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Pickup info</summary>
+            <p class="small text-muted mb-3">Shows on the homepage and the Contact page. Each pickup date also has its own place and instructions, which customers see in their cart and with their order.</p>
+            <div class="row g-3">
+                <site-copy-input for="Copy.PickupInstructions" class="col-12"></site-copy-input>
+            </div>
+        </details>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Bottom of the page</summary>
+            <div class="row g-3">
+                <site-copy-input for="Copy.FooterAbout" class="col-12"></site-copy-input>
+                <site-copy-input for="Copy.FooterVerse" class="col-md-8">Leave blank to hide it.</site-copy-input>
+                <site-copy-input for="Copy.FooterVerseReference" class="col-md-4"></site-copy-input>
+            </div>
+        </details>
+        <details class="copy-part" open="@hasErrors">
+            <summary>Privacy page</summary>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="privacy-last-updated">Privacy notice last updated</label>
+                    <input class="form-control"
+                           id="privacy-last-updated"
+                           name="privacyLastUpdated"
+                           type="date"
+                           value="@Model.PrivacyLastUpdated.ToString("yyyy-MM-dd")"/>
+                    <div class="form-text">Displayed at the bottom of your <a asp-page="/Privacy">Privacy page</a>.</div>
+                </div>
+            </div>
+        </details>
     </section>
 
     <div class="save-bar">
@@ -243,9 +331,15 @@
 </form>
 
 <section id="questions" class="panel mb-4" aria-labelledby="questions-title">
-    <p class="m-text-3 mb-1">Contact page</p>
-    <h2 id="questions-title" class="h4">Common questions</h2>
-    <p class="small text-muted">Shown in this order. The section is hidden when there are no questions.</p>
+    <div class="page-card__head">
+        <div>
+            <h2 id="questions-title" class="h4 mb-1">Contact page: common questions</h2>
+            <p class="small text-muted mb-0">Shown in this order. The section is hidden when there are no questions.</p>
+        </div>
+        <div class="page-card__links" hx-boost="false">
+            <a class="m-btn-outline btn-sm" href="~/edit-site?page=/Contact">View Contact page</a>
+        </div>
+    </div>
     @foreach (CommonQuestion question in Model.Questions)
     {
         <details class="border-top pt-3 mt-3">
@@ -276,8 +370,15 @@
 </section>
 
 <section id="testimonials" class="panel" aria-labelledby="testimonials-title">
-    <p class="m-text-3 mb-1">Homepage</p>
-    <h2 id="testimonials-title" class="h4">Testimonials</h2>
+    <div class="page-card__head">
+        <div>
+            <h2 id="testimonials-title" class="h4 mb-1">Homepage: testimonials</h2>
+            <p class="small text-muted mb-0">Kind words from your customers.</p>
+        </div>
+        <div class="page-card__links" hx-boost="false">
+            <a class="m-btn-outline btn-sm" href="~/edit-site?page=/">View homepage</a>
+        </div>
+    </div>
     <partial name="_TestimonialForm" model="new Testimonial()"/>
     @foreach (Testimonial testimonial in Model.Testimonials)
     {

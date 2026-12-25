@@ -5,8 +5,8 @@ namespace AirbaseBakery.UI.Infrastructure;
 
 /// <summary>
 /// Lets the owner use the site as a signed-in customer. While the cookie is set, the owner role is left out of each
-/// request, so every page and permission check treats them as any other customer. It can only take the role away:
-/// anyone else who sets the cookie gains nothing.
+/// request, so every shop page and permission check treats them as any other customer. It can only take the role away:
+/// anyone else who sets the cookie gains nothing. Opening an admin address ends it, so there is always a way back.
 /// </summary>
 public sealed class CustomerViewMiddleware(RequestDelegate next)
 {
@@ -40,6 +40,17 @@ public sealed class CustomerViewMiddleware(RequestDelegate next)
         {
             // Signed out, so the next sign-in starts as the owner again.
             Stop(context);
+            return next(context);
+        }
+
+        if (AdminModeMiddleware.IsAdminAddress(context.Request.Path))
+        {
+            // Another tab saving or refreshing an admin tool works too, but doesn't end the visit to the shop.
+            if (HttpMethods.IsGet(context.Request.Method) && AdminModeMiddleware.IsNavigation(context.Request))
+            {
+                Stop(context);
+            }
+
             return next(context);
         }
 

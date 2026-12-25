@@ -66,10 +66,6 @@
 
     <nav class="nav__rail nav__rail--owner" id="nav-rail" aria-label="Owner tools" popover>
         <div class="nav__groups">
-            <a class="m-btn nav__owner-cta" asp-area="" asp-page="/Owner/PickupDateWizard">
-                <span class="m-btn__label">Add pickup date</span>
-            </a>
-
             <div class="nav__group">
                 <ul class="nav__list">
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Index" aria-current="@(isDashboard ? "page" : null)"><span>Dashboard</span></a></li>
@@ -130,6 +126,9 @@
             {
                 <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">Ordering is paused</a></p>
             }
+            <form method="post" action="~/customer-view/start" asp-antiforgery="true" hx-boost="false">
+                <button type="submit" class="m-btn m-btn--block nav__view-as"><span class="m-btn__label">See site as customer</span></button>
+            </form>
         </div>
     </nav>
 }
@@ -198,7 +197,7 @@ else
                 }
                 else
                 {
-                    <span>Next date soon</span>
+                    <span>Coming soon</span>
                 }
             </p>
         </div>

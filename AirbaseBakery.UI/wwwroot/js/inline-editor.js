@@ -5,7 +5,8 @@
 
     const FIELD = "[data-inline-field]";
     const GROUP = "[data-inline-group]";
-    let editing = false;
+    // Words can be clicked right away, except while trying out a season or theme.
+    let editing = !document.querySelector(".look-preview");
 
     function create(tag, className, props = {}) {
         return Object.assign(document.createElement(tag), { className }, props);
@@ -97,10 +98,15 @@
     function setEditing(enabled) {
         editing = enabled;
         document.documentElement.classList.toggle("ld-inline-editing", editing);
+        const note = document.getElementById("ld-inline-note");
         const toggle = document.getElementById("ld-inline-toggle-btn");
+        if (note) {
+            note.textContent = !toggle ? "No words to edit on this page"
+                : editing ? "Click any words to change them" : "Browsing your site";
+        }
         if (toggle) {
             toggle.setAttribute("aria-pressed", String(editing));
-            toggle.textContent = editing ? "Done editing" : "Edit page content";
+            toggle.textContent = editing ? "Just browse" : "Edit words";
         }
     }
 
@@ -108,11 +114,13 @@
         document.getElementById("ld-inline-bar")?.remove();
         // The menu can swap an admin page in without reloading; the editor belongs to shop pages only.
         if (document.querySelector(".site-header--owner")) {
-            setEditing(false);
+            document.documentElement.classList.remove("ld-inline-editing");
             return;
         }
 
         const bar = create("div", "ld-inline-bar", { id: "ld-inline-bar" });
+        const note = create("span", "ld-inline-bar__note", { id: "ld-inline-note" });
+        bar.append(note);
         if (document.querySelector(FIELD)) {
             const toggle = create("button", "ld-inline-bar-btn is-primary", { id: "ld-inline-toggle-btn", type: "button" });
             toggle.addEventListener("click", () => setEditing(!editing));
@@ -125,7 +133,7 @@
 
     // Capture phase, so editing text inside a link or button does not also trigger it.
     document.addEventListener("click", event => {
-        const target = editing && event.target.closest(`${GROUP}, ${FIELD}`);
+        const target = editing && document.getElementById("ld-inline-bar") && event.target.closest(`${GROUP}, ${FIELD}`);
         if (!target) return;
         event.preventDefault();
         event.stopPropagation();

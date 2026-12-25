@@ -19,7 +19,7 @@
     int jobs = waiting.Requests + waiting.FailedEmails;
     string inbox = isAdmin ? "/Owner/Messages/Index" : "/Messages/Index";
 }
-<div class="nav__bar @(waiting.Total > 0 || isAdmin ? "nav__bar--waiting" : null)">
+<div class="nav__bar @(waiting.Total > 0 ? "nav__bar--waiting" : null)">
     <a class="nav__logo m-text-7" asp-area="" asp-page="@(isAdmin ? "/Owner/Index" : "/Index")" aria-label="Airbase Bakery, @(isAdmin ? "dashboard" : "home")">
         <icon name="brand-mark" class="nav__mark" size="28"/>
         <span>Airbase Bakery</span>
@@ -34,13 +34,7 @@
                 <span class="nav__alert tabular-nums">@waiting.Messages</span>
             </a>
         }
-        @if (isAdmin)
-        {
-            <form method="post" action="~/customer-view/start" asp-antiforgery="true" hx-boost="false">
-                <button type="submit" class="m-btn nav__view-as" aria-label="See the site as a customer"><span class="m-btn__label"><span class="nav__view-as-long">See the site as a customer</span><span class="nav__view-as-short">View site</span></span></button>
-            </form>
-        }
-        else
+        @if (!isAdmin)
         {
             <a class="m-icon-btn nav__bag"
                asp-area=""

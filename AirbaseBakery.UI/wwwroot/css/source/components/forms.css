@@ -596,7 +596,7 @@ textarea::-webkit-resizer {
 
 .ld-inline-bar {
     position: fixed;
-    right: 16px;
+    left: 16px;
     bottom: 16px;
     z-index: 1080;
     display: inline-flex;
@@ -681,7 +681,17 @@ body:has(.look-preview) .ld-inline-bar:not(.look-preview) {
     outline-offset: 2px;
 }
 
-.customer-view-bar__note {
+/* Beside the menu, not over it. */
+@media (min-width: 1024px) {
+    .ld-inline-bar {
+        left: calc(var(--rail-width) + 16px);
+    }
+}
+
+.ld-inline-bar__note {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
     padding: 0 0.35rem;
     color: var(--color-surface);
     font-family: var(--font-2);
@@ -689,22 +699,18 @@ body:has(.look-preview) .ld-inline-bar:not(.look-preview) {
 }
 
 /* Clear of the cart bar on the Order page, whose text wraps on smaller phones. */
-body:has(.sticky-bag-bar) .customer-view-bar {
+body:has(.sticky-bag-bar) .ld-inline-bar {
     bottom: 116px;
 }
 
 @media (max-width: 700px) {
-    body:has(.sticky-bag-bar) .customer-view-bar {
+    body:has(.sticky-bag-bar) .ld-inline-bar {
         bottom: 172px;
     }
 }
 
 @media (max-width: 389px) {
-    .customer-view-bar__note {
-        display: none;
-    }
-
-    body:has(.sticky-bag-bar) .customer-view-bar {
+    body:has(.sticky-bag-bar) .ld-inline-bar {
         bottom: 220px;
     }
 }
