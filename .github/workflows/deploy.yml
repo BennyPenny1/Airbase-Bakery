@@ -12,7 +12,6 @@ on:
         type: boolean
 
 permissions:
-  id-token: write
   contents: read
 
 concurrency:
@@ -37,7 +36,10 @@ jobs:
         run: dotnet restore
 
       - name: Check for vulnerable packages
-        run: dotnet list package --vulnerable --include-transitive
+        # The command itself succeeds even when it finds some.
+        run: |
+          dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
 
       - name: Run tests
         run: dotnet test -c Release --no-restore
@@ -48,6 +50,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Checkout repository
