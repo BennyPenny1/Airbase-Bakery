@@ -167,7 +167,7 @@
                                         <img class="catalog-req-thumb" src="@MediaController.MediaUrl(cover, 160)" alt="" width="48" height="48"/>
                                     }
                                     <div class="min-w-0">
-                                        <div class="fw-bold text-truncate">@prod.Name</div>
+                                        <div class="fw-bold text-break">@prod.Name</div>
                                         <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="prod.SeasonOn(Model.Today)"/>
                                         <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents)/roll</div>
                                     </div>

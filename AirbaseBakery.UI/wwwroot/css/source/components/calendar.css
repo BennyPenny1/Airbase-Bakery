@@ -58,7 +58,7 @@
     cursor: pointer;
 }
 
-.bake-calendar .fc-daygrid-day.is-pickable:hover {
+.bake-calendar .fc-daygrid-day.is-pickable:not(.is-chosen):hover {
     background: var(--color-surface-tint);
 }
 

@@ -1,6 +1,8 @@
 /* Base reset — Little Drum parchment paper, slate-navy ink, 0px square corners */
 html {
     font-size: 16px;
+    /* Whatever the page jumps to must not end up under the fixed bar. */
+    scroll-padding-top: calc(var(--bar-height) + 1rem);
     scroll-behavior: smooth;
     color-scheme: light;
     background: var(--color-surface);

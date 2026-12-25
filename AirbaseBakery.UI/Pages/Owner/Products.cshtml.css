@@ -48,3 +48,9 @@
         order: 1;
     }
 }
+
+@media (min-width: 1150px) {
+    .owner-table .bake-actions {
+        white-space: nowrap;
+    }
+}

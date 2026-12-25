@@ -36,6 +36,7 @@
 
         if (pick) pick.addEventListener("change", function () {
             file.value = "";
+            file.dispatchEvent(new CustomEvent("photo-cleared", {bubbles: true}));
             if (pick.value && remove) remove.checked = false;
             show(pick.selectedOptions[0].dataset.photoUrl || current);
         });

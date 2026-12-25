@@ -69,6 +69,7 @@
                                         <details>
                                             <summary class="small text-nowrap">@(payment.UnitCostCents is { } cost ? Format.Money(cost) : "Unknown")</summary>
                                             <form method="post"
+                                          data-keep-place
                                                   asp-page-handler="PaymentCost"
                                                   asp-route-id="@payment.Id"
                                                   class="input-group input-group-sm mt-1 recorded-payment-cost-form">
@@ -309,6 +310,7 @@
                                 @for (int step = 0; step < steps.Length; step++)
                                 {
                                     <form method="post"
+                                          data-keep-place
                                           asp-page-handler="Status"
                                           asp-route-id="@order.Id"
                                           asp-route-status="@steps[step].Status"
@@ -326,7 +328,7 @@
                                 bool ready = order.FulfillmentStatus == FulfillmentStatuses.Ready && order.ReadyEmailSentAt is null;
                                 <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-0">
                                     <span>@(ready ? "The customer doesn't know it's ready yet." : "The customer never got their confirmation.")</span>
-                                    <form method="post" asp-page-handler="Tell" asp-route-id="@order.Id" asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate">
+                                    <form method="post" asp-page-handler="Tell" data-keep-place asp-route-id="@order.Id" asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate">
                                         <button class="btn btn-sm btn-accent">@(ready ? "Tell them it's ready" : "Send it now")</button>
                                     </form>
                                 </div>
@@ -339,7 +341,7 @@
                                 <summary>What it cost you</summary>
                                 @foreach (OrderItem item in order.Items)
                                 {
-                                    <form method="post" asp-page-handler="OrderCost" asp-route-itemId="@item.Id"
+                                    <form method="post" asp-page-handler="OrderCost" data-keep-place asp-route-itemId="@item.Id"
                                           asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate" class="mt-2">
                                         <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost to make one ($)</label>
                                         <div class="input-group input-group-sm order-cost-input">
@@ -356,6 +358,7 @@
                                 <div class="alert alert-warning small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
                                     <span>Your own copy of this order didn't send@(order.NotificationError != null ? ": " + order.NotificationError : ".")</span>
                                     <form method="post"
+                                          data-keep-place
                                           asp-page-handler="Retry"
                                           asp-route-id="@order.Id"
                                           asp-route-tab="@Model.Tab"

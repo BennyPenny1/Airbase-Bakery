@@ -106,7 +106,7 @@
     background: var(--color-surface-tint);
 }
 
-.palette-name-input {
+::deep .palette-name-input {
     min-width: 180px;
 }
 

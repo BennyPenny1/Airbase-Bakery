@@ -16,12 +16,12 @@
 
 <section class="account-header mb-4">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-        <div class="d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3 min-w-0">
             <div class="account-avatar" aria-hidden="true">@initial</div>
-            <div>
+            <div class="min-w-0">
                 <h1 class="h2 mb-1">Account settings</h1>
                 <div class="d-flex flex-wrap align-items-center gap-2 small">
-                    <span class="fw-semibold">@userEmail</span>
+                    <span class="fw-semibold text-break">@userEmail</span>
                     @if (!isOwner)
                     {
                         <span aria-hidden="true">·</span>
@@ -37,12 +37,11 @@
         @if (!isOwner)
         {
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <a class="m-btn-outline" asp-area="" asp-page="/Orders">
+                <a class="m-btn-2" asp-area="" asp-page="/Orders">
                     <icon name="orders" size="15"/>
                     <span>My orders</span>
                 </a>
-                <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                         model='new ButtonModel("Browse pickup dates", Variant: "secondary", AspPage: "/Catalog", AspArea: "")'/>
+                <a class="m-btn-2" asp-area="" asp-page="/Catalog"><span>Browse pickup dates</span></a>
             </div>
         }
     </div>

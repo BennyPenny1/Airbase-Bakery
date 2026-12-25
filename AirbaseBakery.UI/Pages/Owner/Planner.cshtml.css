@@ -6,7 +6,7 @@
     gap: var(--sp-3);
 }
 
-.planner-date-select-form {
+::deep .planner-date-select-form {
     min-width: 220px;
     max-width: 100%;
 }

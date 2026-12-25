@@ -248,7 +248,7 @@
         for (const [index, file] of files.entries()) {
             const image = await load(URL.createObjectURL(file));
             framed.items.add(image
-                ? await frame(file.name, chosen[index], image, shapeOf(input), files.length > 1 ? `Photo ${index + 1} of ${files.length}` : "")
+                ? await frame(file.name, chosen[index] || file, image, shapeOf(input), files.length > 1 ? `Photo ${index + 1} of ${files.length}` : "")
                 : file);
             whole.items.add(image ? wholePhoto(file, image) : file);
             if (image) URL.revokeObjectURL(image.src);
@@ -258,17 +258,24 @@
         input.dispatchEvent(new CustomEvent("change", {bubbles: true, detail: "framed"}));
     }
 
+    /** Forgets the photos chosen before; also needed when a page empties the file box itself ("photo-cleared"). */
+    function forget(input) {
+        (input.closest("[data-upload-picker]") || input).parentElement.querySelector(".photo-framer__again")?.remove();
+        input.form?.elements.namedItem(input.name + ".Full")?.remove();
+    }
+
+    document.addEventListener("photo-cleared", (event) => forget(event.target));
+
     document.addEventListener("change", (event) => {
         const input = event.target;
         if (!input.matches("input[type=file][data-frame]") || event.detail === "framed") return;
         const spot = input.closest("[data-upload-picker]") || input;
-        if (spot.nextElementSibling?.matches(".photo-framer__again")) spot.nextElementSibling.remove();
+        forget(input);
         originals.set(input, Array.from(input.files));
-        input.form?.elements.namedItem(input.name + ".Full")?.remove();
         // A newly chosen photo has its own "Adjust photo".
         const saved = document.querySelector(`[data-adjust-input="#${input.id}"]`);
         if (saved) saved.hidden = input.files.length > 0;
-        if (input.files.length === 0) return;
+        if (!Array.from(input.files).some((file) => /^image\/(png|jpeg)$/.test(file.type))) return;
         spot.after(button("Adjust photo" + (input.files.length > 1 ? "s" : ""), "btn-link btn-sm px-0 photo-framer__again", () => frameAll(input)));
         void frameAll(input);
     });

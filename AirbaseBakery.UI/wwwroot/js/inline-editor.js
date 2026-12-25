@@ -5,8 +5,6 @@
 
     const FIELD = "[data-inline-field]";
     const GROUP = "[data-inline-group]";
-    // Words can be clicked right away, except while trying out a season or theme.
-    let editing = !document.querySelector(".look-preview");
 
     function create(tag, className, props = {}) {
         return Object.assign(document.createElement(tag), { className }, props);
@@ -95,51 +93,36 @@
         dialog.showModal();
     }
 
-    function setEditing(enabled) {
-        editing = enabled;
+    /* The words can be changed while the site bar says so, but not while trying out a season or theme. */
+    function isEditing() {
+        return document.getElementById("site-view-bar")?.dataset.editing === "true" && !document.querySelector(".look-preview");
+    }
+
+    function mount() {
+        const editing = isEditing();
         document.documentElement.classList.toggle("ld-inline-editing", editing);
-        const note = document.getElementById("ld-inline-note");
-        const toggle = document.getElementById("ld-inline-toggle-btn");
-        if (note) {
-            note.textContent = !toggle ? "No words to edit on this page"
-                : editing ? "Click any words to change them" : "Browsing your site";
-        }
-        if (toggle) {
-            toggle.setAttribute("aria-pressed", String(editing));
-            toggle.textContent = editing ? "Just browse" : "Edit words";
-        }
+        if (!editing) return;
+        document.querySelectorAll(`${GROUP}, ${FIELD}`).forEach(element => {
+            if (element.matches(FIELD) && element.closest(GROUP)) return;
+            element.tabIndex = 0;
+            element.setAttribute("role", "button");
+        });
     }
 
-    function mountBar() {
-        document.getElementById("ld-inline-bar")?.remove();
-        // The menu can swap an admin page in without reloading; the editor belongs to shop pages only.
-        if (document.querySelector(".site-header--owner")) {
-            document.documentElement.classList.remove("ld-inline-editing");
-            return;
-        }
-
-        const bar = create("div", "ld-inline-bar", { id: "ld-inline-bar" });
-        const note = create("span", "ld-inline-bar__note", { id: "ld-inline-note" });
-        bar.append(note);
-        if (document.querySelector(FIELD)) {
-            const toggle = create("button", "ld-inline-bar-btn is-primary", { id: "ld-inline-toggle-btn", type: "button" });
-            toggle.addEventListener("click", () => setEditing(!editing));
-            bar.append(toggle);
-        }
-        bar.append(create("a", "ld-inline-bar-btn", { href: "/Owner/SiteContent", textContent: "Back to admin" }));
-        document.body.append(bar);
-        setEditing(editing);
-    }
-
-    // Capture phase, so editing text inside a link or button does not also trigger it.
-    document.addEventListener("click", event => {
-        const target = editing && document.getElementById("ld-inline-bar") && event.target.closest(`${GROUP}, ${FIELD}`);
+    function open(event) {
+        const target = isEditing() && event.target.closest(`${GROUP}, ${FIELD}`);
         if (!target) return;
         event.preventDefault();
         event.stopPropagation();
         openEditor(target.matches(GROUP) ? [...target.querySelectorAll(FIELD)] : [target]);
+    }
+
+    // Capture phase, so editing text inside a link or button does not also trigger it.
+    document.addEventListener("click", open, true);
+    document.addEventListener("keydown", event => {
+        if ((event.key === "Enter" || event.key === " ") && event.target.matches?.(`${GROUP}, ${FIELD}`)) open(event);
     }, true);
 
-    mountBar();
-    document.addEventListener("htmx:afterSettle", mountBar);
+    mount();
+    document.addEventListener("htmx:afterSettle", mount);
 })();

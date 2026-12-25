@@ -30,12 +30,8 @@ else
 {
     @if (Model.Products.Count > 1)
     {
-        <form id="bake-order-form" method="post" asp-page-handler="Reorder"
-              class="align-items-center flex-wrap gap-2 mb-3" hidden>
-            <button class="btn btn-outline-primary btn-sm" type="submit">Save this order</button>
-            <span class="text-muted small">This is the order customers see.</span>
-            <span id="bake-order-status" class="visually-hidden" role="status"></span>
-        </form>
+        <form id="bake-order-form" method="post" asp-page-handler="Reorder"></form>
+        <p class="text-muted small mb-3">Customers see your bakes in this order. <span id="bake-order-status" class="fw-semibold" role="status"></span></p>
     }
 
     <div class="owner-table table-responsive">
@@ -113,7 +109,7 @@ else
                             <div class="small text-muted">then @Format.Money(product.RollingAdditionalPriceCents.Value) after @product.RollingPriceStartQuantity</div>
                         }
                     </td>
-                    <td class="text-end text-nowrap">
+                    <td class="text-end bake-actions">
                         <form method="post" asp-page-handler="Favorite" asp-route-id="@product.Id" class="d-inline-block">
                             <button class="btn btn-sm d-inline-flex align-items-center gap-1 @(product.IsFavorite ? "btn-accent" : "btn-outline-secondary")"
                                     aria-pressed="@(product.IsFavorite ? "true" : "false")"

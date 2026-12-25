@@ -397,20 +397,21 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             }
         }
 
-        // Files chosen but not sent with "Add files" are still added, at the end.
-        if (!ModelState.IsValid || await StoreUploadsAsync(product) is not { } added)
+        // Files chosen but not sent with "Add files" are still added, at the end. When something else is wrong they
+        // stay as new photos, because a browser empties its file boxes.
+        List<string>? added = await StoreUploadsAsync(product);
+        Input.MediaOrder.AddRange(added ?? []);
+        Media = BuildTiles(product);
+        if (!ModelState.IsValid || added is null)
         {
             if (newTopDownPath is not null)
             {
                 await images.DeleteAsync(newTopDownPath);
+                ModelState.AddModelError("Input.TopDownPhoto", "Choose this photo again.");
             }
 
-            Media = BuildTiles(product);
             return Page();
         }
-
-        Input.MediaOrder.AddRange(added);
-        Media = BuildTiles(product);
 
         product.Name = Input.Name.Trim();
         product.Description = Input.Description?.Trim() ?? string.Empty;

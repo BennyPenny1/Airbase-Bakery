@@ -128,7 +128,7 @@
             const lineup = cards.map(readCard).filter((bake) => bake.selected);
             const total = wholeNumber(totalInput);
             const shown = byId("wiz-published").checked;
-            const emailing = byId("wiz-send-email").checked && "ready" in byId("wiz-send-email").dataset;
+            const emailing = byId("wiz-send-email").checked && byId("wiz-send-email").dataset.ready === "true";
             const hours = ["wiz-start-time", "wiz-end-time"].map((id) => byId(id).selectedOptions[0]?.textContent).join(" – ");
             const weeks = Number(form.elements["Input.RepeatWeeks"]?.value || 0) + 1;
 
@@ -208,11 +208,16 @@
             if (photo) {
                 byId("wiz-hero-selected").value = photo.dataset.heroPick;
                 form.querySelectorAll("[data-hero-pick]").forEach((b) => b.classList.toggle("is-active", b === photo));
+                // An uploaded photo would otherwise still be the one that's sent.
+                byId("wiz-hero-upload").value = "";
+                byId("wiz-hero-upload").dispatchEvent(new CustomEvent("photo-cleared", {bubbles: true}));
                 showPhoto(photo.dataset.heroUrl);
             }
         });
         byId("wiz-hero-upload").addEventListener("change", (event) => {
-            if (event.target.files[0]) showPhoto(URL.createObjectURL(event.target.files[0]));
+            if (!event.target.files[0]) return;
+            showPhoto(URL.createObjectURL(event.target.files[0]));
+            form.querySelectorAll("[data-hero-pick]").forEach((b) => b.classList.remove("is-active"));
         });
         board.addEventListener("keydown", (event) => {
             const cell = event.target.closest(".fc-daygrid-day");

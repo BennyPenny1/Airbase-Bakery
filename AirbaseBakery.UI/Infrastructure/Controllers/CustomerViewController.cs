@@ -12,10 +12,10 @@ public sealed class CustomerViewController : Controller
 {
     [HttpPost("start")]
     [Authorize(Roles = Roles.Owner)]
-    public IActionResult Start()
+    public IActionResult Start(string? page)
     {
         CustomerViewMiddleware.Start(HttpContext);
-        return LocalRedirect("~/");
+        return LocalRedirect(Url.IsLocalUrl(page) ? page : "~/");
     }
 
     /// <summary>Opens a shop page with the buttons for changing its words and photos.</summary>

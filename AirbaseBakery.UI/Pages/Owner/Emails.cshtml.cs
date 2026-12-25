@@ -182,12 +182,14 @@ public class EmailsModel(
         if (!result.EmailConfigured)
         {
             TempData.Error("Nothing was sent: email isn't set up yet. Ask whoever looks after the site to connect it.");
+            return Page();
         }
         else if (result.Campaign.RecipientCount == 0)
         {
             TempData.Error(draft.IsForPaidCustomers
                 ? "Nobody has a paid order for that pickup date."
                 : "Nobody has signed up for emails yet.");
+            return Page();
         }
         else if (result.Campaign.FailedCount > 0)
         {

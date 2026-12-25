@@ -35,12 +35,14 @@
 
 .site-photo-preview--circle {
     width: 170px;
+    max-width: 100%;
     aspect-ratio: 1;
     border-radius: 50%;
 }
 
 .site-photo-preview--square {
     width: 180px;
+    max-width: 100%;
     aspect-ratio: 1;
     border-radius: 0px;
 }

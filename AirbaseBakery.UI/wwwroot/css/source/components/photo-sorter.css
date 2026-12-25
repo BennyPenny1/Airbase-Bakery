@@ -69,7 +69,9 @@
     border-radius: var(--radius-none);
     background: var(--color-surface);
     color: var(--color-primary);
-    font-family: var(--font-1);
+    font-family: var(--font-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     font-size: var(--text-label);
     font-weight: 700;
     cursor: pointer;
@@ -93,7 +95,9 @@
     border-radius: var(--radius-none);
     background: var(--color-surface-brass);
     color: var(--color-error);
-    font-family: var(--font-1);
+    font-family: var(--font-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     font-size: var(--text-label);
     font-weight: 700;
     text-align: center;

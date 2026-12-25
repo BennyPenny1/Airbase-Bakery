@@ -37,6 +37,10 @@ public sealed class AdminModeMiddleware(RequestDelegate next)
         Path = "/", HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, IsEssential = true
     };
 
+    /// <summary>The shop page has words the owner can click to change.</summary>
+    public static bool HasEditableWords(HttpContext context) =>
+        context.GetEndpoint()?.Metadata.GetMetadata<PageActionDescriptor>()?.ViewEnginePath is "/Index" or "/About" or "/Catalog";
+
     /// <summary>Addresses that are only ever used by the owner, as the owner.</summary>
     public static bool IsAdminAddress(PathString path) =>
         path.StartsWithSegments(Dashboard, StringComparison.OrdinalIgnoreCase) ||

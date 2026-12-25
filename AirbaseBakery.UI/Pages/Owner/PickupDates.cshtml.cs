@@ -33,24 +33,11 @@ public class PickupDatesModel(
 
     public sealed record CallOffPlan(DateOnly Date, int Orders, long Cents, int Unpaid);
 
-    private HashSet<DateOnly> daysOff = [];
-    private bool ordersPaused;
 
     public int NextOrderTallyCount { get; private set; }
     public List<(string ProductName, int TotalRolls, int RequesterCount)> DemandSummary { get; private set; } = [];
 
-    /// <summary>The one thing the owner needs to know about a date, and the pill that shows it.</summary>
-    public (string Text, string Pill) StatusOf(PickupDaySnapshot day) => day switch
-    {
-        { PickupDay.IsPublished: false } => ("Hidden", "status-Draft"),
-        { PickupDay.OrdersClosedManually: true } => ("You stopped orders", "status-SoldOut"),
-        _ when daysOff.Contains(day.PickupDay.Date) => ("Day off", "status-SoldOut"),
-        { IsOrderCutoffPassed: true } => ("Orders closed", "status-Collected"),
-        { IsSoldOut: true } => ("Sold out", "status-SoldOut"),
-        { IsAtOrderCapacity: true } => ("Full", "status-SoldOut"),
-        _ when ordersPaused => ("Orders are paused", "status-SoldOut"),
-        _ => ("Taking orders", "status-Published")
-    };
+    public PickupDateStatus Status { get; private set; } = null!;
 
     public async Task OnGetAsync(DateOnly? callOff = null)
     {
@@ -61,8 +48,7 @@ public class PickupDatesModel(
             CallingOff = new CallOffPlan(wanted, orders.Count, orders.Sum(o => o.TotalCents), await UnpaidQuotes(wanted).CountAsync());
         }
 
-        daysOff = [.. await calendar.UpcomingBlockedDatesAsync()];
-        (ordersPaused, _) = await calendar.GetOrderPauseAsync();
+        Status = await PickupDateStatus.LoadAsync(calendar);
         PaidDates = [.. await db.Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= Today).Select(o => o.PickupDate).Distinct().ToListAsync()];
         OrderedDates = [.. PaidDates, .. await db.Orders.Where(o => o.PaymentStatus == PaymentStatuses.Pending && o.IsCustomOrder && o.PickupDate >= Today).Select(o => o.PickupDate).Distinct().ToListAsync()];
         List<PickupDaySnapshot> all = await schedule.GetAllPickupDaysAsync();

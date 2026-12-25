@@ -115,7 +115,7 @@
                 {
                     PlannerModel.OrderingStatusState.StoppedManually => "Orders stopped. Final numbers.",
                     PlannerModel.OrderingStatusState.CutoffPassed => "Orders closed. Final numbers.",
-                    _ => "Still taking orders. Numbers may change."
+                    _ => $"{Model.DateStatus.Text}. Numbers may change."
                 })
             </div>
         </div>
@@ -151,15 +151,13 @@
                 }
                 else
                 {
-                    <span class="status-pill status-Published">
-                        <span>Taking orders</span>
-                    </span>
+                    <span class="status-pill @Model.DateStatus.Pill">@Model.DateStatus.Text</span>
                 }
                 @if (!selected.PickupDay.IsPublished)
                 {
                     <span class="status-pill status-Draft">Hidden</span>
                 }
-                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? "Numbers can still go up." : "These are your final numbers.")</span>
+                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? "Numbers can still change." : "These are your final numbers.")</span>
             </div>
 
             <h2 id="planner-status-heading" class="h4 mb-1">

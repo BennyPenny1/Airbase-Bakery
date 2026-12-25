@@ -338,6 +338,8 @@
         var threshold = Number(form.dataset.threshold);
         var extraCents = Number(form.dataset.extraCents);
         if (!baseCents || !threshold || !extraCents || extraCents >= baseCents) return;
+        // No point offering a price they can't reach.
+        nudge.hidden = Number(input.max || 100) <= threshold;
 
         var min = Number(input.min || 1);
         var max = Number(input.max || 100);
@@ -385,6 +387,25 @@
         rail.scrollLeft += chosen.getBoundingClientRect().left - rail.getBoundingClientRect().left - 16;
     }
 
+    /* <form data-keep-place>: after sending it, the page opens where the person was instead of at the top. */
+    document.addEventListener("submit", function (event) {
+        if (event.defaultPrevented || !event.target.matches("[data-keep-place]")) return;
+        sessionStorage.setItem("keep-place", JSON.stringify({page: location.pathname, top: scrollY, at: Date.now()}));
+    });
+
+    function returnToPlace() {
+        var place = JSON.parse(sessionStorage.getItem("keep-place") || "null");
+        sessionStorage.removeItem("keep-place");
+        if (place && place.page === location.pathname && Date.now() - place.at < 15000) {
+            window.scrollTo({top: place.top, behavior: "instant"});
+        }
+        // Wait for a jump to a #section, then bring the message along if it was left behind.
+        setTimeout(function () {
+            var message = document.querySelector(".ok-status-alert");
+            if (message && message.getBoundingClientRect().bottom < 68) message.classList.add("is-floating");
+        }, place ? 0 : 700);
+    }
+
     function initialize() {
         showChosenDate();
         initializePasswords();
@@ -393,7 +414,10 @@
         initializeRollingPricing();
     }
 
-    window.addEventListener("load", initialize);
+    window.addEventListener("load", function () {
+        initialize();
+        returnToPlace();
+    });
     document.addEventListener("htmx:afterSettle", function (event) {
         if (event.detail.elt.id === "page-shell") initialize();
     });

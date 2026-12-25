@@ -47,8 +47,11 @@ public class IndexModel(
     public NextBakeSummary? NextBake { get; private set; }
     public IReadOnlyList<SetupStep> Setup { get; private set; } = [];
 
+    public PickupDateStatus Status { get; private set; } = null!;
+
     public async Task OnGetAsync()
     {
+        Status = await PickupDateStatus.LoadAsync(calendar);
         OrdersToPrepare = await db.Orders.CountAsync(o =>
             o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending);
         SubscriberCount = await db.PickupSubscribers.CountAsync(s => s.IsSubscribed);

@@ -73,7 +73,8 @@
 
     select {
         align-items: center;
-        overflow: hidden;
+        overflow: clip;
+        overflow-clip-margin: content-box;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
@@ -148,6 +149,15 @@
 .form-check-input {
     border: var(--hairline) solid var(--color-primary);
     border-radius: 0px;
+}
+
+.form-check-input[type="checkbox"]:not([role="switch"]) {
+    border-radius: 0px;
+}
+
+.form-control.input-validation-error,
+.form-select.input-validation-error {
+    border-color: var(--color-error);
 }
 
 .form-check-input[type="radio"] {
@@ -688,8 +698,10 @@ textarea::-webkit-resizer {
     bottom: 16px;
     z-index: 1080;
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem;
+    max-width: calc(100vw - 32px);
     padding: 0.45rem;
     background: var(--color-primary);
     border: var(--hairline) solid var(--color-surface);

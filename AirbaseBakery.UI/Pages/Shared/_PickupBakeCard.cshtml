@@ -208,6 +208,7 @@
                   asp-page="/Cart"
                   asp-page-handler="Add"
                   class="mt-auto pt-2 bake-card-form"
+                  data-keep-place
                   data-rolling-pricing="@(hasRolling ? "true" : null)"
                   data-base-cents="@(hasRolling ? unitPriceCents : null)"
                   data-threshold="@(hasRolling ? rollingThreshold : null)"

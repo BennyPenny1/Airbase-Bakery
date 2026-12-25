@@ -62,7 +62,8 @@
         form.addEventListener("input", (event) => {
             const {colorPicker, colorHex} = event.target.dataset;
             if (colorPicker) codeFor(colorPicker).value = event.target.value.toUpperCase();
-            if (colorHex && /^#[0-9a-f]{6}$/i.test(event.target.value.trim())) pickerFor(colorHex).value = event.target.value.trim();
+            const typed = colorHex && parse(event.target.value);
+            if (typed) pickerFor(colorHex).value = "#" + typed.map((c) => c.toString(16).padStart(2, "0")).join("");
             if (colorPicker || colorHex) showColors();
         });
 

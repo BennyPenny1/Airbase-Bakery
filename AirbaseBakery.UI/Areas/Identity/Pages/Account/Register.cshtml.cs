@@ -45,6 +45,7 @@ public class RegisterModel(
         [Display(Name = "Password")]
         public string Password { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "Enter your password again.")]
         [DataType(DataType.Password)]
         [Display(Name = "Confirm password")]
         [Compare("Password", ErrorMessage = "The two passwords don't match.")]

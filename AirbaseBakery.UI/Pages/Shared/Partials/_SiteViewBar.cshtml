@@ -1,0 +1,27 @@
+@* The owner's box while they are on the shop: whether they are looking at it as a customer or editing it, a button to
+   switch, and the way back. *@
+@{
+    bool isEditing = AdminModeMiddleware.IsEditing(Context);
+    string address = Context.Request.Path + Context.Request.QueryString;
+}
+<div class="ld-inline-bar site-view-bar" id="site-view-bar" data-editing="@(isEditing ? "true" : "false")">
+    <span class="ld-inline-bar__note"><icon name="@(isEditing ? "edit" : "users")" size="16"/> @(isEditing ? "Editing the site" : "Viewing as a customer")</span>
+    @if (isEditing)
+    {
+        <form method="post" action="~/customer-view/start" asp-antiforgery="true">
+            <input type="hidden" name="page" value="@address"/>
+            <button type="submit" class="ld-inline-bar-btn is-primary">Stop editing</button>
+        </form>
+        <a class="ld-inline-bar-btn" asp-area="" asp-page="/Owner/SiteContent">Back to admin</a>
+    }
+    else
+    {
+        @if (AdminModeMiddleware.HasEditableWords(Context))
+        {
+            <a class="ld-inline-bar-btn is-primary" href="~/edit-site?page=@Uri.EscapeDataString(address)">Edit this page</a>
+        }
+        <form method="post" action="~/customer-view/stop" asp-antiforgery="true">
+            <button type="submit" class="ld-inline-bar-btn">Back to admin</button>
+        </form>
+    }
+</div>

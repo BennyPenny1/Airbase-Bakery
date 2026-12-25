@@ -170,18 +170,10 @@
                     <div>
                         <div class="d-flex align-items-center gap-2">
                             <span class="fw-bold">@Format.LongDate(drop.PickupDay.Date)</span>
-                            @if (!drop.PickupDay.IsPublished)
-                            {
-                                <span class="status-pill status-Draft">Draft</span>
+                            @{
+                                (string status, string pill) = Model.Status.Of(drop);
                             }
-                            else if (drop.IsSoldOut)
-                            {
-                                <span class="status-pill status-SoldOut">Sold out</span>
-                            }
-                            else
-                            {
-                                <span class="status-pill status-Published">Live</span>
-                            }
+                            <span class="status-pill @pill">@status</span>
                             @if (drop.Items.Any(i => i.IsOnSale))
                             {
                                 <span class="status-pill status-LowStock">Sale active</span>

@@ -10,12 +10,21 @@
         const status = document.getElementById("bake-order-status");
         if (!list) return;
 
-        function announce(row) {
-            form.hidden = false;
-            form.classList.add("d-flex");
-            if (status) {
-                status.textContent = row.dataset.bakeName + " moved to position " + (row.sectionRowIndex + 1) + ".";
-            }
+        // Saved after every move, one at a time so the last move wins.
+        let saving = Promise.resolve();
+
+        function save(row) {
+            const moved = row.dataset.bakeName + " moved to position " + (row.sectionRowIndex + 1) + ".";
+            const body = new FormData(form);
+            saving = saving
+                .then(() => fetch(form.action, {method: "POST", body}))
+                .then(response => {
+                    if (!response.ok) throw new Error();
+                    status.textContent = moved + " Saved.";
+                })
+                .catch(() => {
+                    status.textContent = "The new order didn't save. Reload the page and try again.";
+                });
         }
 
         list.addEventListener("click", function (event) {
@@ -31,7 +40,7 @@
                 return;
             }
             button.focus();
-            announce(row);
+            save(row);
         });
 
         if (window.Sortable) {
@@ -39,7 +48,7 @@
                 handle: "[data-bake-drag]",
                 animation: 150,
                 ghostClass: "sorting-ghost",
-                onUpdate: event => announce(event.item)
+                onUpdate: event => save(event.item)
             });
         } else {
             list.querySelectorAll("[data-bake-drag]").forEach(handle => {

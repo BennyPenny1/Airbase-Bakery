@@ -59,6 +59,7 @@ public class PlannerModel(
     public List<PickupDaySnapshot> AllPickupDays { get; private set; } = [];
     public PickupDaySnapshot? Selected { get; private set; }
     public OrderingStatusState OrderingStatus { get; private set; }
+    public (string Text, string Pill) DateStatus { get; private set; }
 
     public int TotalPaidOrderCount { get; private set; }
     public int RegularPaidOrderCount { get; private set; }
@@ -129,6 +130,7 @@ public class PlannerModel(
             return;
         }
 
+        DateStatus = (await PickupDateStatus.LoadAsync(calendar)).Of(Selected);
         OrderingStatus = Selected.PickupDay.OrdersClosedManually
             ? OrderingStatusState.StoppedManually
             : Selected.IsOrderCutoffPassed

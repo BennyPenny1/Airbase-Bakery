@@ -81,6 +81,11 @@
     background: var(--color-surface-tint);
 }
 
+.logo-dropzone:focus-within {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: 2px;
+}
+
 .logo-dropzone.is-dragover {
     border-color: var(--color-secondary);
     background: var(--color-surface-brass);

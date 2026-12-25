@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
-public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : PageModel
+public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, StoreCalendar calendar) : PageModel
 {
     public static readonly IReadOnlyList<(string Id, string Label)> CommonTimeZones =
     [
@@ -139,6 +139,10 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader) : 
         if (Maintenance.Enabled && Maintenance.BackDate is null)
         {
             ModelState.AddModelError("Maintenance.BackDate", "Choose the day you expect to reopen.");
+        }
+        else if (Maintenance.Enabled && Maintenance.BackDate < calendar.Today)
+        {
+            ModelState.AddModelError("Maintenance.BackDate", "That day has passed. Choose today or later.");
         }
 
         if (!ModelState.IsValid)

@@ -87,7 +87,7 @@ else
         @foreach (PickupDaySnapshot drop in Model.Upcoming)
         {
             PickupDay day = drop.PickupDay;
-            (string status, string pill) = Model.StatusOf(drop);
+            (string status, string pill) = Model.Status.Of(drop);
             <article class="panel pickup-card">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
                     <div>

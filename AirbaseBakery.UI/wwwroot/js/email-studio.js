@@ -148,7 +148,9 @@
                     b.classList.toggle("is-active", b === heroBtn);
                 });
                 // An uploaded photo would otherwise still be the one that's sent.
-                document.getElementById("studio-hero-upload").value = "";
+                var chosenFile = document.getElementById("studio-hero-upload");
+                chosenFile.value = "";
+                chosenFile.dispatchEvent(new CustomEvent("photo-cleared", {bubbles: true}));
                 var img = document.getElementById("studio-prev-hero");
                 if (heroBtn.dataset.studioHeroUrl) {
                     img.src = heroBtn.dataset.studioHeroUrl;
