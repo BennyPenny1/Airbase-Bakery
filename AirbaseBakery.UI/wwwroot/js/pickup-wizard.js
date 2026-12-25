@@ -101,6 +101,7 @@
             for (const card of cards) {
                 const keys = list(card.dataset.seasons);
                 const box = card.querySelector("[data-wiz-select]");
+                if (box.disabled) continue; // It has no photos yet.
                 const keeps = card.dataset.onLineup === "true" && iso === board.dataset.saved;
                 const unseen = keys.length > 0 && !keys.includes(season);
                 if (isFirst && unseen && box.checked) card.dataset.byHand = "true";

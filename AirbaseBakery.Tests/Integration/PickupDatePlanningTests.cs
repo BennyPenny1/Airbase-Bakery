@@ -116,6 +116,30 @@ public class PickupDatePlanningTests
         (saved.Date, saved.Instructions).Should().Be((day, "Back door"));
     }
 
+    [Test]
+    public async Task ABakeNeedsBothPhotosToJoinADateButStaysOnOneItIsAlreadyOn()
+    {
+        using var factory = new StoreFactory();
+        int bare = await factory.SeedProductAsync("Custom Roll", 500, schedule: false, hasPhotos: false);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        string newDate = await owner.GetStringAsync(Wizard);
+        newDate.Should().Contain("Needs a photo and a photo from above first");
+        SelectedIn(newDate, 0).Should().BeEmpty();
+
+        using HttpResponseMessage refused = await owner.PostFormAsync(Wizard, Form(Today.AddDays(10), bare));
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("Custom Roll needs a photo and a photo from above");
+        (await factory.QueryDbAsync(db => db.PickupDays.CountAsync())).Should().Be(0);
+
+        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(p => p.SetProperty(x => x.ImagePath, "roll.png")));
+        (await owner.GetStringAsync("/Owner/Products")).Should().Contain("Needs a photo from above to go on a pickup date");
+
+        int day = await AddDateAsync(factory, Today.AddDays(10), bare);
+        Dictionary<string, string> form = Form(Today.AddDays(10), bare);
+        form["Input.Id"] = day.ToString();
+        (await owner.PostFormAsync($"{Wizard}/{day}", form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.PickupDayItems.SingleAsync())).ProductId.Should().Be(bare);
+    }
+
     private static Dictionary<string, string> Form(DateOnly date, int productId) => new()
     {
         ["Input.Date"] = date.ToString("yyyy-MM-dd"),

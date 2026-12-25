@@ -27,10 +27,17 @@
         }
         <div class="me-auto min-w-0">
             <h2 class="h5 mb-1 text-break">&#10004; @justAdded.Name is in your catalog</h2>
-            <p class="small mb-0">Next, put it on a pickup date so customers can order it.</p>
+            <p class="small mb-0">@(justAdded.MissingLineupPhotos is { } missing ? $"Before it can go on a pickup date, it needs {missing}." : "Next, put it on a pickup date so customers can order it.")</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDates">Go to pickup dates</a>
+            @if (justAdded.HasLineupPhotos)
+            {
+                <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDates">Go to pickup dates</a>
+            }
+            else
+            {
+                <a class="btn btn-primary btn-sm" asp-page="/Owner/ProductEdit" asp-route-id="@justAdded.Id" asp-fragment="bake-photos">Add photos</a>
+            }
             <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/ProductEdit">Add another bake</a>
         </div>
     </section>
@@ -111,6 +118,10 @@ else
                                 else if (!product.IsInSeason(Model.Today))
                                 {
                                     <span class="status-pill status-Hidden">Out of season</span>
+                                }
+                                @if (product.MissingLineupPhotos is { } missingPhotos)
+                                {
+                                    <span class="small text-muted d-block">Needs @missingPhotos to go on a pickup date</span>
                                 }
                                 @if (product.Id == Model.JustAdded?.Id)
                                 {

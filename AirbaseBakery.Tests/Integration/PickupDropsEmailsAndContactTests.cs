@@ -376,7 +376,7 @@ public class PickupDropsEmailsAndContactTests
         await factory.WithDbAsync(async db =>
         {
             var product = new Product
-            {
+            { ImagePath = "roll.png", TopDownImagePath = "above.png",
                 Name = "Volume Roll",
                 PriceCents = 500,
                 IsAvailable = true,

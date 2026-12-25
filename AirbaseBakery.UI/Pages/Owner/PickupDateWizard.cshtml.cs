@@ -238,6 +238,8 @@ public class PickupDateWizardModel(
         else
         {
             await FillFromLastDateAsync(copy, date);
+            HashSet<int> withoutPhotos = [.. CatalogProducts.Where(NeedsPhotos).Select(p => p.Id)];
+            Input.Products.Where(p => withoutPhotos.Contains(p.ProductId)).ToList().ForEach(p => p.Selected = false);
         }
 
         if (string.IsNullOrWhiteSpace(Input.EmailSubject) && Input.Date is { } d)
@@ -318,6 +320,9 @@ public class PickupDateWizardModel(
     public DateOnly? SavedDate { get; private set; }
 
     public HashSet<int> SavedProductIds { get; private set; } = [];
+
+    /// <summary>A bake without its photos can't join a date. One that is already on this date stays, because people may have ordered it.</summary>
+    public bool NeedsPhotos(Product product) => !product.HasLineupPhotos && !SavedProductIds.Contains(product.Id);
 
     private static ProductSelectionInput NewSelection(Product product, bool selected) => new()
     {
@@ -460,6 +465,11 @@ public class PickupDateWizardModel(
         foreach (ProductSelectionInput sel in selectedItems)
         {
             Product product = catalogById[sel.ProductId];
+            if (NeedsPhotos(product))
+            {
+                ModelState.AddModelError(string.Empty, $"{product.Name} needs {product.MissingLineupPhotos} before it can go on a pickup date. Add it in the catalog.");
+            }
+
             if (sel.StockLimit is <= 0)
             {
                 ModelState.AddModelError(string.Empty, $"{product.Name}: rolls you can make must be at least 1, or blank for no limit.");

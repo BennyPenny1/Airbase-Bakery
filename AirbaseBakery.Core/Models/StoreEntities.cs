@@ -77,6 +77,16 @@ public class Product
     [MaxLength(64)]
     public string? TopDownImagePath { get; set; }
 
+    /// <summary>The homepage lineup shows both, so a bake needs both before it can join a pickup date.</summary>
+    public bool HasLineupPhotos => !string.IsNullOrWhiteSpace(ImagePath) && !string.IsNullOrWhiteSpace(TopDownImagePath);
+
+    /// <summary>What is still missing, in words. Null when it has both photos.</summary>
+    public string? MissingLineupPhotos =>
+        HasLineupPhotos ? null
+        : !string.IsNullOrWhiteSpace(ImagePath) ? "a photo from above"
+        : !string.IsNullOrWhiteSpace(TopDownImagePath) ? "a photo"
+        : "a photo and a photo from above";
+
     /// <summary>Keys of the <see cref="Seasons"/> this bake is for; empty means all year. Out of season it only sells on the pickup dates the owner puts it on.</summary>
     public List<string> SeasonKeys { get; set; } = [];
 

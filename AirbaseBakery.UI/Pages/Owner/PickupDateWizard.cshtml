@@ -172,7 +172,8 @@
             {
                 var pick = Model.Input.Products[i];
                 if (!catalogById.TryGetValue(pick.ProductId, out Product? product)) { continue; }
-                <div class="bake-pick" data-wiz-product
+                bool needsPhotos = Model.NeedsPhotos(product);
+                <div class="bake-pick @(needsPhotos ? "needs-photos" : null)" data-wiz-product
                      data-product-name="@product.Name"
                      data-regular-cents="@product.PriceCents"
                      data-on-lineup="@(Model.SavedProductIds.Contains(product.Id) ? "true" : "false")"
@@ -181,7 +182,7 @@
                     <input type="hidden" name="Input.Products[@i].ProductId" value="@product.Id"/>
                     <label class="bake-pick__main">
                         <input class="form-check-input" type="checkbox" name="Input.Products[@i].Selected" value="true"
-                               checked="@pick.Selected" data-wiz-select/>
+                               checked="@(pick.Selected && !needsPhotos)" disabled="@needsPhotos" data-wiz-select/>
                         @if (product.ImagePath is not null)
                         {
                             <img src="@MediaController.MediaUrl(product.ImagePath, 160)" alt="" width="60" height="45"/>
@@ -200,6 +201,10 @@
                             <span data-wiz-off-season hidden><span class="small d-block">Out of season that day. Tick it to sell it like any other bake.</span></span>
                         </span>
                     </label>
+                    @if (needsPhotos)
+                    {
+                        <p class="bake-pick__photos">Needs @product.MissingLineupPhotos first. <a asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add in the catalog</a></p>
+                    }
                     <input type="hidden" name="Input.Products[@i].Selected" value="false"/>
                     <details class="bake-pick__more" data-wiz-config open="@(hasErrors && pick.Selected)">
                         <summary>Limit or sale <span class="text-accent fw-semibold" data-wiz-note></span></summary>

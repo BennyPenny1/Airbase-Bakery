@@ -159,7 +159,8 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
         int priceCents = 425,
         bool isAvailable = true,
         int minimumQuantity = 1,
-        bool schedule = true)
+        bool schedule = true,
+        bool hasPhotos = true)
     {
         int id = 0;
         await WithDbAsync(async db =>
@@ -167,6 +168,7 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             var product = new Product
             {
                 Name = name, PriceCents = priceCents, IsAvailable = isAvailable, MinimumQuantity = minimumQuantity,
+                ImagePath = hasPhotos ? "roll.png" : null, TopDownImagePath = hasPhotos ? "above.png" : null,
             };
             db.Products.Add(product);
             if (schedule)

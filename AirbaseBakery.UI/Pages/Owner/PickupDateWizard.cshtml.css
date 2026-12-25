@@ -165,6 +165,22 @@
     color: var(--color-muted);
 }
 
+.bake-pick.needs-photos {
+    border-style: dashed;
+}
+
+.bake-pick.needs-photos .bake-pick__main {
+    padding-bottom: 6px;
+    color: var(--color-muted);
+    cursor: default;
+}
+
+.bake-pick__photos {
+    margin: 0;
+    padding: 0 12px 12px;
+    font-size: 0.875rem;
+}
+
 .bake-pick__main {
     display: flex;
     align-items: center;

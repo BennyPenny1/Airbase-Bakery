@@ -283,7 +283,7 @@ public class SeasonTests
 
     private static async Task<int> AddBakeAsync(StoreFactory factory, string name, params string[] seasonKeys)
     {
-        var bake = new Product { Name = name, PriceCents = 500, IsAvailable = true, SeasonKeys = [.. seasonKeys], };
+        var bake = new Product { Name = name, PriceCents = 500, IsAvailable = true, SeasonKeys = [.. seasonKeys], ImagePath = "roll.png", TopDownImagePath = "above.png", };
         await factory.WithDbAsync(async db =>
         {
             db.Products.Add(bake);
