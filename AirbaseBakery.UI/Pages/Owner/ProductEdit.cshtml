@@ -171,9 +171,13 @@
                         </div>
                     </div>
 
-                    <fieldset class="catalog-seasonal-box mt-3">
-                        <legend class="fw-semibold fs-6 mb-0">Seasons</legend>
-                        <p class="small text-muted mb-3">Tick the seasons this bake is for. Out of season it hides by itself, unless you put it on a pickup date, where it sells like any other bake. Leave all unticked to offer it all year.</p>
+                    <details class="catalog-seasonal-box mt-3" open="@(Model.Input.SeasonKeys.Count > 0)">
+                        <summary>
+                            <span class="fw-semibold">Seasonal bake?</span>
+                            <span class="small text-muted catalog-seasonal-box__all-year">All year</span>
+                            <span class="small text-accent fw-semibold catalog-seasonal-box__seasonal">Seasonal</span>
+                        </summary>
+                        <p class="small text-muted mt-3 mb-3">Tick the seasons this bake is for. Out of season it hides by itself, unless you put it on a pickup date, where it sells like any other bake. Leave all unticked to offer it all year.</p>
                         <div class="row g-2">
                             @foreach (Season season in Seasons.All)
                             {
@@ -194,7 +198,7 @@
                                 </div>
                             }
                         </div>
-                    </fieldset>
+                    </details>
                 </div>
 
                 @* Sales are normally set on a pickup date; this only shows for a bake that still has its own. *@

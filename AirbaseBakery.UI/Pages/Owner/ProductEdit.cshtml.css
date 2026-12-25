@@ -10,6 +10,12 @@
     border: var(--hairline) solid var(--color-primary);
 }
 
+/* Says which it is while closed. */
+.catalog-seasonal-box:has(:checked) .catalog-seasonal-box__all-year,
+.catalog-seasonal-box:not(:has(:checked)) .catalog-seasonal-box__seasonal {
+    display: none;
+}
+
 .topdown-preview-ring {
     width: 96px;
     height: 96px;
