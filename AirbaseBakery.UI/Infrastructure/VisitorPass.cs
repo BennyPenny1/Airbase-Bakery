@@ -14,8 +14,8 @@ public static class VisitorPass
 
     public static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
 
-    public static string Url(HttpRequest request, string token, bool surprise = false) =>
-        $"{request.Scheme}://{request.Host}{request.PathBase}{PathPrefix}/{token}{(surprise ? "/surprise" : string.Empty)}";
+    public static string Url(HttpRequest request, string token) =>
+        $"{request.Scheme}://{request.Host}{request.PathBase}{PathPrefix}/{token}";
 
     public static bool IsHeld(HttpRequest request, string? token) => Matches(request.Cookies[Cookie], token);
 

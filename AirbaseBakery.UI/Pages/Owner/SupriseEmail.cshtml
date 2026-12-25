@@ -1,0 +1,37 @@
+@page
+@model AirbaseBakery.UI.Pages.Owner.SupriseEmailModel
+@{
+    ViewData["Title"] = "Send the surprise";
+}
+
+<header class="owner-page-header">
+    <div>
+        <h1 class="owner-page-title">Send the surprise</h1>
+        <p class="owner-page-subtitle">One email to one person, from your bakery address. Its button opens the surprise, then the site, even while the closed sign is up.</p>
+    </div>
+</header>
+
+@if (Request.Host.Host == "localhost")
+{
+    <p class="alert alert-warning">You're on your own computer. This sends a real email, but its button only gets past the closed sign when you send it from the live site.</p>
+}
+
+<form method="post" class="panel" style="max-width: 40rem;">
+    <div class="mb-3">
+        <label class="form-label" asp-for="To">Send to</label>
+        <input class="form-control" asp-for="To" type="email" autocomplete="off" placeholder="name@example.com"/>
+        <span asp-validation-for="To" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" asp-for="Subject">Subject</label>
+        <input class="form-control" asp-for="Subject"/>
+        <span asp-validation-for="Subject" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" asp-for="Message">Message</label>
+        <textarea class="form-control" asp-for="Message" rows="5"></textarea>
+        <span asp-validation-for="Message" class="text-danger small"></span>
+    </div>
+    <p class="small text-muted">The button under your message says &ldquo;@Model.ButtonText&rdquo;. If you make a new private link in Store settings, or turn it off, the one in this email stops working too.</p>
+    <button class="btn btn-primary">Send it</button>
+</form>

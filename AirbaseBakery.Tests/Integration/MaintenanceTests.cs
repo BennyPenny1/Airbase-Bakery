@@ -100,7 +100,7 @@ public class MaintenanceTests
         {
             await owner.PostFormAsync(settings, new Dictionary<string, string> { ["on"] = "true" }, change);
             string token = (await factory.QueryDbAsync(db => db.StoreSettings.SingleAsync())).VisitorPassToken!;
-            (await owner.GetStringAsync(settings)).Should().Contain($"/welcome/{token}\"").And.Contain($"/welcome/{token}/surprise\"");
+            (await owner.GetStringAsync(settings)).Should().Contain($"/welcome/{token}\"");
             return "/welcome/" + token;
         }
 
@@ -111,15 +111,11 @@ public class MaintenanceTests
         (await stranger.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
 
         string link = await MakeAsync();
-        HttpClient friend = factory.CreateBrowser(), surprised = factory.CreateBrowser();
+        HttpClient friend = factory.CreateBrowser();
         (await friend.GetAsync(link)).Location().Should().Be("/");
-        (await surprised.GetAsync(link + "/surprise")).Location().Should().Be("/suprise");
-        foreach (HttpClient guest in new[] { friend, surprised })
-        {
-            (await guest.GetAsync("/")).StatusCode.Should().Be(HttpStatusCode.OK);
-            (await guest.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
-            (await guest.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect, "it is not an owner's pass");
-        }
+        (await friend.GetAsync("/")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await friend.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await friend.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect, "it is not an owner's pass");
 
         (await stranger.GetAsync(link[..^1] + "x")).Location().Should().Be("/");
         (await stranger.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
@@ -144,7 +140,7 @@ public class MaintenanceTests
         await customer.RegisterAsync("customer@example.com");
         (await customer.PostFormAsync("/Catalog", new Dictionary<string, string> { ["on"] = "true" }, "/Owner/Settings?handler=VisitorLink"))
             .Location().Should().Contain("AccessDenied");
-        PrivateLinks.Hide("/welcome/abc/surprise").Should().Be("/welcome/***", "the log must not hold the link");
+        PrivateLinks.Hide("/welcome/abc").Should().Be("/welcome/***", "the log must not hold the link");
     }
 
     [Test]

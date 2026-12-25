@@ -251,15 +251,10 @@
                 </p>
                 @if (Model.VisitorPassToken is { } pass)
                 {
-                    <label class="form-label small" for="visitor-link">Straight to the site</label>
+                    <label class="form-label small" for="visitor-link">Your link</label>
                     <div class="input-group mb-3">
                         <input id="visitor-link" class="form-control form-control-sm" value="@VisitorPass.Url(Request, pass)" readonly data-select-all/>
-                        <button class="btn btn-outline-primary btn-sm" type="button" data-copy="#visitor-link" aria-label="Copy the link straight to the site">Copy</button>
-                    </div>
-                    <label class="form-label small" for="visitor-surprise">Your surprise page first, then the site</label>
-                    <div class="input-group mb-3">
-                        <input id="visitor-surprise" class="form-control form-control-sm" value="@VisitorPass.Url(Request, pass, true)" readonly data-select-all/>
-                        <button class="btn btn-outline-primary btn-sm" type="button" data-copy="#visitor-surprise" aria-label="Copy the link to your surprise page">Copy</button>
+                        <button class="btn btn-outline-primary btn-sm" type="button" data-copy="#visitor-link" aria-label="Copy the link">Copy</button>
                     </div>
                     <p class="small text-muted mb-3">Anyone who has the link can use it, on any phone or computer.</p>
                     <form method="post" asp-page-handler="VisitorLink" class="d-flex flex-wrap gap-2">
