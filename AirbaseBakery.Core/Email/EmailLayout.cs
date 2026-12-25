@@ -3,8 +3,8 @@ using AirbaseBakery.Core.Models;
 
 namespace AirbaseBakery.Core.Email;
 
-/// <summary>What makes an email look like the site: its logo (null shows only the name) and its colors.</summary>
-public sealed record EmailLook(string? LogoUrl, SitePalette Colors);
+/// <summary>What makes an email look like the site: its logo (null shows only the name), its colors and its tagline.</summary>
+public sealed record EmailLook(string? LogoUrl, SitePalette Colors, string Tagline);
 
 /// <summary>
 /// The one frame every customer email shares: logo, bakery name, message, footer. Mail apps ignore stylesheets,
@@ -23,7 +23,7 @@ public static class EmailLayout
     private const string BodyFont = "'Radio Canada Big',Arial,sans-serif";
     private const string HeadingFont = "'Brygada 1918',Georgia,serif";
 
-    /// <param name="look">The logo and colors.</param>
+    /// <param name="look">The logo, colors and tagline.</param>
     /// <param name="heading">Plain text; encoded here.</param>
     /// <param name="bodyHtml">Finished HTML, built from the helpers below.</param>
     /// <param name="footerHtml">Finished HTML for the small print, or null for none.</param>
@@ -59,7 +59,7 @@ public static class EmailLayout
                       {logo}
                       <td style="color:{Paper};">
                         <div style="font-family:{HeadingFont};font-size:22px;font-weight:700;">Airbase Bakery</div>
-                        <div style="font-family:{BodyFont};font-size:12px;margin-top:2px;">Faith · Family · Homemade cinnamon rolls</div>
+                        <div style="font-family:{BodyFont};font-size:12px;margin-top:2px;">{Encode(look.Tagline)}</div>
                       </td>
                     </tr></table>
                   </td></tr>

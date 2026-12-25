@@ -4,6 +4,7 @@
 @using AirbaseBakery.UI.Controllers
 @inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model AirbaseBakery.UI.Pages.Owner.EmailsModel
+@inject EmailBrand Brand
 @{
     ViewData["Title"] = "Email Studio";
     bool forPaidCustomers = Model.Compose.Audience == CampaignAudiences.PaidCustomers;
@@ -156,7 +157,7 @@
                     <button type="button" class="btn btn-outline-secondary" data-preview-width="mobile">Phone</button>
                 </div>
             </div>
-            <p class="small text-muted mb-2">The logo comes from <a asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; logos</a>.</p>
+            <p class="small text-muted mb-2">The logo comes from <a asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; logos</a>, and the tagline from <a asp-page="/Owner/SiteContent" asp-fragment="copy-shared">Content &amp; photos</a>.</p>
             <div class="studio-preview-shell" id="studio-preview-shell">
                 <div class="studio-preview-subject">
                     <span class="text-muted">Subject:</span> <strong id="studio-prev-subject">@Model.Compose.Subject</strong>
@@ -166,7 +167,7 @@
                         <img class="studio-preview-logo" src="@(Model.LogoUrl ?? EmailBrand.LogoPath)" alt="" width="52" height="52"/>
                         <div>
                             <div class="display-font fs-5 fw-bold text-white">Airbase Bakery</div>
-                            <div class="studio-preview-tagline">Faith · Family · Homemade cinnamon rolls</div>
+                            <div class="studio-preview-tagline">@await Brand.GetTaglineAsync()</div>
                         </div>
                     </div>
                     <img id="studio-prev-hero" class="studio-preview-hero" src="@heroUrl" alt="" hidden="@(heroUrl is null)"/>

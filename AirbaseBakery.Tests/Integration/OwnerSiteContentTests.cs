@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using AirbaseBakery.Core.Email;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AirbaseBakery.Tests;
 
@@ -142,8 +144,40 @@ public class OwnerSiteContentTests
 
     [Test]
     public void AnEmailShowsItsPhotoWhole() =>
-        EmailLayout.Render(new EmailLook(null, SitePalette.Default), "Hello", "<p>Hi</p>", photoUrl: "https://example.com/photo.webp")
+        EmailLayout.Render(new EmailLook(null, SitePalette.Default, "Tagline"), "Hello", "<p>Hi</p>", photoUrl: "https://example.com/photo.webp")
             .Should().Contain("https://example.com/photo.webp").And.NotContain("max-height").And.NotContain("object-fit");
+
+    [Test]
+    public async Task OneTaglineIsUsedInEveryEmailAndPreview()
+    {
+        const string builtIn = "Faith · Family · Homemade cinnamon rolls";
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            // The pickup date page shows its email preview once there is something to bake.
+            db.Products.Add(new Product { Name = "Classic", PriceCents = 400, IsAvailable = true });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        async Task<string[]> EverywhereAsync()
+        {
+            using IServiceScope scope = factory.Services.CreateScope();
+            EmailLook look = await scope.ServiceProvider.GetRequiredService<EmailBrand>().GetLookAsync();
+            string[] pages =
+            [
+                EmailLayout.Render(look, "Hello", "<p>Hi</p>"),
+                await owner.GetStringAsync("/Owner/Emails"),
+                await owner.GetStringAsync("/Owner/PickupDateWizard"),
+            ];
+            return [.. pages.Select(p => System.Net.WebUtility.HtmlDecode(p)!)];
+        }
+
+        (await EverywhereAsync()).Should().OnlyContain(p => p.Contains(builtIn));
+
+        (await SaveInlineAsync(owner, new() { ["Tagline"] = "Rolls & <love>" })).EnsureSuccessStatusCode();
+
+        (await EverywhereAsync()).Should().OnlyContain(p => p.Contains("Rolls & <love>") && !p.Contains(builtIn));
+    }
 
     [Test]
     public void EveryTextPropertyIsEditable()

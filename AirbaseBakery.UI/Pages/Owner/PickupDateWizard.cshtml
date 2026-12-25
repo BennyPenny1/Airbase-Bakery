@@ -3,6 +3,7 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Controllers
 @model AirbaseBakery.UI.Pages.Owner.PickupDateWizardModel
+@inject AirbaseBakery.Core.Services.EmailBrand Brand
 @{
     ViewData["Title"] = Model.IsEditing ? "Edit pickup date" : "Add a pickup date";
     Dictionary<int, Product> catalogById = Model.CatalogProducts.ToDictionary(p => p.Id);
@@ -366,7 +367,7 @@
                 <div class="email-preview-canvas">
                     <div class="email-preview-header">
                         <div class="display-font fs-5 fw-bold text-white">Airbase Bakery</div>
-                        <div class="email-preview-tagline">Faith · Family · Homemade cinnamon rolls</div>
+                        <div class="email-preview-tagline">@await Brand.GetTaglineAsync()</div>
                     </div>
                     <img id="preview-hero-img" class="email-preview-hero" alt="" hidden/>
                     <div class="email-preview-body">

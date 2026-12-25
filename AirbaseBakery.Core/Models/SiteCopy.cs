@@ -96,6 +96,12 @@ public sealed class SiteCopy
     public string? AnnouncementBar { get; set; } =
         "Homemade cinnamon rolls made to order — order online for local pickup";
 
+    /// <summary>Shown under the bakery's name in every email.</summary>
+    [StringLength(120)]
+    [Display(Name = "Tagline")]
+    [DefaultText("Faith · Family · Homemade cinnamon rolls")]
+    public string? Tagline { get; set; }
+
     [StringLength(1000)]
     [Display(Name = "Pickup instructions")]
     [DataType(DataType.MultilineText)]

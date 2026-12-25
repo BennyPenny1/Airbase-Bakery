@@ -38,7 +38,7 @@ public class SitePaletteTests
     {
         SitePalette palette = Colors("#203040", "#FAFAF0", "#803010");
         string html = EmailLayout.Render(
-            new EmailLook(null, palette),
+            new EmailLook(null, palette, "Tagline"),
             "Hello",
             EmailLayout.Note("a", "b") + EmailLayout.Code("a", "b", "c") + EmailLayout.Button("https://example.com", "Go") +
             EmailLayout.Table([("a", "b")], ("c", "d")),
