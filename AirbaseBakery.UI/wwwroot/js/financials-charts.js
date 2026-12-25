@@ -1,33 +1,16 @@
 (function () {
     "use strict";
 
-    function resolveCssColor(varName) {
-        var rootStyle = getComputedStyle(document.documentElement);
-        var raw = rootStyle.getPropertyValue(varName).trim();
-        if (raw && raw.indexOf("var(") === -1 && raw.indexOf("color-mix(") === -1) {
-            return raw;
-        }
-        var probe = document.createElement("span");
-        probe.style.display = "none";
-        probe.style.color = "var(" + varName + ")";
-        document.body.appendChild(probe);
-        var computed = getComputedStyle(probe).color;
-        probe.remove();
-        return computed || raw || "CanvasText";
-    }
+    // Colors are read from the theme itself, never from text on the page: contrast settings and dark mode extensions
+    // recolor text, which turned the navy almost white.
+    var pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 
-    function withAlpha(cssColor, alpha) {
-        var probe = document.createElement("span");
-        probe.style.display = "none";
-        probe.style.color = cssColor;
-        document.body.appendChild(probe);
-        var rgb = getComputedStyle(probe).color;
-        probe.remove();
-        var match = rgb && rgb.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/);
-        if (match) {
-            return "rgba(" + match[1] + ", " + match[2] + ", " + match[3] + ", " + alpha + ")";
-        }
-        return cssColor;
+    function themeColor(name, alpha) {
+        pixel.clearRect(0, 0, 1, 1);
+        pixel.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        pixel.fillRect(0, 0, 1, 1);
+        var rgb = Array.from(pixel.getImageData(0, 0, 1, 1).data).slice(0, 3).join(", ");
+        return "rgba(" + rgb + ", " + (alpha || 1) + ")";
     }
 
     function initFinancialCharts() {
@@ -44,28 +27,23 @@
             var rootStyle = getComputedStyle(document.documentElement);
             var fontFamily = rootStyle.getPropertyValue("--font-2").trim() || getComputedStyle(document.body).fontFamily || "sans-serif";
 
-            var primary = resolveCssColor("--color-primary");
-            var secondary = resolveCssColor("--color-secondary");
-            var surface = resolveCssColor("--color-surface");
-            var muted = resolveCssColor("--color-muted");
-            var error = resolveCssColor("--color-error");
+            var primary = themeColor("--color-primary");
+            var secondary = themeColor("--color-secondary");
 
             Chart.defaults.font.family = fontFamily;
-            Chart.defaults.color = muted;
+            Chart.defaults.color = themeColor("--color-muted");
+            Chart.defaults.animations.colors = false; // Bars grow in, but never fade in from see-through.
 
             var palette = {
                 primary: primary,
-                tertiary: withAlpha(primary, 0.55),
+                tertiary: themeColor("--color-primary", 0.55),
                 cyan: secondary,
-                orange: secondary,
-                wine: error,
-                wineBar: withAlpha(error, 0.72),
+                wineBar: themeColor("--color-error", 0.72),
                 success: secondary,
-                primaryFill: withAlpha(primary, 0.12),
-                cyanFill: withAlpha(secondary, 0.16),
-                grid: withAlpha(primary, 0.14),
-                ink: primary,
-                surface: surface
+                primaryFill: themeColor("--color-primary", 0.12),
+                cyanFill: themeColor("--color-secondary", 0.16),
+                grid: themeColor("--color-primary", 0.14),
+                ink: primary
             };
 
             function makeChart(id, config) {
