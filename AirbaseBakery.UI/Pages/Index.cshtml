@@ -185,7 +185,7 @@
                 @for (int i = 0; i < Model.TrayRolls.Count; i++)
                 {
                     IndexModel.TrayRoll roll = Model.TrayRolls[i];
-                    <li class="beans__row @(i == 0 ? "is-active" : string.Empty)" data-roll-index="@i">
+                    <li class="beans__row @(i == 0 ? "is-active" : string.Empty)">
                         <h3 class="beans__name m-text-2">@roll.Name</h3>
                         <div class="beans__facts">
                             <p class="m-text-3 tabular-nums mb-0">@roll.Kicker</p>
@@ -242,12 +242,12 @@
                         @for (int i = 0; i < Model.TrayRolls.Count; i++)
                         {
                             IndexModel.TrayRoll roll = Model.TrayRolls[i];
-                            <div class="beans__shot @(i == 0 ? "is-active" : string.Empty)" data-roll-shot="@i">
+                            <div class="beans__shot @(i == 0 ? "is-open" : string.Empty)">
                                 @if (roll.PhotoPath is not null)
                                 {
                                     <img src="@MediaController.MediaUrl(roll.PhotoPath, 960)"
-                     srcset="@MediaController.SrcSet(roll.PhotoPath)"
-                     sizes="(max-width: 1023px) 25vw, 380px"
+                                         srcset="@MediaController.SrcSet(roll.PhotoPath)"
+                                         sizes="(max-width: 1023px) 26vw, 300px"
                                          alt="@roll.Name"
                                          width="800"
                                          height="800"

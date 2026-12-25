@@ -22,30 +22,24 @@
     initial-value: 0;
 }
 
-/* Dynamic Next-Pickup Tray Photo Cross-Reveal (works for any item count) */
+/* Homepage lineup photos: a stack in roll order where each one opens from its center over the one before it.
+   Everything up to the current roll is open (little-drum-motion.js), so scrolling down opens the next photo and
+   scrolling up closes it again. There is always a whole photo underneath, and turning back midway just reverses. */
 .beans__shot {
     position: absolute;
-    inset: 0;
-    opacity: 0;
+    inset: -2px; /* past the round frame, so the turning square never shows a flat edge */
+    background: var(--color-surface-tint);
     clip-path: circle(0% at 50% 50%);
-    transition: clip-path 0.55s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.35s ease;
-    pointer-events: none;
+    transition: clip-path 0.45s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.beans__shot.is-active {
-    opacity: 1;
-    clip-path: circle(71% at 50% 50%);
-    z-index: 2;
+.beans__shot.is-open {
+    clip-path: circle(50.5% at 50% 50%);
 }
 
 @media (prefers-reduced-motion: reduce) {
     .beans__shot {
         transition: none;
-        clip-path: none;
-    }
-    .beans__shot.is-active {
-        opacity: 1;
-        clip-path: none;
     }
 }
 
@@ -176,18 +170,19 @@
 /* Native CSS scroll-driven scenes (progressive enhancement) */
 @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-        /* Band 2: Rotate sticky circular cinnamon-roll frame over the ledger list */
+        /* Band 2: the picture rolls exactly while it travels: one turn from the moment it leaves its dock at the
+           first row to the moment it docks at the last. The inset is the bottom edge of the picture's resting place. */
         #beans {
             timeline-scope: --beans-list-tl;
         }
         #beans .beans__list {
             view-timeline: --beans-list-tl block;
-            view-timeline-inset: 0;
+            view-timeline-inset: calc(var(--beans-top) + var(--beans-frame) + var(--beans-dock)) 0px;
         }
         #beans .beans__turn {
             animation-name: beans-turn-rotate;
             animation-timeline: --beans-list-tl;
-            animation-range: cover 20vh cover calc(100% - 45vh);
+            animation-range: exit-crossing calc(var(--beans-frame) + 2 * var(--beans-dock)) exit-crossing 100%;
             animation-timing-function: linear;
             animation-fill-mode: both;
         }

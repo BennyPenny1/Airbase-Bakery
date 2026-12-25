@@ -277,7 +277,11 @@
 /* Band 2: Next Pickup Menu ("On the Tray") */
 .beans {
     --beans-pad: var(--gutter);
-    --beans-frame: min(29vw, 380px, 60svh);
+    --beans-frame: min(24vw, 300px, 46svh);
+    --beans-dock: 2.25rem; /* space kept above and below the picture where it docks */
+    /* Where the picture rests: its center on the middle of the screen below the bar. motion.css and
+       little-drum-motion.js both work from this, so the picture, the roll and the row stay together. */
+    --beans-top: calc(var(--bar-height) + (100svh - var(--bar-height) - var(--beans-frame)) / 2);
     padding-top: clamp(64px, 11vh, 120px);
     background: var(--color-surface);
     color: var(--color-primary);
@@ -318,8 +322,17 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.7rem 2rem;
+    /* Tall enough that the docked picture sits beside the first or last row, never past it. */
+    min-height: calc(var(--beans-frame) + 2 * var(--beans-dock));
+    align-content: center;
     padding: 2rem var(--beans-pad) 2.2rem;
     border-bottom: var(--hairline) solid var(--color-primary);
+    transition: background-color 0.25s ease;
+}
+
+/* The row beside the picture: cinnamon name on a deeper ground, with a heavy rule drawn under it. */
+.beans__row.is-active {
+    background: color-mix(in srgb, var(--color-secondary) 10%, var(--color-surface));
 }
 
 .beans__row:last-child {
@@ -330,14 +343,24 @@
     overflow-wrap: anywhere;
     grid-column: 1 / -1;
     font-size: clamp(2.2rem, 4.2vw, 3.8rem);
-    padding-bottom: 0.5rem;
+    padding-bottom: 0.6rem;
     border-bottom: var(--hairline) solid var(--color-primary);
-    transition: color 0.35s ease;
+    background: linear-gradient(var(--color-secondary) 0 0) 0 100% / 0% 5px no-repeat;
+    transition: color 0.25s ease, border-color 0.25s ease, background-size 0.4s cubic-bezier(0.32, 0.72, 0, 1);
     margin: 0;
 }
 
 .beans__row.is-active .beans__name {
     color: var(--color-secondary);
+    border-bottom-color: var(--color-secondary);
+    background-size: 100% 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .beans__row,
+    .beans__name {
+        transition: none;
+    }
 }
 
 .beans__facts {
@@ -375,10 +398,10 @@
 
 .beans__frame {
     position: sticky;
-    top: calc(var(--bar-height) + (100svh - var(--bar-height) - var(--beans-frame)) / 2);
+    top: var(--beans-top);
     width: var(--beans-frame);
     aspect-ratio: 1;
-    margin: 3rem auto;
+    margin: var(--beans-dock) auto;
     border-radius: 50%;
     overflow: hidden;
     outline: var(--hairline) solid var(--color-primary);
@@ -873,7 +896,8 @@
 
 @media (max-width: 1023.98px) {
     .beans {
-        --beans-frame: 25vw;
+        --beans-frame: min(26vw, 46svh);
+        --beans-dock: 1.6rem;
     }
 
     .beans__body {
@@ -899,8 +923,6 @@
     }
 
     .beans__frame {
-        top: calc(var(--bar-height) + 1.4rem);
-        margin: 1.6rem auto;
         outline-offset: 6px;
     }
 
