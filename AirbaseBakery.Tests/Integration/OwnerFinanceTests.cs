@@ -189,6 +189,32 @@ public class OwnerFinanceTests
 
     private static string DeleteAddress(string row) => Regex.Match(row, "formaction=\"([^\"]+)\"").Groups[1].Value;
 
+    [TestCase(5, 5, "")]
+    [TestCase(8, 5, "Top 5|All 8")]
+    [TestCase(10, 5, "Top 5|All 10")]
+    [TestCase(32, 5, "Top 5|Top 10|All 32")]
+    public async Task PopularBakesStartWithFiveAndOfferTheRest(int bakes, int shown, string choices)
+    {
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            db.ManualPayments.AddRange(Enumerable.Range(1, bakes).Select(i =>
+                new ManualPayment { Date = DateOnly.Parse(Yesterday), ProductName = $"Roll no. {i}.", Quantity = 100 - i, AmountCents = 500 }));
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string page = await owner.GetStringAsync("/Owner/Financials");
+        page = page[page.IndexOf("id=\"popular-heading\"", StringComparison.Ordinal)..];
+        page = page[..page.IndexOf("</ol>", StringComparison.Ordinal)];
+
+        List<string> rows = Regex.Matches(page, "(?s)<li.*?</li>").Select(m => m.Value).ToList();
+        rows.Should().HaveCount(bakes);
+        rows.TakeWhile(r => !Regex.IsMatch(r, "^<li[^>]* hidden")).Should().HaveCount(shown);
+        rows.Skip(shown).Should().OnlyContain(r => Regex.IsMatch(r, "^<li[^>]* hidden"));
+        string.Join("|", Regex.Matches(page, "<option[^>]*>([^<]+)<").Select(m => m.Groups[1].Value)).Should().Be(choices);
+    }
+
     [Test]
     public async Task MissingCostsPointOnlyToWhatIsMissing()
     {

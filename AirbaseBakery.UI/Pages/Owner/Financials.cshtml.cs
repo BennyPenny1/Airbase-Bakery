@@ -61,11 +61,13 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
     public List<Purchase> Purchases { get; private set; } = [];
     public List<ProductMargin> Products { get; private set; } = [];
-    public const int PopularLimit = 10;
+
+    /// <summary>How many popular bakes show at first.</summary>
+    public const int PopularShown = 5;
 
     /// <summary>Bakes by rolls sold, most first.</summary>
     public IReadOnlyList<ProductMargin> Popular =>
-        Products.Where(p => p.Units > 0).OrderByDescending(p => p.Units).ThenByDescending(p => p.RevenueCents).ThenBy(p => p.Name).Take(PopularLimit).ToList();
+        Products.Where(p => p.Units > 0).OrderByDescending(p => p.Units).ThenByDescending(p => p.RevenueCents).ThenBy(p => p.Name).ToList();
 
     /// <summary>The theme color itself, then a little lighter, a little darker, lighter still and darker still.</summary>
     private static readonly string[] FlowShades = ["100%, var(--color-surface)", "74%, var(--color-surface)", "72%, black", "50%, var(--color-surface)", "48%, black"];

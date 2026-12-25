@@ -142,6 +142,17 @@
             });
         }
 
+        // Most popular bakes: how many to show
+        var popularCount = document.getElementById("popular-count");
+        if (popularCount) {
+            popularCount.onchange = function () {
+                document.querySelectorAll(".popular-bakes li").forEach(function (bake, place) {
+                    bake.hidden = place >= Number(popularCount.value);
+                });
+            };
+            popularCount.onchange();
+        }
+
         // Ledger filter + truncation ("Show 15" / "Show all")
         var typeFilter = document.getElementById("ledger-type-filter");
         var searchInput = document.getElementById("ledger-search");

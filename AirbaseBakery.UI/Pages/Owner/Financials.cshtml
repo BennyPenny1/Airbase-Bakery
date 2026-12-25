@@ -200,12 +200,27 @@
 @if (Model.Popular is { Count: > 0 } popular)
 {
     <section class="panel mb-4" aria-labelledby="popular-heading">
-        <h2 id="popular-heading" class="h5 mb-0">Most popular bakes</h2>
-        <p class="small text-muted mb-3">@Model.ActiveRangeLabel, by rolls sold. Change the dates above to compare.</p>
-        <ol class="popular-bakes">
-            @foreach (FinancialsModel.ProductMargin bake in popular)
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h2 id="popular-heading" class="h5 mb-0">Most popular bakes</h2>
+                <p class="small text-muted mb-0">@Model.ActiveRangeLabel, by rolls sold. Change the dates above to compare.</p>
+            </div>
+            @if (popular.Count > FinancialsModel.PopularShown)
             {
-                <li>
+                <select id="popular-count" class="form-select form-select-sm w-auto" aria-label="How many bakes to show" autocomplete="off">
+                    <option value="@FinancialsModel.PopularShown">Top @FinancialsModel.PopularShown</option>
+                    @if (popular.Count > 10)
+                    {
+                        <option value="10">Top 10</option>
+                    }
+                    <option value="@popular.Count">All @popular.Count</option>
+                </select>
+            }
+        </div>
+        <ol class="popular-bakes">
+            @foreach ((int place, FinancialsModel.ProductMargin bake) in popular.Index())
+            {
+                <li hidden="@(place >= FinancialsModel.PopularShown)">
                     <span class="popular-bakes__name">@bake.Name</span>
                     <span class="popular-bakes__count tabular-nums"><strong>@Format.Count(bake.Units, "roll")</strong> · @Format.Money(bake.RevenueCents)</span>
                     <span class="popular-bakes__bar" style="width: @((bake.Units * 100m / popular[0].Units).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
