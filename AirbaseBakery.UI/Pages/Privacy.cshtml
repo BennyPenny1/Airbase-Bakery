@@ -1,4 +1,5 @@
 @page
+@inject AirbaseBakery.Core.Services.Loyalty Loyalty
 @model PrivacyModel
 @*
     Privacy notice for Airbase Bakery.
@@ -82,6 +83,13 @@
                     <td>So Carmen is able to get your order made on time, in theory at least.
                     </td>
                 </tr>
+                @if ((await Loyalty.ProgramAsync()).IsOn)
+                {
+                    <tr>
+                        <td>Your rewards: what you earned, what you used and what for. Only if you have an account</td>
+                        <td>So Carmen knows when she owes you a free roll</td>
+                    </tr>
+                }
                 <tr>
                     <td>Custom requests: your name, email, approximate date and what you'd like</td>
                     <td>So Carmen can get back to you and work out whether your request is possible. If she

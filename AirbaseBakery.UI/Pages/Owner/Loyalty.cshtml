@@ -48,12 +48,12 @@
                 </div>
                 <partial name="_OfferFields" model="@(new OfferFields("Reward", Model.Bakes, Model.Reward))"/>
                 <div class="row g-3 mb-3">
-                    <div class="col-sm-7">
+                    <div class="col-12">
                         <label class="form-label" asp-for="Reward.Title">Name customers see <span class="text-muted fw-normal">(optional)</span></label>
                         <input class="form-control" asp-for="Reward.Title" maxlength="80"/>
                         <span asp-validation-for="Reward.Title" class="text-danger small"></span>
                     </div>
-                    <div class="col-sm-5">
+                    <div class="col-12">
                         <label class="form-label" asp-for="Reward.Points">Costs them</label>
                         <div class="input-group">
                             <input class="form-control tabular-nums" asp-for="Reward.Points" type="number" min="1" max="1000000" data-points/>
@@ -121,7 +121,7 @@
                                     {
                                         <p class="small text-muted mb-1">@terms</p>
                                     }
-                                    <p class="small mb-0 tabular-nums"><strong class="reward-verdict is-@worth.Verdict">@RewardWords.Verdict(worth.Verdict)</strong> @(worth.Verdict == RewardVerdict.Unknown ? null : $"Gives back {worth.BackPercent:0.#}% after {RewardWords.Orders(worth.Orders)}.")</p>
+                                    <p class="small mb-0 tabular-nums"><strong class="reward-verdict is-@worth.Verdict">@RewardWords.Verdict(worth.Verdict).</strong> @(worth.Verdict == RewardVerdict.Unknown ? null : $"Gives back {worth.BackPercent:0.#}% after {RewardWords.Orders(worth.Orders)}.")</p>
                                 </div>
                                 <div class="reward-list__do">
                                     <a class="btn btn-outline-secondary btn-sm" asp-page="/Owner/Loyalty" asp-route-tab="@Model.Tab" asp-route-edit="@reward.Id">Edit</a>
@@ -161,7 +161,7 @@ else if (customersTab)
                 else
                 {
                     <table class="table align-middle mb-0 stack-table">
-                        <thead><tr><th scope="col">Customer</th><th scope="col" class="text-end">Ready</th><th scope="col" class="text-end">On the way</th></tr></thead>
+                        <thead><tr><th scope="col">Customer</th><th scope="col" class="text-end">Balance</th></tr></thead>
                         <tbody>
                         @foreach (LoyaltyModel.Member member in Model.Members)
                         {
@@ -173,8 +173,13 @@ else if (customersTab)
                                         <div class="small text-muted text-break">@member.Email</div>
                                     }
                                 </td>
-                                <td class="text-end tabular-nums" data-label="Ready">@member.Balance.Ready.ToString("N0")</td>
-                                <td class="text-end tabular-nums" data-label="On the way">@member.Balance.Coming.ToString("N0")</td>
+                                <td class="text-end tabular-nums">
+                                    @club.Points(member.Balance.Ready)
+                                    @if (member.Balance.Coming > 0)
+                                    {
+                                        <div class="small text-muted">@member.Balance.Coming.ToString("N0") on the way</div>
+                                    }
+                                </td>
                             </tr>
                         }
                         </tbody>
@@ -275,7 +280,7 @@ else
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Setup.GiveBackPercent">Give back about</label>
                         <div class="input-group">
-                            <input class="form-control tabular-nums" asp-for="Setup.GiveBackPercent" type="number" min="1" max="50" step="0.5"/>
+                            <input class="form-control tabular-nums" asp-for="Setup.GiveBackPercent" asp-format="{0:0.##}" type="number" min="1" max="50" step="0.5"/>
                             <span class="input-group-text">% of what they spend</span>
                         </div>
                         <span asp-validation-for="Setup.GiveBackPercent" class="text-danger small"></span>
@@ -292,10 +297,10 @@ else
                         <span asp-validation-for="Setup.FirstOrderPoints" class="text-danger small"></span>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label" asp-for="Setup.ExpireAfterMonths">Gone after</label>
+                        <label class="form-label" asp-for="Setup.ExpireAfterMonths">Lost after no order for</label>
                         <div class="input-group">
                             <input class="form-control tabular-nums" asp-for="Setup.ExpireAfterMonths" type="number" min="1" max="60" placeholder="Never"/>
-                            <span class="input-group-text">months without an order</span>
+                            <span class="input-group-text">months</span>
                         </div>
                         <span asp-validation-for="Setup.ExpireAfterMonths" class="text-danger small"></span>
                     </div>

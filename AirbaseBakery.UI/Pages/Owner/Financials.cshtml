@@ -281,8 +281,7 @@
                             <th scope="col" class="text-end">Rolls</th>
                             <th scope="col" class="text-end">Online</th>
                             <th scope="col" class="text-end">Outside</th>
-                            <th scope="col" class="text-end">Promos &amp; gifts</th>
-                            <th scope="col" class="text-end">Loyalty rewards</th>
+                            <th scope="col" class="text-end">Promos &amp; rewards</th>
                             <th scope="col" class="text-end">Bake costs</th>
                             <th scope="col" class="text-end">Purchases</th>
                             <th scope="col" class="text-end">Net profit</th>
@@ -299,8 +298,7 @@
                                 <td class="text-end">@row.Rolls</td>
                                 <td class="text-end">@Format.Money(row.OnlineSalesCents)</td>
                                 <td class="text-end">@Format.Money(row.ManualSalesCents)</td>
-                                <td class="text-end">@Format.Money(row.PromoCostCents)</td>
-                                <td class="text-end">@Format.Money(row.RewardCostsCents)</td>
+                                <td class="text-end">@Format.Money(row.PromoCostCents + row.RewardCostsCents)</td>
                                 <td class="text-end">@Format.Money(row.BakeCostsCents)</td>
                                 <td class="text-end">@Format.Money(row.ExpensesCents)</td>
                                 <td class="text-end fw-semibold @(row.NetProfitCents < 0 ? "text-danger" : string.Empty)">@Format.Money(row.NetProfitCents)</td>

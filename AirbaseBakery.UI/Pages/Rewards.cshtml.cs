@@ -26,7 +26,10 @@ public class RewardsModel(Loyalty loyalty, StoreDbContext db, StoreCalendar cale
 
     /// <summary>The cheapest reward they don't have the points for yet, or the last one they could get.</summary>
     public LoyaltyReward? Next =>
-        Rewards.FirstOrDefault(r => r.Points > Balance.Ready && !UsedUp.Contains(r.Id)) ?? Rewards.LastOrDefault(r => !UsedUp.Contains(r.Id));
+        Open.FirstOrDefault(r => r.Points > Balance.Ready) ?? Open.LastOrDefault();
+
+    /// <summary>What there is to save up for: not what they have already or can't have again.</summary>
+    private IEnumerable<LoyaltyReward> Open => Rewards.Where(r => !UsedUp.Contains(r.Id) && Unused.All(u => u.RewardId != r.Id));
 
     /// <summary>How far they are, from 0 to 100.</summary>
     public int Percent => Next is { Points: > 0 } next ? (int)Math.Clamp(Balance.Ready * 100L / next.Points, 0, 100) : 0;

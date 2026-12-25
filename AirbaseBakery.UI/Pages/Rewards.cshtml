@@ -31,7 +31,7 @@
                     <p>Your first order comes with @club.Points(club.FirstOrderPoints) extra.</p>
                 }
                 <div class="d-flex flex-wrap gap-3 mt-3">
-                    <a class="m-btn" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Rewards"><span class="m-btn__label">Join for free</span></a>
+                    <a class="m-btn club-card__join" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Rewards"><span class="m-btn__label">Join for free</span></a>
                     <a class="club-card__link" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Rewards">Sign in</a>
                 </div>
             }
@@ -40,7 +40,7 @@
                 <p class="club-card__balance"><strong class="tabular-nums">@Model.Balance.Ready.ToString("N0")</strong> @(Model.Balance.Ready == 1 ? club.PointName : club.PointsName)</p>
                 @if (next is not null)
                 {
-                    <p class="club-card__lead">@(toGo > 0 ? $"{toGo:N0} more for {next.DisplayName}." : $"Enough for {next.DisplayName}!")</p>
+                    <p class="club-card__lead">@(toGo > 0 ? $"Next: {next.DisplayName}, {toGo:N0} to go" : $"Enough for: {next.DisplayName}")</p>
                 }
                 @if (Model.Balance.Coming > 0)
                 {

@@ -416,7 +416,7 @@ public class LaunchAuditTests
         await customer.AddToCartAsync(id, 2);
         Task<HttpResponseMessage> Promo(string code) => customer.PostFormAsync("/Cart",
             new Dictionary<string, string> { ["PickupDate"] = "2099-01-01", ["PromoCode"] = code }, "/Cart?handler=Promo");
-        const string discount = "<span>Promo code</span>";
+        const string discount = "Promo (ROLLS10)</span>";
         async Task<string> Cart() => System.Text.RegularExpressions.Regex.Replace(await customer.GetStringAsync("/Cart"), " b-[a-z0-9]+", "");
 
         (await Promo("rolls10")).Dispose();

@@ -45,7 +45,13 @@
     overflow-wrap: anywhere;
 }
 
-.club-card__link {
+.club-card ::deep .club-card__join {
+    background: var(--color-surface);
+    border-color: var(--color-surface);
+    color: var(--color-primary);
+}
+
+.club-card ::deep .club-card__link {
     align-self: center;
     color: inherit;
     font-weight: 700;
@@ -119,12 +125,17 @@
         padding: 24px;
     }
 
-    .club-list > li,
+    .club-list > li {
+        grid-template-columns: 4.5rem minmax(0, 1fr);
+        align-items: start;
+    }
+
     .club-list > .club-ticket {
         grid-template-columns: minmax(0, 1fr);
     }
 
     .club-list__do {
+        grid-column: -2;
         justify-items: start;
     }
 }

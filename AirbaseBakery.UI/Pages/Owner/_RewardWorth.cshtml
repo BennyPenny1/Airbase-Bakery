@@ -36,7 +36,7 @@ else
         }
         @if (w.KeptCents is { } kept)
         {
-            <li>After ingredients and the reward, you @(kept >= 0 ? $"keep about {Format.Money(kept)}" : $"are down about {Format.Money(-kept)}") of the @Format.Money(w.SpendCents).</li>
+            <li>After ingredients and the reward, @(kept >= 0 ? $"you keep about {Format.Money(kept)} of the {Format.Money(w.SpendCents)}." : $"you're down about {Format.Money(-kept)}.")</li>
         }
         else
         {
