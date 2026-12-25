@@ -102,3 +102,12 @@
     font-size: 1.2rem;
     font-weight: 500;
 }
+
+.pass-actions {
+    max-width: 680px;
+    margin-inline: auto;
+}
+
+.pass-shell li:last-child {
+    border-bottom: 0 !important;
+}

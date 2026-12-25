@@ -27,6 +27,7 @@ details ::deep .recorded-payment-cost-form {
     border-radius: var(--radius-none);
     padding: var(--sp-2) var(--sp-3);
     background: var(--color-surface-tint);
+    height: 100%;
     display: flex;
     justify-content: space-between;
     align-items: center;

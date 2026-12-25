@@ -130,7 +130,7 @@
                 <label class="form-label small mb-1" asp-for="Compose.TestRecipient">Send a test email first</label>
                 <div class="input-group input-group-sm">
                     <input class="form-control" asp-for="Compose.TestRecipient" type="email" placeholder="you@example.com"/>
-                    <button type="submit" asp-page-handler="SendTest" class="btn btn-outline-primary">Send test</button>
+                    <button type="submit" asp-page-handler="SendTest" class="btn btn-outline-primary" disabled="@(!Model.EmailConfigured)">Send test</button>
                 </div>
                 <span asp-validation-for="Compose.TestRecipient" class="text-danger small"></span>
             </div>
@@ -200,14 +200,14 @@
             <p class="small text-muted mb-0">Sends a copy with made-up order details to <strong>@Model.OwnerEmail</strong>. Customers get nothing.</p>
         </div>
         <form method="post" asp-page-handler="SendSample" class="col-lg-7">
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-column flex-sm-row gap-2">
                 <select class="form-select" id="sample-select" name="key" aria-label="Email to send yourself" aria-describedby="sample-when">
                     @foreach (EmailSample sample in EmailSamples.All)
                     {
                         <option value="@sample.Key" data-when="@sample.When" selected="@(sample == Model.ChosenSample)">@sample.Name</option>
                     }
                 </select>
-                <button type="submit" class="btn btn-outline-primary text-nowrap">Send me one</button>
+                <button type="submit" class="btn btn-outline-primary text-nowrap" disabled="@(!Model.EmailConfigured)">Send me one</button>
             </div>
             <p class="small text-muted mt-2 mb-0" id="sample-when" aria-live="polite">@Model.ChosenSample.When</p>
         </form>

@@ -329,6 +329,7 @@
 }
 
 .beans__name {
+    overflow-wrap: anywhere;
     grid-column: 1 / -1;
     font-size: clamp(2.2rem, 4.2vw, 3.8rem);
     padding-bottom: 0.5rem;
@@ -349,6 +350,7 @@
 }
 
 .beans__notes {
+    overflow-wrap: anywhere;
     max-width: 42ch;
     margin: 0;
 }
@@ -888,10 +890,10 @@
     .beans__buy {
         grid-column: 1;
         grid-row: auto;
-        justify-items: start;
-        grid-auto-flow: column;
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 1.2rem;
+        gap: 0.6rem 1.2rem;
     }
 
     .beans__name {

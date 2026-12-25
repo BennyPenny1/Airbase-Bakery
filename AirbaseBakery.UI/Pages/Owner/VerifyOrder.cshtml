@@ -12,13 +12,13 @@
 </header>
 
 <section class="panel mb-4">
-    <form method="get" class="row g-3 align-items-end">
+    <form method="get" class="row g-3">
         <div class="col-md-9">
-            <label class="form-label" for="verify-code">Confirmation code</label>
+            <label class="form-label" for="verify-code">Pickup code</label>
             <input class="form-control text-uppercase" id="verify-code" name="code" value="@Model.Code" placeholder="AB-XXXX-XXXX" autocomplete="off" required/>
         </div>
-        <div class="col-md-3">
-            <button type="submit" class="btn btn-primary w-100">Check</button>
+        <div class="col-md-3 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100" style="min-height: 46px;">Check</button>
         </div>
     </form>
 </section>

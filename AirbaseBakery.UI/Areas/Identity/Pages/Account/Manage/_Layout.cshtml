@@ -19,7 +19,7 @@
         <div class="d-flex align-items-center gap-3 min-w-0">
             <div class="account-avatar" aria-hidden="true">@initial</div>
             <div class="min-w-0">
-                <h1 class="h2 mb-1">Account settings</h1>
+                <h1 class="h2 text-uppercase mb-1">Account settings</h1>
                 <div class="d-flex flex-wrap align-items-center gap-2 small">
                     <span class="fw-semibold text-break">@userEmail</span>
                     @if (!isOwner)
@@ -35,7 +35,7 @@
         </div>
         @if (!isOwner)
         {
-            <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="d-none d-md-flex flex-wrap align-items-center gap-2">
                 <a class="m-btn-2" asp-area="" asp-page="/Orders">
                     <icon name="orders" size="15"/>
                     <span>My orders</span>

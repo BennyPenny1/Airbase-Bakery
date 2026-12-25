@@ -81,7 +81,8 @@
             for (const card of cards) {
                 const keys = list(card.dataset.seasons);
                 const box = card.querySelector("[data-wiz-select]");
-                const out = keys.length > 0 && !keys.includes(season);
+                const keeps = card.dataset.onLineup === "true" && iso === board.dataset.saved;
+                const out = keys.length > 0 && !keys.includes(season) && !keeps;
                 if (out && box.checked) card.dataset.wanted = "true";
                 box.checked = !out && (box.checked || card.dataset.wanted === "true");
                 box.disabled = out;

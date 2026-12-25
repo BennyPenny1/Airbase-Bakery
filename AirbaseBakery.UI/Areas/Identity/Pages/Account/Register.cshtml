@@ -20,7 +20,7 @@
                        autocomplete="name"
                        aria-required="true"
                        placeholder="Jane Doe"/>
-                <div class="form-text">Only used so Carmen knows who she's talking to and baking for.</div>
+                <div class="form-text">So I know who I'm baking for.</div>
                 <span asp-validation-for="Input.FullName" class="text-danger small"></span>
             </div>
 
@@ -75,7 +75,7 @@
                         <div class="form-check form-switch mb-1">
                             <input asp-for="Input.NotifyNewPickupDates" class="form-check-input" role="switch" id="notify-pickup-dates"/>
                             <label class="form-check-label fw-bold" for="notify-pickup-dates">
-                                Notify me about new pickup dates
+                                Email me when new pickup dates open
                             </label>
                         </div>
                         <p class="small text-muted mb-0">
@@ -85,7 +85,7 @@
                 </div>
             </div>
 
-            <button id="registerSubmit" type="submit" class="m-btn m-btn--block">
+            <button id="registerSubmit" type="submit" class="m-btn m-btn--fill m-btn--block">
                 <span class="m-btn__label">Create account</span>
             </button>
             <p class="small text-muted text-center mt-3 mb-0">

@@ -46,7 +46,7 @@
             bool isCustomDate = quote.RequestType == CustomRequestTypes.CustomDate;
             <div class="panel quote-panel p-4">
                 <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
-                    <div class="min-w-0 flex-grow-1">
+                    <div class="min-w-0" style="flex: 1 1 20rem;">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="status-pill status-Quoted">Approved &amp; ready to pay</span>
                             <span class="status-pill status-@quote.RequestType">
@@ -54,7 +54,7 @@
                             </span>
                         </div>
                         <h2 class="h4 mb-1">
-                            Your custom order is approved &amp; ready to pay!
+                            Custom order for @Format.LongDate(order.PickupDate)
                         </h2>
                         <div class="d-flex flex-wrap align-items-center gap-3 small mt-2">
                             <span class="d-inline-flex align-items-center gap-1 fw-semibold">
@@ -80,7 +80,7 @@
                         <ul class="list-unstyled small mt-3 mb-2 d-flex flex-wrap gap-2">
                             @foreach (OrderItem item in order.Items)
                             {
-                                <li class="px-2 py-1 border tabular-nums" style="background: var(--color-surface); border-color: var(--color-primary);">
+                                <li class="px-2 py-1 tabular-nums" style="background: var(--color-surface); border: var(--hairline) solid var(--color-primary);">
                                     <strong>@item.Quantity &times; @item.ProductName</strong>
                                     <span class="text-muted ms-1">@Format.Money(item.GetLineTotalCents())</span>
                                 </li>

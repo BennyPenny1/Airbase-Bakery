@@ -105,3 +105,8 @@
     max-width: min(30rem, calc(100vw - 32px));
     margin: 0;
 }
+
+.pass-head .status-pill,
+.account-header .status-pill {
+    border-color: var(--color-surface);
+}

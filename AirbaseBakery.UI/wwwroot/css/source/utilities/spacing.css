@@ -18,6 +18,45 @@
     max-width: 36rem;
 }
 
+/* Fold-outs: a plus that turns into a minus, instead of the browser's triangle. */
 summary {
+    position: relative;
+    padding-left: 1.35em;
+    list-style: none;
     cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+    display: none;
+}
+
+summary::before {
+    content: "+";
+    position: absolute;
+    left: 0.1em;
+    color: var(--color-secondary);
+    font-family: var(--font-2);
+    font-weight: 700;
+}
+
+details[open] > summary::before {
+    content: "\2013";
+}
+
+summary:focus-visible {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+    summary {
+        padding-block: 10px;
+    }
+
+    .btn-sm {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 40px;
+    }
 }

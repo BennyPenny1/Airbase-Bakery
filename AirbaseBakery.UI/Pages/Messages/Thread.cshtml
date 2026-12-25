@@ -15,7 +15,7 @@
     {
         <a class="m-link m-text-4" asp-page="/Messages/Index">&larr; All messages</a>
     }
-    <h1 class="m-text-2 mt-3 mb-1">@Model.Conversation.Topic</h1>
+    <h1 class="m-text-2 @(Model.IsMine ? "mt-3" : null) mb-1">@Model.Conversation.Topic</h1>
     @if (order is not null)
     {
         <p class="text-muted mb-0">Pickup @Format.LongDate(order.PickupDate)</p>

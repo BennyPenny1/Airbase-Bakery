@@ -157,7 +157,7 @@
                 {
                     <span class="status-pill status-Draft">Hidden</span>
                 }
-                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? "Numbers can still change." : "These are your final numbers.")</span>
+                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? (selected.IsSoldOut ? "If someone cancels, those rolls go back on sale." : "Numbers can still change.") : "These are your final numbers.")</span>
             </div>
 
             <h2 id="planner-status-heading" class="h4 mb-1">
@@ -203,7 +203,7 @@
                 <form method="post" asp-page-handler="ToggleOrdersClosed">
                     <input type="hidden" name="pickupDayId" value="@selected.PickupDay.Id"/>
                     <button type="submit"
-                            class="btn btn-accent d-inline-flex align-items-center gap-2"
+                            class="btn btn-outline-primary d-inline-flex align-items-center gap-2"
                             data-confirm="Stop taking orders for @Format.LongDate(selected.PickupDay.Date)? The orders you have stay. You can start again any time.">
                         <icon name="lock" size="16"/>
                         <span>Stop taking orders</span>
@@ -246,10 +246,6 @@
             @if (Model.CustomPaidOrderCount > 0)
             {
                 <span class="planner-kpi-sub">@Model.RegularPaidOrderCount regular · @Model.CustomPaidOrderCount custom</span>
-            }
-            else
-            {
-                <span class="planner-kpi-sub">all paid</span>
             }
         </div>
         <div class="planner-kpi">
@@ -304,18 +300,20 @@
                                 {
                                     <img src="@MediaController.MediaUrl(row.ImagePath, 160)" alt="" class="planner-flavor-thumb d-print-none"/>
                                 }
+                                else
+                                {
+                                    <span class="planner-flavor-thumb planner-flavor-blank d-print-none"><icon name="bake" size="20"/></span>
+                                }
                                 <div class="min-w-0">
-                                    <div class="fw-semibold text-truncate">@row.ProductName</div>
-                                    <div class="d-flex flex-wrap gap-1 mt-1">
-                                        @if (!row.IsOnMenu)
-                                        {
-                                            <span class="status-pill status-CustomBake">Custom order</span>
-                                        }
-                                        else if (row.CustomRolls > 0)
-                                        {
-                                            <span class="small text-muted tabular-nums">incl. @row.CustomRolls custom roll@(row.CustomRolls == 1 ? "" : "s")</span>
-                                        }
-                                    </div>
+                                    <div class="fw-semibold">@row.ProductName</div>
+                                    @if (!row.IsOnMenu)
+                                    {
+                                        <span class="status-pill status-CustomBake mt-1">Custom order</span>
+                                    }
+                                    else if (row.CustomRolls > 0)
+                                    {
+                                        <span class="small text-muted tabular-nums">incl. @row.CustomRolls custom roll@(row.CustomRolls == 1 ? "" : "s")</span>
+                                    }
                                 </div>
                             </div>
                         </td>

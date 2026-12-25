@@ -10,7 +10,7 @@
     background: var(--color-secondary);
     color: var(--color-surface);
     border: var(--hairline) solid var(--color-secondary);
-    font-family: var(--font-1);
+    font-family: var(--font-2);
     font-size: var(--text-label);
     font-weight: 700;
     font-variant-numeric: lining-nums;

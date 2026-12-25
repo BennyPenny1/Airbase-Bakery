@@ -70,6 +70,12 @@ public class Round3FeatureTests
 
         string status = await factory.QueryDbAsync(db => db.Orders.Where(o => o.Id == orderId).Select(o => o.FulfillmentStatus).SingleAsync());
         status.Should().Be(FulfillmentStatuses.Collected);
+
+        // A picked-up order no longer asks for its code.
+        (await alice.GetStringAsync($"/Orders/Confirmation/{orderId}")).Should()
+            .Contain("Picked up. Thank you!")
+            .And.NotContain("Show this at pickup")
+            .And.NotContain(code);
     }
 
     [Test]

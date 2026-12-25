@@ -167,7 +167,7 @@
 
 .needs-you__row {
     display: grid;
-    grid-template-columns: minmax(2ch, auto) 1fr auto;
+    grid-template-columns: 2.5rem 1fr auto;
     align-items: baseline;
     gap: 14px;
     padding: 12px 4px;

@@ -26,9 +26,44 @@ public class SeasonTests
             .And.NotContain("Seasonal bakes available now")
             .And.NotContain(OwnerBanner);
 
-        await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
+        // Being in the catalog isn't enough: customers must be able to order it for a date.
+        int pumpkin = await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
+        (await guest.GetStringAsync("/")).Should().NotContain("Seasonal bakes available now");
 
-        (await guest.GetStringAsync("/")).Should().Contain("Happy Halloween").And.Contain("Seasonal bakes available now");
+        await AddDateAsync(factory, InHalloween, pumpkin);
+        (await guest.GetStringAsync("/")).Should()
+            .Contain("Seasonal bakes available now")
+            .And.Contain("/Catalog?date=2027-10-16");
+
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(d => d.SetProperty(x => x.OrderCutoffDate, new DateOnly(2027, 10, 7))));
+        (await guest.GetStringAsync("/")).Should().NotContain("Seasonal bakes available now");
+    }
+
+    [Test]
+    public async Task EditingADateKeepsTheBakesAlreadyOnItWhateverTheirSeason()
+    {
+        using StoreFactory factory = On(2027, 10, 8);
+        int pumpkin = await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
+        int turkey = await AddBakeAsync(factory, "Turkey Roll", "christmas");
+        int day = await AddDateAsync(factory, AfterHalloween, pumpkin);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        string page = $"/Owner/PickupDateWizard?id={day}";
+        (await owner.GetStringAsync(page)).Should().Contain("data-saved=\"2027-11-01\"").And.Contain("data-on-lineup=\"true\"");
+
+        (await SaveAsync(AfterHalloween, pumpkin)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.PickupDayItems.SingleAsync())).ProductId.Should().Be(pumpkin);
+
+        (await (await SaveAsync(AfterHalloween, turkey)).Content.ReadAsStringAsync()).Should().Contain("Turkey Roll is out of season");
+        (await (await SaveAsync(AfterHalloween.AddDays(1), pumpkin)).Content.ReadAsStringAsync()).Should().Contain("Pumpkin Roll is out of season");
+
+        Task<HttpResponseMessage> SaveAsync(DateOnly date, int bake) => owner.PostFormAsync(
+            page,
+            new Dictionary<string, string>
+            {
+                ["Input.Id"] = day.ToString(), ["Input.Date"] = date.ToString("yyyy-MM-dd"), ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "12:00",
+                ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Side door", ["Input.IsPublished"] = "true",
+                ["Input.Products[0].ProductId"] = bake.ToString(), ["Input.Products[0].Selected"] = "true"
+            });
     }
 
     [Test]
@@ -230,6 +265,17 @@ public class SeasonTests
 
     private static StoreFactory On(int year, int month, int day) =>
         new(clock: new TestClock(new DateTimeOffset(year, month, day, 12, 0, 0, TimeSpan.Zero)));
+
+    private static async Task<int> AddDateAsync(StoreFactory factory, DateOnly date, int bake)
+    {
+        var day = new PickupDay { Date = date, IsPublished = true, Location = "Front gate", Instructions = "Side door", Items = [new PickupDayItem { ProductId = bake }] };
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.Add(day);
+            await db.SaveChangesAsync();
+        });
+        return day.Id;
+    }
 
     private static async Task<int> AddBakeAsync(StoreFactory factory, string name, params string[] seasonKeys)
     {

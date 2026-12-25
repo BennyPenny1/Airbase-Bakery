@@ -725,7 +725,7 @@ public class PickupDropsEmailsAndContactTests
         fakeEmail.Sent.Should().Contain(m => m.To == "customfan@example.com" && m.Subject.Contains("approved"));
 
         string ordersHtml = await customer.GetStringAsync("/Orders");
-        ordersHtml.Should().Contain("custom order is approved").And.Contain("$66.00");
+        ordersHtml.Should().Contain("Custom order for").And.Contain("$66.00");
 
         string customOrderHtml = await customer.GetStringAsync($"/CustomOrder/{quoted.QuoteToken}");
         customOrderHtml.Should().Contain("Pistachio Cardamom Roll").And.Contain("once payment is received");

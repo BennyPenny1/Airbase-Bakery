@@ -151,6 +151,20 @@
     --radius-none: 0px;
     --radius-pill: 9999px;
 
+    /* Text sizes and motion */
+    --text-xs: 0.8125rem;
+    --text-label: 0.8125rem;
+    --text-sm: 0.875rem;
+    --text-note: 0.875rem;
+    --text-body: 1rem;
+    --text-body-lg: 1.125rem;
+    --text-h3: 1.25rem;
+    --text-h2: clamp(2rem, 4vw, 3.2rem);
+    --lh-tight: 1;
+    --lh-body: 1.55;
+    --max-text: 60rem;
+    --transition-fast: 0.2s ease;
+
     /* Spacing helpers */
     --sp-1: 4px;
     --sp-2: 8px;
@@ -163,7 +177,11 @@
     --sp-12: 48px;
     --sp-16: 64px;
 
-    /* Bootstrap */
+    accent-color: var(--color-secondary);
+}
+
+/* Bootstrap sets these on :root in a stylesheet that loads later, so this has to be more specific. */
+html:root {
     --bs-body-font-family: var(--font-2);
     --bs-body-bg: var(--color-surface);
     --bs-body-color: var(--color-primary);
@@ -171,12 +189,11 @@
     --bs-link-color: var(--color-primary);
     --bs-link-hover-color: var(--color-secondary);
     --bs-primary: var(--color-primary);
-    --bs-border-color: var(--color-primary);
+    --bs-border-color: var(--color-border-soft);
     --bs-border-radius: 0px;
     --bs-border-radius-sm: 0px;
     --bs-border-radius-lg: 0px;
     --bs-focus-ring-color: color-mix(in srgb, var(--color-secondary) 35%, transparent);
-    accent-color: var(--color-secondary);
 }
 
 /* ==========================================================================
@@ -328,6 +345,16 @@
     opacity: 0.48;
     cursor: not-allowed;
     pointer-events: none;
+}
+
+/* The one step that matters most on a page, such as paying. */
+.m-btn--fill {
+    background: var(--color-secondary);
+    color: var(--color-surface);
+}
+
+.m-btn--fill::before {
+    background: var(--color-primary);
 }
 
 .m-btn--block {

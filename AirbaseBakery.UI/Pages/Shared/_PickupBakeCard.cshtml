@@ -23,8 +23,8 @@
 
     int unitPriceCents = item.EffectiveUnitPriceCents;
     bool hasRolling = item.HasRollingPricing;
-    int rollingThreshold = hasRolling ? product.RollingPriceStartQuantity!.Value : 0;
-    int rollingExtraCents = hasRolling ? product.RollingAdditionalPriceCents!.Value : 0;
+    int rollingThreshold = hasRolling ? item.EffectiveRollingStartQuantity!.Value : 0;
+    int rollingExtraCents = hasRolling ? item.EffectiveRollingAdditionalPriceCents!.Value : 0;
     int perExtraSavingsCents = hasRolling ? unitPriceCents - rollingExtraCents : 0;
     long initialTotalCents = item.CalculateLineTotalCents(initialQty);
     long initialSavingsCents = item.CalculateSavingsCents(initialQty);

@@ -30,7 +30,7 @@ public static partial class CustomerEmails
         {
             greeting,
             $"Thank you! Your Airbase Bakery order #{order.Id} is confirmed.",
-            $"CONFIRMATION CODE: {code}\n(Save this email and show your confirmation code at pickup as proof of purchase.)",
+            $"PICKUP CODE: {code}\n(Save this email and show your pickup code at pickup as proof of purchase.)",
             $"Pickup: {When(order, place)}",
             PricedItems(order)
         };
@@ -43,7 +43,7 @@ public static partial class CustomerEmails
 
         text.Add($"Total paid: {Money(order.TotalCents)}");
         string html = EmailLayout.Paragraph($"{greeting} thank you for your order! Your payment is confirmed.") +
-                      EmailLayout.Code("Confirmation code", code, "Save this email and show the code at pickup as proof of purchase.") +
+                      EmailLayout.Code("Pickup code", code, "Save this email and show the code at pickup as proof of purchase.") +
                       EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));
         AddInstructions(text, ref html, place.Instructions);

@@ -31,6 +31,21 @@ public class DynamicPricingTests
         return fields;
     }
 
+    [Test]
+    public async Task ADateCanHaveVolumePricesWhenTheBakeItselfHasNone()
+    {
+        using var factory = new StoreFactory();
+        await factory.SeedProductAsync(priceCents: 500);
+        await factory.WithDbAsync(db => db.PickupDayItems.ExecuteUpdateAsync(i => i
+            .SetProperty(x => x.RollingPriceStartQuantityOverride, 6)
+            .SetProperty(x => x.RollingAdditionalPriceCentsOverride, 300)));
+
+        using HttpResponseMessage page = await factory.CreateBrowser().GetAsync("/Catalog");
+
+        page.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await page.Content.ReadAsStringAsync()).Should().Contain("data-threshold=\"6\"").And.Contain("data-extra-cents=\"300\"");
+    }
+
     private static async Task<int> SeedRollingProductAsync(
         StoreFactory factory,
         string name = "Cinnamon Swirl",

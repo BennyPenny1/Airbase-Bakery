@@ -4,10 +4,10 @@
     --fc-button-bg-color: var(--color-primary);
     --fc-button-border-color: var(--color-primary);
     --fc-button-text-color: var(--color-surface);
-    --fc-button-hover-bg-color: var(--color-primary);
-    --fc-button-hover-border-color: var(--color-primary);
-    --fc-button-active-bg-color: var(--color-primary);
-    --fc-button-active-border-color: var(--color-primary);
+    --fc-button-hover-bg-color: var(--color-secondary);
+    --fc-button-hover-border-color: var(--color-secondary);
+    --fc-button-active-bg-color: var(--color-secondary);
+    --fc-button-active-border-color: var(--color-secondary);
     --fc-today-bg-color: var(--color-surface-brass);
     --fc-highlight-color: var(--color-surface-brass);
     font-family: var(--font-2);

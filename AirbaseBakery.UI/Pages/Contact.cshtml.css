@@ -180,3 +180,7 @@
     line-height: var(--lh-body);
     color: var(--color-primary);
 }
+
+.contact-faq-item summary::before {
+    content: none;
+}

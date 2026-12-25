@@ -39,7 +39,7 @@
                 <h2 id="cat-basics-heading" class="h5 mb-3">The basics</h2>
                 <div class="mb-3">
                     <label class="form-label" asp-for="Input.Name">Name</label>
-                    <input class="form-control form-control-lg"
+                    <input class="form-control"
                            asp-for="Input.Name"
                            hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#name-error"
                            placeholder="e.g. Classic Cinnamon Roll"

@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Core.Services;
 
-/// <summary>The season the storefront is showing. <paramref name="HasBakes"/> is true when one of its bakes is available.</summary>
-public sealed record StorefrontSeason(Season Season, bool HasBakes);
+/// <summary>The season the storefront is showing, and the first pickup date one of its bakes can be ordered for.</summary>
+public sealed record StorefrontSeason(Season Season, DateOnly? BakesOn);
 
 /// <summary>Which season's banner and effect the storefront shows, and the owner's switches for them.</summary>
 public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar)
@@ -19,10 +19,13 @@ public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar)
             return null;
         }
 
-        bool hasBakes = await db.Products.AnyAsync(
-            p => p.IsAvailable && p.PriceCents > 0 && p.SeasonKeys.Contains(season.Key),
-            cancellationToken);
-        return new StorefrontSeason(season, hasBakes);
+        DateOnly today = calendar.Today;
+        DateOnly? bakesOn = await db.PickupDays
+            .Where(d => d.IsPublished && !d.OrdersClosedManually && d.Date >= today &&
+                        (d.OrderCutoffDate == null || d.OrderCutoffDate >= today) &&
+                        d.Items.Any(i => i.Product!.IsAvailable && i.Product.PriceCents > 0 && i.Product.SeasonKeys.Contains(season.Key)))
+            .MinAsync(d => (DateOnly?)d.Date, cancellationToken);
+        return new StorefrontSeason(season, bakesOn);
     }
 
     public async Task<(bool Enabled, IReadOnlyList<string> DisabledSeasonKeys)> GetSwitchesAsync(

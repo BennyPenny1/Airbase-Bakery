@@ -58,6 +58,7 @@
                  data-today="@Format.Iso(Model.Today)"
                  data-editing="@(Model.IsEditing ? "true" : "false")"
                  data-taken="@string.Join(' ', Model.ExistingDates.Select(Format.Iso))"
+                 data-saved="@(Model.SavedDate is { } saved ? Format.Iso(saved) : null)"
                  data-off="@string.Join(' ', Model.DaysOff.Select(Format.Iso))"
                  data-seasons="@string.Join(' ', Model.SeasonRanges.Select(r => $"{Format.Iso(r.Start)}/{Format.Iso(r.End)}/{r.Key}"))">
                 <noscript>
@@ -73,7 +74,8 @@
                 <span asp-validation-for="Input.Date" class="text-danger small"></span>
                 @if (!Model.IsEditing && Model.QuickDateSuggestions.Count > 0)
                 {
-                    <div class="chip-row mb-4" role="group" aria-label="Free days coming up">
+                    <p class="small text-muted mb-2" id="wiz-sooner">Or pick a free day sooner:</p>
+                    <div class="chip-row mb-4" role="group" aria-labelledby="wiz-sooner">
                         @foreach (DateOnly day in Model.QuickDateSuggestions)
                         {
                             <button type="button" class="chip" data-pick-date="@Format.Iso(day)">@Format.ShortDate(day)</button>
@@ -171,6 +173,7 @@
                 <div class="bake-pick" data-wiz-product
                      data-product-name="@product.Name"
                      data-regular-cents="@product.PriceCents"
+                     data-on-lineup="@(Model.SavedProductIds.Contains(product.Id) ? "true" : "false")"
                      data-seasons="@string.Join(' ', product.SeasonKeys)">
                     <input type="hidden" name="Input.Products[@i].ProductId" value="@product.Id"/>
                     <label class="bake-pick__main">

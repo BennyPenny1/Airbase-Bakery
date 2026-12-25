@@ -83,3 +83,9 @@
 .min-w-0 {
     min-width: 0 !important;
 }
+
+@media (min-width: 768px) {
+    .owner-page-header > :first-child {
+        flex: 1 1 14rem;
+    }
+}

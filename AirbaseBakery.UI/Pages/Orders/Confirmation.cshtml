@@ -11,12 +11,13 @@
         _ => "Confirmed"
     };
     bool paid = Model.Order.PaymentStatus == PaymentStatuses.Paid;
+    bool waiting = paid && FulfillmentStatuses.Open.Contains(Model.Order.FulfillmentStatus);
 }
 
 <div class="pass-actions d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <a class="m-link m-text-4" asp-page="/Orders">&larr; Back to my orders</a>
     <div class="d-flex flex-wrap gap-2">
-        @if (Model.Order.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(Model.Order.FulfillmentStatus))
+        @if (waiting)
         {
             <a class="m-btn-outline" asp-page-handler="Calendar" asp-route-id="@Model.Order.Id">Add to calendar</a>
         }
@@ -45,7 +46,14 @@
     @if (paid)
     {
         <div class="pass-alert">
-            <strong>Show this at pickup.</strong> The code is in your confirmation email too.
+            @if (waiting)
+            {
+                <text><strong>Show this at pickup.</strong> The code is in your confirmation email too.</text>
+            }
+            else
+            {
+                <strong>@(Model.Order.FulfillmentStatus == FulfillmentStatuses.Collected ? "Picked up. Thank you!" : "This order wasn't picked up.")</strong>
+            }
         </div>
     }
     else
@@ -56,7 +64,8 @@
     <div class="pass-body">
         @if (paid)
         {
-        <div class="mb-3"><partial name="_PickupDetails" model="Model.Order"/></div>
+        @if (waiting)
+        {
         <div class="pass-verify-grid">
             <div>
                 <p class="m-text-3 mb-1">Pickup code</p>
@@ -76,6 +85,8 @@
                 @Html.Raw(Model.QrSvg)
             </div>
         </div>
+        }
+        <div class="mb-3"><partial name="_PickupDetails" model="Model.Order"/></div>
         }
 
         <h2 class="m-text-3 mb-2">Order items</h2>

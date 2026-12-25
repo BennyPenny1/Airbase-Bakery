@@ -1,7 +1,10 @@
 @page
 @using AirbaseBakery.Core.Models
 @model AirbaseBakery.UI.Pages.Owner.PromosModel
-@{ ViewData["Title"] = "Promo codes"; }
+@{
+    ViewData["Title"] = "Promo codes";
+    ViewData["OwnerSubtitle"] = "Codes customers type in the cart for money off.";
+}
 <partial name="_OwnerNav"/>
 
 <div class="row g-4">
@@ -38,19 +41,19 @@
 
             <div class="row g-3 mb-3 align-items-end">
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.ExpiresOn">Last day it works (optional)</label>
+                    <label class="form-label" asp-for="Input.ExpiresOn">Last day it works <span class="text-muted fw-normal">(optional)</span></label>
                     <input class="form-control" asp-for="Input.ExpiresOn" type="date"/>
                     <span asp-validation-for="Input.ExpiresOn" class="text-danger small"></span>
                 </div>
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.MaxUses">How many times it can be used (optional)</label>
+                    <label class="form-label" asp-for="Input.MaxUses">How many times it can be used <span class="text-muted fw-normal">(optional)</span></label>
                     <input class="form-control tabular-nums" asp-for="Input.MaxUses" type="number" min="1" placeholder="No limit"/>
                     <span asp-validation-for="Input.MaxUses" class="text-danger small"></span>
                 </div>
             </div>
 
             <div class="mb-3">
-                <label class="form-label" asp-for="Input.Description">Note to yourself (optional)</label>
+                <label class="form-label" asp-for="Input.Description">Note to yourself <span class="text-muted fw-normal">(optional)</span></label>
                 <input class="form-control" asp-for="Input.Description" maxlength="200"
                        placeholder="e.g. Military appreciation week"/>
             </div>
@@ -62,7 +65,7 @@
                         <label class="fw-bold small mb-0" for="promo-restrict-toggle">Only for certain customers</label>
                         <div class="small text-muted" id="promo-scope-hint">Off: anyone can use this code.</div>
                     </div>
-                    <div class="form-check form-switch mb-0">
+                    <div class="form-check form-switch fs-5 mb-0">
                         <input class="form-check-input" asp-for="Input.RestrictToRecipients" role="switch" id="promo-restrict-toggle"/>
                     </div>
                 </div>
@@ -88,7 +91,7 @@
                         <label class="fw-bold small mb-0" for="promo-email-toggle">Email the code to customers</label>
                         <div class="small text-muted" id="promo-email-hint">Goes to everyone who signed up for emails or has an account.</div>
                     </div>
-                    <div class="form-check form-switch mb-0">
+                    <div class="form-check form-switch fs-5 mb-0">
                         <input class="form-check-input" asp-for="Input.SendEmail" role="switch" id="promo-email-toggle"/>
                     </div>
                 </div>

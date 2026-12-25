@@ -12,7 +12,7 @@
 @if (Model.Tab == OrdersModel.Payments)
 {
     <div class="row g-4">
-        <div class="col-xxl-5">
+        <div class="col-xxl-4">
             <div class="panel">
                 <h2 class="h4">Record a payment</h2>
                 <p class="text-muted small">
@@ -21,7 +21,7 @@
                 <partial name="_PaymentForm" model="Model.Input"/>
             </div>
         </div>
-        <div class="col-xxl-7">
+        <div class="col-xxl-8">
             <div class="panel">
                 <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
                     <h2 class="h4 mb-0">Recorded payments</h2>
@@ -37,7 +37,7 @@
                 else
                 {
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0">
+                        <table class="table table-sm align-middle mb-0 stack-table">
                             <thead>
                             <tr>
                                 <th scope="col">Date</th>
@@ -64,7 +64,7 @@
                                             <div class="small text-muted">@payment.Note</div>
                                         }
                                     </td>
-                                    <td class="text-end fw-semibold">@Format.Money(payment.AmountCents)</td>
+                                    <td class="text-end fw-semibold ms-auto">@Format.Money(payment.AmountCents)</td>
                                     <td>
                                         <details>
                                             <summary class="small text-nowrap">@(payment.UnitCostCents is { } cost ? Format.Money(cost) : "Unknown")</summary>
@@ -348,7 +348,7 @@
                                 <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-0">
                                     <span>@(ready ? "The customer doesn't know it's ready yet." : "The customer never got their confirmation.")</span>
                                     <form method="post" asp-page-handler="Tell" data-keep-place asp-route-id="@order.Id" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
-                                        <button class="btn btn-sm btn-accent">@(ready ? "Tell them it's ready" : "Send it now")</button>
+                                        <button class="btn btn-sm btn-outline-primary">@(ready ? "Tell them it's ready" : "Send it now")</button>
                                     </form>
                                 </div>
                             }
@@ -382,7 +382,7 @@
                                           asp-route-id="@order.Id"
                                           asp-route-tab="@Model.Tab" asp-route-q="@Model.Search"
                                           asp-route-pickupDate="@pickupDate">
-                                        <button type="submit" class="btn btn-sm btn-accent">Send it again</button>
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">Send it again</button>
                                     </form>
                                 </div>
                             }

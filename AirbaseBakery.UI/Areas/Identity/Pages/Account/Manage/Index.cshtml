@@ -13,11 +13,11 @@
     <div class="mb-3">
         <label asp-for="Input.FullName" class="form-label">Your name</label>
         <input asp-for="Input.FullName" class="form-control" autocomplete="name" aria-describedby="name-help"/>
-        <div id="name-help" class="form-text">So we know who we're baking for.</div>
+        <div id="name-help" class="form-text">So I know who I'm baking for.</div>
         <span asp-validation-for="Input.FullName" class="text-danger small"></span>
     </div>
     <div class="mb-3">
-        <label asp-for="Input.PhoneNumber" class="form-label">Phone number (optional)</label>
+        <label asp-for="Input.PhoneNumber" class="form-label">Phone number <span class="text-muted fw-normal">(optional)</span></label>
         <input asp-for="Input.PhoneNumber" class="form-control" autocomplete="tel"/>
         <span asp-validation-for="Input.PhoneNumber" class="text-danger small"></span>
     </div>

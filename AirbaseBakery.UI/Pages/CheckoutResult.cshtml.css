@@ -20,7 +20,6 @@
     font-size: clamp(28px, 4vw, 42px);
     font-weight: 800;
     line-height: 1;
-    letter-spacing: var(--ls-display);
     color: var(--color-primary);
 }
 

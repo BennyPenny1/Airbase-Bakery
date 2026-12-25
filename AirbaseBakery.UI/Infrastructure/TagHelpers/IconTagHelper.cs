@@ -20,7 +20,7 @@ public sealed class IconTagHelper(
     private static readonly Dictionary<string, string> ViewBoxes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["brand-mark"] = "0 0 64 64",
-        ["brand-wings"] = "8 6 184 51",
+        ["brand-wings"] = "0 0 184 51",
         ["cart"] = "0 0 24 24",
         ["custom-roll"] = "0 0 64 64",
         ["cinnamon-roll"] = "0 0 200 200"

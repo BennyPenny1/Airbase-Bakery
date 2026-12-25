@@ -382,7 +382,7 @@
 }
 
 .account-nav-link.active {
-    background: transparent;
+    background-color: transparent;
     color: var(--color-secondary);
     font-weight: 700;
     background-size: 100% var(--hairline);
@@ -443,32 +443,57 @@ input[type="number"] {
 
 /* Styled scrollbars across textareas and scrollable containers (Little Drum palette) */
 textarea,
-.form-control {
+.form-control,
+.pickup-date-rail,
+.table-responsive,
+.studio-people,
+.modal-body,
+dialog {
     scrollbar-width: thin;
     scrollbar-color: var(--color-primary) var(--color-surface-tint);
 }
 
 textarea::-webkit-scrollbar,
-.form-control::-webkit-scrollbar {
+.form-control::-webkit-scrollbar,
+.pickup-date-rail::-webkit-scrollbar,
+.table-responsive::-webkit-scrollbar,
+.studio-people::-webkit-scrollbar,
+.modal-body::-webkit-scrollbar,
+dialog::-webkit-scrollbar {
     width: 10px;
     height: 10px;
 }
 
 textarea::-webkit-scrollbar-track,
-.form-control::-webkit-scrollbar-track {
+.form-control::-webkit-scrollbar-track,
+.pickup-date-rail::-webkit-scrollbar-track,
+.table-responsive::-webkit-scrollbar-track,
+.studio-people::-webkit-scrollbar-track,
+.modal-body::-webkit-scrollbar-track,
+dialog::-webkit-scrollbar-track {
     background: var(--color-surface-tint);
     border-left: 1px solid var(--color-border-soft);
 }
 
 textarea::-webkit-scrollbar-thumb,
-.form-control::-webkit-scrollbar-thumb {
+.form-control::-webkit-scrollbar-thumb,
+.pickup-date-rail::-webkit-scrollbar-thumb,
+.table-responsive::-webkit-scrollbar-thumb,
+.studio-people::-webkit-scrollbar-thumb,
+.modal-body::-webkit-scrollbar-thumb,
+dialog::-webkit-scrollbar-thumb {
     background: var(--color-primary);
     border: 2px solid var(--color-surface-tint);
     border-radius: 0px;
 }
 
 textarea::-webkit-scrollbar-thumb:hover,
-.form-control::-webkit-scrollbar-thumb:hover {
+.form-control::-webkit-scrollbar-thumb:hover,
+.pickup-date-rail::-webkit-scrollbar-thumb:hover,
+.table-responsive::-webkit-scrollbar-thumb:hover,
+.studio-people::-webkit-scrollbar-thumb:hover,
+.modal-body::-webkit-scrollbar-thumb:hover,
+dialog::-webkit-scrollbar-thumb:hover {
     background: var(--color-secondary);
 }
 
@@ -1020,10 +1045,10 @@ body:has(.sticky-bag-bar) .ld-inline-bar {
 }
 
 .ok-auth-eyebrow {
-    font-family: var(--font-3);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
+    font-family: var(--font-2);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--color-surface);
 }
@@ -1038,6 +1063,7 @@ body:has(.sticky-bag-bar) .ld-inline-bar {
 }
 
 .ok-auth-subtitle {
+    text-wrap: balance;
     font-family: var(--font-2);
     color: var(--color-surface);
     opacity: 0.92;
@@ -1102,4 +1128,46 @@ body:has(.sticky-bag-bar) .ld-inline-bar {
 
 .text-uppercase::placeholder {
     text-transform: none;
+}
+
+.text-body {
+    color: var(--color-primary) !important;
+}
+
+@media (max-width: 767.98px) {
+    .account-nav-list {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .account-nav-heading {
+        grid-column: 1 / -1;
+    }
+
+    .account-nav-link {
+        min-height: 40px;
+        align-items: center;
+    }
+}
+
+.account-panel .btn,
+.chat__reply .btn,
+.quote-panel .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+}
+
+.input-group.input-group-sm > .form-control:not(.form-control-sm):not(.form-control-lg) {
+    padding: 0.25rem 0.5rem;
+}
+
+.form-control:not(.form-control-sm):not(.form-control-lg)::file-selector-button {
+    padding: 0.65rem 0.85rem;
+    margin: -0.65rem 0.85rem -0.65rem -0.85rem;
+}
+
+.surface-tint.border {
+    border-color: var(--color-primary) !important;
 }

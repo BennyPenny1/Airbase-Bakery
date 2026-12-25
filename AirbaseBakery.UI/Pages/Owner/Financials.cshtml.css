@@ -32,7 +32,6 @@
     font-size: 26px;
     font-weight: 800;
     line-height: 1.1;
-    letter-spacing: var(--ls-card);
     font-variant-numeric: lining-nums;
     color: var(--color-surface);
 }
@@ -56,6 +55,17 @@
 
     .finance-toolbar ::deep .finance-range .btn {
         width: 100%;
+    }
+
+    .finance-toolbar nav.segmented-control {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        width: 100%;
+    }
+
+    .finance-toolbar ::deep .seg-btn {
+        padding-inline: 0.25rem;
+        text-align: center;
     }
 }
 
@@ -98,4 +108,10 @@
     border: 1.5px solid var(--color-primary);
     flex: none;
     margin-top: var(--sp-1);
+}
+
+@media (max-width: 1199.98px) {
+    .table-responsive .table {
+        font-size: var(--text-sm);
+    }
 }

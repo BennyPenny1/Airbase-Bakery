@@ -274,7 +274,7 @@
             }
             else
             {
-                <p class="text-muted small mb-3">Revenue minus known bake costs, before shared operating purchases.</p>
+                <p class="text-muted small mb-3">Revenue minus known bake costs, before shared costs.</p>
                 <div class="table-responsive" tabindex="0">
                     <table class="table table-sm align-middle mb-0 tabular-nums">
                         <thead>
@@ -395,13 +395,16 @@
                         }
                     </select>
                 </div>
-                <div class="col-6 col-sm-3">
+                <div class="col-4 col-sm-2">
                     <label class="form-label" asp-for="QuickPayment.Quantity">Qty</label>
                     <input class="form-control" asp-for="QuickPayment.Quantity" type="number" min="1" max="1000" required/>
                 </div>
-                <div class="col-6 col-sm-3">
+                <div class="col-8 col-sm-4">
                     <label class="form-label" asp-for="QuickPayment.Amount">Amount</label>
-                    <input class="form-control" asp-for="QuickPayment.Amount" type="number" min="0.01" max="1000000" step="0.01" required/>
+                    <div class="input-group">
+                        <span class="input-group-text">$</span>
+                        <input class="form-control" asp-for="QuickPayment.Amount" type="number" min="0.01" max="1000000" step="0.01" required/>
+                    </div>
                     <span class="text-danger small" asp-validation-for="QuickPayment.Amount"></span>
                 </div>
                 <div class="col-sm-6">
@@ -409,7 +412,7 @@
                     <input class="form-control" asp-for="QuickPayment.Customer" placeholder="e.g. Sarah M."/>
                 </div>
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="QuickPayment.Note"></label>
+                    <label class="form-label" asp-for="QuickPayment.Note">Note <span class="text-muted fw-normal">(needed for a custom order)</span></label>
                     <input class="form-control" asp-for="QuickPayment.Note" placeholder="Flavor, event, or note"/>
                     <span class="text-danger small" asp-validation-for="QuickPayment.Note"></span>
                 </div>

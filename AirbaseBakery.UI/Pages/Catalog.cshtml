@@ -281,9 +281,9 @@ else
 @if (Model.Cart.ItemCount > 0 && !Model.OrdersPaused)
 {
     <div class="sticky-bag-bar" role="region" aria-label="Cart summary">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <div class="d-flex align-items-center gap-3">
-                <span class="sticky-bag-count tabular-nums">@Model.Cart.ItemCount</span>
+        <div class="d-flex align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3 min-w-0">
+                <span class="sticky-bag-count tabular-nums d-none d-sm-flex">@Model.Cart.ItemCount</span>
                 <div>
                     <div class="sticky-bag-title">
                         @Model.Cart.ItemCount roll@(Model.Cart.ItemCount == 1 ? "" : "s") in your cart · <span class="tabular-nums">@Format.Money(Model.Cart.TotalCents)</span>
@@ -291,8 +291,8 @@ else
                     <div class="sticky-bag-sub">Pickup on @string.Join(" and ", Model.Cart.Pickups.Select(p => Format.ShortDate(p.Date)))</div>
                 </div>
             </div>
-            <a class="m-btn-2 sticky-bag-cta" asp-page="/Cart">
-                <span class="m-btn-2__label">Review &amp; checkout</span>
+            <a class="m-btn m-btn--fill sticky-bag-cta" asp-page="/Cart">
+                <span class="m-btn__label">Checkout</span>
             </a>
         </div>
     </div>

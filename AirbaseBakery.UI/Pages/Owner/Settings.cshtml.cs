@@ -11,6 +11,8 @@ namespace AirbaseBakery.UI.Pages.Owner;
 
 public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, StoreCalendar calendar) : PageModel
 {
+    public DateOnly Today => calendar.Today;
+
     public static readonly IReadOnlyList<(string Id, string Label)> CommonTimeZones =
     [
         ("Europe/London", "United Kingdom"),

@@ -132,7 +132,7 @@
                     </dd>
                 </div>
                 <div>
-                    <dt class="m-text-4">@(nextDrop is not null ? "Last day to order" : "Requests")</dt>
+                    <dt class="m-text-4">@(nextDrop is null ? "Requests" : nextDrop.PickupDay.OrderCutoffDate is null ? "Ordering is open" : "Last day to order")</dt>
                     <dd class="m-text-6">
                         @if (nextDrop?.PickupDay.OrderCutoffDate is { } cutoff)
                         {
@@ -169,7 +169,7 @@
                     : "Homemade cinnamon rolls")
             </span>
         </h2>
-        <div class="d-grid gap-3 justify-items-start" style="max-width: 38ch;">
+        <div class="d-grid gap-3" style="max-width: 38ch; justify-items: start;">
             <p class="beans__intro m-text" site-text-for="Copy.MenuIntro"></p>
             @if (showRequestMode)
             {
@@ -496,7 +496,7 @@
                     }
                     else
                     {
-                        <text>Free local pickup during your scheduled window. Exact collection details sent when confirmed.</text>
+                        <text>Free local pickup. The address and what to do are shown with each pickup date.</text>
                     }
                 </dd>
             </div>

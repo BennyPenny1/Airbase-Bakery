@@ -37,13 +37,13 @@
 <h2 class="h4 mb-1">Or change it here</h2>
 <p class="small text-muted mb-3">Everything below is grouped by the page it shows on.</p>
 <nav class="site-content-jump mb-4" aria-label="Jump to section">
-    <a class="m-btn-outline btn-sm" href="#site-photos">Photos</a>
-    <a class="m-btn-outline btn-sm" href="#copy-home">Homepage</a>
-    <a class="m-btn-outline btn-sm" href="#testimonials">Testimonials</a>
-    <a class="m-btn-outline btn-sm" href="#copy-about">About page</a>
-    <a class="m-btn-outline btn-sm" href="#copy-order">Order page</a>
-    <a class="m-btn-outline btn-sm" href="#questions">Contact page</a>
-    <a class="m-btn-outline btn-sm" href="#copy-shared">Every page</a>
+    <a class="btn btn-outline-primary btn-sm" href="#site-photos">Photos</a>
+    <a class="btn btn-outline-primary btn-sm" href="#copy-home">Homepage</a>
+    <a class="btn btn-outline-primary btn-sm" href="#copy-about">About page</a>
+    <a class="btn btn-outline-primary btn-sm" href="#copy-order">Order page</a>
+    <a class="btn btn-outline-primary btn-sm" href="#copy-shared">Every page</a>
+    <a class="btn btn-outline-primary btn-sm" href="#questions">Contact page</a>
+    <a class="btn btn-outline-primary btn-sm" href="#testimonials">Testimonials</a>
 </nav>
 
 <form method="post" asp-page-handler="Photos" enctype="multipart/form-data" id="site-photos" class="panel mb-4">
@@ -56,8 +56,8 @@
             </p>
         </div>
         <div class="page-card__links" hx-boost="false">
-            <a class="m-btn-outline btn-sm" href="~/edit-site?page=/">View homepage</a>
-            <a class="m-btn-outline btn-sm" href="~/edit-site?page=/About">View About page</a>
+            <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/">View homepage</a>
+            <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/About">View About page</a>
         </div>
     </div>
 
@@ -130,7 +130,7 @@
                 <p class="small text-muted mb-0">Gray example text is what customers see while a box is blank.</p>
             </div>
             <div class="page-card__links" hx-boost="false">
-                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/">View homepage</a>
+                <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/">View homepage</a>
             </div>
         </div>
         <details class="copy-part" open="@hasErrors">
@@ -225,7 +225,7 @@
                 <p class="small text-muted mb-0">Your names, story and verse.</p>
             </div>
             <div class="page-card__links" hx-boost="false">
-                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/About">View About page</a>
+                <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/About">View About page</a>
             </div>
         </div>
         <details class="copy-part" open="@hasErrors">
@@ -273,7 +273,7 @@
                 <p class="small text-muted mb-0">Where customers pick a date and rolls.</p>
             </div>
             <div class="page-card__links" hx-boost="false">
-                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/Catalog">View Order page</a>
+                <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/Catalog">View Order page</a>
             </div>
         </div>
         <details class="copy-part" open="@hasErrors">
@@ -292,8 +292,8 @@
                 <p class="small text-muted mb-0">Words that show on more than one page.</p>
             </div>
             <div class="page-card__links" hx-boost="false">
-                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/">View homepage</a>
-                <a class="m-btn-outline btn-sm" href="~/edit-site?page=/Contact">View Contact page</a>
+                <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/">View homepage</a>
+                <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/Contact">View Contact page</a>
             </div>
         </div>
         <details class="copy-part" open="@hasErrors">
@@ -346,12 +346,12 @@
             <p class="small text-muted mb-0">Shown in this order. The section is hidden when there are no questions.</p>
         </div>
         <div class="page-card__links" hx-boost="false">
-            <a class="m-btn-outline btn-sm" href="~/edit-site?page=/Contact">View Contact page</a>
+            <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/Contact">View Contact page</a>
         </div>
     </div>
     @foreach (CommonQuestion question in Model.Questions)
     {
-        <details class="border-top pt-3 mt-3">
+        <details class="copy-part">
             <summary>@question.Question</summary>
             <div class="mt-3">
                 <partial name="_CommonQuestionForm" model="question"/>
@@ -370,7 +370,7 @@
             </div>
         </details>
     }
-    <details class="border-top pt-3 mt-3" open="@(Model.Questions.Count == 0)">
+    <details class="copy-part" open="@(Model.Questions.Count == 0)">
         <summary>Add a question</summary>
         <div class="mt-3">
             <partial name="_CommonQuestionForm" model="new CommonQuestion()"/>
@@ -385,14 +385,14 @@
             <p class="small text-muted mb-0">Kind words from your customers.</p>
         </div>
         <div class="page-card__links" hx-boost="false">
-            <a class="m-btn-outline btn-sm" href="~/edit-site?page=/">View homepage</a>
+            <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/">View homepage</a>
         </div>
     </div>
     <partial name="_TestimonialForm" model="new Testimonial()"/>
     @foreach (Testimonial testimonial in Model.Testimonials)
     {
-        <details class="border-top pt-3 mt-3">
-            <summary>@(string.IsNullOrWhiteSpace(testimonial.Attribution) ? testimonial.Quote : testimonial.Attribution)</summary>
+        <details class="copy-part">
+            <summary>@(string.IsNullOrWhiteSpace(testimonial.Attribution) ? null : testimonial.Attribution + ": ")@(testimonial.Quote.Length > 60 ? testimonial.Quote[..60] + "…" : testimonial.Quote)</summary>
             <div class="mt-3">
                 <partial name="_TestimonialForm" model="testimonial"/>
                 <form method="post" asp-page-handler="DeleteTestimonial" asp-route-id="@testimonial.Id" class="mt-2">

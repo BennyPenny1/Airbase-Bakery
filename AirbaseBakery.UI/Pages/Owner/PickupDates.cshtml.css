@@ -15,12 +15,12 @@
     width: 100%;
     height: 8px;
     border: 0;
-    background: var(--color-surface-tint);
+    background: var(--color-border-soft);
     appearance: none;
 }
 
 .sold-meter::-webkit-progress-bar {
-    background: var(--color-surface-tint);
+    background: var(--color-border-soft);
 }
 
 .sold-meter::-webkit-progress-value {

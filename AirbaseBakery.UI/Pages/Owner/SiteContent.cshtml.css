@@ -105,7 +105,7 @@
 }
 
 .copy-part > summary {
-    padding: 0.9rem 0;
+    padding: 0.9rem 0 0.9rem 1.35em;
     font-weight: 600;
     cursor: pointer;
 }

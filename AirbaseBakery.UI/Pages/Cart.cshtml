@@ -5,24 +5,27 @@
 @model CartModel
 @{ ViewData["Title"] = "Your cart"; }
 
-<nav class="checkout-steps" aria-label="Checkout progress">
-    <a class="checkout-step is-done text-decoration-none" asp-page="/Catalog">
-        <span class="checkout-step-num"><icon name="check" size="12"/></span>
-        <span>Pick date &amp; rolls</span>
-    </a>
-    <icon name="chevron-right" size="14"/>
-    <span class="checkout-step is-active" aria-current="step">
-        <span class="checkout-step-num">2</span>
-        <span>Review cart</span>
-    </span>
-    <icon name="chevron-right" size="14"/>
-    <span class="checkout-step">
-        <span class="checkout-step-num">3</span>
-        <span>Payment</span>
-    </span>
-</nav>
+@if (Model.Cart.Pickups.Count > 0)
+{
+    <nav class="checkout-steps" aria-label="Checkout progress">
+        <a class="checkout-step is-done text-decoration-none" asp-page="/Catalog">
+            <span class="checkout-step-num"><icon name="check" size="12"/></span>
+            <span>Pick date &amp; rolls</span>
+        </a>
+        <icon name="chevron-right" size="14"/>
+        <span class="checkout-step is-active" aria-current="step">
+            <span class="checkout-step-num">2</span>
+            <span>Review cart</span>
+        </span>
+        <icon name="chevron-right" size="14"/>
+        <span class="checkout-step">
+            <span class="checkout-step-num">3</span>
+            <span>Payment</span>
+        </span>
+    </nav>
+}
 
-<h1 class="cart-page-title mb-4">Your cart</h1>
+<h1 class="m-text-2 mb-4">Your cart</h1>
 
 
 @if (Model.Notice is not null)
@@ -254,14 +257,14 @@ else
                         }
                         else if (User.Identity?.IsAuthenticated == true)
                         {
-                            <button type="submit" class="m-btn m-btn--block mt-3">
+                            <button type="submit" class="m-btn m-btn--fill m-btn--block mt-3">
                                 <span class="m-btn__label">@(several ? $"Check out for {Format.Day(pickup.Date)}" : "Continue to checkout")</span>
                             </button>
                             <p class="cart-helper-text mt-2 mb-0 text-center">Secure card payment powered by Stripe.</p>
                         }
                         else
                         {
-                            <a class="m-btn m-btn--block mt-3" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">
+                            <a class="m-btn m-btn--fill m-btn--block mt-3" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">
                                 <span class="m-btn__label">Sign in to check out</span>
                             </a>
                             <p class="cart-helper-text mt-2 mb-0 text-center">New here? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Cart">Create an account</a>. Your cart will be waiting.</p>

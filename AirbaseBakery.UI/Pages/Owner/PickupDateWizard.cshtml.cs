@@ -323,6 +323,11 @@ public class PickupDateWizardModel(
 
     private bool IsFree(DateOnly date) => !ExistingDates.Contains(date) && !DaysOff.Contains(date);
 
+    /// <summary>The date being edited as it is saved now, and the bakes on it. They stay sellable that day whatever their season.</summary>
+    public DateOnly? SavedDate { get; private set; }
+
+    public HashSet<int> SavedProductIds { get; private set; } = [];
+
     private static ProductSelectionInput NewSelection(Product product, bool selected) => new()
     {
         ProductId = product.Id,
@@ -452,7 +457,8 @@ public class PickupDateWizardModel(
         foreach (ProductSelectionInput sel in selectedItems)
         {
             Product product = catalogById[sel.ProductId];
-            if (Input.Date is { } pickupDate && !product.IsInSeason(pickupDate))
+            bool alreadyOnThatDay = Input.Date == SavedDate && SavedProductIds.Contains(product.Id);
+            if (Input.Date is { } pickupDate && !alreadyOnThatDay && !product.IsInSeason(pickupDate))
             {
                 ModelState.AddModelError(
                     string.Empty,
@@ -719,6 +725,8 @@ public class PickupDateWizardModel(
             PaidOrders = await db.Orders.CountAsync(o =>
                 o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) &&
                 db.PickupDays.Any(d => d.Id == editing && d.Date == o.PickupDate));
+            SavedDate = await db.PickupDays.Where(d => d.Id == editing).Select(d => (DateOnly?)d.Date).FirstOrDefaultAsync();
+            SavedProductIds = [.. await db.PickupDayItems.Where(i => i.PickupDayId == editing).Select(i => i.ProductId).ToListAsync()];
         }
 
         DaysOff = await calendar.UpcomingBlockedDatesAsync();

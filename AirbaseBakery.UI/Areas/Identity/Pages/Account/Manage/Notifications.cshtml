@@ -1,17 +1,14 @@
 @page
 @model AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage.NotificationsModel
 @{
-    ViewData["Title"] = "Pickup notifications";
+    ViewData["Title"] = "Pickup alerts";
 }
 
 <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
     <div>
-        <h2 class="m-text-3 mb-1">Pickup date notifications</h2>
+        <h2 class="m-text-3 mb-1">Pickup alerts</h2>
         <p class="text-muted small mb-0">Choose whether I email you when a new pickup date opens.</p>
     </div>
-    <span class="status-pill @(Model.NotifyNewPickupDates ? "status-Sent" : "status-Collected")">
-        @(Model.NotifyNewPickupDates ? "Subscribed" : "Off")
-    </span>
 </div>
 
 <form method="post" class="mt-3">
@@ -22,7 +19,7 @@
                     Email me when new pickup dates open
                 </label>
                 <div class="small">
-                    Delivery address: <strong>@Model.UserEmail</strong>
+                    Sent to: <strong>@Model.UserEmail</strong>
                 </div>
             </div>
             <div class="form-check form-switch fs-4 mb-0 flex-shrink-0">
@@ -33,7 +30,7 @@
 
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
         <button type="submit" class="btn btn-primary">
-            Save notification settings
+            Save
         </button>
         <span class="small text-muted">Order confirmations and ready-for-pickup notices are always sent for active orders.</span>
     </div>

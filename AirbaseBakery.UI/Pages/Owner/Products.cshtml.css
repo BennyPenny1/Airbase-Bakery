@@ -49,7 +49,7 @@
     }
 }
 
-.owner-table .bake-actions > * {
+.owner-table .bake-actions ::deep > * {
     margin-block: 2px;
 }
 

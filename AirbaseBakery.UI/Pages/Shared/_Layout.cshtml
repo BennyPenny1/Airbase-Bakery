@@ -120,9 +120,9 @@
                     <span site-text-for="@siteCopy.AnnouncementBar"></span>
                 }
                 <span class="announcement__dot" aria-hidden="true">·</span>
-                @if (season is { HasBakes: true })
+                @if (season?.BakesOn is { } bakesOn)
                 {
-                    <a class="m-link announcement__link" asp-area="" asp-page="/Catalog">Seasonal bakes available now</a>
+                    <a class="m-link announcement__link" asp-area="" asp-page="/Catalog" asp-route-date="@Format.Iso(bakesOn)">Seasonal bakes available now</a>
                 }
                 else
                 {

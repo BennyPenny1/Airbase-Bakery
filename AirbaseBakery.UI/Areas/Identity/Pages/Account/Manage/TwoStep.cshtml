@@ -45,7 +45,7 @@ else
 {
     <ol class="two-step-steps">
         <li>
-            <p>Install an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.</p>
+            <p class="mb-0">Install an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.</p>
         </li>
         <li>
             <p>@(Model.QrSvg is null ? "Type this key into the app:" : "Scan this with the app, or type in the key:")</p>
@@ -54,6 +54,7 @@ else
                 <div class="two-step-qr">@Html.Raw(Model.QrSvg)</div>
             }
             <code>@Model.SetupKey</code>
+            <button type="button" class="btn btn-outline-primary btn-sm ms-2" data-copy-text="@Model.SetupKey">Copy</button>
         </li>
         <li>
             <form method="post" asp-page-handler="TurnOn" class="two-step-confirm">

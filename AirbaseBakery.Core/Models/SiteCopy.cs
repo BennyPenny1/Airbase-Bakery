@@ -332,7 +332,7 @@ public sealed class SiteCopy
     [StringLength(1000)]
     [Display(Name = "Person 2 description")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("The one worrying about the taxes and what not. BORING. He flies planes which is cool too I guess.")]
+    [DefaultText("The one worrying about the taxes and whatnot. BORING. He flies planes, which is cool too, I guess.")]
     public string? Owner2Bio { get; set; }
 }
 

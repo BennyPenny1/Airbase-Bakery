@@ -175,4 +175,16 @@
     .request-type-grid {
         grid-template-columns: 1fr;
     }
+
+    .catalog-req-row {
+        flex-wrap: wrap;
+    }
+
+    .catalog-req-row > .min-w-0 {
+        flex: 1 1 100%;
+    }
+
+    .catalog-req-row > .qty {
+        margin-left: 60px;
+    }
 }

@@ -1,20 +1,11 @@
 @page
-@using AirbaseBakery.UI.ViewModels
 @model Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal.AccessDeniedModel
 @{ ViewData["Title"] = "Access denied"; }
-
-<div class="access-denied-panel text-center mx-auto my-4">
-    <div class="mb-3">
-        <partial name="/Pages/Shared/Partials/_Badge.cshtml"
-                 model='new BadgeModel("Owner only", Variant: "wine")'/>
-    </div>
-    <div class="access-denied-mark mb-3">
-        <icon name="brand-wings" class="brand-mark" size="150"/>
-    </div>
-    <h1 class="m-text-6 mb-3">This page is for the bakery owner</h1>
-    <p class="access-denied-copy mx-auto mb-4">Your account doesn't have access to this page.</p>
-    <div class="d-flex justify-content-center">
-        <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                 model='new ButtonModel("Back to the shop", Variant: "primary", AspPage: "/Index", AspArea: "")'/>
+<div class="mx-auto ok-auth-wrap my-4">
+    <div class="ok-auth-card">
+        <partial name="_AuthCard" model='("Owner only", "This page is for the bakery owner", "Your account doesn&#39;t have access to this page.")'/>
+        <div class="ok-auth-body">
+            <a class="m-btn m-btn--block" asp-area="" asp-page="/Index"><span class="m-btn__label">Back to the shop</span></a>
+        </div>
     </div>
 </div>

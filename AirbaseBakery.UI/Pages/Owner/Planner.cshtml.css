@@ -22,18 +22,6 @@
     gap: var(--sp-5);
 }
 
-.planner-status-banner.is-open {
-    border-left-color: var(--color-secondary);
-}
-
-.planner-status-banner.is-closed {
-    border-left-color: var(--color-secondary);
-}
-
-.planner-status-banner.is-stopped {
-    border-left-color: var(--color-error);
-}
-
 .planner-status-top {
     display: flex;
     flex-wrap: wrap;
@@ -97,7 +85,6 @@
     font-size: 26px;
     font-weight: 800;
     line-height: 1.1;
-    letter-spacing: var(--ls-card);
     font-variant-numeric: lining-nums;
     color: var(--color-primary);
 }
@@ -325,8 +312,11 @@
     .planner-breakdown-table td:nth-child(3) {
         text-align: left !important;
     }
+}
 
-    .planner-breakdown-table .text-truncate {
-        white-space: normal;
-    }
+.planner-flavor-blank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-muted);
 }

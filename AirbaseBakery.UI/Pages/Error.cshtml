@@ -12,12 +12,12 @@
         </div>
         @if (Model.IsMissingPage)
         {
-            <h1 class="m-text-6 mb-3">Page not found</h1>
+            <h1 class="h3 mb-3">Page not found</h1>
             <p class="mb-4">There&rsquo;s nothing at this address. The link may be old or mistyped.</p>
         }
         else
         {
-            <h1 class="m-text-6 mb-3">Something went wrong</h1>
+            <h1 class="h3 mb-3">Something went wrong</h1>
             <p class="mb-4">Sorry about that &mdash; we couldn&rsquo;t complete your request. Please try again in a moment.</p>
         }
         @if (Model.ShowRequestId)

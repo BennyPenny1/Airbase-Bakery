@@ -46,7 +46,7 @@
             <p class="mb-0">
                 @(bake.Day.IsPrivate ? "Custom orders only" : string.IsNullOrWhiteSpace(bake.Day.PickupDay.PickupWindow) ? "No pickup hours set" : bake.Day.PickupDay.PickupWindow)
                 <br/>
-                @(bake.Day.IsOrderable ? "Still taking orders" : "Orders are closed")
+                @Model.Status.Of(bake.Day).Text
             </p>
         </div>
         <div class="next-bake__body">
@@ -191,7 +191,7 @@
                     <div class="owner-pickup-progress">
                         @if (drop.TotalRemaining is int rem && drop.TotalStockLimit is int lim)
                         {
-                            <div class="small fw-semibold">@rem of @lim rolls left</div>
+                            <div class="small fw-semibold">@drop.TotalReserved of @lim rolls sold</div>
                             <div class="owner-pickup-track">
                                 <div class="owner-pickup-fill" style="width: @pctSold%;"></div>
                             </div>

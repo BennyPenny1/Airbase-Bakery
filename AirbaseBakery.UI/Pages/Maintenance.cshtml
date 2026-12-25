@@ -1,4 +1,5 @@
 @page
+@inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model MaintenanceModel
 @inject SiteThemeReader SiteThemeReader
 @{
@@ -31,7 +32,7 @@
                 <h1>@Model.SignHeading</h1>
                 <p class="msg">
                     @Model.SignMessage
-                    @if (Model.BackDate.Date >= DateTime.Today)
+                    @if (DateOnly.FromDateTime(Model.BackDate) >= Clock.Today)
                     {
                         <br /><text>We expect to reopen on <strong>@Model.BackDate.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</strong>.</text>
                     }

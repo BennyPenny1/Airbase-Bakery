@@ -132,7 +132,7 @@
             }
             else
             {
-                <p class="small mb-2">Pickup is free. I send the exact spot when your order is ready.</p>
+                <p class="small mb-2">Pickup is free. The address and what to do are shown with each pickup date.</p>
             }
 
             @if (Model.NextPickup is { } nextDrop)
@@ -159,14 +159,14 @@
         </section>
 
         <section class="contact-alerts-panel" aria-labelledby="contact-alerts-heading">
-            <div class="d-flex align-items-center gap-2 mb-1">
+            <div class="d-flex align-items-center gap-2 mb-3">
                 <icon name="bell" size="18"/>
                 <h2 id="contact-alerts-heading" class="m-text-3 mb-0">Pickup date email alerts</h2>
             </div>
             <form method="post" asp-page-handler="SubscribeAlerts" class="d-flex flex-column flex-sm-row gap-2">
                 <label class="visually-hidden" asp-for="AlertSignup.Email">Email address</label>
                 <input class="form-control" asp-for="AlertSignup.Email" type="email" placeholder="you@example.com" required/>
-                <button type="submit" class="btn btn-primary text-nowrap">Notify me</button>
+                <button type="submit" class="m-btn"><span class="m-btn__label">Notify me</span></button>
             </form>
             <span asp-validation-for="AlertSignup.Email" class="text-danger small d-block mt-1"></span>
         </section>
