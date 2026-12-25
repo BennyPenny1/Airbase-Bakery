@@ -332,7 +332,7 @@
 
 /* The row beside the picture: cinnamon name on a deeper ground, with a heavy rule drawn under it. */
 .beans__row.is-active {
-    background: color-mix(in srgb, var(--color-secondary) 10%, var(--color-surface));
+    background: color-mix(in srgb, var(--color-secondary) 8%, var(--color-surface));
 }
 
 .beans__row:last-child {
