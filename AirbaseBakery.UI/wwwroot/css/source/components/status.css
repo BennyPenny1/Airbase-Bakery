@@ -1,7 +1,8 @@
 /* Status pills, thumbnails, and alerts — Little Drum 3-color + minimal error state */
 .thumb {
-    width: 56px;
-    height: 56px;
+    box-sizing: content-box;
+    width: 60px;
+    height: 45px;
     border-radius: 0px;
     border: var(--hairline) solid var(--color-primary);
     object-fit: cover;

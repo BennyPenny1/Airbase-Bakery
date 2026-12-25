@@ -40,8 +40,11 @@
 }
 
 .request-photo-thumb {
-    width: 88px;
+    /* Customers send any shape, so the whole photo sets its own width. */
+    width: auto;
     height: 88px;
+    max-width: 240px;
+    object-fit: contain;
     border-radius: var(--radius-none);
     border: var(--hairline) solid var(--color-primary);
     transition: transform var(--transition-fast);

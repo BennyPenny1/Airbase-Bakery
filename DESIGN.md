@@ -169,7 +169,7 @@ With reduced motion on, nothing moves and every section shows its finished layou
 
 - **`.m-btn`**: transparent with a cinnamon border and text; a cinnamon fill rises on hover. **`.m-btn-2`** is the cream version for dark grounds, **`.m-btn-outline`** the navy one. Forms and owner tools use Bootstrap's `.btn`, restyled in `components/buttons.css`. One filled button per task: the thing to click next.
 - **Dropdowns**: a plain `<select class="form-select">`. Its open list is styled once in `components/forms.css` (Chrome and Edge; other browsers show their own list), so pages never style options.
-- **Photo uploads** in owner tools add `data-frame="4/3"` (the shape the site shows it in), which opens the shared framing popup (`photo-framer.js`). **Sliders** are `.form-range`, styled in `components/forms.css`.
+- **Photo uploads** in owner tools add `data-frame="4/3"` (the shape the site shows it in), which opens the shared framing popup (`photo-framer.js`). A photo keeps that one shape at every screen size, on the site, in previews and in emails: where space is short, make the whole photo smaller, never give it another `aspect-ratio`, `max-height` or fixed height. A list of photos to reuse adds `data-frame-into="#file-input"`, so a photo from elsewhere is framed for its new place. **Sliders** are `.form-range`, styled in `components/forms.css`.
 - **Icon buttons**: pills for the bag and Menu; a circle of navy rises on hover.
 - **Menu links**: small uppercase labels with an underline that draws; the current page is cinnamon and bold.
 - **`.status-pill`** with `.status-{Status}`: one short state, such as Paid or Ready.

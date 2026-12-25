@@ -26,9 +26,10 @@
         }
 
         // site.js shows the chosen file itself (data-preview).
-        file.addEventListener("change", function () {
+        file.addEventListener("change", function (event) {
             var chosen = file.files.length > 0;
-            if (pick) pick.value = "";
+            // A roll photo arrives here once it is framed (photo-framer.js), so its name stays chosen.
+            if (pick && (!chosen || !event.detail)) pick.value = "";
             if (chosen && remove) remove.checked = false;
             if (chosen) empty.hidden = true;
             else show(current);

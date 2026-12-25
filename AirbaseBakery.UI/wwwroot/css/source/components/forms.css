@@ -915,6 +915,12 @@ body:has(.sticky-bag-bar) .ld-inline-bar {
     border-radius: 50%;
 }
 
+.photo-framer__cut {
+    margin: 0.25rem 0.5rem 0.5rem 0;
+    color: var(--color-secondary);
+    font-size: 0.8rem;
+}
+
 .photo-framer__zoom {
     display: flex;
     align-items: center;

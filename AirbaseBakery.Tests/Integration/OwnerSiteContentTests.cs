@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using AirbaseBakery.Core.Email;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -118,6 +119,31 @@ public class OwnerSiteContentTests
         home.Should().Contain("opening__placeholder").And.Contain("refills__placeholder").And.Contain("visit__placeholder");
         (await factory.CreateBrowser().GetStringAsync("/About")).Should().Contain("about-photo-placeholder").And.NotContain(bakePhoto);
     }
+
+    [Test]
+    public async Task TheMainPhotoIsShownInTheShapeItIsFramedIn()
+    {
+        const string photo = "0123456789abcdef0123456789abcdef.webp";
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            db.Products.Add(new Product { Name = "Classic", PriceCents = 400, IsAvailable = true, ImagePath = photo });
+            db.SiteCopy.Add(new SiteCopy { HeroPhotoPath = photo });
+            await db.SaveChangesAsync();
+        });
+
+        string editor = await (await factory.CreateOwnerBrowserAsync()).GetStringAsync(Editor);
+
+        editor.Should().MatchRegex("id=\"upload-hero\"[^>]*data-frame=\"4/5\"")
+            .And.Contain("data-frame-into=\"#upload-hero\"", "a roll photo is another shape, so it is framed for the spot too");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should()
+            .MatchRegex("fetchpriority=\"high\"[^>]*width=\"1000\"\\s+height=\"1250\"");
+    }
+
+    [Test]
+    public void AnEmailShowsItsPhotoWhole() =>
+        EmailLayout.Render(new EmailLook(null, SitePalette.Default), "Hello", "<p>Hi</p>", photoUrl: "https://example.com/photo.webp")
+            .Should().Contain("https://example.com/photo.webp").And.NotContain("max-height").And.NotContain("object-fit");
 
     [Test]
     public void EveryTextPropertyIsEditable()

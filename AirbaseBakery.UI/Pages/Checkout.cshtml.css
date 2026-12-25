@@ -9,7 +9,7 @@
 }
 
 .checkout-line {
-    grid-template-columns: 76px minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--sp-3);
 }
 

@@ -16,6 +16,7 @@
 
 .photo-tile img {
     width: 100%;
+    height: auto;
     aspect-ratio: 4 / 3;
     object-fit: cover;
     display: block;
@@ -87,6 +88,10 @@
 .photo-tile .adjust:focus-visible {
     outline: 3px solid var(--color-secondary);
     outline-offset: 2px;
+}
+
+.photo-tile .photo-framer__cut {
+    margin: var(--sp-2) var(--sp-2) 0;
 }
 
 .photo-tile .remove {

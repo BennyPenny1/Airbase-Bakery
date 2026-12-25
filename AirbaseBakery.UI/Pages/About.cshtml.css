@@ -43,13 +43,13 @@
 .about-photo-img {
     display: block;
     width: 100%;
-    max-height: 560px;
+    height: auto;
+    aspect-ratio: 1;
     object-fit: cover;
-    object-position: center 22%;
 }
 
 .about-photo-placeholder {
-    height: 360px;
+    aspect-ratio: 1;
     display: grid;
     place-items: center;
     color: var(--color-primary);
@@ -59,6 +59,49 @@
     padding: 0.65rem clamp(24px, 4vw, 48px) 0.9rem;
     border-top: var(--hairline) solid var(--color-border-soft);
     background: var(--color-surface);
+}
+
+/* Beside the heading once there is room, always whole and square, the shape the owner frames it in. */
+@media (min-width: 640px) {
+    .about-editorial {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .about-head {
+        container-type: inline-size;
+        align-content: center;
+    }
+
+    /* By the width beside the photo, so the longest word never reaches it. */
+    ::deep .about-display {
+        font-size: clamp(2.2rem, 16cqi, 4.4rem);
+        overflow-wrap: break-word;
+    }
+
+    .about-photo-frame {
+        display: grid;
+        align-content: center;
+        padding: clamp(24px, 4vw, 48px) clamp(24px, 4vw, 48px) clamp(24px, 4vw, 48px) 0;
+        background: var(--color-surface-brass);
+    }
+
+    .about-photo-img,
+    .about-photo-placeholder {
+        width: min(42vw - 2rem, 30rem, max(240px, 100svh - var(--bar-height) - 4rem));
+        border: var(--hairline) solid var(--color-primary);
+    }
+
+    .about-photo-caption {
+        padding: 0.65rem 0 0;
+        border-top: 0;
+        background: transparent;
+    }
+
+    .about-team,
+    .about-story-band {
+        grid-column: 1 / -1;
+    }
 }
 
 .about-team {

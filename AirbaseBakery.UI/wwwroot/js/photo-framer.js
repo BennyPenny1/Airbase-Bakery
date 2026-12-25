@@ -3,6 +3,7 @@
 // The framed copy replaces the chosen file, so previews need nothing else. The full photo is sent along under the
 // same name plus ".Full", so a saved photo can be framed again:
 // <button data-adjust-photo="file name" data-adjust-place="bake" data-frame="4/3">, see PhotosController.
+// A photo already on the site is framed for its new place too: <select data-frame-into="#the-file-input">.
 (() => {
     const LONGEST_SIDE = 1600;
     const FULL_SIDE = 2400;
@@ -63,8 +64,16 @@
         return [across / (down || 1), element.dataset.frameShape === "circle"];
     }
 
-    /** Asks how to frame one photo. Gives back the framed file, the one already chosen if they leave it as it is, or LEFT_OUT. */
-    function frame(name, chosen, image, [aspect, isCircle], count) {
+    function fits(image, aspect) {
+        return Math.abs(image.naturalWidth / image.naturalHeight / aspect - 1) < 0.02;
+    }
+
+    /**
+     * Asks how to frame one photo. Gives back the framed file or LEFT_OUT. If they leave it as it is, that's the one
+     * already chosen, or its middle when it hasn't been framed and isn't the shape the site shows.
+     */
+    function frame(name, chosen, image, [aspect, isCircle], count, isFramed) {
+        const asItIs = isFramed || fits(image, aspect);
         return new Promise((resolve) => {
             const view = {zoom: 1, turn: 0, x: 0, y: 0}; // x and y: how far it's moved, as a share of the frame's width
             const dialog = make("dialog", "ask photo-framer");
@@ -148,7 +157,7 @@
 
             let result = chosen;
 
-            function use() {
+            function render() {
                 // As sharp as the photo allows, without blowing it up.
                 const perPixel = draw(canvas);
                 const width = Math.min(canvas.width / perPixel, LONGEST_SIDE * Math.min(1, aspect));
@@ -157,7 +166,11 @@
                 output.height = Math.max(1, Math.round(width / aspect));
                 draw(output);
                 result = toFile(output, name);
-                dialog.close();
+            }
+
+            function reset() {
+                Object.assign(view, {zoom: 1, turn: 0, x: 0, y: 0});
+                show();
             }
 
             const tools = make("div", "photo-framer__tools");
@@ -167,14 +180,14 @@
                     view.x = view.y = 0;
                     show();
                 }),
-                button("Reset", "btn-outline-primary btn-sm", () => {
-                    Object.assign(view, {zoom: 1, turn: 0, x: 0, y: 0});
-                    show();
-                }));
+                button("Reset", "btn-outline-primary btn-sm", reset));
             const actions = make("div", "ask__actions");
             actions.append(
-                button("Use this photo", "btn-primary", use),
-                button(chosen ? "Use it as it is" : "Never mind", "btn-outline-primary", () => dialog.close()));
+                button("Use this photo", "btn-primary", () => {
+                    render();
+                    dialog.close();
+                }),
+                button(!chosen ? "Never mind" : asItIs ? "Use it as it is" : "Use the middle of it", "btn-outline-primary", () => dialog.close()));
             if (chosen) {
                 actions.append(button("Don't add this one", "btn-link", () => {
                     result = LEFT_OUT;
@@ -184,6 +197,10 @@
 
             dialog.append(title, hint, canvas, zoomRow, tools, actions);
             dialog.addEventListener("close", () => {
+                if (chosen && result === chosen && !asItIs) {
+                    reset();
+                    render();
+                }
                 dialog.remove();
                 resolve(result);
             });
@@ -257,7 +274,7 @@
         for (const [index, file] of files.entries()) {
             const image = await load(URL.createObjectURL(file));
             const result = image
-                ? await frame(file.name, chosen[index] || file, image, shapeOf(input), files.length > 1 ? `Photo ${index + 1} of ${files.length}` : "")
+                ? await frame(file.name, chosen[index] || file, image, shapeOf(input), files.length > 1 ? `Photo ${index + 1} of ${files.length}` : "", Boolean(chosen[index]) && chosen[index] !== file)
                 : file;
             if (result !== LEFT_OUT) {
                 kept.push(file);
@@ -276,6 +293,42 @@
         input.dispatchEvent(new CustomEvent("change", {bubbles: true, detail: "framed"}));
         if (kept.length === 0) putBack(input);
     }
+
+    /* A roll photo picked for another spot: opened as if it had just been uploaded, so it can be framed for that spot. */
+    document.addEventListener("change", async (event) => {
+        const pick = event.target;
+        if (!pick.matches("select[data-frame-into]") || !pick.value) return;
+        const chosen = pick.value;
+        const image = await load(`/owner/photos/${chosen}/full`);
+        if (pick.value !== chosen) return;
+        if (!image) {
+            pick.value = "";
+            pick.dispatchEvent(new Event("change", {bubbles: true}));
+            window.askBakery({title: "That photo didn't open", text: "Reload the page and try again.", actions: [], cancel: "OK"});
+            return;
+        }
+
+        const input = document.querySelector(pick.dataset.frameInto);
+        const files = new DataTransfer();
+        files.items.add(wholePhoto({name: pick.selectedOptions[0].textContent.trim()}, image));
+        input.files = files.files;
+        input.dispatchEvent(new CustomEvent("change", {bubbles: true, detail: "roll"}));
+    });
+
+    /* Says so when a photo saved before it could be framed isn't the shape its spot shows. */
+    function checkShape(shown) {
+        const opener = (shown.id && document.querySelector(`[data-adjust-image="#${shown.id}"]`)) ||
+            shown.closest("li")?.querySelector("[data-adjust-photo]");
+        if (!opener || !shown.naturalWidth) return;
+        const note = opener.nextElementSibling?.matches(".photo-framer__cut") ? opener.nextElementSibling : null;
+        if (fits(shown, shapeOf(opener)[0])) note?.remove();
+        else if (!note) opener.after(make("p", "photo-framer__cut", "Its edges are cut off here."));
+    }
+
+    document.addEventListener("load", (event) => {
+        if (event.target instanceof HTMLImageElement) checkShape(event.target);
+    }, true);
+    for (const shown of document.images) if (shown.complete) checkShape(shown);
 
     /** Forgets the photos chosen before; also needed when a page empties the file box itself ("photo-cleared"). */
     function forget(input) {

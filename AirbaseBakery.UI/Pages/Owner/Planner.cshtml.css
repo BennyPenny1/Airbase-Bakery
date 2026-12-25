@@ -106,8 +106,9 @@
 }
 
 .planner-flavor-thumb {
-    width: 40px;
-    height: 40px;
+    box-sizing: content-box;
+    width: 48px;
+    height: 36px;
     border-radius: var(--radius-none);
     border: var(--hairline) solid var(--color-primary);
     object-fit: cover;

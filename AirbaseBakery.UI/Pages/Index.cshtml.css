@@ -87,14 +87,18 @@
     justify-items: start;
 }
 
-/* The ratio sets the photo's height; a short window may only make it wider, never thinner. */
+/* Always 4/5, the shape the owner frames it in. Where space is short the whole photo gets smaller, so nothing
+   more is cut off. --photo-fit is the widest it can be and still be seen whole in the window. */
+.opening__drop {
+    --photo-fit: max(240px, (100svh - var(--bar-height) - 8rem) * 0.8);
+    width: min(100% - 2 * var(--gutter), 26rem, var(--photo-fit));
+}
+
 .opening__drop img,
 .opening__placeholder {
     width: 100%;
     height: auto;
-    aspect-ratio: 3 / 2;
-    min-height: 200px;
-    max-height: calc(100svh - var(--bar-height) - 8rem);
+    aspect-ratio: 4 / 5;
     object-fit: cover;
 }
 
@@ -170,9 +174,9 @@
 }
 
 /* Heading beside photo, ticket below. */
-@container (min-width: 640px) {
+@container (min-width: 520px) {
     .opening__panels {
-        grid-template: auto auto / minmax(0, 1.1fr) minmax(0, 1fr);
+        grid-template: auto auto / minmax(0, 1fr) auto;
         gap: 0;
         padding-top: 0;
     }
@@ -195,13 +199,8 @@
     }
 
     .opening__drop {
+        width: min(42cqi, var(--photo-fit));
         margin: 2.2rem var(--gutter) 2.2rem 0;
-    }
-
-    .opening__drop img,
-    .opening__placeholder {
-        aspect-ratio: 4 / 5;
-        min-height: 260px;
     }
 
     .opening__ticket {
@@ -215,6 +214,7 @@
 
     .opening__ticket dl > .opening__ticket-date {
         grid-area: 1 / 1 / span 2 / auto;
+        padding-right: 1rem;
         border-right: var(--hairline) solid currentColor;
         border-bottom: 0;
     }
@@ -223,7 +223,7 @@
 /* Three panels, once the photo has room for one of its own. */
 @container (min-width: 1200px) {
     .opening__panels {
-        grid-template: auto / minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.2fr);
+        grid-template: auto / minmax(0, 1.2fr) minmax(0, 1fr) auto;
         min-height: calc(100svh - var(--bar-height));
     }
 
@@ -246,11 +246,8 @@
 
     .opening__drop {
         order: 3;
-    }
-
-    .opening__drop img,
-    .opening__placeholder {
-        aspect-ratio: 2 / 3;
+        box-sizing: content-box;
+        width: min(33cqi, var(--photo-fit));
     }
 
     .opening__ticket {
@@ -264,6 +261,7 @@
 
     .opening__ticket dl > .opening__ticket-date {
         grid-area: auto;
+        padding-right: 0;
         border-right: 0;
     }
 
@@ -629,7 +627,7 @@
 }
 
 .visit__window-wrap {
-    width: min(100%, 470px);
+    width: min(100%, 470px, max(240px, 100svh - var(--bar-height) - 4rem));
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -963,7 +961,7 @@
     }
 
     .refills {
-        --refills-disc: 42vw;
+        --refills-disc: min(42vw, 74svh);
     }
 
     .refills__top {

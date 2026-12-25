@@ -27,7 +27,7 @@ public static class EmailLayout
     /// <param name="heading">Plain text; encoded here.</param>
     /// <param name="bodyHtml">Finished HTML, built from the helpers below.</param>
     /// <param name="footerHtml">Finished HTML for the small print, or null for none.</param>
-    /// <param name="photoUrl">Optional wide photo above the message.</param>
+    /// <param name="photoUrl">Optional photo above the message, shown whole: mail apps disagree on how to crop.</param>
     public static string Render(
         EmailLook look,
         string heading,
@@ -41,7 +41,7 @@ public static class EmailLayout
             : $"""<td style="padding:0 14px 0 0;"><img src="{Encode(look.LogoUrl)}" alt="" width="52" height="52" style="display:block;width:52px;height:52px;border:0;border-radius:50%;"/></td>""";
         string photo = photoUrl is null
             ? string.Empty
-            : $"""<tr><td style="padding:0;"><img src="{Encode(photoUrl)}" alt="" width="600" style="display:block;width:100%;max-height:320px;object-fit:cover;border:0;"/></td></tr>""";
+            : $"""<tr><td style="padding:0;"><img src="{Encode(photoUrl)}" alt="" width="600" style="display:block;width:100%;height:auto;border:0;"/></td></tr>""";
         string footer = string.IsNullOrEmpty(footerHtml)
             ? string.Empty
             : $"""<tr><td style="padding:16px 28px;border-top:1px solid {Rule};font-size:12px;line-height:1.5;color:{Muted};">{footerHtml}</td></tr>""";

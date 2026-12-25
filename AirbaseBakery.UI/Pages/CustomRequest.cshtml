@@ -164,7 +164,7 @@
                                 <div class="d-flex align-items-center gap-3 min-w-0">
                                     @if (cover is not null)
                                     {
-                                        <img class="catalog-req-thumb" src="@MediaController.MediaUrl(cover, 160)" alt="" width="48" height="48"/>
+                                        <img class="catalog-req-thumb" src="@MediaController.MediaUrl(cover, 160)" srcset="@MediaController.SrcSet(cover)" sizes="56px" alt="" width="56" height="42"/>
                                     }
                                     else
                                     {

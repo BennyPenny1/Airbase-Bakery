@@ -164,8 +164,9 @@
 }
 
 .catalog-req-thumb {
-    width: 48px;
-    height: 48px;
+    box-sizing: content-box;
+    width: 56px;
+    height: 42px;
     object-fit: cover;
     border: var(--hairline) solid var(--color-primary);
     flex: none;

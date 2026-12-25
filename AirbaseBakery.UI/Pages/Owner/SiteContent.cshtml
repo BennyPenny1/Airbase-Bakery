@@ -92,7 +92,7 @@
                     @if (Model.CatalogPhotoChoices.Count > 0)
                     {
                         <label class="form-label small mb-1" for="pick-@slot.Key">Or use a roll photo</label>
-                        <select class="form-select form-select-sm mb-2" id="pick-@slot.Key" name="Photos.@(slot.Field)Pick">
+                        <select class="form-select form-select-sm mb-2" id="pick-@slot.Key" name="Photos.@(slot.Field)Pick" data-frame-into="#upload-@slot.Key">
                             <option value="">No change</option>
                             @foreach (var choice in Model.CatalogPhotoChoices)
                             {
