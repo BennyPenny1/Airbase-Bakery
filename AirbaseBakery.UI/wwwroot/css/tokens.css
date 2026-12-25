@@ -123,9 +123,6 @@
     --color-on-surface: var(--color-primary);
     --color-on-primary: var(--color-surface);
     --color-on-secondary: var(--color-surface);
-    --color-1: var(--color-surface);
-    --color-2: var(--color-primary);
-    --color-3: var(--color-secondary);
 
     /* Subtle tonal derivations purely from the 3 colors + minimal system error status */
     --color-muted: color-mix(in srgb, var(--color-primary) 70%, var(--color-surface));
@@ -146,8 +143,6 @@
     --rail-width: 220px;
     --bar-height: 68px;
     --gutter: clamp(18px, 4.5vw, 56px);
-    --space-1: var(--rail-width);
-    --space-2: var(--bar-height);
     --radius-none: 0px;
     --radius-pill: 9999px;
 
@@ -159,8 +154,6 @@
     --text-body: 1rem;
     --text-body-lg: 1.125rem;
     --text-h3: 1.25rem;
-    --text-h2: clamp(2rem, 4vw, 3.2rem);
-    --lh-tight: 1;
     --lh-body: 1.55;
     --max-text: 60rem;
     --transition-fast: 0.2s ease;
@@ -172,10 +165,7 @@
     --sp-4: 16px;
     --sp-5: 20px;
     --sp-6: 24px;
-    --sp-8: 32px;
     --sp-10: 40px;
-    --sp-12: 48px;
-    --sp-16: 64px;
 
     accent-color: var(--color-secondary);
 }

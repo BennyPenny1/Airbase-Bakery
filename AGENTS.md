@@ -25,5 +25,6 @@ Before creating or editing any Razor Page (`.cshtml`), layout, partial, styleshe
 - Fonts are self-hosted in `wwwroot/fonts` (declared in `tokens.css`), so the `SecurityConfiguration.cs` CSP allows no font CDN. Keep it compatible with Stripe Elements.
 - Photos: use `MediaController.MediaUrl(path, width)` / `SrcSet(path)` so pages load a resized WebP, not the original.
 - **Shop pages are for customers.** The owner never sees them as an admin (`AdminModeMiddleware`), so don't add owner buttons to them. Only editing links, shown when `AdminModeMiddleware.IsEditing`, belong there.
-- **Database:** until the site is live, never add another migration. Delete the local database and both `InitialCreate` migrations, create them again for both contexts, and let the site recreate the database. Commands are in [README.md](README.md#database-changes).
+- **Branches:** work on `dev`, or a branch from it. Pushing `dev` only runs the tests. Pushing `main` runs them and then puts the site live, so merge to `main` only when the owner says to publish.
+- **Database:** the site is live, with real orders in it. Never edit, delete or recreate a migration that has reached `main`, and never erase the live database. Every model change is a new migration for both contexts, with a name that says what it does; the commands and rules are in [README.md](README.md#database-changes).
 - Verify changes with `dotnet build` and `dotnet test --filter "Category!=Live"`.

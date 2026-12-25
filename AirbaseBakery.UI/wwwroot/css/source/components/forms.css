@@ -399,17 +399,6 @@
     flex: none;
 }
 
-.account-nav-divider {
-    height: var(--hairline);
-    background: var(--color-border-soft);
-    margin: 0.25rem 0;
-}
-
-.account-nav-owner {
-    color: var(--color-secondary);
-    font-weight: 700;
-}
-
 .account-pref-card,
 .register-notify-card {
     padding: 1rem 1.25rem;

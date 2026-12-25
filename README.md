@@ -132,13 +132,13 @@ The checkout page uses Stripe's Payment Element for card entry while displaying 
 
 Restart the app and check out with Stripe test card `4242 4242 4242 4242`, a future expiration date, and any CVC. The owner dashboard shows a **Stripe test mode** notice while a test key is in use.
 
-For a hosted deployment, configure `Stripe__PublishableKey` and the public HTTPS origin in App Service settings, keep the secret and webhook signing keys in Key Vault or another secret store, and create the webhook endpoint at `/api/stripe/webhook`. Disable maintenance mode for the end-to-end test so Stripe can reach the webhook. For new Payment Element checkouts, subscribe to `payment_intent.succeeded`, `payment_intent.canceled`, `charge.refunded`, `charge.dispute.created`, and `refund.failed`. Without `charge.refunded`, refunds made in Stripe's own dashboard never reach the shop. Test the hosted checkout and webhook with test keys before switching to matching live keys; use the signing secret for the deployed endpoint.
+For a hosted deployment, configure `Stripe__PublishableKey` and the public HTTPS origin in App Service settings, keep the secret and webhook signing keys in Key Vault or another secret store, and create the webhook endpoint at `/api/stripe/webhook`. Stripe can reach it while the site is closed. For new Payment Element checkouts, subscribe to `payment_intent.succeeded`, `payment_intent.canceled`, `charge.refunded`, `charge.dispute.created`, and `refund.failed`. Without `charge.refunded`, refunds made in Stripe's own dashboard never reach the shop. Test the hosted checkout and webhook with test keys before switching to matching live keys; use the signing secret for the deployed endpoint.
 
 ## Azure deployment
 
 The hosted setup uses Linux App Service with .NET 10, Azure SQL, private Blob Storage, Key Vault, and Resend. Grant the App Service managed identity Storage Blob Data Contributor for the storage it uses and Key Vault Secrets User for the configured vault. If Data Protection uses a Key Vault wrapping key, also grant Key Vault Crypto User. For Azure SQL identity authentication, create a database user for the app identity and grant it read/write access. Use a separate migration identity with schema-change permissions where appropriate. Create the private Data Protection container before deployment and point App Service health checks at `/healthz`. Turn on **HTTPS Only** in the App Service settings too.
 
-In App Service environment variables, use `__` for nested configuration, such as `Database__Provider=SqlServer`, `Images__Provider=AzureBlob`, and `Email__Provider=Resend`. Set the required secret values in Key Vault and use `Maintenance__Enabled=false` when the public storefront is ready.
+In App Service environment variables, use `__` for nested configuration, such as `Database__Provider=SqlServer`, `Images__Provider=AzureBlob`, and `Email__Provider=Resend`. Set the required secret values in Key Vault. A new site starts closed; the owner opens it under **Store settings**, and that choice survives later deploys.
 
 Only Development updates its database by itself. Elsewhere, do it before starting the app, using the deployment configuration and credentials:
 
@@ -147,7 +147,7 @@ dotnet run --project AirbaseBakery.UI -c Release --no-launch-profile -- --migrat
 dotnet publish AirbaseBakery.UI -c Release
 ```
 
-`.github/workflows/deploy.yml` automates this on every push to `main`: it runs the tests, generates an idempotent SQL script from the SQL Server migrations, applies it to Azure SQL, and then deploys to App Service. Configure these in a GitHub `production` environment:
+`.github/workflows/deploy.yml` automates this on every push to `main` (a push to `dev` only runs the tests): it runs the tests, generates an idempotent SQL script from the SQL Server migrations, applies it to Azure SQL, and then deploys to App Service. Configure these in a GitHub `production` environment:
 
 - Secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` for an Entra app registration with a federated credential for this repository (OIDC, no stored password) and permission to deploy to the App Service.
 - Secret `AZURE_SQL_CONNECTION_STRING` for a login with schema-change permissions. Allow GitHub runners through the Azure SQL firewall, or enable "Allow Azure services".
@@ -157,16 +157,19 @@ For a manual deploy, deploy the publish output and verify owner sign-in, image s
 
 ## Database changes
 
-Until the site is live, never add another migration. The solution has one `InitialCreate` per provider, SQLite and SQL Server. When the data model changes, stop the site and start both over, from the repository root:
+The live database holds real orders, so it only ever changes through migrations. When the data model changes, add one for each provider, SQLite and SQL Server, with the same name, from the repository root:
 
 ```powershell
-Remove-Item AirbaseBakery.UI/airbasebakery.db* -Confirm:$false
-Remove-Item AirbaseBakery.Core/Data/Migrations, AirbaseBakery.Core/Data/SqlServerMigrations -Recurse -Confirm:$false
-dotnet ef migrations add InitialCreate --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context StoreDbContext --output-dir Data/Migrations --configuration Release
-dotnet ef migrations add InitialCreate --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context SqlServerStoreDbContext --output-dir Data/SqlServerMigrations --configuration Release
+dotnet ef migrations add AddGiftNote --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context StoreDbContext --output-dir Data/Migrations --configuration Release
+dotnet ef migrations add AddGiftNote --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context SqlServerStoreDbContext --output-dir Data/SqlServerMigrations --configuration Release
 ```
 
-The next Development start creates the database and the owner account again; everything else in the old database is gone. `dotnet-ef` must match the EF Core major version. A test Azure database needs the same fresh start: run the deploy workflow by hand with `reset_database` checked, which drops every table first.
+- Read both files before committing. EF writes a rename as a drop and an add, which loses the data; use `RenameColumn` or `RenameTable` instead.
+- The deploy changes the database a few minutes before the new version starts, so the old version must still work with it. Give new columns a default or let them be empty, and drop a column only in a later release than the one that stops using it.
+- Never change a migration that has reached `main`. To undo one, add another.
+- The tests fail when the model and the migrations don't match.
+
+A local SQLite database is updated on the next Development start and keeps its data. `dotnet-ef` must match the EF Core major version. Azure SQL keeps backups it can restore to a chosen minute, under **Restore** on the database in the Azure portal.
 
 ## Solution layout and licenses
 

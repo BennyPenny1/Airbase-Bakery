@@ -102,16 +102,6 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.primary}"
     typography: "{typography.label-md}"
-  drink-row:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.title-md}"
-    padding: 14px 0 11px
-  bean-row:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.primary}"
-    typography: "{typography.body-md}"
-    padding: 32px 56px 35px
   stamp-word:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.primary}"
@@ -121,7 +111,7 @@ components:
 
 # Little Drum design, as used by Airbase Bakery
 
-The values above come from the original template; where they differ, `wwwroot/css/tokens.css` is right.
+If a value above differs from `wwwroot/css/tokens.css`, the stylesheet is right.
 
 ## Overview
 

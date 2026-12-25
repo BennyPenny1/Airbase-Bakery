@@ -1,24 +1,5 @@
 /* Little Drum ruled cards, panels, bake cards, pickup rail, and ledger helpers */
 
-.ld-section-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1.5rem 2.5rem;
-}
-
-.ld-section-head.is-centered {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-}
-
-.ld-section-head__lead {
-    margin: 1rem 0 0;
-    max-width: 44ch;
-}
-
 /* Panels — 0px square corners, 1.5px hairline border, zero shadow */
 .panel {
     background: var(--color-surface);
@@ -330,16 +311,6 @@
     height: 100%;
     object-fit: cover;
     display: block;
-}
-
-.cart-checkout-panel {
-    top: calc(var(--bar-height) + 20px);
-}
-
-@media (max-width: 991.98px) {
-    .cart-checkout-panel {
-        position: static !important;
-    }
 }
 
 .summary-row {

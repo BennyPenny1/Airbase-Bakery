@@ -108,14 +108,6 @@
     color: var(--color-primary);
 }
 
-.custom-instructions-box {
-    padding: var(--sp-4);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-}
-
 .custom-guest-tip {
     padding: var(--sp-3) var(--sp-4);
     border-radius: var(--radius-none);
