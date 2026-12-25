@@ -10,8 +10,8 @@ namespace AirbaseBakery.Core.Services;
 /// <summary>Finds the logo and colors for customer emails, so they match the site.</summary>
 public sealed class EmailBrand(StoreDbContext db, IOptions<StripeOptions> site)
 {
-    /// <summary>A PNG in the site's colors, because most mail apps don't show SVG images.</summary>
-    public const string DefaultLogoPath = "/brand/logo.png";
+    /// <summary>Always a PNG, because some mail apps show neither SVG nor WebP. It also keeps working in old emails after the logo changes.</summary>
+    public const string LogoPath = "/brand/logo.png";
 
     public async Task<EmailLook> GetLookAsync(CancellationToken cancellationToken = default)
     {
@@ -26,9 +26,7 @@ public sealed class EmailBrand(StoreDbContext db, IOptions<StripeOptions> site)
             return new EmailLook(null, colors);
         }
 
-        string path = string.IsNullOrWhiteSpace(theme?.LogoImagePath)
-            ? $"{DefaultLogoPath}?v={BrandArt.Version(colors)}"
-            : $"/media/{theme.LogoImagePath}";
+        string path = $"{LogoPath}?v={BrandArt.Version(colors, theme?.LogoImagePath)}";
         return new EmailLook(new Uri(origin, path).AbsoluteUri, colors);
     }
 }

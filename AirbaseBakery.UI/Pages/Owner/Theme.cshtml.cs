@@ -47,6 +47,9 @@ public class ThemeModel(
         public IFormFile? LogoFile { get; set; }
         public bool RemoveLogo { get; set; }
 
+        public IFormFile? WideLogoFile { get; set; }
+        public bool RemoveWideLogo { get; set; }
+
         public IFormFile? FaviconFile { get; set; }
         public bool RemoveFavicon { get; set; }
 
@@ -73,29 +76,22 @@ public class ThemeModel(
     {
         ValidateColors();
         string? newLogo = await TryUploadAsync(Input.LogoFile, "Input.LogoFile");
+        string? newWide = await TryUploadAsync(Input.WideLogoFile, "Input.WideLogoFile");
         string? newFavicon = await TryUploadAsync(Input.FaviconFile, "Input.FaviconFile");
         if (!ModelState.IsValid)
         {
-            await DeleteIfPresentAsync(newLogo);
-            await DeleteIfPresentAsync(newFavicon);
+            await DeleteAllAsync(newLogo, newWide, newFavicon);
             return await ShowAgainAsync();
         }
 
         SiteTheme theme = await GetOrCreateThemeAsync();
         Apply(theme, Input.ToPalette());
-        (string? oldLogo, string? oldFavicon) = (theme.LogoImagePath, theme.FaviconImagePath);
-        theme.LogoImagePath = newLogo ?? (Input.RemoveLogo ? null : oldLogo);
-        theme.FaviconImagePath = newFavicon ?? (Input.RemoveFavicon ? null : oldFavicon);
+        string?[] before = PicturesOf(theme);
+        theme.LogoImagePath = newLogo ?? (Input.RemoveLogo ? null : theme.LogoImagePath);
+        theme.WideLogoImagePath = newWide ?? (Input.RemoveWideLogo ? null : theme.WideLogoImagePath);
+        theme.FaviconImagePath = newFavicon ?? (Input.RemoveFavicon ? null : theme.FaviconImagePath);
         await db.SaveChangesAsync();
-        if (theme.LogoImagePath != oldLogo)
-        {
-            await DeleteIfPresentAsync(oldLogo);
-        }
-
-        if (theme.FaviconImagePath != oldFavicon)
-        {
-            await DeleteIfPresentAsync(oldFavicon);
-        }
+        await DeleteAllAsync([.. before.Except(PicturesOf(theme))]);
 
         StopTryingOut();
         TempData.Success("Your colors and logos are live on the site.");
@@ -180,12 +176,11 @@ public class ThemeModel(
         {
             db.SiteThemes.Remove(theme);
             await db.SaveChangesAsync();
-            await DeleteIfPresentAsync(theme.LogoImagePath);
-            await DeleteIfPresentAsync(theme.FaviconImagePath);
+            await DeleteAllAsync(PicturesOf(theme));
         }
 
         StopTryingOut();
-        TempData.Success("The original colors and logo are back.");
+        TempData.Success("The original colors and logos are back.");
         return RedirectToPage();
     }
 
@@ -268,11 +263,14 @@ public class ThemeModel(
         }
     }
 
-    private async Task DeleteIfPresentAsync(string? path)
+    private static string?[] PicturesOf(SiteTheme theme) =>
+        [theme.LogoImagePath, theme.WideLogoImagePath, theme.FaviconImagePath];
+
+    private async Task DeleteAllAsync(params string?[] pictures)
     {
-        if (!string.IsNullOrWhiteSpace(path))
+        foreach (string? picture in pictures)
         {
-            await images.DeleteAsync(path);
+            await images.DeleteAsync(picture);
         }
     }
 }

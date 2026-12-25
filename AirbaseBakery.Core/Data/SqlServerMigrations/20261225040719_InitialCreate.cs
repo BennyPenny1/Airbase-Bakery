@@ -398,6 +398,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     SurfaceColor = table.Column<string>(type: "nvarchar(7)", maxLength: 7, nullable: true),
                     AccentColor = table.Column<string>(type: "nvarchar(7)", maxLength: 7, nullable: true),
                     LogoImagePath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                    WideLogoImagePath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
                     FaviconImagePath = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true)
                 },
                 constraints: table =>

@@ -1461,6 +1461,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(7)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("WideLogoImagePath")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("SiteThemes");

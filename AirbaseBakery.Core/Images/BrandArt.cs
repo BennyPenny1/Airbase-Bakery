@@ -4,8 +4,8 @@ using SkiaSharp;
 namespace AirbaseBakery.Core.Images;
 
 /// <summary>
-/// Draws the built-in logo in the site's own three colors, for places that can't use the page's styles: browser tabs,
-/// phone home screens and emails. The pages use the same shapes from <c>icons.svg</c>.
+/// Draws the logo for places that can't use the page's styles: browser tabs, phone home screens and emails. That is the
+/// owner's picture, or the built-in roll in the site's colors, which the pages show from <c>icons.svg</c>.
 /// </summary>
 public static class BrandArt
 {
@@ -20,9 +20,10 @@ public static class BrandArt
     /// <summary>Raise this when the drawing changes, so browsers and mail apps stop using their saved copy.</summary>
     private const string Drawing = "2";
 
-    /// <summary>Changes with the colors, so saved copies of the logo are replaced when the theme is.</summary>
-    public static string Version(SitePalette colors) =>
-        (Drawing + SitePalette.Canonical(colors.Primary) + SitePalette.Canonical(colors.Surface)).Replace("#", string.Empty);
+    /// <summary>Changes with the colors and picture, so saved copies of the logo are replaced when they are.</summary>
+    public static string Version(SitePalette colors, string? pictureName = null) =>
+        (Drawing + SitePalette.Canonical(colors.Primary) + SitePalette.Canonical(colors.Surface)).Replace("#", string.Empty) +
+        Path.GetFileNameWithoutExtension(pictureName);
 
     public static string Svg(SitePalette colors) => $"""
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -30,6 +31,25 @@ public static class BrandArt
             <path transform="translate(6.4 6.4) scale(.8)" d="{Roll}" fill="{colors.Surface}"/>
         </svg>
         """;
+
+    /// <summary>The owner's picture as a square PNG, or null when it can't be read.</summary>
+    /// <param name="fillSquare">Puts the background color behind see-through parts, which phones would turn black.</param>
+    public static byte[]? Png(byte[] picture, SitePalette colors, int size, bool fillSquare = false)
+    {
+        using SKImage? source = SKImage.FromEncodedData(picture);
+        if (source is null)
+        {
+            return null;
+        }
+
+        using var surface = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul));
+        surface.Canvas.Clear(fillSquare ? SKColor.Parse(colors.Surface) : SKColors.Transparent);
+        float side = Math.Min(source.Width, source.Height);
+        SKRect middle = SKRect.Create((source.Width - side) / 2, (source.Height - side) / 2, side, side);
+        surface.Canvas.DrawImage(
+            source, middle, SKRect.Create(size, size), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        return Encode(surface);
+    }
 
     /// <param name="fillSquare">Fills the corners too, for phones that cut icons to their own shape.</param>
     public static byte[] Png(SitePalette colors, int size, bool fillSquare = false)
@@ -53,6 +73,11 @@ public static class BrandArt
         canvas.Scale(RollScale, RollScale, ViewBox / 2, ViewBox / 2);
         canvas.DrawPath(roll, fill);
 
+        return Encode(surface);
+    }
+
+    private static byte[] Encode(SKSurface surface)
+    {
         using SKImage image = surface.Snapshot();
         using SKData png = image.Encode(SKEncodedImageFormat.Png, 100);
         return png.ToArray();

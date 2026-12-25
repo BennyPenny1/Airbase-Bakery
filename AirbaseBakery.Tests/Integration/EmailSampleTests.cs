@@ -35,7 +35,7 @@ public class EmailSampleTests
         email.Sent.Should().OnlyContain(m =>
             m.To == Inbox &&
             m.Subject.StartsWith("[Sample] ") &&
-            m.Html!.Contains("https://shop.example/media/my-logo.png") &&
+            m.Html!.Contains("https://shop.example/brand/logo.png?v=") &&
             !m.Html.Contains("{{"));
 
         email.Sent.Clear();

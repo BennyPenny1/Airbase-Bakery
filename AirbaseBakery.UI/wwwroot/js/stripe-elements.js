@@ -84,6 +84,7 @@
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
+        window.formNotSentYet(form); // the button is switched off instead
         submitButton.disabled = true;
         message.classList.add('d-none');
 

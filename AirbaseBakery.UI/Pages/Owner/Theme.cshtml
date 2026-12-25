@@ -1,5 +1,6 @@
 @page
 @using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Infrastructure.TagHelpers
 @using AirbaseBakery.UI.Pages.Owner
 @model ThemeModel
 @{
@@ -12,16 +13,28 @@
         ("SurfaceColor", "surface", "Background", "The paper behind everything", Model.Input.SurfaceColor),
         ("AccentColor", "secondary", "Accent", "Buttons, labels and the colored panels", Model.Input.AccentColor)
     ];
+    LogoSlot[] slots =
+    [
+        new("logo", "LogoFile", "RemoveLogo", "Main logo",
+            "The top of every page, customer emails, search results, and bakes without a photo. Shown in a circle at the top of the page.",
+            Model.CurrentTheme.LogoUrl, "brand-mark", "circle", 1, 512, Model.PhotoSizeLimit),
+        new("wide", "WideLogoFile", "RemoveWideLogo", "Wide logo",
+            "The footer, sign-in, the order thank-you, empty pages, and photo spots you haven't filled on Home and About. Uses the main logo if blank.",
+            Model.CurrentTheme.WideLogoUrl, "brand-wings", "wide", IconTagHelper.WideLogoAspect, 1200, Model.PhotoSizeLimit),
+        new("favicon", "FaviconFile", "RemoveFavicon", "Small icon",
+            "Browser tabs and phone home screens. Uses the main logo if blank.",
+            ownIcon ? Model.CurrentTheme.IconUrl : null, "brand-mark", "square", 1, 512, Model.PhotoSizeLimit)
+    ];
 }
 
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">Theme &amp; logos</h1>
-        <p class="owner-page-subtitle">Three colors and a logo set the look of the whole site and its emails.</p>
+        <p class="owner-page-subtitle">Three colors and your logos set the look of the whole site and its emails.</p>
     </div>
     <form method="post" asp-page-handler="Reset">
         <button type="submit" class="btn btn-outline-danger"
-                data-confirm="Go back to the original colors and logo? Palettes you saved will stay.">
+                data-confirm="Go back to the original colors and logos? Palettes you saved will stay.">
             Reset to original
         </button>
     </form>
@@ -108,84 +121,13 @@
 
         <section class="panel" aria-labelledby="logos-heading">
             <h2 id="logos-heading" class="h5 mb-1">Logos</h2>
-            <p class="small text-muted mb-3">Choose a picture, then drag and zoom it inside the frame.</p>
+            <p class="small text-muted mb-3">Every logo on the site is one of these three. Choose a picture, then drag and zoom it inside the frame.</p>
 
             <div class="d-flex flex-column gap-3">
-                <div class="logo-slot" data-logo-slot="logo" data-aspect="1" data-shape="circle" data-export-size="512">
-                    <div class="logo-slot-head">
-                        <div>
-                            <h3 class="h6 mb-0">Main brand logo</h3>
-                            <p class="small text-muted mb-0">The top of every page and customer email, in a circle.</p>
-                        </div>
-                        @if (Model.CurrentTheme.LogoUrl is not null)
-                        {
-                            <label class="form-check form-check-inline small text-danger mb-0">
-                                <input class="form-check-input" asp-for="Input.RemoveLogo"/>
-                                <span class="form-check-label">Restore default</span>
-                            </label>
-                        }
-                    </div>
-                    <div class="logo-slot-body">
-                        <div class="logo-frame-wrap">
-                            <canvas class="logo-crop-canvas shape-circle" width="256" height="256" data-slot-canvas
-                                    data-current-url="@(Model.CurrentTheme.LogoUrl ?? string.Empty)"
-                                    aria-label="Main logo crop preview"></canvas>
-                            <div class="logo-drop-hint" data-slot-empty hidden="@(Model.CurrentTheme.LogoUrl is not null)">
-                                <icon name="brand-mark" size="92"/>
-                            </div>
-                        </div>
-                        <div class="logo-slot-controls">
-                            <label class="logo-dropzone" data-slot-dropzone>
-                                <input type="file" asp-for="Input.LogoFile" accept="image/png,image/jpeg" data-slot-input class="visually-hidden"/>
-                                <span class="fw-semibold small">Drop a picture here or browse</span>
-                                <span class="text-muted color-token-hint">PNG or JPEG · up to @Model.PhotoSizeLimit</span>
-                            </label>
-                            <div class="logo-adjust-bar" data-slot-adjust hidden>
-                                <input type="range" aria-label="Zoom" class="form-range flex-grow-1" min="1" max="3" step="0.05" value="1" data-slot-zoom/>
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-rotate>Rotate</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-reset>Reset</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="logo-slot" data-logo-slot="favicon" data-aspect="1" data-shape="square" data-export-size="256">
-                    <div class="logo-slot-head">
-                        <div>
-                            <h3 class="h6 mb-0">Browser tab icon</h3>
-                            <p class="small text-muted mb-0">The small picture on browser tabs. Uses the main logo if blank.</p>
-                        </div>
-                        @if (ownIcon)
-                        {
-                            <label class="form-check form-check-inline small text-danger mb-0">
-                                <input class="form-check-input" asp-for="Input.RemoveFavicon"/>
-                                <span class="form-check-label">Remove</span>
-                            </label>
-                        }
-                    </div>
-                    <div class="logo-slot-body">
-                        <div class="logo-frame-wrap">
-                            <canvas class="logo-crop-canvas shape-square" width="192" height="192" data-slot-canvas
-                                    data-current-url="@(ownIcon ? Model.CurrentTheme.IconUrl : string.Empty)"
-                                    aria-label="Browser tab icon preview"></canvas>
-                            <div class="logo-drop-hint" data-slot-empty hidden="@ownIcon">
-                                <icon name="brand-mark" size="64"/>
-                            </div>
-                        </div>
-                        <div class="logo-slot-controls">
-                            <label class="logo-dropzone" data-slot-dropzone>
-                                <input type="file" asp-for="Input.FaviconFile" accept="image/png,image/jpeg" data-slot-input class="visually-hidden"/>
-                                <span class="fw-semibold small">Drop a picture here or browse</span>
-                                <span class="text-muted color-token-hint">PNG or JPEG · square works best</span>
-                            </label>
-                            <div class="logo-adjust-bar" data-slot-adjust hidden>
-                                <input type="range" aria-label="Zoom" class="form-range flex-grow-1" min="1" max="3" step="0.05" value="1" data-slot-zoom/>
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-rotate>Rotate</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-reset>Reset</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                @foreach (LogoSlot slot in slots)
+                {
+                    <partial name="_LogoSlot" model="slot"/>
+                }
             </div>
         </section>
     </div>

@@ -947,7 +947,10 @@ public class SiteTheme
     /// <summary>Main logo, shown in a circle.</summary>
     [MaxLength(64)] public string? LogoImagePath { get; set; }
 
-    /// <summary>Browser tab icon. Blank uses the main logo.</summary>
+    /// <summary>Wide logo for the footer, sign-in and photo-less spots. Blank uses the main logo.</summary>
+    [MaxLength(64)] public string? WideLogoImagePath { get; set; }
+
+    /// <summary>Browser tab and phone home screen icon. Blank uses the main logo.</summary>
     [MaxLength(64)] public string? FaviconImagePath { get; set; }
 
     /// <summary>The colors in use, including while no theme has been saved.</summary>

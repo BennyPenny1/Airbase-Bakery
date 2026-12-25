@@ -299,6 +299,7 @@
                 // Fall back to the original selected files if canvas export fails.
             }
 
+            window.formNotSentYet(form);
             if (submitter && typeof form.requestSubmit === 'function') {
                 form.requestSubmit(submitter);
             } else {

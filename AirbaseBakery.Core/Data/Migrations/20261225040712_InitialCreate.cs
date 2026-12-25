@@ -398,6 +398,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                     SurfaceColor = table.Column<string>(type: "TEXT", maxLength: 7, nullable: true),
                     AccentColor = table.Column<string>(type: "TEXT", maxLength: 7, nullable: true),
                     LogoImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    WideLogoImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
                     FaviconImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true)
                 },
                 constraints: table =>

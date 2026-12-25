@@ -106,7 +106,8 @@
                 var rotated = Math.abs(state.rot % 180) === 90;
                 var iw = rotated ? state.img.naturalHeight : state.img.naturalWidth;
                 var ih = rotated ? state.img.naturalWidth : state.img.naturalHeight;
-                var coverScale = Math.max(w / iw, h / ih) * state.zoom;
+                // A wide logo starts out whole; the others fill their frame.
+                var coverScale = (aspect > 1 ? Math.min : Math.max)(w / iw, h / ih) * state.zoom;
                 targetCtx.drawImage(
                     state.img,
                     (-state.img.naturalWidth * coverScale) / 2,
@@ -260,6 +261,7 @@
             var submitter = e.submitter;
             Promise.all(slotControllers.map(function (c) { return c.exportCropped(); })).then(function () {
                 submittingCropped = true;
+                window.formNotSentYet(form);
                 if (submitter && form.requestSubmit) {
                     form.requestSubmit(submitter);
                 } else {

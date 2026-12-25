@@ -149,6 +149,12 @@
                     </dd>
                 </div>
             </dl>
+            @if (isOwner && nextDrop is null)
+            {
+                <div class="mt-3">
+                    <partial name="_AddPickupDate"/>
+                </div>
+            }
         </div>
     </div>
 </section>
@@ -291,13 +297,21 @@
     else
     {
         <div class="beans__empty">
-            <p class="m-text mb-3">Our next pickup lineup is being prepared. Request your favorite flavors for the next order or sign up for alerts below.</p>
-            <div class="d-flex flex-wrap gap-3">
-                <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-                    <span class="m-btn__label">Request for next order</span>
-                </a>
-                <a class="m-btn-outline" asp-page="/Catalog">Browse catalog</a>
-            </div>
+            @if (isOwner)
+            {
+                <p class="m-text mb-3">No pickup date scheduled yet. Add one and its lineup shows here.</p>
+                <partial name="_AddPickupDate"/>
+            }
+            else
+            {
+                <p class="m-text mb-3">Our next pickup lineup is being prepared. Request your favorite flavors for the next order or sign up for alerts below.</p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
+                        <span class="m-btn__label">Request for next order</span>
+                    </a>
+                    <a class="m-btn-outline" asp-page="/Catalog">Browse catalog</a>
+                </div>
+            }
         </div>
     }
 </section>

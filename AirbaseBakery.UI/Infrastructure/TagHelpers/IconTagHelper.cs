@@ -5,13 +5,16 @@ namespace AirbaseBakery.UI.Infrastructure.TagHelpers;
 
 /// <summary>
 /// Renders a vector icon from the shared <c>/img/icons.svg</c> sprite, or the
-/// uploaded logo when <see cref="Name"/> is <c>brand-mark</c> or <c>brand-wings</c>.
+/// owner's own logo: the main one for <c>brand-mark</c>, the wide one (or else the main one) for <c>brand-wings</c>.
 /// </summary>
 [HtmlTargetElement("icon", TagStructure = TagStructure.WithoutEndTag)]
 public sealed class IconTagHelper(
     SiteThemeReader themeReader,
     IFileVersionProvider fileVersionProvider) : TagHelper
 {
+    /// <summary>Uploaded wide logos are three times as wide as they are tall; the theme page crops them to it.</summary>
+    public const int WideLogoAspect = 3;
+
     private const string SpritePath = "/img/icons.svg";
 
     private static readonly Dictionary<string, string> ViewBoxes = new(StringComparer.OrdinalIgnoreCase)
@@ -51,7 +54,8 @@ public sealed class IconTagHelper(
         if (iconName is "brand-mark" or "brand-wings")
         {
             ResolvedTheme resolved = await themeReader.GetAsync();
-            string? logoUrl = resolved.LogoUrl;
+            string? wideUrl = iconName == "brand-wings" ? resolved.WideLogoUrl : null;
+            string? logoUrl = wideUrl ?? resolved.LogoUrl;
             if (!string.IsNullOrWhiteSpace(logoUrl))
             {
                 output.TagName = "img";
@@ -64,9 +68,10 @@ public sealed class IconTagHelper(
                 output.Attributes.SetAttribute("alt", Label ?? string.Empty);
                 if (Size is int width)
                 {
-                    int imgSize = iconName == "brand-wings" ? width * 3 / 5 : width; // uploaded logos are square
-                    output.Attributes.SetAttribute("width", imgSize);
-                    output.Attributes.SetAttribute("height", imgSize);
+                    // A round logo in a wide spot is drawn smaller, so it doesn't tower over the page.
+                    int imgWidth = iconName == "brand-wings" && wideUrl is null ? width * 3 / 5 : width;
+                    output.Attributes.SetAttribute("width", imgWidth);
+                    output.Attributes.SetAttribute("height", wideUrl is null ? imgWidth : imgWidth / WideLogoAspect);
                 }
 
                 return;

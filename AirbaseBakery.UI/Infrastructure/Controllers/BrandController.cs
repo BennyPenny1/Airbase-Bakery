@@ -8,36 +8,36 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace AirbaseBakery.UI.Controllers;
 
-/// <summary>The built-in logo in the site's colors, the home screen details, and the owner's "try it on the site".</summary>
-public sealed class BrandController(SiteThemeReader themes) : Controller
+/// <summary>The logo as a plain picture, the home screen details, and the owner's "try it on the site".</summary>
+public sealed class BrandController(SiteThemeReader themes, ImageUploads images) : Controller
 {
     [HttpGet("/brand/icon.svg")]
     public async Task<IActionResult> Icon(CancellationToken cancellationToken)
     {
         SitePalette palette = (await themes.GetAsync(cancellationToken)).Palette;
-        CacheFor(palette);
+        CacheFor(BrandArt.Version(palette));
         return Content(BrandArt.Svg(palette), "image/svg+xml");
     }
 
     /// <summary>For emails, which mail apps open without a session, so this is always the saved theme.</summary>
     [HttpGet("/brand/logo.png")]
-    public Task<IActionResult> Logo(CancellationToken cancellationToken) => PngAsync(208, false, cancellationToken);
+    public Task<IActionResult> Logo(CancellationToken cancellationToken) =>
+        PngAsync(208, theme => theme.LogoPicture, false, cancellationToken);
 
     [HttpGet("/brand/app-{size:int}.png")]
     public Task<IActionResult> AppIcon(int size, CancellationToken cancellationToken) =>
         size is 180 or 192 or 512
-            ? PngAsync(size, true, cancellationToken)
+            ? PngAsync(size, theme => theme.IconPicture, true, cancellationToken)
             : Task.FromResult<IActionResult>(NotFound());
 
     /// <summary>Lets phones add the site to the home screen with its own name, icon and color.</summary>
     [HttpGet("/site.webmanifest")]
     public async Task<IActionResult> Manifest(CancellationToken cancellationToken)
     {
-        SitePalette palette = (await themes.GetSavedAsync(cancellationToken)).Palette;
-        string version = BrandArt.Version(palette);
+        ResolvedTheme theme = await themes.GetSavedAsync(cancellationToken);
         object AppIcon(int size) => new
         {
-            src = $"/brand/app-{size}.png?v={version}", sizes = $"{size}x{size}", type = "image/png", purpose = "any maskable"
+            src = theme.AppIconUrl(size), sizes = $"{size}x{size}", type = "image/png", purpose = "any maskable"
         };
         return Content(
             JsonSerializer.Serialize(new
@@ -46,8 +46,8 @@ public sealed class BrandController(SiteThemeReader themes) : Controller
                 short_name = "Airbase Bakery",
                 start_url = "/",
                 display = "standalone",
-                background_color = palette.Surface,
-                theme_color = palette.Primary,
+                background_color = theme.Palette.Surface,
+                theme_color = theme.Palette.Primary,
                 icons = new[] { AppIcon(192), AppIcon(512) }
             }),
             "application/manifest+json");
@@ -77,16 +77,27 @@ public sealed class BrandController(SiteThemeReader themes) : Controller
         return LocalRedirect("~/Owner/Theme");
     }
 
-    private async Task<IActionResult> PngAsync(int size, bool fillSquare, CancellationToken cancellationToken)
+    private async Task<IActionResult> PngAsync(
+        int size, Func<ResolvedTheme, string?> pictureOf, bool fillSquare, CancellationToken cancellationToken)
     {
-        SitePalette palette = (await themes.GetSavedAsync(cancellationToken)).Palette;
-        CacheFor(palette);
-        return File(BrandArt.Png(palette, size, fillSquare), "image/png");
+        ResolvedTheme theme = await themes.GetSavedAsync(cancellationToken);
+        string? picture = pictureOf(theme);
+        CacheFor(BrandArt.Version(theme.Palette, picture));
+        await using Stream? stored = await images.OpenAsync(picture, cancellationToken);
+        byte[]? own = null;
+        if (stored is not null)
+        {
+            using var bytes = new MemoryStream();
+            await stored.CopyToAsync(bytes, cancellationToken);
+            own = BrandArt.Png(bytes.ToArray(), theme.Palette, size, fillSquare);
+        }
+
+        return File(own ?? BrandArt.Png(theme.Palette, size, fillSquare), "image/png");
     }
 
-    /// <summary>Kept for good only when the address names these colors; an old address is checked again soon.</summary>
-    private void CacheFor(SitePalette palette) =>
-        Response.Headers.CacheControl = Request.Query["v"] == BrandArt.Version(palette)
+    /// <summary>Kept for good only when the address names this look; an old address is checked again soon.</summary>
+    private void CacheFor(string version) =>
+        Response.Headers.CacheControl = Request.Query["v"] == version
             ? "public, max-age=31536000, immutable"
             : "public, max-age=300";
 }

@@ -12,9 +12,21 @@ namespace AirbaseBakery.UI.Infrastructure;
 
 /// <summary>The colors and logos one request is drawn with.</summary>
 /// <param name="LogoUrl">Null uses the built-in logo.</param>
+/// <param name="WideLogoUrl">Null uses the main logo.</param>
 /// <param name="IconUrl">The browser tab icon.</param>
-public sealed record ResolvedTheme(SitePalette Palette, string? LogoUrl, string IconUrl)
+/// <param name="LogoPicture">The uploaded picture behind <paramref name="LogoUrl"/>, if any.</param>
+/// <param name="IconPicture">The uploaded picture for tabs and phone home screens, if any.</param>
+public sealed record ResolvedTheme(
+    SitePalette Palette,
+    string? LogoUrl,
+    string? WideLogoUrl,
+    string IconUrl,
+    string? LogoPicture,
+    string? IconPicture)
 {
+    /// <summary>The icon phones put on the home screen.</summary>
+    public string AppIconUrl(int size) => $"/brand/app-{size}.png?v={BrandArt.Version(Palette, IconPicture)}";
+
     /// <summary>Sets the three colors, plus the ones worked out from them so text always stays readable.</summary>
     public string ThemeCss()
     {
@@ -109,14 +121,20 @@ public sealed class SiteThemeReader(
     private ResolvedTheme Resolve(SiteTheme? custom)
     {
         SitePalette palette = SiteTheme.PaletteOf(custom);
-        string? logo = string.IsNullOrWhiteSpace(custom?.LogoImagePath)
-            ? branding.Value.SafeLogoUrl
-            : MediaController.MediaUrl(custom.LogoImagePath, 480);
-        string? icon = string.IsNullOrWhiteSpace(custom?.FaviconImagePath)
-            ? logo
-            : MediaController.MediaUrl(custom.FaviconImagePath, 160);
-        return new ResolvedTheme(palette, logo, icon ?? BuiltInIcon(palette));
+        string? logoPicture = Uploaded(custom?.LogoImagePath);
+        string? widePicture = Uploaded(custom?.WideLogoImagePath);
+        string? ownIcon = Uploaded(custom?.FaviconImagePath);
+        string? logo = logoPicture is null ? branding.Value.SafeLogoUrl : MediaController.MediaUrl(logoPicture, 480);
+        return new ResolvedTheme(
+            palette,
+            logo,
+            widePicture is null ? null : MediaController.MediaUrl(widePicture, 480),
+            ownIcon is null ? logo ?? BuiltInIcon(palette) : MediaController.MediaUrl(ownIcon, 160),
+            logoPicture,
+            ownIcon ?? logoPicture);
     }
+
+    private static string? Uploaded(string? picture) => string.IsNullOrWhiteSpace(picture) ? null : picture;
 
     private static ResolvedTheme Resolve(SitePalette trying, ResolvedTheme theme) => theme with
     {

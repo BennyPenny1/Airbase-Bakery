@@ -1,0 +1,39 @@
+@using AirbaseBakery.UI.Pages.Owner
+@model LogoSlot
+<div class="logo-slot" data-logo-slot="@Model.Name" data-aspect="@Model.Aspect" data-export-size="@Model.ExportWidth">
+    <div class="logo-slot-head">
+        <div>
+            <h3 class="h6 mb-0">@Model.Title</h3>
+            <p class="small text-muted mb-0">@Model.Where</p>
+        </div>
+        @if (Model.CurrentUrl is not null)
+        {
+            <label class="form-check form-check-inline small text-danger mb-0">
+                <input class="form-check-input" type="checkbox" name="Input.@Model.RemoveField" value="true"/>
+                <span class="form-check-label">Remove</span>
+            </label>
+        }
+    </div>
+    <div class="logo-slot-body">
+        <div class="logo-frame-wrap shape-@Model.Shape">
+            <canvas class="logo-crop-canvas shape-@Model.Shape" width="@(256 * Model.Aspect)" height="256" data-slot-canvas
+                    data-current-url="@(Model.CurrentUrl ?? string.Empty)"
+                    role="img" aria-label="@Model.Title preview"></canvas>
+            <div class="logo-drop-hint" data-slot-empty hidden="@(Model.CurrentUrl is not null)">
+                <icon name="@Model.BuiltIn" size="@(Model.Aspect == 1 ? 80 : 200)"/>
+            </div>
+        </div>
+        <div class="logo-slot-controls">
+            <label class="logo-dropzone" data-slot-dropzone>
+                <input type="file" name="Input.@Model.FileField" accept="image/png,image/jpeg" data-slot-input class="visually-hidden"/>
+                <span class="fw-semibold small">Drop a picture here or browse</span>
+                <span class="text-muted color-token-hint">PNG or JPEG · up to @Model.SizeLimit</span>
+            </label>
+            <div class="logo-adjust-bar" data-slot-adjust hidden>
+                <input type="range" aria-label="Zoom" class="form-range flex-grow-1" min="1" max="3" step="0.05" value="1" data-slot-zoom/>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-rotate>Rotate</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-reset>Reset</button>
+            </div>
+        </div>
+    </div>
+</div>

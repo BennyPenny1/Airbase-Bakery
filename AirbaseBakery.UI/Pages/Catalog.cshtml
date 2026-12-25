@@ -45,18 +45,20 @@
     <section class="panel catalog-empty text-center py-5 mb-4">
         <icon name="calendar" size="36" class="mb-3" />
         <h2 class="h3 mb-2">No pickup date scheduled yet</h2>
-        <p class="text-muted mx-auto mb-4 text-measure">
-            Request the flavors you'd like for the next order, or get an email when a new date opens.
-        </p>
-        <div class="d-flex flex-wrap justify-content-center gap-3">
+        @if (User.IsInRole(Roles.Owner))
+        {
+            <p class="text-muted mx-auto mb-4 text-measure">Customers can order as soon as you add one. Until then, they can only send requests.</p>
+            <partial name="_AddPickupDate"/>
+        }
+        else
+        {
+            <p class="text-muted mx-auto mb-4 text-measure">
+                Request the flavors you'd like for the next order, or get an email when a new date opens.
+            </p>
             <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
                 <span class="m-btn__label">Request for next order</span>
             </a>
-            @if (User.IsInRole(Roles.Owner))
-            {
-                <a class="m-btn-outline" asp-page="/Owner/PickupDateWizard">Schedule a pickup date</a>
-            }
-        </div>
+        }
     </section>
 
     @if (Model.Products.Count > 0)

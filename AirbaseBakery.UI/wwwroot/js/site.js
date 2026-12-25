@@ -203,6 +203,10 @@
         }
         sentAt.set(form, Date.now());
     }, true);
+    // For scripts that stop a form to do something first and then send it themselves.
+    window.formNotSentYet = function (form) {
+        sentAt.delete(form);
+    };
 
     // Check before anything that can't be undone: <button data-confirm="Delete this? It can't be undone.">
     var confirmed = null;
@@ -213,7 +217,7 @@
         if (!message || confirmed === form) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        sentAt.delete(form); // only asked so far, not sent
+        window.formNotSentYet(form);
         var split = message.indexOf("?") + 1 || message.length;
         window.askBakery({
             title: message.slice(0, split),
