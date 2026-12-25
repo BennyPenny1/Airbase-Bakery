@@ -197,13 +197,13 @@ public class PickupDropsEmailsAndContactTests
             "/Contact?handler=SendMessage");
         post.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
-        ContactMessage saved = await factory.QueryDbAsync(db => db.ContactMessages.SingleAsync());
+        Conversation saved = await factory.QueryDbAsync(db => db.Conversations.SingleAsync());
         saved.Name.Should().Be("Jamie");
         saved.Topic.Should().Be("Allergens & ingredients");
         fakeEmail.Sent.Should().ContainSingle().Which.To.Should().Be("baker@example.com");
 
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        string inboxHtml = await owner.GetStringAsync("/Owner/Orders?tab=messages");
+        string inboxHtml = await owner.GetStringAsync("/Owner/Messages");
         inboxHtml.Should().Contain("Jamie").And.Contain("Do your classic rolls contain any tree nuts?");
     }
 
@@ -1165,8 +1165,6 @@ public class PickupDropsEmailsAndContactTests
             .And.Contain("6 rolls")
             .And.Contain("6 requested");
 
-        // Old /Owner/Orders?tab=requests redirects to unified /Owner/CustomRequests
-        (await owner.GetAsync("/Owner/Orders?tab=requests")).Location().Should().Be("/Owner/CustomRequests");
 
         // Publishing a new pickup date archives the tally when ClearNextOrderTally is true
         DateOnly dropDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(8);

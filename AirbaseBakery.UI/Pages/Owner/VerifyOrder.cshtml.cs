@@ -10,7 +10,10 @@ namespace AirbaseBakery.UI.Pages.Owner;
 
 public class VerifyOrderModel(
     StoreDbContext db,
-    OrderConfirmationService confirmations) : PageModel
+    OrderConfirmationService confirmations,
+    OrderProgress progress,
+    OrderCustomers customers,
+    StoreCalendar calendar) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public int? Id { get; set; }
@@ -22,6 +25,8 @@ public class VerifyOrderModel(
     public string? Code { get; set; }
 
     public OrderVerificationResult? Result { get; private set; }
+    public OrderCustomer Customer { get; private set; } = OrderCustomer.Unknown;
+    public DateOnly Today => calendar.Today;
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
@@ -37,6 +42,11 @@ public class VerifyOrderModel(
         {
             Result = await confirmations.VerifyByCodeAsync(Code, cancellationToken);
         }
+
+        if (Result is { IsAuthentic: true, Order: { } order })
+        {
+            Customer = (await customers.FindAsync([order], cancellationToken))[order.Id];
+        }
     }
 
     public async Task<IActionResult> OnPostMarkPickedUpAsync(int orderId, string? sig, string? code, CancellationToken cancellationToken)
@@ -48,8 +58,7 @@ public class VerifyOrderModel(
             return RedirectToPage();
         }
 
-        order.FulfillmentStatus = FulfillmentStatuses.Collected;
-        await db.SaveChangesAsync(cancellationToken);
+        await progress.SetAsync(order.Id, FulfillmentStatuses.Collected, cancellationToken);
         TempData.Success($"Order #{order.Id} marked as picked up.");
         return RedirectToPage(new { id = orderId, sig, code });
     }

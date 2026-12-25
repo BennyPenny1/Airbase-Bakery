@@ -1,34 +1,35 @@
 using AirbaseBakery.Core.Data;
-using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
 /// <summary>
-/// Online order fulfillment, custom requests, and payments recorded by hand.
+/// Online orders to make, and payments recorded by hand.
 /// </summary>
 public class OrdersModel(
     StoreDbContext db,
     OrderNotifications notifications,
     StripeRefunds stripeRefunds,
     StoreCalendar calendar,
-    ImageUploads images,
     TimeProvider clock,
-    OrderCustomers orderCustomers) : PageModel
+    OrderCustomers orderCustomers,
+    OrderProgress progress,
+    IOptions<StripeOptions> site) : PageModel
 {
     public const string ToPrepare = "prepare";
+    public const string Waiting = "ready";
+    public const string Untold = "email";
+    public const string Late = "late";
     public const string All = "all";
     public const string Payments = "payments";
-    public const string Requests = "requests";
-    public const string HandledRequests = "handled";
-    public const string Messages = "messages";
-    public const string HandledMessages = "handled-messages";
 
     /// <summary>Product name stored for payments that weren't for a bake on the menu.</summary>
     public const string CustomOrder = "Custom order";
@@ -55,42 +56,28 @@ public class OrdersModel(
     public int? PickupDayId { get; private set; }
 
     public List<Order> Orders { get; private set; } = [];
-    public List<CustomRequest> CustomRequests { get; private set; } = [];
-    public List<ContactMessage> ContactMessages { get; private set; } = [];
     public List<(string ProductName, int TotalQuantity)> PrepSummary { get; private set; } = [];
 
     /// <summary>Counts shown on the filter tabs.</summary>
     public int ToPrepareCount { get; private set; }
+    public int WaitingCount { get; private set; }
+    public HashSet<int> UntoldIds { get; private set; } = [];
+    public DateOnly Today => calendar.Today;
 
-    public int NewRequestCount { get; private set; }
-    public int UnreadMessageCount { get; private set; }
     public Dictionary<int, OrderCustomer> Customers { get; private set; } = [];
 
     public async Task<IActionResult> OnGetAsync()
     {
-        if (Tab is Requests or HandledRequests)
-        {
-            return RedirectToPage("/Owner/CustomRequests");
-        }
-
         ToPrepareCount = await db.Orders.CountAsync(x =>
-            x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus != FulfillmentStatuses.Collected);
-        NewRequestCount = await db.CustomRequests.CountAsync(x => x.HandledAt == null);
-        UnreadMessageCount = await db.ContactMessages.CountAsync(x => x.HandledAt == null);
+            x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus == FulfillmentStatuses.Pending);
+        WaitingCount = await db.Orders.CountAsync(x =>
+            x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus == FulfillmentStatuses.Ready);
+        UntoldIds = [.. await progress.UntoldAsync()];
 
         if (Tab == Payments)
         {
             Input.Date = calendar.Today;
             await LoadPaymentsAsync();
-            return Page();
-        }
-
-        if (Tab is Messages or HandledMessages)
-        {
-            IQueryable<ContactMessage> messages = db.ContactMessages.AsNoTracking();
-            ContactMessages = Tab == HandledMessages
-                ? await messages.Where(x => x.HandledAt != null).OrderByDescending(x => x.Id).Take(200).ToListAsync()
-                : await messages.Where(x => x.HandledAt == null).OrderByDescending(x => x.Id).ToListAsync();
             return Page();
         }
 
@@ -103,21 +90,27 @@ public class OrdersModel(
         }
         else
         {
-            query = Tab == All
-                ? query.OrderByDescending(x => x.Id)
-                : query.Where(x =>
-                        x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus != FulfillmentStatuses.Collected)
+            string stage = Tab == Waiting ? FulfillmentStatuses.Ready : FulfillmentStatuses.Pending;
+            query = Tab switch
+            {
+                All => query.OrderByDescending(x => x.Id),
+                Late => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid &&
+                                         x.FulfillmentStatus != FulfillmentStatuses.Collected && x.PickupDate < Today)
+                    .OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
+                Untold => query.Where(x => UntoldIds.Contains(x.Id)).OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
+                _ => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus == stage)
                     .OrderBy(x => x.PickupDate)
-                    .ThenBy(x => x.Id);
+                    .ThenBy(x => x.Id)
+            };
         }
 
         // Only the full history is cut short: the baking totals must count every order.
         Orders = await (Tab == All && PickupDate is null ? query.Take(200) : query).ToListAsync();
-        if (PickupDate is not null || Tab != All)
+        if (PickupDate is not null || Tab is not (All or Waiting or Untold or Late))
         {
             PrepSummary = Orders
                 .Where(o => o.PaymentStatus == PaymentStatuses.Paid)
-                .SelectMany(o => o.Items)
+                .SelectMany(o => o.Bakes)
                 .GroupBy(i => i.ProductName, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (ProductName: g.First().ProductName, TotalQuantity: g.Sum(i => i.Quantity)))
                 .OrderByDescending(x => x.TotalQuantity)
@@ -136,27 +129,72 @@ public class OrdersModel(
             return BadRequest();
         }
 
-        Order? order = await db.Orders.FirstOrDefaultAsync(x => x.Id == id && x.PaymentStatus == PaymentStatuses.Paid);
+        if (!await db.Orders.AnyAsync(x => x.Id == id && x.PaymentStatus == PaymentStatuses.Paid))
+        {
+            return NotFound();
+        }
+
+        OrderProgress.Result result = await progress.SetAsync(id, status);
+        if (result.NotTold.Count > 0)
+        {
+            TempData.Error($"Order #{id} is ready, but the email to the customer didn't send. Try \"Tell them it's ready\" or message them.");
+        }
+        else
+        {
+            TempData.Success(status switch
+            {
+                FulfillmentStatuses.Ready => $"Order #{id} is ready, and the customer knows.",
+                FulfillmentStatuses.Collected => $"Order #{id} is picked up. All done!",
+                _ => $"Order #{id} is back on the list to make."
+            });
+        }
+
+        return BackToList();
+    }
+
+    /// <summary>Marks a whole day's bake as ready in one go.</summary>
+    public async Task<IActionResult> OnPostDayReadyAsync(DateOnly day)
+    {
+        OrderProgress.Result result = await progress.SetDayReadyAsync(day);
+        string orders = result.Changed == 1 ? "1 order is" : $"{result.Changed} orders are";
+        if (result.NotTold.Count > 0)
+        {
+            TempData.Error($"{orders} ready, but {result.NotTold.Count} email{(result.NotTold.Count == 1 ? "" : "s")} didn't send: {string.Join(", ", result.NotTold.Select(n => "#" + n))}.");
+        }
+        else
+        {
+            TempData.Success($"{orders} ready, and every customer knows.");
+        }
+
+        return BackToList();
+    }
+
+    /// <summary>Sends whichever customer email is missing.</summary>
+    public async Task<IActionResult> OnPostTellAsync(int id)
+    {
+        Order? order = await db.Orders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.PaymentStatus == PaymentStatuses.Paid);
         if (order is null)
         {
             return NotFound();
         }
 
-        bool becameReady = status == FulfillmentStatuses.Ready && order.FulfillmentStatus != FulfillmentStatuses.Ready;
-        order.FulfillmentStatus = status;
-        await db.SaveChangesAsync();
-
-        if (becameReady && await notifications.SendReadyForPickupAsync(order.Id))
+        bool sent = order.FulfillmentStatus == FulfillmentStatuses.Ready
+            ? await notifications.SendReadyForPickupAsync(id)
+            : await notifications.SendCustomerOrderConfirmationAsync(id, site.Value.PublicOrigin);
+        if (sent)
         {
-            TempData.Success($"Order #{id} marked as ready and pickup email sent to the customer.");
+            TempData.Success($"Sent. The customer for order #{id} knows now.");
         }
         else
         {
-            TempData.Success($"Order #{id} marked as {status.ToLowerInvariant()}.");
+            TempData.Error("The email still didn't send. Message them another way for now.");
         }
 
-        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
+        return BackToList();
     }
+
+    private RedirectToPageResult BackToList() =>
+        RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
 
     public async Task<IActionResult> OnPostRefundAsync(int id, string? reason)
     {
@@ -170,7 +208,7 @@ public class OrdersModel(
             TempData.Error(result.Message);
         }
 
-        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null });
+        return BackToList();
     }
 
     public async Task<IActionResult> OnPostRetryAsync(int id)
@@ -191,74 +229,7 @@ public class OrdersModel(
             TempData.Error($"Notification for order #{id} still couldn't be sent. Check the email settings.");
         }
 
-        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
-    }
-
-    public async Task<IActionResult> OnPostHandleRequestAsync(int id, bool handled = true)
-    {
-        CustomRequest? request = await db.CustomRequests.FindAsync(id);
-        if (request is null)
-        {
-            return NotFound();
-        }
-
-        request.HandledAt = handled ? clock.GetUtcNow() : null;
-        await db.SaveChangesAsync();
-        TempData.Success(
-            handled
-                ? $"Request from {request.Name} marked as handled."
-                : $"Request from {request.Name} moved back to new.");
-        return RedirectToPage(new { tab = handled ? Requests : HandledRequests, });
-    }
-
-    public async Task<IActionResult> OnPostDeleteRequestAsync(int id, string? tab = null)
-    {
-        CustomRequest? request = await db.CustomRequests.Include(x => x.Images)
-            .FirstOrDefaultAsync(x => x.Id == id);
-        if (request is null)
-        {
-            return NotFound();
-        }
-
-        List<string> imagePaths = request.Images.Select(x => x.ImagePath).ToList();
-        db.CustomRequests.Remove(request);
-        await db.SaveChangesAsync();
-
-        foreach (string path in imagePaths)
-        {
-            await images.DeleteAsync(path);
-        }
-
-        TempData.Success($"Request from {request.Name} deleted.");
-        return RedirectToPage(new { tab = tab is Requests or HandledRequests ? tab : Requests, });
-    }
-
-    public async Task<IActionResult> OnPostHandleMessageAsync(int id, bool handled = true)
-    {
-        ContactMessage? msg = await db.ContactMessages.FindAsync(id);
-        if (msg is null)
-        {
-            return NotFound();
-        }
-
-        msg.HandledAt = handled ? clock.GetUtcNow() : null;
-        await db.SaveChangesAsync();
-        TempData.Success(handled ? $"Message from {msg.Name} marked handled." : $"Message from {msg.Name} moved back to new.");
-        return RedirectToPage(new { tab = handled ? Messages : HandledMessages });
-    }
-
-    public async Task<IActionResult> OnPostDeleteMessageAsync(int id, string? tab = null)
-    {
-        ContactMessage? msg = await db.ContactMessages.FindAsync(id);
-        if (msg is null)
-        {
-            return NotFound();
-        }
-
-        db.ContactMessages.Remove(msg);
-        await db.SaveChangesAsync();
-        TempData.Success($"Deleted message from {msg.Name}.");
-        return RedirectToPage(new { tab = tab is Messages or HandledMessages ? tab : Messages });
+        return BackToList();
     }
 
     public async Task<IActionResult> OnPostAddPaymentAsync(string? returnUrl = null)
@@ -325,7 +296,7 @@ public class OrdersModel(
             TempData.Success("Order cost saved.");
         }
 
-        return RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
+        return BackToList();
     }
 
     public async Task<IActionResult> OnPostPaymentCostAsync(int id, decimal? unitCost)

@@ -238,7 +238,7 @@
                                         <input type="hidden" name="pickupDate" value="@roll.PickupDateIso"/>
                                     }
                                     <input type="hidden" name="quantity" value="@roll.MinimumQuantity"/>
-                                    <input type="hidden" name="returnUrl" value="/"/>
+                                    <input type="hidden" name="returnUrl" value="@Url.Page("/Catalog", new { date = roll.PickupDateIso })"/>
                                     <button type="submit" class="m-btn">
                                         <span class="m-btn__label">Add to cart</span>
                                     </button>
@@ -527,7 +527,7 @@
             <a class="m-btn-2" asp-page="/Contact">
                 <span class="m-btn-2__label">Send a message</span>
             </a>
-            <a class="m-link m-text-4" asp-page="/CustomRequest">Custom orders</a>
+            <a class="m-link m-text-4" asp-page="/CustomRequest" asp-route-reason="date">Custom orders</a>
             <a class="m-link m-text-4" asp-page="/About">About the bakery</a>
         </div>
     </div>

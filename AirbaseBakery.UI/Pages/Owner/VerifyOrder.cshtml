@@ -2,12 +2,12 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Infrastructure
 @model AirbaseBakery.UI.Pages.Owner.VerifyOrderModel
-@{ ViewData["Title"] = "Verify order confirmation"; }
+@{ ViewData["Title"] = "Check a pickup code"; }
 
 <header class="owner-page-header">
     <div>
-        <h1 class="owner-page-title">Verify confirmation</h1>
-        <p class="owner-page-subtitle">Scan a customer's pickup QR code or enter their confirmation code to verify proof of purchase.</p>
+        <h1 class="owner-page-title">Check a pickup code</h1>
+        <p class="owner-page-subtitle">Type the code from the customer's email, or scan their QR code with your phone camera.</p>
     </div>
     <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Orders">Back to orders</a>
 </header>
@@ -23,7 +23,7 @@
             <input class="form-control text-uppercase" id="verify-code" name="code" value="@Model.Code" placeholder="AB-XXXX-XXXX" required/>
         </div>
         <div class="col-md-3">
-            <button type="submit" class="btn btn-primary w-100">Verify</button>
+            <button type="submit" class="btn btn-primary w-100">Check</button>
         </div>
     </form>
 </section>
@@ -34,12 +34,15 @@
     {
         bool isCollected = order.FulfillmentStatus == FulfillmentStatuses.Collected;
         bool isPaid = order.PaymentStatus == PaymentStatuses.Paid;
-        string bannerClass = !isPaid ? "alert-danger" : isCollected ? "alert-warning" : "alert-success";
+        bool isToday = order.PickupDate == Model.Today;
+        string bannerClass = !isPaid ? "alert-danger" : isCollected || !isToday ? "alert-warning" : "alert-success";
         string verdict = !isPaid
-            ? $"AUTHENTIC RECORD — {order.PaymentStatus.ToUpperInvariant()} (DO NOT RELEASE)"
+            ? $"Don't hand this over. The order is {Labels.Payment(order.PaymentStatus).ToLowerInvariant()}."
             : isCollected
-                ? "AUTHENTIC — ALREADY PICKED UP"
-                : "AUTHENTIC — VALID FOR PICKUP";
+                ? "This was already picked up."
+                : isToday
+                    ? "Good to go. Hand it over!"
+                    : $"This is a real order, but it's for {Format.LongDate(order.PickupDate)}, not today.";
 
         <section class="panel">
             <div class="alert @bannerClass fw-bold mb-3" role="status">@verdict</div>
@@ -51,18 +54,22 @@
                         Pickup: <strong>@Format.LongDate(order.PickupDate)</strong>
                     </p>
                     <p class="small text-muted mb-0">
-                        Customer: <strong>@(res.CustomerName ?? "—")</strong>
-                        @if (!string.IsNullOrWhiteSpace(res.CustomerEmail))
-                        {
-                            <text> (@res.CustomerEmail)</text>
-                        }
+                        Customer: <strong>@Model.Customer.Label</strong>
                     </p>
                 </div>
                 <div class="d-flex gap-2">
-                    <span class="status-pill status-@order.PaymentStatus">@order.PaymentStatus</span>
-                    <span class="status-pill status-@order.FulfillmentStatus">@order.FulfillmentStatus</span>
+                    <span class="status-pill status-@order.PaymentStatus">@Labels.Payment(order.PaymentStatus)</span>
+                    <span class="status-pill status-@order.FulfillmentStatus">@Labels.Progress(order.FulfillmentStatus)</span>
                 </div>
             </div>
+
+            @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
+            {
+                <div class="p-3 border surface-tint mb-3">
+                    <strong class="d-block">Customer note</strong>
+                    <span class="preserve-linebreaks">@order.CustomerNotes</span>
+                </div>
+            }
 
             <ul class="list-unstyled mb-3">
                 @foreach (OrderItem item in order.Items)
@@ -92,7 +99,7 @@
     {
         <section class="panel">
             <div class="alert alert-danger mb-0" role="alert">
-                <strong class="d-block mb-1">INVALID / UNVERIFIED CONFIRMATION</strong>
+                <strong class="d-block mb-1">This code doesn't match an order</strong>
                 <span>@res.FailureReason</span>
             </div>
         </section>

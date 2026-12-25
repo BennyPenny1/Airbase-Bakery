@@ -1,0 +1,31 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.ViewModels
+@inject AirbaseBakery.Core.Services.StoreCalendar Clock
+@model ConversationList
+<ul class="chat-list">
+    @foreach (Conversation conversation in Model.Conversations)
+    {
+        ConversationMessage last = conversation.Messages[^1];
+        bool waiting = Model.ForBakery ? conversation.NeedsReply : conversation.CustomerUnread;
+        string url = Model.ForBakery
+            ? Url.Page("/Owner/Messages/Thread", new { id = conversation.Id })!
+            : Url.Page("/Messages/Thread", new { token = conversation.Token })!;
+        <li>
+            <a class="chat-list__row @(waiting ? "is-waiting" : string.Empty)" href="@url">
+                <span class="chat-list__top">
+                    <strong>@(Model.ForBakery ? conversation.Name : conversation.Topic)</strong>
+                    @if (waiting)
+                    {
+                        <span class="status-pill status-New">@(Model.ForBakery ? "Reply" : "New")</span>
+                    }
+                    <span class="chat-list__when">@Format.Timestamp(Clock.Local(last.SentAt))</span>
+                </span>
+                @if (Model.ForBakery)
+                {
+                    <span class="small">@conversation.Topic</span>
+                }
+                <span class="chat-list__last">@(last.FromBakery == Model.ForBakery ? "You: " : string.Empty)@last.Body</span>
+            </a>
+        </li>
+    }
+</ul>

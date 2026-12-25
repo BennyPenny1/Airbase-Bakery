@@ -15,7 +15,7 @@ public class LabelsModel(
 {
     public sealed record BoxLabel(Order Order, string Customer, string Code)
     {
-        public int Rolls => Order.Items.Sum(i => i.Quantity);
+        public int Rolls => Order.Bakes.Sum(i => i.Quantity);
     }
 
     [BindProperty(SupportsGet = true)]

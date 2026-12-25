@@ -26,6 +26,11 @@ public class OrdersModel(
     public Dictionary<int, (bool CanSelfRefund, DateOnly? Deadline)> RefundEligibility { get; private set; } = [];
     public Dictionary<int, string> ConfirmationCodes { get; private set; } = [];
     public string? PickupInstructions { get; private set; }
+    /// <summary>Links to pay, for custom orders with a price.</summary>
+    public Dictionary<int, string> QuoteTokens { get; private set; } = [];
+
+    /// <summary>Custom requests still waiting for a price.</summary>
+    public List<CustomRequest> OpenRequests { get; private set; } = [];
     public bool HasOpenPickupDate { get; private set; }
 
     public async Task OnGetAsync(CancellationToken cancellationToken = default)
@@ -62,6 +67,14 @@ public class OrdersModel(
                 ConfirmationCodes[order.Id] = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
             }
         }
+
+        QuoteTokens = await db.CustomRequests.AsNoTracking()
+            .Where(r => r.Status == CustomRequestStatuses.Quoted && r.OrderId != null && r.QuoteToken != null && r.Order!.CustomerId == customerId)
+            .ToDictionaryAsync(r => r.OrderId!.Value, r => r.QuoteToken!, cancellationToken);
+        OpenRequests = await db.CustomRequests.AsNoTracking()
+            .Where(r => r.Status == CustomRequestStatuses.New && r.CustomerId == customerId)
+            .OrderBy(r => r.Id)
+            .ToListAsync(cancellationToken);
 
         PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
         HasOpenPickupDate = Orders.Count > 0 && await NextOpenDateAsync(cancellationToken) is not null;

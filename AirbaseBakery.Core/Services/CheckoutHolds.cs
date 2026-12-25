@@ -12,7 +12,8 @@ public sealed class CheckoutHolds(StoreDbContext db, StripePaymentIntents stripe
 {
     public static readonly TimeSpan HoldTime = TimeSpan.FromMinutes(30);
 
-    public async Task ReleaseForCustomerAsync(string customerId, CancellationToken cancellationToken = default) =>
+    /// <returns>An order that is already being paid, so it must not be bought a second time.</returns>
+    public async Task<Order?> ReleaseForCustomerAsync(string customerId, CancellationToken cancellationToken = default) =>
         await ReleaseAsync(
             await db.Orders
                 .Where(o => o.CustomerId == customerId && o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder)
@@ -29,12 +30,14 @@ public sealed class CheckoutHolds(StoreDbContext db, StripePaymentIntents stripe
         await ReleaseAsync(pending.Where(o => o.CreatedAt < cutoff).ToList(), cancellationToken);
     }
 
-    private async Task ReleaseAsync(List<Order> orders, CancellationToken cancellationToken)
+    private async Task<Order?> ReleaseAsync(List<Order> orders, CancellationToken cancellationToken)
     {
+        Order? beingPaid = null;
         foreach (Order order in orders)
         {
             if (!await stripe.TryCancelAsync(order, cancellationToken))
             {
+                beingPaid = order;
                 continue; // Paid or being paid right now: the webhook will finish it.
             }
 
@@ -46,5 +49,7 @@ public sealed class CheckoutHolds(StoreDbContext db, StripePaymentIntents stripe
                     cancellationToken);
             db.Entry(order).State = EntityState.Detached;
         }
+
+        return beingPaid;
     }
 }

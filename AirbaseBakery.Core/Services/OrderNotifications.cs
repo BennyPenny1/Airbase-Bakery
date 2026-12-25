@@ -25,6 +25,7 @@ public class OrderNotifications(
     TimeProvider clock,
     OrderConfirmationService confirmations,
     EmailBrand brand,
+    PickupPlaces places,
     ILogger<OrderNotifications> logger)
 {
     public async Task SendAsync(int orderId, CancellationToken cancellationToken = default)
@@ -78,9 +79,9 @@ public class OrderNotifications(
 
         string kindLabel = req.RequestType switch
         {
-            CustomRequestTypes.CustomDate => "Custom Pickup Date Request",
-            CustomRequestTypes.CatalogRequest => "Next Order Request",
-            _ => "Custom Bake Request"
+            CustomRequestTypes.CustomDate => "custom pickup date request",
+            CustomRequestTypes.CatalogRequest => "next order request",
+            _ => "custom bake request"
         };
         var parts = new List<string>
         {
@@ -90,7 +91,7 @@ public class OrderNotifications(
         };
         if (!string.IsNullOrWhiteSpace(adminUrl))
         {
-            parts.Add($"Review & build quote:\n{adminUrl}");
+            parts.Add($"Set a price or ask a question:\n{adminUrl}");
         }
 
         try
@@ -104,6 +105,21 @@ public class OrderNotifications(
         {
             logger.LogWarning(ex, "Failed to notify owner of custom request {RequestId}", customRequestId);
             return false;
+        }
+    }
+
+    /// <summary>Lets the customer know their request arrived, with a link to add to it.</summary>
+    public async Task SendRequestReceivedAsync(CustomRequest request, string conversationUrl, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await email.SendAsync(
+                CustomerEmails.RequestReceived(request.Email, request.Name, conversationUrl, await brand.GetLookAsync(cancellationToken)),
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not confirm custom request {RequestId} to the customer", request.Id);
         }
     }
 
@@ -189,7 +205,7 @@ public class OrderNotifications(
             .ToListAsync(cancellationToken);
 
         var totals = paidOrders
-            .SelectMany(o => o.Items)
+            .SelectMany(o => o.Bakes)
             .GroupBy(i => i.ProductName)
             .Select(g => (Name: g.Key, Qty: g.Sum(x => x.Quantity)))
             .OrderByDescending(x => x.Qty)
@@ -229,6 +245,26 @@ public class OrderNotifications(
         }
     }
 
+    /// <summary>Tells the owner something changed that affects what they bake.</summary>
+    public async Task<bool> TellOwnerAsync(string subject, string message, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(options.Value.Owner))
+        {
+            return false;
+        }
+
+        try
+        {
+            await email.SendAsync(new EmailMessage(options.Value.Owner, subject, message), cancellationToken);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not tell the owner: {Subject}", subject);
+            return false;
+        }
+    }
+
     /// <summary>Emails the customer when their order is refunded.</summary>
     public async Task<bool> SendRefundConfirmationAsync(int orderId, CancellationToken cancellationToken = default)
     {
@@ -263,7 +299,7 @@ public class OrderNotifications(
     /// <summary>Emails the customer when their order is marked ready for pickup. Returns true if sent.</summary>
     public async Task<bool> SendReadyForPickupAsync(int orderId, CancellationToken cancellationToken = default)
     {
-        Order? order = await db.Orders.AsNoTracking()
+        Order? order = await db.Orders
             .Include(x => x.Items)
             .FirstOrDefaultAsync(x => x.Id == orderId && x.PaymentStatus == PaymentStatuses.Paid, cancellationToken);
         if (order is null)
@@ -285,8 +321,10 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.ReadyForPickup(order, customerEmail, pickupInstructions, await brand.GetLookAsync(cancellationToken)),
+                CustomerEmails.ReadyForPickup(order, customerEmail, pickupInstructions, await places.FindAsync(order, cancellationToken), await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
+            order.ReadyEmailSentAt = clock.GetUtcNow();
+            await db.SaveChangesAsync(cancellationToken);
             return true;
         }
         catch (Exception ex)
@@ -338,6 +376,7 @@ public class OrderNotifications(
                     code,
                     confirmationUrl,
                     pickupInstructions,
+                    await places.FindAsync(order, cancellationToken),
                     await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             order.CustomerConfirmationSentAt = clock.GetUtcNow();

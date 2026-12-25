@@ -60,10 +60,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PickupOrders>();
         services.AddScoped<OrderConfirmationService>();
         services.AddScoped<OrderCustomers>();
+        services.AddScoped<PickupPlaces>();
+        services.AddScoped<Conversations>();
         services.AddScoped<AccountData>();
         services.AddScoped<EmailBrand>();
         services.AddScoped<EmailSamples>();
         services.AddScoped<OrderNotifications>();
+        services.AddScoped<OrderProgress>();
         services.AddScoped<StripeRefunds>();
         services.AddScoped<StripeWebhook>();
         services.AddHostedService<PickupCutoffNotificationService>();

@@ -1,0 +1,23 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.ViewModels
+@inject AirbaseBakery.Core.Services.StoreCalendar Clock
+@model ConversationView
+@* Asks again every 20 seconds while the page is in view, so an answer appears without reloading. *@
+<div id="chat-messages" class="chat__messages" aria-live="polite" data-live
+     hx-get="@Context.Request.Path" hx-trigger="every 20s" hx-select="#chat-messages" hx-swap="outerHTML" hx-push-url="false">
+    @foreach (ConversationMessage message in Model.Conversation.Messages)
+    {
+        bool mine = message.FromBakery == Model.ForBakery;
+        <article class="chat__message @(mine ? "is-mine" : string.Empty)">
+            <p class="chat__who">
+                <strong>@(mine ? "You" : message.FromBakery ? "Airbase Bakery" : Model.Conversation.Name)</strong>
+                <span>@Format.Timestamp(Clock.Local(message.SentAt))</span>
+            </p>
+            <p class="preserve-linebreaks mb-0">@message.Body</p>
+        </article>
+    }
+    @if (!Model.ForBakery && Model.Conversation.NeedsReply)
+    {
+        <p class="chat__status">Sent. I usually answer within a day.</p>
+    }
+</div>

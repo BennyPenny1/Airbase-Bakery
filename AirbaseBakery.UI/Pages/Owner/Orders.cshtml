@@ -5,142 +5,10 @@
 @inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model AirbaseBakery.UI.Pages.Owner.OrdersModel
 @{
-    bool isMessages = Model.Tab is OrdersModel.Messages or OrdersModel.HandledMessages;
-    bool isRequests = Model.Tab is OrdersModel.Requests or OrdersModel.HandledRequests;
-    ViewData["Title"] = isMessages ? "Messages" : isRequests ? "Custom requests" : "Orders";
+    ViewData["Title"] = "Orders";
 }
 <partial name="_OwnerNav"/>
-@if (!isMessages && !isRequests)
-{
-    <partial name="_OrderNav" model="Model.Tab ?? string.Empty"/>
-}
-
-@if (Model.Tab is OrdersModel.Requests or OrdersModel.HandledRequests)
-{
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <h2 class="h4 mb-0">Custom requests</h2>
-        <div class="btn-group btn-group-sm" role="group" aria-label="Request status">
-            <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.Requests ? "active" : null)"
-               asp-route-tab="@OrdersModel.Requests">New@(Model.NewRequestCount > 0 ? $" ({Model.NewRequestCount})" : string.Empty)
-            </a>
-            <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.HandledRequests ? "active" : null)"
-               asp-route-tab="@OrdersModel.HandledRequests">Handled</a>
-        </div>
-    </div>
-    @if (Model.CustomRequests.Count == 0)
-    {
-        <div class="panel text-center text-muted">@(Model.Tab == OrdersModel.HandledRequests ? "No handled requests yet." : "No new requests. You're all caught up!")</div>
-    }
-
-    <div class="row g-3">
-        @foreach (CustomRequest request in Model.CustomRequests)
-        {
-            <div class="col-lg-6">
-                <article class="order-card h-100 d-flex flex-column">
-                    <div class="d-flex justify-content-between align-items-start gap-2">
-                        <div class="min-w-0">
-                            <h2 class="h5 mb-0">@request.Name</h2>
-                            <a class="text-break" href="mailto:@Uri.EscapeDataString(request.Email)?subject=Your%20Airbase%20Bakery%20custom%20order">@request.Email</a>
-                        </div>
-                        <span class="status-pill status-@(request.HandledAt is null ? "New" : "Handled")">@(request.HandledAt is null ? "New" : "Handled")</span>
-                    </div>
-                    <div class="small text-muted my-2">
-                        Wanted for:
-                        <strong>@(request.ApproximateDate is { } date ? Format.LongDate(date) : "no date given")</strong>
-                        ·
-                        received @Format.Timestamp(Clock.Local(request.CreatedAt))
-                    </div>
-                    <p class="mb-3 preserve-linebreaks">@request.Description</p>
-                    @if (request.Images.Count > 0)
-                    {
-                        <div class="d-flex flex-wrap gap-2 mb-3" aria-label="Inspiration photos">
-                            @foreach (CustomRequestImage photo in request.Images)
-                            {
-                                <a href="@Controllers.MediaController.MediaUrl(photo.ImagePath)"
-                                   target="_blank"
-                                   rel="noopener">
-                                    <img class="thumb request-photo-thumb"
-                                         src="@Controllers.MediaController.MediaUrl(photo.ImagePath, 480)"
-                                         alt="Inspiration photo from @request.Name"/>
-                                </a>
-                            }
-                        </div>
-                    }
-                    <div class="d-flex flex-wrap gap-2 mt-auto">
-                        <a class="btn btn-primary btn-sm"
-                           href="mailto:@Uri.EscapeDataString(request.Email)?subject=Your%20Airbase%20Bakery%20custom%20order">Reply by
-                            email</a>
-                        <form method="post"
-                              asp-page-handler="HandleRequest"
-                              asp-route-id="@request.Id"
-                              asp-route-handled="@(request.HandledAt is null)">
-                            <button class="btn btn-outline-primary btn-sm">@(request.HandledAt is null ? "Mark handled" : "Move back to new")</button>
-                        </form>
-                        <form method="post"
-                              asp-page-handler="DeleteRequest"
-                              asp-route-id="@request.Id"
-                              asp-route-tab="@Model.Tab"
-                              class="ms-auto">
-                            <button class="btn btn-outline-danger btn-sm"
-                                    type="submit"
-                                    data-confirm="Delete this custom request and any attached photos?">Delete</button>
-                        </form>
-                    </div>
-                </article>
-            </div>
-        }
-    </div>
-    return;
-}
-
-@if (Model.Tab is OrdersModel.Messages or OrdersModel.HandledMessages)
-{
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <h2 class="h4 mb-0">Contact messages</h2>
-        <div class="btn-group btn-group-sm" role="group" aria-label="Message status">
-            <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.Messages ? "active" : null)"
-               asp-route-tab="@OrdersModel.Messages">New@(Model.UnreadMessageCount > 0 ? $" ({Model.UnreadMessageCount})" : string.Empty)</a>
-            <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.HandledMessages ? "active" : null)"
-               asp-route-tab="@OrdersModel.HandledMessages">Handled</a>
-        </div>
-    </div>
-    @if (Model.ContactMessages.Count == 0)
-    {
-        <div class="panel text-center text-muted">@(Model.Tab == OrdersModel.HandledMessages ? "No handled messages yet." : "No new contact messages.")</div>
-    }
-    else
-    {
-        <div class="row g-3">
-            @foreach (ContactMessage msg in Model.ContactMessages)
-            {
-                <div class="col-lg-6">
-                    <article class="order-card h-100 d-flex flex-column">
-                        <div class="d-flex justify-content-between align-items-start gap-2">
-                            <div class="min-w-0">
-                                <h3 class="h5 mb-0">@msg.Name</h3>
-                                <a class="text-break" href="mailto:@Uri.EscapeDataString(msg.Email)?subject=@Uri.EscapeDataString("Re: " + msg.Topic + " — Airbase Bakery")">@msg.Email</a>
-                            </div>
-                            <span class="status-pill status-@(msg.HandledAt is null ? "New" : "Handled")">@msg.Topic</span>
-                        </div>
-                        <div class="small text-muted my-2">Received @Format.Timestamp(Clock.Local(msg.CreatedAt))</div>
-                        <p class="mb-3 preserve-linebreaks">@msg.Message</p>
-                        <div class="d-flex flex-wrap gap-2 mt-auto">
-                            <a class="btn btn-primary btn-sm"
-                               href="mailto:@Uri.EscapeDataString(msg.Email)?subject=@Uri.EscapeDataString("Re: " + msg.Topic + " — Airbase Bakery")">Reply by email</a>
-                            <form method="post" asp-page-handler="HandleMessage" asp-route-id="@msg.Id" asp-route-handled="@(msg.HandledAt is null)">
-                                <button class="btn btn-outline-primary btn-sm">@(msg.HandledAt is null ? "Mark handled" : "Move to new")</button>
-                            </form>
-                            <form method="post" asp-page-handler="DeleteMessage" asp-route-id="@msg.Id" asp-route-tab="@Model.Tab" class="ms-auto">
-                                <button class="btn btn-outline-danger btn-sm" type="submit" data-confirm="Delete this message?">Delete</button>
-                            </form>
-                        </div>
-                    </article>
-                </div>
-            }
-        </div>
-    }
-    return;
-}
+<partial name="_OrderNav" model="Model.Tab ?? string.Empty"/>
 
 @if (Model.Tab == OrdersModel.Payments)
 {
@@ -240,12 +108,19 @@
 
 @{ string? pickupDate = Model.PickupDate is { } day ? Format.Iso(day) : null; }
 <div class="orders-toolbar">
+    @{ string? tab = Model.PickupDate is not null ? null : Model.Tab ?? OrdersModel.ToPrepare; }
     <div class="btn-group btn-group-sm" role="group" aria-label="Order list">
-        <a class="btn btn-outline-primary @(Model.Tab != OrdersModel.All && Model.PickupDate is null ? "active" : null)"
+        <a class="btn btn-outline-primary @(tab == OrdersModel.ToPrepare ? "active" : null)"
            asp-route-tab="@OrdersModel.ToPrepare">To make@(Model.ToPrepareCount > 0 ? $" ({Model.ToPrepareCount})" : string.Empty)</a>
-        <a class="btn btn-outline-primary @(Model.Tab == OrdersModel.All && Model.PickupDate is null ? "active" : null)"
+        <a class="btn btn-outline-primary @(tab == OrdersModel.Waiting ? "active" : null)"
+           asp-route-tab="@OrdersModel.Waiting">Waiting for pickup@(Model.WaitingCount > 0 ? $" ({Model.WaitingCount})" : string.Empty)</a>
+        <a class="btn btn-outline-primary @(tab == OrdersModel.All ? "active" : null)"
            asp-route-tab="@OrdersModel.All">All orders</a>
     </div>
+    @if (tab == OrdersModel.Untold)
+    {
+        <span class="fw-semibold">Customers who haven't had their email</span>
+    }
     <form method="get" class="orders-toolbar__date" aria-label="Orders for one pickup date">
         <label for="pickupDateFilter" class="visually-hidden">Pickup date</label>
         <input id="pickupDateFilter"
@@ -260,7 +135,7 @@
             <a class="btn btn-link btn-sm" asp-page="/Owner/Orders">Clear</a>
         }
     </form>
-    <a class="btn btn-primary btn-sm orders-toolbar__verify" asp-page="/Owner/VerifyOrder">Check a pickup code</a>
+    <a class="btn btn-outline-primary btn-sm orders-toolbar__verify" asp-page="/Owner/VerifyOrder">Check a pickup code</a>
 </div>
 @if (Model.PickupDate is { } selectedDate)
 {
@@ -315,13 +190,29 @@
     <section class="mb-4">
         @if (group.Key is { } groupDate)
         {
-            <h3 class="h6 mb-3">@Format.LongDate(groupDate)</h3>
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                <h3 class="h5 mb-0">@Format.LongDate(groupDate)</h3>
+                @if (groupDate < Model.Today)
+                {
+                    <span class="status-pill status-Expired">This day has passed. Were these picked up?</span>
+                }
+            </div>
+        }
+        @{
+            DateOnly? groupDay = group.Key ?? Model.PickupDate;
+            int toMake = groupDay is null ? 0 : group.Count(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending);
+        }
+        @if (groupDay is { } bakeDay && toMake > 1)
+        {
+            <form method="post" asp-page-handler="DayReady" asp-route-day="@Format.Iso(bakeDay)" asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate" class="mb-3">
+                <button class="btn btn-primary" data-confirm="Mark all @toMake orders ready? Each customer gets an email that theirs is ready to pick up.">All @toMake are ready: tell everyone</button>
+            </form>
         }
         <div class="row g-3">
             @foreach (Order order in group)
             {
                 <div class="col-lg-6">
-                    <article class="order-card h-100 d-flex flex-column">
+                    <article class="order-card h-100 d-flex flex-column" id="order-@order.Id">
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                             <div class="min-w-0">
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -361,7 +252,7 @@
                                 <li>@item.Quantity × @item.ProductName
                                     @if (hasVolumeDiscount)
                                     {
-                                        <span class="text-muted">(@Format.Money(lineTotal) total, volume pricing)</span>
+                                        <span class="text-muted">(@Format.Money(lineTotal) total)</span>
                                     }
                                     else
                                     {
@@ -376,6 +267,10 @@
                                 Promo <code>@order.PromoCode</code>: −@Format.Money(order.DiscountCents)
                             </div>
                         }
+                        @if (order.CustomRequestId is { } requestId)
+                        {
+                            <a class="small fw-semibold mb-2" asp-page="/Owner/CustomRequests" asp-route-tab="@CustomRequestsModel.TabPaid" asp-fragment="request-@requestId">See their request and photos</a>
+                        }
                         @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
                         {
                             <div class="alert alert-warning py-2 px-3 small mb-2">
@@ -389,40 +284,44 @@
                         @if (order.PaymentStatus == PaymentStatuses.Paid)
                         {
                             <div class="d-flex flex-wrap gap-2 mt-auto">
-                                @if (order.FulfillmentStatus == FulfillmentStatuses.Pending)
+                                @{
+                                    (string Status, string Label)[] steps = order.FulfillmentStatus switch
+                                    {
+                                        FulfillmentStatuses.Pending => [(FulfillmentStatuses.Ready, "Ready: tell the customer"), (FulfillmentStatuses.Collected, "Picked up")],
+                                        FulfillmentStatuses.Ready => [(FulfillmentStatuses.Collected, "Picked up"), (FulfillmentStatuses.Pending, "Not ready yet")],
+                                        _ => [(FulfillmentStatuses.Ready, "Not picked up after all")]
+                                    };
+                                    bool finished = order.FulfillmentStatus == FulfillmentStatuses.Collected;
+                                }
+                                @for (int step = 0; step < steps.Length; step++)
                                 {
                                     <form method="post"
                                           asp-page-handler="Status"
                                           asp-route-id="@order.Id"
-                                          asp-route-status="@FulfillmentStatuses.Ready"
+                                          asp-route-status="@steps[step].Status"
                                           asp-route-tab="@Model.Tab"
                                           asp-route-pickupDate="@pickupDate">
-                                        <button class="btn btn-primary btn-sm">Ready for pickup</button>
+                                        <button class="btn btn-sm @(finished ? "btn-link" : step == 0 ? "btn-primary" : "btn-outline-primary")">@steps[step].Label</button>
                                     </form>
                                 }
-                                @if (order.FulfillmentStatus != FulfillmentStatuses.Collected)
-                                {
-                                    <form method="post"
-                                          asp-page-handler="Status"
-                                          asp-route-id="@order.Id"
-                                          asp-route-status="@FulfillmentStatuses.Collected"
-                                          asp-route-tab="@Model.Tab"
-                                          asp-route-pickupDate="@pickupDate">
-                                        <button class="btn btn-outline-primary btn-sm">Picked up</button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <form method="post"
-                                          asp-page-handler="Status"
-                                          asp-route-id="@order.Id"
-                                          asp-route-status="@FulfillmentStatuses.Pending"
-                                          asp-route-tab="@Model.Tab"
-                                          asp-route-pickupDate="@pickupDate">
-                                        <button class="btn btn-link btn-sm">Not picked up after all</button>
-                                    </form>
-                                }
+                                <form method="post" asp-page="/Owner/Messages/Index" asp-page-handler="About" asp-route-orderId="@order.Id">
+                                    <button class="btn btn-sm btn-outline-primary">Message</button>
+                                </form>
                             </div>
+                            @if (Model.UntoldIds.Contains(order.Id))
+                            {
+                                bool ready = order.FulfillmentStatus == FulfillmentStatuses.Ready;
+                                <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-0">
+                                    <span>@(ready ? "The customer doesn't know it's ready yet." : "The customer never got their confirmation.")</span>
+                                    <form method="post" asp-page-handler="Tell" asp-route-id="@order.Id" asp-route-tab="@Model.Tab" asp-route-pickupDate="@pickupDate">
+                                        <button class="btn btn-sm btn-accent">@(ready ? "Tell them it's ready" : "Send it now")</button>
+                                    </form>
+                                </div>
+                            }
+                            else if (order.ReadyEmailSentAt is { } told)
+                            {
+                                <p class="small text-muted mt-2 mb-0">Told it's ready @Format.Timestamp(Clock.Local(told))</p>
+                            }
                             <details class="mt-3 small">
                                 <summary>What it cost you</summary>
                                 @foreach (OrderItem item in order.Items)
@@ -442,7 +341,7 @@
                             @if ((order.IsCustomOrder || order.NotificationError != null) && order.NotificationSentAt == null)
                             {
                                 <div class="alert alert-warning small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                    <span>Order email not sent@(order.NotificationError != null ? ": " + order.NotificationError : ".")</span>
+                                    <span>Your own copy of this order didn't send@(order.NotificationError != null ? ": " + order.NotificationError : ".")</span>
                                     <form method="post"
                                           asp-page-handler="Retry"
                                           asp-route-id="@order.Id"

@@ -15,6 +15,7 @@ public sealed record EmailSample(string Key, string Name, string When);
 public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailBrand brand, StoreCalendar calendar, ILogger<EmailSamples> logger)
 {
     private const string SamplePath = "/Orders";
+    private static readonly PickupPlace SamplePlace = new("9:00–11:00 AM", "Your usual pickup spot");
 
     public static readonly IReadOnlyList<EmailSample> All =
     [
@@ -22,6 +23,7 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
         new("paid-customers", "Update for paid customers", "You send it for one pickup date from this page"),
         new("order-confirmed", "Order confirmed", "Right after a customer pays"),
         new("ready", "Ready for pickup", "When you mark an order ready"),
+        new("message", "Message from you", "When you write to a customer"),
         new("refund", "Refund", "When you refund an order"),
         new("custom-approved", "Custom request approved", "When you approve a request and set its price"),
         new("custom-declined", "Custom request declined", "When you decline a request"),
@@ -110,9 +112,15 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
                         "sample"),
                     look);
             case "order-confirmed":
-                return CustomerEmails.OrderConfirmed(order, to, name, "SAMPLE-1024", origin + SamplePath, instructions, look);
+                return CustomerEmails.OrderConfirmed(order, to, name, "SAMPLE-1024", origin + SamplePath, instructions, SamplePlace, look);
             case "ready":
-                return CustomerEmails.ReadyForPickup(order, to, instructions, look);
+                return CustomerEmails.ReadyForPickup(order, to, instructions, SamplePlace, look);
+            case "message":
+                return CustomerEmails.MessageForCustomer(
+                    new Conversation { Name = name, Email = to, Topic = $"Order #{order.Id}" },
+                    "Your message to the customer appears here.",
+                    origin + SamplePath,
+                    look);
             case "refund":
                 order.RefundedCents = order.TotalCents;
                 return CustomerEmails.Refunded(order, to, look);

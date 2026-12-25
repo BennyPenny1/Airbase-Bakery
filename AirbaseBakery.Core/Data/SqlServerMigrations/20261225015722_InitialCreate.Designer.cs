@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AirbaseBakery.Core.Data.SqlServerMigrations
 {
     [DbContext(typeof(SqlServerStoreDbContext))]
-    [Migration("20261225002039_InitialCreate")]
+    [Migration("20261225015722_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -141,7 +141,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.ToTable("ContactChannels");
                 });
 
-            modelBuilder.Entity("AirbaseBakery.Core.Models.ContactMessage", b =>
+            modelBuilder.Entity("AirbaseBakery.Core.Models.Conversation", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -149,26 +149,36 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                    b.Property<int?>("CustomRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CustomerId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("CustomerUnread")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
 
-                    b.Property<DateTimeOffset?>("HandledAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("Message")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("NeedsReply")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Topic")
                         .IsRequired()
@@ -177,9 +187,49 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CreatedAt");
+                    b.HasIndex("CustomRequestId")
+                        .IsUnique()
+                        .HasFilter("[CustomRequestId] IS NOT NULL");
 
-                    b.ToTable("ContactMessages");
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasFilter("[OrderId] IS NOT NULL");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.ToTable("Conversations");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.ConversationMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("ConversationId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("FromBakery")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId");
+
+                    b.ToTable("ConversationMessages");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.CustomRequest", b =>
@@ -599,8 +649,8 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("CustomerNotes")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<long>("DiscountCents")
                         .HasColumnType("bigint");
@@ -631,6 +681,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<string>("PromoCode")
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset?>("ReadyEmailSentAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("RefundReason")
                         .HasMaxLength(500)
@@ -675,6 +728,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsFee")
+                        .HasColumnType("bit");
 
                     b.Property<long?>("LineTotalCents")
                         .HasColumnType("bigint");
@@ -1774,6 +1830,34 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.Conversation", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.CustomRequest", "CustomRequest")
+                        .WithMany()
+                        .HasForeignKey("CustomRequestId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AirbaseBakery.Core.Models.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CustomRequest");
+
+                    b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.ConversationMessage", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.Conversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.CustomRequest", b =>
                 {
                     b.HasOne("AirbaseBakery.Core.Models.Order", "Order")
@@ -1963,6 +2047,11 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.Conversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.CustomRequest", b =>

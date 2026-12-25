@@ -36,7 +36,7 @@
                 <span class="box-label__order">#@label.Order.Id</span>
             </div>
             <ul class="box-label__items">
-                @foreach (OrderItem item in label.Order.Items)
+                @foreach (OrderItem item in label.Order.Bakes)
                 {
                     <li><strong>@item.Quantity</strong> × @item.ProductName</li>
                 }

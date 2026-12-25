@@ -58,6 +58,18 @@ internal static class SecurityConfiguration
                         });
                 }
 
+                if (path.StartsWithSegments("/Messages", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        $"messages:{ip}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 30,
+                            Window = TimeSpan.FromMinutes(10),
+                            QueueLimit = 0
+                        });
+                }
+
                 // Each of these can send an email to whatever address was typed in.
                 if (path.StartsWithSegments("/Identity/Account/ForgotPassword", StringComparison.OrdinalIgnoreCase))
                 {

@@ -10,7 +10,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items);
 
-    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, IReadOnlyList<OrderCopy> Orders);
+    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Messages);
 
     public async Task<Copy> CopyAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
@@ -20,6 +20,10 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
             .Include(o => o.Items)
             .Where(o => o.CustomerId == user.Id)
             .OrderBy(o => o.Id)
+            .ToListAsync(cancellationToken);
+        List<ConversationMessage> messages = await db.ConversationMessages.AsNoTracking()
+            .Where(m => m.Conversation.CustomerId == user.Id)
+            .OrderBy(m => m.Id)
             .ToListAsync(cancellationToken);
         return new Copy(
             name,
@@ -31,7 +35,8 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
                 o.PickupDate,
                 o.PaymentStatus,
                 o.TotalCents / 100m,
-                o.Items.Select(i => $"{i.Quantity} × {i.ProductName}").ToList())).ToList());
+                o.Items.Select(i => $"{i.Quantity} × {i.ProductName}").ToList())).ToList(),
+            messages.Select(m => $"{(m.FromBakery ? "Bakery" : "You")}, {m.SentAt:yyyy-MM-dd}: {m.Body}").ToList());
     }
 
     /// <summary>Paid orders the customer hasn't picked up yet, so they aren't surprised after deleting.</summary>
@@ -43,11 +48,12 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
             cancellationToken);
     }
 
-    /// <summary>Removes the sign-in, name and pickup alerts together. Order records stay, because tax rules require them.</summary>
+    /// <summary>Removes the sign-in, name, messages and pickup alerts together. Order records stay, because tax rules require them.</summary>
     public async Task<IdentityResult> DeleteAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
         db.CustomerProfiles.RemoveRange(await db.CustomerProfiles.Where(p => p.UserId == user.Id).ToListAsync(cancellationToken));
         db.PickupSubscribers.RemoveRange(await db.PickupSubscribers.Where(s => s.UserId == user.Id).ToListAsync(cancellationToken));
+        db.Conversations.RemoveRange(await db.Conversations.Where(c => c.CustomerId == user.Id).ToListAsync(cancellationToken));
         return await users.DeleteAsync(user); // saves everything above in the same step
     }
 
@@ -62,6 +68,8 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         }
 
         changed = await users.SetUserNameAsync(user, email);
+        await db.Conversations.Where(c => c.CustomerId == user.Id)
+            .ExecuteUpdateAsync(c => c.SetProperty(x => x.Email, email), cancellationToken);
         string normalized = PickupBroadcastService.NormalizeEmail(email);
         if (!await db.PickupSubscribers.AnyAsync(s => s.Email == normalized, cancellationToken) &&
             await db.PickupSubscribers.FirstOrDefaultAsync(s => s.UserId == user.Id, cancellationToken) is { } alerts)

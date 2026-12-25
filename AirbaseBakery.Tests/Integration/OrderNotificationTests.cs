@@ -36,6 +36,7 @@ public class OrderNotificationTests
             clock,
             new OrderConfirmationService(store.Db),
             new EmailBrand(store.Db, MsOptions.Create(new StripeOptions())),
+            TestPlaces.For(store.Db),
             NullLogger<OrderNotifications>.Instance);
 
     private async Task<Order> AddOrderAsync(string paymentStatus = PaymentStatuses.Paid)

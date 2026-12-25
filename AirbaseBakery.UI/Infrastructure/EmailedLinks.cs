@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace AirbaseBakery.UI.Infrastructure;
 
-/// <summary>Account links that go out by email, with their one-time code made safe for a web address.</summary>
+/// <summary>Links that go out by email, and one-time codes made safe for a web address.</summary>
 public static class EmailedLinks
 {
     public static string Encode(string code) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
@@ -27,7 +27,7 @@ public static class EmailedLinks
     /// Uses the configured site address when there is one: the Host header comes from the visitor, and a forged one
     /// would put someone else's domain in the email.
     /// </summary>
-    public static string EmailedAccountLink(this IUrlHelper url, string page, object values, StripeOptions site)
+    public static string EmailedLink(this IUrlHelper url, string page, object values, StripeOptions site)
     {
         string link = url.Page(page, null, values, url.ActionContext.HttpContext.Request.Scheme) ?? string.Empty;
         return !string.IsNullOrWhiteSpace(site.PublicOrigin) && Uri.TryCreate(link, UriKind.Absolute, out Uri? parsed)

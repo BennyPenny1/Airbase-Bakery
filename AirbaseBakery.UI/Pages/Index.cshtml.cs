@@ -46,7 +46,9 @@ public class IndexModel(
     {
         List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         // Once orders close for a pickup date, always move on to the next open/orderable pickup date.
-        NextPickup = upcoming.FirstOrDefault(p => p.IsOrderable);
+        // While orders are paused nothing can be bought, so the page asks for requests instead.
+        (bool paused, _) = await calendar.GetOrderPauseAsync();
+        NextPickup = paused ? null : upcoming.FirstOrDefault(p => p.IsOrderable);
 
         DateOnly today = calendar.Today;
 

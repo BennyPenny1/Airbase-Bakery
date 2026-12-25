@@ -28,7 +28,7 @@
     height: calc(100% + 1.6rem);
 }
 
-/* Phones: the photo goes between the heading and the description. */
+/* Phones: the button comes before the photo, so it can be seen without scrolling. */
 .opening__say {
     display: contents;
 }
@@ -41,7 +41,6 @@
 }
 
 .opening__say-foot {
-    order: 1;
     display: grid;
     gap: 1.6rem;
     justify-items: start;
@@ -81,6 +80,7 @@
 }
 
 .opening__drop {
+    order: 1;
     display: grid;
     gap: 0.9rem;
     align-content: start;

@@ -1,0 +1,50 @@
+@page "/Owner/Messages/{id:int}"
+@using AirbaseBakery.Core.Models
+@model AirbaseBakery.UI.Pages.Owner.Messages.ThreadModel
+@{
+    Conversation conversation = Model.Conversation;
+    Order? order = conversation.Order ?? conversation.CustomRequest?.Order;
+    ViewData["Title"] = conversation.Name;
+    ViewData["OwnerSubtitle"] = $"{conversation.Topic} · {conversation.Email}";
+}
+<partial name="_OwnerNav"/>
+
+<div class="chat">
+    <a class="m-link m-text-4" asp-page="/Owner/Messages/Index">&larr; All messages</a>
+
+    @if (order is not null)
+    {
+        <a class="chat__about" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(order.PickupDate)" asp-fragment="order-@order.Id">
+            <strong>Order #@order.Id</strong>
+            <span>@string.Join(", ", order.Items.Select(i => $"{i.Quantity} × {i.ProductName}"))</span>
+            <span>Pickup @Format.LongDate(order.PickupDate) · @(order.PaymentStatus == PaymentStatuses.Paid ? Labels.Progress(order.FulfillmentStatus) : Labels.Payment(order.PaymentStatus))</span>
+        </a>
+    }
+    else if (conversation.CustomRequest is { } request)
+    {
+        <a class="chat__about" asp-page="/Owner/CustomRequests" asp-route-reviewId="@(request.Status == CustomRequestStatuses.New ? request.Id : null)" asp-fragment="request-@request.Id">
+            <strong>Their request</strong>
+            <span class="preserve-linebreaks">@request.Description</span>
+        </a>
+    }
+
+    <partial name="_ConversationMessages" model="new ConversationView(conversation, true)"/>
+
+    <form method="post" id="reply" class="chat__reply">
+        <label class="form-label" asp-for="Body">@(conversation.Messages.Count > 0 ? "Your reply" : $"Write to {conversation.Name}")</label>
+        <textarea class="form-control" asp-for="Body" rows="4" maxlength="@ConversationMessage.MaxLength" required></textarea>
+        <span asp-validation-for="Body" class="text-danger small"></span>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <button type="submit" class="btn btn-primary">Send</button>
+            @if (conversation.NeedsReply)
+            {
+                <button type="submit" class="btn btn-outline-primary" asp-page-handler="Done" formnovalidate>No reply needed</button>
+            }
+            @if (conversation.Messages.Count > 0)
+            {
+                <button type="submit" class="btn btn-link text-danger ms-auto" asp-page-handler="Delete" formnovalidate
+                        data-confirm="Delete this conversation? The customer won't be able to see it either.">Delete</button>
+            }
+        </div>
+    </form>
+</div>

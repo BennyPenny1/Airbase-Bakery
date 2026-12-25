@@ -18,7 +18,8 @@ public class ContactModel(
     PickupScheduleService schedule,
     SiteCopyReader siteCopyReader,
     StoreConfigReader storeConfigReader,
-    TimeProvider clock) : PageModel
+    Conversations conversations,
+    IOptions<StripeOptions> site) : PageModel
 {
     public static readonly IReadOnlyList<string> Topics =
     [
@@ -40,7 +41,6 @@ public class ContactModel(
     public SiteCopy Copy { get; private set; } = new();
     public List<CommonQuestion> Questions { get; private set; } = [];
     public PickupDaySnapshot? NextPickup { get; private set; }
-    public bool MessageSent { get; private set; }
 
     public class ContactInput
     {
@@ -70,9 +70,8 @@ public class ContactModel(
         public string Email { get; set; } = string.Empty;
     }
 
-    public async Task OnGetAsync(bool sent = false)
+    public async Task OnGetAsync()
     {
-        MessageSent = sent;
         if (User.Identity?.IsAuthenticated == true && string.IsNullOrWhiteSpace(Input.Email))
         {
             Input.Email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity.Name ?? string.Empty;
@@ -91,18 +90,14 @@ public class ContactModel(
             return Page();
         }
 
-        var message = new ContactMessage
-        {
-            Name = Input.Name.Trim(),
-            Email = Input.Email.Trim(),
-            Topic = Topics.Contains(Input.Topic) ? Input.Topic : Topics[0],
-            Message = Input.Message.Trim(),
-            CreatedAt = clock.GetUtcNow()
-        };
-
-        await broadcast.SendContactNotificationAsync(message);
-        TempData.Success("Message received! I'll get back to you as soon as I'm out of the kitchen.");
-        return RedirectToPage(new { sent = true });
+        Conversation conversation = await conversations.StartAsync(
+            Input.Name.Trim(),
+            Input.Email.Trim(),
+            Topics.Contains(Input.Topic) ? Input.Topic : Topics[0],
+            User.FindFirstValue(ClaimTypes.NameIdentifier));
+        await conversations.FromCustomerAsync(
+            conversation, Input.Message, Url.EmailedLink("/Owner/Messages/Thread", new { id = conversation.Id }, site.Value));
+        return RedirectToPage("/Messages/Thread", new { token = conversation.Token });
     }
 
     public async Task<IActionResult> OnPostSubscribeAlertsAsync()

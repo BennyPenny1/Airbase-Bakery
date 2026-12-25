@@ -234,6 +234,31 @@
     font-weight: 700;
 }
 
+#nav .nav__inbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    padding: 0 8px;
+}
+
+#nav .nav__alert {
+    min-width: 20px;
+    padding: 1px 5px;
+    background: var(--color-secondary);
+    color: var(--color-surface);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+#nav .nav__dot {
+    width: 9px;
+    height: 9px;
+    margin-left: 6px;
+    background: var(--color-secondary);
+}
+
 #nav .nav__count {
     color: var(--color-secondary);
     font-weight: 700;

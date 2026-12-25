@@ -23,7 +23,7 @@
 </nav>
 
 <h1 class="checkout-title mb-2">Checkout</h1>
-<p class="checkout-lead mb-4">Review your pickup order and pay securely.</p>
+<p class="checkout-lead mb-4">Your rolls are held for 30 minutes while you pay.</p>
 
 @if (Model.ErrorMessage is not null)
 {
@@ -32,6 +32,8 @@
         <a class="m-btn" asp-page="/Cart">
             <span class="m-btn__label">Return to your cart</span>
         </a>
+        <p class="mt-4 mb-2">Need a hand? Ask me:</p>
+        <partial name="_ContactOptions"/>
     </div>
 }
 else
@@ -64,7 +66,7 @@ else
                             <div class="text-muted small tabular-nums">
                                 @if (hasVolumeDiscount)
                                 {
-                                    <text>@item.Quantity rolls (volume pricing)</text>
+                                    <text>@item.Quantity rolls</text>
                                 }
                                 else
                                 {
@@ -75,10 +77,7 @@ else
                         <div class="checkout-item-total text-end tabular-nums">@Format.Money(lineTotal)</div>
                     </div>
                 }
-                <div class="checkout-pickup mt-4">
-                    <span class="checkout-pickup__label">Pickup date</span>
-                    <strong class="checkout-pickup__value">@Format.LongDate(Model.Order.PickupDate)</strong>
-                </div>
+                <div class="mt-4"><partial name="_PickupDetails" model="Model.Order"/></div>
                 <div class="summary-row mt-3"><span>Pickup</span><strong>Free</strong></div>
                 @if (Model.Order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(Model.Order.PromoCode))
                 {

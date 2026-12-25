@@ -6,6 +6,7 @@
 @using AirbaseBakery.UI.Infrastructure
 @model CatalogModel
 @{
+    ViewData["OrdersPaused"] = Model.OrdersPaused;
     ViewData["Title"] = "Order";
     ViewData["Description"] = "See the lineup for each pickup date and reserve homemade cinnamon rolls from Airbase Bakery.";
 }

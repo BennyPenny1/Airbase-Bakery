@@ -15,6 +15,7 @@
     const heading = document.getElementById('custom-request-heading');
     const introLead = document.getElementById('intro-copy-lead');
     const introBody = document.getElementById('intro-copy-body');
+    const emailWrap = document.getElementById('req-email-wrap');
     const submitLabel = document.getElementById('req-submit-label');
 
     if (!catalogRadio || !dateRadio) return;
@@ -28,12 +29,13 @@
         if (targetWrap) targetWrap.hidden = isDate;
         if (dateWrap) dateWrap.hidden = !isDate;
         if (dateInput) dateInput.required = isDate;
+        if (emailWrap) emailWrap.hidden = isDate;
         if (photosWrap) photosWrap.hidden = !isDate;
         if (heading) heading.textContent = isDate ? 'Request a custom pickup date' : 'Next order request';
         if (introLead) {
             introLead.textContent = isDate
                 ? "Need cinnamon rolls on a date that isn't on the pickup schedule? Let me know the day you're hoping for and what you'd like."
-                : "Tell me which active catalog flavors and quantities you'd love to see on the next pickup date — plus any custom bake idea.";
+                : "Tell me which flavors and quantities you'd love to see on the next pickup date — plus any custom bake idea.";
         }
         if (introBody) {
             introBody.textContent = isDate

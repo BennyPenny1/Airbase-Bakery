@@ -178,11 +178,24 @@ public sealed class StripeRefunds(
                     .SetProperty(o => o.RefundReason, cleanReason),
                 cancellationToken);
 
-        await notifications.SendRefundConfirmationAsync(order.Id, cancellationToken);
+        await db.CustomRequests
+            .Where(r => r.OrderId == orderId)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, CustomRequestStatuses.Refunded), cancellationToken);
+
+        bool emailed = await notifications.SendRefundConfirmationAsync(order.Id, cancellationToken);
+        if (isCustomer)
+        {
+            await notifications.TellOwnerAsync(
+                $"Order #{order.Id} was cancelled",
+                $"The customer cancelled order #{order.Id} for {order.PickupDate:dddd, MMMM d} and got their money back.\n\nDon't bake:\n" +
+                string.Join("\n", order.Bakes.Select(i => $"- {i.Quantity} x {i.ProductName}")),
+                cancellationToken);
+        }
 
         return new RefundResult(
             true,
-            $"Order #{order.Id} has been refunded ({order.TotalCents / 100m:C}) and its rolls were returned to stock.",
+            $"Order #{order.Id} has been refunded ({order.TotalCents / 100m:C}) and its rolls were returned to stock." +
+            (emailed || isCustomer ? string.Empty : " The refund email didn't send, so please let them know yourself."),
             stripeRefundId);
     }
 

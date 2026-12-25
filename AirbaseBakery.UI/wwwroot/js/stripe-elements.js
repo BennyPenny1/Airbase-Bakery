@@ -78,6 +78,9 @@
     paymentElement.on('ready', () => {
         submitButton.disabled = false;
     });
+    paymentElement.on('loaderror', () => {
+        showMessage('The card form could not load. Check your connection, then refresh this page.');
+    });
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
@@ -96,6 +99,11 @@
             confirmParams: {return_url: form.dataset.returnUrl},
             redirect: 'if_required'
         });
+
+        if (error && error.payment_intent && error.payment_intent.status === 'canceled') {
+            window.location.assign(form.dataset.returnUrl); // the hold ran out: that page explains and links to the cart
+            return;
+        }
 
         if (error) {
             showMessage(error.message || 'Your payment could not be completed. Please try again.');

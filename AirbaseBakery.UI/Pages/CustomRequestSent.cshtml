@@ -1,6 +1,7 @@
 @page
 @using AirbaseBakery.UI.ViewModels
 @{
+    string? conversation = Request.Query["conversation"];
     bool isTally = string.Equals(Request.Query["mode"], "tally", StringComparison.OrdinalIgnoreCase);
     ViewData["Title"] = isTally ? "Added to next-order requests" : "Request sent";
 }
@@ -17,14 +18,18 @@
     <p class="request-sent-copy mx-auto mb-4">
         @if (isTally)
         {
-            <text>Your flavor request has been counted toward the next pickup date. This isn't a confirmed order or payment, and the final lineup may vary based on demand — I'll email subscribers when ordering opens!</text>
+            <text>Your flavor request has been counted toward the next pickup date. This isn't a confirmed order or payment, and the final lineup may change with demand.</text>
         }
         else
         {
-            <text>Your request is in, but it isn't a confirmed order yet. I'll check my availability and email you a quote. Approve and pay it by the cutoff date to lock in your order. I only start baking once it's paid.</text>
+            <text>Your request is in, but it isn't a confirmed order yet. I'll look at it and email you a price. Once you pay, it's booked and I start baking.</text>
         }
     </p>
     <div class="d-flex flex-wrap justify-content-center gap-3">
+        @if (!string.IsNullOrEmpty(conversation))
+        {
+            <a class="m-btn-outline" asp-page="/Messages/Thread" asp-route-token="@conversation">Add something or ask a question</a>
+        }
         <partial name="/Pages/Shared/Partials/_Button.cshtml"
                  model='new ButtonModel("See the lineup", Variant: "primary", AspPage: "/Catalog")'/>
         <partial name="/Pages/Shared/Partials/_Button.cshtml"

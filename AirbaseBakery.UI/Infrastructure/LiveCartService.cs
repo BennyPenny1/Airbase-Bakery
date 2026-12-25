@@ -94,7 +94,7 @@ public sealed class LiveCartService(
         {
             // No open pickup dates remain; prune stale items completely so bag count is 0.
             var droppedIds = rawItems.Keys.ToList();
-            cartCookie.Clear();
+            cartCookie.Sync(null, new Dictionary<int, int>(), "Ordering closed for the day you picked, so your cart was emptied.");
             summary = new CartSummary([], droppedIds);
             wasPruned = droppedIds.Count > 0;
         }
@@ -104,7 +104,7 @@ public sealed class LiveCartService(
             summary = await pricing.PriceAsync(rawItems, effectiveDate, cancellationToken);
             if (summary.IsEmpty)
             {
-                cartCookie.Clear();
+                cartCookie.Sync(null, new Dictionary<int, int>(), $"Sorry, the rolls in your cart are gone for {Format.Date(effectiveDate.Value)}.");
                 wasPruned = true;
             }
             else
@@ -115,7 +115,14 @@ public sealed class LiveCartService(
                 bool dateChanged = cartCookie.PickupDate != effectiveDate;
                 if (summary.UnavailableProductIds.Count > 0 || qtyChanged || dateChanged)
                 {
-                    cartCookie.Sync(effectiveDate, syncedItems);
+                    string? moved = cookieDate is { } wanted && wanted != effectiveDate
+                        ? $"Ordering closed for {Format.Date(wanted)}, so your cart moved to {Format.Date(effectiveDate.Value)}."
+                        : null;
+                    string? fewer = summary.UnavailableProductIds.Count > 0 || qtyChanged
+                        ? "Some rolls sold out, so your cart has fewer than you picked."
+                        : null;
+                    string notice = string.Join(" ", new[] { moved, fewer }.OfType<string>());
+                    cartCookie.Sync(effectiveDate, syncedItems, notice.Length > 0 ? notice : null);
                     wasPruned = summary.UnavailableProductIds.Count > 0 || qtyChanged;
                 }
             }

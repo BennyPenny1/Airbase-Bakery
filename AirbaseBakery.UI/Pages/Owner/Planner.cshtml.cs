@@ -102,13 +102,21 @@ public class PlannerModel(
     {
         Today = calendar.Today;
         List<PickupDaySnapshot> all = await schedule.GetAllPickupDaysAsync();
+        // A custom order can be for a day that was never opened to everyone. It still has to be baked.
+        HashSet<DateOnly> scheduled = all.Select(d => d.PickupDay.Date).ToHashSet();
+        List<DateOnly> orderDates = await db.Orders
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= Today)
+            .Select(o => o.PickupDate)
+            .Distinct()
+            .ToListAsync();
+        all.AddRange(orderDates.Where(d => !scheduled.Contains(d)).Select(PickupDaySnapshot.Private));
         UpcomingPickupDays = all.Where(d => d.PickupDay.Date >= Today).OrderBy(d => d.PickupDay.Date).ToList();
         List<PickupDaySnapshot> past = all.Where(d => d.PickupDay.Date < Today).OrderByDescending(d => d.PickupDay.Date).ToList();
         AllPickupDays = [.. UpcomingPickupDays, .. past];
 
         if (PickupDayId is int pid)
         {
-            Selected = AllPickupDays.FirstOrDefault(d => d.PickupDay.Id == pid);
+            Selected = AllPickupDays.FirstOrDefault(d => d.PickupDay.Id == pid && !d.IsPrivate);
         }
         else if (Date is DateOnly targetDate)
         {
@@ -142,7 +150,7 @@ public class PlannerModel(
 
         foreach (Order order in paidOrders)
         {
-            foreach (OrderItem item in order.Items)
+            foreach (OrderItem item in order.Bakes)
             {
                 if (item.ProductId is int productId)
                 {
@@ -212,7 +220,7 @@ public class PlannerModel(
 
             productsById.TryGetValue(pidExtra, out Product? prod);
             string fallbackName = paidOrders
-                .SelectMany(o => o.Items)
+                .SelectMany(o => o.Bakes)
                 .FirstOrDefault(i => i.ProductId == pidExtra)?.ProductName ?? $"Product #{pidExtra}";
             int ingCount = prod?.RecipeIngredients.Count ?? 0;
 

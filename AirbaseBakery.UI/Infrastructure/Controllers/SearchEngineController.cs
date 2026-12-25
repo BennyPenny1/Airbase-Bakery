@@ -14,7 +14,7 @@ public class SearchEngineController(IOptions<StripeOptions> site) : ControllerBa
     [HttpGet("/robots.txt")]
     public ContentResult Robots() => Content(
         "User-agent: *\n" +
-        "Disallow: /Owner\nDisallow: /Identity\nDisallow: /Orders\nDisallow: /Cart\nDisallow: /Checkout\nDisallow: /CustomOrder/\n" +
+        "Disallow: /Owner\nDisallow: /Identity\nDisallow: /Orders\nDisallow: /Cart\nDisallow: /Checkout\nDisallow: /CustomOrder/\nDisallow: /Messages\n" +
         $"Sitemap: {Origin(Request, site.Value)}/sitemap.xml\n",
         "text/plain; charset=utf-8");
 

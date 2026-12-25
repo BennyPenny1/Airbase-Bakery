@@ -12,6 +12,19 @@
 
 <partial name="_PendingCustomQuotes"/>
 
+@foreach (CustomRequest request in Model.OpenRequests)
+{
+    <div class="panel d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div class="min-w-0">
+            <h2 class="h5 mb-1">Your request@(request.ApproximateDate is { } wanted ? $" for {Format.LongDate(wanted)}" : string.Empty)</h2>
+            <p class="mb-0 text-muted">Sent. I'll email you a price or a question. Nothing is charged yet.</p>
+        </div>
+        <form method="post" asp-page="/Messages/Index" asp-page-handler="About" asp-route-requestId="@request.Id">
+            <button type="submit" class="m-btn-outline btn-sm">Add something</button>
+        </form>
+    </div>
+}
+
 @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
 {
     <div class="alert alert-info mb-4">
@@ -43,7 +56,7 @@ else
             {
                 FulfillmentStatuses.Ready => "Ready for pickup",
                 FulfillmentStatuses.Collected => "Picked up",
-                _ => "Scheduled"
+                _ => "Confirmed"
             };
             bool canOrderAgain = Model.HasOpenPickupDate && !order.IsCustomOrder &&
                                  order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Refunded;
@@ -59,7 +72,6 @@ else
                                     <span class="status-pill status-CustomBake">Custom order</span>
                                 }
                             </div>
-                            <div class="small text-muted">Pickup: <strong>@Format.LongDate(order.PickupDate)</strong></div>
                         </div>
                         <div class="d-flex gap-1 flex-wrap">
                             <span class="status-pill status-@order.PaymentStatus">@Labels.Payment(order.PaymentStatus)</span>
@@ -69,13 +81,14 @@ else
                             }
                         </div>
                     </div>
+                    <div class="mb-3"><partial name="_PickupDetails" model="order"/></div>
                     <ul class="list-unstyled mb-2 small">
                         @foreach (OrderItem item in order.Items)
                         {
                             long lineTotal = item.GetLineTotalCents();
                             bool hasVolumeDiscount = !order.IsCustomOrder && lineTotal < (long)item.UnitPriceCents * item.Quantity;
                             <li class="d-flex justify-content-between py-2 border-bottom">
-                                <span>@item.Quantity &times; @item.ProductName@(hasVolumeDiscount ? " (volume pricing)" : string.Empty)</span>
+                                <span>@item.Quantity &times; @item.ProductName@(hasVolumeDiscount ? "" : string.Empty)</span>
                                 <span class="tabular-nums fw-bold">@Format.Money(lineTotal)</span>
                             </li>
                         }
@@ -139,14 +152,25 @@ else
                                     </form>
                                 </div>
                             }
-                            else if (order.FulfillmentStatus != FulfillmentStatuses.Collected)
+                        </div>
+                    }
+                    else if (order.PaymentStatus == PaymentStatuses.Pending)
+                    {
+                        <div class="mt-auto pt-3 border-top">
+                            @if (Model.QuoteTokens.TryGetValue(order.Id, out string? quoteToken))
                             {
-                                <p class="small text-muted mb-0">
-                                    Changed your mind or need help with this order? <a class="m-link fw-bold" asp-page="/Contact">Contact us</a>.
-                                </p>
+                                <a class="m-btn m-btn--block" asp-page="/CustomOrder" asp-route-token="@quoteToken"><span class="m-btn__label">Pay for this order</span></a>
+                            }
+                            else if (!order.IsCustomOrder)
+                            {
+                                <p class="small mb-2">Your rolls are held for 30 minutes.</p>
+                                <a class="m-btn m-btn--block" asp-page="/Checkout" asp-route-orderId="@order.Id"><span class="m-btn__label">Finish paying</span></a>
                             }
                         </div>
                     }
+                    <form method="post" asp-page="/Messages/Index" asp-page-handler="About" asp-route-orderId="@order.Id" class="mt-2">
+                        <button type="submit" class="m-btn-outline btn-sm w-100">Ask about this order</button>
+                    </form>
                     @if (canOrderAgain)
                     {
                         <form method="post" asp-page-handler="OrderAgain" asp-route-id="@order.Id" class="@(order.PaymentStatus == PaymentStatuses.Paid ? "mt-2" : "mt-auto pt-3")">

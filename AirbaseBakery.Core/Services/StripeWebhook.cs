@@ -82,6 +82,10 @@ public class StripeWebhook(
                         refundedOrder.RefundedAt ??= clock.GetUtcNow();
                         refundedOrder.RefundedCents = charge.AmountRefunded > 0 ? charge.AmountRefunded : refundedOrder.TotalCents;
                         refundedOrder.RefundedBy ??= "Stripe";
+                        if (await db.CustomRequests.FirstOrDefaultAsync(r => r.OrderId == refundedOrder.Id, cancellationToken) is { } request)
+                        {
+                            request.Status = CustomRequestStatuses.Refunded;
+                        }
                     }
 
                     db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });

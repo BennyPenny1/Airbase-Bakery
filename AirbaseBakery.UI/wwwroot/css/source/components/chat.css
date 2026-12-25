@@ -1,0 +1,100 @@
+/* Conversations between customers and the bakery. */
+.chat {
+    max-width: 720px;
+}
+
+.chat__about {
+    display: grid;
+    gap: 2px;
+    margin-top: 16px;
+    padding: 14px 16px;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface-tint);
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+.chat__about:hover {
+    border-color: var(--color-secondary);
+}
+
+.chat__messages {
+    display: grid;
+    gap: 14px;
+    margin: 24px 0;
+}
+
+.chat__message {
+    justify-self: start;
+    max-width: min(86%, 560px);
+    padding: 12px 16px;
+    border: var(--hairline) solid var(--color-primary);
+    overflow-wrap: anywhere;
+}
+
+.chat__message.is-mine {
+    justify-self: end;
+    background: var(--color-primary);
+    color: var(--color-surface);
+}
+
+.chat__who {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-bottom: 4px;
+    font-size: 0.8rem;
+}
+
+.chat__status {
+    justify-self: end;
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+}
+
+.chat-list {
+    margin: 0;
+    padding: 0;
+    border-top: var(--hairline) solid var(--color-primary);
+    list-style: none;
+}
+
+.chat-list__row {
+    display: grid;
+    gap: 2px;
+    padding: 14px 12px;
+    border-bottom: var(--hairline) solid var(--color-primary);
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+.chat-list__row.is-waiting {
+    background: var(--color-surface-tint);
+    box-shadow: inset 4px 0 0 var(--color-secondary);
+    padding-left: 20px;
+}
+
+.chat-list__row:hover strong {
+    text-decoration: underline;
+}
+
+.chat-list__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+}
+
+.chat-list__when {
+    margin-left: auto;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+}
+
+.chat-list__last {
+    overflow: hidden;
+    color: var(--color-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

@@ -30,6 +30,9 @@ public class CartModel(
     public string? OrdersPausedMessage { get; private set; }
     public string? PickupInstructions { get; private set; }
 
+    /// <summary>What changed by itself since they last looked.</summary>
+    public string? Notice { get; private set; }
+
     private bool cartChanged;
 
     [BindProperty]
@@ -154,7 +157,11 @@ public class CartModel(
         try
         {
             // Starting checkout again replaces any unfinished one, freeing the rolls it was holding.
-            await holds.ReleaseForCustomerAsync(customerId);
+            if (await holds.ReleaseForCustomerAsync(customerId) is { } beingPaid)
+            {
+                return RedirectToPage("/CheckoutResult", new { orderId = beingPaid.Id });
+            }
+
             Order order = await orders.CreateAsync(
                 customerId,
                 chosenDate!.Value,
@@ -188,6 +195,7 @@ public class CartModel(
         PickupDate = state.EffectivePickupDate;
         Summary = state.Summary;
         cartChanged = state.WasPruned;
+        Notice = cart.TakeNotice();
 
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
         PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;

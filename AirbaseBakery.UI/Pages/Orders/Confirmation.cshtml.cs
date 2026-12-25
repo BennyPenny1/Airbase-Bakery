@@ -15,6 +15,7 @@ namespace AirbaseBakery.UI.Pages.Orders;
 public class ConfirmationModel(
     StoreDbContext db,
     OrderConfirmationService confirmations,
+    PickupPlaces places,
     SiteCopyReader siteCopy) : PageModel
 {
     public Order Order { get; private set; } = null!;
@@ -76,12 +77,9 @@ public class ConfirmationModel(
             return NotFound();
         }
 
-        string? window = await db.PickupDays.AsNoTracking()
-            .Where(d => d.Date == order.PickupDate)
-            .Select(d => d.PickupWindow)
-            .FirstOrDefaultAsync(cancellationToken);
+        PickupPlace place = await places.FindAsync(order, cancellationToken);
         string code = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
-        string ics = CalendarFeed.BuildPickup(order, window, code, DateTimeOffset.UtcNow);
+        string ics = CalendarFeed.BuildPickup(order, place, code, DateTimeOffset.UtcNow);
         return File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", $"airbase-bakery-pickup-{order.Id}.ics");
     }
 }

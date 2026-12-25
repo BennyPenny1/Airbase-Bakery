@@ -21,6 +21,7 @@ public static partial class CustomerEmails
         string code,
         string? confirmationUrl,
         string? pickupInstructions,
+        PickupPlace place,
         EmailLook look)
     {
         string greeting = string.IsNullOrWhiteSpace(customerName) ? "Hi there," : $"Hi {customerName},";
@@ -31,7 +32,7 @@ public static partial class CustomerEmails
             greeting,
             $"Thank you! Your Airbase Bakery order #{order.Id} is confirmed.",
             $"CONFIRMATION CODE: {code}\n(Save this email and show your confirmation code at pickup as proof of purchase.)",
-            $"Pickup date: {LongDate(order.PickupDate)}",
+            $"Pickup: {When(order, place)}",
             PricedItems(order)
         };
         List<(string, string)> rows = ItemRows(order);
@@ -44,7 +45,7 @@ public static partial class CustomerEmails
         text.Add($"Total paid: {Money(order.TotalCents)}");
         string html = EmailLayout.Paragraph($"{greeting} thank you for your order! Your payment is confirmed.") +
                       EmailLayout.Code("Confirmation code", code, "Save this email and show the code at pickup as proof of purchase.") +
-                      EmailLayout.Note("Pickup date", LongDate(order.PickupDate)) +
+                      EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));
         AddInstructions(text, ref html, pickupInstructions);
         if (!string.IsNullOrWhiteSpace(confirmationUrl))
@@ -56,22 +57,44 @@ public static partial class CustomerEmails
         return Message(to, $"Order #{order.Id} confirmed — code {code}", text, $"Order #{order.Id} is confirmed", html, look);
     }
 
-    public static EmailMessage ReadyForPickup(Order order, string to, string? pickupInstructions, EmailLook look)
+    public static EmailMessage ReadyForPickup(Order order, string to, string? pickupInstructions, PickupPlace place, EmailLook look)
     {
         var text = new List<string>
         {
             $"Good news! Your Airbase Bakery order #{order.Id} is ready for pickup.",
-            $"Pickup date: {LongDate(order.PickupDate)}",
+            $"Pickup: {When(order, place)}",
             "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {x.Quantity} x {x.ProductName}"))
         };
         string html = EmailLayout.Paragraph($"Good news! Your order #{order.Id} is ready for pickup.") +
-                      EmailLayout.Note("Pickup date", LongDate(order.PickupDate)) +
+                      EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(order.Items.Select(x => (x.ProductName, $"× {x.Quantity}")));
         AddInstructions(text, ref html, pickupInstructions);
         const string thanks = "Thank you for ordering from Airbase Bakery!";
         text.Add(thanks);
         html += EmailLayout.Paragraph(thanks);
         return Message(to, $"Your Airbase Bakery order #{order.Id} is ready for pickup!", text, "Your order is ready", html, look);
+    }
+
+    public static EmailMessage MessageForCustomer(Conversation conversation, string body, string url, EmailLook look)
+    {
+        const string how = "Use the button to answer, so everything stays in one place.";
+        string html = EmailLayout.Paragraph($"Hi {conversation.Name}, I wrote to you about: {conversation.Topic}") +
+                      EmailLayout.Note("Message", body) +
+                      EmailLayout.Button(url, "Read and reply") +
+                      EmailLayout.Paragraph(how);
+        return Message(conversation.Email, $"New message from Airbase Bakery: {conversation.Topic}",
+            [$"Hi {conversation.Name}, I wrote to you about: {conversation.Topic}", body, $"Read and reply:\n{url}"],
+            "You have a message", html, look);
+    }
+
+    public static EmailMessage MessageForOwner(Conversation conversation, string body, string to, string url, EmailLook look)
+    {
+        string from = $"{conversation.Name} ({conversation.Email})";
+        string html = EmailLayout.Note("From", from) +
+                      EmailLayout.Note(conversation.Topic, body) +
+                      EmailLayout.Button(url, "Reply");
+        return Message(to, $"{conversation.Name} sent a message: {conversation.Topic}",
+            [$"From: {from}", $"About: {conversation.Topic}", body, $"Reply:\n{url}"], "A customer is waiting for you", html, look);
     }
 
     public static EmailMessage Refunded(Order order, string to, EmailLook look)
@@ -93,6 +116,16 @@ public static partial class CustomerEmails
         }
 
         return Message(to, $"Refund confirmation for Airbase Bakery order #{order.Id}", text, "Your refund is on its way", html, look);
+    }
+
+    public static EmailMessage RequestReceived(string to, string name, string url, EmailLook look)
+    {
+        const string next = "Nothing is booked or charged yet. I'll look at it and email you a price or a question.";
+        string html = EmailLayout.Paragraph($"Hi {name}, thank you! I got your request.") +
+                      EmailLayout.Paragraph(next) +
+                      EmailLayout.Button(url, "Add something or ask a question");
+        return Message(to, "I got your request", [$"Hi {name}, thank you! I got your request.", next, $"Add something or ask a question:\n{url}"],
+            "Request received", html, look);
     }
 
     /// <summary>The request must have its order and items loaded.</summary>
@@ -229,6 +262,9 @@ public static partial class CustomerEmails
     private static EmailMessage Message(
         string to, string subject, IEnumerable<string> text, string heading, string bodyHtml, EmailLook look) =>
         new(to, subject, string.Join("\n\n", text), EmailLayout.Render(look, heading, bodyHtml));
+
+    private static string When(Order order, PickupPlace place) =>
+        string.Join("\n", new[] { LongDate(order.PickupDate), place.Hours, place.Where }.Where(line => line is not null));
 
     private static void AddInstructions(List<string> text, ref string html, string? instructions)
     {

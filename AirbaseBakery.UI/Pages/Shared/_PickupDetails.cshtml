@@ -1,0 +1,18 @@
+@* When and where to collect an order. *@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@inject PickupPlaces Places
+@model Order
+@{ PickupPlace place = await Places.FindAsync(Model); }
+<div class="pickup-details">
+    <span class="pickup-details__label">Pickup</span>
+    <strong class="pickup-details__day">@Format.LongDate(Model.PickupDate)</strong>
+    @if (place.Hours is not null)
+    {
+        <span>@place.Hours</span>
+    }
+    @if (place.Where is not null)
+    {
+        <span>@place.Where</span>
+    }
+</div>

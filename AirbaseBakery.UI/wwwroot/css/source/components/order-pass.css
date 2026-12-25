@@ -75,3 +75,27 @@
         text-align: center;
     }
 }
+
+.pickup-details {
+    display: grid;
+    gap: 2px;
+    padding: 12px 14px;
+    border: var(--hairline) solid var(--color-primary);
+    text-align: left;
+}
+
+.pickup-details__label {
+    color: var(--color-secondary);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.pickup-details__day {
+    font-family: var(--font-1);
+    font-size: 1.2rem;
+    font-weight: 500;
+}
+
+.pass-verify-grid[hidden] {
+    display: none;
+}

@@ -2,6 +2,11 @@
 (function () {
     "use strict";
 
+    // Pages that refresh themselves wait while nobody is looking, so a message isn't counted as read too early.
+    document.addEventListener("htmx:beforeRequest", function (event) {
+        if (document.hidden && event.target.matches("[data-live]")) event.preventDefault();
+    });
+
     document.addEventListener("htmx:beforeOnLoad", function (event) {
         if (!event.detail.boosted || !event.detail.xhr.responseURL) return;
         var requested = new URL(event.detail.requestConfig.path, location.href);
@@ -116,6 +121,24 @@
         var form = event.target.closest("form[data-autosubmit]");
         if (form) form.requestSubmit ? form.requestSubmit() : form.submit();
     });
+
+    // Remembers a half-written note while the customer signs in or changes a quantity. Cleared once they've paid.
+    function keepNotes() {
+        try {
+            if (document.querySelector("[data-forget]")) {
+                ["promo", "notes"].forEach(function (key) { sessionStorage.removeItem("keep-" + key); });
+            }
+            document.querySelectorAll("[data-keep]").forEach(function (field) {
+                field.value = field.value || sessionStorage.getItem("keep-" + field.dataset.keep) || "";
+            });
+        } catch (_) { /* storage switched off */ }
+    }
+    document.addEventListener("input", function (event) {
+        if (!event.target.matches("[data-keep]")) return;
+        try { sessionStorage.setItem("keep-" + event.target.dataset.keep, event.target.value); } catch (_) { /* storage switched off */ }
+    });
+    document.addEventListener("DOMContentLoaded", keepNotes);
+    document.addEventListener("htmx:afterSettle", keepNotes);
 
     // One question box for the whole site. Each action is {label, primary, run} or {label, primary, href}.
     window.askBakery = function (question) {

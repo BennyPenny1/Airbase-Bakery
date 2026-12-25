@@ -10,10 +10,10 @@
 @inject PickupScheduleService Schedule
 @inject StoreDbContext Db
 @inject StoreCalendar Calendar
+@inject Attention Attention
 @model SiteCopy
 @{
     string path = Context.Request.Path.Value ?? "/";
-    string queryTab = Context.Request.Query["tab"].ToString();
     bool isOwnerArea = path.StartsWith("/Owner", StringComparison.OrdinalIgnoreCase);
 
     string? Current(string prefix)
@@ -43,29 +43,18 @@
     bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase) ||
                          path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
     bool isPlanner = path.Equals("/Owner/Planner", StringComparison.OrdinalIgnoreCase);
-    bool messagesTab = string.Equals(queryTab, OrdersModel.Messages, StringComparison.OrdinalIgnoreCase) ||
-                       string.Equals(queryTab, OrdersModel.HandledMessages, StringComparison.OrdinalIgnoreCase);
-    bool isOrdersQueue = path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
-                          !string.Equals(queryTab, OrdersModel.Requests, StringComparison.OrdinalIgnoreCase) &&
-                          !string.Equals(queryTab, OrdersModel.HandledRequests, StringComparison.OrdinalIgnoreCase) &&
-                          !messagesTab;
-    bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase) ||
-                            (path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
-                             (string.Equals(queryTab, OrdersModel.Requests, StringComparison.OrdinalIgnoreCase) ||
-                              string.Equals(queryTab, OrdersModel.HandledRequests, StringComparison.OrdinalIgnoreCase)));
-    bool isMessages = path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
-                      messagesTab;
+    bool isOrdersQueue = path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase);
+    bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase);
+    bool isMessages = path.StartsWith("/Owner/Messages", StringComparison.OrdinalIgnoreCase);
     bool isBakes = path.Equals("/Owner/Products", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/Owner/ProductEdit", StringComparison.OrdinalIgnoreCase);
 
     int toPrepare = 0;
-    int newRequests = 0;
-    int unreadMessages = 0;
+    Attention.Counts waiting = Attention.Counts.None;
     bool isPaused = false;
     try
     {
-        toPrepare = await Db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
-        newRequests = await Db.CustomRequests.CountAsync(r => r.Status == CustomRequestStatuses.New || (r.Status == string.Empty && r.HandledAt == null));
-        unreadMessages = await Db.ContactMessages.CountAsync(m => m.HandledAt == null);
+        toPrepare = await Db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending);
+        waiting = await Attention.GetAsync();
         (isPaused, _) = await Calendar.GetOrderPauseAsync();
     }
     catch
@@ -91,8 +80,8 @@
             <div class="nav__group">
                 <p class="nav__group-label">Customers</p>
                 <ul class="nav__list">
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/CustomRequests" aria-current="@(isCustomRequests ? "page" : null)"><span>Custom requests</span>@if (newRequests > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@newRequests<span class="visually-hidden"> waiting</span></span>}</a></li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Messages" aria-current="@(isMessages ? "page" : null)"><span>Messages</span>@if (unreadMessages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@unreadMessages<span class="visually-hidden"> waiting</span></span>}</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/CustomRequests" aria-current="@(isCustomRequests ? "page" : null)"><span>Custom requests</span>@if (waiting.Requests > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.Requests<span class="visually-hidden"> waiting</span></span>}</a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Messages/Index" aria-current="@(isMessages ? "page" : null)"><span>Messages</span>@if (waiting.Messages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.Messages<span class="visually-hidden"> waiting</span></span>}</a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Emails" aria-current="@(CurrentExact("/Owner/Emails"))"><span>Email studio</span></a></li>
                 </ul>
             </div>
@@ -151,8 +140,10 @@
 else
 {
     PickupDaySnapshot? nextPickup = null;
+    int customerMessages = 0;
     try
     {
+        customerMessages = Attention.IsOwner ? 0 : (await Attention.GetAsync()).Messages;
         List<PickupDaySnapshot> upcoming = await Schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         nextPickup = upcoming.FirstOrDefault(p => p.IsOrderable);
     }
@@ -165,12 +156,13 @@ else
         <ul class="nav__list">
             <li><a class="m-link m-text-4" asp-area="" asp-page="/Index" aria-current="@Current("/")">Home</a></li>
             <li><a class="m-link m-text-4" asp-area="" asp-page="/Catalog" aria-current="@Current("/Catalog")">Order</a></li>
-            <li><a class="m-link m-text-4" asp-area="" asp-page="/CustomRequest" aria-current="@Current("/CustomRequest")">Custom orders</a></li>
+            <li><a class="m-link m-text-4" asp-area="" asp-page="/CustomRequest" asp-route-reason="date" aria-current="@Current("/CustomRequest")">Custom orders</a></li>
             <li><a class="m-link m-text-4" asp-area="" asp-page="/About" aria-current="@Current("/About")">About</a></li>
             <li><a class="m-link m-text-4" asp-area="" asp-page="/Contact" aria-current="@Current("/Contact")">Contact</a></li>
             @if (SignInManager.IsSignedIn(User))
             {
                 <li><a class="m-link m-text-4" asp-area="" asp-page="/Orders" aria-current="@Current("/Orders")">My orders</a></li>
+                <li><a class="m-link m-text-4" asp-area="" asp-page="/Messages/Index" aria-current="@Current("/Messages")"><span>Messages</span>@if (customerMessages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@customerMessages<span class="visually-hidden"> new</span></span>}</a></li>
                 <li><a class="m-link m-text-4" asp-area="Identity" asp-page="/Account/Manage/Index" aria-current="@Current("/Identity/Account/Manage")">Account</a></li>
                 @if (User.IsInRole(Roles.Owner))
                 {

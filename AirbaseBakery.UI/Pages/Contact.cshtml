@@ -20,7 +20,7 @@
         </div>
         <div class="col-lg-4 text-lg-end">
             <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                     model='new ButtonModel("Planning a custom order?", Variant: "secondary", AspPage: "/CustomRequest")'/>
+                     model='new ButtonModel("Planning a custom order?", Variant: "secondary", AspPage: "/CustomRequest", RouteValues: new Dictionary<string, string> { ["reason"] = "date" })'/>
         </div>
     </div>
 </section>
@@ -29,67 +29,46 @@
     <!-- Left: Interactive Contact Form -->
     <div class="col-lg-7">
         <div class="contact-form-panel">
-            @if (Model.MessageSent)
-            {
-                <div class="text-center py-4">
-                    <div class="contact-sent-icon mx-auto mb-3" aria-hidden="true">
-                        <icon name="check" size="26"/>
+            <h2 class="m-text-3 mb-1">Send a message</h2>
+            <p class="contact-form-lead mb-4">I'll email you when I answer.</p>
+            <form method="post" asp-page-handler="SendMessage">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.Name">Your name</label>
+                        <input class="form-control" asp-for="Input.Name" autocomplete="name" required/>
+                        <span asp-validation-for="Input.Name" class="text-danger small"></span>
                     </div>
-                    <h2 class="m-text-3 mb-2">Thanks for reaching out!</h2>
-                    <p class="contact-sent-copy mx-auto mb-4">
-                        Your message has been delivered to my inbox. I typically reply within a day, and even faster on bake days.
-                    </p>
-                    <div class="d-flex flex-wrap justify-content-center gap-3">
-                        <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                                 model='new ButtonModel("Browse upcoming pickups", Variant: "primary", AspPage: "/Catalog")'/>
-                        <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                                 model='new ButtonModel("Send another message", Variant: "outline", AspPage: "/Contact")'/>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.Email">Email address</label>
+                        <input class="form-control" asp-for="Input.Email" type="email" autocomplete="email" required/>
+                        <span asp-validation-for="Input.Email" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" asp-for="Input.Topic">How can I help?</label>
+                        <select class="form-select" asp-for="Input.Topic">
+                            @foreach (string topic in ContactModel.Topics)
+                            {
+                                <option value="@topic">@topic</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" asp-for="Input.Message">Message</label>
+                        <textarea class="form-control" asp-for="Input.Message" rows="9" required
+                                  placeholder="Share any helpful details — dates, flavors, allergy questions, or delivery requests..."></textarea>
+                        <span asp-validation-for="Input.Message" class="text-danger small"></span>
                     </div>
                 </div>
-            }
-            else
-            {
-                <h2 class="m-text-3 mb-1">Send a message</h2>
-                <p class="contact-form-lead mb-4">I'll reply directly to your email address.</p>
-                <form method="post" asp-page-handler="SendMessage">
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-                    <div class="row g-3">
-                        <div class="col-sm-6">
-                            <label class="form-label" asp-for="Input.Name">Your name</label>
-                            <input class="form-control" asp-for="Input.Name" autocomplete="name" required/>
-                            <span asp-validation-for="Input.Name" class="text-danger small"></span>
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label" asp-for="Input.Email">Email address</label>
-                            <input class="form-control" asp-for="Input.Email" type="email" autocomplete="email" required/>
-                            <span asp-validation-for="Input.Email" class="text-danger small"></span>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label" asp-for="Input.Topic">How can I help?</label>
-                            <select class="form-select" asp-for="Input.Topic">
-                                @foreach (string topic in ContactModel.Topics)
-                                {
-                                    <option value="@topic">@topic</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label" asp-for="Input.Message">Message</label>
-                            <textarea class="form-control" asp-for="Input.Message" rows="9" required
-                                      placeholder="Share any helpful details — dates, flavors, allergy questions, or delivery requests..."></textarea>
-                            <span asp-validation-for="Input.Message" class="text-danger small"></span>
-                        </div>
-                    </div>
-                    <div class="mt-4">
-                        <button type="submit" class="m-btn">
-                            <span class="m-btn__label">
-                                <icon name="send" size="16"/>
-                                <span>Send message</span>
-                            </span>
-                        </button>
-                    </div>
-                </form>
-            }
+                <div class="mt-4">
+                    <button type="submit" class="m-btn">
+                        <span class="m-btn__label">
+                            <icon name="send" size="16"/>
+                            <span>Send message</span>
+                        </span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -222,7 +201,7 @@
                     </details>
                 }
             </div>
-            <p class="text-center mt-4 mb-0">Planning something special? <a asp-page="/CustomRequest">Use the custom order form</a></p>
+            <p class="text-center mt-4 mb-0">Planning something special? <a asp-page="/CustomRequest" asp-route-reason="date">Use the custom order form</a></p>
         </div>
     </section>
 }

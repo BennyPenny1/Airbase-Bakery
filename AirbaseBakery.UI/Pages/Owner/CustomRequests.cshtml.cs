@@ -321,7 +321,8 @@ public class CustomRequestsModel(
                     Quantity = 1,
                     UnitPriceCents = serviceFeeCents.Value,
                     LineTotalCents = serviceFeeCents.Value,
-                    UnitCostCents = null
+                    UnitCostCents = null,
+                    IsFee = true
                 });
             }
         }
@@ -356,6 +357,7 @@ public class CustomRequestsModel(
             FulfillmentStatus = FulfillmentStatuses.Pending,
             IsCustomOrder = true,
             CustomRequestId = req.Id,
+            CustomerNotes = req.Description.TrimToNull(),
             Items = orderItems
         };
 
@@ -378,9 +380,7 @@ public class CustomRequestsModel(
         string quoteUrl = GetQuoteUrl(token);
         bool emailed = await notifications.SendCustomQuoteToCustomerAsync(req.Id, quoteUrl, cancellationToken);
 
-        TempData.Success(emailed
-            ? $"Quote for {Format.Money(order.TotalCents)} approved and emailed to {req.Name} ({req.Email})."
-            : $"Quote for {Format.Money(order.TotalCents)} approved! Copy the payment link below to share with {req.Name}.");
+        TellAboutQuote(emailed, req, order);
 
         return RedirectToPage(new { tab = TabQuoted });
     }
@@ -396,6 +396,12 @@ public class CustomRequestsModel(
             return NotFound();
         }
 
+        if (req.Status != CustomRequestStatuses.New)
+        {
+            TempData.Error("That request already has a price, so it can't be turned down here.");
+            return RedirectToPage();
+        }
+
         DateTimeOffset now = clock.GetUtcNow();
         req.Status = CustomRequestStatuses.Declined;
         req.OwnerResponse = declineMessage.TrimToNull();
@@ -403,27 +409,62 @@ public class CustomRequestsModel(
         await db.SaveChangesAsync(cancellationToken);
 
         bool emailed = await notifications.SendCustomDeclinedToCustomerAsync(req.Id, cancellationToken);
-        TempData.Success(emailed
-            ? $"Declined request from {req.Name} and sent a polite email update."
-            : $"Declined request from {req.Name}.");
+        if (emailed)
+        {
+            TempData.Success($"Turned down the request from {req.Name} and emailed them.");
+        }
+        else
+        {
+            TempData.Error($"Turned down, but the email didn't send. Please tell {req.Name} yourself: {req.Email}");
+        }
 
         return RedirectToPage(new { tab = TabClosed });
     }
 
-    public async Task<IActionResult> OnPostCompleteAsync(int requestId, CancellationToken cancellationToken)
+    /// <summary>Emails the payment link again, for when the first one didn't arrive.</summary>
+    public async Task<IActionResult> OnPostResendAsync(int requestId, CancellationToken cancellationToken)
     {
-        CustomRequest? req = await db.CustomRequests.FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
-        if (req is null)
+        CustomRequest? req = await db.CustomRequests.Include(r => r.Order!.Items)
+            .FirstOrDefaultAsync(r => r.Id == requestId && r.Status == CustomRequestStatuses.Quoted, cancellationToken);
+        if (req is not { Order: { } order, QuoteToken: { } token })
         {
             return NotFound();
         }
 
-        req.Status = CustomRequestStatuses.Completed;
-        req.HandledAt ??= clock.GetUtcNow();
-        await db.SaveChangesAsync(cancellationToken);
+        TellAboutQuote(await notifications.SendCustomQuoteToCustomerAsync(req.Id, GetQuoteUrl(token), cancellationToken), req, order);
+        return RedirectToPage(new { tab = TabQuoted });
+    }
 
-        TempData.Success($"Marked custom order for {req.Name} as completed.");
-        return RedirectToPage(new { tab = TabClosed });
+    /// <summary>Takes back an unpaid price so a new one can be set.</summary>
+    public async Task<IActionResult> OnPostChangePriceAsync(int requestId, CancellationToken cancellationToken)
+    {
+        CustomRequest? req = await db.CustomRequests.Include(r => r.Order)
+            .FirstOrDefaultAsync(r => r.Id == requestId && r.Status == CustomRequestStatuses.Quoted, cancellationToken);
+        if (req?.Order is not { PaymentStatus: PaymentStatuses.Pending } order || !await stripe.TryCancelAsync(order, cancellationToken))
+        {
+            TempData.Error("They're already paying, so the price can't change now.");
+            return RedirectToPage(new { tab = TabQuoted });
+        }
+
+        order.PaymentStatus = PaymentStatuses.Expired;
+        req.Status = CustomRequestStatuses.New;
+        req.OrderId = null;
+        req.QuoteToken = null;
+        req.HandledAt = null;
+        await db.SaveChangesAsync(cancellationToken);
+        return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
+    }
+
+    private void TellAboutQuote(bool emailed, CustomRequest req, Order order)
+    {
+        if (emailed)
+        {
+            TempData.Success($"Sent {req.Name} the price, {Format.Money(order.TotalCents)}, with a link to pay.");
+        }
+        else
+        {
+            TempData.Error($"The price is saved, but the email didn't send. Copy the payment link below and send it to {req.Name}.");
+        }
     }
 
     public async Task<IActionResult> OnPostArchiveTallyAsync(CancellationToken cancellationToken)
@@ -445,6 +486,12 @@ public class CustomRequestsModel(
         if (req is null)
         {
             return NotFound();
+        }
+
+        if (req.Order is { PaymentStatus: PaymentStatuses.Paid })
+        {
+            TempData.Error("They paid for this one, so it has to stay. Refund the order first if you're cancelling it.");
+            return RedirectToPage(new { tab = NormalizeTab(tab) });
         }
 
         List<string> imagePaths = req.Images.Select(i => i.ImagePath).ToList();
@@ -487,6 +534,7 @@ public class CustomRequestsModel(
         CustomRequestStatuses.Completed => "Completed",
         CustomRequestStatuses.Declined => "Declined",
         CustomRequestStatuses.RejectedByCustomer => "Declined by customer",
+        CustomRequestStatuses.Refunded => "Refunded",
         CustomRequestStatuses.Expired => "Expired (unpaid)",
         _ => status
     };
@@ -568,6 +616,7 @@ public class CustomRequestsModel(
                     r.Status == CustomRequestStatuses.Completed ||
                     r.Status == CustomRequestStatuses.Declined ||
                     r.Status == CustomRequestStatuses.RejectedByCustomer ||
+                    r.Status == CustomRequestStatuses.Refunded ||
                     r.Status == CustomRequestStatuses.Expired)
                 .OrderByDescending(r => r.Id),
             _ => query.Where(r => r.Status == CustomRequestStatuses.New).OrderBy(r => r.Id)

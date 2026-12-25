@@ -49,7 +49,7 @@
             </div>
             <div class="min-w-0">
                 <span class="status-pill status-Quoted mb-2">Confirming payment</span>
-                <h1 class="custom-status-title mb-1">Confirming your payment with Stripe</h1>
+                <h1 class="custom-status-title mb-1">Checking your payment</h1>
                 <p class="mb-0 small">
                     Your order will be confirmed automatically in just a moment. You can leave this page open while we verify.
                 </p>
@@ -82,7 +82,7 @@
                     <strong>We only begin preparing your order after payment is received.</strong>
                     @if (Model.CustomRequest.PaymentCutoffDate is { } payCutoff)
                     {
-                        <br /><text>Payment cutoff: <strong>@Format.LongDate(payCutoff)</strong> — unpaid quotes cancel automatically after this date.</text>
+                        <br /><text>Please pay by <strong>@Format.LongDate(payCutoff)</strong>, or it cancels by itself.</text>
                     }
                 </p>
             </div>
@@ -108,11 +108,13 @@
                 <icon name="inbox" size="20"/>
             </div>
             <div class="min-w-0">
-                <span class="status-pill status-RejectedByCustomer mb-2">@(Model.IsExpired ? "Expired" : "Cancelled")</span>
-                <h1 class="custom-status-title mb-1">@(Model.IsExpired ? "This custom order quote has expired" : "This custom order quote is no longer active")</h1>
+                <span class="status-pill status-RejectedByCustomer mb-2">@(Model.IsExpired ? "Expired" : Model.IsRefunded ? "Refunded" : "Cancelled")</span>
+                <h1 class="custom-status-title mb-1">@(Model.IsExpired ? "The time to pay ran out" : Model.IsRefunded ? "This order was refunded" : "This order was cancelled")</h1>
                 <p class="mb-0 small">
                     @(Model.IsExpired
                         ? "The payment cutoff date passed before payment was completed, so this request was automatically cancelled. No payment was taken."
+                        : Model.IsRefunded
+                            ? "The money goes back to the card you paid with, usually within 5 to 10 days."
                         : "No payment was taken. If you'd like to plan another custom bake or pickup date, you're always welcome to send a new request.")
                 </p>
             </div>
@@ -267,12 +269,14 @@
 
                     <hr class="custom-divider my-4"/>
                     <div class="d-flex flex-column gap-2">
-                        <div class="small text-muted">Changed your mind or need a different date?</div>
+                        <form method="post" asp-page-handler="Ask" asp-route-token="@Model.Token">
+                            <button type="submit" class="m-btn-outline w-100">Ask a question or change something</button>
+                        </form>
                         <form method="post" asp-page-handler="DeclineQuote" asp-route-token="@Model.Token">
                             <button type="submit"
                                     class="btn btn-outline-danger btn-sm w-100"
-                                    data-confirm="Decline this custom order quote? Your held pickup date will be released and no payment will be taken.">
-                                Decline quote
+                                    data-confirm="Cancel this order? You won't be charged.">
+                                No thanks, cancel this
                             </button>
                         </form>
                     </div>
@@ -297,6 +301,9 @@
                         <strong>@Format.LongDate(Model.Order.PickupDate)</strong>.
                     </p>
                     <div class="d-flex flex-column gap-2">
+                        <form method="post" asp-page-handler="Ask" asp-route-token="@Model.Token">
+                            <button type="submit" class="m-btn-outline w-100">Ask a question</button>
+                        </form>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <a class="m-btn m-btn--block" asp-page="/Orders">
@@ -318,7 +325,7 @@
                         <a class="m-btn m-btn--block" asp-page="/Catalog">
                             <span class="m-btn__label">Browse upcoming pickup dates</span>
                         </a>
-                        <a class="m-btn-outline w-100" asp-page="/CustomRequest">Send a new custom request</a>
+                        <a class="m-btn-outline w-100" asp-page="/CustomRequest" asp-route-reason="date">Send a new custom request</a>
                     </div>
                 </section>
             }

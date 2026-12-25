@@ -1,0 +1,36 @@
+@page "/Messages/{token}"
+@using AirbaseBakery.Core.Models
+@model AirbaseBakery.UI.Pages.Messages.ThreadModel
+@{
+    ViewData["Title"] = Model.Conversation.Topic;
+    Order? order = Model.Conversation.Order ?? Model.Conversation.CustomRequest?.Order;
+    bool started = Model.Conversation.Messages.Count > 0;
+}
+@section Head {
+    <meta name="robots" content="noindex"/>
+}
+
+<div class="chat">
+    @if (Model.IsMine)
+    {
+        <a class="m-link m-text-4" asp-page="/Messages/Index">&larr; All messages</a>
+    }
+    <h1 class="m-text-2 mt-3 mb-1">@Model.Conversation.Topic</h1>
+    @if (order is not null)
+    {
+        <p class="text-muted mb-0">Pickup @Format.LongDate(order.PickupDate)</p>
+    }
+
+    <partial name="_ConversationMessages" model="new ConversationView(Model.Conversation, false)"/>
+
+    <form method="post" id="reply" class="chat__reply">
+        <label class="form-label" asp-for="Body">@(started ? "Your reply" : "What would you like to ask?")</label>
+        <textarea class="form-control" asp-for="Body" rows="4" maxlength="@ConversationMessage.MaxLength" required></textarea>
+        <span asp-validation-for="Body" class="text-danger small"></span>
+        <button type="submit" class="btn btn-primary mt-3">Send</button>
+    </form>
+    @if (!Model.IsMine && started)
+    {
+        <p class="small text-muted mt-3 mb-0">I'll email you when I answer. The email has a link back to this page.</p>
+    }
+</div>

@@ -41,7 +41,7 @@ public class OwnerOrderTests
         (await client.GetStringAsync("/Owner/Orders")).Should()
             .Contain($"Order #{orderId}")
             .And.Contain("$8.50")
-            .And.Contain("Ready for pickup");
+            .And.Contain("handler=Status&amp;id=" + orderId + "&amp;status=Ready", "one click moves it on");
     }
 
     [Test]
@@ -208,10 +208,6 @@ public class OwnerOrderTests
             await db.SaveChangesAsync();
         });
         HttpClient client = await factory.CreateOwnerBrowserAsync();
-        using HttpResponseMessage legacyRedirect = await client.GetAsync("/Owner/Orders?tab=requests");
-        legacyRedirect.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        legacyRedirect.Location().Should().Contain("/Owner/CustomRequests");
-
         (await client.GetStringAsync("/Owner/CustomRequests")).Should()
             .Contain("guest@example.com")
             .And.Contain("&lt;cake&gt;");

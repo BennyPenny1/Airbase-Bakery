@@ -12,7 +12,7 @@
             const res = await fetch(url, { credentials: 'same-origin' });
             if (res.ok) {
                 const data = await res.json();
-                if (data.paid) {
+                if (data.paid || (data.status && data.status !== 'Pending')) {
                     window.location.assign(done);
                     return;
                 }

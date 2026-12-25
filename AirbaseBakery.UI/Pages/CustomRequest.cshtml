@@ -26,8 +26,8 @@
                     : "This is a request, not a confirmed order, and nothing is charged. Final flavors and quantities on the next pickup date may vary based on overall demand.")
             </p>
 
-            <div class="custom-req-steps mb-4">
-                <div class="m-text-5 mb-3">How requests work</div>
+            <details class="custom-req-steps mb-4">
+                <summary class="fw-bold">How requests work</summary>
                 <ol class="custom-req-step-list" id="steps-date" hidden="@(!isDate)">
                     <li>
                         <span class="custom-req-step-num" aria-hidden="true">1</span>
@@ -60,7 +60,7 @@
                         <span><strong>You reserve.</strong> When the pickup date opens, order from the lineup as usual.</span>
                     </li>
                 </ol>
-            </div>
+            </details>
 
             @if (User.Identity?.IsAuthenticated != true)
             {
@@ -68,8 +68,10 @@
                                                            asp-page="/Account/Login"
                                                            asp-route-returnUrl="/CustomRequest">sign in</a>, but it isn't required.</p>
             }
-            <p class="small fw-bold mb-2">Prefer to chat first?</p>
-            <partial name="_ContactOptions"/>
+            <div class="d-none d-lg-block">
+                <p class="small fw-bold mb-2">Prefer to chat first?</p>
+                <partial name="_ContactOptions"/>
+            </div>
         </div>
     </div>
 
@@ -201,6 +203,10 @@
                            maxlength="254"
                            autocomplete="email"
                            required/>
+                    <div class="form-check mt-2" id="req-email-wrap" hidden="@isDate">
+                        <input class="form-check-input" asp-for="Input.EmailWhenOpen"/>
+                        <label class="form-check-label" asp-for="Input.EmailWhenOpen">Email me when ordering opens</label>
+                    </div>
                 </div>
                 <div class="col-md-6" id="req-date-wrap" hidden="@(!isDate)">
                     <label class="form-label" asp-for="Input.ApproximateDate" for="req-date-input" id="req-date-label">Requested pickup date</label>

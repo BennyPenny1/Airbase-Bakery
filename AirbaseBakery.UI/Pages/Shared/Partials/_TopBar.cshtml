@@ -1,9 +1,12 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Infrastructure
 @inject LiveCartService LiveCart
+@inject Attention Attention
 @model SiteCopy
 @{
     int cartCount = await LiveCart.GetItemCountAsync();
+    Attention.Counts waiting = await Attention.GetAsync();
+    string inbox = Attention.IsOwner ? "/Owner/Messages/Index" : "/Messages/Index";
 }
 <div class="nav__bar">
     <a class="nav__logo m-text-7" asp-area="" asp-page="/Index" aria-label="Airbase Bakery, home">
@@ -12,6 +15,14 @@
     </a>
 
     <div class="nav__tools">
+        @if (waiting.Messages > 0)
+        {
+            <a class="m-icon-btn nav__inbox" asp-area="" asp-page="@inbox"
+               aria-label="@waiting.Messages @(waiting.Messages == 1 ? "message" : "messages") waiting">
+                <icon name="message" size="20"/>
+                <span class="nav__alert tabular-nums">@waiting.Messages</span>
+            </a>
+        }
         <a class="m-icon-btn nav__bag"
            asp-area=""
            asp-page="/Cart"
@@ -36,6 +47,10 @@
                 <path d="M8 10.5h8M8 13.5h8"/>
             </svg>
             <span class="nav__menu-label">Menu</span>
+            @if (waiting.Requests + waiting.FailedEmails > 0)
+            {
+                <span class="nav__dot"><span class="visually-hidden">Something needs you</span></span>
+            }
         </button>
     </div>
 </div>

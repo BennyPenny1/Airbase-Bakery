@@ -25,7 +25,7 @@
         <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabTally ? "active" : null)"
            asp-page="/Owner/CustomRequests"
            asp-route-tab="@CustomRequestsModel.TabTally">
-            Next Order Requests
+            Flavor requests
             @if (Model.TallyCount > 0)
             {
                 <span class="pipeline-tab-count tabular-nums">@Model.TallyCount</span>
@@ -159,7 +159,7 @@ else if (Model.Requests.Count == 0)
         <h2 class="h5 mb-1">
             @(Model.ActiveTab switch
             {
-                CustomRequestsModel.TabQuoted => "No quotes awaiting payment",
+                CustomRequestsModel.TabQuoted => "Nobody has a price to pay right now",
                 CustomRequestsModel.TabPaid => "No paid custom orders in the queue",
                 CustomRequestsModel.TabClosed => "No closed custom requests yet",
                 _ => "No new custom requests right now"
@@ -168,7 +168,7 @@ else if (Model.Requests.Count == 0)
         <p class="text-muted small mb-0">
             @(Model.ActiveTab switch
             {
-                CustomRequestsModel.TabQuoted => "Once you approve a request and send a quote, it will appear here until the customer pays.",
+                CustomRequestsModel.TabQuoted => "Requests you have priced wait here until the customer pays.",
                 CustomRequestsModel.TabPaid => "Paid custom orders appear here automatically as soon as Stripe confirms payment.",
                 CustomRequestsModel.TabClosed => "Completed, declined, expired, and customer-declined requests are archived here.",
                 _ => "You're all caught up! New custom bake and private pickup date requests will appear here."
@@ -209,8 +209,7 @@ else
                         </div>
                         <h2 class="h5 mb-0">@req.Name</h2>
                         <div class="small text-muted d-flex flex-wrap align-items-center gap-2 mt-1">
-                            <a class="text-break"
-                               href="mailto:@Uri.EscapeDataString(req.Email)?subject=@Uri.EscapeDataString("Your Airbase Bakery custom request")">@req.Email</a>
+                            <span class="text-break">@req.Email</span>
                             <span aria-hidden="true">&middot;</span>
                             <span>
                                 Requested date:
@@ -228,7 +227,7 @@ else
                             {
                                 <a class="btn btn-outline-secondary btn-sm"
                                    asp-page="/Owner/CustomRequests"
-                                   asp-route-tab="@Model.ActiveTab">Close builder</a>
+                                   asp-route-tab="@Model.ActiveTab">Close</a>
                             }
                             else
                             {
@@ -241,21 +240,24 @@ else
                         }
                         @if (req.Status == CustomRequestStatuses.Paid && req.Order is not null)
                         {
-                            <a class="btn btn-outline-primary btn-sm"
+                            <a class="btn btn-primary btn-sm"
                                asp-page="/Owner/Orders"
-                               asp-route-pickupDate="@Format.Iso(req.Order.PickupDate)">View in Orders</a>
-                            <form method="post" asp-page-handler="Complete" class="d-inline">
+                               asp-route-pickupDate="@Format.Iso(req.Order.PickupDate)"
+                               asp-fragment="order-@req.Order.Id">Go to the order</a>
+                        }
+                        <form method="post" asp-page="/Owner/Messages/Index" asp-page-handler="About" asp-route-requestId="@req.Id" class="d-inline">
+                            <button type="submit" class="btn btn-outline-primary btn-sm">Message</button>
+                        </form>
+                        @if (req.Status != CustomRequestStatuses.Paid)
+                        {
+                            <form method="post" asp-page-handler="Delete" class="d-inline">
                                 <input type="hidden" name="requestId" value="@req.Id"/>
-                                <button type="submit" class="btn btn-primary btn-sm">Mark completed</button>
+                                <input type="hidden" name="tab" value="@Model.ActiveTab"/>
+                                <button type="submit"
+                                        class="btn btn-outline-danger btn-sm"
+                                        data-confirm="@(req.Status == CustomRequestStatuses.Quoted ? "Delete this request? Their payment link stops working too." : "Delete this request and its photos?")">Delete</button>
                             </form>
                         }
-                        <form method="post" asp-page-handler="Delete" class="d-inline">
-                            <input type="hidden" name="requestId" value="@req.Id"/>
-                            <input type="hidden" name="tab" value="@Model.ActiveTab"/>
-                            <button type="submit"
-                                    class="btn btn-outline-danger btn-sm"
-                                    data-confirm="Delete this custom request and any attached photos?">Delete</button>
-                        </form>
                     </div>
                 </div>
 
@@ -297,7 +299,7 @@ else
                             <div class="row g-3 align-items-start">
                                 <div class="col-md-7">
                                     <div class="small fw-bold text-uppercase text-muted mb-1" style="letter-spacing: .04em;">
-                                        Fixed-price custom order #@req.Order.Id
+                                        Custom order #@req.Order.Id
                                     </div>
                                     <div class="small mb-2">
                                         <strong>Pickup:</strong> @Format.LongDate(req.Order.PickupDate)
@@ -307,7 +309,7 @@ else
                                         }
                                         @if (req.PaymentCutoffDate is { } pc && req.Status == CustomRequestStatuses.Quoted)
                                         {
-                                            <div class="text-danger fw-semibold mt-1">Payment cutoff: @Format.LongDate(pc) (auto-cancels if unpaid)</div>
+                                            <div class="text-danger fw-semibold mt-1">Pay by @Format.LongDate(pc), or it cancels by itself</div>
                                         }
                                     </div>
                                     <ul class="list-unstyled small mb-0">
@@ -320,25 +322,25 @@ else
                                         }
                                     </ul>
                                     <div class="d-flex justify-content-between fw-bold pt-2 tabular-nums">
-                                        <span>Fixed total</span>
+                                        <span>Total</span>
                                         <span>@Format.Money(req.Order.TotalCents)</span>
                                     </div>
                                 </div>
                                 <div class="col-md-5">
                                     <div class="d-flex flex-wrap gap-1 mb-2">
-                                        <span class="status-pill status-@req.Order.PaymentStatus">Payment: @req.Order.PaymentStatus</span>
+                                        <span class="status-pill status-@req.Order.PaymentStatus">@Labels.Payment(req.Order.PaymentStatus)</span>
                                         @if (req.Order.PaymentStatus == PaymentStatuses.Paid)
                                         {
-                                            <span class="status-pill status-@req.Order.FulfillmentStatus">@req.Order.FulfillmentStatus</span>
+                                            <span class="status-pill status-@req.Order.FulfillmentStatus">@Labels.Progress(req.Order.FulfillmentStatus)</span>
                                         }
                                     </div>
                                     @if (req.QuotedAt is { } qAt)
                                     {
-                                        <div class="small text-muted">Quote sent @Format.Timestamp(Clock.Local(qAt))</div>
+                                        <div class="small text-muted">Price sent @Format.Timestamp(Clock.Local(qAt))</div>
                                     }
                                     @if (req.CustomerRespondedAt is { } respAt)
                                     {
-                                        <div class="small text-muted">Customer responded @Format.Timestamp(Clock.Local(respAt))</div>
+                                        <div class="small text-muted">They answered @Format.Timestamp(Clock.Local(respAt))</div>
                                     }
                                     @if (req.Status == CustomRequestStatuses.Quoted && !string.IsNullOrWhiteSpace(req.QuoteToken))
                                     {
@@ -355,6 +357,15 @@ else
                                                asp-route-token="@req.QuoteToken"
                                                target="_blank"
                                                rel="noopener">Preview</a>
+                                            <form method="post" asp-page-handler="Resend">
+                                                <input type="hidden" name="requestId" value="@req.Id"/>
+                                                <button type="submit" class="btn btn-outline-primary btn-sm">Email it again</button>
+                                            </form>
+                                            <form method="post" asp-page-handler="ChangePrice">
+                                                <input type="hidden" name="requestId" value="@req.Id"/>
+                                                <button type="submit" class="btn btn-outline-primary btn-sm"
+                                                        data-confirm="Set a new price? The link they have now stops working, and they get a new one.">Change the price</button>
+                                            </form>
                                         </div>
                                     }
                                 </div>
@@ -666,9 +677,6 @@ else
                 else if (req.Status == CustomRequestStatuses.New)
                 {
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
-                        <a class="small" href="mailto:@Uri.EscapeDataString(req.Email)?subject=@Uri.EscapeDataString("Question about your Airbase Bakery custom request")">
-                            Email customer a quick question
-                        </a>
                         <details class="d-inline-block">
                             <summary class="small text-danger">Decline request</summary>
                             <form method="post" asp-page-handler="Decline" class="mt-2 p-3 border bg-white" style="min-width: min(320px, 100%);">

@@ -362,51 +362,6 @@ public class PickupBroadcastService(
             .Select(x => x.PickupInstructions)
             .FirstOrDefaultAsync(cancellationToken);
 
-    public async Task<bool> SendContactNotificationAsync(
-        ContactMessage message,
-        CancellationToken cancellationToken = default)
-    {
-        db.ContactMessages.Add(message);
-        await db.SaveChangesAsync(cancellationToken);
-
-        string? ownerEmail = emailOptions.Value.Owner;
-        if (!IsEmailConfigured || string.IsNullOrWhiteSpace(ownerEmail))
-        {
-            return false;
-        }
-
-        string plain = $"""
-            New message from the Airbase Bakery contact page
-
-            From: {message.Name} ({message.Email})
-            Topic: {message.Topic}
-
-            {message.Message}
-            """;
-
-        string html = $"""
-            <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#172033;">
-              <h2 style="margin:0 0 12px;color:#16284a;">New Contact Message</h2>
-              <p style="margin:0 0 6px;"><strong>From:</strong> {Encode(message.Name)} ({Encode(message.Email)})</p>
-              <p style="margin:0 0 16px;"><strong>Topic:</strong> {Encode(message.Topic)}</p>
-              <div style="background:#f7f9fc;border:1px solid #d5dde7;border-radius:12px;padding:16px;white-space:pre-line;line-height:1.5;">{Encode(message.Message)}</div>
-            </div>
-            """;
-
-        try
-        {
-            await emailDelivery.SendAsync(
-                new EmailMessage(ownerEmail, $"Contact message ({message.Topic}) from {message.Name}", plain, html),
-                cancellationToken);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Could not email owner about contact message {MessageId}", message.Id);
-            return false;
-        }
-    }
-
     private static string CatalogUrl(string origin, PickupDaySnapshot? pickupDay) =>
         pickupDay is null ? $"{origin}/Catalog" : $"{origin}/Catalog?date={pickupDay.PickupDay.Date:yyyy-MM-dd}";
 

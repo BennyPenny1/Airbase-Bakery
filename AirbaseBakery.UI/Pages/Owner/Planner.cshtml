@@ -28,11 +28,14 @@
                asp-route-pickupDate="@Format.Iso(selected.PickupDay.Date)">
                 Orders
             </a>
-            <a class="btn btn-outline-primary btn-sm"
-               asp-page="/Owner/PickupDateWizard"
-               asp-route-id="@selected.PickupDay.Id">
-                Edit date
-            </a>
+            @if (!selected.IsPrivate)
+            {
+                <a class="btn btn-outline-primary btn-sm"
+                   asp-page="/Owner/PickupDateWizard"
+                   asp-route-id="@selected.PickupDay.Id">
+                    Edit date
+                </a>
+            }
         </div>
     }
 </header>
@@ -57,7 +60,7 @@
     <form method="get" class="planner-date-select-form">
         <label for="planner-pickup-select" class="form-label small mb-1">Pickup date</label>
         <select id="planner-pickup-select"
-                name="pickupDayId"
+                name="date"
                 class="form-select"
                 data-submit-on-change>
             @if (Model.UpcomingPickupDays.Count > 0)
@@ -65,7 +68,7 @@
                 <optgroup label="Upcoming pickup dates">
                     @foreach (var drop in Model.UpcomingPickupDays)
                     {
-                        <option value="@drop.PickupDay.Id" selected="@(drop.PickupDay.Id == selected.PickupDay.Id)">
+                        <option value="@Format.Iso(drop.PickupDay.Date)" selected="@(drop.PickupDay.Date == selected.PickupDay.Date)">
                             @Format.Date(drop.PickupDay.Date)@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}")
                         </option>
                     }
@@ -79,7 +82,7 @@
                 <optgroup label="Past pickup dates">
                     @foreach (var drop in pastDrops)
                     {
-                        <option value="@drop.PickupDay.Id" selected="@(drop.PickupDay.Id == selected.PickupDay.Id)">
+                        <option value="@Format.Iso(drop.PickupDay.Date)" selected="@(drop.PickupDay.Date == selected.PickupDay.Date)">
                             @Format.Date(drop.PickupDay.Date)@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}")
                         </option>
                     }

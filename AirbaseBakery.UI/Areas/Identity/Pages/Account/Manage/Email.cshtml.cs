@@ -58,7 +58,7 @@ public class EmailModel(
         }
 
         string code = await userManager.GenerateChangeEmailTokenAsync(user, email);
-        string link = Url.EmailedAccountLink(
+        string link = Url.EmailedLink(
             "/Account/ConfirmEmailChange",
             new { area = "Identity", userId = user.Id, email, code = EmailedLinks.Encode(code) },
             site.Value);

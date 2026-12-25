@@ -1,0 +1,22 @@
+@page
+@model AirbaseBakery.UI.Pages.Owner.Messages.IndexModel
+@{
+    ViewData["Title"] = "Messages";
+}
+<partial name="_OwnerNav"/>
+
+<h2 class="h4 mb-3">Waiting for your reply</h2>
+@if (Model.Waiting.Count == 0)
+{
+    <div class="panel text-center mb-5">You're all caught up.</div>
+}
+else
+{
+    <partial name="_ConversationList" model="new ConversationList(Model.Waiting, true)"/>
+}
+
+@if (Model.Answered.Count > 0)
+{
+    <h2 class="h4 mb-3 mt-5">Answered</h2>
+    <partial name="_ConversationList" model="new ConversationList(Model.Answered, true)"/>
+}

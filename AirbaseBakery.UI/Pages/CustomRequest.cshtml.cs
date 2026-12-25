@@ -1,12 +1,16 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Security.Claims;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Pages;
 
@@ -16,6 +20,9 @@ public class CustomRequestModel(
     PickupScheduleService schedule,
     ImageUploads images,
     OrderNotifications notifications,
+    PickupBroadcastService broadcast,
+    Conversations conversations,
+    IOptions<StripeOptions> site,
     TimeProvider clock) : PageModel
 {
     public const int MaxPhotos = 4;
@@ -97,6 +104,9 @@ public class CustomRequestModel(
         [StringLength(254)]
         public string Email { get; set; } = string.Empty;
 
+        [Display(Name = "Email me when ordering opens")]
+        public bool EmailWhenOpen { get; set; }
+
         [Display(Name = "Requested pickup date")]
         public DateOnly? ApproximateDate { get; set; }
 
@@ -176,19 +186,19 @@ public class CustomRequestModel(
             };
             db.NextOrderRequests.Add(tally);
 
-            // If a customer attached a custom bake note to a scheduled pickup date, also create a reviewable CustomRequest linked to that date.
+            // A typed idea needs an answer, so it also becomes a request the owner can price or reply to.
             CustomRequest? linkedCustom = null;
-            if (targetPickup is not null && !string.IsNullOrWhiteSpace(trimmedDescription))
+            if (!string.IsNullOrWhiteSpace(trimmedDescription))
             {
                 linkedCustom = new CustomRequest
                 {
                     CustomerId = customerId,
                     Name = Input.Name.Trim(),
                     Email = Input.Email.Trim(),
-                    ApproximateDate = targetPickup.PickupDay.Date,
-                    TargetPickupDayId = targetPickup.PickupDay.Id,
+                    ApproximateDate = targetPickup?.PickupDay.Date,
+                    TargetPickupDayId = validTargetId,
                     Description = pickedItems.Count > 0
-                        ? $"Requested for {targetPickup.PickupDay.Date:MMM d} pickup:\n" +
+                        ? $"Requested for {(targetPickup is null ? "the next" : targetPickup.PickupDay.Date.ToString("MMM d", CultureInfo.InvariantCulture))} pickup:\n" +
                           string.Join("\n", pickedItems.Select(x => $"- {x.Qty} x {x.Product.Name}")) +
                           $"\n\nCustom bake note:\n{trimmedDescription}"
                         : trimmedDescription,
@@ -201,11 +211,14 @@ public class CustomRequestModel(
 
             await db.SaveChangesAsync();
 
+            if (Input.EmailWhenOpen)
+            {
+                await broadcast.SubscribeAsync(tally.Email, customerId);
+            }
+
             if (linkedCustom is not null)
             {
-                string adminUrl = Url.PageLink("/Owner/CustomRequests", values: new { reviewId = linkedCustom.Id })
-                                  ?? $"{Request.Scheme}://{Request.Host}/Owner/CustomRequests?reviewId={linkedCustom.Id}";
-                await notifications.SendCustomRequestSubmittedAsync(linkedCustom.Id, adminUrl, HttpContext.RequestAborted);
+                return await SentAsync(linkedCustom);
             }
 
             return RedirectToPage("/CustomRequestSent", new { mode = "tally" });
@@ -291,11 +304,18 @@ public class CustomRequestModel(
         db.CustomRequests.Add(request);
         await db.SaveChangesAsync();
 
-        string ownerUrl = Url.PageLink("/Owner/CustomRequests", values: new { reviewId = request.Id })
-                          ?? $"{Request.Scheme}://{Request.Host}/Owner/CustomRequests?reviewId={request.Id}";
-        await notifications.SendCustomRequestSubmittedAsync(request.Id, ownerUrl, HttpContext.RequestAborted);
+        return await SentAsync(request);
+    }
 
-        return RedirectToPage("/CustomRequestSent");
+    /// <summary>Tells both sides, and gives the customer a link to add to their request.</summary>
+    private async Task<IActionResult> SentAsync(CustomRequest request)
+    {
+        string ownerUrl = Url.EmailedLink("/Owner/CustomRequests", new { reviewId = request.Id }, site.Value);
+        await notifications.SendCustomRequestSubmittedAsync(request.Id, ownerUrl, HttpContext.RequestAborted);
+        Conversation conversation = (await conversations.AboutRequestAsync(request.Id))!;
+        await notifications.SendRequestReceivedAsync(
+            request, Url.EmailedLink("/Messages/Thread", new { token = conversation.Token }, site.Value), HttpContext.RequestAborted);
+        return RedirectToPage("/CustomRequestSent", new { conversation = conversation.Token });
     }
 
     private async Task LoadContextAsync()

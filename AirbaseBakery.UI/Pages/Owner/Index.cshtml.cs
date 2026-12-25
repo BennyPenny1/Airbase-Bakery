@@ -2,6 +2,7 @@ using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Services;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +15,14 @@ public class IndexModel(
     StoreCalendar calendar,
     PickupScheduleService schedule,
     UserManager<IdentityUser> users,
+    Attention attention,
     IOptions<StripeOptions> stripe) : PageModel
 {
     /// <summary>Something to do once before the shop is ready.</summary>
     public sealed record SetupStep(bool Done, string Title, string Why, string Url);
+
+    /// <summary>Something waiting on the owner, with the button that deals with it.</summary>
+    public sealed record NeedsYou(int Count, string One, string Many, string Action, string Url);
 
     /// <summary>The nearest pickup date and what has been ordered for it so far.</summary>
     public sealed record NextBakeSummary(
@@ -35,9 +40,8 @@ public class IndexModel(
 
     public bool StripeTestMode => stripe.Value.IsConfigured && stripe.Value.IsTestMode;
     public int OrdersToPrepare { get; private set; }
-    public int NewRequests { get; private set; }
     public int SubscriberCount { get; private set; }
-    public int FailedNotifications { get; private set; }
+    public IReadOnlyList<NeedsYou> Waiting { get; private set; } = [];
     public long Revenue30Days { get; private set; }
     public List<PickupDaySnapshot> UpcomingPickups { get; private set; } = [];
     public NextBakeSummary? NextBake { get; private set; }
@@ -46,16 +50,31 @@ public class IndexModel(
     public async Task OnGetAsync()
     {
         OrdersToPrepare = await db.Orders.CountAsync(o =>
-            o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected);
-        NewRequests = await db.CustomRequests.CountAsync(r =>
-            r.Status == CustomRequestStatuses.New || (r.Status == string.Empty && r.HandledAt == null));
+            o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending);
         SubscriberCount = await db.PickupSubscribers.CountAsync(s => s.IsSubscribed);
-        FailedNotifications = await db.Orders.CountAsync(o =>
-            o.PaymentStatus == PaymentStatuses.Paid && o.NotificationSentAt == null && o.NotificationError != null);
+        Waiting = await GetWaitingAsync();
         Revenue30Days = await GetRecentSalesAsync();
         UpcomingPickups = (await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true)).Take(4).ToList();
         NextBake = await GetNextBakeAsync();
         Setup = await GetSetupAsync();
+    }
+
+    private async Task<IReadOnlyList<NeedsYou>> GetWaitingAsync()
+    {
+        Attention.Counts counts = await attention.GetAsync();
+        DateOnly today = calendar.Today;
+        int overdue = await db.Orders.CountAsync(o =>
+            o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected && o.PickupDate < today);
+        int ideas = await db.NextOrderRequests.CountAsync(r => r.ArchivedAt == null);
+        NeedsYou[] all =
+        [
+            new(counts.Messages, "customer is waiting for a reply", "customers are waiting for a reply", "Reply", "/Owner/Messages"),
+            new(counts.Requests, "custom request needs a price", "custom requests need a price", "Set a price", "/Owner/CustomRequests"),
+            new(counts.FailedEmails, "customer didn't get their order email", "customers didn't get their order email", "Send it", "/Owner/Orders?tab=email"),
+            new(overdue, "order from a past day isn't marked picked up", "orders from past days aren't marked picked up", "Check", "/Owner/Orders?tab=late"),
+            new(ideas, "person asked for flavors", "people asked for flavors", "See what they want", "/Owner/CustomRequests?tab=tally")
+        ];
+        return all.Where(n => n.Count > 0).ToList();
     }
 
     /// <summary>What customers actually paid, after discounts, so it agrees with Financials.</summary>
@@ -83,7 +102,18 @@ public class IndexModel(
 
     private async Task<NextBakeSummary?> GetNextBakeAsync()
     {
-        if (UpcomingPickups.FirstOrDefault(d => d.PickupDay.IsPublished) is not { } day)
+        PickupDaySnapshot? day = UpcomingPickups.FirstOrDefault(d => d.PickupDay.IsPublished);
+        DateOnly today = calendar.Today;
+        DateOnly? nextOrder = await db.Orders
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus != FulfillmentStatuses.Collected && o.PickupDate >= today)
+            .MinAsync(o => (DateOnly?)o.PickupDate);
+        if (nextOrder is { } date && (day is null || date < day.PickupDay.Date))
+        {
+            // A custom order can come before the next open day, or without one.
+            day = UpcomingPickups.FirstOrDefault(d => d.PickupDay.Date == date) ?? PickupDaySnapshot.Private(date);
+        }
+
+        if (day is null)
         {
             return null;
         }
@@ -93,7 +123,7 @@ public class IndexModel(
             .Where(o => o.PickupDate == day.PickupDay.Date && o.PaymentStatus == PaymentStatuses.Paid)
             .ToListAsync();
         List<(string, int)> flavors = orders
-            .SelectMany(o => o.Items)
+            .SelectMany(o => o.Bakes)
             .GroupBy(i => i.ProductName, StringComparer.OrdinalIgnoreCase)
             .Select(g => (g.First().ProductName, g.Sum(i => i.Quantity)))
             .OrderByDescending(f => f.Item2)

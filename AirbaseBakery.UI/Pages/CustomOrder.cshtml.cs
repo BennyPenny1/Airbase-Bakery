@@ -23,6 +23,8 @@ public class CustomOrderModel(
     IOptions<StripeOptions> stripeOptions,
     SiteCopyReader siteCopyReader,
     OrderConfirmationService confirmations,
+    OrderNotifications notifications,
+    Conversations conversations,
     TimeProvider clock,
     ILogger<CustomOrderModel> logger) : PageModel
 {
@@ -45,8 +47,9 @@ public class CustomOrderModel(
     public bool PaymentIntentProcessing { get; private set; }
 
     public bool IsPaid =>
-        CustomRequest.Status is CustomRequestStatuses.Paid or CustomRequestStatuses.Completed ||
         Order.PaymentStatus == PaymentStatuses.Paid;
+
+    public bool IsRefunded => Order.PaymentStatus is PaymentStatuses.Refunded or PaymentStatuses.Refunding;
 
     public bool IsDeclinedByOwner => CustomRequest.Status == CustomRequestStatuses.Declined;
 
@@ -55,7 +58,7 @@ public class CustomOrderModel(
     public bool IsCancelled =>
         !IsPaid &&
         (CustomRequest.Status is CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired ||
-         Order.PaymentStatus is PaymentStatuses.Expired or PaymentStatuses.Failed or PaymentStatuses.Refunded);
+         Order.PaymentStatus is PaymentStatuses.Expired or PaymentStatuses.Failed || IsRefunded);
 
     public bool IsAwaitingPayment =>
         !IsPaid &&
@@ -64,7 +67,8 @@ public class CustomOrderModel(
         CustomRequest.Status == CustomRequestStatuses.Quoted &&
         Order.PaymentStatus == PaymentStatuses.Pending;
 
-    public bool IsProcessingPayment => IsAwaitingPayment && (JustPaid || PaymentIntentProcessing);
+    public bool IsProcessingPayment => 
+        IsAwaitingPayment && (PaymentIntentProcessing || (JustPaid && string.IsNullOrEmpty(ClientSecret)));
 
     public bool CanPayNow =>
         IsAwaitingPayment &&
@@ -151,8 +155,7 @@ public class CustomOrderModel(
             return NotFound();
         }
 
-        bool paid = row.PaymentStatus == PaymentStatuses.Paid ||
-                    row.RequestStatus is CustomRequestStatuses.Paid or CustomRequestStatuses.Completed;
+        bool paid = row.PaymentStatus == PaymentStatuses.Paid;
         return new JsonResult(new { paid, status = row.PaymentStatus, requestStatus = row.RequestStatus });
     }
 
@@ -190,8 +193,22 @@ public class CustomOrderModel(
         req.Order.PaymentStatus = PaymentStatuses.Expired;
         await db.SaveChangesAsync(cancellationToken);
 
+        await notifications.TellOwnerAsync(
+            $"{req.Name} said no to the price",
+            $"{req.Name} ({req.Email}) turned down the price for {req.Order.PickupDate:dddd, MMMM d}. There's nothing to bake.",
+            cancellationToken);
+
         TempData.Success("You've declined this custom order quote. No payment was taken.");
         return RedirectToPage("/CustomOrder", new { token });
+    }
+
+    /// <summary>Opens the conversation about this order. The link itself is what lets a guest in.</summary>
+    public async Task<IActionResult> OnPostAskAsync(string token, CancellationToken cancellationToken = default)
+    {
+        int? requestId = await db.CustomRequests.Where(r => r.QuoteToken == token).Select(r => (int?)r.Id).FirstOrDefaultAsync(cancellationToken);
+        return requestId is { } id && await conversations.AboutRequestAsync(id, cancellationToken) is { } conversation
+            ? RedirectToPage("/Messages/Thread", new { token = conversation.Token })
+            : NotFound();
     }
 
     private async Task TryLinkSignedInCustomerAsync(
@@ -234,6 +251,8 @@ public class CustomOrderModel(
 
         if (changed)
         {
+            await db.Conversations.Where(c => c.CustomRequestId == req.Id && c.CustomerId == null)
+                .ExecuteUpdateAsync(c => c.SetProperty(x => x.CustomerId, signedInUserId), cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
     }

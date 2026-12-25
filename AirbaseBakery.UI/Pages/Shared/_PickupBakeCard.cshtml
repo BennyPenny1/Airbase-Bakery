@@ -19,7 +19,8 @@
     bool isOwner = User.IsInRole(Roles.Owner);
     int minimum = Math.Max(1, product.MinimumQuantity);
     int maxOrderable = item.MaxOrderableQuantity;
-    bool canOrder = day.IsOrderable && !item.IsSoldOut && maxOrderable >= minimum;
+    bool paused = ViewData["OrdersPaused"] is true;
+    bool canOrder = !paused && day.IsOrderable && !item.IsSoldOut && maxOrderable >= minimum;
     int initialQty = canOrder ? Math.Clamp(minimum, 1, maxOrderable) : minimum;
 
     int unitPriceCents = item.EffectiveUnitPriceCents;
@@ -206,7 +207,7 @@
         {
             <div class="mt-auto pt-2">
                 <button type="button" class="m-btn m-btn--block" disabled>
-                    <span class="m-btn__label">@(item.IsSoldOut ? "Sold out" : day.IsOrderCutoffPassed ? "Ordering closed" : "Unavailable")</span>
+                    <span class="m-btn__label">@(paused ? "Ordering is paused" : item.IsSoldOut ? "Sold out" : day.IsOrderCutoffPassed ? "Ordering closed" : "Unavailable")</span>
                 </button>
             </div>
         }

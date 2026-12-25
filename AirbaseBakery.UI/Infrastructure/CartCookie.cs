@@ -15,7 +15,8 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     private readonly IDataProtector protector = protection.CreateProtector("AirbaseBakery.Cart.v1");
     private CartState? cached;
 
-    private sealed record CartState(DateOnly? PickupDate, Dictionary<int, int> Items);
+    /// <param name="Notice">What changed by itself since the customer last looked at the cart.</param>
+    private sealed record CartState(DateOnly? PickupDate, Dictionary<int, int> Items, string? Notice = null);
 
     private HttpContext Http => accessor.HttpContext ?? throw new InvalidOperationException("No active HTTP request.");
 
@@ -45,7 +46,8 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
                     }
 
                     var rawItems = JsonSerializer.Deserialize<Dictionary<int, int>>(itemsEl.GetRawText()) ?? [];
-                    cached = new CartState(date, CartLimits.Normalize(rawItems));
+                    string? notice = doc.RootElement.TryGetProperty("Notice", out JsonElement noticeEl) ? noticeEl.GetString() : null;
+                    cached = new CartState(date, CartLimits.Normalize(rawItems), notice);
                 }
                 else
                 {
@@ -71,7 +73,7 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     public void SetPickupDate(DateOnly? pickupDate)
     {
         CartState state = ReadState();
-        Write(new CartState(pickupDate, new Dictionary<int, int>(state.Items)));
+        Write(new CartState(pickupDate, new Dictionary<int, int>(state.Items), state.Notice));
     }
 
     public void Add(int productId, int quantity, DateOnly? pickupDate = null)
@@ -80,7 +82,7 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
         bool switchingDate = pickupDate.HasValue && state.PickupDate.HasValue && state.PickupDate != pickupDate;
         var cart = switchingDate ? new Dictionary<int, int>() : new Dictionary<int, int>(state.Items);
         cart[productId] = cart.GetValueOrDefault(productId) + Math.Max(quantity, 1);
-        Write(new CartState(pickupDate ?? state.PickupDate, cart));
+        Write(new CartState(pickupDate ?? state.PickupDate, cart, state.Notice));
     }
 
     public void Set(int productId, int quantity)
@@ -96,29 +98,25 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
             cart[productId] = quantity;
         }
 
-        Write(new CartState(cart.Count == 0 ? null : state.PickupDate, cart));
+        Write(new CartState(cart.Count == 0 ? null : state.PickupDate, cart, state.Notice));
     }
 
     public void Remove(int productId) => Set(productId, 0);
 
-    /// <summary>Reconciles the encrypted cookie with validated live items (no-op if response already started).</summary>
-    public void Sync(DateOnly? pickupDate, IReadOnlyDictionary<int, int> validItems)
+    /// <summary>Matches the cart to what can still be ordered, keeping a note to show the customer when that changed something.</summary>
+    public void Sync(DateOnly? pickupDate, IReadOnlyDictionary<int, int> validItems, string? notice = null) =>
+        Write(new CartState(pickupDate, CartLimits.Normalize(validItems), notice ?? ReadState().Notice));
+
+    /// <summary>The note about what changed, once.</summary>
+    public string? TakeNotice()
     {
-        Dictionary<int, int> normalized = CartLimits.Normalize(validItems);
-        DateOnly? effectiveDate = normalized.Count == 0 ? null : pickupDate;
-        cached = new CartState(effectiveDate, normalized);
-        if (Http.Response.HasStarted)
+        CartState state = ReadState();
+        if (state.Notice is not null)
         {
-            return;
+            Write(state with { Notice = null });
         }
 
-        if (cached.Items.Count == 0)
-        {
-            Http.Response.Cookies.Delete(CookieName);
-            return;
-        }
-
-        Write(cached);
+        return state.Notice;
     }
 
     public void Clear()
@@ -133,13 +131,13 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     private void Write(CartState state)
     {
         Dictionary<int, int> normalized = CartLimits.Normalize(state.Items);
-        cached = new CartState(normalized.Count == 0 ? null : state.PickupDate, normalized);
+        cached = new CartState(normalized.Count == 0 ? null : state.PickupDate, normalized, state.Notice);
         if (Http.Response.HasStarted)
         {
             return;
         }
 
-        if (cached.Items.Count == 0)
+        if (cached.Items.Count == 0 && cached.Notice is null)
         {
             Http.Response.Cookies.Delete(CookieName);
             return;

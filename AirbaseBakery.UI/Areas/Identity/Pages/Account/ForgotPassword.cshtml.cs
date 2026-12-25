@@ -37,7 +37,7 @@ public class ForgotPasswordModel(UserManager<IdentityUser> userManager, IEmailSe
         if (user is not null)
         {
             string code = await userManager.GeneratePasswordResetTokenAsync(user);
-            string callbackUrl = Url.EmailedAccountLink(
+            string callbackUrl = Url.EmailedLink(
                 "/Account/ResetPassword",
                 new { area = "Identity", code = EmailedLinks.Encode(code), email = user.Email },
                 siteOptions.Value);

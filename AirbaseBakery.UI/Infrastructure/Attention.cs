@@ -1,0 +1,47 @@
+using System.Security.Claims;
+using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Security;
+using AirbaseBakery.Core.Services;
+using Microsoft.EntityFrameworkCore;
+
+namespace AirbaseBakery.UI.Infrastructure;
+
+/// <summary>
+/// What is waiting on the person looking at the page. The menu, header and dashboard all read it from here, so
+/// their numbers always agree.
+/// </summary>
+public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpContextAccessor http)
+{
+    public sealed record Counts(int Messages, int Requests, int FailedEmails)
+    {
+        public static readonly Counts None = new(0, 0, 0);
+        public int Total => Messages + Requests + FailedEmails;
+    }
+
+    private Counts? cached;
+
+    private ClaimsPrincipal? User => http.HttpContext?.User;
+
+    public bool IsOwner => User?.IsInRole(Roles.Owner) == true;
+
+    public async Task<Counts> GetAsync()
+    {
+        if (cached is not null)
+        {
+            return cached;
+        }
+
+        if (User?.FindFirstValue(ClaimTypes.NameIdentifier) is not { } userId)
+        {
+            return cached = Counts.None;
+        }
+
+        return cached = IsOwner
+            ? new Counts(
+                await db.Conversations.CountAsync(c => c.NeedsReply),
+                await db.CustomRequests.CountAsync(r => r.Status == CustomRequestStatuses.New || (r.Status == string.Empty && r.HandledAt == null)),
+                (await progress.UntoldAsync()).Count)
+            : new Counts(await db.Conversations.CountAsync(c => c.CustomerId == userId && c.CustomerUnread), 0, 0);
+    }
+}

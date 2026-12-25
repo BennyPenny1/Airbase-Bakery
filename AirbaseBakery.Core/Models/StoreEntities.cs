@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel.DataAnnotations;
 
 namespace AirbaseBakery.Core.Models;
@@ -316,7 +317,8 @@ public class Order
     public DateTimeOffset? NotificationSentAt { get; set; }
     public string? NotificationError { get; set; }
 
-    [MaxLength(500)]
+    /// <summary>What to know when baking it: the note from checkout, or the whole request for a custom order.</summary>
+    [MaxLength(4000)]
     public string? CustomerNotes { get; set; }
 
     [MaxLength(40)]
@@ -348,7 +350,15 @@ public class Order
     /// <summary>Timestamp when the customer's order confirmation email was sent.</summary>
     public DateTimeOffset? CustomerConfirmationSentAt { get; set; }
 
+    /// <summary>When the customer was told it's ready. Null while they haven't been.</summary>
+    public DateTimeOffset? ReadyEmailSentAt { get; set; }
+
     public List<OrderItem> Items { get; set; } = [];
+
+    /// <summary>The items to bake and box, without charges such as a service fee.</summary>
+    [NotMapped]
+    public IEnumerable<OrderItem> Bakes => Items.Where(i => !i.IsFee);
+
     public long SubtotalCents => Items.Sum(x => x.GetLineTotalCents());
     public long TotalCents => Math.Max(0, SubtotalCents - DiscountCents);
 }
@@ -423,6 +433,9 @@ public class OrderItem
 
     public int? UnitCostCents { get; set; }
 
+    /// <summary>A charge, such as a service fee, rather than something to bake.</summary>
+    public bool IsFee { get; set; }
+
     public long GetLineTotalCents() => LineTotalCents ?? (long)UnitPriceCents * Quantity;
 }
 
@@ -442,6 +455,7 @@ public static class CustomRequestStatuses
     public const string Declined = "Declined";
     public const string RejectedByCustomer = "RejectedByCustomer";
     public const string Expired = "Expired";
+    public const string Refunded = "Refunded";
 }
 
 public class CustomRequest
@@ -849,29 +863,56 @@ public class EmailCampaign
     public DateTimeOffset? SentAt { get; set; }
 }
 
-/// <summary>A message submitted through the public Contact page.</summary>
-public class ContactMessage
+/// <summary>
+/// Everything a customer and the bakery have said to each other about one order, one custom request, or one question.
+/// </summary>
+public class Conversation
 {
     public int Id { get; set; }
 
-    [Required]
+    /// <summary>The unguessable part of the link that lets a guest read and answer without an account.</summary>
+    [MaxLength(64)]
+    public string Token { get; set; } = string.Empty;
+
+    [MaxLength(450)]
+    public string? CustomerId { get; set; }
+
     [MaxLength(200)]
     public string Name { get; set; } = string.Empty;
 
-    [Required]
     [MaxLength(254)]
     public string Email { get; set; } = string.Empty;
 
-    [Required]
     [MaxLength(120)]
     public string Topic { get; set; } = string.Empty;
 
-    [Required]
-    [MaxLength(4000)]
-    public string Message { get; set; } = string.Empty;
+    public int? OrderId { get; set; }
+    public Order? Order { get; set; }
+    public int? CustomRequestId { get; set; }
+    public CustomRequest? CustomRequest { get; set; }
 
-    public DateTimeOffset CreatedAt { get; set; }
-    public DateTimeOffset? HandledAt { get; set; }
+    /// <summary>The customer spoke last and the owner hasn't answered or put it aside.</summary>
+    public bool NeedsReply { get; set; }
+
+    /// <summary>The bakery wrote something the customer hasn't opened yet.</summary>
+    public bool CustomerUnread { get; set; }
+
+    public List<ConversationMessage> Messages { get; set; } = [];
+}
+
+public class ConversationMessage
+{
+    public const int MaxLength = 4000;
+
+    public int Id { get; set; }
+    public int ConversationId { get; set; }
+    public Conversation Conversation { get; set; } = null!;
+    public bool FromBakery { get; set; }
+
+    [MaxLength(MaxLength)]
+    public string Body { get; set; } = string.Empty;
+
+    public DateTimeOffset SentAt { get; set; }
 }
 
 /// <summary>

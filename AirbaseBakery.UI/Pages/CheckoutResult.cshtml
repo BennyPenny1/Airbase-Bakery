@@ -2,14 +2,14 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Infrastructure
 @model CheckoutResultModel
-@{ ViewData["Title"] = Model.Cancelled ? "Checkout cancelled" : Model.PaymentConfirmed ? "Payment confirmed" : "Payment processing"; }
-@if (!Model.Cancelled && !Model.PaymentConfirmed && Model.Order is not null)
+@{ ViewData["Title"] = Model.Cancelled ? "Checkout cancelled" : Model.PaymentConfirmed ? "Payment confirmed" : Model.Processing ? "Payment processing" : "Your payment"; }
+@if (Model.Processing)
 {
     @section Head {
         <noscript><meta http-equiv="refresh" content="4"/></noscript>
     }
 }
-<div class="panel text-center mx-auto py-5 checkout-result-panel @(Model.PaymentConfirmed ? "is-confirmed" : Model.Cancelled ? "is-cancelled" : "is-processing")">
+<div class="panel text-center mx-auto py-5 checkout-result-panel @(Model.PaymentConfirmed ? "is-confirmed" : Model.Processing ? "is-processing" : "is-cancelled")">
     <icon name="brand-mark" class="mb-3" size="72"/>
     @if (Model.Cancelled)
     {
@@ -22,11 +22,35 @@
             <span class="m-btn__label">Return to your cart</span>
         </a>
     }
+    else if (Model.CanRetry)
+    {
+        <h1 class="checkout-result-title mb-2">Your payment didn't go through</h1>
+        <p class="checkout-result-sub mb-4">You haven't been charged. Your rolls are still held for a few minutes.</p>
+        <a class="m-btn" asp-page="/Checkout" asp-route-orderId="@Model.Order!.Id">
+            <span class="m-btn__label">Try again</span>
+        </a>
+    }
+    else if (Model.TimedOut)
+    {
+        <h1 class="checkout-result-title mb-2">This checkout timed out</h1>
+        <p class="checkout-result-sub mb-4">You haven't been charged. The rolls went back on sale, so grab them again from your cart.</p>
+        <a class="m-btn" asp-page="/Cart">
+            <span class="m-btn__label">Return to your cart</span>
+        </a>
+    }
+    else if (Model.Refunded)
+    {
+        <h1 class="checkout-result-title mb-2">This order was refunded</h1>
+        <p class="checkout-result-sub mb-4">The money goes back to the card you paid with, usually within 5 to 10 days.</p>
+        <a class="m-btn" asp-page="/Orders">
+            <span class="m-btn__label">View my orders</span>
+        </a>
+    }
     else
     {
         @if (Model.PaymentConfirmed)
         {
-            <p class="m-text-3 mb-2">Oven preheating soon!</p>
+            <p class="m-text-3 mb-2" data-forget>Oven preheating soon!</p>
             <h1 class="checkout-result-title mb-2">Thank you for your order!</h1>
             <p class="checkout-result-lead mb-0">Your payment is confirmed.</p>
             @if (Model.Order is not null)
@@ -39,7 +63,7 @@
                     @if (!string.IsNullOrWhiteSpace(Model.VerificationCode))
                     {
                         <div class="p-3 border mb-3" style="background: var(--color-surface-brass); border-color: var(--color-secondary) !important;">
-                            <div class="small fw-bold text-uppercase" style="letter-spacing: 0.08em;">Verification code</div>
+                            <div class="small fw-bold text-uppercase" style="letter-spacing: 0.08em;">Pickup code</div>
                             <div class="fs-5 fw-bold font-monospace mb-1">@Model.VerificationCode</div>
                             <div class="small"><strong>Save this confirmation</strong> (also emailed to you) and show it at pickup as proof of purchase.</div>
                             <a class="m-btn btn-sm mt-2" asp-page="/Orders/Confirmation" asp-route-id="@Model.Order.Id">
@@ -47,14 +71,14 @@
                             </a>
                         </div>
                     }
-                    <p class="small text-muted mb-3">Pickup date: <strong>@Format.LongDate(Model.Order.PickupDate)</strong></p>
+                    <div class="mb-3"><partial name="_PickupDetails" model="Model.Order"/></div>
                     <ul class="list-unstyled mb-2 small">
                         @foreach (OrderItem item in Model.Order.Items)
                         {
                             long lineTotal = item.GetLineTotalCents();
                             bool hasVolumeDiscount = lineTotal < (long)item.UnitPriceCents * item.Quantity;
                             <li class="checkout-receipt__row d-flex justify-content-between py-2">
-                                <span>@item.Quantity &times; @item.ProductName@(hasVolumeDiscount ? " (volume pricing)" : string.Empty)</span>
+                                <span>@item.Quantity &times; @item.ProductName@(hasVolumeDiscount ? "" : string.Empty)</span>
                                 <span class="tabular-nums fw-bold">@Format.Money(lineTotal)</span>
                             </li>
                         }
@@ -96,9 +120,8 @@
                 <span class="status-pill status-Pending">Processing</span>
             </div>
             <h1 class="checkout-result-title mb-2">Thank you!</h1>
-            <p class="checkout-result-lead mb-2">I'm confirming your payment with Stripe.</p>
-            <p class="checkout-result-sub">Your order is confirmed once payment is verified. This page will update automatically
-                as soon as confirmation arrives.</p>
+            <p class="checkout-result-lead mb-2">Checking your payment.</p>
+            <p class="checkout-result-sub">This takes a few seconds. The page updates by itself.</p>
             @if (Model.Order is not null)
             {
                 <div id="payment-poll"
@@ -129,7 +152,7 @@
     }
 </div>
 
-@if (!Model.Cancelled && !Model.PaymentConfirmed && Model.Order is not null)
+@if (Model.Processing)
 {
     @section Scripts {
         <script src="~/js/payment-poll.js" asp-append-version="true" defer></script>

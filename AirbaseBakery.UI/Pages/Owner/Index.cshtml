@@ -7,55 +7,29 @@
 }
 <partial name="_OwnerNav"/>
 
-@{
-    int done = Model.Setup.Count(step => step.Done);
-}
-@if (done < Model.Setup.Count)
-{
-    <section class="panel setup-panel mb-4" aria-labelledby="setup-heading">
-        <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
-            <h2 id="setup-heading" class="h5 mb-0">Getting started</h2>
-            <span class="small text-muted">@done of @Model.Setup.Count done</span>
-        </div>
-        <ul class="setup-list">
-            @foreach (IndexModel.SetupStep step in Model.Setup.OrderBy(step => step.Done))
+<section class="needs-you mb-4" aria-labelledby="needs-you-heading">
+    <h2 id="needs-you-heading" class="h4 mb-2">@(Model.Waiting.Count > 0 ? "Needs you" : "You're all caught up")</h2>
+    @if (Model.Waiting.Count > 0)
+    {
+        <ul class="needs-you__list">
+            @foreach (IndexModel.NeedsYou item in Model.Waiting)
             {
-                <li class="setup-step @(step.Done ? "is-done" : string.Empty)">
-                    <span class="setup-step__mark" aria-hidden="true">
-                        @if (step.Done)
-                        {
-                            <icon name="check" size="13"/>
-                        }
-                    </span>
-                    @if (step.Done)
-                    {
-                        <span>@step.Title <span class="visually-hidden">(done)</span></span>
-                    }
-                    else
-                    {
-                        <div>
-                            <a class="setup-step__link" href="@step.Url">@step.Title</a>
-                            <div class="small text-muted">@step.Why</div>
-                        </div>
-                    }
+                <li>
+                    <a class="needs-you__row" href="@item.Url">
+                        <strong class="needs-you__count tabular-nums">@item.Count</strong>
+                        <span>@(item.Count == 1 ? item.One : item.Many)</span>
+                        <span class="needs-you__action">@item.Action &rarr;</span>
+                    </a>
                 </li>
             }
         </ul>
-    </section>
-}
+    }
+</section>
 
 @if (Model.StripeTestMode)
 {
     <div class="alert alert-info mb-4">
         <strong>Stripe test mode:</strong> checkout works, but no real money is taken. Switch to live keys when you're ready to sell.
-    </div>
-}
-
-@if (Model.FailedNotifications > 0)
-{
-    <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-        <span>@Model.FailedNotifications paid order email@(Model.FailedNotifications == 1 ? "" : "s") couldn't be sent. Orders are safe and can be retried.</span>
-        <a class="btn btn-sm btn-accent" asp-page="/Owner/Orders">Review orders</a>
     </div>
 }
 
@@ -67,7 +41,7 @@
             <p class="next-bake__when">@bake.When</p>
             <h2 id="next-bake-heading" class="next-bake__date">@Format.ShortDate(bake.Day.PickupDay.Date)</h2>
             <p class="mb-0">
-                @(string.IsNullOrWhiteSpace(bake.Day.PickupDay.PickupWindow) ? "No pickup window set" : bake.Day.PickupDay.PickupWindow)
+                @(bake.Day.IsPrivate ? "Custom orders only" : string.IsNullOrWhiteSpace(bake.Day.PickupDay.PickupWindow) ? "No pickup hours set" : bake.Day.PickupDay.PickupWindow)
                 <br/>
                 @(bake.Day.IsOrderable ? "Still taking orders" : "Orders are closed")
             </p>
@@ -109,27 +83,57 @@
     </section>
 }
 
+@{
+    int done = Model.Setup.Count(step => step.Done);
+}
+@if (done < Model.Setup.Count)
+{
+    <section class="panel setup-panel mb-4" aria-labelledby="setup-heading">
+        <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+            <h2 id="setup-heading" class="h5 mb-0">Getting started</h2>
+            <span class="small text-muted">@done of @Model.Setup.Count done</span>
+        </div>
+        <ul class="setup-list">
+            @foreach (IndexModel.SetupStep step in Model.Setup.OrderBy(step => step.Done))
+            {
+                <li class="setup-step @(step.Done ? "is-done" : string.Empty)">
+                    <span class="setup-step__mark" aria-hidden="true">
+                        @if (step.Done)
+                        {
+                            <icon name="check" size="13"/>
+                        }
+                    </span>
+                    @if (step.Done)
+                    {
+                        <span>@step.Title <span class="visually-hidden">(done)</span></span>
+                    }
+                    else
+                    {
+                        <div>
+                            <a class="setup-step__link" href="@step.Url">@step.Title</a>
+                            <div class="small text-muted">@step.Why</div>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
 <div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3">
+    <div class="col-sm-4">
         <a class="stat-card @(Model.OrdersToPrepare > 0 ? "attention" : string.Empty)" asp-page="/Owner/Orders">
             <span class="value tabular-nums">@Model.OrdersToPrepare</span>
-            <span class="label">Orders to prepare</span>
+            <span class="label">Orders to make</span>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
-        <a class="stat-card @(Model.NewRequests > 0 ? "attention" : string.Empty)"
-           asp-page="/Owner/CustomRequests">
-            <span class="value tabular-nums">@Model.NewRequests</span>
-            <span class="label">Custom requests</span>
-        </a>
-    </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-sm-4">
         <a class="stat-card" asp-page="/Owner/Emails">
             <span class="value tabular-nums">@Model.SubscriberCount</span>
             <span class="label">Pickup alert subscribers</span>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-sm-4">
         <a class="stat-card" asp-page="/Owner/Financials">
             <span class="value tabular-nums">@Format.Money(Model.Revenue30Days)</span>
             <span class="label">Sales (last 30 days)</span>

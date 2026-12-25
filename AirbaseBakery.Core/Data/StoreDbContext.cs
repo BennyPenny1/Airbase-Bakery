@@ -33,7 +33,8 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<PickupDayItem> PickupDayItems => Set<PickupDayItem>();
     public DbSet<PickupSubscriber> PickupSubscribers => Set<PickupSubscriber>();
     public DbSet<EmailCampaign> EmailCampaigns => Set<EmailCampaign>();
-    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
     public DbSet<SiteTheme> SiteThemes => Set<SiteTheme>();
     public DbSet<SavedThemePalette> SavedThemePalettes => Set<SavedThemePalette>();
     public DbSet<ProductIngredient> ProductIngredients => Set<ProductIngredient>();
@@ -98,7 +99,21 @@ public class StoreDbContext : IdentityDbContext
             .HasForeignKey(x => x.PickupDayId)
             .OnDelete(DeleteBehavior.SetNull);
         builder.Entity<EmailCampaign>().HasIndex(x => x.CreatedAt);
-        builder.Entity<ContactMessage>().HasIndex(x => x.CreatedAt);
+
+        builder.Entity<Conversation>().HasIndex(x => x.Token).IsUnique();
+        builder.Entity<Conversation>().HasIndex(x => x.CustomerId);
+        builder.Entity<Conversation>().HasIndex(x => x.OrderId).IsUnique();
+        builder.Entity<Conversation>().HasIndex(x => x.CustomRequestId).IsUnique();
+        builder.Entity<Conversation>()
+            .HasOne(x => x.Order)
+            .WithMany()
+            .HasForeignKey(x => x.OrderId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<Conversation>()
+            .HasOne(x => x.CustomRequest)
+            .WithMany()
+            .HasForeignKey(x => x.CustomRequestId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.Entity<ProductIngredient>()
             .HasOne(x => x.Product)

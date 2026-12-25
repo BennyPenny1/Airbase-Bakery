@@ -99,24 +99,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ContactMessages",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    Name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
-                    Email = table.Column<string>(type: "TEXT", maxLength: 254, nullable: false),
-                    Topic = table.Column<string>(type: "TEXT", maxLength: 120, nullable: false),
-                    Message = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
-                    HandledAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ContactMessages", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "CustomerProfiles",
                 columns: table => new
                 {
@@ -182,7 +164,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                     NotificationAttempts = table.Column<int>(type: "INTEGER", nullable: false),
                     NotificationSentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
                     NotificationError = table.Column<string>(type: "TEXT", nullable: true),
-                    CustomerNotes = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    CustomerNotes = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: true),
                     PromoCode = table.Column<string>(type: "TEXT", maxLength: 40, nullable: true),
                     DiscountCents = table.Column<long>(type: "INTEGER", nullable: false),
                     IsCustomOrder = table.Column<bool>(type: "INTEGER", nullable: false),
@@ -193,7 +175,8 @@ namespace AirbaseBakery.Core.Data.Migrations
                     RefundReason = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
                     RefundedBy = table.Column<string>(type: "TEXT", maxLength: 32, nullable: true),
                     ConfirmationCode = table.Column<string>(type: "TEXT", maxLength: 32, nullable: true),
-                    CustomerConfirmationSentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
+                    CustomerConfirmationSentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    ReadyEmailSentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -634,7 +617,8 @@ namespace AirbaseBakery.Core.Data.Migrations
                     Quantity = table.Column<int>(type: "INTEGER", nullable: false),
                     UnitPriceCents = table.Column<int>(type: "INTEGER", nullable: false),
                     LineTotalCents = table.Column<long>(type: "INTEGER", nullable: true),
-                    UnitCostCents = table.Column<int>(type: "INTEGER", nullable: true)
+                    UnitCostCents = table.Column<int>(type: "INTEGER", nullable: true),
+                    IsFee = table.Column<bool>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -808,6 +792,39 @@ namespace AirbaseBakery.Core.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "Conversations",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    Token = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
+                    CustomerId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    Email = table.Column<string>(type: "TEXT", maxLength: 254, nullable: false),
+                    Topic = table.Column<string>(type: "TEXT", maxLength: 120, nullable: false),
+                    OrderId = table.Column<int>(type: "INTEGER", nullable: true),
+                    CustomRequestId = table.Column<int>(type: "INTEGER", nullable: true),
+                    NeedsReply = table.Column<bool>(type: "INTEGER", nullable: false),
+                    CustomerUnread = table.Column<bool>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Conversations", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Conversations_CustomRequests_CustomRequestId",
+                        column: x => x.CustomRequestId,
+                        principalTable: "CustomRequests",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
+                        name: "FK_Conversations_Orders_OrderId",
+                        column: x => x.OrderId,
+                        principalTable: "Orders",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "CustomRequestImages",
                 columns: table => new
                 {
@@ -881,6 +898,28 @@ namespace AirbaseBakery.Core.Data.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "ConversationMessages",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    ConversationId = table.Column<int>(type: "INTEGER", nullable: false),
+                    FromBakery = table.Column<bool>(type: "INTEGER", nullable: false),
+                    Body = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: false),
+                    SentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ConversationMessages", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ConversationMessages_Conversations_ConversationId",
+                        column: x => x.ConversationId,
+                        principalTable: "Conversations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
             migrationBuilder.InsertData(
                 table: "CommonQuestions",
                 columns: new[] { "Id", "Answer", "Question", "SortOrder" },
@@ -941,9 +980,32 @@ namespace AirbaseBakery.Core.Data.Migrations
                 column: "SortOrder");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ContactMessages_CreatedAt",
-                table: "ContactMessages",
-                column: "CreatedAt");
+                name: "IX_ConversationMessages_ConversationId",
+                table: "ConversationMessages",
+                column: "ConversationId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Conversations_CustomerId",
+                table: "Conversations",
+                column: "CustomerId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Conversations_CustomRequestId",
+                table: "Conversations",
+                column: "CustomRequestId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Conversations_OrderId",
+                table: "Conversations",
+                column: "OrderId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Conversations_Token",
+                table: "Conversations",
+                column: "Token",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_CustomRequestImages_CustomRequestId",
@@ -1152,7 +1214,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                 name: "ContactChannels");
 
             migrationBuilder.DropTable(
-                name: "ContactMessages");
+                name: "ConversationMessages");
 
             migrationBuilder.DropTable(
                 name: "CustomerProfiles");
@@ -1221,7 +1283,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                 name: "AspNetUsers");
 
             migrationBuilder.DropTable(
-                name: "CustomRequests");
+                name: "Conversations");
 
             migrationBuilder.DropTable(
                 name: "NextOrderRequests");
@@ -1233,10 +1295,13 @@ namespace AirbaseBakery.Core.Data.Migrations
                 name: "PromoCodes");
 
             migrationBuilder.DropTable(
-                name: "Orders");
+                name: "CustomRequests");
 
             migrationBuilder.DropTable(
                 name: "PickupDays");
+
+            migrationBuilder.DropTable(
+                name: "Orders");
         }
     }
 }

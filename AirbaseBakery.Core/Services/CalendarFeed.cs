@@ -95,7 +95,7 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
     }
 
     /// <summary>One customer's pickup, for the "Add to calendar" button on their confirmation.</summary>
-    public static string BuildPickup(Order order, string? pickupWindow, string? confirmationCode, DateTimeOffset now)
+    public static string BuildPickup(Order order, PickupPlace place, string? confirmationCode, DateTimeOffset now)
     {
         string items = string.Join(", ", order.Items.Select(i => $"{i.Quantity}× {i.ProductName}"));
         var ics = new StringBuilder();
@@ -109,8 +109,8 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
             $"pickup-{order.Id}@airbasebakery",
             now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'"),
             order.PickupDate,
-            string.IsNullOrWhiteSpace(pickupWindow) ? "Airbase Bakery pickup" : $"Airbase Bakery pickup, {pickupWindow}",
-            $"Order #{order.Id}: {items}" + (string.IsNullOrWhiteSpace(confirmationCode) ? string.Empty : $"\nConfirmation code: {confirmationCode}"),
+            place.Hours is null ? "Airbase Bakery pickup" : $"Airbase Bakery pickup, {place.Hours}",
+            $"Order #{order.Id}: {items}" + (place.Where is null ? string.Empty : $"\nWhere: {place.Where}") + (string.IsNullOrWhiteSpace(confirmationCode) ? string.Empty : $"\nConfirmation code: {confirmationCode}"),
             "TRANSPARENT");
         Line("END:VCALENDAR");
         return ics.ToString();

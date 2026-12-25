@@ -63,6 +63,11 @@ public sealed record PickupDaySnapshot(
     bool IsAtOrderCapacity,
     int TotalReserved)
 {
+    /// <summary>A day with custom orders only, which was never opened to everyone.</summary>
+    public static PickupDaySnapshot Private(DateOnly date) =>
+        new(new PickupDay { Date = date, Title = "Custom orders only" }, [], 0, true, false, 0);
+
+    public bool IsPrivate => PickupDay.Id == 0;
 
     public int? TotalStockLimit
     {
