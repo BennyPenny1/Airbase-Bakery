@@ -125,6 +125,13 @@
             }
         }
 
+        var samplePick = document.getElementById("sample-select");
+        function showSampleWhen() {
+            document.getElementById("sample-when").textContent = samplePick.selectedOptions[0].dataset.when;
+        }
+        samplePick.addEventListener("change", showSampleWhen);
+        showSampleWhen(); // The browser may have restored another choice.
+
         form.addEventListener("input", render);
         form.addEventListener("change", function (e) {
             if (e.target.id === "studio-pickup-select" || e.target.name === "Compose.Audience") {

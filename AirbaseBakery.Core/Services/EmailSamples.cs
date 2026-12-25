@@ -32,7 +32,7 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
         new("password-reset", "Password reset", "When a customer forgets their password")
     ];
 
-    /// <summary>Sends one sample, or every sample when <paramref name="key"/> is null. The message is safe to show the owner.</summary>
+    /// <summary>Sends one sample. The message is safe to show the owner.</summary>
     public async Task<(bool Success, string Message)> SendAsync(
         string? key,
         string recipient,
@@ -44,28 +44,25 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
             return (false, "Email sending isn't set up yet, so no sample was sent.");
         }
 
-        List<EmailSample> chosen = All.Where(s => key is null || s.Key == key).ToList();
-        if (chosen.Count == 0)
+        EmailSample? chosen = All.FirstOrDefault(s => s.Key == key);
+        if (chosen is null)
         {
             return (false, "That sample email doesn't exist.");
         }
 
         EmailLook look = await brand.GetLookAsync(cancellationToken);
-        List<EmailMessage> messages = chosen
-            .Select(s => Write(s.Key, recipient, origin.TrimEnd('/'), look))
-            .Select(m => m with { Subject = "[Sample] " + m.Subject })
-            .ToList();
-
-        IReadOnlyList<EmailDeliveryException?> failures = await email.SendAllAsync(messages, cancellationToken);
-        if (failures.FirstOrDefault(f => f is not null) is { } failure)
+        EmailMessage message = Write(chosen.Key, recipient, origin.TrimEnd('/'), look);
+        try
         {
-            logger.LogError(failure, "Failed to send {Count} sample emails", failures.Count(f => f is not null));
-            return (false, "Could not send every sample. " + failure.Message);
+            await email.SendAsync(message with { Subject = "[Sample] " + message.Subject }, cancellationToken);
+        }
+        catch (EmailDeliveryException failure)
+        {
+            logger.LogError(failure, "Failed to send the {Sample} sample email", chosen.Key);
+            return (false, "Could not send the sample. " + failure.Message);
         }
 
-        return (true, chosen.Count == 1
-            ? $"Sent the \"{chosen[0].Name}\" sample to {recipient}."
-            : $"Sent {chosen.Count} sample emails to {recipient}.");
+        return (true, $"Sent the \"{chosen.Name}\" sample to {recipient}.");
     }
 
     private EmailMessage Write(string key, string to, string origin, EmailLook look)

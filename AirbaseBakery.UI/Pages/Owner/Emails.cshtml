@@ -194,30 +194,24 @@
 </form>
 
 <section class="panel mb-4" id="samples" aria-labelledby="samples-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-        <div>
+    <div class="row g-3">
+        <div class="col-lg-5">
             <h2 id="samples-heading" class="h5 mb-1">See what customers get</h2>
             <p class="small text-muted mb-0">Sends a copy with made-up order details to <strong>@Model.OwnerEmail</strong>. Customers get nothing.</p>
         </div>
-        <form method="post" asp-page-handler="SendSample">
-            <button type="submit" class="btn btn-outline-primary btn-sm">Send me all @EmailSamples.All.Count of them</button>
+        <form method="post" asp-page-handler="SendSample" class="col-lg-7">
+            <div class="d-flex gap-2">
+                <select class="form-select" id="sample-select" name="key" aria-label="Email to send yourself" aria-describedby="sample-when">
+                    @foreach (EmailSample sample in EmailSamples.All)
+                    {
+                        <option value="@sample.Key" data-when="@sample.When" selected="@(sample == Model.ChosenSample)">@sample.Name</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-outline-primary text-nowrap">Send me one</button>
+            </div>
+            <p class="small text-muted mt-2 mb-0" id="sample-when" aria-live="polite">@Model.ChosenSample.When</p>
         </form>
     </div>
-    <ul class="list-unstyled mb-0">
-        @foreach (EmailSample sample in EmailSamples.All)
-        {
-            <li class="studio-row">
-                <div class="studio-row-text">
-                    <div class="fw-semibold small">@sample.Name</div>
-                    <div class="small text-muted">@sample.When</div>
-                </div>
-                <form method="post" asp-page-handler="SendSample">
-                    <input type="hidden" name="key" value="@sample.Key"/>
-                    <button type="submit" class="btn btn-outline-secondary btn-sm text-nowrap" aria-label="Send me the @sample.Name sample">Send me one</button>
-                </form>
-            </li>
-        }
-    </ul>
 </section>
 
 <!-- Subscribers + Campaign History -->

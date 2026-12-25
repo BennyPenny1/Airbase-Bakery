@@ -95,7 +95,14 @@ public class EmailsModel(
         public string? Name { get; set; }
     }
 
-    public Task OnGetAsync(int? pickupDayId = null, string? audience = null) => StartEmailAsync(pickupDayId, audience);
+    /// <summary>The sample picked in the dropdown; it stays picked after sending one.</summary>
+    public EmailSample ChosenSample { get; private set; } = EmailSamples.All[0];
+
+    public Task OnGetAsync(int? pickupDayId = null, string? audience = null, string? sample = null)
+    {
+        ChosenSample = EmailSamples.All.FirstOrDefault(s => s.Key == sample) ?? ChosenSample;
+        return StartEmailAsync(pickupDayId, audience);
+    }
 
     private async Task StartEmailAsync(int? pickupDayId = null, string? audience = null)
     {
@@ -194,11 +201,11 @@ public class EmailsModel(
         return RedirectToPage();
     }
 
-    /// <summary>Sends the owner a sample of one customer email, or of all of them when no key is given.</summary>
+    /// <summary>Sends the owner a sample of one customer email.</summary>
     public async Task<IActionResult> OnPostSendSampleAsync(string? key)
     {
         (bool success, string message) = await samples.SendAsync(
-            string.IsNullOrWhiteSpace(key) ? null : key,
+            key,
             OwnInbox(),
             $"{Request.Scheme}://{Request.Host}",
             HttpContext.RequestAborted);
@@ -211,7 +218,7 @@ public class EmailsModel(
             TempData.Error(message);
         }
 
-        return RedirectToPage(null, null, null, "samples");
+        return RedirectToPage(null, null, new { sample = key }, "samples");
     }
 
     public async Task<IActionResult> OnPostAddSubscriberAsync()

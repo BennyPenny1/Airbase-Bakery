@@ -16,6 +16,9 @@ public class EmailSampleTests
         new Dictionary<string, string?> { ["Email:Owner"] = Inbox, ["Stripe:PublicOrigin"] = origin },
         emailDelivery: email);
 
+    private static Task<HttpResponseMessage> SendSampleAsync(HttpClient owner, string key) =>
+        owner.PostFormAsync(Studio, new Dictionary<string, string> { ["key"] = key }, $"{Studio}?handler=SendSample");
+
     [Test]
     public async Task OwnerCanSendThemselvesEveryCustomerEmailWithTheirLogo()
     {
@@ -29,7 +32,10 @@ public class EmailSampleTests
             await db.SaveChangesAsync();
         }
 
-        await owner.PostFormAsync(Studio, [], $"{Studio}?handler=SendSample");
+        foreach (EmailSample sample in EmailSamples.All)
+        {
+            await SendSampleAsync(owner, sample.Key);
+        }
 
         email.Sent.Should().HaveCount(EmailSamples.All.Count);
         email.Sent.Should().OnlyContain(m =>
@@ -39,7 +45,7 @@ public class EmailSampleTests
             !m.Html.Contains("{{"));
 
         email.Sent.Clear();
-        await owner.PostFormAsync(Studio, new Dictionary<string, string> { ["key"] = "refund" }, $"{Studio}?handler=SendSample");
+        (await SendSampleAsync(owner, "refund")).Location().Should().Contain("sample=refund").And.EndWith("#samples");
         email.Sent.Should().ContainSingle().Which.Subject.Should().Contain("Refund");
     }
 
@@ -50,7 +56,7 @@ public class EmailSampleTests
         using StoreFactory factory = Create(email, "https://localhost:7062");
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        await owner.PostFormAsync(Studio, [], $"{Studio}?handler=SendSample");
+        await SendSampleAsync(owner, "order-confirmed");
 
         email.Sent.Should().NotBeEmpty().And.OnlyContain(m => !m.Html!.Contains("<img"));
     }
@@ -63,7 +69,7 @@ public class EmailSampleTests
         HttpClient customer = factory.CreateBrowser();
         await customer.RegisterAsync("customer@example.com", fullName: "Cam Customer");
 
-        await customer.PostFormAsync("/Contact", [], $"{Studio}?handler=SendSample");
+        await customer.PostFormAsync("/Contact", new Dictionary<string, string> { ["key"] = "refund" }, $"{Studio}?handler=SendSample");
 
         email.Sent.Should().BeEmpty();
     }
