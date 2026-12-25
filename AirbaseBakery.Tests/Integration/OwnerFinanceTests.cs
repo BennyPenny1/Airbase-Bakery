@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
+using AirbaseBakery.UI.Infrastructure;
 using AirbaseBakery.UI.Pages.Owner;
 using Microsoft.EntityFrameworkCore;
 
@@ -261,6 +262,74 @@ public class OwnerFinanceTests
         Enumerable.Range(0, PaymentMethods.All.Count + 1).Select(i => FinancialsModel.FlowColor(i)).Should().OnlyHaveUniqueItems();
         Enumerable.Range(0, PurchaseCategories.All.Count + 1).Select(i => FinancialsModel.FlowColor(i, besideProfit: true)).Should()
             .OnlyHaveUniqueItems().And.NotContain(FinancialsModel.FlowColor(1), "that one is for profit");
+    }
+
+    [Test]
+    public void MoneyFlowAddsUpFromHowPeoplePaidToWhatIsKept()
+    {
+        MoneyFlow flow = MoneyFlow.Build(Amounts(("Cash", 3000), ("Online", 7000)), Amounts(("Packaging", 1000), ("Baking costs", 2500), ("Marketing", 0)));
+
+        FlowOf(flow).Should().Equal(
+            ("Online", "Sales", 7000), ("Cash", "Sales", 3000), ("Sales", "What you keep", 6500), ("Sales", "Costs", 3500),
+            ("Costs", "Baking costs", 2500), ("Costs", "Packaging", 1000));
+        MoneyFlow.Node kept = flow.Nodes.Single(n => n.Label == MoneyFlow.Kept);
+        (kept.Amount, kept.Share, flow.ShareOf).Should().Be(("$65.00", "65%", "sales"));
+        ShouldBalance(flow);
+    }
+
+    [Test]
+    public void MoneyFlowShowsCostsThatSalesDidNotCover()
+    {
+        MoneyFlow flow = MoneyFlow.Build(Amounts(("Cash", 1000)), Amounts(("Equipment", 3000), ("Packaging", 1000)));
+
+        FlowOf(flow).Should().Equal(
+            ("Cash", "Sales", 1000), ("Sales", "Costs", 1000), ("Uncovered costs", "Costs", 3000),
+            ("Costs", "Equipment", 3000), ("Costs", "Packaging", 1000));
+        flow.ShareOf.Should().Be("costs", "a share of sales would pass 100%");
+        ShouldBalance(flow);
+    }
+
+    [Test]
+    public void MoneyFlowCopesWithOnlyOneSideOrNothing()
+    {
+        FlowOf(MoneyFlow.Build(Amounts(("Cash", 1000)), [])).Should().Equal(("Cash", "Sales", 1000), ("Sales", "What you keep", 1000));
+        FlowOf(MoneyFlow.Build([], Amounts(("Equipment", 500)))).Should().Equal(("Uncovered costs", "Equipment", 500));
+        FlowOf(MoneyFlow.Build(Amounts(("Cash", 500)), Amounts(("Equipment", 500)))).Should()
+            .Equal(("Cash", "Sales", 500), ("Sales", "Equipment", 500));
+        MoneyFlow.Build([], []).Nodes.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task MoneyFlowIsReadableWithoutThePictureOrSaysThereIsNothingYet()
+    {
+        using var factory = new StoreFactory();
+        int rollId = await SeedRollAsync(factory);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync("/Owner/Financials")).Should().Contain("Your money picture will appear here").And.NotContain("id=\"finance-flow\"");
+
+        await AddPaymentAsync(owner, rollId);
+
+        (await owner.GetStringAsync("/Owner/Financials")).Should().Contain("id=\"finance-flow\"")
+            .And.MatchRegex(@"<td[^>]*>Sales</td>\s*<td[^>]*>What you keep</td>\s*<td[^>]*>\$28\.50</td>\s*<td[^>]*>78\.1%</td>")
+            .And.MatchRegex(@"<td[^>]*>Sales</td>\s*<td[^>]*>Baking costs</td>\s*<td[^>]*>\$8\.00</td>");
+    }
+
+    private static KeyValuePair<string, long>[] Amounts(params (string Label, long Cents)[] amounts) =>
+        [.. amounts.Select(a => KeyValuePair.Create(a.Label, a.Cents))];
+
+    private static IEnumerable<(string From, string To, long Cents)> FlowOf(MoneyFlow flow) =>
+        flow.Links.Select(l => (flow.Nodes[l.From].Label, flow.Nodes[l.To].Label, l.Cents));
+
+    /// <summary>Everything joined to a node, on either side, adds up to the node.</summary>
+    private static void ShouldBalance(MoneyFlow flow)
+    {
+        for (int i = 0; i < flow.Nodes.Count; i++)
+        {
+            foreach (IGrouping<bool, MoneyFlow.Link> side in flow.Links.Where(l => l.From == i || l.To == i).GroupBy(l => l.From == i))
+            {
+                side.Sum(l => l.Cents).Should().Be(flow.Nodes[i].Cents, flow.Nodes[i].Label);
+            }
+        }
     }
 
     [Test]

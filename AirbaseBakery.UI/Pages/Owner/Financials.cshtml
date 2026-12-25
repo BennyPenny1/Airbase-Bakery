@@ -134,7 +134,7 @@
     </div>
 }
 
-<!-- Hero Cash Flow Sankey (Payment Channels -> Cost & Expense Categories + Net Profit) -->
+<!-- Money flow (how people paid -> sales -> what is kept and each kind of cost) -->
 <section class="panel mb-4" aria-labelledby="money-flow-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
         <div>
@@ -151,48 +151,37 @@
         </div>
     </div>
 
-    @if (Model.SankeyIn.Count == 0 && Model.SankeyOut.Count == 0)
+    @if (Model.Flow.Nodes.Count == 0)
     {
-        <div class="chart-empty">Your cash flow diagram will appear once sales or purchases are recorded in this timeframe.</div>
+        <div class="chart-empty">Your money picture will appear here once there are sales or costs in these dates.</div>
     }
     else
     {
-        <div class="row g-3 align-items-center">
-            <div class="col-6 col-md-3">
-                <h3 class="h6 text-muted mb-2">@(Model.EstimatedNet < 0 ? "Sales & shortfall" : "Revenue sources")</h3>
-                <ul id="finance-in" class="list-unstyled small mb-0 finance-legend-list">
-                    @for (int i = 0; i < Model.SankeyIn.Count; i++)
-                    {
-                        (string label, long cents) = Model.SankeyIn[i];
-                        string token = string.Equals(label, "Uncovered costs", StringComparison.OrdinalIgnoreCase)
-                            ? "var(--color-error)"
-                            : FinancialsModel.FlowColor(i);
-                        <li data-cents="@cents" data-color="@token">
-                            <span class="legend-dot" style="background: @token"></span>
-                            <span>@label <strong class="d-block tabular-nums">@Format.Money(cents)</strong></span>
-                        </li>
-                    }
-                </ul>
-            </div>
-            <div class="col-12 col-md-6 order-first order-md-0">
-                <canvas id="finance-flow" aria-hidden="true" class="w-100 d-block finance-flow-chart"></canvas>
-            </div>
-            <div class="col-6 col-md-3">
-                <h3 class="h6 text-muted mb-2">Expenses &amp; net profit</h3>
-                <ul id="finance-out" class="list-unstyled small mb-0 finance-legend-list">
-                    @for (int i = 0; i < Model.SankeyOut.Count; i++)
-                    {
-                        (string label, long cents) = Model.SankeyOut[i];
-                        string token = label.StartsWith("Estimated net", StringComparison.OrdinalIgnoreCase)
-                            ? "var(--color-secondary)"
-                            : FinancialsModel.FlowColor(i, besideProfit: true);
-                        <li data-cents="@cents" data-color="@token">
-                            <span class="legend-dot" style="background: @token"></span>
-                            <span>@label <strong class="d-block tabular-nums">@Format.Money(cents)</strong></span>
-                        </li>
-                    }
-                </ul>
-            </div>
+        <div id="finance-flow" class="finance-flow" aria-hidden="true"></div>
+        <script id="finance-flow-data" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Flow, System.Text.Json.JsonSerializerOptions.Web))</script>
+        <div class="visually-hidden">
+            <table>
+                <caption>Where the money goes</caption>
+                <thead>
+                <tr>
+                    <th scope="col">From</th>
+                    <th scope="col">To</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Share of @Model.Flow.ShareOf</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (MoneyFlow.Link link in Model.Flow.Links)
+                {
+                    <tr>
+                        <td>@Model.Flow.Nodes[link.From].Label</td>
+                        <td>@Model.Flow.Nodes[link.To].Label</td>
+                        <td>@link.Amount</td>
+                        <td>@link.Share</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
         </div>
     }
 </section>

@@ -1,5 +1,66 @@
-.finance-flow-chart {
-    height: 15rem;
+/*
+ * finance-flow.js draws the picture and sets its height; min-height holds the space until then. It keeps the theme's
+ * colors, on its own paper, when Windows contrast themes recolor the rest of the page.
+ */
+.finance-flow {
+    position: relative;
+    min-height: 24rem;
+    background: var(--color-surface);
+    font-family: var(--font-2);
+    font-size: var(--text-xs);
+    forced-color-adjust: none;
+}
+
+.finance-flow ::deep svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+}
+
+.finance-flow ::deep text {
+    fill: var(--color-on-surface);
+}
+
+.finance-flow ::deep .flow-amount {
+    font-weight: 700;
+    font-variant-numeric: lining-nums;
+}
+
+/* No stronger than this: the labels on top stay readable (AA) in every built-in palette. */
+.finance-flow ::deep .flow-ribbon {
+    fill-opacity: 0.36;
+}
+
+.finance-flow ::deep .is-lit .flow-ribbon:not(.is-on) {
+    fill-opacity: 0.08;
+}
+
+.finance-flow ::deep .is-lit .flow-node:not(.is-on) {
+    opacity: 0.35;
+}
+
+.finance-flow ::deep .flow-tip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: 16rem;
+    padding: var(--sp-2) var(--sp-3);
+    background: var(--color-primary);
+    color: var(--color-surface);
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
+
+.finance-flow ::deep .flow-tip strong {
+    display: block;
+    font-variant-numeric: lining-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .finance-flow ::deep .flow-ribbon,
+    .finance-flow ::deep .flow-node {
+        transition: fill-opacity 0.15s, opacity 0.15s;
+    }
 }
 
 .lifetime-strip {
@@ -97,27 +158,6 @@
     color: var(--color-muted);
     font-family: var(--font-2);
     font-size: var(--text-sm);
-}
-
-.finance-legend-list li {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-2);
-    font-family: var(--font-2);
-}
-
-.finance-legend-list li:last-child {
-    margin-bottom: 0;
-}
-
-.legend-dot {
-    width: 12px;
-    height: 12px;
-    border-radius: var(--radius-pill);
-    border: 1.5px solid var(--color-primary);
-    flex: none;
-    margin-top: var(--sp-1);
 }
 
 @media (max-width: 1199.98px) {

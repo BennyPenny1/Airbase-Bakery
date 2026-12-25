@@ -86,8 +86,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
     public List<MonthlyPnlRow> MonthlyPnl { get; private set; } = [];
     public List<LedgerEntry> Ledger { get; private set; } = [];
-    public List<(string Label, long AmountCents)> SankeyIn { get; private set; } = [];
-    public List<(string Label, long AmountCents)> SankeyOut { get; private set; } = [];
+    public MoneyFlow Flow { get; private set; } = new([], [], string.Empty);
     public List<(int Id, string Name)> ProductChoices { get; private set; } = [];
     public string ChartsJson { get; private set; } = "{}";
 
@@ -615,7 +614,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
         Ledger = ledger.OrderByDescending(x => x.Date).ThenBy(x => x.Type).ToList();
 
-        // Build Chart.js dataset payload
+        // Build the money flow, then the Chart.js payload
         var channelTotals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         if (OnlineRevenue > 0)
         {
@@ -638,28 +637,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             expenseByCategory[cat] = expenseByCategory.GetValueOrDefault(cat) + p.AmountCents;
         }
 
-        // Build Sankey flows: Money In by payment channel -> Costs & Expenses by category + Net Profit
-        var sankeyIn = new List<(string Label, long AmountCents)>();
-        foreach (KeyValuePair<string, long> kv in channelTotals.OrderByDescending(x => x.Value))
-        {
-            sankeyIn.Add((kv.Key, kv.Value));
-        }
-        if (EstimatedNet < 0)
-        {
-            sankeyIn.Add(("Uncovered costs", -EstimatedNet));
-        }
-        SankeyIn = sankeyIn;
-
-        var sankeyOut = new List<(string Label, long AmountCents)>();
-        foreach (KeyValuePair<string, long> kv in expenseByCategory.OrderByDescending(x => x.Value))
-        {
-            sankeyOut.Add((kv.Key, kv.Value));
-        }
-        if (EstimatedNet > 0)
-        {
-            sankeyOut.Add(($"Estimated net ({NetMarginPercent:0.0}%)", EstimatedNet));
-        }
-        SankeyOut = sankeyOut;
+        Flow = MoneyFlow.Build(channelTotals, expenseByCategory);
 
         var chartPayload = new
         {
