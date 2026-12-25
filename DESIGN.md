@@ -1,14 +1,14 @@
 ---
 version: alpha
 name: "Airbase Bakery — Little Drum design system"
-description: "Multi-page bakery storefront in a printed-ticket look: warm parchment paper, heritage Air Force slate-navy ink, aviation wing brass stamps and hairline rules. Adapted from Little Drum by 8B."
+description: "Multi-page bakery storefront in a printed-ticket look: cream paper, navy ink, cinnamon stamps and hairline rules. Adapted from Little Drum by 8B."
 colors:
-  primary: "#1E324A"
-  secondary: "#B87D3B"
-  surface: "#F5F3EE"
-  on-surface: "#1E324A"
-  on-primary: "#F5F3EE"
-  on-secondary: "#F5F3EE"
+  primary: "#1B2F4B"
+  secondary: "#A34E24"
+  surface: "#FBF6EC"
+  on-surface: "#1B2F4B"
+  on-primary: "#FBF6EC"
+  on-secondary: "#FBF6EC"
 typography:
   headline-display:
     fontFamily: Brygada 1918
@@ -129,11 +129,11 @@ A small roastery with a counter, drawn as paper that has been through a print sh
 
 Three colours do all the work, and the page never adds a fourth.
 
-- **Heritage Air Force Slate-Navy `#1E324A` (`--color-primary`, `--color-on-surface`)**: text and hairlines on parchment, the ground of the 3-panel hero and contact/pickup footer band, and the fill of the bag and Menu buttons on hover.
-- **Warm Flight-Log Parchment `#F5F3EE` (`--color-surface`, `--color-on-primary`, `--color-on-secondary`)**: the paper ground of the site, plus text and rules on navy and brass, and the hover fill of light buttons.
-- **Aviation Wing Brass `#B87D3B` (`--color-secondary`)**: kicker labels, outlined buttons, highlight figures, the ground of the 4-step ordering section, the active cinnamon roll row, and the active sidebar navigation link.
+- **Navy `#1B2F4B` (`--color-primary`, `--color-on-surface`)**: text and hairlines on cream, the ground of the 3-panel hero and contact/pickup footer band, and the fill of the bag and Menu buttons on hover.
+- **Cream `#FBF6EC` (`--color-surface`, `--color-on-primary`, `--color-on-secondary`)**: the paper ground of the site, plus text and rules on navy and cinnamon, and the hover fill of light buttons.
+- **Cinnamon `#A34E24` (`--color-secondary`)**: kicker labels, outlined buttons, highlight figures, the ground of the 4-step ordering section, the active cinnamon roll row, and the active sidebar navigation link.
 
-Sections alternate parchment, navy, and brass, so scrolling reads as a stack of ruled bakery tickets. Minimal system error styling is reserved strictly for form validation errors and destructive alerts.
+Sections alternate cream, navy and cinnamon, so scrolling reads as a stack of ruled bakery tickets. Minimal system error styling is reserved strictly for form validation errors and destructive alerts.
 
 ## Typography
 
@@ -145,7 +145,7 @@ Labels are always uppercase with wide tracking; body text is sentence case. Do n
 
 ## Layout
 
-Sections run full width with no centred container. Cells are separated by 1.5px indigo (or cream, on dark grounds) rules rather than gaps. Side padding is `clamp(18px, 4.5vw, 56px)` and large sections open with up to 120px of space above them. From 1024px a rail 220px wide is fixed to the left edge with seven links and a roast-day note, and the page shifts right by the same amount; a 68px bar with wordmark, bag, phone and, on narrower screens, a Menu button stays at the top. Below 1024px the rail becomes a full-width list opened by the Menu button, two- and three-column sections stack, the round bean frame shrinks to a narrow column beside the list, and the sticky roast ticket sticks under the bar.
+Sections run full width with no centred container. Cells are separated by 1.5px navy (or cream, on dark grounds) rules rather than gaps. Side padding is `clamp(18px, 4.5vw, 56px)` and large sections open with up to 120px of space above them. From 1024px a rail 220px wide is fixed to the left edge with seven links and a roast-day note, and the page shifts right by the same amount; a 68px bar with wordmark, bag, phone and, on narrower screens, a Menu button stays at the top. Below 1024px the rail becomes a full-width list opened by the Menu button, two- and three-column sections stack, the round bean frame shrinks to a narrow column beside the list, and the sticky roast ticket sticks under the bar.
 
 ## Elevation & Depth
 
@@ -159,11 +159,11 @@ Corners are square: buttons, panels and photos have no radius, apart from the pi
 
 The page loads no animation library. Scroll motion is CSS scroll-driven animation (named view timelines), written per section in `<style data-8b-part="scene:...">` blocks. A small inline motion kit at the end of the body numbers items, adds `is-in` to `data-8b-motion` elements as they arrive, measures the lid's roll, builds the owners' slats, marks the current coffee and smooths the mouse wheel (fine pointers only; touch scrolls natively). The scroll rules sit in the `<style data-8b-part="motion">` block and the per-section `scene:...` blocks, wrapped in `@supports (animation-timeline: view()) and (order: sibling-index())` and limited to visitors with no reduced-motion preference and scripting on; the inline `data-8b-part="8b"` script runs on the same conditions. The one idea is things being stamped, stacked and turned as the ticket is filled in.
 
-- **First screen**: on load (CSS keyframes) the three indigo panels fill from the bottom, one after another (from the left on phones), then the headline and ticket lines rise.
+- **First screen**: on load (CSS keyframes) the three navy panels fill from the bottom, one after another (from the left on phones), then the headline and ticket lines rise.
 - **Headings**: each three-line lockup rises line by line, 0.85s with a 0.12s stagger, once.
 - **Rules**: farm rows and FAQ items draw their clip from the left in 0.9s.
 - **Stamps**: the tasting and visit stamps drop in from 2.2 times their size, turned, in 0.55s.
-- **Beans**: the photos in the sticky round frame turn 360 degrees over the list, and each next photo opens from a circle as its row nears the middle while that coffee's name turns rust. The five rows and five photos are matched by `:nth-of-type`, so the list stays at five.
+- **Beans**: the photos in the sticky round frame turn 360 degrees over the list, and each next photo opens from a circle as its row nears the middle while that coffee's name turns cinnamon. The five rows and five photos are matched by `:nth-of-type`, so the list stays at five.
 - **Roast days**: each step presses its stamp onto the ticket cell as it passes, from 2.3 times its size and turned, and the cell dips; four steps and four cells, matched by position.
 - **Counter**: drink rows fan down from the first row while each row's text opens from the top; the start offsets are fixed per row for seven rows.
 - **Refills**: the lid rolls along the baseline.
@@ -174,16 +174,16 @@ With reduced motion on, and in browsers without CSS scroll-driven animations (ol
 
 ## Components
 
-- **button-primary**: transparent with a 1.5px rust border and rust text; on hover a rust fill rises from the bottom in 0.45s. **button-on-ink** is the cream version for indigo grounds.
-- **icon-button**: pill buttons for the bag and Menu; a circle of indigo rises from the bottom edge on hover.
-- **nav-link**: small uppercase label with an underline that draws; the current section turns rust and bold.
+- **button-primary**: transparent with a 1.5px cinnamon border and cinnamon text; on hover a cinnamon fill rises from the bottom in 0.45s. **button-on-ink** is the cream version for navy grounds.
+- **icon-button**: pill buttons for the bag and Menu; a circle of navy rises from the bottom edge on hover.
+- **nav-link**: small uppercase label with an underline that draws; the current section turns cinnamon and bold.
 - **drink-row** and **bean-row**: ruled rows with a name, a note and a bold price.
 - **stamp-word**: the boxed word inside each stamp, in the condensed face.
 - The batch ticket, tasting dates, FAQ items and the visit list reuse the same rules and kicker labels.
 
 ## Do's and Don'ts
 
-- Do keep to cream, indigo and rust; recolour only through the three CSS variables.
+- Do keep to cream, navy and cinnamon; recolour only through the three CSS variables.
 - Do keep corners square and rules 1.5px.
 - Do keep headings as three-line lockups with a small kicker above and below.
 - Do keep stamps to one short word so it stays inside the ring.

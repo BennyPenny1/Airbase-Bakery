@@ -7,8 +7,8 @@ All visual design, typography, spacing, hairlines, color roles, and component pa
 Before creating or editing any Razor Page (`.cshtml`), layout, partial, stylesheet (`.css`), or UI script:
 
 1. **Read [DESIGN.md](DESIGN.md) and [tokens.css](AirbaseBakery.UI/wwwroot/css/tokens.css).**
-2. **Never hardcode hex colors** in `.cshtml`, `.css`, or UI `.js` files outside `tokens.css` defaults and `SiteThemeReader` / `ThemeModel` / `Program.cs` / `StoreEntities.cs` default palette definitions. Every color must reference the 3 admin-configurable Little Drum tokens (`--color-primary`, `--color-surface`, `--color-secondary`, their derived aliases, or `color-mix()` derivations from them).
-3. **Keep the Admin Theme Editor (`/Owner/Theme`) in 1:1 parity with `DESIGN.md`**: all 3 core color tokens (`Primary / Ink` `#1E324A`, `Surface / Paper` `#F5F3EE`, `Secondary / Accent` `#B87D3B`) are editable by the owner and injected dynamically in `Pages/Shared/_Layout.cshtml` via `theme.ThemeCss()`.
+2. **Never hardcode hex colors** in `.cshtml`, `.css`, or UI `.js` files outside `tokens.css` defaults and the palettes in `AirbaseBakery.Core/Models/SitePalette.cs`. Every color must reference the 3 admin-configurable Little Drum tokens (`--color-primary`, `--color-surface`, `--color-secondary`, their derived aliases, or `color-mix()` derivations from them).
+3. **Keep the Admin Theme Editor (`/Owner/Theme`) in 1:1 parity with `DESIGN.md`**: all 3 core color tokens (`Primary / Ink` `#1B2F4B`, `Surface / Paper` `#FBF6EC`, `Secondary / Accent` `#A34E24`) are editable by the owner and injected dynamically in `Pages/Shared/_Layout.cshtml` via `theme.ThemeCss()`.
 4. **Use the locked Little Drum typography, spacing, hairlines, and radii**:
    - Fonts: `Brygada 1918` (`--font-1`), `Radio Canada Big` (`--font-2`), `Instrument Sans` (`--font-3`). Do not add a fourth family. Always apply `.tabular-nums` to prices, counts, dates, and financial KPIs.
    - Hairlines: `1.5px` (`--hairline`). Zero drop shadows.
