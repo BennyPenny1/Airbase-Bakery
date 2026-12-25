@@ -57,6 +57,88 @@
     box-shadow: none;
 }
 
+/* Every dropdown's open list, to match .dropdown-menu. Browsers without this feature keep their own list. */
+@supports (appearance: base-select) {
+    select,
+    .form-select,
+    select::picker(select) {
+        appearance: base-select;
+    }
+
+    select {
+        align-items: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .form-select::picker-icon {
+        display: none; /* .form-select draws its own arrow */
+    }
+
+    select::picker(select) {
+        max-height: min(22rem, 60vh);
+        margin-block: 4px;
+        padding: 0.4rem;
+        overflow-y: auto;
+        border: var(--hairline) solid var(--color-primary);
+        border-radius: 0px;
+        background: var(--color-surface);
+        color: var(--color-primary);
+        box-shadow: none;
+    }
+
+    option {
+        padding: 0.55rem 0.7rem;
+        border-radius: 0px;
+        background: transparent;
+        color: var(--color-primary);
+        font-family: var(--font-2);
+        font-weight: 400;
+        white-space: normal;
+        cursor: pointer;
+    }
+
+    option:hover,
+    option:focus-visible {
+        outline: none;
+        background: color-mix(in srgb, var(--color-secondary) 16%, var(--color-surface));
+        color: var(--color-primary);
+    }
+
+    option:checked {
+        background: var(--color-primary);
+        color: var(--color-surface);
+        font-weight: 600;
+    }
+
+    option:checked:focus-visible {
+        outline: 2px solid var(--color-secondary);
+        outline-offset: -2px;
+    }
+
+    option:disabled {
+        background: transparent;
+        color: var(--color-muted);
+        cursor: default;
+    }
+
+    option::checkmark {
+        display: none;
+    }
+
+    optgroup {
+        color: var(--color-muted);
+        font-family: var(--font-2);
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    optgroup option {
+        font-size: 1rem;
+    }
+}
+
 .form-check-input {
     border: var(--hairline) solid var(--color-primary);
     border-radius: 0px;
@@ -660,12 +742,7 @@ body:has(.look-preview) .ld-inline-bar:not(.look-preview) {
 
 .look-preview__pick {
     width: 10.5rem;
-    padding: 0 0.5rem;
-    border: var(--hairline) solid var(--color-surface);
-    border-radius: var(--radius-none);
-    background: var(--color-surface);
-    color: var(--color-primary);
-    font-family: var(--font-2);
+    border-color: var(--color-surface);
     font-size: 0.85rem;
     font-weight: 600;
 }

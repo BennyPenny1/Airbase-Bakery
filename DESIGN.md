@@ -168,6 +168,7 @@ With reduced motion on, nothing moves and every section shows its finished layou
 ## Components
 
 - **`.m-btn`**: transparent with a cinnamon border and text; a cinnamon fill rises on hover. **`.m-btn-2`** is the cream version for dark grounds, **`.m-btn-outline`** the navy one. Forms and owner tools use Bootstrap's `.btn`, restyled in `components/buttons.css`. One filled button per task: the thing to click next.
+- **Dropdowns**: a plain `<select class="form-select">`. Its open list is styled once in `components/forms.css` (Chrome and Edge; other browsers show their own list), so pages never style options.
 - **Icon buttons**: pills for the bag and Menu; a circle of navy rises on hover.
 - **Menu links**: small uppercase labels with an underline that draws; the current page is cinnamon and bold.
 - **`.status-pill`** with `.status-{Status}`: one short state, such as Paid or Ready.

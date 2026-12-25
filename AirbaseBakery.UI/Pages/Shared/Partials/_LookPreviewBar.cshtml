@@ -13,7 +13,7 @@
         {
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl"/>
         }
-        <select class="look-preview__pick" name="@Model.Field" aria-label="Try another @Model.Noun" data-submit-on-change>
+        <select class="form-select form-select-sm look-preview__pick" name="@Model.Field" aria-label="Try another @Model.Noun" data-submit-on-change>
             @foreach ((string key, string name) in Model.Options)
             {
                 <option value="@key" selected="@(key == Model.CurrentKey)">@name</option>
