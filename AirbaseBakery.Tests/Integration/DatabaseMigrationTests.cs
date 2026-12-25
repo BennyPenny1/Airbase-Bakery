@@ -69,7 +69,8 @@ public class DatabaseMigrationTests
         await db.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO Products (Name, Description, PriceCents, MinimumQuantity, IsAvailable, IsFavorite, SeasonKeys)
-            VALUES ('Existing roll', '', 425, 1, 1, 0, '[]')
+            VALUES ('Existing roll', '', 425, 1, 1, 0, '[]');
+            INSERT INTO CommonQuestions (Id, Question, Answer, SortOrder) VALUES (5, 'Do you ship?', 'No.', 5);
             """);
 
         await db.Database.MigrateAsync();
@@ -78,6 +79,8 @@ public class DatabaseMigrationTests
         Product product = await db.Products.AsNoTracking().SingleAsync();
         product.Name.Should().Be("Existing roll");
         product.PriceCents.Should().Be(425);
+        (await db.CommonQuestions.OrderBy(q => q.SortOrder).Select(q => q.Question).ToListAsync()).Should()
+            .HaveCount(6).And.HaveElementAt(1, "Can I cancel and get a refund?").And.HaveElementAt(5, "Do you ship?");
     }
 
     [Test]

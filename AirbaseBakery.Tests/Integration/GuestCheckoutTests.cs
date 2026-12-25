@@ -111,12 +111,12 @@ public class GuestCheckoutTests
         HttpClient phone = factory.CreateBrowser();
         string cancel = link.Replace("?", "?handler=Cancel&");
 
-        (await phone.GetStringAsync(link)).Should().NotContain("handler=Cancel");
+        (await phone.GetStringAsync(link)).Should().NotContain("handler=Cancel").And.Contain("All orders for this pickup date are final.");
         await phone.PostEmptyFormAsync(link, cancel);
         stripe.RefundIds.Should().BeEmpty("this pickup date has no cancelling");
 
         await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.FreeRefundDeadlineDate, StoreFactory.OpenPickupDate)));
-        (await phone.GetStringAsync(link)).Should().Contain("handler=Cancel");
+        (await phone.GetStringAsync(link)).Should().Contain("handler=Cancel").And.Contain("After that, all orders are final.");
         await phone.PostEmptyFormAsync(link, cancel);
         stripe.RefundIds.Should().ContainSingle();
         Text(await phone.GetStringAsync(link)).Should().Contain("This order was refunded.");

@@ -15,7 +15,8 @@ public sealed record EmailSample(string Key, string Name, string When);
 public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCalendar calendar, ILogger<EmailSamples> logger)
 {
     private const string SamplePath = "/Orders";
-    private static readonly PickupPlace SamplePlace = new("9:00–11:00 AM", "Your pickup spot", "Your directions for the day, such as where to park.");
+    private static readonly PickupPlace SamplePlace = new("9:00–11:00 AM", "Your pickup spot", "Your directions for the day, such as where to park.",
+        "Cancel by the last day to cancel for a full refund. After that, all orders are final.");
 
     public static readonly IReadOnlyList<EmailSample> All =
     [

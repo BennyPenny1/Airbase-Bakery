@@ -58,6 +58,14 @@
             if (dateInput.value && byId(id).value) gaps[id] = Math.max(0, daysBetween(byId(id).value, dateInput.value));
         }
 
+        // The last day to cancel stays the last day to order until the owner sets it apart.
+        const cutoff = byId("wiz-cutoff"), cancelBy = byId("wiz-refund-deadline");
+        const isSameDay = cutoff.value === cancelBy.value;
+        function followCutoff() {
+            if (isSameDay && !typed.has(cancelBy.id)) cancelBy.value = cutoff.value;
+        }
+        cutoff.addEventListener("input", followCutoff);
+
         const canPick = (iso) => (editing || iso >= today) && !taken.has(iso) && !daysOff.has(iso);
 
         function chooseDate(iso) {
@@ -80,6 +88,7 @@
                 const moved = addDays(iso, -gap);
                 byId(id).value = moved < today ? today : moved;
             }
+            followCutoff();
             followSeason(iso, false);
             refresh();
             window.markUnsaved(form);

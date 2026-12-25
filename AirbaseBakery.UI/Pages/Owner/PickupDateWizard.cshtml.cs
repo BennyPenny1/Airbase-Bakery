@@ -22,7 +22,6 @@ public class PickupDateWizardModel(
     TimeProvider clock) : PageModel
 {
     private const int DefaultCutoffGap = 2;
-    private const int DefaultRefundGap = 3;
     public static readonly IReadOnlyList<(string Value, string Label)> TimeSlots = BuildTimeSlots();
 
     /// <summary>The half-hour choices, plus the saved time when it falls between them.</summary>
@@ -263,15 +262,11 @@ public class PickupDateWizardModel(
 
         int cutoffGap = CopiedFrom is { OrderCutoffDate: { } lastCutoff } ? CopiedFrom.Date.DayNumber - lastCutoff.DayNumber : DefaultCutoffGap;
         DateOnly cutoff = NotBeforeToday(date.AddDays(-cutoffGap));
-        int refundGap = CopiedFrom is { FreeRefundDeadlineDate: { } lastRefund }
-            ? CopiedFrom.Date.DayNumber - lastRefund.DayNumber
-            : cutoffGap + DefaultRefundGap;
-        DateOnly refund = NotBeforeToday(date.AddDays(-refundGap));
 
         Input.Date = date;
         Input.OrderCutoffDate = cutoff;
         Input.AllowFreeRefunds = CopiedFrom is null || CopiedFrom.FreeRefundDeadlineDate.HasValue;
-        Input.FreeRefundDeadlineDate = refund > cutoff ? cutoff : refund;
+        Input.FreeRefundDeadlineDate = cutoff;
         Input.Title = $"{Format.Weekday(date)} Bake";
         Input.SendAnnouncement = true;
         if (CopiedFrom is null)
@@ -297,14 +292,8 @@ public class PickupDateWizardModel(
         DateOnly NotBeforeToday(DateOnly day) => day < Today ? Today : day;
     }
 
-    /// <summary>Never in the past, and never after the last day to order.</summary>
-    private DateOnly DefaultRefundDeadline(DateOnly date, DateOnly? cutoff)
-    {
-        DateOnly latest = cutoff is { } last && last < date ? last : date;
-        DateOnly usual = date.AddDays(-DefaultCutoffGap - DefaultRefundGap);
-        DateOnly day = usual < Today ? Today : usual;
-        return day > latest ? latest : day;
-    }
+    /// <summary>The same day as the last day to order.</summary>
+    private static DateOnly DefaultRefundDeadline(DateOnly date, DateOnly? cutoff) => cutoff is { } last && last < date ? last : date;
 
     /// <summary>The same weekday as last time, on the next week that is free and leaves enough notice.</summary>
     private async Task<DateOnly> SuggestDateAsync(DateOnly? last)

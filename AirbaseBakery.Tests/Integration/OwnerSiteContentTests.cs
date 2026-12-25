@@ -219,6 +219,7 @@ public class OwnerSiteContentTests
         (await owner.GetStringAsync("/Contact")).Should().Contain("Edit questions");
         (await guest.GetStringAsync("/Contact")).Should()
             .Contain("What about food allergies?")
+            .And.Contain("Can I cancel and get a refund?").And.Contain("all orders are final")
             .And.Contain("Use the custom order form</a>")
             .And.NotContain("Edit questions");
 
@@ -248,10 +249,10 @@ public class OwnerSiteContentTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
         await owner.PostEmptyFormAsync(Editor, Editor + "?handler=MoveQuestionUp&id=3");
-        (await QuestionsAsync(factory)).Select(q => q.Id).Should().Equal(1, 3, 2, 4);
+        (await QuestionsAsync(factory)).Select(q => q.Id).Should().Equal(1, 5, 3, 2, 4);
 
         await owner.PostEmptyFormAsync(Editor, Editor + "?handler=MoveQuestionUp&id=1");
-        (await QuestionsAsync(factory)).Select(q => q.Id).Should().Equal([1, 3, 2, 4], "the first question can't go higher");
+        (await QuestionsAsync(factory)).Select(q => q.Id).Should().Equal([1, 5, 3, 2, 4], "the first question can't go higher");
     }
 
     [TestCase("", "An answer")]
@@ -266,7 +267,7 @@ public class OwnerSiteContentTests
         await SaveQuestionAsync(owner, 0, new string('q', 201), "An answer");
 
         List<CommonQuestion> questions = await QuestionsAsync(factory);
-        questions.Should().HaveCount(4);
+        questions.Should().HaveCount(5);
         questions[0].Question.Should().Be("How do pickup dates work?");
     }
 
@@ -287,7 +288,7 @@ public class OwnerSiteContentTests
         }
 
         List<CommonQuestion> questions = await QuestionsAsync(factory);
-        questions.Select(q => q.Id).Should().Equal(1, 2, 3, 4);
+        questions.Select(q => q.Id).Should().Equal(1, 5, 2, 3, 4);
         questions.Should().NotContain(q => q.Question == "Hacked");
     }
 

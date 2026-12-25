@@ -47,6 +47,12 @@ public static partial class CustomerEmails
                       EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));
         AddInstructions(text, ref html, place.Instructions);
+        if (place.CancelRule is { } cancelRule)
+        {
+            text.Add(cancelRule);
+            html += EmailLayout.Paragraph(cancelRule);
+        }
+
         if (!string.IsNullOrWhiteSpace(confirmationUrl))
         {
             text.Add($"View your pickup confirmation pass (with QR code) anytime:\n{confirmationUrl}");

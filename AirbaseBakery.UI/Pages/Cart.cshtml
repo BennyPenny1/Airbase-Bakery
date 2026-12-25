@@ -275,6 +275,10 @@ else
                                 <span>Total (USD)</span><span>@Format.Money(pickup.Summary.TotalCents - discount)</span>
                             </div>
                         </div>
+                        @if (!Model.OrdersPaused)
+                        {
+                            <p class="small mt-3 mb-0">@PickupPlace.CancelRuleFor(pickup.Day.PickupDay.FreeRefundDeadlineDate, Model.Today) <a asp-page="/Contact" asp-fragment="faq-heading">Refund questions</a></p>
+                        }
                         @if (Model.OrdersPaused)
                         {
                             <a class="m-btn m-btn--block mt-3" asp-page="/CustomRequest" asp-route-reason="next-order">

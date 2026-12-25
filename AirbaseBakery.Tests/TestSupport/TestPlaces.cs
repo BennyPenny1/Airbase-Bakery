@@ -9,7 +9,7 @@ namespace AirbaseBakery.Tests.TestSupport;
 public static class TestPlaces
 {
     public static PickupPlaces For(StoreDbContext db) =>
-        new(db, new StoreConfigReader(db, new Fixed<StoreOptions>(new StoreOptions()), new Fixed<MaintenanceOptions>(new MaintenanceOptions())));
+        new(db, new StoreConfigReader(db, new Fixed<StoreOptions>(new StoreOptions()), new Fixed<MaintenanceOptions>(new MaintenanceOptions())), new StoreCalendar(db, TimeProvider.System));
 
     private sealed class Fixed<T>(T value) : IOptionsMonitor<T>
     {

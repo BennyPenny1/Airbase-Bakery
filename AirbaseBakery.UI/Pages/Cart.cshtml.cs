@@ -25,6 +25,7 @@ public class CartModel(
 {
     /// <summary>One section per pickup date. Each is its own order.</summary>
     public LiveCart Cart { get; private set; } = LiveCart.Empty;
+    public DateOnly Today => calendar.Today;
     public bool OrdersPaused { get; private set; }
     public string? OrdersPausedMessage { get; private set; }
 

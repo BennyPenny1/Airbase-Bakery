@@ -112,7 +112,7 @@ public class OwnerPlanningTests
 
         await owner.PostFormAsync(Wizard, form);
 
-        (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).FreeRefundDeadlineDate.Should().Be(day.AddDays(-5));
+        (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).FreeRefundDeadlineDate.Should().Be(day.AddDays(-2), "it is the last day to order");
         Text(await owner.GetStringAsync(Dates)).Should().Contain("Customers can cancel until");
     }
 
