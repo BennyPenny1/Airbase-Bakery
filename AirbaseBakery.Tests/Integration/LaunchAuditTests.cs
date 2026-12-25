@@ -403,6 +403,53 @@ public class LaunchAuditTests
     }
 
     [Test]
+    public async Task AppliedPromoStaysThroughEveryOtherChange()
+    {
+        using var factory = new StoreFactory();
+        int id = await factory.SeedProductAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "ROLLS10", PercentOff = 10, IsActive = true });
+            await db.SaveChangesAsync();
+        });
+        HttpClient customer = factory.CreateBrowser();
+        await customer.AddToCartAsync(id, 2);
+        Task<HttpResponseMessage> Promo(string code) => customer.PostFormAsync("/Cart",
+            new Dictionary<string, string> { ["PickupDate"] = "2099-01-01", ["PromoCode"] = code }, "/Cart?handler=Promo");
+        const string discount = "<span>Promo code</span>";
+        async Task<string> Cart() => System.Text.RegularExpressions.Regex.Replace(await customer.GetStringAsync("/Cart"), " b-[a-z0-9]+", "");
+
+        (await Promo("rolls10")).Dispose();
+        (await Cart()).Should().Contain(discount).And.Contain("value=\"ROLLS10\"");
+        await customer.PostFormAsync("/Cart", new Dictionary<string, string> { ["pickupDate"] = "2099-01-01", ["productId"] = id.ToString(), ["quantity"] = "3" }, "/Cart?handler=Update");
+        (await Cart()).Should().Contain(discount);
+
+        await factory.WithDbAsync(db => db.PromoCodes.ExecuteUpdateAsync(s => s.SetProperty(p => p.IsActive, false)));
+        (await Cart()).Should().NotContain(discount).And.Contain("That promo code is not valid.");
+        (await Cart()).Should().NotContain("That promo code is not valid.", "it is said once");
+    }
+
+    [TestCase("9:00 AM – 11:00 AM", "DTSTART:20990101T090000", "DTEND:20990101T110000")]
+    [TestCase("after lunch", "DTSTART;VALUE=DATE:20990101", "pickup\\, after lunch")]
+    public void CalendarEntryHasTheHoursAndThePlace(string hours, string start, string other)
+    {
+        Order order = NewOrder();
+        string ics = CalendarFeed.BuildPickup(order, new PickupPlace(hours, "12 Elm Road, base housing"), "ABC", DateTimeOffset.UtcNow);
+        ics.Should().Contain(start).And.Contain(other).And.Contain("LOCATION:12 Elm Road\\, base housing");
+    }
+
+    [Test]
+    public async Task SomeoneElsesOrderLooksLikeNoOrder()
+    {
+        using var factory = new StoreFactory();
+        int id = await AddAsync(factory, NewOrder());
+        HttpClient customer = factory.CreateBrowser();
+        await customer.RegisterAsync("sam@example.com");
+        using HttpResponseMessage response = await customer.GetAsync($"/Orders/Confirmation/{id}");
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
+    }
+
+    [Test]
     public async Task PromoMailingCutShortByARestartCanBeFinishedOnce()
     {
         var email = new FakeEmail();

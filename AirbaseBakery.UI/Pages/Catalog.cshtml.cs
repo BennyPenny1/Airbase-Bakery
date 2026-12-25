@@ -45,7 +45,7 @@ public class CatalogModel(
         await LoadAsync(date);
     }
 
-    public async Task<IActionResult> OnPostSubscribeAsync(DateOnly? date = null)
+    public async Task<IActionResult> OnPostSubscribeAsync(DateOnly? date = null, string? returnUrl = null)
     {
         if (!ModelState.IsValid)
         {
@@ -56,6 +56,11 @@ public class CatalogModel(
         string? userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
         await broadcast.SubscribeAsync(NotifyEmail!, userId);
         TempData.Success("You're on the list! I'll email you as soon as new pickup dates open.");
+        if (Url.IsLocalUrl(returnUrl))
+        {
+            return LocalRedirect(returnUrl);
+        }
+
         return RedirectToPage(new { date = date is { } d ? Format.Iso(d) : null });
     }
 

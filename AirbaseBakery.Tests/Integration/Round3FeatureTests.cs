@@ -44,10 +44,9 @@ public class Round3FeatureTests
         string code = await factory.QueryDbAsync(db => db.Orders.Where(o => o.Id == orderId).Select(o => o.ConfirmationCode!).SingleAsync());
         code.Should().StartWith("AB-");
 
-        // Another customer cannot view Alice's confirmation (redirected to AccessDenied)
+        // Another customer cannot view Alice's confirmation (it looks like no such order)
         HttpResponseMessage bobRes = await bob.GetAsync($"/Orders/Confirmation/{orderId}");
-        bobRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        bobRes.Location().Should().Contain("AccessDenied");
+        bobRes.StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         // Owner verifies valid code and marks picked up
         HttpClient owner = await factory.CreateOwnerBrowserAsync();

@@ -126,11 +126,6 @@
     }
 }
 
-.drop-alert-error {
-    color: var(--color-error);
-    font-weight: 700;
-}
-
 .sticky-bag-bar {
     position: sticky;
     bottom: var(--sp-4);

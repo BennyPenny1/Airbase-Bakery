@@ -25,6 +25,7 @@ public class CustomOrderModel(
     OrderNotifications notifications,
     Conversations conversations,
     TimeProvider clock,
+    PickupPlaces places,
     ILogger<CustomOrderModel> logger) : PageModel
 {
     public string Token { get; private set; } = string.Empty;
@@ -195,8 +196,23 @@ public class CustomOrderModel(
             $"{req.Name} ({req.Email}) turned down the price for {req.Order.PickupDate:dddd, MMMM d}. There's nothing to bake.",
             cancellationToken);
 
-        TempData.Success("You've declined this custom order quote. No payment was taken.");
         return RedirectToPage("/CustomOrder", new { token });
+    }
+
+    /// <summary>The pickup as a calendar entry, once it is paid.</summary>
+    public async Task<IActionResult> OnGetCalendarAsync(string token, CancellationToken cancellationToken = default)
+    {
+        Order? order = await db.Orders.AsNoTracking().Include(o => o.Items)
+            .FirstOrDefaultAsync(
+                o => o.PaymentStatus == PaymentStatuses.Paid && db.CustomRequests.Any(r => r.OrderId == o.Id && r.QuoteToken == token),
+                cancellationToken);
+        if (order is null)
+        {
+            return NotFound();
+        }
+
+        string ics = CalendarFeed.BuildPickup(order, await places.FindAsync(order, cancellationToken), order.ConfirmationCode, clock.GetUtcNow());
+        return File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", $"airbase-bakery-pickup-{order.Id}.ics");
     }
 
     /// <summary>Opens the conversation about this order. The link itself is what lets a guest in.</summary>

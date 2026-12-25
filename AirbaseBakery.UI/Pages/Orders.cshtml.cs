@@ -32,6 +32,9 @@ public class OrdersModel(
     public List<CustomRequest> OpenRequests { get; private set; } = [];
     public bool HasOpenPickupDate { get; private set; }
 
+    private static bool Upcoming(Order order) =>
+        order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Pending && FulfillmentStatuses.Open.Contains(order.FulfillmentStatus);
+
     public async Task OnGetAsync(CancellationToken cancellationToken = default)
     {
         string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -49,7 +52,9 @@ public class OrdersModel(
                 .OrderByDescending(o => o.Id)
                 .Take(50)
                 .ToListAsync(cancellationToken))
-            .OrderByDescending(o => o.CreatedAt)
+            // The next pickup first, then the ones that are over, newest first.
+            .OrderBy(o => Upcoming(o) ? o.PickupDate.DayNumber : int.MaxValue)
+            .ThenByDescending(o => o.CreatedAt)
             .ThenByDescending(o => o.Id)
             .ToList();
 

@@ -293,9 +293,15 @@
     document.addEventListener("change", function (event) {
         var input = event.target;
         if (!input.matches("input[type=file]")) return;
-        var empty = Array.from(input.files || []).find(function (file) { return file.size === 0; });
-        input.setCustomValidity(empty ? "“" + empty.name + "” is empty. Choose another file." : "");
-        if (empty) input.reportValidity();
+        // data-max-files and data-max-bytes: said here, because a form that comes back has lost its photos.
+        var files = Array.from(input.files || []);
+        var most = Number(input.dataset.maxFiles), bytes = Number(input.dataset.maxBytes);
+        var empty = files.find(function (file) { return file.size === 0; });
+        var big = bytes && files.find(function (file) { return file.size > bytes; });
+        input.setCustomValidity(empty ? "“" + empty.name + "” is empty. Choose another file."
+            : most && files.length > most ? "Choose up to " + most + " photos."
+            : big ? "“" + big.name + "” is too big. Each photo can be up to " + Math.floor(bytes / 1048576) + " MB." : "");
+        if (!input.validity.valid) input.reportValidity();
     });
 
     // Live preview for image uploads: <input type="file" data-preview="#imgId">
@@ -320,6 +326,12 @@
             img.src = URL.createObjectURL(file);
             img.alt = "";
             img.className = "thumb";
+            img.addEventListener("error", function () {
+                img.remove();
+                if (!Array.from(input.files).includes(file) || !input.validity.valid) return;
+                input.setCustomValidity("“" + file.name + "” isn't a photo I can open. Use PNG or JPEG.");
+                input.reportValidity();
+            });
             list.appendChild(img);
         });
     });
@@ -464,7 +476,7 @@
     }
 
     function problemSpot(field) {
-        return field.closest(".pickup-card-actions, .form-check, form[data-autosubmit] .qty") || field.closest(".input-group, .ld-dp-wrap, .qty, [data-password-field]") || field;
+        return field.closest(".pickup-card-actions, .form-check, .cart-line-actions") || field.closest(".input-group, .ld-dp-wrap, .qty, [data-password-field]") || field;
     }
 
     document.addEventListener("invalid", function (event) {
@@ -509,7 +521,7 @@
         var chosen = document.querySelector(".pickup-date-rail .is-selected");
         if (!chosen) return;
         var rail = chosen.parentElement;
-        rail.scrollLeft += chosen.getBoundingClientRect().left - rail.getBoundingClientRect().left - 16;
+        rail.scrollLeft += chosen.getBoundingClientRect().left - rail.getBoundingClientRect().left - 44; // a bit of the date before it, so it is clear there is one
     }
 
     /* <form data-keep-place>: after sending it, the page opens where the person was instead of at the top. */
@@ -548,7 +560,11 @@
         // Wait for a jump to a #section, then bring the message along if it was left behind.
         setTimeout(function () {
             var message = document.querySelector(".ok-status-alert");
-            if (message && message.getBoundingClientRect().bottom < 68) message.classList.add("is-floating");
+            if (!message || message.getBoundingClientRect().bottom >= 68) return;
+            var height = document.documentElement.scrollHeight;
+            message.classList.add("is-floating");
+            // It no longer takes up room above, so stay with the section that was jumped to.
+            if (!place) window.scrollBy({top: document.documentElement.scrollHeight - height, behavior: "instant"});
         }, place ? 0 : 700);
     }
 

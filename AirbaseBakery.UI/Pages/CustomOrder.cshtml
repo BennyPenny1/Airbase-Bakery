@@ -115,6 +115,9 @@
                             ? "The money goes back to the card you paid with, usually within 5 to 10 days."
                         : "No payment was taken. If you'd like to plan another custom bake or pickup date, you're always welcome to send a new request.")
                 </p>
+                <form method="post" asp-page-handler="Ask" asp-route-token="@Model.Token" class="mt-3">
+                    <button type="submit" class="m-btn-outline">Ask me about this order</button>
+                </form>
             </div>
         </div>
     }
@@ -175,7 +178,10 @@
                 </div>
 
                 <div class="mt-3 tabular-nums">
-                    <div class="summary-row"><span>Pickup</span><strong>Free</strong></div>
+                    @if (!Model.Order.Items.Any(i => i.IsFee))
+                    {
+                        <div class="summary-row"><span>Pickup</span><strong>Free</strong></div>
+                    }
                     <div class="summary-row summary-total">
                         <span>Order total (USD)</span>
                         <span>@Format.Money(Model.Order.TotalCents)</span>
@@ -227,7 +233,7 @@
                                  aria-live="polite"></div>
                             <button id="submit-payment"
                                     type="submit"
-                                    class="m-btn m-btn--block mt-4 tabular-nums"
+                                    class="m-btn m-btn--fill m-btn--block mt-4 tabular-nums"
                                     disabled>
                                 <span class="m-btn__label">Pay &amp; confirm @Format.Money(Model.Order.TotalCents)</span>
                             </button>
@@ -276,6 +282,10 @@
                         <form method="post" asp-page-handler="Ask" asp-route-token="@Model.Token">
                             <button type="submit" class="m-btn-outline w-100">Ask a question</button>
                         </form>
+                        @if (FulfillmentStatuses.Open.Contains(Model.Order.FulfillmentStatus))
+                        {
+                            <a class="m-btn-outline w-100 text-center" asp-page-handler="Calendar" asp-route-token="@Model.Token">Add to calendar</a>
+                        }
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <a class="m-btn m-btn--block" asp-page="/Orders">

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
@@ -67,7 +68,7 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
 
         foreach (DateOnly day in closed)
         {
-            AllDay(
+            Event(
                 Line,
                 $"closed-{day:yyyyMMdd}@airbasebakery",
                 stamp,
@@ -80,7 +81,7 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
         foreach (Order order in orders)
         {
             string items = string.Join(", ", order.Bakes.Select(i => $"{i.Quantity}× {i.ProductName}"));
-            AllDay(
+            Event(
                 Line,
                 $"order-{order.Id}@airbasebakery",
                 stamp,
@@ -104,36 +105,67 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
         Line("BEGIN:VCALENDAR");
         Line("VERSION:2.0");
         Line("PRODID:-//Airbase Bakery//Pickup//EN");
-        AllDay(
+        (TimeOnly Start, TimeOnly End)? hours = ReadHours(place.Hours);
+        Event(
             Line,
             $"pickup-{order.Id}@airbasebakery",
             now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'"),
             order.PickupDate,
-            place.Hours is null ? "Airbase Bakery pickup" : $"Airbase Bakery pickup, {place.Hours}",
+            place.Hours is null || hours is not null ? "Airbase Bakery pickup" : $"Airbase Bakery pickup, {place.Hours}",
             $"Order #{order.Id}: {items}" + (place.Where is null ? string.Empty : $"\nWhere: {place.Where}") + (string.IsNullOrWhiteSpace(confirmationCode) ? string.Empty : $"\nConfirmation code: {confirmationCode}"),
-            "TRANSPARENT");
+            "TRANSPARENT",
+            hours,
+            place.Where);
         Line("END:VCALENDAR");
         return ics.ToString();
     }
 
-    private static void AllDay(
+    /// <summary>"9:00 AM – 11:00 AM" as times. Null when it was written another way, and then the whole day is used.</summary>
+    private static (TimeOnly Start, TimeOnly End)? ReadHours(string? hours)
+    {
+        string[] parts = (hours ?? string.Empty).Split(['–', '—', '-'], StringSplitOptions.TrimEntries);
+        return parts.Length == 2 &&
+               TimeOnly.TryParse(parts[0], CultureInfo.InvariantCulture, out TimeOnly start) &&
+               TimeOnly.TryParse(parts[1], CultureInfo.InvariantCulture, out TimeOnly end) && start < end
+            ? (start, end)
+            : null;
+    }
+
+    /// <summary>One entry: the whole day, or the given hours by the clock where the bakery is.</summary>
+    private static void Event(
         Action<string> line,
         string uid,
         string stamp,
         DateOnly day,
         string summary,
         string? description,
-        string transparency)
+        string transparency,
+        (TimeOnly Start, TimeOnly End)? hours = null,
+        string? where = null)
     {
         line("BEGIN:VEVENT");
         line("UID:" + uid);
         line("DTSTAMP:" + stamp);
-        line($"DTSTART;VALUE=DATE:{day:yyyyMMdd}");
-        line($"DTEND;VALUE=DATE:{day.AddDays(1):yyyyMMdd}");
+        if (hours is { } open)
+        {
+            line($"DTSTART:{day:yyyyMMdd}T{open.Start:HHmmss}");
+            line($"DTEND:{day:yyyyMMdd}T{open.End:HHmmss}");
+        }
+        else
+        {
+            line($"DTSTART;VALUE=DATE:{day:yyyyMMdd}");
+            line($"DTEND;VALUE=DATE:{day.AddDays(1):yyyyMMdd}");
+        }
+
         line("SUMMARY:" + Escape(summary));
         if (description is not null)
         {
             line("DESCRIPTION:" + Escape(description));
+        }
+
+        if (!string.IsNullOrWhiteSpace(where))
+        {
+            line("LOCATION:" + Escape(where));
         }
 
         line("TRANSP:" + transparency);

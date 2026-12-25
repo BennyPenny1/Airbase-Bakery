@@ -1,9 +1,12 @@
 @page
 @model Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal.AccessDeniedModel
-@{ ViewData["Title"] = "Access denied"; }
+@{
+    ViewData["Title"] = "Access denied";
+    const string reason = "Your account doesn't have access to this page.";
+}
 <div class="mx-auto ok-auth-wrap my-4">
     <div class="ok-auth-card">
-        <partial name="_AuthCard" model='("Owner only", "This page is for the bakery owner", "Your account doesn&#39;t have access to this page.")'/>
+        <partial name="_AuthCard" model='("Owner only", "This page is for the bakery owner", reason)'/>
         <div class="ok-auth-body">
             <a class="m-btn m-btn--block" asp-area="" asp-page="/Index"><span class="m-btn__label">Back to the shop</span></a>
         </div>

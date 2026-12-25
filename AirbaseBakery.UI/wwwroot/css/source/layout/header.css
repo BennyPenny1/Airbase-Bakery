@@ -373,3 +373,20 @@
         gap: 0.25rem;
     }
 }
+
+/* The icon says it on the narrowest phones; the word stays for screen readers. */
+@media (max-width: 359.98px) {
+    #nav .nav__menu-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* The usual ring has the bar's own color. */
+.announcement :focus-visible {
+    outline-color: var(--color-surface);
+}

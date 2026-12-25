@@ -17,7 +17,8 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     private CartState? cached;
 
     /// <param name="OrderId">The order these exact rolls went to checkout as. Forgotten as soon as the customer changes them.</param>
-    private sealed record Basket(Dictionary<int, int> Items, int? OrderId = null);
+    /// <param name="Promo">The code applied to this date, so the discount is still there after any other change.</param>
+    private sealed record Basket(Dictionary<int, int> Items, int? OrderId = null, string? Promo = null);
 
     /// <param name="Notice">What changed by itself since the customer last looked at the cart.</param>
     /// <param name="Moves">Rolls that went to another date since then, as "from to", so what was typed for them can follow.</param>
@@ -49,7 +50,7 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
         }
         else
         {
-            State.Baskets[date] = new Basket(wanted);
+            State.Baskets[date] = new Basket(wanted, Promo: PromoFor(date));
         }
 
         Save();
@@ -57,9 +58,22 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
 
     public void Move(DateOnly from, DateOnly to, IReadOnlyDictionary<int, int> items)
     {
+        string? promo = PromoFor(from);
         State.Baskets.Remove(from);
         cached = State with { Moves = [.. State.Moves ?? [], $"{Format.Iso(from)} {Format.Iso(to)}"] };
         Replace(to, items);
+        SetPromo(to, promo);
+    }
+
+    public string? PromoFor(DateOnly date) => State.Baskets.GetValueOrDefault(date)?.Promo;
+
+    public void SetPromo(DateOnly date, string? code)
+    {
+        if (State.Baskets.TryGetValue(date, out Basket? basket) && basket.Promo != code)
+        {
+            State.Baskets[date] = basket with { Promo = code };
+            Save();
+        }
     }
 
     public void CheckedOutAs(DateOnly date, int orderId)

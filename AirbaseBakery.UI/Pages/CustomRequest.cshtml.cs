@@ -26,8 +26,11 @@ public class CustomRequestModel(
     TimeProvider clock) : PageModel
 {
     public const int MaxPhotos = 4;
+    private const string ChooseAgain = "Please choose your photos again.";
+    private const string NothingAsked = "Pick at least one flavor, or describe your idea.";
 
     public string PhotoSizeLimit => images.SizeLimit;
+    public long PhotoMaxBytes => images.MaxBytes;
 
     [BindProperty(SupportsGet = true)]
     public string? Reason { get; set; }
@@ -148,7 +151,7 @@ public class CustomRequestModel(
             {
                 ModelState.AddModelError(
                     "Input.Description",
-                    "Pick at least one catalog flavor quantity or share a custom bake idea.");
+                    NothingAsked);
             }
 
             if (!ModelState.IsValid)
@@ -226,7 +229,7 @@ public class CustomRequestModel(
         // CustomDate (free-flowing private pickup date with optional service fee) OR backwards-compatible CustomBake POST
         if (pickedItems.Count == 0 && string.IsNullOrWhiteSpace(trimmedDescription))
         {
-            ModelState.AddModelError("Input.Description", "Tell me what you would like.");
+            ModelState.AddModelError("Input.Description", NothingAsked);
         }
 
         if (resolvedType == CustomRequestTypes.CustomDate)
@@ -249,6 +252,11 @@ public class CustomRequestModel(
 
         if (!ModelState.IsValid)
         {
+            if (uploads.Count > 0)
+            {
+                ModelState.AddModelError("Input.Photos", ChooseAgain); // a browser never sends the same files twice by itself
+            }
+
             return Page();
         }
 
@@ -267,7 +275,7 @@ public class CustomRequestModel(
                     await images.DeleteAsync(name);
                 }
 
-                ModelState.AddModelError("Input.Photos", $"{upload.FileName}: {ex.Message}");
+                ModelState.AddModelError("Input.Photos", $"{upload.FileName}: {ex.Message} {(uploads.Count > 1 ? ChooseAgain : string.Empty)}".TrimEnd());
                 return Page();
             }
         }

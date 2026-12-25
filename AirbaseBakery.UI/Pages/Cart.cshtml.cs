@@ -20,6 +20,7 @@ public class CartModel(
     PickupOrders orders,
     CheckoutHolds holds,
     StripePaymentIntents stripe,
+    StoreDbContext db,
     ILogger<CartModel> logger) : PageModel
 {
     /// <summary>One section per pickup date. Each is its own order.</summary>
@@ -45,10 +46,10 @@ public class CartModel(
     [StringLength(500, ErrorMessage = "Order notes must be 500 characters or fewer.")]
     public string? CustomerNotes { get; set; }
 
-    /// <summary>What the promo code they tried takes off <see cref="PickupDate"/>'s order.</summary>
-    public long DiscountCents { get; private set; }
+    /// <summary>The code on each date's order and what it takes off, or why it doesn't work.</summary>
+    public Dictionary<DateOnly, AppliedPromo> Promos { get; } = [];
 
-    public string? PromoProblem { get; private set; }
+    public sealed record AppliedPromo(string? Code, long DiscountCents, string? Problem = null);
 
     public Task OnGetAsync() => LoadAsync();
 
@@ -109,10 +110,10 @@ public class CartModel(
         return RedirectToPage();
     }
 
-    public IActionResult OnPostRemove(DateOnly pickupDate, int productId)
+    public async Task<IActionResult> OnPostRemoveAsync(DateOnly pickupDate, int productId)
     {
         cart.Set(pickupDate, productId, 0);
-        TempData.Success("Item removed from your cart.");
+        TempData.Success($"{await db.Products.Where(p => p.Id == productId).Select(p => p.Name).FirstOrDefaultAsync() ?? "Item"} removed from your cart.");
         return RedirectToPage();
     }
 
@@ -123,6 +124,8 @@ public class CartModel(
         if (moving is not null && ChoicesFor(moving, current).Any(d => d.PickupDay.Date == newDate))
         {
             cart.Move(pickupDate, newDate, cart.Read(pickupDate));
+            TempData.Success($"Moved to {Format.LongDate(newDate)}.");
+            return RedirectToPage(null, null, null, $"pickup-{Format.Iso(newDate)}");
         }
         else
         {
@@ -144,19 +147,13 @@ public class CartModel(
 
         if (string.IsNullOrWhiteSpace(PromoCode))
         {
-            PromoProblem = "Enter a code first.";
+            bool had = cart.PromoFor(pickup.Date) is not null;
+            cart.SetPromo(pickup.Date, null);
+            Promos[pickup.Date] = new AppliedPromo(null, 0, had ? null : "Enter a code first.");
         }
         else if (ModelState.IsValid)
         {
-            try
-            {
-                (_, DiscountCents) = await orders.CheckPromoAsync(
-                    User.FindFirstValue(ClaimTypes.NameIdentifier), PromoCode, pickup.Summary.TotalCents);
-            }
-            catch (ArgumentException ex)
-            {
-                PromoProblem = ex.Message;
-            }
+            await ApplyPromoAsync(pickup, PromoCode);
         }
 
         return Page();
@@ -198,17 +195,9 @@ public class CartModel(
 
         string customerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         PickupDate = pickup!.Date;
-        if (!string.IsNullOrWhiteSpace(PromoCode))
+        if (!string.IsNullOrWhiteSpace(PromoCode) && !await ApplyPromoAsync(pickup, PromoCode))
         {
-            try
-            {
-                await orders.CheckPromoAsync(customerId, PromoCode, pickup.Summary.TotalCents);
-            }
-            catch (ArgumentException ex)
-            {
-                PromoProblem = ex.Message; // shown at the box, with nothing ordered yet
-                return Page();
-            }
+            return Page(); // The reason is shown at the box, with nothing ordered yet.
         }
 
         Order? order = null;
@@ -265,6 +254,32 @@ public class CartModel(
         Notice = cart.TakeNotice();
         Moves = cart.TakeMoves();
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
+        foreach (CartPickup pickup in Cart.Pickups)
+        {
+            if (cart.PromoFor(pickup.Date) is { } code)
+            {
+                await ApplyPromoAsync(pickup, code);
+            }
+        }
+    }
+
+    /// <summary>Works out the discount again each time, because the amount, the code or who is signed in may have changed.</summary>
+    private async Task<bool> ApplyPromoAsync(CartPickup pickup, string typed)
+    {
+        string code = typed.Trim().ToUpperInvariant();
+        try
+        {
+            (_, long discount) = await orders.CheckPromoAsync(User.FindFirstValue(ClaimTypes.NameIdentifier), code, pickup.Summary.TotalCents);
+            cart.SetPromo(pickup.Date, code);
+            Promos[pickup.Date] = new AppliedPromo(code, discount);
+            return true;
+        }
+        catch (ArgumentException ex)
+        {
+            cart.SetPromo(pickup.Date, null);
+            Promos[pickup.Date] = new AppliedPromo(code, 0, ex.Message);
+            return false;
+        }
     }
 
     private static bool HasEverything(PickupDaySnapshot day, CartSummary cart) =>

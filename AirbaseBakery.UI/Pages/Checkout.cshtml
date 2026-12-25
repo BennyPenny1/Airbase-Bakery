@@ -26,7 +26,7 @@
 <h1 class="m-text-2 mb-2">Checkout</h1>
 @if (Model.ErrorMessage is not null)
 {
-    <div class="panel mx-auto checkout-error-panel">
+    <div class="panel checkout-error-panel">
         <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
         <a class="m-btn" asp-page="/Cart">
             <span class="m-btn__label">Return to your cart</span>
@@ -110,7 +110,7 @@ else
                          class="alert alert-danger mt-3 d-none"
                          role="alert"
                          aria-live="polite"></div>
-                    <button id="submit-payment" type="submit" class="m-btn m-btn--block mt-4 tabular-nums" disabled>
+                    <button id="submit-payment" type="submit" class="m-btn m-btn--fill m-btn--block mt-4 tabular-nums" disabled>
                         <span class="m-btn__label">Pay @Format.Money(Model.Order.TotalCents)</span>
                     </button>
                 </form>

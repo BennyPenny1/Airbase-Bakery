@@ -27,6 +27,14 @@
         </a>
     }
 
+    @if (Model.Conversation.CustomRequest is { } asked)
+    {
+        <div class="panel mt-3">
+            <strong class="d-block mb-1">What you asked for@(asked.ApproximateDate is { } wanted ? $", for {Format.LongDate(wanted)}" : null)</strong>
+            <span class="preserve-linebreaks">@asked.Description</span>
+        </div>
+    }
+
     <partial name="_ConversationMessages" model="new ConversationView(Model.Conversation, false)"/>
 
     <form method="post" id="reply" class="chat__reply">

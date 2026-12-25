@@ -73,7 +73,8 @@ else
         number++;
         string iso = Format.Iso(pickup.Date);
         bool posted = Model.PickupDate == pickup.Date;
-        long discount = posted ? Model.DiscountCents : 0;
+        CartModel.AppliedPromo? promo = Model.Promos.GetValueOrDefault(pickup.Date);
+        long discount = promo?.DiscountCents ?? 0;
         List<PickupDaySnapshot> choices = CartModel.ChoicesFor(pickup, Model.Cart);
         <section class="cart-pickup" aria-labelledby="pickup-@iso">
             <header class="cart-pickup__head">
@@ -147,7 +148,7 @@ else
                                     @Format.Money(line.UnitPriceCents) per roll@(line.MinimumQuantity > 1 ? $" · minimum {line.MinimumQuantity}" : string.Empty)@(line.MaxPerOrder is > 0 ? $" · max {line.MaxPerOrder}/order" : string.Empty)
                                 </div>
                             }
-                            <div class="d-flex align-items-center gap-2 mt-2 flex-wrap">
+                            <div class="cart-line-actions d-flex align-items-center gap-2 mt-2 flex-wrap">
                                 <form method="post"
                                       asp-page-handler="Update"
                                       data-autosubmit
@@ -216,7 +217,7 @@ else
                 <div class="cart-pickup__pay">
                     @if (choices.Count > 1)
                     {
-                        <form method="post" asp-page-handler="ChangeDate" class="mb-3" data-keep-place>
+                        <form method="post" asp-page-handler="ChangeDate" class="mb-3">
                             <input type="hidden" name="pickupDate" value="@iso"/>
                             <label class="form-label" for="date-@iso">Change the pickup date</label>
                             <select class="form-select" id="date-@iso" name="newDate" data-submit-on-change>
@@ -235,11 +236,11 @@ else
                             <div class="mb-3">
                                 <label class="form-label" for="promo-@iso">Promo code <span class="cart-optional-tag">(optional)</span></label>
                                 <div class="input-group">
-                                    <input class="form-control text-uppercase" id="promo-@iso" name="PromoCode" data-keep="promo-@iso" data-refused="@(posted && Model.PromoProblem is not null ? "true" : null)" maxlength="40"
-                                           value="@(posted ? Model.PromoCode : null)" placeholder="Enter code"/>
+                                    <input class="form-control text-uppercase" id="promo-@iso" name="PromoCode" data-keep="promo-@iso" data-refused="@(promo?.Problem is not null ? "true" : null)" maxlength="40"
+                                           value="@(promo?.Code ?? (posted ? Model.PromoCode : null))" placeholder="Enter code"/>
                                     <button type="submit" class="btn btn-outline-primary" asp-page-handler="Promo">Apply</button>
                                 </div>
-                                @if (posted && Model.PromoProblem is { } problem)
+                                @if (promo?.Problem is { } problem)
                                 {
                                     <div class="text-danger small mt-1 field-validation-error" role="alert">@problem</div>
                                 }
@@ -252,6 +253,10 @@ else
                         }
                         <div class="tabular-nums">
                             <div class="summary-row"><span>Items</span><strong>@pickup.Summary.ItemCount</strong></div>
+                            @if (pickup.Summary.TotalSavingsCents + discount > 0)
+                            {
+                                <div class="summary-row"><span>Subtotal</span><span>@Format.Money(pickup.Summary.TotalCents + pickup.Summary.TotalSavingsCents)</span></div>
+                            }
                             @if (pickup.Summary.TotalSavingsCents > 0)
                             {
                                 <div class="summary-row summary-savings">

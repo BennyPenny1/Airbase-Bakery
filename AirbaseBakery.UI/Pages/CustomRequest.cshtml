@@ -63,7 +63,7 @@
 
             @if (User.Identity?.IsAuthenticated != true)
             {
-                <p class="small mb-3">You're welcome to <a asp-area="Identity"
+                <p class="small mb-0 mb-lg-3">You're welcome to <a asp-area="Identity"
                                                            asp-page="/Account/Login"
                                                            asp-route-returnUrl="@(HttpContext.Request.Path + HttpContext.Request.QueryString)">sign in</a>, but it isn't required.</p>
             }
@@ -142,7 +142,7 @@
                         @foreach (PickupDaySnapshot drop in Model.OpenUpcomingPickups)
                         {
                             <option value="@drop.PickupDay.Id">
-                                @Format.ShortDate(drop.PickupDay.Date)@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}") (add a custom bake request)
+                                @Format.ShortDate(drop.PickupDay.Date)@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}")@(drop.IsSoldOut ? " (sold out)" : null)
                             </option>
                         }
                     </select>
@@ -222,7 +222,7 @@
                 </div>
                 <div class="col-12">
                     <label class="form-label" asp-for="Input.Description" for="req-desc-input" id="req-desc-label">
-                        @(isDate ? "Custom bake or notes (optional)" : "Custom flavor or bake idea (optional)")
+                        @(isDate ? "Custom bake or notes" : "Custom flavor or bake idea")
                     </label>
                     <textarea class="form-control"
                               asp-for="Input.Description"
@@ -230,6 +230,7 @@
                               rows="4"
                               maxlength="5000"
                               placeholder="@(isDate ? "A custom flavor or decoration, your preferred time, or event details" : "Want a custom flavor or twist on the lineup? Share your idea here.")"></textarea>
+                    <div class="form-text">Pick a flavor above, describe your idea here, or both.</div>
                 </div>
                 <div class="col-12" id="req-photos-wrap" hidden="@(!isDate)">
                     <label class="form-label" asp-for="Input.Photos">
@@ -239,6 +240,8 @@
                            type="file"
                            multiple
                            accept="image/png,image/jpeg"
+                           data-max-files="@CustomRequestModel.MaxPhotos"
+                           data-max-bytes="@Model.PhotoMaxBytes"
                            data-preview-list="#inspoPreview"/>
                     <div id="inspoPreview" class="d-flex flex-wrap gap-2 mt-2"></div>
                     <div class="form-text">Attach up to @CustomRequestModel.MaxPhotos photos (PNG or JPEG, @Model.PhotoSizeLimit each). Only I can see them.</div>
@@ -247,7 +250,7 @@
             </div>
 
             <div class="mt-4">
-                <button class="m-btn" type="submit">
+                <button class="m-btn m-btn--fill" type="submit">
                     <span class="m-btn__label" id="req-submit-label">@(isDate ? "Send date request" : "Send next order request")</span>
                 </button>
             </div>

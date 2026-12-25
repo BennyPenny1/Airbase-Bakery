@@ -37,7 +37,7 @@ public class ConfirmationModel(
         string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!string.Equals(order.CustomerId, userId, StringComparison.Ordinal))
         {
-            return Forbid();
+            return NotFound(); // the same answer as for an order that doesn't exist
         }
 
         if (order.PaymentStatus is not (PaymentStatuses.Paid or PaymentStatuses.Refunded))

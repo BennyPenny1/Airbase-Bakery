@@ -143,8 +143,15 @@ else
                                             <code class="fw-bold ms-1">@code</code>
                                         </div>
                                     }
-                                    <a class="m-btn-outline btn-sm @(finished ? "w-100" : null)" asp-page="/Orders/Confirmation" asp-route-id="@order.Id">View confirmation</a>
+                                    @if (finished)
+                                    {
+                                        <a class="m-btn-outline w-100" asp-page="/Orders/Confirmation" asp-route-id="@order.Id">View confirmation</a>
+                                    }
                                 </div>
+                                @if (!finished)
+                                {
+                                    <a class="m-btn m-btn--block" asp-page="/Orders/Confirmation" asp-route-id="@order.Id"><span class="m-btn__label">View confirmation</span></a>
+                                }
                             }
                             @if (canSelfRefund)
                             {
@@ -152,7 +159,7 @@ else
                                     <span class="small text-muted">Need to cancel this order?</span>
                                     <form method="post" asp-page-handler="SelfRefund" asp-route-id="@order.Id">
                                         <button type="submit"
-                                                class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1"
+                                                class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
                                                 data-confirm="Cancel order #@order.Id? You'll get @Format.Money(order.KeptCents) back on your card.">
                                             <icon name="refund" size="14"/>
                                             <span>Cancel &amp; refund</span>
@@ -179,11 +186,18 @@ else
                     @if (canOrderAgain)
                     {
                         <form method="post" asp-page-handler="OrderAgain" asp-route-id="@order.Id" class="@(order.PaymentStatus == PaymentStatuses.Paid ? "mt-2" : "mt-auto pt-3")">
-                            <button type="submit" class="m-btn m-btn--block"><span class="m-btn__label">Order again</span></button>
+                            @if (finished || order.PaymentStatus != PaymentStatuses.Paid)
+                            {
+                                <button type="submit" class="m-btn m-btn--block"><span class="m-btn__label">Order again</span></button>
+                            }
+                            else
+                            {
+                                <button type="submit" class="m-btn-outline w-100">Order again</button>
+                            }
                         </form>
                     }
                     <form method="post" asp-page="/Messages/Index" asp-page-handler="About" asp-route-orderId="@order.Id" class="@(canOrderAgain || order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Pending ? "mt-2" : "mt-auto pt-3")">
-                        <button type="submit" class="m-btn-outline btn-sm w-100">Ask about this order</button>
+                        <button type="submit" class="m-btn-outline w-100">Ask about this order</button>
                     </form>
                 </article>
             </div>

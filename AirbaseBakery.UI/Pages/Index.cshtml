@@ -374,7 +374,7 @@
                 <span class="m-text-3">Pickup alerts</span>
             </h2>
             <p class="m-text" site-text-for="Copy.DropAlertsBody"></p>
-            <form class="refills__form" method="post" asp-page="/Catalog" asp-page-handler="Subscribe">
+            <form class="refills__form" method="post" asp-page="/Catalog" asp-page-handler="Subscribe" asp-route-returnUrl="/#refills">
                 <label class="visually-hidden" for="home-notify-email">Email address</label>
                 <input class="refills__input"
                        id="home-notify-email"

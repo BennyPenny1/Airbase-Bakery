@@ -42,7 +42,7 @@
                 ? 'Private pickup dates are subject to availability and may include an additional service fee, which will always be shown clearly in your quote before you pay.'
                 : "This is a request, not a confirmed order, and nothing is charged. Final flavors and quantities on the next pickup date may vary based on overall demand.";
         }
-        if (descLabel) descLabel.textContent = isDate ? 'Custom bake or notes (optional)' : 'Custom flavor or bake idea (optional)';
+        if (descLabel) descLabel.textContent = isDate ? 'Custom bake or notes' : 'Custom flavor or bake idea';
         if (descInput) {
             descInput.placeholder = isDate
                 ? 'A custom flavor or decoration, your preferred time, or event details'
