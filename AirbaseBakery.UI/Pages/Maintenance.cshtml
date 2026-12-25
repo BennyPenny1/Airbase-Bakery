@@ -31,7 +31,7 @@
                 <h1>@Model.SignHeading</h1>
                 <p class="msg">
                     @Model.SignMessage
-                    @if (Model.BackDate != default)
+                    @if (Model.BackDate.Date >= DateTime.Today)
                     {
                         <br /><text>We expect to reopen on <strong>@Model.BackDate.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</strong>.</text>
                     }

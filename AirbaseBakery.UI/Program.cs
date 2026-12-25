@@ -27,7 +27,8 @@ builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource
         ["Store:Channels:1:Label"] = "Email me",
         ["Store:Channels:1:Url"] = "hq@airbasebakery.com",
         ["Privacy:LastUpdated"] = "2026-11-28",
-        ["Maintenance:Enabled"] = "false",
+        // A new live site stays closed until the owner opens it in Settings.
+        ["Maintenance:Enabled"] = builder.Environment.IsProduction() ? "true" : "false",
         ["Maintenance:BackDate"] = "2026-12-25T00:00:00Z"
     }
 });

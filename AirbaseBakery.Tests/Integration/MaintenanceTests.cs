@@ -8,9 +8,9 @@ namespace AirbaseBakery.Tests;
 [Category("Maintenance")]
 public class MaintenanceTests
 {
-    [TestCase("2026-12-25")]
-    [TestCase("2026-12-25T00:00:00Z")]
-    [TestCase("2026-12-25T23:30:00-08:00")]
+    [TestCase("2096-12-25")]
+    [TestCase("2096-12-25T00:00:00Z")]
+    [TestCase("2096-12-25T23:30:00-08:00")]
     public async Task MaintenanceDisplaysTheReturnDateInTheServerTimeZone(string backDate)
     {
         using var enabled = new StoreFactory(
@@ -21,10 +21,19 @@ public class MaintenanceTests
             });
         HttpClient visitor = enabled.CreateBrowser();
         DateTime localDate = backDate.Length == 10
-            ? new DateTime(2026, 12, 25)
+            ? new DateTime(2096, 12, 25)
             : DateTimeOffset.Parse(backDate, CultureInfo.InvariantCulture).LocalDateTime;
         string expectedDate = localDate.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
         (await visitor.GetStringAsync("/Maintenance")).Should().Contain(expectedDate);
+    }
+
+    [Test]
+    public async Task AReturnDateThatHasPassedIsNotPromised()
+    {
+        using var enabled = new StoreFactory(
+            new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", ["Maintenance:BackDate"] = "2020-01-01", });
+
+        (await enabled.CreateBrowser().GetStringAsync("/Maintenance")).Should().NotContain("We expect to reopen");
     }
 
     [Test]
