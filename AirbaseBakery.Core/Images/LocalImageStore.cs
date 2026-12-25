@@ -8,7 +8,13 @@ public sealed class LocalImageStore(IOptions<ImageStorageOptions> options, IHost
 {
     private readonly string directory = options.Value.LocalDirectory is { Length: > 0, } configured
         ? configured
-        : Path.Combine(environment.ContentRootPath, "product-images");
+        : Path.Combine(DefaultParent(environment.ContentRootPath, Environment.GetEnvironmentVariable), "product-images");
+
+    /// <summary>On Azure App Service, publishing can wipe the site's own folder, so photos go in the storage that is kept.</summary>
+    public static string DefaultParent(string contentRoot, Func<string, string?> variable) =>
+        variable("WEBSITE_INSTANCE_ID") is { Length: > 0 } && variable("HOME") is { Length: > 0 } home
+            ? Path.Combine(home, "data")
+            : contentRoot;
 
     public async Task SaveAsync(string name, Stream content, CancellationToken cancellationToken = default)
     {

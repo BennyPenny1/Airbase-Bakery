@@ -78,7 +78,7 @@ Keep production credentials in Azure Key Vault or another deployment secret stor
 | --- | --- |
 | `Database:Provider`, `ConnectionStrings:Store` | SQLite in Development, `SqlServer` everywhere else, where a connection string is required. |
 | `OwnerSeed:Email`, `OwnerSeed:Password` | Create the first owner when none exists. An existing customer account with that email is never promoted. Keep `OwnerSeed:SyncExistingOwner` disabled outside development. |
-| `Images:Provider`, `Images:LocalDirectory` | Local images default to `product-images` under the content root. Use `AzureBlob` for hosted storage. |
+| `Images:Provider`, `Images:LocalDirectory` | Local images default to `product-images` under the content root, or under `/home/data` on Azure App Service, where publishing leaves them alone. `AzureBlob` also works. |
 | `Images:BlobServiceUri`, `Images:ContainerName`, `Images:MaxPhotoBytes` | Azure Blob endpoint, private container (default `images`), and upload limit. |
 | `Email:Provider`, `Email:Resend:ApiKey`, `Email:From`, `Email:Owner` | Set the provider to `Resend` (or `Smtp` with `Email:Host`, `Email:Port`, `Email:Username` and `Email:Password`), use a verified sender, and set the inbox for owner notifications. See [Email with Resend](#email-with-resend). |
 | `Stripe:SecretKey`, `Stripe:PublishableKey`, `Stripe:WebhookSecret`, `Stripe:PublicOrigin` | Matching Stripe keys, webhook signing secret, and public HTTPS site origin without a path. The publishable key is public; keep the secret and webhook keys private. |
