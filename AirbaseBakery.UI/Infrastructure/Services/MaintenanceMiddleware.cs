@@ -60,6 +60,16 @@ public sealed class MaintenanceMiddleware(
         path.Equals("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/Identity/Account/LoginWith2fa", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/Identity/Account/LoginWithRecoveryCode", StringComparison.OrdinalIgnoreCase) ||
+        // Whoever forgot the password, or was locked out by someone guessing it, must be able to get back in.
+        path.StartsWithSegments("/Identity/Account/ForgotPassword", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/Identity/Account/ForgotPasswordConfirmation", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/Identity/Account/ResetPassword", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/Identity/Account/ResetPasswordConfirmation", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/Identity/Account/Lockout", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/Unsubscribe", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/fonts") ||
+        path.StartsWithSegments("/brand") ||
+        path.StartsWithSegments("/media") || // photos in emails, and the logo on the closed sign
         path.Value?.EndsWith(".styles.css", StringComparison.OrdinalIgnoreCase) == true ||
         // Calendar apps (Google Calendar) fetch the owner feed without a session; the URL token protects it.
         path.StartsWithSegments(Controllers.CalendarFeedController.PathPrefix) ||

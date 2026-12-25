@@ -71,7 +71,8 @@ internal static class SecurityConfiguration
                 }
 
                 // Each of these can send an email to whatever address was typed in.
-                if (path.StartsWithSegments("/Identity/Account/ForgotPassword", StringComparison.OrdinalIgnoreCase))
+                if (path.StartsWithSegments("/Identity/Account/ForgotPassword", StringComparison.OrdinalIgnoreCase) ||
+                    path.StartsWithSegments("/Identity/Account/Manage/Email", StringComparison.OrdinalIgnoreCase))
                 {
                     return RateLimitPartition.GetFixedWindowLimiter(
                         $"forgot-password:{ip}",

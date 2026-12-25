@@ -41,6 +41,7 @@ builder.Services.AddSerilog((services, logger) =>
     logger.ReadFrom.Configuration(builder.Configuration)
         .ReadFrom.Services(services)
         .Enrich.FromLogContext()
+        .Enrich.With<PrivateLinks.HideInLogs>()
         .Enrich.WithProperty("Application", "AirbaseBakery");
     if (builder.Environment.IsDevelopment())
     {
@@ -67,7 +68,7 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = false;
         options.User.RequireUniqueEmail = true;
-        options.User.AllowedUserNameCharacters += "'"; // the email is the username, and o'brien@ is a real address
+        options.User.AllowedUserNameCharacters = string.Empty; // any: the email is the username, and josé@ is a real address
         options.Password.RequiredLength = 10;
         options.Lockout.AllowedForNewUsers = true;
         options.Lockout.MaxFailedAccessAttempts = 5;

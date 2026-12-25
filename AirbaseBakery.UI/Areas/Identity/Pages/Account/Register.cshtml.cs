@@ -36,6 +36,7 @@ public class RegisterModel(
 
         [Required(ErrorMessage = "Enter your email.")]
         [FullEmail]
+        [StringLength(254, ErrorMessage = "That email is too long.")]
         [Display(Name = "Email")]
         public string Email { get; set; } = string.Empty;
 

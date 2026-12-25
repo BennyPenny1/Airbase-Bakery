@@ -15,9 +15,6 @@ public class LoginModel(SignInManager<IdentityUser> signInManager, ILogger<Login
 
     public string ReturnUrl { get; set; } = "~/";
 
-    [TempData]
-    public string? ErrorMessage { get; set; }
-
     public class InputModel
     {
         [Required(ErrorMessage = "Enter your email.")]
@@ -38,11 +35,6 @@ public class LoginModel(SignInManager<IdentityUser> signInManager, ILogger<Login
 
     public async Task OnGetAsync(string? returnUrl = null)
     {
-        if (!string.IsNullOrEmpty(ErrorMessage))
-        {
-            ModelState.AddModelError(string.Empty, ErrorMessage);
-        }
-
         returnUrl ??= Url.Content("~/");
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
         ReturnUrl = returnUrl;

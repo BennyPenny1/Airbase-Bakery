@@ -82,6 +82,20 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
         }
 
         input.Position = 0;
+        // Opening a photo takes a lot of memory, so only a few at a time however many people upload.
+        await ResizeGate.WaitAsync(cancellationToken);
+        try
+        {
+            return Encode(input, maxEdge);
+        }
+        finally
+        {
+            ResizeGate.Release();
+        }
+    }
+
+    private static byte[] Encode(MemoryStream input, int maxEdge)
+    {
         using SKCodec codec = SKCodec.Create(input, out _) ?? throw new InvalidDataException("Choose a valid image.");
         if (codec.EncodedFormat is not (SKEncodedImageFormat.Png or SKEncodedImageFormat.Jpeg))
         {
