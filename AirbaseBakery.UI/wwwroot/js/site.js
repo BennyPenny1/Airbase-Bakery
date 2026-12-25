@@ -379,6 +379,58 @@
         if (form) updateRollingNudge(form);
     });
 
+    /* Problems a browser finds in a form are shown under the field in the site's style, not in the browser's pop-up. */
+    var firstInvalid = null;
+
+    function problemWith(field) {
+        var v = field.validity;
+        if (v.valueMissing) {
+            return field.type === "checkbox" ? "Check this box to continue."
+                : field.type === "radio" || field.tagName === "SELECT" ? "Choose one."
+                : field.type === "date" ? "Choose a date." : "Fill this in.";
+        }
+        if (v.typeMismatch && field.type === "email") return "Enter a full email address, like name@example.com.";
+        if (v.rangeOverflow && field.type === "number") return "The most you can enter is " + field.max + ".";
+        if (v.rangeUnderflow && field.type === "number") return "The least you can enter is " + field.min + ".";
+        if (v.rangeOverflow || v.rangeUnderflow) return "Choose a different date.";
+        if (v.tooShort) return "Use at least " + field.minLength + " characters.";
+        return field.validationMessage;
+    }
+
+    function problemSpot(field) {
+        return field.closest(".pickup-card-actions, .form-check") || field.closest(".input-group, .ld-dp-wrap, .qty, [data-password-field]") || field;
+    }
+
+    document.addEventListener("invalid", function (event) {
+        var field = event.target;
+        event.preventDefault();
+        if (!field._problem) {
+            field._problem = document.createElement("div");
+            field._problem.className = "text-danger small mt-1";
+            field._problem.setAttribute("role", "alert");
+        }
+        field._problem.textContent = problemWith(field);
+        problemSpot(field).after(field._problem);
+        field.setAttribute("aria-invalid", "true");
+        if (firstInvalid) return;
+        firstInvalid = field;
+        // After anything that opens the part of the page the field is in.
+        setTimeout(function () {
+            (firstInvalid._ldDateTrigger || firstInvalid).focus();
+            firstInvalid = null;
+        });
+    }, true);
+
+    ["input", "change"].forEach(function (name) {
+        document.addEventListener(name, function (event) {
+            var field = event.target;
+            if (!field._problem || !field.validity.valid) return;
+            field._problem.remove();
+            field._problem = null;
+            field.removeAttribute("aria-invalid");
+        }, true);
+    });
+
     /* On a phone the chosen pickup date can start off-screen in the sideways list. */
     function showChosenDate() {
         var chosen = document.querySelector(".pickup-date-rail .is-selected");

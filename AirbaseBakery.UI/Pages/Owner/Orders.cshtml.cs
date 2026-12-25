@@ -52,6 +52,16 @@ public class OrdersModel(
     [BindProperty(SupportsGet = true)]
     public DateOnly? PickupDate { get; set; }
 
+    /// <summary>An order number, or part of a name or email, to look for in every order.</summary>
+    [BindProperty(Name = "q", SupportsGet = true)]
+    public string? Search { get; set; }
+
+    /// <summary>The most orders the full history shows at once.</summary>
+    public const int HistoryLimit = 200;
+
+    /// <summary>There are older orders than the ones listed.</summary>
+    public bool HasOlder { get; private set; }
+
     /// <summary>The scheduled pickup day behind <see cref="PickupDate"/>, when there is one.</summary>
     public int? PickupDayId { get; private set; }
 
@@ -93,7 +103,7 @@ public class OrdersModel(
             string stage = Tab == Waiting ? FulfillmentStatuses.Ready : FulfillmentStatuses.Pending;
             query = Tab switch
             {
-                All => query.OrderByDescending(x => x.Id),
+                All => Matching(query).OrderByDescending(x => x.Id),
                 Late => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid &&
                                          FulfillmentStatuses.Open.Contains(x.FulfillmentStatus) && x.PickupDate < Today)
                     .OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
@@ -105,7 +115,14 @@ public class OrdersModel(
         }
 
         // Only the full history is cut short: the baking totals must count every order.
-        Orders = await (Tab == All && PickupDate is null ? query.Take(200) : query).ToListAsync();
+        bool isHistory = Tab == All && PickupDate is null;
+        Orders = await (isHistory ? query.Take(HistoryLimit + 1) : query).ToListAsync();
+        if (isHistory && Orders.Count > HistoryLimit)
+        {
+            HasOlder = true;
+            Orders.RemoveAt(HistoryLimit);
+        }
+
         if (PickupDate is not null || Tab is not (All or Waiting or Untold or Late))
         {
             PrepSummary = Orders
@@ -120,6 +137,26 @@ public class OrdersModel(
 
         Customers = await orderCustomers.FindAsync(Orders);
         return Page();
+    }
+
+    private IQueryable<Order> Matching(IQueryable<Order> orders)
+    {
+        string text = (Search ?? string.Empty).Trim().TrimStart('#').ToUpperInvariant();
+        if (text.Length == 0)
+        {
+            return orders;
+        }
+
+        if (int.TryParse(text, out int number))
+        {
+            return orders.Where(o => o.Id == number);
+        }
+
+        return orders.Where(o =>
+            db.Users.Any(u => u.Id == o.CustomerId && u.NormalizedEmail!.Contains(text)) ||
+            db.CustomerProfiles.Any(p => p.UserId == o.CustomerId && p.FullName.ToUpper().Contains(text)) ||
+            db.CustomRequests.Any(c => c.Id == o.CustomRequestId &&
+                                       (c.Name.ToUpper().Contains(text) || c.Email.ToUpper().Contains(text))));
     }
 
     public async Task<IActionResult> OnPostStatusAsync(int id, string status)
@@ -219,7 +256,7 @@ public class OrdersModel(
     }
 
     private RedirectToPageResult BackToList() =>
-        RedirectToPage(new { tab = Tab, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
+        RedirectToPage(new { tab = Tab, q = Search, pickupDate = PickupDate is { } date ? Format.Iso(date) : null, });
 
     public async Task<IActionResult> OnPostRefundAsync(int id, string? reason)
     {

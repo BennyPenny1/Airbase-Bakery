@@ -49,6 +49,10 @@
     }
 }
 
+.owner-table .bake-actions > * {
+    margin-block: 2px;
+}
+
 @media (min-width: 1150px) {
     .owner-table .bake-actions {
         white-space: nowrap;

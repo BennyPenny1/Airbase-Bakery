@@ -28,7 +28,7 @@
 @if (Model.Orders.Count == 0)
 {
     <div class="panel ld-card text-center py-5">
-        <icon name="brand-wings" class="mb-3" size="150"/>
+        <icon name="brand-wings" class="d-block mx-auto mb-3" size="150"/>
         <h2 class="h3 mb-2">No orders yet</h2>
         <p class="mb-4">Once you place an order, you can track its status and view your receipt here.</p>
         <div class="d-flex flex-wrap justify-content-center gap-3">
@@ -165,12 +165,12 @@ else
                             }
                         </div>
                     }
-                    <form method="post" asp-page="/Messages/Index" asp-page-handler="About" asp-route-orderId="@order.Id" class="mt-2">
+                    <form method="post" asp-page="/Messages/Index" asp-page-handler="About" asp-route-orderId="@order.Id" class="@(order.PaymentStatus == PaymentStatuses.Paid || order.PaymentStatus == PaymentStatuses.Pending ? "mt-2" : "mt-auto pt-3")">
                         <button type="submit" class="m-btn-outline btn-sm w-100">Ask about this order</button>
                     </form>
                     @if (canOrderAgain)
                     {
-                        <form method="post" asp-page-handler="OrderAgain" asp-route-id="@order.Id" class="@(order.PaymentStatus == PaymentStatuses.Paid ? "mt-2" : "mt-auto pt-3")">
+                        <form method="post" asp-page-handler="OrderAgain" asp-route-id="@order.Id" class="mt-2">
                             <button type="submit" class="m-btn-outline btn-sm w-100">Order again</button>
                         </form>
                     }

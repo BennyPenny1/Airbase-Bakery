@@ -446,9 +446,9 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         OrderCount = filteredOrders.Count + filteredManual.Count;
 
         Products = saleLines
-            .GroupBy(l => (l.ProductId, Name: l.ProductId is null ? l.Name : null))
+            .GroupBy(l => l.ProductId is { } id && productNames.TryGetValue(id, out string? current) ? current : l.Name, StringComparer.OrdinalIgnoreCase)
             .Select(group => new ProductMargin(
-                group.Key.ProductId is { } id && productNames.TryGetValue(id, out string? name) ? name : group.First().Name,
+                group.Key,
                 group.Sum(l => l.Quantity),
                 group.Sum(l => l.RevenueCents),
                 group.Sum(l => (long)(l.UnitCostCents ?? 0) * l.Quantity),

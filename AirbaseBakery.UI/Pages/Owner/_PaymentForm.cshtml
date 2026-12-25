@@ -34,14 +34,11 @@
         <div class="col-8">
             <label class="form-label small mb-1" for="pay-product">What they ordered</label>
             <select class="form-select" id="pay-product" name="Input.ProductId">
+                <option value="">Custom / other order</option>
                 @foreach ((int id, string name) in Model.ProductChoices)
                 {
                     <option value="@id" selected="@(id == Model.ProductId)">@name</option>
                 }
-                <option value=""
-                        selected="@(Model.ProductId is null && (Model.ProductChoices.Count == 0 || HttpMethods.IsPost(Context.Request.Method)))">
-                    Other / custom order
-                </option>
             </select>
             @Html.ValidationMessage("Input.ProductId", null, new { @class = "text-danger small", })
         </div>

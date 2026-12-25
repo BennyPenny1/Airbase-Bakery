@@ -76,6 +76,22 @@ public class CustomerViewTests
     }
 
     [Test]
+    public async Task TheOwnerSwitchesBetweenLookingAndEditingOnTheSamePage()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await owner.PostFormAsync("/Owner", [], Start);
+        (await owner.GetStringAsync("/About")).Should().Contain("Edit this page").And.NotContain("data-inline-field");
+
+        (await owner.GetAsync("/edit-site?page=%2FAbout")).Location().Should().Be("/About");
+        (await owner.GetStringAsync("/About")).Should().Contain("Stop editing").And.Contain("data-inline-field").And.Contain(SwitchBack);
+
+        (await owner.PostFormAsync("/About", new() { ["page"] = "/About" }, Start)).Location().Should().Be("/About");
+        (await owner.GetStringAsync("/About")).Should().Contain("Viewing as a customer").And.NotContain("data-inline-field");
+        (await owner.PostFormAsync("/About", new() { ["page"] = "https://example.com" }, Start)).Location().Should().Be("/");
+    }
+
+    [Test]
     public async Task SwitchingBackNeverMakesACustomerAnAdmin()
     {
         using var factory = new StoreFactory();

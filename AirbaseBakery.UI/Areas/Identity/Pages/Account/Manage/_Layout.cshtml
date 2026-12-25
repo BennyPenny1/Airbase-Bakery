@@ -24,7 +24,6 @@
                     <span class="fw-semibold text-break">@userEmail</span>
                     @if (!isOwner)
                     {
-                        <span aria-hidden="true">·</span>
                         <a class="text-decoration-none" asp-page="./Notifications">
                             <span class="status-pill @(alertsOn ? "status-Sent" : "status-Collected")">
                                 @(alertsOn ? "Pickup alerts on" : "Pickup alerts off")

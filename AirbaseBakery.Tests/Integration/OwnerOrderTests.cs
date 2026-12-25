@@ -64,6 +64,31 @@ public class OwnerOrderTests
     }
 
     [Test]
+    public async Task OwnerFindsAnyOrderByNumberNameOrEmail()
+    {
+        using var factory = new StoreFactory();
+        (int orderId, _) = await SeedPaidOrderAsync(factory);
+        await factory.WithDbAsync(async db =>
+        {
+            db.CustomerProfiles.Add(new CustomerProfile { UserId = "x", FullName = "Dana Flyer" });
+            db.Orders.AddRange(Enumerable.Range(0, AirbaseBakery.UI.Pages.Owner.OrdersModel.HistoryLimit).Select(_ => new Order
+            {
+                CustomerId = "y", PaymentStatus = PaymentStatuses.Paid, PickupDate = new DateOnly(2099, 1, 1),
+                Items = [new OrderItem { ProductName = "Roll", Quantity = 1, UnitPriceCents = 425 }]
+            }));
+            await db.SaveChangesAsync();
+        });
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        string card = $"id=\"order-{orderId}\"";
+
+        string history = await client.GetStringAsync("/Owner/Orders?tab=all");
+        history.Should().NotContain(card).And.Contain("Showing the latest 200");
+        (await client.GetStringAsync("/Owner/Orders?tab=all&q=dana")).Should().Contain(card).And.NotContain("Showing the latest");
+        (await client.GetStringAsync($"/Owner/Orders?tab=all&q=%23{orderId}")).Should().Contain(card);
+        (await client.GetStringAsync("/Owner/Orders?tab=all&q=nobody")).Should().Contain("No orders match that.");
+    }
+
+    [Test]
     public async Task OwnerMovesAnOrderToReadyThenCollected()
     {
         using var factory = new StoreFactory();

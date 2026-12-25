@@ -29,7 +29,8 @@
         return pad(d.getMonth() + 1) + "/" + pad(d.getDate()) + "/" + d.getFullYear();
     }
 
-    function closePopover() {
+    function closePopover(returnFocus) {
+        if (returnFocus && activeInput) activeInput._ldDateTrigger.focus({preventScroll: true});
         if (activePopover && activePopover.parentNode) {
             activePopover.parentNode.removeChild(activePopover);
         }
@@ -92,6 +93,7 @@
                 viewMonth--;
                 if (viewMonth < 0) { viewMonth = 11; viewYear--; }
                 render();
+                pop.querySelectorAll(".ld-dp-nav-btn")[0].focus();
             });
 
             var next = document.createElement("button");
@@ -104,6 +106,7 @@
                 viewMonth++;
                 if (viewMonth > 11) { viewMonth = 0; viewYear++; }
                 render();
+                pop.querySelectorAll(".ld-dp-nav-btn")[1].focus();
             });
 
             nav.appendChild(prev);
@@ -160,7 +163,7 @@
                         input.dispatchEvent(new Event("input", { bubbles: true }));
                         input.dispatchEvent(new Event("change", { bubbles: true }));
                         syncDisplay(input);
-                        closePopover();
+                        closePopover(true);
                     });
                 })(iso);
 
@@ -181,7 +184,7 @@
                 input.dispatchEvent(new Event("input", { bubbles: true }));
                 input.dispatchEvent(new Event("change", { bubbles: true }));
                 syncDisplay(input);
-                closePopover();
+                closePopover(true);
             });
 
             var todayBtn = document.createElement("button");
@@ -196,7 +199,7 @@
                 input.dispatchEvent(new Event("input", { bubbles: true }));
                 input.dispatchEvent(new Event("change", { bubbles: true }));
                 syncDisplay(input);
-                closePopover();
+                closePopover(true);
             });
 
             foot.appendChild(clearBtn);
@@ -223,6 +226,28 @@
 
         activePopover = pop;
         activeInput = input;
+
+        // Arrow keys walk the days, and Tab stays in the calendar until it closes.
+        pop.addEventListener("keydown", function (e) {
+            var days = Array.from(pop.querySelectorAll(".ld-dp-day"));
+            var step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[e.key];
+            var at = days.indexOf(document.activeElement);
+            if (step && at >= 0) {
+                e.preventDefault();
+                var next = at + step;
+                while (days[next] && days[next].disabled) next += step;
+                if (days[next]) days[next].focus();
+            } else if (e.key === "Tab") {
+                var all = Array.from(pop.querySelectorAll("button:not(:disabled)"));
+                var edge = e.shiftKey ? all[0] : all[all.length - 1];
+                if (document.activeElement !== edge) return;
+                e.preventDefault();
+                (e.shiftKey ? all[all.length - 1] : all[0]).focus();
+            }
+        });
+        var start = pop.querySelector(".is-selected:not(:disabled)") || pop.querySelector(".is-today:not(:disabled)") ||
+            pop.querySelector(".ld-dp-day:not(:disabled)") || pop.querySelector("button");
+        start.focus({preventScroll: true});
     }
 
     function enhanceInput(input) {
@@ -308,7 +333,7 @@
         }
     });
     document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape") closePopover();
+        if (e.key === "Escape") closePopover(true);
     });
 
     if (document.readyState === "loading") {

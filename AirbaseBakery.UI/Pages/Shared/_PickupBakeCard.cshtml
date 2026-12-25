@@ -150,7 +150,7 @@
             <p class="small fw-bold mb-0 pickup-min-note">Minimum order: @minimum rolls</p>
         }
 
-        @if (hasRolling)
+        @if (hasRolling && (maxOrderable > rollingThreshold || minimum == rollingThreshold))
         {
             <div class="rolling-offer" aria-label="Volume pricing offer">
                 @if (minimum == rollingThreshold)
@@ -236,6 +236,7 @@
                 {
                     <div class="rolling-nudge @(initialSavingsCents > 0 ? "is-saving" : string.Empty)"
                          data-rolling-nudge
+                         hidden="@(maxOrderable <= rollingThreshold)"
                          role="status"
                          aria-live="polite">
                         @if (initialSavingsCents > 0)

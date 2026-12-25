@@ -51,7 +51,7 @@ else
     {
         <div class="alert alert-info mb-4">
             <strong>You're ordering for @Model.Cart.Pickups.Count pickup dates.</strong>
-            Each date is its own order: check out for one, then the other. You'll get a separate confirmation and pickup code for each.
+            Each date is its own order: check out one at a time. You'll get a separate confirmation and pickup code for each.
         </div>
     }
     @if (Model.OrdersPaused)
@@ -185,7 +185,7 @@ else
                                         </form>
                                     </div>
                                 }
-                                else if (line.Quantity < threshold)
+                                else if (line.Quantity < threshold && maxQty > threshold)
                                 {
                                     <div class="cart-rolling-tip mt-2">
                                         Order more than @threshold @(threshold == 1 ? "roll" : "rolls") to get extras at just @Format.Money(extraCents)/roll.

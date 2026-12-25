@@ -81,6 +81,15 @@ public class ThemeModel(
         if (!ModelState.IsValid)
         {
             await DeleteAllAsync(newLogo, newWide, newFavicon);
+            // A browser empties its file boxes when the page comes back.
+            foreach ((string? path, string field) in new[] { (newLogo, "Input.LogoFile"), (newWide, "Input.WideLogoFile"), (newFavicon, "Input.FaviconFile") })
+            {
+                if (path is not null)
+                {
+                    ModelState.AddModelError(field, "Choose this picture again.");
+                }
+            }
+
             return await ShowAgainAsync();
         }
 
