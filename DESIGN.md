@@ -119,11 +119,13 @@ components:
     rounded: "{rounded.none}"
 ---
 
-# Coffee roaster template by 8B
+# Little Drum design, as used by Airbase Bakery
+
+The values above come from the original template; where they differ, `wwwroot/css/tokens.css` is right.
 
 ## Overview
 
-A small roastery with a counter, drawn as paper that has been through a print shop. Every section is a ruled ticket: hairlines divide it into cells, kicker labels sit above big serif capitals, and round rubber stamps carry a single word. The idea is that the coffee is dated, numbered and handled by two people, so the page looks stamped by hand. It suits micro-roasters, cafes that sell their own beans and small food makers with weekly batches. The feeling is warm, exact and a little old-fashioned, never glossy.
+Paper that has been through a print shop. Every section is a ruled ticket: hairlines divide it into cells, kicker labels sit above big serif capitals, and round rubber stamps carry a single word. The feeling is warm, exact and a little old-fashioned, never glossy.
 
 ## Colors
 
@@ -137,57 +139,45 @@ Sections alternate cream, navy and cinnamon, so scrolling reads as a stack of ru
 
 ## Typography
 
-- **Brygada 1918**, a serif loaded at weights 400 to 600 and used at 500. It sets uppercase display headings and coffee, farm and owner names with a line height of 0.94 and a slight positive tracking. At 500 it also sets drink names, ticket values, FAQ questions, tasting dates and the text that runs round each stamp. Heading sizes use `clamp()`: from about 42px on a phone to 77px on a wide screen, and up to 86px for the first-screen headline.
-- **Radio Canada Big**, loaded at 400 to 700, for body text at 400, uppercase tracked labels and buttons at 500, and prices and step titles at 700.
-- **Instrument Sans**, condensed (stretch 75%) at 700, only for the wordmark, the ticket heading and the words inside stamps.
+- **Brygada 1918** (`--font-1`) at 500: headings, bake names, FAQ questions and the text around each stamp. Storefront display headings are uppercase and tight.
+- **Radio Canada Big** (`--font-2`): body text at 400, uppercase tracked labels and buttons at 500, prices at 700.
+- **Instrument Sans** (`--font-3`), condensed at 700: the wordmark and the words inside stamps.
 
-Labels are always uppercase with wide tracking; body text is sentence case. Do not add a fourth face.
+Labels are always uppercase with wide tracking; body text is sentence case. Sizes are the `.m-text` classes in `tokens.css`. Do not add a fourth face.
 
 ## Layout
 
-Sections run full width with no centred container. Cells are separated by 1.5px navy (or cream, on dark grounds) rules rather than gaps. Side padding is `clamp(18px, 4.5vw, 56px)` and large sections open with up to 120px of space above them. From 1024px a rail 220px wide is fixed to the left edge with seven links and a roast-day note, and the page shifts right by the same amount; a 68px bar with wordmark, bag, phone and, on narrower screens, a Menu button stays at the top. Below 1024px the rail becomes a full-width list opened by the Menu button, two- and three-column sections stack, the round bean frame shrinks to a narrow column beside the list, and the sticky roast ticket sticks under the bar.
+Storefront sections run full width with no centered container; other pages and the owner tools use a plain container. Cells are separated by 1.5px rules rather than gaps. Side padding is `--gutter`. From 1024px a 220px rail with the menu is fixed to the left edge; below that it opens from the Menu button. A 68px bar stays at the top. Columns stack on phones.
+
+Tables sit in `.table-responsive`, which scrolls sideways inside its own box. Add `.stack-table` to a table whose rows should wrap on phones instead, so the buttons at the end stay in view.
 
 ## Elevation & Depth
 
-There are no shadows. Depth comes from colour fields that change from section to section, from sticky layers (the round bean frame and the roast ticket stay in view while the list moves past them), and from offset outlines: the bean frame carries a 12px outline gap and the ticket a 7px one, which reads like a die-cut border.
+There are no shadows. Depth comes from color fields that change from section to section, sticky layers and offset outlines.
 
 ## Shapes
 
-Corners are square: buttons, panels and photos have no radius, apart from the pill-shaped bag and Menu buttons. Circles are the exception and the signature: the round bean frame, the tin and its lid, the tasting photo, and the seven ring stamps with a word in a ruled box at the centre. The shop-window photo starts as a rounded shape and ends as a square.
+Corners are square, apart from the pill-shaped bag and Menu buttons. Circles are only for round photo frames and rubber stamps.
 
 ## Motion
 
-The page loads no animation library. Scroll motion is CSS scroll-driven animation (named view timelines), written per section in `<style data-8b-part="scene:...">` blocks. A small inline motion kit at the end of the body numbers items, adds `is-in` to `data-8b-motion` elements as they arrive, measures the lid's roll, builds the owners' slats, marks the current coffee and smooths the mouse wheel (fine pointers only; touch scrolls natively). The scroll rules sit in the `<style data-8b-part="motion">` block and the per-section `scene:...` blocks, wrapped in `@supports (animation-timeline: view()) and (order: sibling-index())` and limited to visitors with no reduced-motion preference and scripting on; the inline `data-8b-part="8b"` script runs on the same conditions. The one idea is things being stamped, stacked and turned as the ticket is filled in.
+There is no animation library. All of it is in `wwwroot/css/motion.css`: headings rise line by line, rules draw from the left, stamps drop in, and a few homepage photos turn or open as the page scrolls. `little-drum-motion.js` adds `is-in` to `data-8b-motion` elements as they arrive. `season-scene.js` draws the movement behind the homepage heading during a season.
 
-- **First screen**: on load (CSS keyframes) the three navy panels fill from the bottom, one after another (from the left on phones), then the headline and ticket lines rise.
-- **Headings**: each three-line lockup rises line by line, 0.85s with a 0.12s stagger, once.
-- **Rules**: farm rows and FAQ items draw their clip from the left in 0.9s.
-- **Stamps**: the tasting and visit stamps drop in from 2.2 times their size, turned, in 0.55s.
-- **Beans**: the photos in the sticky round frame turn 360 degrees over the list, and each next photo opens from a circle as its row nears the middle while that coffee's name turns cinnamon. The five rows and five photos are matched by `:nth-of-type`, so the list stays at five.
-- **Roast days**: each step presses its stamp onto the ticket cell as it passes, from 2.3 times its size and turned, and the cell dips; four steps and four cells, matched by position.
-- **Counter**: drink rows fan down from the first row while each row's text opens from the top; the start offsets are fixed per row for seven rows.
-- **Refills**: the lid rolls along the baseline.
-- **Owners**: the photo slides together from four slats (three on narrow screens).
-- **Visit**: the window photo turns upright and opens into a square.
-
-With reduced motion on, and in browsers without CSS scroll-driven animations (older browsers), the motion style block and the motion script do not apply: the scroll animations, stamps, rules, lockups and smooth wheel are off, scrolling is the browser's own and every section shows its finished layout; the round frame then shows only the last coffee's photo. The first screen's load-in is CSS under `prefers-reduced-motion: no-preference`, so it still plays in older browsers and stops with reduced motion. Hover fills and the FAQ plus sign still move.
+With reduced motion on, nothing moves and every section shows its finished layout. Browsers without scroll-driven animations skip those scenes only.
 
 ## Components
 
-- **button-primary**: transparent with a 1.5px cinnamon border and cinnamon text; on hover a cinnamon fill rises from the bottom in 0.45s. **button-on-ink** is the cream version for navy grounds.
-- **icon-button**: pill buttons for the bag and Menu; a circle of navy rises from the bottom edge on hover.
-- **nav-link**: small uppercase label with an underline that draws; the current section turns cinnamon and bold.
-- **drink-row** and **bean-row**: ruled rows with a name, a note and a bold price.
-- **stamp-word**: the boxed word inside each stamp, in the condensed face.
-- The batch ticket, tasting dates, FAQ items and the visit list reuse the same rules and kicker labels.
+- **`.m-btn`**: transparent with a cinnamon border and text; a cinnamon fill rises on hover. **`.m-btn-2`** is the cream version for dark grounds, **`.m-btn-outline`** the navy one. Forms and owner tools use Bootstrap's `.btn`, restyled in `components/buttons.css`. One filled button per task: the thing to click next.
+- **Icon buttons**: pills for the bag and Menu; a circle of navy rises on hover.
+- **Menu links**: small uppercase labels with an underline that draws; the current page is cinnamon and bold.
+- **`.status-pill`** with `.status-{Status}`: one short state, such as Paid or Ready.
+- **`<stamp>`**: one word in a ruled box inside a ring.
 
 ## Do's and Don'ts
 
 - Do keep to cream, navy and cinnamon; recolour only through the three CSS variables.
 - Do keep corners square and rules 1.5px.
-- Do keep headings as three-line lockups with a small kicker above and below.
 - Do keep stamps to one short word so it stays inside the ring.
 - Don't add shadows, gradients or rounded cards.
 - Don't add a second display face or lowercase tracked labels.
-- Don't add scroll effects that the page does not already have.
-- Don't add an animation library: new motion goes into CSS in the `data-8b-part="motion"` or the section's `scene:...` style block.
+- Don't add an animation library or new scroll effects.

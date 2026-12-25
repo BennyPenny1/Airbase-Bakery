@@ -1,6 +1,6 @@
 # Airbase Bakery
 
-Airbase Bakery is a pickup-only cinnamon roll shop. Customers browse bakes, choose a pickup date, pay in USD through Stripe, and send custom requests. The owner manages the storefront and tracks orders and costs from **Owner tools**. See [REQUIREMENTS.md](REQUIREMENTS.md) for the business requirements.
+Airbase Bakery is a pickup-only cinnamon roll shop. Customers browse bakes, choose a pickup date, pay in USD through Stripe, send custom requests, and message the bakery. The owner runs everything from **Owner tools**.
 
 ## Run locally
 
@@ -11,9 +11,9 @@ dotnet dev-certs https --trust
 dotnet run --project AirbaseBakery.UI --launch-profile https
 ```
 
-Open <https://localhost:7062>. Development applies SQLite migrations automatically and stores the database at `AirbaseBakery.UI/airbasebakery.db`; uploaded images go in `AirbaseBakery.UI/product-images/`. To start over, stop the app and delete that database file; the next Development launch recreates it by applying all migrations. This permanently removes its users, products, orders, and other database data. The development owner login and startup sync settings are in [appsettings.Development.json](AirbaseBakery.UI/appsettings.Development.json).
+Open <https://localhost:7062>. Development creates its SQLite database at `AirbaseBakery.UI/airbasebakery.db`; uploaded images go in `AirbaseBakery.UI/product-images/`. To start over, stop the app and delete the database file. The development owner login is in [appsettings.Development.json](AirbaseBakery.UI/appsettings.Development.json).
 
-Maintenance mode is enabled in the checked-in settings. To browse the public storefront locally, run the following command and restart the app. You can also sign in as the owner to bypass maintenance.
+If you see the maintenance page, sign in as the owner, or turn it off and restart:
 
 ```powershell
 dotnet user-secrets set "Maintenance:Enabled" "false" --project AirbaseBakery.UI
@@ -38,18 +38,37 @@ Live webhook delivery and the browser Payment Element are not covered; use the S
 
 ## CSS organization
 
-Global CSS sources live under `AirbaseBakery.UI/wwwroot/css/source`, grouped by base styles, layout, components, and utilities. The project imports `Build/Css.targets`, which concatenates the vendored Bootstrap stylesheet first and then the ordered source files, and uses NUglify to generate `wwwroot/css/site.min.css` during build and publish. The generated bundle is ignored by Git and is regenerated automatically; Razor page styles remain isolated in their adjacent `.cshtml.css` files and are served through `AirbaseBakery.UI.styles.css`.
-
-To add a global stylesheet, create it in the appropriate `css/source` subfolder and add a `CssBundleSource` entry to `AirbaseBakery.UI/Build/Css.targets` at the position required by the cascade. Do not add `site.min.css` as an input; it is generated from the explicit source list.
+Global CSS lives in `AirbaseBakery.UI/wwwroot/css/source`. Each build joins it with Bootstrap into `wwwroot/css/site.min.css`, which Git ignores. To add a file, list it as a `CssBundleSource` in `AirbaseBakery.UI/Build/Css.props`, at the position the cascade needs. Styles for one page go next to it in `.cshtml.css`.
 
 ## Owner tools
 
-- **Dashboard** shows what needs attention and summarizes sales over the last 30 days.
-- **Orders** contains the preparation queue, pickup calendar, custom requests, and recorded payments. The calendar links to paid pickups by date and offers a private `.ics` subscription. Use **Edit availability** to close or reopen pickup days.
-- **My Bakes** manages prices, photos, visibility, minimum quantities, and optional per-roll production costs. Drag rows or use the arrows and save the order to change the shop and homepage display. Up to five bakes can be marked as favorites.
-- **Financials** shows sales, recorded costs, and estimated net, with an income-and-expense chart, product margins, and a purchase log. A sale copies the bake's cost when created. Adjust the cost on the order or recorded payment. Older sales can have unknown costs. Flag purchases already included in bake costs to avoid deducting them twice.
-- **Site content** manages photos, page copy and testimonials. Signed in as owner, you can also use **Edit page content** on the storefront to edit text in place.
-- **Verify confirmation** (from Orders) checks a customer's confirmation code or pickup QR code against the live order.
+- **Dashboard** lists what needs the owner under "Needs you", then the next bake, upcoming pickup dates and first-time setup steps.
+- **Orders** moves paid orders from to make, to ready, to picked up. Marking one ready emails its customer; **All … are ready: tell everyone** does that for a whole day. It also has the calendar with a private `.ics` subscription, recorded payments, box labels, and a check for pickup codes.
+- **Pickup dates** and **Add a pickup date**: a new date starts as a copy of the last one, a week later, so usually only the day needs checking. It can repeat weekly and email subscribers.
+- **Bake planner** shows what to bake for a date and the shopping list from each bake's recipe.
+- **Custom requests** are priced or declined here; the customer gets a link to pay. Requests for the next order are counted here too.
+- **Messages** holds every conversation, longest wait first.
+- **Email studio** and **Promos** send announcements and promo codes, with a test email first.
+- **Catalog** manages bakes: photos, prices, costs, recipes, order and up to five homepage favorites.
+- **Financials** shows sales, costs and estimated net. A sale keeps the bake's cost from when it was made. Mark purchases already included in bake costs so they aren't deducted twice.
+- **Content & photos**, **Theme & logos** and **Store settings** change the site itself. The owner can also use **Edit page content** on the storefront.
+
+## Messages and emails
+
+Each order, custom request and flavor request has one conversation; the contact form starts one too. Customers open theirs from their account or from the private link in an email, so guests can reply without signing in.
+
+- A customer's message emails `Email:Owner` once, then stays quiet until the owner answers or marks it done.
+- The owner's reply is emailed to the customer.
+- Customers are also emailed when they order, when a custom request arrives, is priced or is declined, when an order is ready, and when it is refunded.
+- The owner is also emailed about new custom requests, paid custom orders, and once when ordering for a pickup date closes.
+
+`Attention` counts what is waiting, for the menu, header and dashboard alike. Orders whose confirmation or ready email never went out are counted there, with a button to send it.
+
+The code is in `Conversations`, `OrderProgress`, `OrderNotifications` and `CustomerEmails` in `AirbaseBakery.Core/Services`, and `Attention` in `AirbaseBakery.UI/Infrastructure`. Change an order's progress only through `OrderProgress`, so the customer is always told.
+
+## Accounts
+
+The site has its own pages for signing in, registering, resetting a password, two-step sign-in, changing email or password, pickup alerts, and downloading or deleting your data. They are in `AirbaseBakery.UI/Areas/Identity/Pages/Account`. The built-in Identity pages they replace are switched off in `RazorPagesConfiguration.cs`; add any other unused one to that list.
 
 ## Configuration
 
@@ -57,15 +76,15 @@ Keep production credentials in Azure Key Vault or another deployment secret stor
 
 | Setting | What it controls |
 | --- | --- |
-| `Database:Provider`, `ConnectionStrings:Store` | SQLite by default. Set the provider to `SqlServer` and supply a connection string for Azure SQL. |
+| `Database:Provider`, `ConnectionStrings:Store` | SQLite in Development, `SqlServer` everywhere else, where a connection string is required. |
 | `OwnerSeed:Email`, `OwnerSeed:Password` | Create the first owner when none exists. An existing customer account with that email is never promoted. Keep `OwnerSeed:SyncExistingOwner` disabled outside development. |
 | `Images:Provider`, `Images:LocalDirectory` | Local images default to `product-images` under the content root. Use `AzureBlob` for hosted storage. |
 | `Images:BlobServiceUri`, `Images:ContainerName`, `Images:MaxPhotoBytes` | Azure Blob endpoint, private container (default `images`), and upload limit. |
-| `Email:Provider`, `Email:Resend:ApiKey`, `Email:From`, `Email:Owner` | Set the provider to `Resend` (or `Smtp` with `Email:Host`, `Email:Port`, `Email:Username` and `Email:Password`), use a verified sender, and set the inbox for owner notifications. Order confirmations, quotes, promos and password resets all need this. The Orders view shows email failures and offers a retry. See [Email with Resend](#email-with-resend). |
+| `Email:Provider`, `Email:Resend:ApiKey`, `Email:From`, `Email:Owner` | Set the provider to `Resend` (or `Smtp` with `Email:Host`, `Email:Port`, `Email:Username` and `Email:Password`), use a verified sender, and set the inbox for owner notifications. See [Email with Resend](#email-with-resend). |
 | `Stripe:SecretKey`, `Stripe:PublishableKey`, `Stripe:WebhookSecret`, `Stripe:PublicOrigin` | Matching Stripe keys, webhook signing secret, and public HTTPS site origin without a path. The publishable key is public; keep the secret and webhook keys private. |
 | `Maintenance:Enabled`, `Maintenance:BackDate`, `Maintenance:OwnerAccessCode` | Public maintenance page, return date, and optional bypass code. Store the code as a secret. |
 | `Store:TimeZoneId` | Store calendar time zone for sale and pickup dates; defaults to `Europe/London`. Use a server-supported time zone ID and restart the app after changing it. The environment variable is `Store__TimeZoneId`. |
-| `Store:Location`, `Store:Channels`, `Branding:LogoUrl`, `Privacy` | Public contact links, a fallback logo, and privacy notice details. Colors and logos are chosen in the owner tools under Theme & logos. See [appsettings.json](AirbaseBakery.UI/appsettings.json). Existing `Contact` and `StoreTime` configuration overrides must be moved to `Store`. |
+| `Store:Location`, `Store:Channels`, `Branding:LogoUrl`, `Privacy` | Public contact links, a fallback logo, and privacy notice details. Colors and logos are chosen in the owner tools under Theme & logos. See [appsettings.json](AirbaseBakery.UI/appsettings.json). |
 | `KeyVault:Uri` | Load deployment secrets from Azure Key Vault. Conventional names use `--` for nested keys, for example `Stripe--SecretKey`. Existing aliases are listed in [AzureHosting.cs](AirbaseBakery.UI/Infrastructure/AzureHosting.cs). |
 | `DataProtection:BlobUri`, `DataProtection:KeyVaultKeyId` | Share the Data Protection key ring across instances and wrap it with a Key Vault key. |
 | `Serilog:MinimumLevel` | Log verbosity. Logs are readable in development and JSON elsewhere. |
@@ -85,7 +104,7 @@ dotnet user-secrets set "Email:Owner" "you@example.com" --project AirbaseBakery.
 
 When hosted, put the key in Key Vault as `resender-key`, and set `Email__Provider`, `Email__From`, and `Email__Owner` in App Service.
 
-4. Restart the app and use **Send test** in the owner's Email Studio.
+4. Restart the app and use **Send test** in the owner's Email studio.
 
 Customers' replies go to the `Email:From` address, so it must be a real inbox or forward to one. The app does not start when the provider is set but the key, sender, or owner address is missing. Mailings are sent in batches of up to 100 and slow down when Resend asks. Each recipient counts toward the Resend plan's sending limits.
 
@@ -108,21 +127,9 @@ dotnet user-secrets set "Stripe:PublicOrigin" "https://localhost:7062" --project
 
 The checkout page uses Stripe's Payment Element for card entry while displaying the order, product photos, pickup date, and total on Airbase Bakery. The server creates each PaymentIntent from its saved order-price snapshot; card details stay with Stripe, and only the verified webhook marks an order paid. The publishable key must match the secret key's mode (`pk_test_` with `sk_test_`, or `pk_live_` with `sk_live_`).
 
-To check that a test secret is stored in Development User Secrets without printing its value, run this from the repository root:
+Restart the app and check out with Stripe test card `4242 4242 4242 4242`, a future expiration date, and any CVC. The owner dashboard shows a **Stripe test mode** notice while a test key is in use.
 
-```powershell
-$hasTestKey = $false
-dotnet user-secrets list --project AirbaseBakery.UI | ForEach-Object {
-    if ($_ -match '^Stripe:SecretKey\s*=\s*sk_test_') { $hasTestKey = $true }
-}
-if ($hasTestKey) { 'A Stripe test key is set in User Secrets.' } else { 'No Stripe test key was found in User Secrets.' }
-```
-
-This checks User Secrets only. Environment variables or Key Vault can override that value; the owner dashboard shows a **Stripe test mode** notice when the effective secret key is a test key.
-
-Restart the app and check out with Stripe test card `4242 4242 4242 4242`, a future expiration date, and any CVC. The verified webhook marks the order paid.
-
-For a hosted deployment, configure `Stripe__PublishableKey` and the public HTTPS origin in App Service settings, keep the secret and webhook signing keys in Key Vault or another secret store, and create the webhook endpoint at `/api/stripe/webhook`. Disable maintenance mode for the end-to-end test so Stripe can reach the webhook. For new Payment Element checkouts, subscribe to `payment_intent.succeeded` and `payment_intent.canceled`. If old Stripe Checkout Sessions may still complete, keep their `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired` events enabled too. Test the hosted checkout and webhook with test keys before switching to matching live keys; use the signing secret for the deployed endpoint.
+For a hosted deployment, configure `Stripe__PublishableKey` and the public HTTPS origin in App Service settings, keep the secret and webhook signing keys in Key Vault or another secret store, and create the webhook endpoint at `/api/stripe/webhook`. Disable maintenance mode for the end-to-end test so Stripe can reach the webhook. For new Payment Element checkouts, subscribe to `payment_intent.succeeded` and `payment_intent.canceled`. Test the hosted checkout and webhook with test keys before switching to matching live keys; use the signing secret for the deployed endpoint.
 
 ## Azure deployment
 
@@ -130,7 +137,7 @@ The hosted setup uses Linux App Service with .NET 10, Azure SQL, private Blob St
 
 In App Service environment variables, use `__` for nested configuration, such as `Database__Provider=SqlServer`, `Images__Provider=AzureBlob`, and `Email__Provider=Resend`. Set the required secret values in Key Vault and use `Maintenance__Enabled=false` when the public storefront is ready.
 
-The app applies SQLite migrations automatically in Development. For other environments, apply migrations explicitly before launching the app so multiple instances do not race to change the schema. Back up the database first, then run this command using the deployment configuration and credentials:
+Only Development updates its database by itself. Elsewhere, do it before starting the app, using the deployment configuration and credentials:
 
 ```powershell
 dotnet run --project AirbaseBakery.UI -c Release --no-launch-profile -- --migrate-database
@@ -143,18 +150,20 @@ dotnet publish AirbaseBakery.UI -c Release
 - Secret `AZURE_SQL_CONNECTION_STRING` for a login with schema-change permissions. Allow GitHub runners through the Azure SQL firewall, or enable "Allow Azure services".
 - Variable `AZURE_WEBAPP_NAME` for the App Service name.
 
-For a manual deploy, deploy the publish output and verify owner sign-in, image storage, checkout, and Resend delivery. Redeploy the previous build if necessary; if it is incompatible with the new schema, restore the database first.
+For a manual deploy, deploy the publish output and verify owner sign-in, image storage, checkout, and Resend delivery.
 
 ## Database changes
 
-The solution has two EF Core migration sets, one for SQLite and one for SQL Server. When changing the data model, add a migration for each provider using a `dotnet-ef` tool that matches the EF Core major version. Use the `Release` configuration so a running Development app does not lock the Debug build output:
+Until the site is live, never add another migration. The solution has one `InitialCreate` per provider, SQLite and SQL Server. When the data model changes, stop the site and start both over, from the repository root:
 
 ```powershell
-dotnet ef migrations add YourMigration --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context StoreDbContext --output-dir Data/Migrations --configuration Release
-dotnet ef migrations add YourMigration --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context SqlServerStoreDbContext --output-dir Data/SqlServerMigrations --configuration Release
+Remove-Item AirbaseBakery.UI/airbasebakery.db* -Confirm:$false
+Remove-Item AirbaseBakery.Core/Data/Migrations, AirbaseBakery.Core/Data/SqlServerMigrations -Recurse -Confirm:$false
+dotnet ef migrations add InitialCreate --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context StoreDbContext --output-dir Data/Migrations --configuration Release
+dotnet ef migrations add InitialCreate --project AirbaseBakery.Core --startup-project AirbaseBakery.UI --context SqlServerStoreDbContext --output-dir Data/SqlServerMigrations --configuration Release
 ```
 
-For a SQLite-to-Azure SQL transfer, stop writes, back up SQLite, and migrate the target before copying data. Preserve identity values and copy parent tables before their dependents, including product photos, request photos, order items, recorded payments, and purchases. Keep the target's own migration history. Upload stored images under the same names and verify counts and owner workflows before switching traffic.
+The next Development start creates the database and the owner account again; everything else in the old database is gone. `dotnet-ef` must match the EF Core major version. A test Azure database needs the same fresh start: run the deploy workflow by hand with `reset_database` checked, which drops every table first.
 
 ## Solution layout and licenses
 

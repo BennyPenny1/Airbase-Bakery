@@ -13,9 +13,10 @@ Before creating or editing any Razor Page (`.cshtml`), layout, partial, styleshe
    - Fonts: `Brygada 1918` (`--font-1`), `Radio Canada Big` (`--font-2`), `Instrument Sans` (`--font-3`). Do not add a fourth family. Always apply `.tabular-nums` to prices, counts, dates, and financial KPIs.
    - Hairlines: `1.5px` (`--hairline`). Zero drop shadows.
    - Radii: `0px` square corners everywhere (`--radius-none`), pill buttons only for bag/menu icons (`--radius-pill`), and circles only for circular photo frames and rubber stamps.
-5. **Reuse shared UI partials** under `AirbaseBakery.UI/Pages/Shared/Partials/` (`_TopBar.cshtml`, `_SidebarNav.cshtml`, `_Button.cshtml`, `_Badge.cshtml`, `_SectionHeader.cshtml`, `_Card.cshtml`, `_Footer.cshtml`) and preserve all configurable `SiteCopy` / `StoreSettings` / `ContactChannelConfig` content.
+5. **Reuse shared UI partials** under `AirbaseBakery.UI/Pages/Shared/` and its `Partials/` folder, and preserve all configurable `SiteCopy` / `StoreSettings` / `ContactChannelConfig` content.
 6. **Owner-editable text** is declared once, as a `SiteCopy` property with `[StringLength]` and `[Display]` (plus `[DefaultText]` when blank should show built-in text). Show it with `site-text-for`, or `<stamp>` for a rubber stamp, and add it to the owner form with `<site-copy-input>`. Do not repeat labels, limits, or default text in pages, scripts, or controllers.
 7. **Seasons** are declared once, in `AirbaseBakery.Core/Models/Seasons.cs` (dates, banner text); each needs, under the same key, a movement in `AirbaseBakery.UI/Infrastructure/SeasonEffects.cs` and a border in `AirbaseBakery.UI/wwwroot/img/seasons/{key}.svg`. Bakes and settings store only a season's key.
+8. **Orders and messages:** change an order's progress only through `OrderProgress`, send conversation messages only through `Conversations`, and write customer emails in `CustomerEmails`. Anything new that waits on someone belongs in `Attention`, so the menu, header and dashboard agree.
 
 ## Build, CSS Bundling & Verification
 
@@ -23,5 +24,5 @@ Before creating or editing any Razor Page (`.cshtml`), layout, partial, styleshe
 - `_Layout.cshtml` loads `tokens.css`, `site.min.css`, `motion.css`, `AirbaseBakery.UI.styles.css`, and the dynamic admin theme `<style>` block.
 - Fonts are self-hosted in `wwwroot/fonts` (declared in `tokens.css`), so the `SecurityConfiguration.cs` CSP allows no font CDN. Keep it compatible with Stripe Elements.
 - Photos: use `MediaController.MediaUrl(path, width)` / `SrcSet(path)` so pages load a resized WebP, not the original.
-- **Pre-deployment migration policy:** This application is not yet deployed to production. **Do NOT add incremental EF Core migrations** when models change. Instead, delete existing migration files/snapshots in `AirbaseBakery.Core/Data/Migrations/` and `AirbaseBakery.Core/Data/SqlServerMigrations/` and regenerate a single `InitialCreate` migration for both SQLite (`StoreDbContext`) and SQL Server (`SqlServerStoreDbContext`).
+- **Database:** until the site is live, never add another migration. Delete the local database and both `InitialCreate` migrations, create them again for both contexts, and let the site recreate the database. Commands are in [README.md](README.md#database-changes).
 - Verify changes with `dotnet build` and `dotnet test --filter "Category!=Live"`.
