@@ -1,3 +1,4 @@
+using AirbaseBakery.Core.Security;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,12 @@ public class SupriseModel(StoreConfigReader storeConfig) : PageModel
     {
         if (pass is null)
         {
+            // Someone signed in as the owner would otherwise end up on the dashboard instead of the site.
+            if (User.IsInRole(Roles.Owner))
+            {
+                CustomerViewMiddleware.Start(HttpContext);
+            }
+
             return Page();
         }
 

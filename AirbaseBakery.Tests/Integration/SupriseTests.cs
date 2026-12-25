@@ -36,6 +36,19 @@ public class SupriseTests
     }
 
     [Test]
+    public async Task TheSurpriseEndsOnTheSiteAsACustomerSeesItEvenForTheOwner()
+    {
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetAsync("/")).Location().Should().Be("/Owner");
+
+        (await owner.GetAsync("/suprise")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await owner.GetAsync("/")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await owner.GetStringAsync("/Catalog")).Should().Contain("Back to admin").And.NotContain("Owner tools");
+    }
+
+    [Test]
     public async Task AWrongAddressSendsNothing()
     {
         var email = new FakeEmail();
