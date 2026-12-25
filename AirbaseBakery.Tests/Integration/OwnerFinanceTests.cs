@@ -106,11 +106,11 @@ public class OwnerFinanceTests
 
         string page = await owner.GetStringAsync("/Owner/Financials");
         page.Should().Contain("1 recorded payment doesn").And.Contain("Fix recorded payments").And.NotContain("Fix orders");
-        (await owner.GetStringAsync(PaymentsTab)).Should().Contain("Cost missing").And.Contain("Not known yet");
+        (await owner.GetStringAsync(PaymentsTab)).Should().Contain("Cost missing").And.NotContain("Profit");
 
         int id = await factory.QueryDbAsync(db => db.ManualPayments.Select(p => p.Id).SingleAsync());
         await owner.PostFormAsync(PaymentsTab, new Dictionary<string, string> { ["unitCost"] = "1.00" }, $"/Owner/Orders?handler=PaymentCost&id={id}");
-        (await owner.GetStringAsync(PaymentsTab)).Should().NotContain("Cost missing").And.Contain("8 × $1.00 each").And.Contain("$8.00", "the cost of one is multiplied by how many they bought").And.Contain("= $28.50");
+        (await owner.GetStringAsync(PaymentsTab)).Should().NotContain("Cost missing").And.Contain("8 × $1.00 each").And.Contain("$8.00", "the cost of one is multiplied by how many they bought").And.NotContain("Profit").And.Contain("Delete");
 
         await factory.WithDbAsync(async db =>
         {

@@ -42,10 +42,9 @@
                             <tr>
                                 <th scope="col">Date</th>
                                 <th scope="col">Ordered</th>
-                                <th scope="col">Customer / note</th>
-                                <th scope="col" class="text-end">They paid</th>
-                                <th scope="col">− Cost to make</th>
-                                <th scope="col" class="text-end">= Profit</th>
+                                <th scope="col">Customer</th>
+                                <th scope="col" class="text-end">Paid</th>
+                                <th scope="col">Cost</th>
                                 <th scope="col"><span class="visually-hidden">Actions</span></th>
                             </tr>
                             </thead>
@@ -82,17 +81,6 @@
                                                 <span class="small d-block">What did one cost to make?@(payment.Quantity > 1 ? $" It's multiplied by {payment.Quantity}." : null)</span>
                                                 <partial name="_PaymentCostForm" model="payment"/>
                                             </div>
-                                        }
-                                    </td>
-                                    <td class="text-end text-nowrap">
-                                        @if (payment.AmountCents - payment.CostCents is { } profit)
-                                        {
-                                            <strong class="@(profit < 0 ? "text-danger" : null)">= @Format.Money(profit)</strong>
-                                            <span class="d-md-none small">profit</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-danger small">Not known yet</span>
                                         }
                                     </td>
                                     <td class="text-end">
