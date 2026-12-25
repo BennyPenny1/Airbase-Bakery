@@ -199,7 +199,34 @@ public class StripeWebhook(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task RecordPaymentAsync(PaymentIntent intent, string type, string eventId, CancellationToken cancellationToken)
+    /// <summary>Confirms an order a promo made completely free. Stripe can't charge nothing, so it never hears of it.</summary>
+    public Task ConfirmFreeAsync(int orderId, CancellationToken cancellationToken = default) =>
+        RecordAsync(
+            () => db.Orders.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == orderId, cancellationToken),
+            order =>
+            {
+                if (order.TotalCents != 0 || order.PaymentStatus != PaymentStatuses.Pending)
+                {
+                    throw new InvalidOperationException($"Order {order.Id} is not a free order waiting to be placed.");
+                }
+
+                order.PaymentStatus = PaymentStatuses.Paid;
+            },
+            $"free-order-{orderId}",
+            cancellationToken);
+
+    private Task RecordPaymentAsync(PaymentIntent intent, string type, string eventId, CancellationToken cancellationToken) =>
+        RecordAsync(
+            async () => await FindOrderAsync(intent, cancellationToken) ??
+                        // Anything else was sold through the same Stripe account, such as a payment link.
+                        (intent.Metadata?.ContainsKey("order_id") == true
+                            ? throw new InvalidOperationException("Payment intent is not associated with an order.")
+                            : null),
+            order => Apply(order, type, intent),
+            eventId,
+            cancellationToken);
+
+    private async Task RecordAsync(Func<Task<Order?>> find, Action<Order> apply, string eventId, CancellationToken cancellationToken)
     {
         // The execution strategy retries transient Azure SQL failures; the whole transaction is the retry unit.
         int attempts = 0;
@@ -214,16 +241,13 @@ public class StripeWebhook(
                     return null;
                 }
 
-                if (await FindOrderAsync(intent, cancellationToken) is not { } order)
+                if (await find() is not { } order)
                 {
-                    // Something else sold through the same Stripe account, such as a payment link.
-                    return intent.Metadata?.ContainsKey("order_id") == true
-                        ? throw new InvalidOperationException("Payment intent is not associated with an order.")
-                        : null;
+                    return null;
                 }
 
                 bool wasPaid = order.PaymentStatus == PaymentStatuses.Paid;
-                Apply(order, type, intent);
+                apply(order);
                 if (!wasPaid && order.PaymentStatus == PaymentStatuses.Paid)
                 {
                     order.PaidAt = clock.GetUtcNow();

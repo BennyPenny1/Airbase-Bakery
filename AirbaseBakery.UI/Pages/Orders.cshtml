@@ -97,10 +97,16 @@ else
                             </li>
                         }
                     </ul>
-                    @if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))
+                    @if (order.GiftName is not null)
                     {
                         <div class="d-flex justify-content-between small py-2 border-bottom tabular-nums fw-bold text-accent">
-                            <span>Promo (<code>@order.PromoCode</code>)</span>
+                            <span>Free gift: @order.GiftName</span><span>Free</span>
+                        </div>
+                    }
+                    @if (order.DiscountCents > 0)
+                    {
+                        <div class="d-flex justify-content-between small py-2 border-bottom tabular-nums fw-bold text-accent">
+                            <span class="text-break">@order.PromoLabel</span>
                             <span>−@Format.Money(order.DiscountCents)</span>
                         </div>
                     }

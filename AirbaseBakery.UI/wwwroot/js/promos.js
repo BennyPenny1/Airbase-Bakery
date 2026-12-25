@@ -1,4 +1,4 @@
-// Promo codes: recipient picker and email templates.
+// Promos: recipient picker and email templates.
 (function () {
     const restrictToggle = document.getElementById('promo-restrict-toggle');
     const scopeHint = document.getElementById('promo-scope-hint');
@@ -15,7 +15,7 @@
 
     const saveButtons = document.querySelectorAll('[data-promo-save]');
     const typeSelect = document.getElementById('Input_DiscountType');
-    const valueInput = document.getElementById('Input_Value');
+    const automatic = document.getElementById('promo-automatic');
 
     const data = JSON.parse(document.getElementById('promo-data').textContent);
     const tplEveryone = data.everyone;
@@ -56,33 +56,30 @@
         if (picker) picker.hidden = !restricted;
         if (scopeHint) scopeHint.textContent = restricted
             ? 'Only the customers you choose can use it.'
-            : 'Off: anyone can use this code.';
+            : 'Off: anyone can use it.';
         if (emailHint) emailHint.textContent = restricted
             ? 'Goes only to the customers you choose.'
             : 'Goes to everyone who signed up for emails or has an account.';
         if (!userEditedEmail && subjInput && bodyInput) {
-            const tpl = restricted ? tplIndividual : tplEveryone;
+            const plain = ['percent', 'amount'].includes(typeSelect.value);
+            const tpl = automatic.checked ? data.automatic : !plain ? data.offer : restricted ? tplIndividual : tplEveryone;
             subjInput.value = tpl.subject;
             bodyInput.value = tpl.body;
         }
+        document.querySelector('[data-by-code]').hidden = automatic.checked;
         const emailing = !!emailToggle?.checked;
         if (emailFields) emailFields.hidden = !emailing;
         saveButtons.forEach(button => {
-            button.textContent = emailing ? 'Create and email it' : 'Create promo code';
-            if (emailing) button.dataset.confirm = `Create this code and email it to ${restricted ? 'the customers you chose' : 'everyone'}?`;
+            button.textContent = emailing ? 'Create and email it' : data.saveText;
+            if (emailing) button.dataset.confirm = `Create this promo and email it to ${restricted ? 'the customers you chose' : 'everyone'}?`;
             else delete button.dataset.confirm;
         });
     }
 
-    function syncAmount() {
-        const percent = typeSelect.value === 'percent';
-        valueInput.min = valueInput.step = percent ? '1' : '0.01';
-        valueInput.max = percent ? '100' : '10000';
-    }
-
     restrictToggle?.addEventListener('change', syncToggles);
     emailToggle?.addEventListener('change', syncToggles);
-    typeSelect.addEventListener('change', syncAmount);
+    typeSelect.addEventListener('change', syncToggles);
+    document.querySelectorAll('[name="Input.IsAutomatic"]').forEach(choice => choice.addEventListener('change', syncToggles));
     // Enter would otherwise create the code while the owner is still choosing people.
     searchInput?.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
 
@@ -125,5 +122,4 @@
     data.recipients.forEach(u => selected.set(u.id, u));
     renderSelected();
     syncToggles();
-    syncAmount();
 })();

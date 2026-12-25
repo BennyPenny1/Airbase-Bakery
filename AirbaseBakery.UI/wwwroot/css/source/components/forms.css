@@ -1279,3 +1279,10 @@ html:has(.save-bar, .finish-bar) {
     color: var(--color-error);
     font-size: 1.15rem;
 }
+
+/* The bakes an offer counts for */
+.offer-bakes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 4px 16px;
+}

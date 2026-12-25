@@ -39,6 +39,10 @@
                 {
                     <li><strong>@item.Quantity</strong> × @item.ProductName</li>
                 }
+                @if (label.Order.GiftName is { } gift)
+                {
+                    <li><strong>Gift:</strong> @gift</li>
+                }
             </ul>
             @if (!string.IsNullOrWhiteSpace(label.Order.CustomerNotes))
             {

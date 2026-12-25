@@ -1,0 +1,83 @@
+@using AirbaseBakery.Core.Models
+@model OfferFields
+@* The boxes for each kind of offer. offer-fields.js shows the ones that belong to the kind that is chosen. *@
+@{
+    string p = Model.Prefix;
+    OfferInput input = Model.Input;
+    // What they typed comes back after a mistake, even when it isn't a number.
+    string? Typed(string field, object? value) =>
+        ViewData.ModelState.TryGetValue($"{p}.{field}", out var entry) && entry.AttemptedValue is { } typed ? typed : value is decimal d ? d.ToString("0.##") : value?.ToString();
+    string? Problem(string field) =>
+        ViewData.ModelState.TryGetValue($"{p}.{field}", out var entry) ? entry.Errors.FirstOrDefault()?.ErrorMessage : null;
+    bool Hidden(params string[] kinds) => !kinds.Contains(input.DiscountType);
+}
+<div class="mb-3" data-offer-kinds="percent amount" hidden="@Hidden(PromoKinds.Percent, PromoKinds.Amount)">
+    <label class="form-label" for="@(p)_Value">How much off</label>
+    <div class="input-group">
+        <span class="input-group-text" data-offer-kinds="amount" hidden="@Hidden(PromoKinds.Amount)">$</span>
+        <input class="form-control tabular-nums" id="@(p)_Value" name="@(p).Value" type="number" step="0.01" min="0.01" value="@Typed("Value", input.Value)"/>
+        <span class="input-group-text" data-offer-kinds="percent" hidden="@Hidden(PromoKinds.Percent)">%</span>
+    </div>
+    <span class="text-danger small">@Problem("Value")</span>
+</div>
+<div class="row g-3 mb-3" data-offer-kinds="buyget freebake" hidden="@Hidden(PromoKinds.BuyGet, PromoKinds.FreeBake)">
+    <div class="col-4" data-offer-kinds="buyget" hidden="@Hidden(PromoKinds.BuyGet)">
+        <label class="form-label" for="@(p)_BuyQuantity">Buy</label>
+        <input class="form-control tabular-nums" id="@(p)_BuyQuantity" name="@(p).BuyQuantity" type="number" min="1" max="100" value="@Typed("BuyQuantity", input.BuyQuantity)"/>
+        <span class="text-danger small">@Problem("BuyQuantity")</span>
+    </div>
+    <div class="col-4">
+        <label class="form-label" for="@(p)_FreeQuantity">Get free</label>
+        <input class="form-control tabular-nums" id="@(p)_FreeQuantity" name="@(p).FreeQuantity" type="number" min="1" max="100" value="@Typed("FreeQuantity", input.FreeQuantity)"/>
+        <span class="text-danger small">@Problem("FreeQuantity")</span>
+    </div>
+    <div class="col-4" data-offer-kinds="buyget" hidden="@Hidden(PromoKinds.BuyGet)">
+        <label class="form-label" for="@(p)_MaxFree">Most free</label>
+        <input class="form-control tabular-nums" id="@(p)_MaxFree" name="@(p).MaxFree" type="number" min="1" placeholder="No limit" value="@Typed("MaxFree", input.MaxFree)"/>
+        <span class="text-danger small">@Problem("MaxFree")</span>
+    </div>
+    <p class="form-text mt-1 mb-0" data-offer-kinds="buyget" hidden="@Hidden(PromoKinds.BuyGet)">For "buy 3, get the 4th free", enter 3 and 1. The cheapest in the cart are the free ones, and it repeats for every full set.</p>
+</div>
+<div class="mb-3" data-offer-kinds="gift" hidden="@Hidden(PromoKinds.Gift)">
+    <label class="form-label" for="@(p)_GiftProductId">The gift</label>
+    <select class="form-select" id="@(p)_GiftProductId" name="@(p).GiftProductId" data-offer-gift>
+        <option value="">Something that isn't on the menu</option>
+        @foreach (Product bake in Model.Bakes)
+        {
+            <option value="@bake.Id" selected="@(bake.Id == input.GiftProductId)">@bake.Name (@Format.Money(bake.PriceCents))</option>
+        }
+    </select>
+    <span class="text-danger small">@Problem("GiftProductId")</span>
+    <div class="row g-3 mt-0" data-offer-own-gift hidden="@(input.GiftProductId is not null)">
+        <div class="col-sm-8">
+            <label class="form-label" for="@(p)_GiftName">What it is</label>
+            <input class="form-control" id="@(p)_GiftName" name="@(p).GiftName" maxlength="120" value="@Typed("GiftName", input.GiftName)"/>
+            <span class="text-danger small">@Problem("GiftName")</span>
+        </div>
+        <div class="col-sm-4">
+            <label class="form-label" for="@(p)_GiftCost">Costs you</label>
+            <div class="input-group">
+                <span class="input-group-text">$</span>
+                <input class="form-control tabular-nums" id="@(p)_GiftCost" name="@(p).GiftCost" type="number" min="0" step="0.01" value="@Typed("GiftCost", input.GiftCost)"/>
+            </div>
+            <span class="text-danger small">@Problem("GiftCost")</span>
+        </div>
+        <p class="form-text mt-1 mb-0">It shows on the order and the box label, so you remember to pack it.</p>
+    </div>
+</div>
+@if (Model.Bakes.Count > 0)
+{
+    <details class="mb-3" data-offer-kinds="percent amount buyget freebake" hidden="@Hidden(PromoKinds.Percent, PromoKinds.Amount, PromoKinds.BuyGet, PromoKinds.FreeBake)" open="@(input.BakeIds.Count > 0)">
+        <summary class="fw-bold">Only for certain bakes</summary>
+        <p class="form-text mt-2 mb-1">Leave them all unticked for every bake.</p>
+        <div class="offer-bakes">
+            @foreach (Product bake in Model.Bakes)
+            {
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="@(p)_Bake_@bake.Id" name="@(p).BakeIds" value="@bake.Id" checked="@input.BakeIds.Contains(bake.Id)"/>
+                    <label class="form-check-label" for="@(p)_Bake_@bake.Id">@bake.Name</label>
+                </div>
+            }
+        </div>
+    </details>
+}

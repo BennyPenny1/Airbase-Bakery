@@ -20,6 +20,20 @@ public sealed record CartLine(
     int? MaxPerOrder = null)
 {
     public long LineTotalCents => ExplicitLineTotalCents ?? (long)UnitPriceCents * Quantity;
+
+    /// <summary>What each one costs, so extras at a lower price count as the cheaper ones. Adds up to the line's total.</summary>
+    public IEnumerable<long> UnitPrices()
+    {
+        long left = LineTotalCents;
+        for (int i = 0; i < Quantity; i++)
+        {
+            long price = HasRollingPricing && i >= RollingStartQuantity ? RollingAdditionalPriceCents!.Value : UnitPriceCents;
+            price = i == Quantity - 1 ? left : Math.Min(price, left);
+            left -= price;
+            yield return price;
+        }
+    }
+
     public long RegularLineTotalCents => (long)UnitPriceCents * Quantity;
     public long SavingsCents => Math.Max(0, RegularLineTotalCents - LineTotalCents);
     public bool IsOnSale => RegularUnitPriceCents is > 0 && UnitPriceCents < RegularUnitPriceCents.Value;

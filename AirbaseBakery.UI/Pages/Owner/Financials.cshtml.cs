@@ -52,7 +52,14 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     public long TotalSales => OnlineRevenue + RecordedRevenue;
     public long BakeCosts => Products.Sum(p => p.CostCents);
     public long OtherExpenses => Purchases.Where(p => !p.IncludedInBakeCosts).Sum(p => p.AmountCents);
-    public long EstimatedNet => TotalSales - BakeCosts - OtherExpenses;
+
+    /// <summary>Money that promos took off. It was never paid, so it isn't in the sales above.</summary>
+    public long PromoDiscounts { get; private set; }
+
+    /// <summary>What gifts that aren't on the menu cost.</summary>
+    public long GiftCosts { get; private set; }
+
+    public long EstimatedNet => TotalSales - BakeCosts - OtherExpenses - GiftCosts;
     public decimal NetMarginPercent => TotalSales > 0 ? Math.Round(EstimatedNet * 100m / TotalSales, 1) : 0m;
     public int OrdersMissingCosts { get; private set; }
     public int PaymentsMissingCosts { get; private set; }
@@ -112,12 +119,14 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         long OnlineSalesCents,
         long ManualSalesCents,
         long DiscountsCents,
+        long GiftCostsCents,
         long BakeCostsCents,
         long ExpensesCents,
         long NetProfitCents,
         long CumulativeRevenueCents,
         long CumulativeNetCents)
     {
+        public long PromoCostCents => DiscountsCents + GiftCostsCents;
         public long TotalSalesCents => OnlineSalesCents + ManualSalesCents;
         public decimal MarginPercent => TotalSalesCents > 0 ? Math.Round(NetProfitCents * 100m / TotalSalesCents, 1) : 0m;
     }
@@ -327,7 +336,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     {
         await LoadAsync();
         var sb = new StringBuilder();
-        sb.AppendLine("Month,Orders,RollsSold,OnlineSalesUSD,ManualSalesUSD,TotalSalesUSD,PromoDiscountsUSD,BakeCostsUSD,OperatingPurchasesUSD,NetProfitUSD,MarginPct,CumulativeNetUSD");
+        sb.AppendLine("Month,Orders,RollsSold,OnlineSalesUSD,ManualSalesUSD,TotalSalesUSD,PromoDiscountsUSD,GiftCostsUSD,BakeCostsUSD,OperatingPurchasesUSD,NetProfitUSD,MarginPct,CumulativeNetUSD");
         foreach (MonthlyPnlRow row in MonthlyPnl)
         {
             sb.AppendLine(string.Join(",",
@@ -338,6 +347,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 (row.ManualSalesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.TotalSalesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.DiscountsCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
+                (row.GiftCostsCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.BakeCostsCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.ExpensesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.NetProfitCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
@@ -418,7 +428,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             allManual.Sum(p => (long)(p.UnitCostCents ?? 0) * p.Quantity);
         long lifetimeOtherExp = allPurchases.Where(p => !p.IncludedInBakeCosts).Sum(p => p.AmountCents);
         LifetimeRevenue = lifetimeOnline + lifetimeManual;
-        LifetimeNet = LifetimeRevenue - lifetimeBakeCosts - lifetimeOtherExp;
+        LifetimeNet = LifetimeRevenue - lifetimeBakeCosts - lifetimeOtherExp - allPaidOrders.Sum(o => (long)(o.GiftCostCents ?? 0));
         LifetimeRollsSold = allPaidOrders.SelectMany(o => o.Bakes).Sum(i => i.Quantity) + allManual.Sum(p => p.Quantity);
         LifetimeTransactionCount = allPaidOrders.Count + allManual.Count + allPurchases.Count;
 
@@ -470,6 +480,8 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
         OnlineRevenue = filteredOrders.Sum(o => o.KeptCents);
         RecordedRevenue = filteredManual.Sum(p => p.AmountCents);
+        PromoDiscounts = filteredOrders.Sum(o => o.DiscountCents);
+        GiftCosts = filteredOrders.Sum(o => (long)(o.GiftCostCents ?? 0));
         OrderCount = filteredOrders.Count + filteredManual.Count;
         OrdersMissingCosts = filteredOrders.Count(o => o.IsMissingCost);
         PaymentsMissingCosts = filteredManual.Count(p => p.UnitCostCents is null);
@@ -524,11 +536,12 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             long onlineSales = mOrders.Sum(o => o.KeptCents);
             long manualSales = mManual.Sum(p => p.AmountCents);
             long discounts = mOrders.Sum(o => o.DiscountCents);
+            long gifts = mOrders.Sum(o => (long)(o.GiftCostCents ?? 0));
             long bakeCosts =
                 mOrders.SelectMany(o => o.Bakes).Sum(i => (long)(i.UnitCostCents ?? 0) * i.Quantity) +
                 mManual.Sum(p => (long)(p.UnitCostCents ?? 0) * p.Quantity);
             long otherExp = mPurchases.Where(p => !p.IncludedInBakeCosts).Sum(p => p.AmountCents);
-            long net = onlineSales + manualSales - bakeCosts - otherExp;
+            long net = onlineSales + manualSales - bakeCosts - otherExp - gifts;
             int rolls = mOrders.SelectMany(o => o.Bakes).Sum(i => i.Quantity) + mManual.Sum(p => p.Quantity);
 
             runningRev += onlineSales + manualSales;
@@ -542,6 +555,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 onlineSales,
                 manualSales,
                 discounts,
+                gifts,
                 bakeCosts,
                 otherExp,
                 net,
@@ -557,9 +571,14 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         {
             DateOnly d = calendar.DayOf(o.SoldAt);
             string itemsDesc = string.Join(", ", o.Items.Select(i => $"{i.Quantity}× {i.ProductName}"));
-            if (o.DiscountCents > 0 && !string.IsNullOrWhiteSpace(o.PromoCode))
+            if (o.DiscountCents > 0)
             {
-                itemsDesc += $" (Promo {o.PromoCode} −{Format.Money(o.DiscountCents)})";
+                itemsDesc += $" ({o.PromoLabel} −{Format.Money(o.DiscountCents)})";
+            }
+
+            if (o.GiftName is not null)
+            {
+                itemsDesc += $" (free gift: {o.GiftName})";
             }
 
             long? cost = o.Bakes.All(i => i.UnitCostCents.HasValue)
@@ -616,9 +635,10 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
         // Build the money flow, then the Chart.js payload
         var channelTotals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-        if (OnlineRevenue > 0)
+        // At menu prices, so what promos took off can be shown as something it went on.
+        if (OnlineRevenue + PromoDiscounts > 0)
         {
-            channelTotals["Online (Stripe)"] = OnlineRevenue;
+            channelTotals["Online (Stripe)"] = OnlineRevenue + PromoDiscounts;
         }
         foreach (ManualPayment mp in filteredManual)
         {
@@ -630,6 +650,10 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         if (BakeCosts > 0)
         {
             expenseByCategory["Baking costs"] = BakeCosts;
+        }
+        if (PromoDiscounts + GiftCosts > 0)
+        {
+            expenseByCategory["Promos & gifts"] = PromoDiscounts + GiftCosts;
         }
         foreach (Purchase p in Purchases.Where(x => !x.IncludedInBakeCosts))
         {
@@ -644,9 +668,10 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             monthly = new
             {
                 labels = chronologicalPnl.Select(m => m.MonthLabel).ToArray(),
-                onlineSales = chronologicalPnl.Select(m => Math.Round(m.OnlineSalesCents / 100.0, 2)).ToArray(),
+                onlineSales = chronologicalPnl.Select(m => Math.Round((m.OnlineSalesCents + m.DiscountsCents) / 100.0, 2)).ToArray(),
                 manualSales = chronologicalPnl.Select(m => Math.Round(m.ManualSalesCents / 100.0, 2)).ToArray(),
                 costs = chronologicalPnl.Select(m => Math.Round((m.BakeCostsCents + m.ExpensesCents) / 100.0, 2)).ToArray(),
+                promos = chronologicalPnl.Select(m => Math.Round(m.PromoCostCents / 100.0, 2)).ToArray(),
                 netProfit = chronologicalPnl.Select(m => Math.Round(m.NetProfitCents / 100.0, 2)).ToArray(),
                 cumulativeRevenue = chronologicalPnl.Select(m => Math.Round(m.CumulativeRevenueCents / 100.0, 2)).ToArray(),
                 cumulativeNet = chronologicalPnl.Select(m => Math.Round(m.CumulativeNetCents / 100.0, 2)).ToArray(),

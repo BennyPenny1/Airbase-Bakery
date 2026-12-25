@@ -195,6 +195,6 @@ public class OwnerFormsTests
 
         string page = await owner.GetStringAsync(Promos);
 
-        page.Should().Contain(">Expired</span>").And.Contain(">Used up</span>").And.NotContain(">Active</span>");
+        page.Should().Contain(">Ended</span>").And.Contain(">Used up</span>").And.NotContain(">Active</span>");
     }
 }

@@ -429,7 +429,8 @@ public class OrderNotifications(
                 CustomerEmails.Refunded(order, sentBack, customerEmail, await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"refund-{order.Id}" },
                 cancellationToken);
             await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
-                "Your refund is on its way", $"{(sentBack / 100m).ToString("C", CultureInfo.GetCultureInfo("en-US"))} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
+                order.TotalCents == 0 ? "Your order is cancelled" : "Your refund is on its way",
+                order.TotalCents == 0 ? $"Order #{order.Id} was free, so there's nothing to pay back." : $"{(sentBack / 100m).ToString("C", CultureInfo.GetCultureInfo("en-US"))} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
             return true;
         }
         catch (Exception ex)
@@ -680,9 +681,14 @@ public class OrderNotifications(
             $"Pickup: {order.PickupDate.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))}",
             string.Join("\n", lines)
         };
-        if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))
+        if (order.GiftName is not null)
         {
-            parts.Add($"Promo ({order.PromoCode}): -{(order.DiscountCents / 100m).ToString("C", usd)}");
+            parts.Add($"Pack a free gift: {order.GiftName}");
+        }
+
+        if (order.DiscountCents > 0)
+        {
+            parts.Add($"{order.PromoLabel}: -{(order.DiscountCents / 100m).ToString("C", usd)}");
         }
 
         parts.Add($"Total: {(order.TotalCents / 100m).ToString("C", usd)}");

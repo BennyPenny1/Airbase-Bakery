@@ -215,6 +215,20 @@ else
                         </div>
                     </div>
                 }
+                @if (promo?.Hint is { } hint)
+                {
+                    <div class="cart-rolling-nudge mt-3">
+                        <span><strong>@promo.Label</strong><br/>@hint</span>
+                        @if (promo.AddProductId is { } giftId)
+                        {
+                            <form method="post" asp-page-handler="Add" class="d-inline" data-keep-place>
+                                <input type="hidden" name="productId" value="@giftId"/>
+                                <input type="hidden" name="pickupDate" value="@iso"/>
+                                <button type="submit" class="cart-quick-add-btn">Add it</button>
+                            </form>
+                        }
+                    </div>
+                }
                     <a class="m-link fw-bold d-inline-block mt-3" asp-page="/Catalog" asp-route-date="@iso">Add more for @Format.Day(pickup.Date)</a>
                 </div>
                 <div class="cart-pickup__pay">
@@ -234,6 +248,7 @@ else
                     }
                     <form method="post" asp-page-handler="Checkout" data-keep-place>
                         <input type="hidden" name="PickupDate" value="@iso"/>
+                        <input type="hidden" name="SeenTotalCents" value="@Model.TotalFor(pickup)"/>
                         @if (!Model.OrdersPaused)
                         {
                             <div class="mb-3">
@@ -246,6 +261,10 @@ else
                                 @if (promo?.Problem is { } problem)
                                 {
                                     <div class="text-danger small mt-1 field-validation-error" role="alert">@problem</div>
+                                }
+                                else if (promo is { Code: not null, DiscountCents: 0, Gift: null })
+                                {
+                                    <div class="small mt-1" role="status">Your code takes nothing off yet. Take it out to order without it.</div>
                                 }
                             </div>
                             <div class="mb-3">
@@ -266,14 +285,20 @@ else
                                     <span>You save</span><span>−@Format.Money(pickup.Summary.TotalSavingsCents)</span>
                                 </div>
                             }
+                            @if (promo?.Gift is { } gift)
+                            {
+                                <div class="summary-row summary-savings">
+                                    <span>Free gift: @gift</span><span>Free</span>
+                                </div>
+                            }
                             @if (discount > 0)
                             {
                                 <div class="summary-row summary-savings">
-                                    <span>Promo code</span><span>−@Format.Money(discount)</span>
+                                    <span class="text-break">@promo!.Label</span><span>−@Format.Money(discount)</span>
                                 </div>
                             }
                             <div class="summary-row summary-total">
-                                <span>Total (USD)</span><span>@Format.Money(pickup.Summary.TotalCents - discount)</span>
+                                <span>Total (USD)</span><span>@Format.Money(Model.TotalFor(pickup))</span>
                             </div>
                         </div>
                         @if (!Model.OrdersPaused)
@@ -304,9 +329,9 @@ else
                                 </div>
                             }
                             <button type="submit" id="checkout-@iso" class="m-btn m-btn--fill m-btn--block mt-3">
-                                <span class="m-btn__label">@(several ? $"Check out for {Format.Day(pickup.Date)}" : "Continue to checkout")</span>
+                                <span class="m-btn__label">@(Model.TotalFor(pickup) == 0 ? "Place my free order" : several ? $"Check out for {Format.Day(pickup.Date)}" : "Continue to checkout")</span>
                             </button>
-                            <p class="cart-helper-text mt-2 mb-0 text-center">Secure card payment powered by Stripe.</p>
+                            <p class="cart-helper-text mt-2 mb-0 text-center">@(Model.TotalFor(pickup) == 0 ? "Nothing to pay." : "Secure card payment powered by Stripe.")</p>
                             @if (!signedIn)
                             {
                                 <p class="cart-helper-text mt-3 mb-0 text-center">

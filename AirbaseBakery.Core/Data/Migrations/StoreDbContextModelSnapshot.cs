@@ -625,6 +625,13 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("GiftCostCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("GiftName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("GuestEmail")
                         .HasMaxLength(254)
                         .HasColumnType("TEXT");
@@ -661,6 +668,10 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<string>("PromoCode")
                         .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PromoName")
+                        .HasMaxLength(180)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset?>("ReadyEmailSentAt")
@@ -1042,6 +1053,13 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<int?>("AmountOffCents")
                         .HasColumnType("INTEGER");
 
+                    b.PrimitiveCollection<string>("BakeIds")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("BuyQuantity")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -1071,20 +1089,52 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<DateOnly?>("ExpiresOn")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("FreeQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("GiftCostCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("GiftName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GiftProductId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsAutomatic")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsRestrictedToRecipients")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("MaxFree")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("MaxUses")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MinimumCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("OncePerCustomer")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("PercentOff")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("StartsOn")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("TimesUsed")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 

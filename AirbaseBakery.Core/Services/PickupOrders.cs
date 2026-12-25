@@ -55,67 +55,6 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         }
     }
 
-    /// <summary>The discount a promo code gives this customer, without placing an order. Pass no customer for a guest.</summary>
-    /// <exception cref="ArgumentException">The code can't be used. The message is for the customer.</exception>
-    public async Task<(PromoCode Promo, long DiscountCents)> CheckPromoAsync(
-        string? customerId,
-        string promoCode,
-        long totalCents,
-        CancellationToken cancellationToken = default)
-    {
-        string normalized = promoCode.Trim().ToUpperInvariant();
-        PromoCode? promo = await db.PromoCodes
-            .Include(x => x.Recipients)
-            .FirstOrDefaultAsync(x => x.Code == normalized, cancellationToken);
-        if (promo is null || !promo.IsActive)
-        {
-            throw new ArgumentException("That promo code is not valid.");
-        }
-
-        if (promo.ExpiresOn is { } expires && expires < calendar.Today)
-        {
-            throw new ArgumentException("That promo code has expired.");
-        }
-
-        if (promo.MaxUses is > 0)
-        {
-            // Checkouts other customers are paying for right now count too, or a one-use code could be used by several.
-            int inCheckout = await db.Orders.CountAsync(
-                o => o.PromoCode == normalized &&
-                     o.PaymentStatus == PaymentStatuses.Pending &&
-                     o.CustomerId != customerId,
-                cancellationToken);
-            if (promo.TimesUsed + inCheckout >= promo.MaxUses.Value)
-            {
-                throw new ArgumentException("That promo code has reached its usage limit.");
-            }
-        }
-
-        if (promo.IsRestrictedToRecipients)
-        {
-            // The address a guest types isn't proof of who they are.
-            if (customerId is null || customerId.StartsWith(Order.GuestPrefix, StringComparison.Ordinal))
-            {
-                throw new ArgumentException("Sign in to use that promo code.");
-            }
-
-            string? userEmail = await db.Users.AsNoTracking()
-                .Where(u => u.Id == customerId)
-                .Select(u => u.Email)
-                .FirstOrDefaultAsync(cancellationToken);
-            bool allowed = promo.Recipients.Any(r =>
-                (!string.IsNullOrEmpty(r.UserId) && string.Equals(r.UserId, customerId, StringComparison.Ordinal)) ||
-                // An address alone isn't proof of who someone is, so it only counts when no account was picked.
-                (string.IsNullOrEmpty(r.UserId) && !string.IsNullOrWhiteSpace(userEmail) && string.Equals(r.Email, userEmail, StringComparison.OrdinalIgnoreCase)));
-            if (!allowed)
-            {
-                throw new ArgumentException("This promo code is reserved for specific customers.");
-            }
-        }
-
-        return (promo, promo.CalculateDiscountCents(totalCents));
-    }
-
     private async Task<Order> CreateCoreAsync(
         string customerId,
         DateOnly pickupDate,
@@ -162,11 +101,19 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             throw new ArgumentException("Order total is too large.");
         }
 
-        PromoCode? appliedPromo = null;
-        long discountCents = 0;
-        if (!string.IsNullOrWhiteSpace(promoCode))
+        var promotions = new Promotions(db, calendar);
+        PromoOffer? offer = string.IsNullOrWhiteSpace(promoCode)
+            ? await promotions.BestAutomaticAsync(customerId, guest?.Email, cart, cancellationToken)
+            : await promotions.CheckCodeAsync(customerId, guest?.Email, promoCode, cart, cancellationToken);
+        if (offer is { Applies: false })
         {
-            (appliedPromo, discountCents) = await CheckPromoAsync(customerId, promoCode, cart.TotalCents, cancellationToken);
+            offer = string.IsNullOrWhiteSpace(promoCode) ? null : throw new ArgumentException(offer.Hint);
+        }
+
+        if (guest is not null && offer?.DiscountCents == cart.TotalCents)
+        {
+            // Nothing is charged, so there's no card to stop someone from doing this over and over.
+            throw new ArgumentException("This order is free. Please sign in or make an account to place it.");
         }
 
         string? cleanedNotes = string.IsNullOrWhiteSpace(customerNotes) ? null : customerNotes.Trim();
@@ -189,8 +136,11 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             PickupDate = pickupDate,
             CreatedAt = clock.GetUtcNow(),
             CustomerNotes = cleanedNotes,
-            PromoCode = appliedPromo?.Code,
-            DiscountCents = discountCents,
+            PromoCode = offer?.Promo.Code,
+            PromoName = offer is null ? null : NameOnOrder(offer.Promo),
+            DiscountCents = offer?.DiscountCents ?? 0,
+            GiftName = offer?.Gift,
+            GiftCostCents = offer?.Gift is null ? null : offer.Promo.GiftCostCents,
             Items = cart.Lines.Select(x => new OrderItem
                 {
                     ProductId = x.ProductId,
@@ -215,6 +165,12 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
 
         return order;
     }
+
+    /// <summary>A plain code is only known by its code.</summary>
+    public static string? NameOnOrder(PromoCode promo) =>
+        promo.IsAutomatic ? promo.DisplayName
+        : promo.Title is null && promo.Kind is PromoKinds.Percent or PromoKinds.Amount ? null
+        : $"{promo.DisplayName} ({promo.Code})";
 
     public async Task AttachPaymentIntentAsync(
         Order order,

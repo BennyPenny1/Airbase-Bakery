@@ -24,7 +24,6 @@ public static partial class CustomerEmails
         EmailLook look)
     {
         string greeting = string.IsNullOrWhiteSpace(customerName) ? "Hi there," : $"Hi {customerName},";
-        bool hasPromo = order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode);
 
         var text = new List<string>
         {
@@ -35,14 +34,20 @@ public static partial class CustomerEmails
             PricedItems(order)
         };
         List<(string, string)> rows = ItemRows(order);
-        if (hasPromo)
+        if (order.GiftName is not null)
         {
-            text.Add($"Promo ({order.PromoCode}): -{Money(order.DiscountCents)}");
-            rows.Add(($"Promo ({order.PromoCode})", $"-{Money(order.DiscountCents)}"));
+            text.Add($"Free gift: {order.GiftName}");
+            rows.Add(($"Free gift: {order.GiftName}", "Free"));
+        }
+
+        if (order.DiscountCents > 0)
+        {
+            text.Add($"{order.PromoLabel}: -{Money(order.DiscountCents)}");
+            rows.Add((order.PromoLabel, $"-{Money(order.DiscountCents)}"));
         }
 
         text.Add($"Total paid: {Money(order.TotalCents)}");
-        string html = EmailLayout.Paragraph($"{greeting} thank you for your order! Your payment is confirmed.") +
+        string html = EmailLayout.Paragraph($"{greeting} thank you for your order! {(order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")}") +
                       EmailLayout.Code("Pickup code", code, "Save this email and show the code at pickup as proof of purchase.") +
                       EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));
@@ -104,6 +109,12 @@ public static partial class CustomerEmails
 
     public static EmailMessage Refunded(Order order, long sentBack, string to, EmailLook look)
     {
+        if (order.TotalCents == 0)
+        {
+            string cancelled = $"Your Airbase Bakery order #{order.Id} for {LongDate(order.PickupDate)} is cancelled. It was free, so there is nothing to pay back.";
+            return Message(to, $"Airbase Bakery order #{order.Id} is cancelled", [cancelled], "Your order is cancelled", EmailLayout.Paragraph(cancelled), look);
+        }
+
         const string timing = "Funds typically appear back on your original payment method within 5–10 business days.";
         var text = new List<string>
         {
@@ -210,14 +221,11 @@ public static partial class CustomerEmails
         return Message(request.Email, "Update on your Airbase Bakery custom request", text, "About your custom request", html, look);
     }
 
-    /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own subject and message.</summary>
     /// <summary>The offer in a few words, for a notification.</summary>
     public static string PromoSummary(PromoCode promo) =>
-        $"{Discount(promo)} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {date.ToString("MMMM d", Us)}." : ".");
+        promo.Offer + (promo.IsAutomatic ? string.Empty : $" with code {promo.Code}") + (promo.ExpiresOn is { } date ? $", until {date.ToString("MMMM d", Us)}." : ".");
 
-    private static string Discount(PromoCode promo) =>
-        promo.PercentOff is { } percent ? $"{percent}% off" : promo.AmountOffCents is { } cents ? $"{Money(cents)} off" : "a discount";
-
+    /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own subject and message.</summary>
     public static EmailMessage Promo(
         PromoCode promo,
         PromoEmailRecipient recipient,
@@ -226,7 +234,7 @@ public static partial class CustomerEmails
         string origin,
         EmailLook look)
     {
-        string discount = Discount(promo);
+        string discount = promo.Offer;
         string expiry = promo.ExpiresOn is { } date ? date.ToString("MMMM d, yyyy", Us) : "no expiration date";
         string name = string.IsNullOrWhiteSpace(recipient.Name) ? "friend" : recipient.Name.Trim();
         string Fill(string template) => template
@@ -242,12 +250,14 @@ public static partial class CustomerEmails
         string shopUrl = $"{origin}/Catalog";
         string message = Fill(body);
         string html = EmailLayout.Paragraph(message) +
-                      EmailLayout.Code($"Promo code · {discount}", promo.Code, $"Valid through: {expiry}") +
+                      (promo.IsAutomatic
+                          ? EmailLayout.Note(discount, $"No code needed. Valid through: {expiry}")
+                          : EmailLayout.Code($"Promo code · {discount}", promo.Code, $"Valid through: {expiry}")) +
                       EmailLayout.Button(shopUrl, "Shop the pickup lineup");
         return new EmailMessage(
             recipient.Email,
             Fill(subject),
-            $"{message}\n\nCode: {promo.Code}\nShop: {shopUrl}\n\n" +
+            $"{message}\n\n{(promo.IsAutomatic ? $"{discount}, no code needed" : $"Code: {promo.Code}")}\nShop: {shopUrl}\n\n" +
             (unsubscribeUrl is null ? replyToStop : $"Unsubscribe: {unsubscribeUrl}"),
             EmailLayout.Render(
                 look,

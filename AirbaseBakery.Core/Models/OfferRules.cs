@@ -1,0 +1,75 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace AirbaseBakery.Core.Models;
+
+/// <summary>What a customer gets and what for. The same for a promo and for a loyalty reward.</summary>
+public abstract class OfferRules
+{
+    /// <summary>What customers see it called. Without one they see <see cref="Offer"/>.</summary>
+    [MaxLength(80)]
+    public string? Title { get; set; }
+
+    /// <summary>Percentage discount (1–100). An offer is only one kind of thing, see <see cref="Kind"/>.</summary>
+    public int? PercentOff { get; set; }
+
+    /// <summary>Fixed discount in USD cents.</summary>
+    public int? AmountOffCents { get; set; }
+
+    /// <summary>What has to be left in the cart, before the offer and without the free bake.</summary>
+    public int? MinimumCents { get; set; }
+
+    /// <summary>The bakes it counts for. Empty means all of them.</summary>
+    public List<int> BakeIds { get; set; } = [];
+
+    /// <summary>Buy this many…</summary>
+    public int? BuyQuantity { get; set; }
+
+    /// <summary>…and get this many of the cheapest ones free.</summary>
+    public int? FreeQuantity { get; set; }
+
+    /// <summary>The most free bakes in one order. Null means it repeats.</summary>
+    public int? MaxFree { get; set; }
+
+    /// <summary>The free bake, or null when <see cref="GiftName"/> is something that isn't on the menu.</summary>
+    public int? GiftProductId { get; set; }
+
+    [MaxLength(120)]
+    public string? GiftName { get; set; }
+
+    /// <summary>What a gift that isn't on the menu costs the bakery.</summary>
+    public int? GiftCostCents { get; set; }
+
+    [NotMapped]
+    public string Kind =>
+        BuyQuantity is > 0 ? PromoKinds.BuyGet
+        : FreeQuantity is > 0 ? PromoKinds.FreeBake
+        : GiftName is not null ? PromoKinds.Gift
+        : PercentOff is not null ? PromoKinds.Percent
+        : PromoKinds.Amount;
+
+    /// <summary>The offer in a few words, such as "Buy 3, get 1 free".</summary>
+    [NotMapped]
+    public string Offer => Kind switch
+    {
+        PromoKinds.BuyGet => $"Buy {BuyQuantity}, get {FreeQuantity} free",
+        PromoKinds.FreeBake => FreeQuantity == 1 ? "1 bake free" : $"{FreeQuantity} bakes free",
+        PromoKinds.Gift => $"Free {GiftName}",
+        PromoKinds.Percent => $"{PercentOff}% off",
+        _ => $"{((AmountOffCents ?? 0) / 100m).ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-US"))} off"
+    };
+
+    [NotMapped]
+    public string DisplayName => string.IsNullOrWhiteSpace(Title) ? Offer : Title;
+}
+
+public static class PromoKinds
+{
+    public const string Percent = "percent";
+    public const string Amount = "amount";
+    public const string BuyGet = "buyget";
+
+    /// <summary>The cheapest bake in the cart, with nothing extra to buy.</summary>
+    public const string FreeBake = "freebake";
+    public const string Gift = "gift";
+}

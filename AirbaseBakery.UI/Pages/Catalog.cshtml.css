@@ -297,3 +297,19 @@
 .catalog-anchor {
     scroll-margin-top: calc(var(--bar-height) + 1rem);
 }
+
+.shop-offers {
+    display: grid;
+    gap: var(--sp-2);
+    padding: var(--sp-4) var(--sp-5);
+    background: var(--color-primary);
+    color: var(--color-surface);
+}
+
+.shop-offers strong {
+    display: block;
+    font-family: var(--font-1);
+    font-size: 1.35rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}

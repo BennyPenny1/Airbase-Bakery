@@ -303,11 +303,13 @@
                                 </li>
                             }
                         </ul>
-                        @if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))
+                        @if (order.GiftName is not null)
                         {
-                            <div class="small fw-semibold mb-1">
-                                Promo <code>@order.PromoCode</code>: −@Format.Money(order.DiscountCents)
-                            </div>
+                            <div class="fw-semibold mb-1">Pack a free gift: @order.GiftName</div>
+                        }
+                        @if (order.DiscountCents > 0)
+                        {
+                            <div class="small fw-semibold mb-1">@order.PromoLabel: −@Format.Money(order.DiscountCents)</div>
                         }
                         @if (order.CustomRequestId is { } requestId)
                         {

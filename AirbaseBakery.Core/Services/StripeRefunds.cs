@@ -33,7 +33,7 @@ public sealed class StripeRefunds(
     /// <summary>
     /// Returns true if a customer is allowed to self-refund this order without owner approval:
     /// order is Paid, not a custom order, still Pending fulfillment (not Ready or Collected),
-    /// has a positive total and Stripe payment intent, and today is on or before the pickup day's FreeRefundDeadlineDate.
+    /// was paid through Stripe or free, and today is on or before the pickup day's FreeRefundDeadlineDate.
     /// </summary>
     public async Task<(bool Allowed, DateOnly? Deadline)> GetSelfRefundEligibilityAsync(
         Order order,
@@ -43,8 +43,7 @@ public sealed class StripeRefunds(
         if (order.PaymentStatus != PaymentStatuses.Paid ||
             order.IsCustomOrder ||
             order.FulfillmentStatus != FulfillmentStatuses.Pending ||
-            order.TotalCents <= 0 ||
-            string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
+            (order.TotalCents > 0 && string.IsNullOrWhiteSpace(order.StripePaymentIntentId)))
         {
             return (false, null);
         }
@@ -236,14 +235,14 @@ public sealed class StripeRefunds(
                 OwnerNotices.Cancelled,
                 "/Owner/Orders",
                 $"Order #{order.Id} was cancelled",
-                $"The customer cancelled order #{order.Id} for {order.PickupDate:dddd, MMMM d} and got their money back.\n\nDon't bake:\n" +
+                $"The customer cancelled order #{order.Id} for {order.PickupDate:dddd, MMMM d}{(order.TotalCents == 0 ? ". It was free, so nothing was paid back." : " and got their money back.")}\n\nDon't bake:\n" +
                 string.Join("\n", order.Bakes.Select(i => $"- {i.Quantity} x {i.ProductName}")),
                 cancellationToken);
         }
 
         return new RefundResult(
             true,
-            $"Order #{order.Id} has been refunded ({(sentBack / 100m).ToString("C", Us)})." +
+            (order.TotalCents == 0 ? $"Order #{order.Id} is cancelled. It was free, so nothing was paid back." : $"Order #{order.Id} has been refunded ({(sentBack / 100m).ToString("C", Us)}).") +
             (emailed || isCustomer ? string.Empty : " The refund email didn't send, so please let them know yourself."),
             stripeRefundId,
             emailed);

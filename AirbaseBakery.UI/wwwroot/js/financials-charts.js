@@ -39,6 +39,7 @@
                 tertiary: themeColor("--color-primary", 0.55),
                 cyan: secondary,
                 wineBar: themeColor("--color-error", 0.72),
+                promos: themeColor("--color-error", 0.35),
                 success: secondary,
                 primaryFill: themeColor("--color-primary", 0.12),
                 cyanFill: themeColor("--color-secondary", 0.16),
@@ -62,6 +63,7 @@
                         { label: "Online sales", data: data.monthly.onlineSales, backgroundColor: palette.primary, stack: "sales" },
                         { label: "Recorded payments", data: data.monthly.manualSales, backgroundColor: palette.tertiary, stack: "sales" },
                         { label: "Total costs", data: data.monthly.costs, backgroundColor: palette.wineBar, stack: "costs" },
+                        { label: "Promos and gifts", data: data.monthly.promos, backgroundColor: palette.promos, stack: "costs", hidden: !data.monthly.promos.some(Boolean) },
                         {
                             type: "line",
                             label: "Net profit",

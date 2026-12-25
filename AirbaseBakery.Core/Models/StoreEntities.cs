@@ -369,6 +369,24 @@ public class Order
 
     public long DiscountCents { get; set; }
 
+    /// <summary>What the offer was called when they ordered. Null for a plain code.</summary>
+    [MaxLength(180)]
+    public string? PromoName { get; set; }
+
+    /// <summary>A free gift to pack that isn't one of the bakes.</summary>
+    [MaxLength(120)]
+    public string? GiftName { get; set; }
+
+    public int? GiftCostCents { get; set; }
+
+    /// <summary>What to call the discount on this order.</summary>
+    [NotMapped]
+    public string PromoLabel => PromoName ?? $"Promo ({PromoCode})";
+
+    /// <summary>What the offer cost the bakery: the money taken off, and the gift.</summary>
+    [NotMapped]
+    public long PromoCostCents => DiscountCents + (GiftCostCents ?? 0);
+
     /// <summary>True when created from an approved custom bake or custom date request (fixed price, notifies owner when paid).</summary>
     public bool IsCustomOrder { get; set; }
 
@@ -424,7 +442,7 @@ public class Order
     public DateTimeOffset SoldAt => PaidAt ?? CreatedAt;
 }
 
-public class PromoCode
+public class PromoCode : OfferRules
 {
     public int Id { get; set; }
 
@@ -434,12 +452,6 @@ public class PromoCode
 
     [MaxLength(200)]
     public string? Description { get; set; }
-
-    /// <summary>Percentage discount (1–100). Mutually exclusive with <see cref="AmountOffCents"/>.</summary>
-    public int? PercentOff { get; set; }
-
-    /// <summary>Fixed discount in USD cents. Mutually exclusive with <see cref="PercentOff"/>.</summary>
-    public int? AmountOffCents { get; set; }
 
     public DateOnly? ExpiresOn { get; set; }
     public int? MaxUses { get; set; }
@@ -465,26 +477,13 @@ public class PromoCode
     public DateTimeOffset? EmailSendingAt { get; set; }
     public List<PromoEmailDelivery> EmailDeliveries { get; set; } = [];
 
-    /// <summary>
-    /// Computes the discount in cents for a given subtotal, leaving at least 50 cents
-    /// when the subtotal is 50 cents or more so Stripe card payments remain valid.
-    /// </summary>
-    public long CalculateDiscountCents(long subtotalCents)
-    {
-        if (subtotalCents <= 0)
-        {
-            return 0;
-        }
+    /// <summary>The first day it works. Null means right away.</summary>
+    public DateOnly? StartsOn { get; set; }
 
-        long raw = PercentOff is > 0
-            ? (long)Math.Round(subtotalCents * (Math.Min(PercentOff.Value, 100) / 100m), MidpointRounding.AwayFromZero)
-            : AmountOffCents is > 0
-                ? AmountOffCents.Value
-                : 0;
+    /// <summary>Comes off in the cart by itself. The code still exists, but only to tell orders apart.</summary>
+    public bool IsAutomatic { get; set; }
 
-        long maxDiscount = subtotalCents >= 50 ? subtotalCents - 50 : subtotalCents;
-        return Math.Clamp(raw, 0, maxDiscount);
-    }
+    public bool OncePerCustomer { get; set; }
 }
 
 public class StripeEvent

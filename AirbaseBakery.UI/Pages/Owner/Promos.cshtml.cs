@@ -41,11 +41,45 @@ public class PromosModel(
         Carmen
         """;
 
+    public const string OfferEveryoneBody = """
+        Hi {{Name}},
+
+        There's a new offer at Airbase Bakery: {{Discount}}! Use code {{Code}} at checkout on your next pickup order.
+
+        Warmly,
+        Carmen
+        """;
+
+    public const string AutomaticBody = """
+        Hi {{Name}},
+
+        There's a new offer at Airbase Bakery: {{Discount}}! You don't need a code. It comes off in your cart by itself.
+
+        Warmly,
+        Carmen
+        """;
+
     public List<PromoCode> Promos { get; private set; } = [];
 
-    /// <summary>"Expired" or "Used up" when customers can no longer use the code, otherwise null.</summary>
+    /// <summary>The menu, for choosing the free bake and what an offer counts for.</summary>
+    public List<Product> Bakes { get; private set; } = [];
+
+    /// <summary>What each promo has done so far, by code.</summary>
+    public Dictionary<string, PromoResult> Results { get; private set; } = [];
+
+    public sealed record PromoResult(int Orders, long GivenCents, long PaidCents);
+
+    /// <summary>The promo being changed, or null when making a new one.</summary>
+    [BindProperty(SupportsGet = true)]
+    public int? Edit { get; set; }
+
+    public DateOnly Today => calendar.Today;
+
+    public bool HasLimits => Input is { StartsOn: not null } or { ExpiresOn: not null } or { Minimum: not null } or { MaxUses: not null } or { OncePerCustomer: true } or { Description: not null };
+
+    /// <summary>"Ended" or "Used up" when customers can no longer use the code, otherwise null.</summary>
     public string? Finished(PromoCode promo) =>
-        promo.ExpiresOn < calendar.Today ? "Expired"
+        promo.ExpiresOn < calendar.Today ? "Ended"
         : promo.MaxUses is > 0 && promo.TimesUsed >= promo.MaxUses ? "Used up"
         : null;
 
@@ -58,23 +92,22 @@ public class PromosModel(
     [BindProperty]
     public PromoInput Input { get; set; } = new();
 
-    public class PromoInput
+    public class PromoInput : OfferInput
     {
-        [Required(ErrorMessage = "Enter a promo code.")]
+        /// <summary>Customers type the code, or the offer comes off by itself.</summary>
+        public bool IsAutomatic { get; set; }
+
         [StringLength(40, ErrorMessage = "Code must be 40 characters or fewer.")]
         [RegularExpression(@"^[A-Za-z0-9_-]+$", ErrorMessage = "Use only letters, numbers, hyphens, or underscores.")]
-        public string Code { get; set; } = string.Empty;
+        public string? Code { get; set; }
 
         [StringLength(200)]
         public string? Description { get; set; }
 
         [Required]
-        [AllowedValues("percent", "amount", ErrorMessage = "Choose percent or dollars off.")]
-        public string DiscountType { get; set; } = "percent";
+        public bool OncePerCustomer { get; set; }
 
-        [Required(ErrorMessage = "Enter how much to take off.")]
-        [Range(0.01, 10000, ErrorMessage = "Enter how much to take off, more than 0.")]
-        public decimal? Value { get; set; }
+        public DateOnly? StartsOn { get; set; }
 
         public DateOnly? ExpiresOn { get; set; }
 
@@ -98,6 +131,18 @@ public class PromosModel(
     {
         Input.EmailSubject ??= DefaultEveryoneSubject;
         Input.EmailBody ??= DefaultEveryoneBody;
+        if (Edit is { } id)
+        {
+            if (await db.PromoCodes.AsNoTracking().Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == id) is not { } promo)
+            {
+                Edit = null;
+            }
+            else
+            {
+                Fill(promo);
+            }
+        }
+
         await LoadAsync();
     }
 
@@ -128,16 +173,47 @@ public class PromosModel(
         return new JsonResult(matches);
     }
 
+    private void Fill(PromoCode promo)
+    {
+        Input = new PromoInput
+        {
+            IsAutomatic = promo.IsAutomatic,
+            Code = promo.Code,
+            OncePerCustomer = promo.OncePerCustomer,
+            StartsOn = promo.StartsOn,
+            ExpiresOn = promo.ExpiresOn,
+            MaxUses = promo.MaxUses,
+            Description = promo.Description,
+            RestrictToRecipients = promo.IsRestrictedToRecipients,
+            RecipientUserIds = promo.Recipients.Where(r => r.UserId is not null).Select(r => r.UserId!).ToList()
+        };
+        Input.Read(promo);
+    }
+
     public async Task<IActionResult> OnPostCreateAsync(CancellationToken cancellationToken)
     {
-        string normalized = (Input.Code ?? string.Empty).Trim().ToUpperInvariant();
-        if (!string.IsNullOrEmpty(normalized) &&
-            await db.PromoCodes.AnyAsync(x => x.Code == normalized, cancellationToken))
+        PromoCode? existing = Edit is null
+            ? null
+            : await db.PromoCodes.Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == Edit, cancellationToken);
+        if (Edit is not null && existing is null)
+        {
+            return NotFound();
+        }
+
+        // Orders, carts and emails know a promo by its code, so that stays the same.
+        string normalized = existing?.Code ??
+                            (Input.IsAutomatic ? $"AUTO-{Guid.NewGuid():N}"[..13].ToUpperInvariant() : (Input.Code ?? string.Empty).Trim().ToUpperInvariant());
+        if (existing is not null)
+        {
+            ModelState.Remove("Input.Code");
+        }
+        else if (await db.PromoCodes.AnyAsync(x => x.Code == normalized, cancellationToken))
         {
             ModelState.AddModelError("Input.Code", $"Promo code '{normalized}' already exists.");
         }
 
-        CheckDiscountAndExpiry();
+        Input.IsAutomatic = existing?.IsAutomatic ?? Input.IsAutomatic;
+        await CheckOfferAsync(existing);
 
         List<string> selectedIds = (Input.RecipientUserIds ?? [])
             .Where(id => !string.IsNullOrWhiteSpace(id))
@@ -184,13 +260,20 @@ public class PromosModel(
             }
         }
 
-        PromoCode promo = BuildPromo(normalized);
+        PromoCode promo = existing ?? new PromoCode { Code = normalized, IsActive = true, CreatedAt = clock.GetUtcNow() };
+        await SetOfferAsync(promo);
         promo.Recipients = recipientRows;
+        if (existing is not null)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            TempData.Success($"{Name(promo)} saved.");
+            return RedirectToPage(new { edit = (int?)null });
+        }
 
         db.PromoCodes.Add(promo);
         await db.SaveChangesAsync(cancellationToken);
 
-        string message = $"Promo code {promo.Code} created.";
+        string message = promo.IsAutomatic ? $"{promo.DisplayName} is on." : $"Promo code {promo.Code} created.";
         bool emailProblem = false;
         if (Input.SendEmail)
         {
@@ -333,7 +416,7 @@ public class PromosModel(
         }
         else
         {
-            TempData.Success($"Done. {promo.Code} has now reached everyone.");
+            TempData.Success($"Done. {Name(promo)} has now reached everyone.");
         }
 
         return RedirectToPage();
@@ -342,10 +425,11 @@ public class PromosModel(
     /// <summary>Emails the owner this promo exactly as customers would see it. Nothing is saved.</summary>
     public async Task<IActionResult> OnPostSendTestAsync(CancellationToken cancellationToken)
     {
-        CheckDiscountAndExpiry();
+        await CheckOfferAsync(null);
         if (ModelState.IsValid)
         {
-            PromoCode promo = BuildPromo(Input.Code.Trim().ToUpperInvariant());
+            var promo = new PromoCode { Code = (Input.Code ?? string.Empty).Trim().ToUpperInvariant() };
+            await SetOfferAsync(promo);
             (string subject, string body) = EmailText(promo);
             string inbox = emailOptions.Value.Owner is { Length: > 0 } owner ? owner : User.Identity?.Name ?? string.Empty;
             PromoEmailResult result = await notifications.SendPromoEmailAsync(
@@ -357,7 +441,7 @@ public class PromosModel(
                 cancellationToken);
             if (result.Sent > 0)
             {
-                TempData.Success($"Test sent to {inbox}. The promo code isn't created yet.");
+                TempData.Success($"Test sent to {inbox}. The promo isn't created yet.");
             }
             else
             {
@@ -370,44 +454,50 @@ public class PromosModel(
         return Page();
     }
 
-    private void CheckDiscountAndExpiry()
+    /// <summary>What the owner knows it by.</summary>
+    public static string Name(PromoCode promo) => promo.IsAutomatic ? promo.DisplayName : promo.Code;
+
+    private async Task CheckOfferAsync(PromoCode? existing)
     {
-        if (Input.DiscountType == "percent" && Input.Value is { } percent &&
-            (percent is < 1 or > 100 || percent != decimal.Truncate(percent)))
+        void Need(bool isMissing, string field, string message)
         {
-            ModelState.AddModelError("Input.Value", "Enter a whole number from 1 to 100.");
+            if (isMissing)
+            {
+                ModelState.AddModelError($"Input.{field}", message);
+            }
         }
 
-        if (Input.ExpiresOn < calendar.Today)
-        {
-            ModelState.AddModelError("Input.ExpiresOn", "That day has passed. Choose today or later, or leave it blank.");
-        }
+        Need(existing is null && !Input.IsAutomatic && string.IsNullOrWhiteSpace(Input.Code), nameof(Input.Code), "Enter a promo code.");
+        await Input.CheckAsync(ModelState, "Input", db);
+        Need(Input.ExpiresOn < calendar.Today && Input.ExpiresOn != existing?.ExpiresOn, nameof(Input.ExpiresOn), "That day has passed. Choose today or later, or leave it blank.");
+        Need(Input.ExpiresOn < Input.StartsOn, nameof(Input.ExpiresOn), "The last day is before the first day.");
     }
 
-    private PromoCode BuildPromo(string code) => new()
+    /// <summary>Copies the form onto a promo. What belongs to another kind of offer is left empty.</summary>
+    private async Task SetOfferAsync(PromoCode promo)
     {
-        Code = code,
-        Description = string.IsNullOrWhiteSpace(Input.Description) ? null : Input.Description.Trim(),
-        PercentOff = Input.DiscountType == "percent"
-            ? (int)Input.Value!.Value
-            : null,
-        AmountOffCents = Input.DiscountType == "amount"
-            ? (int)Math.Round(Input.Value!.Value * 100m, MidpointRounding.AwayFromZero)
-            : null,
-        ExpiresOn = Input.ExpiresOn,
-        MaxUses = Input.MaxUses,
-        IsActive = true,
-        IsRestrictedToRecipients = Input.RestrictToRecipients,
-        CreatedAt = clock.GetUtcNow()
-    };
+        await Input.CopyToAsync(promo, db);
+        promo.Description = Input.Description.TrimToNull();
+        promo.IsAutomatic = promo.Id == 0 ? Input.IsAutomatic : promo.IsAutomatic;
+        promo.OncePerCustomer = Input.OncePerCustomer;
+        promo.StartsOn = Input.StartsOn;
+        promo.ExpiresOn = Input.ExpiresOn;
+        promo.MaxUses = Input.MaxUses;
+        promo.IsRestrictedToRecipients = Input.RestrictToRecipients;
+    }
 
     private (string Subject, string Body) EmailText(PromoCode promo) => (
         string.IsNullOrWhiteSpace(Input.EmailSubject)
             ? promo.IsRestrictedToRecipients ? DefaultIndividualSubject : DefaultEveryoneSubject
             : Input.EmailSubject.Trim(),
         string.IsNullOrWhiteSpace(Input.EmailBody)
-            ? promo.IsRestrictedToRecipients ? DefaultIndividualBody : DefaultEveryoneBody
+            ? DefaultBody(promo)
             : Input.EmailBody.Trim());
+
+    private static string DefaultBody(PromoCode promo) =>
+        promo.IsAutomatic ? AutomaticBody
+        : promo.Kind is PromoKinds.BuyGet or PromoKinds.Gift or PromoKinds.FreeBake ? OfferEveryoneBody
+        : promo.IsRestrictedToRecipients ? DefaultIndividualBody : DefaultEveryoneBody;
 
     public async Task<IActionResult> OnPostToggleAsync(int id)
     {
@@ -420,8 +510,8 @@ public class PromosModel(
         promo.IsActive = !promo.IsActive;
         await db.SaveChangesAsync();
         TempData.Success(promo.IsActive
-            ? $"Promo code {promo.Code} is now active."
-            : $"Promo code {promo.Code} is now paused.");
+            ? $"{Name(promo)} is now active."
+            : $"{Name(promo)} is now paused.");
         return RedirectToPage();
     }
 
@@ -435,7 +525,7 @@ public class PromosModel(
 
         db.PromoCodes.Remove(promo);
         await db.SaveChangesAsync();
-        TempData.Success($"Promo code {promo.Code} deleted.");
+        TempData.Success($"{Name(promo)} deleted.");
         return RedirectToPage();
     }
 
@@ -454,6 +544,13 @@ public class PromosModel(
                 .Select(u => (object)new { id = u.Id, name = names.GetValueOrDefault(u.Id) ?? string.Empty, email = u.Email })
                 .ToList();
         }
+
+        Bakes = await db.Products.AsNoTracking().OrderBy(p => p.Name).ToListAsync(cancellationToken);
+        Results = (await db.Orders.AsNoTracking().Include(o => o.Items)
+                .Where(o => o.PromoCode != null && o.PaymentStatus == PaymentStatuses.Paid)
+                .ToListAsync(cancellationToken))
+            .GroupBy(o => o.PromoCode!)
+            .ToDictionary(g => g.Key, g => new PromoResult(g.Count(), g.Sum(o => o.PromoCostCents), g.Sum(o => o.KeptCents)));
 
         List<PromoCode> all = await db.PromoCodes.AsNoTracking()
             .Include(x => x.Recipients)

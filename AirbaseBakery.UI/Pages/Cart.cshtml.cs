@@ -17,6 +17,7 @@ public class CartModel(
     StoreCalendar calendar,
     PickupScheduleService schedule,
     PickupOrders orders,
+    StripeWebhook payments,
     CheckoutHolds holds,
     StripePaymentIntents stripe,
     StoreDbContext db,
@@ -54,10 +55,19 @@ public class CartModel(
     [BindProperty]
     public string? GuestEmail { get; set; }
 
-    /// <summary>The code on each date's order and what it takes off, or why it doesn't work.</summary>
+    /// <summary>The total on the page when they pressed checkout, so nobody pays more than they saw.</summary>
+    [BindProperty]
+    public long? SeenTotalCents { get; set; }
+
+    /// <summary>The offer on each date's order and what it takes off, or why the typed code doesn't work.</summary>
     public Dictionary<DateOnly, AppliedPromo> Promos { get; } = [];
 
-    public sealed record AppliedPromo(string? Code, long DiscountCents, string? Problem = null);
+    /// <param name="Code">What they typed. Null when the offer came by itself.</param>
+    /// <param name="AddProductId">The free bake to put in the cart to get the offer, when this date has it.</param>
+    public sealed record AppliedPromo(
+        string? Code, long DiscountCents, string? Problem = null, string? Label = null, string? Gift = null, string? Hint = null, int? AddProductId = null);
+
+    public long TotalFor(CartPickup pickup) => pickup.Summary.TotalCents - (Promos.GetValueOrDefault(pickup.Date)?.DiscountCents ?? 0);
 
     public Task OnGetAsync() => LoadAsync();
 
@@ -157,7 +167,7 @@ public class CartModel(
         {
             bool had = cart.PromoFor(pickup.Date) is not null;
             cart.SetPromo(pickup.Date, null);
-            Promos[pickup.Date] = new AppliedPromo(null, 0, had ? null : "Enter a code first.");
+            await ApplyAutomaticAsync(pickup, had ? null : "Enter a code first.");
         }
         else if (ModelState.IsValid)
         {
@@ -199,9 +209,21 @@ public class CartModel(
 
         string customerId = guest.EnsureId();
         PickupDate = pickup!.Date;
-        if (!string.IsNullOrWhiteSpace(PromoCode) && !await ApplyPromoAsync(pickup, PromoCode))
+        if (string.IsNullOrWhiteSpace(PromoCode))
+        {
+            cart.SetPromo(pickup.Date, null);
+            await ApplyAutomaticAsync(pickup, email: details?.Email);
+        }
+        else if (!await ApplyPromoAsync(pickup, PromoCode, details?.Email) || Promos[pickup.Date] is { DiscountCents: 0, Gift: null })
         {
             return Page(); // The reason is shown at the box, with nothing ordered yet.
+        }
+
+        if (TotalFor(pickup) > SeenTotalCents)
+        {
+            ModelState.Remove(nameof(SeenTotalCents));
+            ModelState.AddModelError(string.Empty, "Your total changed, because an offer in your cart has ended or you've used it before. Please check it before continuing.");
+            return Page();
         }
 
         Order? order = null;
@@ -220,6 +242,13 @@ public class CartModel(
                 CustomerNotes,
                 PromoCode,
                 guest: details);
+            if (order.TotalCents == 0)
+            {
+                await payments.ConfirmFreeAsync(order.Id);
+                cart.CheckedOutAs(pickup.Date, order.Id);
+                return RedirectToPage("/CheckoutResult", new { orderId = order.Id });
+            }
+
             Stripe.PaymentIntent paymentIntent = await stripe.CreateAsync(order);
             await orders.AttachPaymentIntentAsync(order, paymentIntent.Id);
             cart.CheckedOutAs(pickup.Date, order.Id);
@@ -291,26 +320,53 @@ public class CartModel(
             {
                 await ApplyPromoAsync(pickup, code);
             }
+            else
+            {
+                await ApplyAutomaticAsync(pickup);
+            }
         }
     }
 
     /// <summary>Works out the discount again each time, because the amount, the code or who is signed in may have changed.</summary>
-    private async Task<bool> ApplyPromoAsync(CartPickup pickup, string typed)
+    private async Task<bool> ApplyPromoAsync(CartPickup pickup, string typed, string? email = null)
     {
         string code = typed.Trim().ToUpperInvariant();
         try
         {
-            (_, long discount) = await orders.CheckPromoAsync(guest.CustomerId, code, pickup.Summary.TotalCents);
-            cart.SetPromo(pickup.Date, code);
-            Promos[pickup.Date] = new AppliedPromo(code, discount);
+            Show(pickup, await new Promotions(db, calendar).CheckCodeAsync(guest.CustomerId, email, code, pickup.Summary), code);
+            cart.SetPromo(pickup.Date, code); // Also when it takes nothing off yet, so it works once they add what's missing.
             return true;
         }
         catch (ArgumentException ex)
         {
             cart.SetPromo(pickup.Date, null);
-            Promos[pickup.Date] = new AppliedPromo(code, 0, ex.Message);
+            await ApplyAutomaticAsync(pickup, ex.Message, email);
+            Promos[pickup.Date] = Promos[pickup.Date] with { Code = code };
             return false;
         }
+    }
+
+    /// <summary>The best offer that needs no code, which also stands in for a code that didn't work.</summary>
+    private async Task ApplyAutomaticAsync(CartPickup pickup, string? problem = null, string? email = null)
+    {
+        Promos[pickup.Date] = new AppliedPromo(null, 0);
+        if (await new Promotions(db, calendar).BestAutomaticAsync(guest.CustomerId, email, pickup.Summary) is { } offer)
+        {
+            Show(pickup, offer, null);
+        }
+
+        Promos[pickup.Date] = Promos[pickup.Date] with { Problem = problem };
+    }
+
+    private void Show(CartPickup pickup, PromoOffer offer, string? code)
+    {
+        int? gift = offer.Applies || pickup.Summary.Lines.Any(l => l.ProductId == offer.Promo.GiftProductId) ? null : offer.Promo.GiftProductId;
+        bool canAdd = gift is not null && pickup.Day.Items.Any(i => i.Product.Id == gift && i.MaxOrderableQuantity > 0 && !i.IsSoldOut);
+        string? hint = gift is not null && !canAdd
+            ? code is null ? null : $"{offer.Promo.GiftName} isn't available for this pickup date."
+            : offer.Hint;
+        Promos[pickup.Date] = new AppliedPromo(
+            code, offer.DiscountCents, null, PickupOrders.NameOnOrder(offer.Promo) ?? $"Promo ({offer.Promo.Code})", offer.Gift, hint, canAdd ? gift : null);
     }
 
     private static bool HasEverything(PickupDaySnapshot day, CartSummary cart) =>
