@@ -1,0 +1,337 @@
+@page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@inject StoreCalendar Clock
+@model LoyaltyModel
+@{
+    LoyaltyProgram club = Model.Program;
+    ViewData["Title"] = "Loyalty rewards";
+    ViewData["OwnerSubtitle"] = club.IsOn ? $"{club.Name} is on. Customers earn {club.PointsName} and trade them for rewards." : "Off. Customers don't see any of this yet.";
+    string aim = club.GiveBackPercent.ToString("0.#");
+    bool rewardsTab = Model.Tab == LoyaltyModel.RewardsTab, customersTab = Model.Tab == LoyaltyModel.CustomersTab, setupTab = Model.Tab == LoyaltyModel.SetupTab;
+    bool editing = Model.Edit is not null;
+    long owed = (long)Math.Round(Model.Now.Points * club.GiveBackPercent / club.PointsPerDollar);
+}
+<partial name="_OwnerNav"/>
+
+<nav class="nav nav-pills owner-subnav gap-1 mb-4" aria-label="Loyalty rewards">
+    <a class="nav-link @(rewardsTab ? "active" : null)" aria-current="@(rewardsTab ? "page" : null)" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.RewardsTab" asp-route-edit="">Rewards</a>
+    <a class="nav-link @(customersTab ? "active" : null)" aria-current="@(customersTab ? "page" : null)" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.CustomersTab" asp-route-edit="">Customers</a>
+    <a class="nav-link @(setupTab ? "active" : null)" aria-current="@(setupTab ? "page" : null)" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.SetupTab" asp-route-edit="">Setup</a>
+</nav>
+
+@if (Model.Now.Members + Model.Now.Used > 0)
+{
+    <dl class="club-figures mb-4 tabular-nums">
+        <div><dt>Customers with @club.PointsName</dt><dd>@Model.Now.Members.ToString("N0")</dd></div>
+        <div><dt>@club.PointsName not spent yet</dt><dd>@Model.Now.Points.ToString("N0") <small>about @Format.Money(owed) of rewards</small></dd></div>
+        <div><dt>Rewards used</dt><dd>@Model.Now.Used.ToString("N0") <small>cost you @Format.Money(Model.Now.CostCents)</small></dd></div>
+        <div><dt>Sales that earned @club.PointsName</dt><dd>@Format.Money(Model.Now.SalesCents)</dd></div>
+    </dl>
+}
+
+@if (rewardsTab)
+{
+    <div class="row g-4">
+        <div class="col-xl-5">
+            <form method="post" asp-page-handler="Reward" asp-route-tab="@Model.Tab" asp-route-edit="@Model.Edit" class="panel" data-live-form>
+                <h2 class="h4 mb-3">@(editing ? "Change this reward" : "Add a reward")</h2>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Reward.DiscountType">What they get</label>
+                    <select class="form-select" asp-for="Reward.DiscountType">
+                        <option value="@PromoKinds.FreeBake">Free bake, the cheapest in the cart</option>
+                        <option value="@PromoKinds.Percent">Percent off</option>
+                        <option value="@PromoKinds.Amount">Dollars off</option>
+                        <option value="@PromoKinds.Gift">A free gift</option>
+                        <option value="@PromoKinds.BuyGet">Buy some, get the cheapest free</option>
+                    </select>
+                </div>
+                <partial name="_OfferFields" model="@(new OfferFields("Reward", Model.Bakes, Model.Reward))"/>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-7">
+                        <label class="form-label" asp-for="Reward.Title">Name customers see <span class="text-muted fw-normal">(optional)</span></label>
+                        <input class="form-control" asp-for="Reward.Title" maxlength="80"/>
+                        <span asp-validation-for="Reward.Title" class="text-danger small"></span>
+                    </div>
+                    <div class="col-sm-5">
+                        <label class="form-label" asp-for="Reward.Points">Costs them</label>
+                        <div class="input-group">
+                            <input class="form-control tabular-nums" asp-for="Reward.Points" type="number" min="1" max="1000000" data-points/>
+                            <span class="input-group-text text-break">@club.PointsName</span>
+                        </div>
+                        <span asp-validation-for="Reward.Points" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="reward-worth mb-3" data-live="@Url.Page("/Owner/Loyalty", "Worth")" aria-live="polite">
+                    <p class="mb-0">Fill in the reward and I'll work out what it's worth.</p>
+                </div>
+
+                <details class="mb-4" open="@(Model.Reward.Minimum is not null || Model.Reward.GoodForDays is not null || Model.Reward.MaxPerCustomer is not null)">
+                    <summary class="fw-bold">Limits</summary>
+                    <div class="row g-3 pt-3">
+                        <div class="col-sm-4">
+                            <label class="form-label" asp-for="Reward.Minimum">Smallest order</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input class="form-control tabular-nums" asp-for="Reward.Minimum" type="number" step="0.01" min="0.01" placeholder="Any"/>
+                            </div>
+                            <span asp-validation-for="Reward.Minimum" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label" asp-for="Reward.GoodForDays">Days to use it</label>
+                            <input class="form-control tabular-nums" asp-for="Reward.GoodForDays" type="number" min="1" max="730" placeholder="No limit"/>
+                            <span asp-validation-for="Reward.GoodForDays" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-4">
+                            <label class="form-label" asp-for="Reward.MaxPerCustomer">Per customer</label>
+                            <input class="form-control tabular-nums" asp-for="Reward.MaxPerCustomer" type="number" min="1" placeholder="No limit"/>
+                            <span asp-validation-for="Reward.MaxPerCustomer" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </details>
+                <button class="btn btn-primary w-100" type="submit">@(editing ? "Save changes" : "Add reward")</button>
+                @if (editing)
+                {
+                    <a class="btn btn-link w-100 mt-2" asp-page="/Owner/Loyalty" asp-route-tab="@Model.Tab" asp-route-edit="">Cancel</a>
+                }
+            </form>
+        </div>
+        <div class="col-xl-7">
+            <section class="panel" aria-labelledby="rewards-heading">
+                <h2 id="rewards-heading" class="h4 mb-3">Your rewards</h2>
+                @if (Model.Rewards.Count == 0)
+                {
+                    <p>No rewards yet. Add one here, or start with a free roll, two free rolls and 10% off, priced to give back @aim%.</p>
+                    <form method="post" asp-page-handler="Starter">
+                        <button class="btn btn-outline-primary" type="submit">Add those three</button>
+                    </form>
+                }
+                else
+                {
+                    <ul class="reward-list">
+                        @foreach (LoyaltyReward reward in Model.Rewards)
+                        {
+                            RewardWorth worth = Model.Math.Work(reward, reward.Points, club);
+                            <li class="@(reward.IsActive ? null : "is-off")">
+                                <div class="reward-list__points tabular-nums"><strong>@reward.Points.ToString("N0")</strong> <span>@(reward.Points == 1 ? club.PointName : club.PointsName)</span></div>
+                                <div class="min-w-0">
+                                    <h3 class="reward-list__name">@reward.DisplayName@(reward.IsActive ? null : " (hidden)")</h3>
+                                    @if (OfferText.Terms(reward, Model.Bakes) is { Length: > 0 } terms)
+                                    {
+                                        <p class="small text-muted mb-1">@terms</p>
+                                    }
+                                    <p class="small mb-0 tabular-nums"><strong class="reward-verdict is-@worth.Verdict">@RewardWords.Verdict(worth.Verdict)</strong> @(worth.Verdict == RewardVerdict.Unknown ? null : $"Gives back {worth.BackPercent:0.#}% after {RewardWords.Orders(worth.Orders)}.")</p>
+                                </div>
+                                <div class="reward-list__do">
+                                    <a class="btn btn-outline-secondary btn-sm" asp-page="/Owner/Loyalty" asp-route-tab="@Model.Tab" asp-route-edit="@reward.Id">Edit</a>
+                                    <form method="post" asp-page-handler="Toggle" asp-route-id="@reward.Id" data-keep-place>
+                                        <button class="btn btn-outline-secondary btn-sm" type="submit">@(reward.IsActive ? "Hide" : "Show")</button>
+                                    </form>
+                                    <form method="post" asp-page-handler="Delete" asp-route-id="@reward.Id" data-keep-place>
+                                        <button class="btn btn-link btn-sm text-danger" type="submit" data-confirm="Delete @reward.DisplayName? Customers who already have it can still use it.">Delete</button>
+                                    </form>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (!club.IsOn)
+                {
+                    <p class="mt-3 mb-0">Customers see these once you <a class="m-link fw-bold" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.SetupTab" asp-route-edit="">turn the program on</a>.</p>
+                }
+            </section>
+        </div>
+    </div>
+}
+else if (customersTab)
+{
+    <div class="row g-4">
+        <div class="@(Model.Chosen is null ? "col-12" : "col-xl-7")">
+            <section class="panel" aria-label="Customers">
+                <form method="get" class="d-flex flex-wrap gap-2 mb-3" role="search">
+                    <input type="hidden" name="tab" value="@LoyaltyModel.CustomersTab"/>
+                    <input class="form-control club-search" type="search" name="search" value="@Model.Search" placeholder="Name or email" aria-label="Find a customer by name or email"/>
+                    <button class="btn btn-outline-primary" type="submit">Find</button>
+                </form>
+                @if (Model.Members.Count == 0)
+                {
+                    <p class="mb-0">@(string.IsNullOrWhiteSpace(Model.Search) ? $"Nobody has {club.PointsName} yet. Find a customer to give them some, such as for a cash sale." : "No customer matches that.")</p>
+                }
+                else
+                {
+                    <table class="table align-middle mb-0 stack-table">
+                        <thead><tr><th scope="col">Customer</th><th scope="col" class="text-end">Ready</th><th scope="col" class="text-end">On the way</th></tr></thead>
+                        <tbody>
+                        @foreach (LoyaltyModel.Member member in Model.Members)
+                        {
+                            <tr>
+                                <td>
+                                    <a class="m-link fw-bold text-break" asp-page="/Owner/Loyalty" asp-route-tab="@Model.Tab" asp-route-search="@Model.Search" asp-route-who="@member.Id" aria-current="@(member.Id == Model.Chosen?.Id ? "true" : null)">@(member.Name ?? member.Email)</a>
+                                    @if (member.Name is not null)
+                                    {
+                                        <div class="small text-muted text-break">@member.Email</div>
+                                    }
+                                </td>
+                                <td class="text-end tabular-nums" data-label="Ready">@member.Balance.Ready.ToString("N0")</td>
+                                <td class="text-end tabular-nums" data-label="On the way">@member.Balance.Coming.ToString("N0")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                    @if (Model.MembersFound > Model.Members.Count)
+                    {
+                        <p class="small text-muted mt-2 mb-0">Showing @Model.Members.Count of @Model.MembersFound. Search to find the others.</p>
+                    }
+                }
+            </section>
+        </div>
+        @if (Model.Chosen is { } chosen)
+        {
+            <div class="col-xl-5">
+                <section class="panel" aria-labelledby="chosen-heading">
+                    <h2 id="chosen-heading" class="h4 mb-1 text-break">@(chosen.Name ?? chosen.Email)</h2>
+                    <p class="tabular-nums">@club.Points(chosen.Balance.Ready) ready@(chosen.Balance.Coming > 0 ? $", {chosen.Balance.Coming:N0} on the way" : null)</p>
+                    <form method="post" asp-page-handler="Give" asp-route-tab="@Model.Tab" asp-route-who="@chosen.Id" asp-route-search="@Model.Search" class="p-3 border surface-tint mb-3">
+                        <div class="row g-2">
+                            <div class="col-4">
+                                <label class="form-label" asp-for="Give.Points">Give</label>
+                                <input class="form-control tabular-nums" asp-for="Give.Points" type="number"/>
+                            </div>
+                            <div class="col-8">
+                                <label class="form-label" asp-for="Give.Note">For</label>
+                                <input class="form-control" asp-for="Give.Note" maxlength="200"/>
+                            </div>
+                        </div>
+                        <span asp-validation-for="Give.Points" class="text-danger small d-block"></span>
+                        <span asp-validation-for="Give.Note" class="text-danger small d-block"></span>
+                        <p class="form-text mt-1 mb-2">Use a minus to take some away. They see the reason in their history.</p>
+                        <button class="btn btn-primary btn-sm" type="submit">Save</button>
+                    </form>
+                    @if (Model.Unused.Count > 0)
+                    {
+                        <h3 class="h6 mb-1">Has and hasn't used</h3>
+                        <ul class="mb-3">
+                            @foreach (PromoCode mine in Model.Unused)
+                            {
+                                <li>@mine.DisplayName@(mine.ExpiresOn is { } last ? $", until {Format.LongDate(last)}" : null)</li>
+                            }
+                        </ul>
+                    }
+                    @if (Model.History.Count > 0)
+                    {
+                        <h3 class="h6 mb-1">History</h3>
+                        <ul class="club-history">
+                            @foreach (LoyaltyEntry entry in Model.History)
+                            {
+                                <li>
+                                    <span class="text-break">@entry.Note <span class="small text-muted d-block">@Format.LongDate(DateOnly.FromDateTime(Clock.Local(entry.At).DateTime))</span></span>
+                                    <strong class="tabular-nums">@(entry.Points > 0 ? "+" : "−")@Math.Abs(entry.Points).ToString("N0")</strong>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <form method="post" asp-page-handler="Setup" asp-route-tab="@Model.Tab" class="panel" data-live-form>
+                <div class="d-flex align-items-center justify-content-between gap-3 p-3 border surface-tint mb-4">
+                    <div>
+                        <label class="fw-bold mb-0" asp-for="Setup.IsOn">Program is on</label>
+                        <div class="small text-muted">When it's off, nobody earns or trades @club.PointsName. Rewards people already have still work.</div>
+                    </div>
+                    <div class="form-check form-switch fs-5 mb-0"><input class="form-check-input" asp-for="Setup.IsOn" role="switch"/></div>
+                </div>
+                <div class="row g-3 mb-4">
+                    <div class="col-12">
+                        <label class="form-label" asp-for="Setup.Name">Program name</label>
+                        <input class="form-control" asp-for="Setup.Name" maxlength="60"/>
+                        <span asp-validation-for="Setup.Name" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" asp-for="Setup.PointName">One point is a</label>
+                        <input class="form-control" asp-for="Setup.PointName" maxlength="30"/>
+                        <span asp-validation-for="Setup.PointName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" asp-for="Setup.PointsName">Several are</label>
+                        <input class="form-control" asp-for="Setup.PointsName" maxlength="30"/>
+                        <span asp-validation-for="Setup.PointsName" class="text-danger small"></span>
+                    </div>
+                </div>
+                <h2 class="h5 mb-3">Earning</h2>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Setup.PointsPerDollar">Earned for each $1</label>
+                        <input class="form-control tabular-nums" asp-for="Setup.PointsPerDollar" type="number" min="1" max="1000"/>
+                        <span asp-validation-for="Setup.PointsPerDollar" class="text-danger small"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Setup.GiveBackPercent">Give back about</label>
+                        <div class="input-group">
+                            <input class="form-control tabular-nums" asp-for="Setup.GiveBackPercent" type="number" min="1" max="50" step="0.5"/>
+                            <span class="input-group-text">% of what they spend</span>
+                        </div>
+                        <span asp-validation-for="Setup.GiveBackPercent" class="text-danger small"></span>
+                    </div>
+                </div>
+                <p class="form-text">A "buy 10, get one free" card gives back about 9%. The calculator uses your number to suggest what each reward should cost.</p>
+                <div class="reward-worth mb-4" data-live="@Url.Page("/Owner/Loyalty", "Rate")" aria-live="polite">
+                    <partial name="_PointWorth" model="@(new PointWorthView(club, Model.Math))"/>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Setup.FirstOrderPoints">Extra on a first order</label>
+                        <input class="form-control tabular-nums" asp-for="Setup.FirstOrderPoints" type="number" min="0" max="100000" placeholder="None"/>
+                        <span asp-validation-for="Setup.FirstOrderPoints" class="text-danger small"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Setup.ExpireAfterMonths">Gone after</label>
+                        <div class="input-group">
+                            <input class="form-control tabular-nums" asp-for="Setup.ExpireAfterMonths" type="number" min="1" max="60" placeholder="Never"/>
+                            <span class="input-group-text">months without an order</span>
+                        </div>
+                        <span asp-validation-for="Setup.ExpireAfterMonths" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="form-check mb-4">
+                    <input class="form-check-input" asp-for="Setup.CountCustomOrders"/>
+                    <label class="form-check-label" asp-for="Setup.CountCustomOrders">Custom orders earn too</label>
+                </div>
+                <button class="btn btn-primary" type="submit">Save</button>
+            </form>
+        </div>
+        <div class="col-xl-5">
+            <section class="panel" aria-labelledby="works-heading">
+                <h2 id="works-heading" class="h5 mb-2">How it works for customers</h2>
+                <ul class="mb-0">
+                    <li>Anyone with an account earns when they pay. Guests see what they'd earn if they signed in.</li>
+                    <li>What they earn is ready on the pickup day, so nobody can spend it and then cancel.</li>
+                    <li>A refund takes it back. If the order used a reward, they get that back too.</li>
+                    <li>A reward works once, only for them, and an order gets one promo or reward.</li>
+                </ul>
+            </section>
+            @if (club.IsOn && Model.PastOrders > 0)
+            {
+                <section class="panel mt-4" aria-labelledby="past-heading">
+                    <h2 id="past-heading" class="h5 mb-2">Orders from before</h2>
+                    <p>@Model.PastOrders paid order@(Model.PastOrders == 1 ? " hasn't" : "s haven't") earned anything, because @(Model.PastOrders == 1 ? "it was" : "they were") paid before the program started.</p>
+                    <form method="post" asp-page-handler="Past">
+                        <button class="btn btn-outline-primary btn-sm" type="submit" data-confirm="Give @club.PointsName for @Model.PastOrders earlier order@(Model.PastOrders == 1 ? "" : "s")? You can't undo this all at once.">Count them too</button>
+                    </form>
+                </section>
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script src="~/js/offer-fields.js" asp-append-version="true" defer></script>
+    <script src="~/js/loyalty.js" asp-append-version="true" defer></script>
+}

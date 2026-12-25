@@ -118,6 +118,11 @@ public class StripeWebhook(
 
                     db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
                     await db.SaveChangesAsync(cancellationToken);
+                    if (refundedOrder is not null)
+                    {
+                        await Loyalty.SyncOrderAsync(db, refundedOrder.Id, clock.GetUtcNow(), cancellationToken);
+                    }
+
                     await tx.CommitAsync(cancellationToken);
                 });
             return;
@@ -278,6 +283,7 @@ public class StripeWebhook(
                             cancellationToken);
                 }
 
+                await Loyalty.SyncOrderAsync(db, order.Id, clock.GetUtcNow(), cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return order;
             });

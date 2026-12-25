@@ -25,6 +25,9 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<ManualPayment> ManualPayments => Set<ManualPayment>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+    public DbSet<LoyaltyProgram> LoyaltyPrograms => Set<LoyaltyProgram>();
+    public DbSet<LoyaltyReward> LoyaltyRewards => Set<LoyaltyReward>();
+    public DbSet<LoyaltyEntry> LoyaltyEntries => Set<LoyaltyEntry>();
     public DbSet<PromoCodeRecipient> PromoCodeRecipients => Set<PromoCodeRecipient>();
     public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
     public DbSet<CustomRequestItem> CustomRequestItems => Set<CustomRequestItem>();
@@ -55,6 +58,8 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<Order>().Ignore(x => x.SubtotalCents);
         builder.Entity<Order>().Ignore(x => x.TotalCents);
         builder.Entity<PromoCode>().HasIndex(x => x.Code).IsUnique();
+        builder.Entity<LoyaltyEntry>().HasIndex(x => x.Key).IsUnique();
+        builder.Entity<LoyaltyEntry>().HasIndex(x => x.UserId);
         builder.Entity<OrderItem>()
             .HasOne(x => x.Order)
             .WithMany(x => x.Items)

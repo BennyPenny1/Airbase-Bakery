@@ -545,7 +545,8 @@ public class OrderNotifications(
                     code,
                     confirmationUrl,
                     await places.FindAsync(order, cancellationToken),
-                    await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"confirmed-{order.Id}" },
+                    await brand.GetLookAsync(cancellationToken),
+                    await Loyalty.EarnedAsync(db, order.Id, cancellationToken)) with { OnlyOnce = $"confirmed-{order.Id}" },
                 cancellationToken);
             order.CustomerConfirmationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);

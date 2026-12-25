@@ -18,6 +18,7 @@ public class CartModel(
     PickupScheduleService schedule,
     PickupOrders orders,
     StripeWebhook payments,
+    Loyalty loyalty,
     CheckoutHolds holds,
     StripePaymentIntents stripe,
     StoreDbContext db,
@@ -61,6 +62,16 @@ public class CartModel(
 
     /// <summary>The offer on each date's order and what it takes off, or why the typed code doesn't work.</summary>
     public Dictionary<DateOnly, AppliedPromo> Promos { get; } = [];
+
+    public LoyaltyProgram Club { get; private set; } = new();
+    public LoyaltyBalance Points { get; private set; } = LoyaltyBalance.None;
+
+    /// <summary>Rewards they have and can use on one of these orders.</summary>
+    public List<PromoCode> MyRewards { get; private set; } = [];
+
+    /// <summary>Rewards they have the points for.</summary>
+    public List<LoyaltyReward> CanGet { get; private set; } = [];
+    public bool SignedIn => guest.AccountId is not null;
 
     /// <param name="Code">What they typed. Null when the offer came by itself.</param>
     /// <param name="AddProductId">The free bake to put in the cart to get the offer, when this date has it.</param>
@@ -314,6 +325,7 @@ public class CartModel(
         Notice = cart.TakeNotice();
         Moves = cart.TakeMoves();
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
+        await LoadRewardsAsync();
         foreach (CartPickup pickup in Cart.Pickups)
         {
             if (cart.PromoFor(pickup.Date) is { } code)
@@ -328,6 +340,67 @@ public class CartModel(
     }
 
     /// <summary>Works out the discount again each time, because the amount, the code or who is signed in may have changed.</summary>
+    /// <summary>Gets a reward for points and puts it on this order in one go.</summary>
+    public async Task<IActionResult> OnPostRewardAsync(int rewardId)
+    {
+        await LoadAsync();
+        if (guest.AccountId is not { } account)
+        {
+            return Challenge();
+        }
+
+        if (Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate) is not { } pickup || CanGet.FirstOrDefault(r => r.Id == rewardId) is not { } reward)
+        {
+            return Page();
+        }
+
+        // Looked at first, so nobody spends points on something that does nothing for this cart.
+        var trial = new PromoCode();
+        trial.CopyOffer(reward);
+        PromoOffer offer = Promotions.Price(trial, pickup.Summary);
+        PromoOffer? own = await new Promotions(db, calendar).BestAutomaticAsync(account, null, pickup.Summary);
+        string? problem = !offer.Applies ? offer.Hint
+            : own is { Applies: true } && own.ValueCents > offer.ValueCents ? $"{own.Promo.DisplayName} already saves you more, and an order gets one offer."
+            : null;
+        try
+        {
+            if (problem is null)
+            {
+                await ApplyPromoAsync(pickup, (await loyalty.ClaimAsync(account, rewardId)).Code);
+                await LoadRewardsAsync();
+            }
+        }
+        catch (ArgumentException ex)
+        {
+            problem = ex.Message;
+        }
+
+        if (problem is not null)
+        {
+            Promos[pickup.Date] = Promos[pickup.Date] with { Problem = problem };
+        }
+
+        return Page();
+    }
+
+    private async Task LoadRewardsAsync()
+    {
+        Club = await loyalty.ProgramAsync();
+        if (guest.AccountId is not { } account || Cart.Pickups.Count == 0)
+        {
+            return;
+        }
+
+        MyRewards = await loyalty.UnusedAsync(account);
+        if (Club.IsOn)
+        {
+            Points = await loyalty.BalanceAsync(account);
+            List<LoyaltyReward> rewards = await loyalty.RewardsAsync();
+            HashSet<int> usedUp = await loyalty.UsedUpAsync(account, rewards);
+            CanGet = rewards.Where(r => r.Points <= Points.Ready && !usedUp.Contains(r.Id) && MyRewards.All(m => m.RewardId != r.Id)).ToList();
+        }
+    }
+
     private async Task<bool> ApplyPromoAsync(CartPickup pickup, string typed, string? email = null)
     {
         string code = typed.Trim().ToUpperInvariant();

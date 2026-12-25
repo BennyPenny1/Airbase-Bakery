@@ -1,0 +1,54 @@
+@using AirbaseBakery.Core.Services
+@model RewardWorthView
+@* What a reward comes down to. loyalty.js asks for it again whenever the form changes. *@
+@{
+    RewardWorth? w = Model.Worth;
+    decimal aim = Model.Program.GiveBackPercent;
+    string Percent(decimal value) => value.ToString("0.#") + "%";
+    bool usesUsualOrder = w is not null && Model.Math.UsualOrderCents > 0;
+}
+@if (w is null || w.ValueCents == 0)
+{
+    <p class="mb-0">Fill in the reward and I'll work out what it's worth.</p>
+}
+else if (Model.Points == 0)
+{
+    <p class="reward-worth__title">Worth about @Format.Money(w.ValueCents) to them</p>
+    <p class="mb-0">To give back @Percent(aim), ask for <button type="button" class="link-button m-link fw-bold tabular-nums" data-use-points="@w.SuggestedPoints">@Model.Program.Points(w.SuggestedPoints)</button>.</p>
+}
+else
+{
+    <p class="reward-worth__title is-@w.Verdict">@RewardWords.Verdict(w.Verdict)</p>
+    <svg class="reward-worth__meter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+        <rect width="100" height="8" class="reward-worth__track"/>
+        <rect width="@RewardWords.OnMeter(w.BackPercent, aim)" height="8" class="reward-worth__bar is-@w.Verdict"/>
+        <rect x="49.6" width="0.8" height="8" class="reward-worth__aim"/>
+    </svg>
+    <p class="mb-2">They spend <strong>@Format.Money(w.SpendCents)</strong>@(usesUsualOrder ? $", {RewardWords.Orders(w.Orders)}," : null) and get about <strong>@Format.Money(w.ValueCents)</strong> back. That's <strong>@Percent(w.BackPercent)</strong>, and you aim for @Percent(aim).</p>
+    <ul class="reward-worth__facts">
+        @if (w.PunchCard is > 1 and <= 50)
+        {
+            <li>Like a "buy @w.PunchCard, get one free" card.</li>
+        }
+        @if (w.CostCents is { } cost)
+        {
+            <li>It costs you about @Format.Money(cost)@(cost < w.ValueCents ? " in ingredients" : null).</li>
+        }
+        @if (w.KeptCents is { } kept)
+        {
+            <li>After ingredients and the reward, you @(kept >= 0 ? $"keep about {Format.Money(kept)}" : $"are down about {Format.Money(-kept)}") of the @Format.Money(w.SpendCents).</li>
+        }
+        else
+        {
+            <li><a class="m-link" asp-page="/Owner/Products">Fill in what your bakes cost</a> to see what you keep.</li>
+        }
+    </ul>
+    @if (w.Verdict != RewardVerdict.OnTarget && w.SuggestedPoints != Model.Points)
+    {
+        <p class="mb-0">For @Percent(aim), ask for <button type="button" class="link-button m-link fw-bold tabular-nums" data-use-points="@w.SuggestedPoints">@Model.Program.Points(w.SuggestedPoints)</button>.</p>
+    }
+}
+@if (w is not null && Model.Math.IsGuess && Model.Math.UsualOrderCents > 0)
+{
+    <p class="small text-muted mt-2 mb-0">I'm guessing a usual order is @Format.Money(Model.Math.UsualOrderCents) until you have a few more.</p>
+}

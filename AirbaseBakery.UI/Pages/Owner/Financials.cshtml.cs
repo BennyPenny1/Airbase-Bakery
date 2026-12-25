@@ -56,6 +56,9 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     /// <summary>Money that promos took off. It was never paid, so it isn't in the sales above.</summary>
     public long PromoDiscounts { get; private set; }
 
+    /// <summary>What loyalty rewards took off or cost. Counted apart from promos.</summary>
+    public long RewardCosts { get; private set; }
+
     /// <summary>What gifts that aren't on the menu cost.</summary>
     public long GiftCosts { get; private set; }
 
@@ -120,13 +123,14 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         long ManualSalesCents,
         long DiscountsCents,
         long GiftCostsCents,
+        long RewardCostsCents,
         long BakeCostsCents,
         long ExpensesCents,
         long NetProfitCents,
         long CumulativeRevenueCents,
         long CumulativeNetCents)
     {
-        public long PromoCostCents => DiscountsCents + GiftCostsCents;
+        public long PromoCostCents => DiscountsCents + GiftCostsCents - RewardCostsCents;
         public long TotalSalesCents => OnlineSalesCents + ManualSalesCents;
         public decimal MarginPercent => TotalSalesCents > 0 ? Math.Round(NetProfitCents * 100m / TotalSalesCents, 1) : 0m;
     }
@@ -336,7 +340,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     {
         await LoadAsync();
         var sb = new StringBuilder();
-        sb.AppendLine("Month,Orders,RollsSold,OnlineSalesUSD,ManualSalesUSD,TotalSalesUSD,PromoDiscountsUSD,GiftCostsUSD,BakeCostsUSD,OperatingPurchasesUSD,NetProfitUSD,MarginPct,CumulativeNetUSD");
+        sb.AppendLine("Month,Orders,RollsSold,OnlineSalesUSD,ManualSalesUSD,TotalSalesUSD,PromosAndGiftsUSD,LoyaltyRewardsUSD,BakeCostsUSD,OperatingPurchasesUSD,NetProfitUSD,MarginPct,CumulativeNetUSD");
         foreach (MonthlyPnlRow row in MonthlyPnl)
         {
             sb.AppendLine(string.Join(",",
@@ -346,8 +350,8 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 (row.OnlineSalesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.ManualSalesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.TotalSalesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
-                (row.DiscountsCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
-                (row.GiftCostsCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
+                (row.PromoCostCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
+                (row.RewardCostsCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.BakeCostsCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.ExpensesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.NetProfitCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
@@ -482,6 +486,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         RecordedRevenue = filteredManual.Sum(p => p.AmountCents);
         PromoDiscounts = filteredOrders.Sum(o => o.DiscountCents);
         GiftCosts = filteredOrders.Sum(o => (long)(o.GiftCostCents ?? 0));
+        RewardCosts = filteredOrders.Where(o => o.IsReward).Sum(o => o.PromoCostCents);
         OrderCount = filteredOrders.Count + filteredManual.Count;
         OrdersMissingCosts = filteredOrders.Count(o => o.IsMissingCost);
         PaymentsMissingCosts = filteredManual.Count(p => p.UnitCostCents is null);
@@ -556,6 +561,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 manualSales,
                 discounts,
                 gifts,
+                mOrders.Where(o => o.IsReward).Sum(o => o.PromoCostCents),
                 bakeCosts,
                 otherExp,
                 net,
@@ -651,9 +657,13 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         {
             expenseByCategory["Baking costs"] = BakeCosts;
         }
-        if (PromoDiscounts + GiftCosts > 0)
+        if (PromoDiscounts + GiftCosts - RewardCosts > 0)
         {
-            expenseByCategory["Promos & gifts"] = PromoDiscounts + GiftCosts;
+            expenseByCategory["Promos & gifts"] = PromoDiscounts + GiftCosts - RewardCosts;
+        }
+        if (RewardCosts > 0)
+        {
+            expenseByCategory["Loyalty rewards"] = RewardCosts;
         }
         foreach (Purchase p in Purchases.Where(x => !x.IncludedInBakeCosts))
         {
@@ -672,6 +682,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 manualSales = chronologicalPnl.Select(m => Math.Round(m.ManualSalesCents / 100.0, 2)).ToArray(),
                 costs = chronologicalPnl.Select(m => Math.Round((m.BakeCostsCents + m.ExpensesCents) / 100.0, 2)).ToArray(),
                 promos = chronologicalPnl.Select(m => Math.Round(m.PromoCostCents / 100.0, 2)).ToArray(),
+                rewards = chronologicalPnl.Select(m => Math.Round(m.RewardCostsCents / 100.0, 2)).ToArray(),
                 netProfit = chronologicalPnl.Select(m => Math.Round(m.NetProfitCents / 100.0, 2)).ToArray(),
                 cumulativeRevenue = chronologicalPnl.Select(m => Math.Round(m.CumulativeRevenueCents / 100.0, 2)).ToArray(),
                 cumulativeNet = chronologicalPnl.Select(m => Math.Round(m.CumulativeNetCents / 100.0, 2)).ToArray(),

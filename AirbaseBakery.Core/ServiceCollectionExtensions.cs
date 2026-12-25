@@ -60,6 +60,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PickupBroadcastService>();
         services.AddScoped<CartPricing>();
         services.AddScoped<PickupOrders>();
+        services.AddScoped<Loyalty>();
         services.AddScoped<OrderConfirmationService>();
         services.AddScoped<OrderCustomers>();
         services.AddScoped<PickupPlaces>();

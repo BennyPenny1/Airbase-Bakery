@@ -1,0 +1,144 @@
+@page
+@using AirbaseBakery.Core.Models
+@inject AirbaseBakery.Core.Services.StoreCalendar Clock
+@model RewardsModel
+@{
+    LoyaltyProgram club = Model.Program;
+    ViewData["Title"] = club.Name;
+    ViewData["Description"] = $"Earn {club.PointsName} with every order from Airbase Bakery and trade them for free bakes and money off.";
+    LoyaltyReward? next = Model.Next;
+    int toGo = next is null ? 0 : Math.Max(0, next.Points - Model.Balance.Ready);
+}
+
+<h1 class="m-text-2 mb-4 text-break">@club.Name</h1>
+
+@if (club.IsOn)
+{
+    <section class="club-card mb-5" aria-label="Your balance">
+        <svg class="club-card__roll" viewBox="0 0 200 200" aria-hidden="true">
+            <path d="@RollSpiral.Path" pathLength="100" class="club-card__track"/>
+            @if (Model.SignedIn && Model.Percent > 0)
+            {
+                <path d="@RollSpiral.Path" pathLength="100" stroke-dasharray="@Model.Percent 200" class="club-card__fill"/>
+            }
+        </svg>
+        <div class="club-card__text">
+            @if (!Model.SignedIn)
+            {
+                <p class="club-card__lead">Every $1 you spend earns @club.Points(club.PointsPerDollar). Trade them for the rewards below.</p>
+                @if (club.FirstOrderPoints > 0)
+                {
+                    <p>Your first order comes with @club.Points(club.FirstOrderPoints) extra.</p>
+                }
+                <div class="d-flex flex-wrap gap-3 mt-3">
+                    <a class="m-btn" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Rewards"><span class="m-btn__label">Join for free</span></a>
+                    <a class="club-card__link" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Rewards">Sign in</a>
+                </div>
+            }
+            else
+            {
+                <p class="club-card__balance"><strong class="tabular-nums">@Model.Balance.Ready.ToString("N0")</strong> @(Model.Balance.Ready == 1 ? club.PointName : club.PointsName)</p>
+                @if (next is not null)
+                {
+                    <p class="club-card__lead">@(toGo > 0 ? $"{toGo:N0} more for {next.DisplayName}." : $"Enough for {next.DisplayName}!")</p>
+                }
+                @if (Model.Balance.Coming > 0)
+                {
+                    <p class="mb-1">@club.Points(Model.Balance.Coming) more on the way. They're ready on your pickup day.</p>
+                }
+                @if (Model.Balance.ExpiresOn is { } expires)
+                {
+                    <p class="mb-1">Order again by @Format.LongDate(expires) to keep them.</p>
+                }
+            }
+        </div>
+    </section>
+}
+
+@if (Model.Unused.Count > 0)
+{
+    <section class="mb-5" aria-labelledby="mine-heading">
+        <h2 id="mine-heading" class="h3 mb-3">Ready to use</h2>
+        <ul class="club-list">
+            @foreach (PromoCode mine in Model.Unused)
+            {
+                <li class="club-ticket">
+                    <div class="min-w-0">
+                        <h3 class="club-list__name">@mine.DisplayName</h3>
+                        <p class="mb-0">@OfferText.Terms(mine, Model.Bakes, Model.Today)</p>
+                    </div>
+                    <div class="club-list__do">
+                        <a class="m-btn" asp-page="@(Model.HasCart ? "/Cart" : "/Catalog")"><span class="m-btn__label">@(Model.HasCart ? "Use it in my cart" : "Start an order")</span></a>
+                        @if (club.IsOn)
+                        {
+                            <form method="post" asp-page-handler="Return" asp-route-id="@mine.Id" data-keep-place>
+                                <button class="m-link link-button" type="submit" data-confirm="Change @mine.DisplayName back into @club.Points(mine.RewardPoints ?? 0)?">Change back into @club.PointsName</button>
+                            </form>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (Model.Rewards.Count > 0)
+{
+    <section class="mb-5" aria-labelledby="rewards-heading">
+        <h2 id="rewards-heading" class="h3 mb-3">Rewards</h2>
+        <ul class="club-list">
+            @foreach (LoyaltyReward reward in Model.Rewards)
+            {
+                bool usedUp = Model.UsedUp.Contains(reward.Id);
+                int missing = reward.Points - Model.Balance.Ready;
+                <li>
+                    <div class="club-list__cost tabular-nums"><strong>@reward.Points.ToString("N0")</strong><span>@(reward.Points == 1 ? club.PointName : club.PointsName)</span></div>
+                    <div class="min-w-0">
+                        <h3 class="club-list__name">@reward.DisplayName</h3>
+                        <p class="mb-0">@OfferText.Terms(reward, Model.Bakes)@(reward.GoodForDays is { } days ? $" Use it within {days} days." : null)</p>
+                    </div>
+                    @if (Model.SignedIn)
+                    {
+                        <div class="club-list__do">
+                            @if (usedUp)
+                            {
+                                <span>You've had this one</span>
+                            }
+                            else if (missing > 0)
+                            {
+                                <span class="tabular-nums">@missing.ToString("N0") to go</span>
+                            }
+                            else
+                            {
+                                <form method="post" asp-page-handler="Claim" asp-route-id="@reward.Id" data-keep-place>
+                                    <button class="m-btn" type="submit"><span class="m-btn__label">Get it</span></button>
+                                </form>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (Model.SignedIn && club.IsOn)
+{
+    <p>Every $1 you spend earns @club.Points(club.PointsPerDollar). They're ready to use on your pickup day.@(club.FirstOrderPoints > 0 && Model.History.Count == 0 ? $" Your first order comes with {club.Points(club.FirstOrderPoints)} extra." : null)</p>
+}
+
+@if (Model.History.Count > 0)
+{
+    <details>
+        <summary class="fw-bold">Your history</summary>
+        <ul class="club-history">
+            @foreach (LoyaltyEntry entry in Model.History)
+            {
+                <li>
+                    <span class="text-break">@entry.Note <span class="text-muted small d-block">@Format.LongDate(DateOnly.FromDateTime(Clock.Local(entry.At).DateTime))</span></span>
+                    <strong class="tabular-nums">@(entry.Points > 0 ? "+" : "−")@Math.Abs(entry.Points).ToString("N0")</strong>
+                </li>
+            }
+        </ul>
+    </details>
+}

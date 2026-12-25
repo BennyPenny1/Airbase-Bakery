@@ -138,6 +138,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             CustomerNotes = cleanedNotes,
             PromoCode = offer?.Promo.Code,
             PromoName = offer is null ? null : NameOnOrder(offer.Promo),
+            IsReward = offer?.Promo.RewardId is not null,
             DiscountCents = offer?.DiscountCents ?? 0,
             GiftName = offer?.Gift,
             GiftCostCents = offer?.Gift is null ? null : offer.Promo.GiftCostCents,
@@ -168,7 +169,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
 
     /// <summary>A plain code is only known by its code.</summary>
     public static string? NameOnOrder(PromoCode promo) =>
-        promo.IsAutomatic ? promo.DisplayName
+        promo.IsAutomatic || promo.RewardId is not null ? promo.DisplayName
         : promo.Title is null && promo.Kind is PromoKinds.Percent or PromoKinds.Amount ? null
         : $"{promo.DisplayName} ({promo.Code})";
 

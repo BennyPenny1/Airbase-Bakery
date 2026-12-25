@@ -21,7 +21,8 @@ public static partial class CustomerEmails
         string code,
         string? confirmationUrl,
         PickupPlace place,
-        EmailLook look)
+        EmailLook look,
+        string? earned = null)
     {
         string greeting = string.IsNullOrWhiteSpace(customerName) ? "Hi there," : $"Hi {customerName},";
 
@@ -56,6 +57,13 @@ public static partial class CustomerEmails
         {
             text.Add(cancelRule);
             html += EmailLayout.Paragraph(cancelRule);
+        }
+
+        if (earned is not null)
+        {
+            string points = $"You earned {earned} with this order. They're ready to use on your pickup day.";
+            text.Add(points);
+            html += EmailLayout.Paragraph(points);
         }
 
         if (!string.IsNullOrWhiteSpace(confirmationUrl))

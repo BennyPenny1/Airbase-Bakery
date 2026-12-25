@@ -9,6 +9,29 @@ public static class OfferText
     /// <param name="withOffer">Also say what the offer is, when it has a name of its own.</param>
     public static string Terms(PromoCode promo, IReadOnlyCollection<Product> bakes, DateOnly today, bool withOffer = true)
     {
+        var parts = Rules(promo, bakes, withOffer);
+        if (promo.OncePerCustomer)
+        {
+            parts.Add("Once per customer.");
+        }
+
+        if (promo.StartsOn > today)
+        {
+            parts.Add($"Starts {Format.LongDate(promo.StartsOn.Value)}.");
+        }
+
+        if (promo.ExpiresOn is { } last)
+        {
+            parts.Add($"Until {Format.LongDate(last)}.");
+        }
+
+        return string.Join(" ", parts);
+    }
+
+    public static string Terms(OfferRules offer, IReadOnlyCollection<Product> bakes) => string.Join(" ", Rules(offer, bakes, withOffer: true));
+
+    private static List<string> Rules(OfferRules promo, IReadOnlyCollection<Product> bakes, bool withOffer)
+    {
         var parts = new List<string>();
         if (promo.Kind == PromoKinds.BuyGet)
         {
@@ -39,21 +62,6 @@ public static class OfferText
             parts.Add($"Up to {most} free per order.");
         }
 
-        if (promo.OncePerCustomer)
-        {
-            parts.Add("Once per customer.");
-        }
-
-        if (promo.StartsOn > today)
-        {
-            parts.Add($"Starts {Format.LongDate(promo.StartsOn.Value)}.");
-        }
-
-        if (promo.ExpiresOn is { } last)
-        {
-            parts.Add($"Until {Format.LongDate(last)}.");
-        }
-
-        return string.Join(" ", parts);
+        return parts;
     }
 }

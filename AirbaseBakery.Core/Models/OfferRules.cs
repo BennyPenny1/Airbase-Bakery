@@ -40,6 +40,22 @@ public abstract class OfferRules
     /// <summary>What a gift that isn't on the menu costs the bakery.</summary>
     public int? GiftCostCents { get; set; }
 
+    /// <summary>Takes over everything about what is offered.</summary>
+    public void CopyOffer(OfferRules other)
+    {
+        Title = other.Title;
+        PercentOff = other.PercentOff;
+        AmountOffCents = other.AmountOffCents;
+        MinimumCents = other.MinimumCents;
+        BakeIds = [.. other.BakeIds];
+        BuyQuantity = other.BuyQuantity;
+        FreeQuantity = other.FreeQuantity;
+        MaxFree = other.MaxFree;
+        GiftProductId = other.GiftProductId;
+        GiftName = other.GiftName;
+        GiftCostCents = other.GiftCostCents;
+    }
+
     [NotMapped]
     public string Kind =>
         BuyQuantity is > 0 ? PromoKinds.BuyGet

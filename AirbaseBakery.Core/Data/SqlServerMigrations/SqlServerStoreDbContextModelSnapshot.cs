@@ -504,6 +504,165 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.ToTable("EmailCampaignDelivery");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.LoyaltyEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Rate")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("SpendableOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasFilter("[Key] IS NOT NULL");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("LoyaltyEntries");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.LoyaltyProgram", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("CountCustomOrders")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ExpireAfterMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FirstOrderPoints")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("GiveBackPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("IsOn")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("PointName")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PointsName")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("PointsPerDollar")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LoyaltyPrograms");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.LoyaltyReward", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AmountOffCents")
+                        .HasColumnType("int");
+
+                    b.PrimitiveCollection<string>("BakeIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("BuyQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FreeQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GiftCostCents")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GiftName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int?>("GiftProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GoodForDays")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("MaxFree")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MaxPerCustomer")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinimumCents")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PercentOff")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LoyaltyRewards");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.ManualPayment", b =>
                 {
                     b.Property<int>("Id")
@@ -681,6 +840,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasColumnType("nvarchar(120)");
 
                     b.Property<bool>("IsCustomOrder")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsReward")
                         .HasColumnType("bit");
 
                     b.Property<int>("NotificationAttempts")
@@ -1177,6 +1339,12 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasColumnType("bit");
 
                     b.Property<int?>("PercentOff")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RewardId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RewardPoints")
                         .HasColumnType("int");
 
                     b.Property<DateOnly?>("StartsOn")

@@ -554,6 +554,7 @@ public class PromosModel(
 
         List<PromoCode> all = await db.PromoCodes.AsNoTracking()
             .Include(x => x.Recipients)
+            .Where(x => x.RewardId == null)
             .OrderByDescending(x => x.IsActive)
             .ThenByDescending(x => x.Id)
             .ToListAsync(cancellationToken);

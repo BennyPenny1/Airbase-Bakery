@@ -2,6 +2,7 @@
 @using AirbaseBakery.Core.Cart
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.Core.Models
 @model CartModel
 @{ ViewData["Title"] = "Your cart"; }
 
@@ -229,6 +230,36 @@ else
                         }
                     </div>
                 }
+                @if (Model.MyRewards.Count + Model.CanGet.Count > 0)
+                {
+                    <section class="cart-rewards mt-3" aria-label="Your rewards">
+                        <h3 class="cart-rewards__title">Your rewards</h3>
+                        <ul>
+                            @foreach (PromoCode mine in Model.MyRewards)
+                            {
+                                bool isOn = promo?.Code == mine.Code && promo.Problem is null;
+                                <li>
+                                    <span class="text-break">@mine.DisplayName</span>
+                                    <form method="post" asp-page-handler="Promo" data-keep-place>
+                                        <input type="hidden" name="PickupDate" value="@iso"/>
+                                        <input type="hidden" name="PromoCode" value="@(isOn ? null : mine.Code)"/>
+                                        <button type="submit" class="cart-quick-add-btn">@(isOn ? "Take it off" : "Use it")</button>
+                                    </form>
+                                </li>
+                            }
+                            @foreach (LoyaltyReward reward in Model.CanGet)
+                            {
+                                <li>
+                                    <span class="text-break">@reward.DisplayName</span>
+                                    <form method="post" asp-page-handler="Reward" asp-route-rewardId="@reward.Id" data-keep-place>
+                                        <input type="hidden" name="PickupDate" value="@iso"/>
+                                        <button type="submit" class="cart-quick-add-btn">Use @Model.Club.Points(reward.Points)</button>
+                                    </form>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
                     <a class="m-link fw-bold d-inline-block mt-3" asp-page="/Catalog" asp-route-date="@iso">Add more for @Format.Day(pickup.Date)</a>
                 </div>
                 <div class="cart-pickup__pay">
@@ -300,6 +331,10 @@ else
                             <div class="summary-row summary-total">
                                 <span>Total (USD)</span><span>@Format.Money(Model.TotalFor(pickup))</span>
                             </div>
+                            @if (Model.Club.IsOn && Model.Club.PointsFor(Model.TotalFor(pickup)) is > 0 and var earned)
+                            {
+                                <p class="small mt-2 mb-0">@(Model.SignedIn ? "This order earns you" : "Sign in to earn") <strong>@Model.Club.Points(earned)</strong>.</p>
+                            }
                         </div>
                         @if (!Model.OrdersPaused)
                         {

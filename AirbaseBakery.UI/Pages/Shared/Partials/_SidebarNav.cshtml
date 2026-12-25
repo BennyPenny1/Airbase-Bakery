@@ -11,6 +11,7 @@
 @inject StoreCalendar Calendar
 @inject StoreConfigReader StoreConfig
 @inject Attention Attention
+@inject Loyalty Loyalty
 @model SiteCopy
 @{
     string path = Context.Request.Path.Value ?? "/";
@@ -96,6 +97,7 @@
                 <ul class="nav__list">
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Products" aria-current="@(isBakes ? "page" : null)"><span>Catalog</span></a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Promos" aria-current="@(CurrentExact("/Owner/Promos"))"><span>Promos</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Loyalty" aria-current="@(CurrentExact("/Owner/Loyalty"))"><span>Loyalty rewards</span></a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Financials" aria-current="@(CurrentExact("/Owner/Financials"))"><span>Financials</span></a></li>
                 </ul>
             </div>
@@ -143,10 +145,12 @@
 else
 {
     PickupDaySnapshot? nextPickup = null;
+    LoyaltyProgram club = new();
     Attention.Counts waiting = Attention.Counts.None;
     try
     {
         waiting = await Attention.GetAsync();
+        club = await Loyalty.ProgramAsync();
         List<PickupDaySnapshot> upcoming = await Schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         nextPickup = upcoming.FirstOrDefault(p => p.IsOrderable);
     }
@@ -162,6 +166,10 @@ else
             <li><a class="m-link m-text-4" asp-area="" asp-page="/CustomRequest" asp-route-reason="date" aria-current="@Current("/CustomRequest")">Custom orders</a></li>
             <li><a class="m-link m-text-4" asp-area="" asp-page="/About" aria-current="@Current("/About")">About</a></li>
             <li><a class="m-link m-text-4" asp-area="" asp-page="/Contact" aria-current="@Current("/Contact")">Contact</a></li>
+            @if (club.IsOn)
+            {
+                <li><a class="m-link m-text-4 text-break" asp-area="" asp-page="/Rewards" aria-current="@Current("/Rewards")">@club.Name</a></li>
+            }
             @if (isCustomer)
             {
                 <li><a class="m-link m-text-4" asp-area="" asp-page="/Orders" aria-current="@Current("/Orders")">My orders</a></li>

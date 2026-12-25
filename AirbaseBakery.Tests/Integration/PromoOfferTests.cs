@@ -77,7 +77,7 @@ public class PromoOfferTests
             .SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid).SetProperty(o => o.PaidAt, DateTimeOffset.UtcNow)));
 
         string money = Text(await owner.GetStringAsync("/Owner/Financials"));
-        money.Should().Contain("Promos & gifts").And.Contain("$3.50 off in promos").And.Contain("Roll Deal");
+        money.Should().Contain("Promos & gifts").And.Contain("$3.50 off in promos and rewards").And.Contain("Roll Deal");
         Text(await owner.GetStringAsync("/Owner/Promos")).Should().Contain("Cost you $3.50 · brought in $15.00 from 1 order");
     }
 

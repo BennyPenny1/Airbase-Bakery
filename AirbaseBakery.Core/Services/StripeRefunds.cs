@@ -228,6 +228,7 @@ public sealed class StripeRefunds(
             .Where(r => r.OrderId == orderId)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, CustomRequestStatuses.Refunded), cancellationToken);
 
+        await Loyalty.SyncOrderAsync(db, orderId, refundedAt, cancellationToken);
         bool emailed = await notifications.SendRefundConfirmationAsync(order.Id, sentBack, cancellationToken);
         if (isCustomer)
         {

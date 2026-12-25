@@ -21,6 +21,9 @@ public class CheckoutResultModel(
     public IReadOnlyList<DateOnly> StillInCart { get; private set; } = [];
     public bool PaymentConfirmed { get; private set; }
 
+    /// <summary>"120 crumbs", when this order earned any.</summary>
+    public string? Earned { get; private set; }
+
     /// <summary>The card was refused or the bank check failed, and the rolls are still held.</summary>
     public bool CanRetry { get; private set; }
 
@@ -59,6 +62,7 @@ public class CheckoutResultModel(
         if (PaymentConfirmed)
         {
             cart.ClearIfCheckedOutAs(order.Id);
+            Earned = await Loyalty.EarnedAsync(db, order.Id, cancellationToken);
             StillInCart = cart.Dates;
             VerificationCode = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
         }

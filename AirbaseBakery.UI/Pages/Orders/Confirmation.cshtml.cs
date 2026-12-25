@@ -142,6 +142,7 @@ public class ConfirmationModel(
         await db.SaveChangesAsync(cancellationToken);
         await db.Conversations.Where(c => c.OrderId == order.Id && c.CustomerId == null)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.CustomerId, account), cancellationToken);
+        await Loyalty.SyncOrderAsync(db, order.Id, DateTimeOffset.UtcNow, cancellationToken);
         Key = null;
     }
 }

@@ -41,7 +41,11 @@
     {
         <p class="m-text-3 mb-2" data-forget="@Format.Iso(Model.Order.PickupDate)">Oven preheating soon!</p>
         <h1 class="checkout-result-title mb-2">Thank you for your order!</h1>
-        <p class="checkout-result-lead mb-0">Your payment is confirmed.</p>
+        <p class="checkout-result-lead mb-0">@(Model.Order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")</p>
+        @if (Model.Earned is not null)
+        {
+            <p class="mt-2 mb-0">You earned <a class="m-link fw-bold" asp-page="/Rewards">@Model.Earned</a>, ready to use on your pickup day.</p>
+        }
         <div class="checkout-receipt text-start my-4">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <strong class="checkout-receipt__id">Order #@Model.Order.Id</strong>

@@ -1,0 +1,29 @@
+@model PointWorthView
+@{
+    var p = Model.Program;
+    long usual = Model.Math.UsualOrderCents;
+    decimal hundred = p.PointsPerDollar > 0 ? 100m / p.PointsPerDollar * p.GiveBackPercent : 0; // cents
+}
+@if (p.PointsPerDollar > 0 && p.GiveBackPercent > 0)
+{
+    <ul class="reward-worth__facts mb-0">
+        @if (usual > 0)
+        {
+            <li>A usual order of @Format.Money(usual) earns <strong>@p.Points(p.PointsFor(usual))</strong> and costs you about <strong>@Format.Money((long)Math.Round(usual * p.GiveBackPercent / 100))</strong> in rewards later.</li>
+        }
+        <li>@p.Points(100) buys about <strong>@(hundred >= 1 ? Format.Money((long)Math.Round(hundred)) : "less than 1¢")</strong> of rewards.</li>
+        @if (p.FirstOrderPoints > 0)
+        {
+            <li>The first order extra is worth about <strong>@Format.Money((long)Math.Round(hundred * p.FirstOrderPoints / 100))</strong>.</li>
+        }
+        @if (Model.Math.CostShare is { } share)
+        {
+            decimal left = (1 - share) * 100;
+            <li>Ingredients leave you about @left.ToString("0") cents of each dollar, so this takes @((p.GiveBackPercent / Math.Max(1, left) * 100).ToString("0"))% of what you keep.@(p.GiveBackPercent > left / 2 ? " That's a lot." : null)</li>
+        }
+    </ul>
+}
+else
+{
+    <p class="mb-0">Fill in both numbers and I'll work out what they mean.</p>
+}

@@ -373,6 +373,9 @@ public class Order
     [MaxLength(180)]
     public string? PromoName { get; set; }
 
+    /// <summary>The offer was a loyalty reward, so its cost is counted apart from promos.</summary>
+    public bool IsReward { get; set; }
+
     /// <summary>A free gift to pack that isn't one of the bakes.</summary>
     [MaxLength(120)]
     public string? GiftName { get; set; }
@@ -484,6 +487,12 @@ public class PromoCode : OfferRules
     public bool IsAutomatic { get; set; }
 
     public bool OncePerCustomer { get; set; }
+
+    /// <summary>The loyalty reward this came from, or null for a promo the owner made.</summary>
+    public int? RewardId { get; set; }
+
+    /// <summary>What they paid for it in points.</summary>
+    public int? RewardPoints { get; set; }
 }
 
 public class StripeEvent
