@@ -125,7 +125,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.CustomOrderApproved(req, req.Order, quoteUrl, await brand.GetLogoUrlAsync(cancellationToken)),
+                CustomerEmails.CustomOrderApproved(req, req.Order, quoteUrl, await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             return true;
         }
@@ -151,7 +151,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.CustomOrderDeclined(req, await brand.GetLogoUrlAsync(cancellationToken)),
+                CustomerEmails.CustomOrderDeclined(req, await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             return true;
         }
@@ -249,7 +249,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.Refunded(order, customerEmail, await brand.GetLogoUrlAsync(cancellationToken)),
+                CustomerEmails.Refunded(order, customerEmail, await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             return true;
         }
@@ -285,7 +285,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.ReadyForPickup(order, customerEmail, pickupInstructions, await brand.GetLogoUrlAsync(cancellationToken)),
+                CustomerEmails.ReadyForPickup(order, customerEmail, pickupInstructions, await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             return true;
         }
@@ -338,7 +338,7 @@ public class OrderNotifications(
                     code,
                     confirmationUrl,
                     pickupInstructions,
-                    await brand.GetLogoUrlAsync(cancellationToken)),
+                    await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             order.CustomerConfirmationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
@@ -413,11 +413,11 @@ public class OrderNotifications(
         CancellationToken cancellationToken = default)
     {
         string origin = siteOrigin.TrimEnd('/');
-        string? logoUrl = await brand.GetLogoUrlAsync(cancellationToken);
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
         List<EmailMessage> messages = recipients
             .Where(r => !string.IsNullOrWhiteSpace(r.Email))
             .DistinctBy(r => r.Email, StringComparer.OrdinalIgnoreCase)
-            .Select(r => CustomerEmails.Promo(promo, r, subject, bodyTemplate, origin, logoUrl))
+            .Select(r => CustomerEmails.Promo(promo, r, subject, bodyTemplate, origin, look))
             .ToList();
 
         IReadOnlyList<EmailDeliveryException?> failures = await email.SendAllAsync(messages, cancellationToken);
@@ -445,7 +445,7 @@ public class OrderNotifications(
         });
         var parts = new List<string>
         {
-            $"Pickup: {order.PickupDate:dddd d MMMM yyyy}",
+            $"Pickup: {order.PickupDate.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))}",
             string.Join("\n", lines)
         };
         if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))

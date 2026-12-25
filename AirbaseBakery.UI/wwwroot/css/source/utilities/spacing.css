@@ -1,3 +1,28 @@
 .section {
     padding: var(--space-2) 0;
 }
+
+/* Shared text and surface helpers */
+.surface-tint {
+    background: var(--color-surface-tint);
+}
+
+.surface-brass {
+    background: var(--color-surface-brass);
+}
+
+.text-accent {
+    color: var(--color-secondary);
+}
+
+.text-measure {
+    max-width: 50ch;
+}
+
+.narrow-page {
+    max-width: 36rem;
+}
+
+summary {
+    cursor: pointer;
+}

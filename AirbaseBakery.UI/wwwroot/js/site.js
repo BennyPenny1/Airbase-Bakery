@@ -267,7 +267,16 @@
         if (form) updateRollingNudge(form);
     });
 
+    /* On a phone the chosen pickup date can start off-screen in the sideways list. */
+    function showChosenDate() {
+        var chosen = document.querySelector(".pickup-date-rail .is-selected");
+        if (!chosen) return;
+        var rail = chosen.parentElement;
+        rail.scrollLeft += chosen.getBoundingClientRect().left - rail.getBoundingClientRect().left - 16;
+    }
+
     function initialize() {
+        showChosenDate();
         initializePasswords();
         initializeUploads();
         initializeSortable();

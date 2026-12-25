@@ -64,7 +64,7 @@
 
 .planner-meta-chip strong {
     color: var(--color-primary);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
 }
 
 .planner-status-actions {
@@ -102,7 +102,7 @@
     font-weight: 800;
     line-height: 1.1;
     letter-spacing: var(--ls-card);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
     color: var(--color-primary);
 }
 
@@ -154,7 +154,7 @@
     font-family: var(--font-1);
     font-size: 18px;
     font-weight: 800;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
     color: var(--color-primary);
 }
 
@@ -246,7 +246,7 @@
 .grocery-item-qty {
     font-family: var(--font-1);
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
     color: var(--color-primary);
     white-space: nowrap;
     font-size: var(--text-sm);

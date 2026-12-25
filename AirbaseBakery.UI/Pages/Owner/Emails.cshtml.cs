@@ -137,7 +137,7 @@ public class EmailsModel(
             return Page();
         }
 
-        var draft = BuildDraft(uploadedHero ?? Clean(Compose.SelectedHeroImage));
+        var draft = BuildDraft(uploadedHero ?? Compose.SelectedHeroImage.TrimToNull());
         string origin = $"{Request.Scheme}://{Request.Host}";
         (bool success, string message) = await broadcast.SendTestAsync(draft, recipient, origin);
 
@@ -167,7 +167,7 @@ public class EmailsModel(
             return Page();
         }
 
-        var draft = BuildDraft(uploadedHero ?? Clean(Compose.SelectedHeroImage));
+        var draft = BuildDraft(uploadedHero ?? Compose.SelectedHeroImage.TrimToNull());
         string origin = $"{Request.Scheme}://{Request.Host}";
         CampaignSendResult result = await broadcast.SendCampaignAsync(draft, origin);
 
@@ -273,11 +273,11 @@ public class EmailsModel(
 
     private EmailDraft BuildDraft(string? heroPath) => new(
         Subject: Compose.Subject.Trim(),
-        Headline: Clean(Compose.Headline) ?? Compose.Subject.Trim(),
+        Headline: Compose.Headline.TrimToNull() ?? Compose.Subject.Trim(),
         MessageBody: Compose.MessageBody.Trim(),
         PickupDayId: Compose.PickupDayId,
         HeroImagePath: heroPath,
-        CtaLabel: Clean(Compose.CtaLabel),
+        CtaLabel: Compose.CtaLabel.TrimToNull(),
         IncludeMenu: Compose.IncludeMenu,
         IncludePickupInfo: Compose.IncludePickupInfo,
         Audience: Compose.Audience);
@@ -298,14 +298,6 @@ public class EmailsModel(
         {
             ModelState.AddModelError("Compose.UploadedHeroImage", ex.Message);
             return null;
-        }
-    }
-
-    private void ClearPrefix(string prefix)
-    {
-        foreach (string key in ModelState.Keys.Where(k => k.StartsWith(prefix + ".", StringComparison.Ordinal)).ToList())
-        {
-            ModelState.Remove(key);
         }
     }
 
@@ -412,6 +404,4 @@ public class EmailsModel(
     }
 
     private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
-
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

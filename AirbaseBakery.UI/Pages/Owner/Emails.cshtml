@@ -3,6 +3,7 @@
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.UI.Infrastructure
+@inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model AirbaseBakery.UI.Pages.Owner.EmailsModel
 @{
     ViewData["Title"] = "Email Studio";
@@ -305,7 +306,7 @@
                         @foreach (EmailCampaign c in Model.Campaigns)
                         {
                             <tr>
-                                <td class="text-nowrap small text-muted">@Format.Timestamp(c.SentAt ?? c.CreatedAt)</td>
+                                <td class="text-nowrap small text-muted">@Format.Timestamp(Clock.Local(c.SentAt ?? c.CreatedAt))</td>
                                 <td>
                                     <div class="fw-semibold small">@c.Subject</div>
                                     <div class="small text-muted">

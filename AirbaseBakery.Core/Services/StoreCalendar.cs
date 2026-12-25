@@ -42,6 +42,16 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
         return resolvedTimeZone = fallbackTimeZone;
     }
 
+    /// <summary>A stored time as the bakery's own clock showed it.</summary>
+    public DateTimeOffset Local(DateTimeOffset time) => TimeZoneInfo.ConvertTime(time, GetTimeZone());
+
+    /// <summary>The moment a calendar day starts at the bakery.</summary>
+    public DateTimeOffset StartOf(DateOnly day)
+    {
+        DateTime midnight = day.ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(midnight, GetTimeZone().GetUtcOffset(midnight));
+    }
+
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), GetTimeZone()).DateTime);
 
     public async Task<int> GetNoticeDaysAsync(CancellationToken cancellationToken = default) =>

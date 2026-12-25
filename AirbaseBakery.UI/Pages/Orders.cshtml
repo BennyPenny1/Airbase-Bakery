@@ -1,6 +1,7 @@
 @page
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Infrastructure
+@inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model OrdersModel
 @{ ViewData["Title"] = "My orders"; }
 
@@ -22,7 +23,7 @@
 @if (Model.Orders.Count == 0)
 {
     <div class="panel ld-card text-center py-5">
-        <icon name="brand-mark" class="mb-3 w-25"/>
+        <icon name="brand-mark" class="mb-3" size="64"/>
         <h2 class="h3 mb-2">No orders yet</h2>
         <p class="mb-4">Once you place an order, you can track its status and view your receipt here.</p>
         <div class="d-flex flex-wrap justify-content-center gap-3">
@@ -44,6 +45,8 @@ else
                 FulfillmentStatuses.Collected => "Picked up",
                 _ => "Scheduled"
             };
+            bool canOrderAgain = Model.HasOpenPickupDate && !order.IsCustomOrder &&
+                                 order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Refunded;
             (bool canSelfRefund, _) = Model.RefundEligibility.GetValueOrDefault(order.Id);
             <div class="col-lg-6">
                 <article class="panel h-100 d-flex flex-column">
@@ -79,7 +82,7 @@ else
                     </ul>
                     @if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))
                     {
-                        <div class="d-flex justify-content-between small py-2 border-bottom tabular-nums fw-bold" style="color: var(--color-secondary);">
+                        <div class="d-flex justify-content-between small py-2 border-bottom tabular-nums fw-bold text-accent">
                             <span>Promo (<code>@order.PromoCode</code>)</span>
                             <span>−@Format.Money(order.DiscountCents)</span>
                         </div>
@@ -88,12 +91,6 @@ else
                         <span>Total</span>
                         <span>@Format.Money(order.TotalCents)</span>
                     </div>
-                    @if (Model.HasOpenPickupDate && !order.IsCustomOrder && order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Refunded)
-                    {
-                        <form method="post" asp-page-handler="OrderAgain" asp-route-id="@order.Id" class="mb-3">
-                            <button type="submit" class="m-btn-outline btn-sm">Order again</button>
-                        </form>
-                    }
                     @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
                     {
                         <div class="small text-muted mt-2 pt-2 border-top">
@@ -107,7 +104,7 @@ else
                             <strong style="color: var(--color-error);">Refunded @Format.Money(order.RefundedCents > 0 ? order.RefundedCents : order.TotalCents)</strong>
                             @if (order.RefundedAt is { } refundedAt)
                             {
-                                <text> on @Format.Timestamp(refundedAt)</text>
+                                <text> on @Format.Timestamp(Clock.Local(refundedAt))</text>
                             }
                             @if (!string.IsNullOrWhiteSpace(order.RefundReason))
                             {
@@ -120,7 +117,7 @@ else
                         <div class="mt-auto pt-3 border-top d-flex flex-column gap-2">
                             @if (Model.ConfirmationCodes.TryGetValue(order.Id, out string? code))
                             {
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 border" style="background: var(--color-surface-tint);">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 border surface-tint">
                                     <div class="small">
                                         <span class="text-muted">Code:</span>
                                         <code class="fw-bold ms-1">@code</code>
@@ -149,6 +146,12 @@ else
                                 </p>
                             }
                         </div>
+                    }
+                    @if (canOrderAgain)
+                    {
+                        <form method="post" asp-page-handler="OrderAgain" asp-route-id="@order.Id" class="@(order.PaymentStatus == PaymentStatuses.Paid ? "mt-2" : "mt-auto pt-3")">
+                            <button type="submit" class="m-btn-outline btn-sm w-100">Order again</button>
+                        </form>
                     }
                 </article>
             </div>

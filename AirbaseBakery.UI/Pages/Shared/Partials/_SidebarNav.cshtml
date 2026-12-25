@@ -206,7 +206,7 @@ else
                 <strong>Next pickup</strong>
                 @if (nextPickup is not null)
                 {
-                    <span class="tabular-nums d-block">@nextPickup.PickupDay.Date.ToString("ddd, MMM d")</span>
+                    <span class="tabular-nums d-block">@Format.ShortDate(nextPickup.PickupDay.Date)</span>
                     @if (!string.IsNullOrWhiteSpace(nextPickup.PickupDay.PickupWindow))
                     {
                         <span class="d-block nav__note-sub">@nextPickup.PickupDay.PickupWindow</span>

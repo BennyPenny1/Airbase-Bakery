@@ -3,7 +3,7 @@
 @model AirbaseBakery.UI.Pages.UnsubscribeModel
 @{ ViewData["Title"] = "Unsubscribe"; }
 
-<div class="mx-auto my-4" style="max-width: 36rem;">
+<div class="mx-auto my-4 narrow-page">
     <div class="panel @(Model.Unsubscribed ? "ld-card" : "ld-card") text-center py-5 px-4">
         @if (Model.Unsubscribed)
         {

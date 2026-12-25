@@ -5,175 +5,118 @@
 @model ThemeModel
 @{
     ViewData["Title"] = "Theme & Logos";
+    bool ownIcon = Model.CurrentTheme.IconUrl.StartsWith("/media/", StringComparison.Ordinal) &&
+                   Model.CurrentTheme.IconUrl.Split('?')[0] != Model.CurrentTheme.LogoUrl?.Split('?')[0];
+    (string Field, string Key, string Label, string Hint, string Value)[] colors =
+    [
+        ("PrimaryColor", "primary", "Text", "Words, lines and the dark panels", Model.Input.PrimaryColor),
+        ("SurfaceColor", "surface", "Background", "The paper behind everything", Model.Input.SurfaceColor),
+        ("AccentColor", "secondary", "Accent", "Buttons, labels and the colored panels", Model.Input.AccentColor)
+    ];
 }
 
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">Theme &amp; Logos</h1>
-        <p class="owner-page-subtitle">Configure the 3 core Airbase Bakery colors, save custom palettes, and frame your site logos.</p>
+        <p class="owner-page-subtitle">Three colors and a logo set the look of the whole site and its emails.</p>
     </div>
-    <div class="theme-header-actions">
-        <a class="m-btn-outline" asp-page="/Owner/SiteContent">Edit site text</a>
-        <form method="post" asp-page-handler="Reset" class="d-inline-flex m-0">
-            <button type="submit"
-                    class="btn btn-outline-danger"
-                    data-confirm="Reset active colors and logos back to Airbase Default (#1E324A, #F5F3EE, #B87D3B)? (Your saved palettes will stay.)">
-                Reset to Defaults
-            </button>
-        </form>
-    </div>
+    <form method="post" asp-page-handler="Reset">
+        <button type="submit" class="btn btn-outline-danger"
+                data-confirm="Go back to the original colors and logo? Palettes you saved will stay.">
+            Reset to original
+        </button>
+    </form>
 </header>
+
+<section class="panel mb-4" aria-labelledby="palettes-heading">
+    <h2 id="palettes-heading" class="h5 mb-1">Palettes</h2>
+    <p class="small text-muted mb-3">Try one on the real site. Only you see it until you choose “Use this”.</p>
+    <ul class="palette-grid">
+        @foreach (SitePalette palette in Model.Palettes)
+        {
+            bool inUse = Model.IsInUse(palette);
+            <li class="palette-card @(inUse ? "is-in-use" : string.Empty)">
+                <div class="palette-card__art" aria-hidden="true"
+                     style="--color-primary:@palette.Primary;--color-surface:@palette.Surface;--color-secondary:@palette.ReadableAccent">
+                    <span class="palette-card__word">Rolls</span>
+                    <span class="palette-card__band"></span>
+                </div>
+                <div class="palette-card__body">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <h3 class="h6 mb-0 text-break">@palette.Name</h3>
+                        @if (inUse)
+                        {
+                            <span class="m-badge m-badge--accent">In use</span>
+                        }
+                    </div>
+                    <div class="palette-card__actions">
+                        <a class="btn btn-outline-primary btn-sm" hx-boost="false"
+                           href="/theme-preview?palette=@palette.Key" aria-label="Try @palette.Name on the site">Try it</a>
+                        <button type="button" class="btn btn-link btn-sm" aria-label="Adjust the colors of @palette.Name"
+                                data-load-palette data-primary="@palette.Primary" data-surface="@palette.Surface" data-secondary="@palette.Accent">
+                            Adjust
+                        </button>
+                        @if (ThemeModel.SavedId(palette) is { } id)
+                        {
+                            <form method="post" asp-page-handler="DeletePalette" asp-route-id="@id">
+                                <button type="submit" class="btn btn-link btn-sm text-danger" aria-label="Delete @palette.Name"
+                                        data-confirm="Delete the palette @palette.Name?">Delete</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </li>
+        }
+    </ul>
+</section>
 
 <form method="post" asp-page-handler="Save" enctype="multipart/form-data" id="theme-studio-form" class="row g-4 align-items-start">
     @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
     <button type="submit" hidden></button>
-    <input type="hidden" asp-for="Input.PresetName" id="theme-preset-name"/>
-    <input type="hidden" asp-for="Input.EditingPaletteId" id="theme-editing-palette-id"/>
     <div class="col-12">
         <div asp-validation-summary="All" class="alert alert-danger mb-0" role="alert"></div>
     </div>
 
-    <!-- Left Studio Controls -->
     <div class="col-lg-7 d-flex flex-column gap-4">
-        <!-- 1. Saved Palettes -->
-        <section class="panel" aria-labelledby="presets-heading">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div>
-                    <h2 id="presets-heading" class="h5 mb-0">Saved palettes</h2>
-                    <p class="small text-muted mb-0">Select Airbase Default or any saved 3-color palette to load and edit it.</p>
-                </div>
-                <button type="button" class="m-btn-outline btn-sm d-inline-flex align-items-center gap-1" id="btn-new-palette">
-                    <icon name="plus" size="14"/>
-                    <span>New palette</span>
-                </button>
-            </div>
-
-            <div class="preset-grid">
-                @foreach (ThemeModel.PaletteView palette in Model.Palettes)
-                {
-                    bool isActive = palette.IsBuiltIn
-                        ? Model.ActivePaletteId is null && (Model.Input.PresetName is null or "airbase-default" or "classic")
-                        : Model.ActivePaletteId == palette.Id;
-                    <div class="preset-card-wrap">
-                        <button type="button"
-                                class="preset-card w-100 @(isActive ? "is-active" : string.Empty)"
-                                data-preset-key="@palette.Key"
-                                data-palette-id="@(palette.Id?.ToString() ?? string.Empty)"
-                                data-palette-name="@(palette.IsBuiltIn ? string.Empty : palette.Name)"
-                                data-primary="@palette.Primary"
-                                data-surface="@palette.Surface"
-                                data-secondary="@palette.Secondary">
-                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                                <div class="preset-swatches mb-0" aria-hidden="true">
-                                    <span style="background:@palette.Primary"></span>
-                                    <span style="background:@palette.Surface"></span>
-                                    <span style="background:@palette.Secondary"></span>
-                                </div>
-                                @if (isActive)
-                                {
-                                    <span class="m-badge m-badge--accent">Active</span>
-                                }
-                            </div>
-                            <strong class="d-block small">@palette.Name</strong>
-                            <span class="text-muted preset-sub-label">
-                                @(palette.IsBuiltIn ? "#1E324A · #F5F3EE · #B87D3B" : $"{palette.Primary} · {palette.Surface} · {palette.Secondary}")
-                            </span>
-                        </button>
-                        @if (!palette.IsBuiltIn && palette.Id is { } delId)
-                        {
-                            <button type="submit"
-                                    class="btn btn-link btn-sm text-danger p-0 mt-1 preset-del-btn"
-                                    asp-page-handler="DeletePalette"
-                                    asp-route-id="@delId"
-                                    formnovalidate
-                                    data-confirm="Delete saved palette @palette.Name?">
-                                Delete
-                            </button>
-                        }
-                    </div>
-                }
-            </div>
-        </section>
-
-        <!-- 2. The 3 Core Color Tokens -->
         <section class="panel" aria-labelledby="colors-heading">
-            <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
-                <div>
-                    <h2 id="colors-heading" class="h5 mb-0">Core 3-color system</h2>
-                    <p class="small text-muted mb-0">Three colors do all the work across every page, ticket, rule, and button.</p>
-                </div>
-                <span id="theme-contrast-badge" class="m-badge">Contrast AA</span>
-            </div>
-
-            @{
-                (string Label, string Hint, string PropName, string Value, string VarKey)[] tokens =
-                [
-                    ("Primary / Ink", "Text, 1.5px hairline rules, hero & contact dark grounds (--color-primary)", "PrimaryColor", Model.Input.PrimaryColor, "primary"),
-                    ("Surface / Paper", "Page parchment ground, text on dark & accent grounds (--color-surface)", "SurfaceColor", Model.Input.SurfaceColor, "surface"),
-                    ("Secondary / Accent", "Kickers, outlined buttons, active nav link, step section ground (--color-secondary)", "SecondaryColor", Model.Input.SecondaryColor, "secondary")
-                ];
-            }
-
-            <div class="color-token-list mb-4">
-                @foreach (var tok in tokens)
+            <h2 id="colors-heading" class="h5 mb-3">Your colors</h2>
+            <div class="color-token-list">
+                @foreach (var color in colors)
                 {
                     <div class="color-token-row">
-                        <input type="color"
-                               class="color-swatch-input"
-                               value="@tok.Value"
-                               data-color-picker="@tok.VarKey"
-                               aria-label="@tok.Label color picker"/>
+                        <input type="color" class="color-swatch-input" value="@color.Value"
+                               data-color-picker="@color.Key" aria-label="@color.Label color"/>
                         <div class="min-w-0 flex-grow-1">
-                            <div class="fw-semibold">@tok.Label</div>
-                            <div class="text-muted small">@tok.Hint</div>
+                            <div class="fw-semibold">@color.Label</div>
+                            <div class="text-muted small">@color.Hint</div>
                         </div>
-                        <input type="text"
-                               class="form-control form-control-sm color-hex-input tabular-nums"
-                               name="Input.@tok.PropName"
-                               value="@tok.Value"
-                               data-color-hex="@tok.VarKey"
-                               maxlength="7"
-                               pattern="#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"
-                               aria-label="@tok.Label hex value"
-                               required/>
+                        <input type="text" class="form-control form-control-sm color-hex-input" name="Input.@color.Field"
+                               value="@color.Value" data-color-hex="@color.Key" maxlength="7"
+                               pattern="#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?" aria-label="@color.Label color code" required/>
                     </div>
                 }
             </div>
-
-            <!-- Save / Update Named Palette Bar -->
-            <div class="palette-save-bar mb-3">
-                <label class="form-label small mb-1" asp-for="Input.PaletteName" for="theme-palette-name-input">Save these 3 colors as a palette</label>
+            <p class="color-note small" id="theme-readability" role="status"></p>
+            <div class="palette-save-bar">
+                <label class="form-label small mb-1" asp-for="Input.PaletteName">Keep these colors for later</label>
                 <div class="d-flex flex-wrap gap-2">
-                    <input class="form-control form-control-sm flex-grow-1 palette-name-input"
-                           asp-for="Input.PaletteName"
-                           id="theme-palette-name-input"
-                           placeholder="e.g. Winter Slate, Squadron Gold"/>
-                    <button type="submit"
-                            asp-page-handler="SavePalette"
-                            class="m-btn-outline btn-sm text-nowrap"
-                            id="btn-save-palette">
-                        @(Model.Input.EditingPaletteId.HasValue ? "Update & apply palette" : "Save & apply palette")
-                    </button>
+                    <input class="form-control form-control-sm palette-name-input" asp-for="Input.PaletteName" placeholder="Winter Slate"/>
+                    <button type="submit" asp-page-handler="SavePalette" class="m-btn-outline btn-sm text-nowrap">Save palette</button>
                 </div>
                 <span asp-validation-for="Input.PaletteName" class="text-danger small d-block mt-1"></span>
             </div>
-
-            <button type="submit" class="m-btn m-btn--block">
-                <span class="m-btn__label">Apply theme &amp; logos to storefront</span>
-            </button>
         </section>
 
-        <!-- 3. Logos (Exact ViewBox Framing — Main Logo + Favicon) -->
         <section class="panel" aria-labelledby="logos-heading">
             <h2 id="logos-heading" class="h5 mb-1">Logos</h2>
-            <p class="small text-muted mb-3">Drop or choose a photo for each logo slot. Drag and zoom inside the frame to crop cleanly.</p>
+            <p class="small text-muted mb-3">Choose a picture, then drag and zoom it inside the frame.</p>
 
             <div class="d-flex flex-column gap-3">
                 <div class="logo-slot" data-logo-slot="logo" data-aspect="1" data-shape="circle" data-export-size="512">
                     <div class="logo-slot-head">
                         <div>
                             <h3 class="h6 mb-0">Main brand logo</h3>
-                            <p class="small text-muted mb-0">Top bar, footer, About emblem, and the top of customer emails · framed as a <strong>1:1 circle</strong>.</p>
+                            <p class="small text-muted mb-0">The top of every page and customer email, in a circle.</p>
                         </div>
                         @if (Model.CurrentTheme.LogoUrl is not null)
                         {
@@ -189,19 +132,17 @@
                                     data-current-url="@(Model.CurrentTheme.LogoUrl ?? string.Empty)"
                                     aria-label="Main logo crop preview"></canvas>
                             <div class="logo-drop-hint" data-slot-empty hidden="@(Model.CurrentTheme.LogoUrl is not null)">
-                                <icon name="brand-mark" size="48"/>
-                                <span class="small text-muted mt-1">Default emblem</span>
+                                <icon name="brand-mark" size="92"/>
                             </div>
                         </div>
                         <div class="logo-slot-controls">
                             <label class="logo-dropzone" data-slot-dropzone>
                                 <input type="file" asp-for="Input.LogoFile" accept="image/png,image/jpeg" data-slot-input class="visually-hidden"/>
-                                <span class="fw-semibold small">Drop logo image here or browse</span>
+                                <span class="fw-semibold small">Drop a picture here or browse</span>
                                 <span class="text-muted color-token-hint">PNG or JPEG · up to @Model.PhotoSizeLimit</span>
                             </label>
                             <div class="logo-adjust-bar" data-slot-adjust hidden>
-                                <label class="small text-muted">Zoom</label>
-                                <input type="range" class="form-range flex-grow-1" min="1" max="3" step="0.05" value="1" data-slot-zoom/>
+                                <input type="range" aria-label="Zoom" class="form-range flex-grow-1" min="1" max="3" step="0.05" value="1" data-slot-zoom/>
                                 <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-rotate>Rotate</button>
                                 <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-reset>Reset</button>
                             </div>
@@ -212,10 +153,10 @@
                 <div class="logo-slot" data-logo-slot="favicon" data-aspect="1" data-shape="square" data-export-size="256">
                     <div class="logo-slot-head">
                         <div>
-                            <h3 class="h6 mb-0">Browser tab icon (favicon)</h3>
-                            <p class="small text-muted mb-0">Shown in browser tabs &amp; bookmarks · framed as a <strong>1:1 square</strong>. Uses main logo if blank.</p>
+                            <h3 class="h6 mb-0">Browser tab icon</h3>
+                            <p class="small text-muted mb-0">The small picture on browser tabs. Uses the main logo if blank.</p>
                         </div>
-                        @if (Model.CurrentTheme.FaviconUrl is not null && Model.CurrentTheme.FaviconUrl != Model.CurrentTheme.LogoUrl)
+                        @if (ownIcon)
                         {
                             <label class="form-check form-check-inline small text-danger mb-0">
                                 <input class="form-check-input" asp-for="Input.RemoveFavicon"/>
@@ -226,22 +167,20 @@
                     <div class="logo-slot-body">
                         <div class="logo-frame-wrap">
                             <canvas class="logo-crop-canvas shape-square" width="192" height="192" data-slot-canvas
-                                    data-current-url="@(Model.CurrentTheme.FaviconUrl ?? string.Empty)"
+                                    data-current-url="@(ownIcon ? Model.CurrentTheme.IconUrl : string.Empty)"
                                     aria-label="Favicon crop preview"></canvas>
-                            <div class="logo-drop-hint" data-slot-empty hidden="@(Model.CurrentTheme.FaviconUrl is not null)">
-                                <icon name="brand-mark" size="40"/>
-                                <span class="small text-muted mt-1">Default icon</span>
+                            <div class="logo-drop-hint" data-slot-empty hidden="@ownIcon">
+                                <icon name="brand-mark" size="64"/>
                             </div>
                         </div>
                         <div class="logo-slot-controls">
                             <label class="logo-dropzone" data-slot-dropzone>
                                 <input type="file" asp-for="Input.FaviconFile" accept="image/png,image/jpeg" data-slot-input class="visually-hidden"/>
-                                <span class="fw-semibold small">Drop icon here or browse</span>
-                                <span class="text-muted color-token-hint">Square PNG or JPEG recommended</span>
+                                <span class="fw-semibold small">Drop a picture here or browse</span>
+                                <span class="text-muted color-token-hint">PNG or JPEG · square works best</span>
                             </label>
                             <div class="logo-adjust-bar" data-slot-adjust hidden>
-                                <label class="small text-muted">Zoom</label>
-                                <input type="range" class="form-range flex-grow-1" min="1" max="3" step="0.05" value="1" data-slot-zoom/>
+                                <input type="range" aria-label="Zoom" class="form-range flex-grow-1" min="1" max="3" step="0.05" value="1" data-slot-zoom/>
                                 <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-rotate>Rotate</button>
                                 <button type="button" class="btn btn-outline-secondary btn-sm py-0" data-slot-reset>Reset</button>
                             </div>
@@ -252,90 +191,46 @@
         </section>
     </div>
 
-    <!-- Right Sticky Live Pairing Swatches & Miniature Preview -->
     <div class="col-lg-5">
-        <div class="theme-preview-sticky d-flex flex-column gap-3">
-            <!-- Pairing Swatches -->
-            <section class="panel" aria-label="Color pairing swatches">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <span class="m-text-3">Pairing swatches</span>
-                    <span class="small text-muted">Live contrast</span>
-                </div>
-                <div class="swatch-pair-grid" id="theme-pairing-swatches">
-                    <div class="swatch-pair" data-prev-bg="surface" data-prev-color="primary" data-prev-border="primary">
-                        <span class="swatch-pair__kicker">Primary on Surface</span>
-                        <strong class="swatch-pair__sample">Fresh From The Hangar</strong>
-                        <span class="swatch-pair__ratio tabular-nums" data-ratio-pair="primary-surface">—</span>
-                    </div>
-                    <div class="swatch-pair" data-prev-bg="primary" data-prev-color="surface" data-prev-border="primary">
-                        <span class="swatch-pair__kicker">Surface on Primary</span>
-                        <strong class="swatch-pair__sample">Next Pickup Ticket</strong>
-                        <span class="swatch-pair__ratio tabular-nums" data-ratio-pair="surface-primary">—</span>
-                    </div>
-                    <div class="swatch-pair" data-prev-bg="surface" data-prev-color="secondary" data-prev-border="secondary">
-                        <span class="swatch-pair__kicker">Secondary on Surface</span>
-                        <strong class="swatch-pair__sample">Add To Cart · $4.50</strong>
-                        <span class="swatch-pair__ratio tabular-nums" data-ratio-pair="secondary-surface">—</span>
-                    </div>
-                    <div class="swatch-pair" data-prev-bg="secondary" data-prev-color="surface" data-prev-border="secondary">
-                        <span class="swatch-pair__kicker">Surface on Secondary</span>
-                        <strong class="swatch-pair__sample">How Ordering Works</strong>
-                        <span class="swatch-pair__ratio tabular-nums" data-ratio-pair="surface-secondary">—</span>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Miniature Storefront Preview -->
-            <div class="theme-mock" id="theme-live-preview" data-prev-bg="surface" data-prev-border="primary">
-                <div class="mock-topbar" data-prev-bg="surface" data-prev-border="primary" data-prev-color="primary">
+        <div class="theme-preview-sticky">
+            <div class="theme-mock" id="theme-live-preview" aria-hidden="true">
+                <div class="mock-topbar">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="mock-logo-circle" id="mock-logo-wrap">
-                            @if (Model.CurrentTheme.LogoUrl is not null)
-                            {
-                                <img id="mock-logo-img" src="@Model.CurrentTheme.LogoUrl" alt=""/>
-                            }
-                            else
-                            {
-                                <icon name="brand-mark" size="20"/>
-                            }
-                        </span>
+                        <span class="mock-logo-circle" id="mock-logo-wrap"><icon name="brand-mark" size="22"/></span>
                         <strong class="mock-brand-title">AIRBASE BAKERY</strong>
                     </div>
-                    <span class="mock-bag-pill tabular-nums" data-prev-color="primary">CART 2</span>
+                    <span class="mock-bag-pill">CART 2</span>
                 </div>
-
                 <div class="mock-shell">
-                    <div class="mock-rail" data-prev-bg="surface" data-prev-border="primary" data-prev-color="primary">
-                        <span class="mock-rail-link is-active" data-prev-color="secondary">HOME</span>
+                    <div class="mock-rail">
+                        <span class="mock-rail-link is-active">HOME</span>
                         <span class="mock-rail-link">ORDER</span>
                         <span class="mock-rail-link">ABOUT</span>
                         <span class="mock-rail-link">CONTACT</span>
-                        <div class="mock-rail-note">
-                            <span data-prev-color="secondary">NEXT PICKUP</span>
-                            <strong>Sat, May 16</strong>
-                        </div>
                     </div>
-
-                    <div class="mock-main">
-                        <div class="mock-hero" data-prev-bg="primary" data-prev-color="surface">
-                            <div class="mock-hero-kicker" data-prev-border="surface">BAKED TO ORDER</div>
+                    <div>
+                        <div class="mock-hero">
+                            <div class="mock-hero-kicker">HOMEMADE TO ORDER</div>
                             <div class="mock-hero-h1">FRESH FROM THE HANGAR</div>
-                            <div class="mock-hero-btn" data-prev-border="surface" data-prev-color="surface">ORDER NOW</div>
+                            <div class="mock-hero-btn">ORDER NOW</div>
                         </div>
-                        <div class="mock-ledger" data-prev-bg="surface" data-prev-color="primary" data-prev-border="primary">
-                            <div class="mock-ledger-name" data-prev-color="secondary">CLASSIC ROLL</div>
+                        <div class="mock-ledger">
+                            <div class="mock-ledger-name">CLASSIC ROLL</div>
                             <div class="d-flex justify-content-between align-items-center gap-2">
-                                <span class="small tabular-nums fw-bold">$4.50</span>
-                                <span class="mock-cta-outline" data-prev-border="secondary" data-prev-color="secondary">ADD TO CART</span>
+                                <span class="small fw-bold">$4.50</span>
+                                <span class="mock-cta-outline">ADD TO CART</span>
                             </div>
                         </div>
-                        <div class="mock-accent-band" data-prev-bg="secondary" data-prev-color="surface">
-                            <span>STEP 01 · PICK DATE</span>
-                            <span class="mock-stamp-mini" data-prev-border="surface">PICKUP</span>
+                        <div class="mock-accent-band">
+                            <span>HOW PICKUP WORKS</span>
+                            <span class="mock-stamp-mini">PICKUP</span>
                         </div>
                     </div>
                 </div>
             </div>
+            <button type="submit" class="m-btn m-btn--block mt-3">
+                <span class="m-btn__label">Put this on the site</span>
+            </button>
         </div>
     </div>
 </form>
@@ -389,7 +284,6 @@
     </div>
     <button type="submit" class="btn btn-primary">Save seasonal theme</button>
 </form>
-
 
 @section Scripts {
     <script src="~/js/theme-studio.js" asp-append-version="true"></script>

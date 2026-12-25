@@ -36,7 +36,7 @@ public class MediaController(StoreDbContext db, ImageUploads images) : Controlle
                             x => x.HeroPhotoPath == name || x.DropAlertsPhotoPath == name || x.AboutPhotoPath == name || x.AboutPagePhotoPath == name,
                             cancellationToken) ||
                         await db.SiteThemes.AnyAsync(
-                            x => x.LogoImagePath == name || x.FaviconImagePath == name || x.HeroImagePath == name,
+                            x => x.LogoImagePath == name || x.FaviconImagePath == name,
                             cancellationToken);
 
         // Everything else (hidden products' photos, customers' inspiration photos, and photos added to a bake

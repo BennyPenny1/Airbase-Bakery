@@ -36,7 +36,7 @@
 .owner-pickup-progress {
     min-width: 132px;
     text-align: right;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
 }
 
 .owner-pickup-track {
@@ -53,19 +53,107 @@
     background: var(--color-secondary);
 }
 
-.owner-revenue-callout {
-    padding: var(--sp-4);
-    border-radius: 0px;
-    background: var(--color-surface-tint);
+.next-bake {
+    display: grid;
+    grid-template-columns: minmax(200px, 0.7fr) 2fr;
     border: var(--hairline) solid var(--color-primary);
-    margin-bottom: var(--sp-4);
 }
 
-.owner-revenue-value {
+.next-bake__head {
+    padding: clamp(18px, 2.5vw, 28px);
+    background: var(--color-primary);
+    color: var(--color-surface);
+    font-size: 0.9rem;
+}
+
+.next-bake__when {
+    margin: 0 0 4px;
+    font-weight: 600;
+}
+
+.next-bake__date {
+    margin: 0 0 12px;
+    color: inherit;
     font-family: var(--font-1);
-    font-size: 28px;
+    font-size: clamp(1.75rem, 3vw, 2.4rem);
     font-weight: 500;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.next-bake__body {
+    padding: clamp(18px, 2.5vw, 28px);
+}
+
+.next-bake__flavors {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+    column-gap: 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.next-bake__flavors li {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    align-items: baseline;
+    padding: 6px 0;
+    border-top: 1px solid var(--color-border-soft);
+}
+
+.next-bake__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.setup-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 14px 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.setup-step {
+    display: flex;
+    gap: 12px;
+}
+
+.setup-step.is-done {
+    color: var(--color-muted);
+}
+
+.setup-step__mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.setup-step.is-done .setup-step__mark {
+    background: var(--color-primary);
+    color: var(--color-surface);
+}
+
+.setup-step__link {
     color: var(--color-primary);
+    font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+    .next-bake {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .owner-pickup-progress {
+        width: 100%;
+        text-align: left;
+    }
 }

@@ -1,5 +1,4 @@
 ﻿@page
-@using System.Globalization
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Security
 @using AirbaseBakery.Core.Services
@@ -13,7 +12,6 @@
     string? nextDateIso = nextDrop is not null ? Format.Iso(nextDrop.PickupDay.Date) : null;
     bool isOwner = User.IsInRole(Roles.Owner);
     bool showRequestMode = nextDrop is null;
-    CultureInfo usCulture = CultureInfo.GetCultureInfo("en-US");
 }
 
 <!-- Band 1: Hero (Primary Navy Ground). Heading, photo, and pickup ticket. -->
@@ -31,7 +29,7 @@
                 @if (nextDrop is not null)
                 {
                     <a class="m-btn-2" asp-page="/Catalog" asp-route-date="@nextDateIso">
-                        <span class="m-btn-2__label">Order for @nextDrop.PickupDay.Date.ToString("MMM d", usCulture)</span>
+                        <span class="m-btn-2__label">Order for @Format.Day(nextDrop.PickupDay.Date)</span>
                     </a>
                 }
                 else if (showRequestMode)
@@ -68,7 +66,7 @@
             }
             <p class="m-text-4">
                 @(nextDrop is not null
-                    ? $"Homemade cinnamon rolls scheduled for {nextDrop.PickupDay.Date.ToString("MMM d", usCulture)}."
+                    ? $"Homemade cinnamon rolls scheduled for {Format.Day(nextDrop.PickupDay.Date)}."
                     : $"Homemade from scratch in {Model.StoreConfig.BasedLocation}.")
             </p>
             @if (isOwner)
@@ -88,8 +86,8 @@
                     <dd>
                         @if (nextDrop is not null)
                         {
-                            <span class="m-text-2">@nextDrop.PickupDay.Date.ToString("MMM d", usCulture)</span>
-                            <span class="m-text-6">@nextDrop.PickupDay.Date.ToString("dddd", usCulture)</span>
+                            <span class="m-text-2">@Format.Day(nextDrop.PickupDay.Date)</span>
+                            <span class="m-text-6">@Format.Weekday(nextDrop.PickupDay.Date)</span>
                         }
                         else
                         {
@@ -158,7 +156,7 @@
         <h2 id="tray-heading" class="lockup" data-8b-motion="lockup">
             <span class="m-text-3">Check out the</span>
             <span class="m-text-2 tabular-nums">
-                @(nextDrop is not null ? $"{nextDrop.PickupDay.Date.ToString("MMM d", usCulture)} lineup"
+                @(nextDrop is not null ? $"{Format.Day(nextDrop.PickupDay.Date)} lineup"
                     : Model.Featured.Any(product => product.IsFavorite) ? "Customer favorites"
                     : "Menu")
             </span>
@@ -341,7 +339,7 @@
                 <p class="roast__ticket-head">
                     <span class="m-text-7">Bake ticket</span>
                     <span class="m-text-4 tabular-nums">
-                        @(nextDrop is not null ? nextDrop.PickupDay.Date.ToString("MMM d", usCulture) : "4 steps")
+                        @(nextDrop is not null ? Format.Day(nextDrop.PickupDay.Date) : "4 steps")
                     </span>
                 </p>
                 <div class="roast__cells">

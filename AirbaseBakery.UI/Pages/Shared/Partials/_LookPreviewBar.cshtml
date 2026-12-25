@@ -1,0 +1,34 @@
+@* Lets the owner flip through seasons or themes on the page they are looking at. *@
+@using AirbaseBakery.UI.Infrastructure
+@model LookPreview
+@{
+    (string Key, string Name) previous = Model.Step(-1);
+    (string Key, string Name) next = Model.Step(1);
+}
+<div class="ld-inline-bar look-preview" role="group" aria-label="Trying out a @Model.Noun" hx-boost="false">
+    <a class="ld-inline-bar-btn look-preview__step" href="@Model.UrlFor(previous.Key)" aria-label="Previous @Model.Noun: @previous.Name">
+        <icon name="chevron-right" size="14" class="look-preview__back-arrow"/>
+    </a>
+    <form method="get" action="@Model.Action">
+        @if (Model.ReturnUrl is not null)
+        {
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl"/>
+        }
+        <select class="look-preview__pick" name="@Model.Field" aria-label="Try another @Model.Noun" data-submit-on-change>
+            @foreach ((string key, string name) in Model.Options)
+            {
+                <option value="@key" selected="@(key == Model.CurrentKey)">@name</option>
+            }
+        </select>
+    </form>
+    <a class="ld-inline-bar-btn look-preview__step" href="@Model.UrlFor(next.Key)" aria-label="Next @Model.Noun: @next.Name">
+        <icon name="chevron-right" size="14"/>
+    </a>
+    @if (Model.IsTheme)
+    {
+        <form method="post" asp-page="/Owner/Theme" asp-page-handler="Use" asp-route-key="@Model.CurrentKey">
+            <button type="submit" class="ld-inline-bar-btn is-primary">Use this</button>
+        </form>
+    }
+    <a class="ld-inline-bar-btn @(Model.IsTheme ? string.Empty : "is-primary")" href="@Model.BackUrl">Go back</a>
+</div>

@@ -292,56 +292,95 @@ public class PickupDropsEmailsAndContactTests
     }
 
     [Test]
-    public async Task ThemeStudioSavesCustomColorsAndResetsToDefaults()
+    public async Task ThemeStudioTriesOutSavesAndResetsColors()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        HttpClient visitor = factory.CreateBrowser();
+        var warm = new Dictionary<string, string>
+        {
+            ["Input.PaletteName"] = "Warm Cinnamon",
+            ["Input.PrimaryColor"] = "#2c1e16",
+            ["Input.SurfaceColor"] = "#faf6f0",
+            ["Input.AccentColor"] = "#9e5226"
+        };
+
+        // Keeping a palette doesn't change the site.
+        using HttpResponseMessage kept = await owner.PostFormAsync("/Owner/Theme", warm, "/Owner/Theme?handler=SavePalette");
+        kept.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        SavedThemePalette palette = await factory.QueryDbAsync(db => db.SavedThemePalettes.SingleAsync());
+        palette.Name.Should().Be("Warm Cinnamon");
+        (await visitor.GetStringAsync("/")).Should().Contain("--color-primary:" + SitePalette.Default.Primary);
+
+        // Trying it out changes only what the owner sees, and not the owner's tools.
+        using HttpResponseMessage trying = await owner.GetAsync($"/theme-preview?palette=saved-{palette.Id}&returnUrl=/About");
+        trying.Headers.Location!.OriginalString.Should().Be("/About");
+        (await owner.GetStringAsync("/About")).Should().Contain("--color-primary:#2C1E16").And.Contain("look-preview");
+        (await owner.GetStringAsync("/Owner")).Should().Contain("--color-primary:" + SitePalette.Default.Primary);
+        (await visitor.GetStringAsync("/About")).Should().NotContain("#2C1E16").And.NotContain("look-preview");
+
+        using HttpResponseMessage used = await owner.PostFormAsync(
+            "/Owner/Theme", new Dictionary<string, string>(), $"/Owner/Theme?handler=Use&key=saved-{palette.Id}");
+        used.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await visitor.GetStringAsync("/")).Should()
+            .Contain("--color-primary:#2C1E16")
+            .And.Contain("--color-surface:#FAF6F0")
+            .And.Contain("--color-secondary:#9E5226");
+        (await owner.GetStringAsync("/")).Should().NotContain("look-preview", "using a palette ends the try-out");
+
+        using HttpResponseMessage reset = await owner.PostFormAsync(
+            "/Owner/Theme", new Dictionary<string, string>(), "/Owner/Theme?handler=Reset");
+        reset.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await visitor.GetStringAsync("/")).Should().Contain("--color-primary:" + SitePalette.Default.Primary);
+
+        using HttpResponseMessage deleted = await owner.PostFormAsync(
+            "/Owner/Theme", new Dictionary<string, string>(), $"/Owner/Theme?handler=DeletePalette&id={palette.Id}");
+        deleted.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.SavedThemePalettes.CountAsync())).Should().Be(0);
+    }
+
+    // Colors are written into a style block, so anything that isn't a plain color could change the whole page.
+    [TestCase("red;}body{display:none")]
+    [TestCase("#123456\n")]
+    [TestCase("#12G")]
+    [TestCase("#FBF6EC")] // Text the same color as the paper.
+    public async Task ThemeRefusesColorsThatBreakThePage(string text)
     {
         using var factory = new StoreFactory();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        string themeHtml = await owner.GetStringAsync("/Owner/Theme");
-        themeHtml.Should().Contain("Theme &amp; Logos").And.Contain("Airbase Default").And.NotContain("Homepage hero photo");
-
-        // Save a named custom 3-color palette and verify it activates and persists
-        using HttpResponseMessage savePalette = await owner.PostFormAsync(
+        using HttpResponseMessage response = await owner.PostFormAsync(
             "/Owner/Theme",
             new Dictionary<string, string>
             {
-                ["Input.PaletteName"] = "Warm Cinnamon",
-                ["Input.PrimaryColor"] = "#2c1e16",
-                ["Input.SurfaceColor"] = "#faf6f0",
-                ["Input.SecondaryColor"] = "#9e5226"
+                ["Input.PrimaryColor"] = text, ["Input.SurfaceColor"] = "#FBF6EC", ["Input.AccentColor"] = "#A34E24"
             },
-            "/Owner/Theme?handler=SavePalette");
-        savePalette.StatusCode.Should().Be(HttpStatusCode.Redirect);
+            "/Owner/Theme?handler=Save");
 
-        SavedThemePalette created = await factory.QueryDbAsync(db => db.SavedThemePalettes.SingleAsync());
-        created.Name.Should().Be("Warm Cinnamon");
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "the form is shown again");
+        (await factory.QueryDbAsync(db => db.SiteThemes.CountAsync())).Should().Be(0);
+    }
 
-        string homeHtml = await factory.CreateBrowser().GetStringAsync("/");
-        homeHtml.Should()
-            .Contain("--color-primary:#2c1e16")
-            .And.Contain("--color-surface:#faf6f0")
-            .And.Contain("--color-secondary:#9e5226");
+    [Test]
+    public async Task VisitorsCannotTryOutThemes()
+    {
+        using var factory = new StoreFactory();
+        using HttpResponseMessage response = await factory.CreateBrowser().GetAsync("/theme-preview?palette=berry");
+        response.Headers.Location!.OriginalString.Should().Contain("/Identity/Account/Login");
+    }
 
-        using HttpResponseMessage reset = await owner.PostFormAsync(
-            "/Owner/Theme",
-            new Dictionary<string, string>(),
-            "/Owner/Theme?handler=Reset");
-        reset.StatusCode.Should().Be(HttpStatusCode.Redirect);
-
-        string resetHomeHtml = await factory.CreateBrowser().GetStringAsync("/");
-        resetHomeHtml.Should()
-            .Contain("--color-primary:#1E324A")
-            .And.Contain("--color-surface:#F5F3EE")
-            .And.Contain("--color-secondary:#B87D3B")
-            .And.NotContain("#2c1e16");
-
-        // Delete custom saved palette cleanly
-        using HttpResponseMessage delPalette = await owner.PostFormAsync(
-            "/Owner/Theme",
-            new Dictionary<string, string>(),
-            $"/Owner/Theme?handler=DeletePalette&id={created.Id}");
-        delPalette.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await factory.QueryDbAsync(db => db.SavedThemePalettes.CountAsync())).Should().Be(0);
+    [TestCase("/brand/icon.svg", "image/svg+xml")]
+    [TestCase("/brand/logo.png", "image/png")]
+    [TestCase("/brand/app-180.png", "image/png")]
+    [TestCase("/brand/app-512.png", "image/png")]
+    [TestCase("/site.webmanifest", "application/manifest+json")]
+    public async Task BuiltInLogoIsDrawnForTabsPhonesAndEmails(string address, string type)
+    {
+        using var factory = new StoreFactory();
+        using HttpResponseMessage response = await factory.CreateBrowser().GetAsync(address);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.Should().Be(type);
+        (await response.Content.ReadAsByteArrayAsync()).Length.Should().BeGreaterThan(200);
     }
 
     [Test]
@@ -516,7 +555,7 @@ public class PickupDropsEmailsAndContactTests
         siteCopyResp.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         string privacyHtml = await factory.CreateBrowser().GetStringAsync("/Privacy");
-        privacyHtml.Should().Contain("15 January 2027").And.Contain("RAF Lakenheath, UK");
+        privacyHtml.Should().Contain("January 15, 2027").And.Contain("RAF Lakenheath, UK");
 
         // Enable Maintenance mode in Admin Settings -> guest redirects to /Maintenance, owner still accesses storefront
         using HttpResponseMessage maintResp = await owner.PostFormAsync(

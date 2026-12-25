@@ -27,7 +27,7 @@ public sealed class IdentityEmailSender(IEmailDelivery delivery, EmailBrand bran
 
         try
         {
-            await delivery.SendAsync(CustomerEmails.Account(email, subject, htmlMessage, await brand.GetLogoUrlAsync()));
+            await delivery.SendAsync(CustomerEmails.Account(email, subject, htmlMessage, await brand.GetLookAsync()));
         }
         catch (Exception ex)
         {

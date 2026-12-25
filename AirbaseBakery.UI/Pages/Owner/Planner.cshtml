@@ -19,6 +19,11 @@
                 <span>Print shopping list</span>
             </button>
             <a class="btn btn-outline-primary btn-sm"
+               asp-page="/Owner/Labels"
+               asp-route-date="@Format.Iso(selected.PickupDay.Date)">
+                Box labels
+            </a>
+            <a class="btn btn-outline-primary btn-sm"
                asp-page="/Owner/Orders"
                asp-route-pickupDate="@Format.Iso(selected.PickupDay.Date)">
                 Orders
@@ -36,7 +41,7 @@
 {
     <section class="panel text-center py-5">
         <h2 class="h4 mb-2">No pickup dates scheduled yet</h2>
-        <p class="text-muted mx-auto mb-4" style="max-width: 48ch;">
+        <p class="text-muted mx-auto mb-4 text-measure">
             Schedule a pickup date and add recipe ingredients to your catalog bakes — the Bake Planner will automatically calculate your roll counts and grocery list.
         </p>
         <a class="btn btn-primary d-inline-flex align-items-center gap-2" asp-page="/Owner/PickupDateWizard">
@@ -339,7 +344,7 @@
                                 if (row.HasRecipe)
                                 {
                                     <div class="d-inline-flex align-items-center gap-2">
-                                        <span class="small text-muted tabular-nums">@row.RecipeIngredientCount ing.</span>
+                                        <span class="small text-muted tabular-nums">@row.RecipeIngredientCount ingredient@(row.RecipeIngredientCount == 1 ? "" : "s")</span>
                                         <a class="btn btn-outline-primary btn-sm"
                                            asp-page="/Owner/ProductEdit"
                                            asp-route-id="@prodId">Edit recipe</a>

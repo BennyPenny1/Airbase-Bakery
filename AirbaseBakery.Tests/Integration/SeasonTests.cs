@@ -103,7 +103,7 @@ public class SeasonTests
     {
         using StoreFactory factory = On(2027, 11, 2);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        const string bar = "aria-label=\"Season preview\"";
+        const string bar = "aria-label=\"Trying out a season\"";
 
         (await owner.GetStringAsync("/About?season=christmas")).Should()
             .Contain(bar)
@@ -119,7 +119,7 @@ public class SeasonTests
     {
         using StoreFactory factory = On(2027, 10, 8);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        WebUtility.HtmlDecode(await owner.GetStringAsync(ThemePage)).Should().Contain("1 Oct – 31 Oct 2027");
+        WebUtility.HtmlDecode(await owner.GetStringAsync(ThemePage)).Should().Contain("Oct 1 – Oct 31, 2027");
 
         await SaveAsync("true", "christmas");
         (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain(OwnerBanner);
@@ -187,7 +187,7 @@ public class SeasonTests
         using StoreFactory factory = On(2027, 10, 8);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         const string editor = "/Owner/ProductEdit";
-        WebUtility.HtmlDecode(await owner.GetStringAsync(editor)).Should().Contain("value=\"halloween\"").And.Contain("1 Oct – 31 Oct 2027");
+        WebUtility.HtmlDecode(await owner.GetStringAsync(editor)).Should().Contain("value=\"halloween\"").And.Contain("Oct 1 – Oct 31, 2027");
 
         await owner.PostFormAsync(
             editor,

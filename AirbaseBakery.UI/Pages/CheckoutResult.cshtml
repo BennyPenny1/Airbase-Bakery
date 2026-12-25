@@ -10,7 +10,7 @@
     }
 }
 <div class="panel text-center mx-auto py-5 checkout-result-panel @(Model.PaymentConfirmed ? "is-confirmed" : Model.Cancelled ? "is-cancelled" : "is-processing")">
-    <icon name="brand-mark" class="w-25 mb-3"/>
+    <icon name="brand-mark" class="mb-3" size="72"/>
     @if (Model.Cancelled)
     {
         <div class="mb-2">

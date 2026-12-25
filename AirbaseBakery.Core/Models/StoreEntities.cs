@@ -875,9 +875,7 @@ public class ContactMessage
 }
 
 /// <summary>
-/// Owner-editable 3-color Little Drum theme tokens and logo uploads.
-/// Null fields fall back to Airbase Bakery defaults (#1E324A, #F5F3EE, #B87D3B).
-/// Always stored as a single row (Id = 1).
+/// The owner's three colors and logos, always a single row (Id = 1). Blank colors fall back to <see cref="SitePalette.Default"/>.
 /// </summary>
 public class SiteTheme
 {
@@ -885,50 +883,30 @@ public class SiteTheme
 
     public int Id { get; set; } = SettingsId;
 
-    // 3 core Little Drum tokens: PrimaryColor (Primary/Ink), BackgroundColor (Surface/Paper), AccentColor (Secondary/Accent).
-    // Additional columns are retained for EF Core schema compatibility with existing migrations.
-    [MaxLength(16)] public string? PrimaryColor { get; set; }
-    [MaxLength(16)] public string? PrimaryDarkColor { get; set; }
-    [MaxLength(16)] public string? AccentColor { get; set; }
-    [MaxLength(16)] public string? AccentTextColor { get; set; }
-    [MaxLength(16)] public string? HighlightColor { get; set; }
-    [MaxLength(16)] public string? SandColor { get; set; }
-    [MaxLength(16)] public string? BackgroundColor { get; set; }
-    [MaxLength(16)] public string? SurfaceColor { get; set; }
-    [MaxLength(16)] public string? TextColor { get; set; }
-    [MaxLength(16)] public string? MutedTextColor { get; set; }
-    [MaxLength(16)] public string? BorderColor { get; set; }
-    [MaxLength(16)] public string? SuccessColor { get; set; }
-    [MaxLength(16)] public string? WarningColor { get; set; }
+    [MaxLength(7)] public string? PrimaryColor { get; set; }
+    [MaxLength(7)] public string? SurfaceColor { get; set; }
+    [MaxLength(7)] public string? AccentColor { get; set; }
 
-    [MaxLength(16)] public string? TertiaryColor { get; set; }
-    [MaxLength(16)] public string? AccentSunflowerColor { get; set; }
-    [MaxLength(16)] public string? AccentButterColor { get; set; }
-    [MaxLength(16)] public string? AccentOrangeColor { get; set; }
-    [MaxLength(16)] public string? AccentFuchsiaColor { get; set; }
-    [MaxLength(16)] public string? AccentIceColor { get; set; }
-    [MaxLength(16)] public string? AccentCyanColor { get; set; }
-    [MaxLength(16)] public string? AccentBlushColor { get; set; }
-    [MaxLength(16)] public string? AccentLavenderColor { get; set; }
-    [MaxLength(16)] public string? WineColor { get; set; }
-    [MaxLength(16)] public string? MidnightColor { get; set; }
-
-    /// <summary>Main brand emblem / navbar &amp; footer logo (framed 1:1 circle, 64x64 viewBox).</summary>
+    /// <summary>Main logo, shown in a circle.</summary>
     [MaxLength(64)] public string? LogoImagePath { get; set; }
 
-    /// <summary>Browser tab favicon / app icon (framed 1:1 square).</summary>
+    /// <summary>Browser tab icon. Blank uses the main logo.</summary>
     [MaxLength(64)] public string? FaviconImagePath { get; set; }
 
-    /// <summary>Optional homepage hero illustration/photo override (unused; preserved for schema compatibility).</summary>
-    [MaxLength(64)] public string? HeroImagePath { get; set; }
-
-    [MaxLength(64)] public string? PresetName { get; set; }
-
-    /// <summary>Optional active saved palette Id (null = Airbase Default).</summary>
-    public int? ActivePaletteId { get; set; }
+    /// <summary>The colors in use, including while no theme has been saved.</summary>
+    public static SitePalette PaletteOf(SiteTheme? theme)
+    {
+        static string Pick(string? saved, string fallback) => SitePalette.IsHex(saved) ? saved! : fallback;
+        return new SitePalette(
+            string.Empty,
+            string.Empty,
+            Pick(theme?.PrimaryColor, SitePalette.Default.Primary),
+            Pick(theme?.SurfaceColor, SitePalette.Default.Surface),
+            Pick(theme?.AccentColor, SitePalette.Default.Accent));
+    }
 }
 
-/// <summary>An owner-saved 3-color palette in Theme Studio (in addition to the built-in Airbase Default palette).</summary>
+/// <summary>Three colors the owner named and kept, listed beside <see cref="SitePalette.BuiltIn"/>.</summary>
 public class SavedThemePalette
 {
     public int Id { get; set; }
@@ -937,31 +915,11 @@ public class SavedThemePalette
     [MaxLength(80)]
     public string Name { get; set; } = string.Empty;
 
-    [Required, MaxLength(16)] public string PrimaryColor { get; set; } = "#1E324A";
-    [Required, MaxLength(16)] public string PrimaryDarkColor { get; set; } = "#1E324A";
-    [Required, MaxLength(16)] public string AccentColor { get; set; } = "#B87D3B";
-    [Required, MaxLength(16)] public string AccentTextColor { get; set; } = "#B87D3B";
-    [Required, MaxLength(16)] public string HighlightColor { get; set; } = "#B87D3B";
-    [Required, MaxLength(16)] public string SandColor { get; set; } = "#F5F3EE";
-    [Required, MaxLength(16)] public string BackgroundColor { get; set; } = "#F5F3EE";
-    [Required, MaxLength(16)] public string SurfaceColor { get; set; } = "#F5F3EE";
-    [Required, MaxLength(16)] public string TextColor { get; set; } = "#1E324A";
-    [Required, MaxLength(16)] public string MutedTextColor { get; set; } = "#4B5D73";
-    [Required, MaxLength(16)] public string BorderColor { get; set; } = "#1E324A";
-    [Required, MaxLength(16)] public string SuccessColor { get; set; } = "#1E324A";
-    [Required, MaxLength(16)] public string WarningColor { get; set; } = "#B87D3B";
-
-    [Required, MaxLength(16)] public string TertiaryColor { get; set; } = "#1E324A";
-    [Required, MaxLength(16)] public string AccentSunflowerColor { get; set; } = "#B87D3B";
-    [Required, MaxLength(16)] public string AccentButterColor { get; set; } = "#F5F3EE";
-    [Required, MaxLength(16)] public string AccentOrangeColor { get; set; } = "#B87D3B";
-    [Required, MaxLength(16)] public string AccentFuchsiaColor { get; set; } = "#B87D3B";
-    [Required, MaxLength(16)] public string AccentIceColor { get; set; } = "#F5F3EE";
-    [Required, MaxLength(16)] public string AccentCyanColor { get; set; } = "#B87D3B";
-    [Required, MaxLength(16)] public string AccentBlushColor { get; set; } = "#F5F3EE";
-    [Required, MaxLength(16)] public string AccentLavenderColor { get; set; } = "#1E324A";
-    [Required, MaxLength(16)] public string WineColor { get; set; } = "#8C2D2D";
-    [Required, MaxLength(16)] public string MidnightColor { get; set; } = "#1E324A";
+    [Required, MaxLength(7)] public string PrimaryColor { get; set; } = string.Empty;
+    [Required, MaxLength(7)] public string SurfaceColor { get; set; } = string.Empty;
+    [Required, MaxLength(7)] public string AccentColor { get; set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    public SitePalette ToPalette() => new($"saved-{Id}", Name, PrimaryColor, SurfaceColor, AccentColor);
 }

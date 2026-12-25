@@ -3,6 +3,7 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.UI.Infrastructure
+@inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model AirbaseBakery.UI.Pages.Owner.CustomRequestsModel
 @{
     ViewData["Title"] = "Custom requests";
@@ -118,7 +119,7 @@
             <div class="d-flex flex-column gap-2">
                 @foreach (var tr in Model.TallyRequests)
                 {
-                    <article class="p-3 border" style="background: var(--color-surface-tint);">
+                    <article class="p-3 border surface-tint">
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
                             <div>
                                 <strong>@tr.Name</strong>
@@ -127,13 +128,13 @@
                             <div class="d-flex align-items-center gap-2">
                                 @if (tr.TargetPickupDay is { } td)
                                 {
-                                    <span class="m-badge m-badge--outline-accent">For @td.Date.ToString("MMM d")</span>
+                                    <span class="m-badge m-badge--outline-accent">For @Format.Day(td.Date)</span>
                                 }
                                 else
                                 {
                                     <span class="m-badge">Next pickup tally</span>
                                 }
-                                <span class="small text-muted">@Format.Timestamp(tr.CreatedAt)</span>
+                                <span class="small text-muted">@Format.Timestamp(Clock.Local(tr.CreatedAt))</span>
                             </div>
                         </div>
                         @if (tr.Items.Count > 0)
@@ -220,7 +221,7 @@ else
                                 <strong>@(req.ApproximateDate is { } approx ? Format.LongDate(approx) : "Flexible")</strong>
                             </span>
                             <span aria-hidden="true">&middot;</span>
-                            <span>Received @Format.Timestamp(req.CreatedAt)</span>
+                            <span>Received @Format.Timestamp(Clock.Local(req.CreatedAt))</span>
                         </div>
                     </div>
 
@@ -337,11 +338,11 @@ else
                                     </div>
                                     @if (req.QuotedAt is { } qAt)
                                     {
-                                        <div class="small text-muted">Quote sent @Format.Timestamp(qAt)</div>
+                                        <div class="small text-muted">Quote sent @Format.Timestamp(Clock.Local(qAt))</div>
                                     }
                                     @if (req.CustomerRespondedAt is { } respAt)
                                     {
-                                        <div class="small text-muted">Customer responded @Format.Timestamp(respAt)</div>
+                                        <div class="small text-muted">Customer responded @Format.Timestamp(Clock.Local(respAt))</div>
                                     }
                                     @if (req.Status == CustomRequestStatuses.Quoted && !string.IsNullOrWhiteSpace(req.QuoteToken))
                                     {
@@ -673,7 +674,7 @@ else
                             Email customer a quick question
                         </a>
                         <details class="d-inline-block">
-                            <summary class="small text-danger" style="cursor: pointer;">Decline request</summary>
+                            <summary class="small text-danger">Decline request</summary>
                             <form method="post" asp-page-handler="Decline" class="mt-2 p-3 border bg-white" style="min-width: min(320px, 100%);">
                                 <input type="hidden" name="requestId" value="@req.Id"/>
                                 <label class="form-label small mb-1" for="quick-decline-@req.Id">Polite note <span class="text-muted">(optional)</span></label>

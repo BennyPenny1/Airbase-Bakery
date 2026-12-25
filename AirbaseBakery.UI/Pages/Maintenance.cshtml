@@ -13,8 +13,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <meta name="robots" content="noindex"/>
     <title>Back Soon · Airbase Bakery</title>
-    <meta name="theme-color" content="@theme.Primary"/>
-    <link rel="icon" href="@(theme.FaviconUrl ?? "~/img/brand-icon.svg")" asp-append-version="true"/>
+    <meta name="theme-color" content="@theme.Palette.Primary"/>
+    <link rel="icon" href="@theme.IconUrl"/>
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true"/>
     <link rel="stylesheet" href="~/AirbaseBakery.UI.styles.css" asp-append-version="true"/>
     <style>@Html.Raw(theme.ThemeCss())</style>
@@ -34,7 +34,7 @@
                     @Model.SignMessage
                     @if (Model.BackDate != default)
                     {
-                        <br /><text>We expect to reopen on <strong>@Model.BackDate.ToString("MMMM d, yyyy")</strong>.</text>
+                        <br /><text>We expect to reopen on <strong>@Model.BackDate.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</strong>.</text>
                     }
                 </p>
                 @if (!string.IsNullOrWhiteSpace(Model.SignFooterNote))

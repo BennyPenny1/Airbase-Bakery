@@ -438,6 +438,16 @@
     color: var(--color-primary);
 }
 
+@media (max-width: 575.98px) {
+    .stat-card {
+        padding: 1rem;
+    }
+
+    .stat-card .value {
+        font-size: 1.6rem;
+    }
+}
+
 .stat-card.attention .value {
     color: var(--color-secondary);
 }
@@ -602,4 +612,10 @@
 /* Keeps hidden header text inside the scrolling box; otherwise it makes the whole page scroll sideways on phones. */
 .table-responsive {
     position: relative;
+}
+
+/* An approved custom order waiting to be paid */
+.panel.quote-panel {
+    background: var(--color-surface-brass);
+    border: var(--hairline) solid var(--color-secondary);
 }

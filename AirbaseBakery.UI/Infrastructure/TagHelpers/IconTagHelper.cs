@@ -1,16 +1,14 @@
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Razor.TagHelpers;
-using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Infrastructure.TagHelpers;
 
 /// <summary>
-/// Renders a vector icon from the shared <c>/img/icons.svg</c> sprite, or the configured
-/// <see cref="BrandingOptions.SafeLogoUrl"/> when <see cref="Name"/> is <c>brand-mark</c>.
+/// Renders a vector icon from the shared <c>/img/icons.svg</c> sprite, or the
+/// uploaded logo when <see cref="Name"/> is <c>brand-mark</c>.
 /// </summary>
 [HtmlTargetElement("icon", TagStructure = TagStructure.WithoutEndTag)]
 public sealed class IconTagHelper(
-    IOptions<BrandingOptions> branding,
     SiteThemeReader themeReader,
     IFileVersionProvider fileVersionProvider) : TagHelper
 {
@@ -52,7 +50,7 @@ public sealed class IconTagHelper(
         if (iconName == "brand-mark")
         {
             ResolvedTheme resolved = await themeReader.GetAsync();
-            string? logoUrl = resolved.LogoUrl ?? branding.Value.SafeLogoUrl;
+            string? logoUrl = resolved.LogoUrl;
             if (!string.IsNullOrWhiteSpace(logoUrl))
             {
                 output.TagName = "img";

@@ -117,7 +117,7 @@
                 </div>
             }
 
-            <form method="post" asp-page-handler="AddChannel" id="add-channel-form" class="p-3 border" style="background: var(--ab-surface-subtle);">
+            <form method="post" asp-page-handler="AddChannel" id="add-channel-form" class="p-3 border surface-tint">
                 <h3 class="h6 mb-3">Add a contact channel</h3>
                 <div class="row g-3">
                     <div class="col-sm-6">
@@ -192,7 +192,7 @@
             </p>
 
             <form method="post" asp-page-handler="SaveMaintenance" id="maintenance-form">
-                <div class="d-flex align-items-center justify-content-between gap-3 mb-3 p-3 border" style="background: var(--color-surface-tint);">
+                <div class="d-flex align-items-center justify-content-between gap-3 mb-3 p-3 border surface-tint">
                     <label class="fw-semibold small mb-0" for="maint-enabled">Show Back Soon maintenance page to visitors</label>
                     <div class="form-check form-switch fs-5 mb-0 flex-shrink-0">
                         <input class="form-check-input" asp-for="Maintenance.Enabled" role="switch" id="maint-enabled"/>
@@ -212,7 +212,7 @@
                 </div>
                 <div class="row g-2 mb-3">
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="Maintenance.BackDate" for="maint-date">Expected reopen date</label>
+                        <label class="form-label small" asp-for="Maintenance.BackDate" for="maint-date">Reopens on</label>
                         <input class="form-control form-control-sm" asp-for="Maintenance.BackDate" id="maint-date" type="date"/>
                     </div>
                     <div class="col-sm-6">
@@ -222,7 +222,7 @@
                 </div>
 
                 <!-- Live Hanging Sign Preview -->
-                <div class="p-3 mb-3 border text-center" style="background: var(--color-surface-brass);">
+                <div class="p-3 mb-3 border text-center surface-brass">
                     <div class="small fw-bold text-uppercase mb-2" style="letter-spacing: 0.1em; color: var(--color-secondary);">Live sign preview</div>
                     <div class="d-inline-block position-relative pt-3" style="max-width: 100%; width: 320px;">
                         <svg viewBox="0 0 100 22" style="width: 84px; height: 18px; display: block; margin: -12px auto 0;" aria-hidden="true">
@@ -236,7 +236,7 @@
                             <div class="small fw-bold mb-2" id="maint-prev-date">
                                 @(Model.Maintenance.BackDate is { } bd ? $"Reopening {bd:MMMM d, yyyy}" : "")
                             </div>
-                            <div class="small fst-italic" style="color: var(--color-secondary);" id="maint-prev-footer">@(Model.Maintenance.FooterNote ?? "see you next pickup day!")</div>
+                            <div class="small fst-italic text-accent" id="maint-prev-footer">@(Model.Maintenance.FooterNote ?? "see you next pickup day!")</div>
                         </div>
                     </div>
                 </div>

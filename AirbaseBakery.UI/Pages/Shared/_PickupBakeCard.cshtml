@@ -90,7 +90,7 @@
         @if (item.IsSoldOut)
         {
             <div class="bake-soldout-scrim">
-                <span class="bake-soldout-tag">Sold out for @day.PickupDay.Date.ToString("MMM d")</span>
+                <span class="bake-soldout-tag">Sold out for @Format.Day(day.PickupDay.Date)</span>
             </div>
         }
     </div>

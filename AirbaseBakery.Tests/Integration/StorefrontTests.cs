@@ -122,27 +122,18 @@ public partial class StorefrontTests
     }
 
     [Test]
-    public async Task ConfiguredBrandingReachesThePage()
+    public async Task ConfiguredLogoReachesThePage()
     {
         using var factory = new StoreFactory(
             new Dictionary<string, string?>
             {
-                ["Branding:LogoUrl"] = "/img/logo.png",
-                ["Branding:Colors:Primary"] = "#336699",
-                ["Branding:Colors:Background"] = "#faf1e2",
-                ["Branding:Colors:MutedText"] = "#354050",
-                ["Branding:Colors:Text"] = "#234"
+                ["Branding:LogoUrl"] = "/img/logo.png"
             });
 
         string page = await factory.CreateBrowser().GetStringAsync("/");
 
         page.Should()
             .Contain("src=\"/img/logo.png\"")
-            .And.Contain("--ab-blue-700:#336699")
-            .And.Contain("--bs-primary-rgb:51, 102, 153")
-            .And.Contain("--ab-cream:#faf1e2")
-            .And.Contain("--ab-muted:#354050")
-            .And.Contain("--ab-ink:#234")
             .And.Contain("rel=\"icon\" href=\"/img/logo.png\"", "the tab uses the configured logo");
     }
 

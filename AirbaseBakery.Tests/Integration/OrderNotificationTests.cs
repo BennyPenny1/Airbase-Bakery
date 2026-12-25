@@ -60,7 +60,7 @@ public class OrderNotificationTests
         EmailMessage message = email.Sent.Should().ContainSingle().Subject;
         message.To.Should().Be("owner@example.com");
         message.Subject.Should().Be($"Paid pickup order #{order.Id}");
-        message.PlainText.Should().Contain("2 x Roll").And.Contain("$8.50").And.Contain("4 April 2030");
+        message.PlainText.Should().Contain("2 x Roll").And.Contain("$8.50").And.Contain("April 4, 2030");
         order.NotificationSentAt.Should().NotBeNull();
         order.NotificationError.Should().BeNull();
     }

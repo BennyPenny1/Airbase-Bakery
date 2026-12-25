@@ -115,9 +115,9 @@
 
 :root {
     /* Core 3-Color System (Admin Configurable) */
-    --color-primary: #1E324A;       /* Heritage Air Force Slate-Navy (ink, hairlines, dark grounds) */
-    --color-surface: #F5F3EE;       /* Warm Flight-Log Parchment (paper ground, text on dark/accent) */
-    --color-secondary: #B87D3B;     /* Aviation Wing Brass (kickers, outlined buttons, active nav, accent grounds) */
+    --color-primary: #1B2F4B;       /* Air Force navy: words, rules, dark grounds */
+    --color-surface: #FBF6EC;       /* Icing cream: the paper, and words on dark or accent grounds */
+    --color-secondary: #A34E24;     /* Baked cinnamon: buttons, small labels, accent grounds */
 
     /* Derived Aliases (match DESIGN.md & Little Drum) */
     --color-on-surface: var(--color-primary);
@@ -163,21 +163,7 @@
     --sp-12: 48px;
     --sp-16: 64px;
 
-    /* Bootstrap & legacy --ab-* compatibility bridge */
-    --ab-blue-700: var(--color-primary);
-    --ab-blue-900: var(--color-primary);
-    --ab-cream: var(--color-surface);
-    --ab-surface: var(--color-surface);
-    --ab-ink: var(--color-primary);
-    --ab-muted: var(--color-muted);
-    --ab-border: var(--color-primary);
-    --ab-radius: 0px;
-    --ab-radius-sm: 0px;
-    --ab-radius-lg: 0px;
-    --ab-shadow: none;
-    --ab-serif: var(--font-1);
-    --ab-sans: var(--font-2);
-
+    /* Bootstrap */
     --bs-body-font-family: var(--font-2);
     --bs-body-bg: var(--color-surface);
     --bs-body-color: var(--color-primary);

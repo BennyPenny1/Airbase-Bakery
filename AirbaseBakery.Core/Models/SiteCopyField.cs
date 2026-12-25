@@ -45,18 +45,16 @@ public sealed class SiteCopyField
     public string? Get(SiteCopy copy) => (string?)property.GetValue(copy);
 
     /// <summary>Saves trimmed text; blank clears the field so the default (or nothing) shows.</summary>
-    public void Set(SiteCopy copy, string? value) => property.SetValue(copy, Clean(value));
+    public void Set(SiteCopy copy, string? value) => property.SetValue(copy, value.TrimToNull());
 
     /// <summary>The text a customer sees for a stored value.</summary>
-    public string Display(string? value) => Clean(value) ?? DefaultText ?? string.Empty;
+    public string Display(string? value) => value.TrimToNull() ?? DefaultText ?? string.Empty;
 
     /// <summary>Checks a new value against the property's validation attributes; null when it is valid.</summary>
     public string? Validate(string? value)
     {
         var errors = new List<ValidationResult>();
         var context = new ValidationContext(new SiteCopy()) { MemberName = Key, DisplayName = Label };
-        return Validator.TryValidateProperty(Clean(value), context, errors) ? null : errors[0].ErrorMessage;
+        return Validator.TryValidateProperty(value.TrimToNull(), context, errors) ? null : errors[0].ErrorMessage;
     }
-
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

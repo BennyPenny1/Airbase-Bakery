@@ -19,7 +19,8 @@ public class OrdersModel(
     StripeRefunds stripeRefunds,
     StoreCalendar calendar,
     ImageUploads images,
-    TimeProvider clock) : PageModel
+    TimeProvider clock,
+    OrderCustomers orderCustomers) : PageModel
 {
     public const string ToPrepare = "prepare";
     public const string All = "all";
@@ -63,7 +64,7 @@ public class OrdersModel(
 
     public int NewRequestCount { get; private set; }
     public int UnreadMessageCount { get; private set; }
-    public Dictionary<string, string?> CustomerEmails { get; private set; } = [];
+    public Dictionary<int, OrderCustomer> Customers { get; private set; } = [];
 
     public async Task<IActionResult> OnGetAsync()
     {
@@ -110,7 +111,8 @@ public class OrdersModel(
                     .ThenBy(x => x.Id);
         }
 
-        Orders = await query.Take(200).ToListAsync();
+        // Only the full history is cut short: the baking totals must count every order.
+        Orders = await (Tab == All && PickupDate is null ? query.Take(200) : query).ToListAsync();
         if (PickupDate is not null || Tab != All)
         {
             PrepSummary = Orders
@@ -123,8 +125,7 @@ public class OrdersModel(
                 .ToList();
         }
 
-        var ids = Orders.Select(x => x.CustomerId).Distinct().ToList();
-        CustomerEmails = await db.Users.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Email);
+        Customers = await orderCustomers.FindAsync(Orders);
         return Page();
     }
 
@@ -298,8 +299,8 @@ public class OrdersModel(
                 ProductName = product?.Name ?? CustomOrder,
                 Quantity = Input.Quantity!.Value,
                 UnitCostCents = product?.UnitCostCents,
-                Customer = Clean(Input.Customer),
-                Note = Clean(Input.Note),
+                Customer = Input.Customer.TrimToNull(),
+                Note = Input.Note.TrimToNull(),
                 CreatedAt = clock.GetUtcNow()
             });
         await db.SaveChangesAsync();
@@ -393,6 +394,4 @@ public class OrdersModel(
         PaymentsAllTimeCents = all.Sum(p => p.AmountCents);
         Payments30DaysCents = all.Where(p => p.Date > since).Sum(p => p.AmountCents);
     }
-
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

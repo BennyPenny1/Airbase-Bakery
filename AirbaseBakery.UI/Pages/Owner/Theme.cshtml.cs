@@ -18,52 +18,44 @@ public class ThemeModel(
     StoreCalendar calendar,
     TimeProvider clock) : PageModel
 {
-    public sealed record PaletteView(
-        int? Id,
-        string Key,
-        string Name,
-        bool IsBuiltIn,
-        string Primary,
-        string Surface,
-        string Secondary);
-
-    public static readonly PaletteView DefaultPalette = new(
-        null,
-        "airbase-default",
-        "Airbase Default",
-        true,
-        SiteThemeReader.DefaultPrimary,
-        SiteThemeReader.DefaultSurface,
-        SiteThemeReader.DefaultSecondary);
-
     [BindProperty]
     public ThemeInput Input { get; set; } = new();
 
     public ResolvedTheme CurrentTheme { get; private set; } = null!;
-    public List<PaletteView> Palettes { get; private set; } = [];
-    public int? ActivePaletteId { get; private set; }
+    public IReadOnlyList<SitePalette> Palettes { get; private set; } = [];
     public string PhotoSizeLimit => images.SizeLimit;
     public DateOnly Today => calendar.Today;
     public bool SeasonalThemeEnabled { get; private set; }
     public IReadOnlyList<string> DisabledSeasonKeys { get; private set; } = [];
 
+    public bool IsInUse(SitePalette palette) => palette.LooksLike(CurrentTheme.Palette);
+
+    /// <summary>The owner's own palettes can be deleted; the built-in ones can't.</summary>
+    public static int? SavedId(SitePalette palette) =>
+        palette.Key.StartsWith("saved-", StringComparison.Ordinal) ? int.Parse(palette.Key["saved-".Length..]) : null;
+
     public class ThemeInput
     {
-        public int? EditingPaletteId { get; set; }
-
         [StringLength(80)]
+        [Display(Name = "Name")]
         public string? PaletteName { get; set; }
 
-        [Required] public string PrimaryColor { get; set; } = DefaultPalette.Primary;
-        [Required] public string SurfaceColor { get; set; } = DefaultPalette.Surface;
-        [Required] public string SecondaryColor { get; set; } = DefaultPalette.Secondary;
-        public string? PresetName { get; set; }
+        [Required] public string PrimaryColor { get; set; } = SitePalette.Default.Primary;
+        [Required] public string SurfaceColor { get; set; } = SitePalette.Default.Surface;
+        [Required] public string AccentColor { get; set; } = SitePalette.Default.Accent;
 
         public IFormFile? LogoFile { get; set; }
         public bool RemoveLogo { get; set; }
 
         public IFormFile? FaviconFile { get; set; }
         public bool RemoveFavicon { get; set; }
+
+        public SitePalette ToPalette() => new(
+            string.Empty,
+            (PaletteName ?? string.Empty).Trim(),
+            SitePalette.Canonical(PrimaryColor),
+            SitePalette.Canonical(SurfaceColor),
+            SitePalette.Canonical(AccentColor));
     }
 
     public async Task OnGetAsync()
@@ -71,151 +63,105 @@ public class ThemeModel(
         await LoadStateAsync();
         Input = new ThemeInput
         {
-            EditingPaletteId = ActivePaletteId,
-            PaletteName = ActivePaletteId is { } id
-                ? Palettes.FirstOrDefault(p => p.Id == id)?.Name
-                : null,
-            PrimaryColor = CurrentTheme.Primary,
-            SurfaceColor = CurrentTheme.Surface,
-            SecondaryColor = CurrentTheme.Secondary,
-            PresetName = CurrentTheme.PresetName ?? DefaultPalette.Key
+            PrimaryColor = CurrentTheme.Palette.Primary,
+            SurfaceColor = CurrentTheme.Palette.Surface,
+            AccentColor = CurrentTheme.Palette.Accent
         };
     }
 
     public async Task<IActionResult> OnPostSaveAsync()
     {
-        ValidateAllColors();
+        ValidateColors();
         string? newLogo = await TryUploadAsync(Input.LogoFile, "Input.LogoFile");
         string? newFavicon = await TryUploadAsync(Input.FaviconFile, "Input.FaviconFile");
-
         if (!ModelState.IsValid)
         {
             await DeleteIfPresentAsync(newLogo);
             await DeleteIfPresentAsync(newFavicon);
-            await LoadStateAsync();
-            return Page();
+            return await ShowAgainAsync();
         }
 
-        SiteTheme entity = await GetOrCreateThemeEntityAsync();
-        ApplyColorsToEntity(entity, Input);
-        entity.ActivePaletteId = Input.EditingPaletteId;
-        entity.PresetName = Input.EditingPaletteId is { } pid
-            ? $"palette-{pid}"
-            : (string.IsNullOrWhiteSpace(Input.PresetName) ? DefaultPalette.Key : Input.PresetName.Trim());
-
-        var oldFilesToDelete = new List<string>();
-        if (newLogo is not null)
-        {
-            if (entity.LogoImagePath is not null) oldFilesToDelete.Add(entity.LogoImagePath);
-            entity.LogoImagePath = newLogo;
-        }
-        else if (Input.RemoveLogo && entity.LogoImagePath is not null)
-        {
-            oldFilesToDelete.Add(entity.LogoImagePath);
-            entity.LogoImagePath = null;
-        }
-
-        if (newFavicon is not null)
-        {
-            if (entity.FaviconImagePath is not null) oldFilesToDelete.Add(entity.FaviconImagePath);
-            entity.FaviconImagePath = newFavicon;
-        }
-        else if (Input.RemoveFavicon && entity.FaviconImagePath is not null)
-        {
-            oldFilesToDelete.Add(entity.FaviconImagePath);
-            entity.FaviconImagePath = null;
-        }
-
-        if (Input.EditingPaletteId is { } editId)
-        {
-            SavedThemePalette? saved = await db.SavedThemePalettes.FirstOrDefaultAsync(p => p.Id == editId);
-            if (saved is not null)
-            {
-                if (!string.IsNullOrWhiteSpace(Input.PaletteName))
-                {
-                    saved.Name = Input.PaletteName.Trim();
-                }
-
-                CopyColorsToPalette(saved, Input);
-            }
-        }
-
+        SiteTheme theme = await GetOrCreateThemeAsync();
+        Apply(theme, Input.ToPalette());
+        (string? oldLogo, string? oldFavicon) = (theme.LogoImagePath, theme.FaviconImagePath);
+        theme.LogoImagePath = newLogo ?? (Input.RemoveLogo ? null : oldLogo);
+        theme.FaviconImagePath = newFavicon ?? (Input.RemoveFavicon ? null : oldFavicon);
         await db.SaveChangesAsync();
-        foreach (string oldPath in oldFilesToDelete)
+        if (theme.LogoImagePath != oldLogo)
         {
-            await images.DeleteAsync(oldPath);
+            await DeleteIfPresentAsync(oldLogo);
         }
 
-        TempData.Success("Theme colors and logos updated across your storefront.");
+        if (theme.FaviconImagePath != oldFavicon)
+        {
+            await DeleteIfPresentAsync(oldFavicon);
+        }
+
+        StopTryingOut();
+        TempData.Success("Your colors and logos are live on the site.");
         return RedirectToPage();
     }
 
+    /// <summary>Puts one of the listed palettes on the site, from its card or from the bar on the storefront.</summary>
+    public async Task<IActionResult> OnPostUseAsync(string? key)
+    {
+        if (await themeReader.FindPaletteAsync(key) is not { } palette)
+        {
+            TempData.Error("That palette no longer exists.");
+            return RedirectToPage();
+        }
+
+        Apply(await GetOrCreateThemeAsync(), palette);
+        await db.SaveChangesAsync();
+        StopTryingOut();
+        TempData.Success($"\u201c{palette.Name}\u201d is live on the site.");
+        return RedirectToPage();
+    }
+
+    /// <summary>Keeps the three colors under a name, without changing the site. The same name again replaces it.</summary>
     public async Task<IActionResult> OnPostSavePaletteAsync()
     {
-        ValidateAllColors();
+        ValidateColors();
         string name = (Input.PaletteName ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(name))
+        if (name.Length == 0)
         {
-            ModelState.AddModelError("Input.PaletteName", "Enter a name for your saved palette.");
+            ModelState.AddModelError("Input.PaletteName", "Enter a name for these colors.");
         }
-        else if (string.Equals(name, DefaultPalette.Name, StringComparison.OrdinalIgnoreCase))
+        else if (SitePalette.BuiltIn.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
-            ModelState.AddModelError("Input.PaletteName", "Airbase Default is the built-in default palette. Choose a different name.");
+            ModelState.AddModelError("Input.PaletteName", $"\u201c{name}\u201d is a built-in palette. Choose a different name.");
         }
 
         if (!ModelState.IsValid)
         {
-            await LoadStateAsync();
-            return Page();
+            return await ShowAgainAsync();
         }
 
-        SavedThemePalette? palette = null;
-        if (Input.EditingPaletteId is { } editId)
+        SavedThemePalette? saved = (await db.SavedThemePalettes.ToListAsync())
+            .FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (saved is null)
         {
-            palette = await db.SavedThemePalettes.FirstOrDefaultAsync(p => p.Id == editId);
+            saved = new SavedThemePalette { CreatedAt = clock.GetUtcNow() };
+            db.SavedThemePalettes.Add(saved);
         }
 
-        bool isNew = palette is null;
-        if (palette is null)
-        {
-            palette = new SavedThemePalette
-            {
-                CreatedAt = clock.GetUtcNow()
-            };
-            db.SavedThemePalettes.Add(palette);
-        }
-
-        palette.Name = name;
-        CopyColorsToPalette(palette, Input);
+        SitePalette colors = Input.ToPalette();
+        saved.Name = name;
+        saved.PrimaryColor = colors.Primary;
+        saved.SurfaceColor = colors.Surface;
+        saved.AccentColor = colors.Accent;
         await db.SaveChangesAsync();
-
-        SiteTheme entity = await GetOrCreateThemeEntityAsync();
-        ApplyColorsToEntity(entity, Input);
-        entity.ActivePaletteId = palette.Id;
-        entity.PresetName = $"palette-{palette.Id}";
-        await db.SaveChangesAsync();
-
-        TempData.Success(isNew
-            ? $"Saved new palette \"{palette.Name}\" and applied it to your storefront."
-            : $"Updated palette \"{palette.Name}\" and applied it to your storefront.");
+        TempData.Success($"Saved \u201c{name}\u201d to your palettes. The site hasn't changed yet.");
         return RedirectToPage();
     }
 
     public async Task<IActionResult> OnPostDeletePaletteAsync(int id)
     {
-        SavedThemePalette? palette = await db.SavedThemePalettes.FirstOrDefaultAsync(p => p.Id == id);
-        if (palette is not null)
+        if (await db.SavedThemePalettes.FindAsync(id) is { } palette)
         {
-            SiteTheme? theme = await db.SiteThemes.FirstOrDefaultAsync(t => t.Id == SiteTheme.SettingsId);
-            if (theme?.ActivePaletteId == id)
-            {
-                theme.ActivePaletteId = null;
-                theme.PresetName = DefaultPalette.Key;
-            }
-
             db.SavedThemePalettes.Remove(palette);
             await db.SaveChangesAsync();
-            TempData.Success($"Deleted saved palette \"{palette.Name}\".");
+            TempData.Success($"Deleted \u201c{palette.Name}\u201d.");
         }
 
         return RedirectToPage();
@@ -230,119 +176,78 @@ public class ThemeModel(
 
     public async Task<IActionResult> OnPostResetAsync()
     {
-        SiteTheme? entity = await db.SiteThemes.FirstOrDefaultAsync(t => t.Id == SiteTheme.SettingsId);
-        if (entity is not null)
+        if (await db.SiteThemes.FindAsync(SiteTheme.SettingsId) is { } theme)
         {
-            string?[] oldPaths = [entity.LogoImagePath, entity.FaviconImagePath, entity.HeroImagePath];
-            db.SiteThemes.Remove(entity);
+            db.SiteThemes.Remove(theme);
             await db.SaveChangesAsync();
-            foreach (string? p in oldPaths)
-            {
-                await DeleteIfPresentAsync(p);
-            }
+            await DeleteIfPresentAsync(theme.LogoImagePath);
+            await DeleteIfPresentAsync(theme.FaviconImagePath);
         }
 
-        TempData.Success("Restored the Airbase Default colors (#1E324A, #F5F3EE, #B87D3B) and logos.");
+        StopTryingOut();
+        TempData.Success("The original colors and logo are back.");
         return RedirectToPage();
+    }
+
+    private void StopTryingOut() => Response.Cookies.Delete(SiteThemeReader.PreviewCookie);
+
+    private async Task<IActionResult> ShowAgainAsync()
+    {
+        await LoadStateAsync();
+        return Page();
     }
 
     private async Task LoadStateAsync()
     {
-        CurrentTheme = await themeReader.GetAsync();
+        CurrentTheme = await themeReader.GetSavedAsync();
+        Palettes = await themeReader.GetPalettesAsync();
         (SeasonalThemeEnabled, DisabledSeasonKeys) = await seasonalTheme.GetSwitchesAsync();
-        SiteTheme? entity = await db.SiteThemes.AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == SiteTheme.SettingsId);
-        ActivePaletteId = entity?.ActivePaletteId;
-
-        List<SavedThemePalette> saved = await db.SavedThemePalettes.AsNoTracking()
-            .OrderBy(p => p.Id)
-            .ToListAsync();
-
-        Palettes = [DefaultPalette];
-        Palettes.AddRange(saved.Select(p => new PaletteView(
-            p.Id,
-            $"palette-{p.Id}",
-            p.Name,
-            false,
-            p.PrimaryColor,
-            p.BackgroundColor,
-            p.AccentColor)));
     }
 
-    private async Task<SiteTheme> GetOrCreateThemeEntityAsync()
+    private async Task<SiteTheme> GetOrCreateThemeAsync()
     {
-        SiteTheme? entity = await db.SiteThemes.FirstOrDefaultAsync(t => t.Id == SiteTheme.SettingsId);
-        if (entity is null)
+        SiteTheme? theme = await db.SiteThemes.FindAsync(SiteTheme.SettingsId);
+        if (theme is null)
         {
-            entity = new SiteTheme { Id = SiteTheme.SettingsId };
-            db.SiteThemes.Add(entity);
+            theme = new SiteTheme();
+            db.SiteThemes.Add(theme);
         }
 
-        return entity;
+        return theme;
     }
 
-    private void ValidateAllColors()
+    private static void Apply(SiteTheme theme, SitePalette palette)
     {
-        ValidateColor(nameof(Input.PrimaryColor), Input.PrimaryColor);
-        ValidateColor(nameof(Input.SurfaceColor), Input.SurfaceColor);
-        ValidateColor(nameof(Input.SecondaryColor), Input.SecondaryColor);
+        theme.PrimaryColor = palette.Primary;
+        theme.SurfaceColor = palette.Surface;
+        theme.AccentColor = palette.Accent;
     }
 
-    private static void ApplyColorsToEntity(SiteTheme entity, ThemeInput input)
+    // Colors are written into a style block, so anything that isn't a plain color must stop here.
+    private void ValidateColors()
     {
-        string primary = Normalize(input.PrimaryColor);
-        string surface = Normalize(input.SurfaceColor);
-        string secondary = Normalize(input.SecondaryColor);
-
-        // 3 Core Little Drum tokens
-        entity.PrimaryColor = primary;
-        entity.BackgroundColor = surface;
-        entity.AccentColor = secondary;
-
-        // Keep legacy schema columns synchronized cleanly
-        entity.PrimaryDarkColor = primary;
-        entity.TextColor = primary;
-        entity.BorderColor = primary;
-        entity.TertiaryColor = primary;
-        entity.MidnightColor = primary;
-        entity.SurfaceColor = surface;
-        entity.SandColor = surface;
-        entity.AccentTextColor = secondary;
-        entity.HighlightColor = secondary;
-        entity.WarningColor = secondary;
-    }
-
-    private static void CopyColorsToPalette(SavedThemePalette palette, ThemeInput input)
-    {
-        string primary = Normalize(input.PrimaryColor);
-        string surface = Normalize(input.SurfaceColor);
-        string secondary = Normalize(input.SecondaryColor);
-
-        palette.PrimaryColor = primary;
-        palette.BackgroundColor = surface;
-        palette.AccentColor = secondary;
-
-        palette.PrimaryDarkColor = primary;
-        palette.TextColor = primary;
-        palette.BorderColor = primary;
-        palette.TertiaryColor = primary;
-        palette.MidnightColor = primary;
-        palette.SurfaceColor = surface;
-        palette.SandColor = surface;
-        palette.AccentTextColor = secondary;
-        palette.HighlightColor = secondary;
-        palette.WarningColor = secondary;
-    }
-
-    private void ValidateColor(string fieldName, string? value)
-    {
-        if (!SiteThemeReader.IsValidHex(value))
+        (string Field, string Value)[] colors =
+        [
+            (nameof(Input.PrimaryColor), Input.PrimaryColor),
+            (nameof(Input.SurfaceColor), Input.SurfaceColor),
+            (nameof(Input.AccentColor), Input.AccentColor)
+        ];
+        bool allValid = true;
+        foreach ((string field, string value) in colors)
         {
-            ModelState.AddModelError("Input." + fieldName, "Enter a valid hex color like #1E324A.");
+            if (!SitePalette.IsHex(value))
+            {
+                ModelState.AddModelError("Input." + field, "Enter a color like #1B2F4B.");
+                allValid = false;
+            }
+        }
+
+        if (allValid && !SitePalette.IsReadable(Input.PrimaryColor, Input.SurfaceColor))
+        {
+            ModelState.AddModelError(
+                "Input.PrimaryColor", "The text and background colors are too close to read. Make one darker or the other lighter.");
         }
     }
-
-    private static string Normalize(string hex) => hex.Trim().ToLowerInvariant();
 
     private async Task<string?> TryUploadAsync(IFormFile? file, string fieldKey)
     {

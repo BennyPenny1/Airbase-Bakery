@@ -26,16 +26,6 @@ builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource
         ["Store:Channels:1:Name"] = "Email",
         ["Store:Channels:1:Label"] = "Email me",
         ["Store:Channels:1:Url"] = "hq@airbasebakery.com",
-        ["Branding:Colors:Primary"] = "#1E324A",
-        ["Branding:Colors:PrimaryDark"] = "#1E324A",
-        ["Branding:Colors:Accent"] = "#B87D3B",
-        ["Branding:Colors:AccentText"] = "#B87D3B",
-        ["Branding:Colors:Highlight"] = "#B87D3B",
-        ["Branding:Colors:Sand"] = "#F5F3EE",
-        ["Branding:Colors:Background"] = "#F5F3EE",
-        ["Branding:Colors:Text"] = "#1E324A",
-        ["Branding:Colors:MutedText"] = "#4B5D73",
-        ["Branding:Colors:Border"] = "#1E324A",
         ["Privacy:LastUpdated"] = "2026-11-28",
         ["Maintenance:Enabled"] = "false",
         ["Maintenance:BackDate"] = "2026-12-25T00:00:00Z"
@@ -103,10 +93,8 @@ builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CartCookie>();
 builder.Services.AddScoped<LiveCartService>();
-builder.Services.AddSingleton<IValidateOptions<BrandingOptions>, BrandingOptionsValidator>();
 builder.Services.AddOptions<BrandingOptions>()
-    .Bind(builder.Configuration.GetSection(BrandingOptions.Section))
-    .ValidateOnStart();
+    .Bind(builder.Configuration.GetSection(BrandingOptions.Section));
 builder.Services.AddSingleton<IValidateOptions<PrivacyOptions>, PrivacyOptionsValidator>();
 builder.Services.AddOptions<PrivacyOptions>()
     .Bind(builder.Configuration.GetSection(PrivacyOptions.Section))

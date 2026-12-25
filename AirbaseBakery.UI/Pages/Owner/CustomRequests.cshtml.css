@@ -13,7 +13,7 @@
     font-family: var(--font-1);
     font-size: var(--text-label);
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
 }
 
 .pipeline-tab-count.is-sage {
@@ -110,7 +110,7 @@
     text-align: right;
     font-family: var(--font-1);
     font-weight: 800;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
     color: var(--color-primary);
     font-size: var(--text-sm);
 }
@@ -118,7 +118,7 @@
 .quote-grand-total {
     font-family: var(--font-1);
     font-weight: 800;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
     color: var(--color-primary);
 }
 

@@ -9,6 +9,7 @@ public class OwnerAccessTests
 {
     private static readonly string[] OwnerPages =
     [
+        "/Owner/Labels?date=2099-01-01",
         "/Owner", "/Owner/Orders", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Calendar",
         "/Owner/Financials", "/Owner/SiteContent", "/Owner/Theme",
         "/Owner/Settings", "/Owner/Planner", "/Owner/CustomRequests",

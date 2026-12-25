@@ -121,16 +121,6 @@ public class ContactModel(
         return RedirectToPage();
     }
 
-    private void ClearPrefix(string prefix)
-    {
-        foreach (string key in ModelState.Keys.Where(k =>
-                     k.Equals(prefix, StringComparison.Ordinal) ||
-                     k.StartsWith(prefix + ".", StringComparison.Ordinal)).ToList())
-        {
-            ModelState.Remove(key);
-        }
-    }
-
     private async Task LoadAsync()
     {
         Store = await storeConfigReader.GetAsync();

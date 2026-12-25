@@ -51,9 +51,9 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
             .OrderBy(x => x.Id)
             .Select(x => x.PickupInstructions)
             .FirstOrDefaultAsync(cancellationToken);
-        string? logoUrl = await brand.GetLogoUrlAsync(cancellationToken);
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
         List<EmailMessage> messages = chosen
-            .Select(s => Write(s.Key, recipient, origin.TrimEnd('/'), instructions, logoUrl))
+            .Select(s => Write(s.Key, recipient, origin.TrimEnd('/'), instructions, look))
             .Select(m => m with { Subject = "[Sample] " + m.Subject })
             .ToList();
 
@@ -69,7 +69,7 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
             : $"Sent {chosen.Count} sample emails to {recipient}.");
     }
 
-    private EmailMessage Write(string key, string to, string origin, string? instructions, string? logoUrl)
+    private EmailMessage Write(string key, string to, string origin, string? instructions, EmailLook look)
     {
         const string name = "Alex";
         DateOnly pickup = calendar.Today.AddDays(7);
@@ -108,21 +108,21 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
                         origin + (paid ? SamplePath : "/Catalog"),
                         paid ? null : $"{origin}/Unsubscribe?token=preview",
                         "sample"),
-                    logoUrl);
+                    look);
             case "order-confirmed":
-                return CustomerEmails.OrderConfirmed(order, to, name, "SAMPLE-1024", origin + SamplePath, instructions, logoUrl);
+                return CustomerEmails.OrderConfirmed(order, to, name, "SAMPLE-1024", origin + SamplePath, instructions, look);
             case "ready":
-                return CustomerEmails.ReadyForPickup(order, to, instructions, logoUrl);
+                return CustomerEmails.ReadyForPickup(order, to, instructions, look);
             case "refund":
                 order.RefundedCents = order.TotalCents;
-                return CustomerEmails.Refunded(order, to, logoUrl);
+                return CustomerEmails.Refunded(order, to, look);
             case "custom-approved":
                 request.OwnerResponse = "Your note to the customer appears here.";
                 request.PaymentCutoffDate = pickup.AddDays(-3);
-                return CustomerEmails.CustomOrderApproved(request, order, origin + SamplePath, logoUrl);
+                return CustomerEmails.CustomOrderApproved(request, order, origin + SamplePath, look);
             case "custom-declined":
                 request.OwnerResponse = "Your note to the customer appears here.";
-                return CustomerEmails.CustomOrderDeclined(request, logoUrl);
+                return CustomerEmails.CustomOrderDeclined(request, look);
             case "promo":
                 return CustomerEmails.Promo(
                     new PromoCode { Code = "SAMPLE10", PercentOff = 10, ExpiresOn = pickup.AddDays(30) },
@@ -130,13 +130,13 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
                     "A fresh promo from Airbase Bakery — {{Discount}}!",
                     "Hi {{Name}},\n\nUse code {{Code}} at checkout for {{Discount}} your next pickup order.",
                     origin,
-                    logoUrl);
+                    look);
             case "password-reset":
                 return CustomerEmails.Account(
                     to,
                     CustomerEmails.PasswordResetSubject,
                     CustomerEmails.PasswordResetBody($"{origin}/Identity/Account/ForgotPassword"),
-                    logoUrl);
+                    look);
             default:
                 throw new ArgumentOutOfRangeException(nameof(key), key, "No such sample email.");
         }

@@ -6,7 +6,10 @@
 @using AirbaseBakery.UI.Infrastructure
 @using AirbaseBakery.UI.ViewModels
 @model AirbaseBakery.UI.Pages.ContactModel
-@{ ViewData["Title"] = "Contact"; }
+@{
+    ViewData["Title"] = "Contact";
+    ViewData["Description"] = "Ask Airbase Bakery about pickup dates, allergens, delivery or a special order.";
+}
 
 <section class="contact-hero mb-4">
     <div class="row align-items-end g-4">
@@ -25,7 +28,7 @@
 <div class="row g-4 mb-5">
     <!-- Left: Interactive Contact Form -->
     <div class="col-lg-7">
-        <div class="contact-form-panel h-100">
+        <div class="contact-form-panel">
             @if (Model.MessageSent)
             {
                 <div class="text-center py-4">
@@ -72,7 +75,7 @@
                         </div>
                         <div class="col-12">
                             <label class="form-label" asp-for="Input.Message">Message</label>
-                            <textarea class="form-control" asp-for="Input.Message" rows="5" required
+                            <textarea class="form-control" asp-for="Input.Message" rows="9" required
                                       placeholder="Share any helpful details — dates, flavors, allergy questions, or delivery requests..."></textarea>
                             <span asp-validation-for="Input.Message" class="text-danger small"></span>
                         </div>

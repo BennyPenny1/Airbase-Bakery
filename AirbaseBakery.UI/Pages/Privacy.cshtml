@@ -1,6 +1,6 @@
-﻿@page
-@using System.Globalization
+@page
 @using AirbaseBakery.UI.ViewModels
+@using AirbaseBakery.UI.Infrastructure
 @model PrivacyModel
 @*
     Privacy notice for Airbase Bakery.
@@ -9,7 +9,8 @@
 *@
 @{
     ViewData["Title"] = "Privacy notice";
-    string lastUpdatedLabel = $"Last updated {Model.LastUpdated.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}";
+    ViewData["Description"] = "What Airbase Bakery keeps about you, why, and how to have it removed.";
+    string lastUpdatedLabel = $"Last updated {Format.FullDate(DateOnly.FromDateTime(Model.LastUpdated))}";
 }
 <article class="mx-auto privacy">
     <header class="privacy-header mb-4">

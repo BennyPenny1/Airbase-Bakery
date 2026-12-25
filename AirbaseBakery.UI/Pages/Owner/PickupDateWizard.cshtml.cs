@@ -250,7 +250,7 @@ public class PickupDateWizardModel(
             Input.OrderCutoffDate = defaultCutoff;
             Input.AllowFreeRefunds = true;
             Input.FreeRefundDeadlineDate = defaultRefund;
-            Input.Title = $"{suggested.ToString("dddd", CultureInfo.GetCultureInfo("en-US"))} Bake";
+            Input.Title = $"{Format.Weekday(suggested)} Bake";
             Input.SendAnnouncement = true;
             Input.Products = CatalogProducts.Select(p => new ProductSelectionInput
             {
@@ -438,12 +438,12 @@ public class PickupDateWizardModel(
             pickupDay = await db.PickupDays.Include(d => d.Items).FirstOrDefaultAsync(d => d.Id == existingId)
                         ?? throw new InvalidOperationException("Pickup date not found.");
             pickupDay.Date = Input.Date!.Value;
-            pickupDay.Title = Clean(Input.Title);
+            pickupDay.Title = Input.Title.TrimToNull();
             pickupDay.PickupWindow = formattedWindow;
             pickupDay.OrderCutoffDate = Input.OrderCutoffDate;
             pickupDay.FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate;
             pickupDay.MaxTotalRolls = Input.MaxTotalRolls is > 0 ? Input.MaxTotalRolls : null;
-            pickupDay.Notes = Clean(Input.Notes);
+            pickupDay.Notes = Input.Notes.TrimToNull();
             pickupDay.IsPublished = Input.IsPublished;
 
             db.PickupDayItems.RemoveRange(pickupDay.Items);
@@ -454,12 +454,12 @@ public class PickupDateWizardModel(
             pickupDay = new PickupDay
             {
                 Date = Input.Date!.Value,
-                Title = Clean(Input.Title),
+                Title = Input.Title.TrimToNull(),
                 PickupWindow = formattedWindow,
                 OrderCutoffDate = Input.OrderCutoffDate,
                 FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate,
                 MaxTotalRolls = Input.MaxTotalRolls is > 0 ? Input.MaxTotalRolls : null,
-                Notes = Clean(Input.Notes),
+                Notes = Input.Notes.TrimToNull(),
                 IsPublished = Input.IsPublished,
                 CreatedAt = clock.GetUtcNow()
             };
@@ -512,15 +512,15 @@ public class PickupDateWizardModel(
 
         if (Input.SendAnnouncement && pickupDay.IsPublished)
         {
-            string? heroPath = uploadedHeroPath ?? Clean(Input.SelectedHeroImage);
+            string? heroPath = uploadedHeroPath ?? Input.SelectedHeroImage.TrimToNull();
             string origin = $"{Request.Scheme}://{Request.Host}";
             var draft = new EmailDraft(
                 Subject: Input.EmailSubject!.Trim(),
-                Headline: Clean(Input.EmailHeadline) ?? Input.EmailSubject.Trim(),
+                Headline: Input.EmailHeadline.TrimToNull() ?? Input.EmailSubject.Trim(),
                 MessageBody: Input.EmailBody ?? string.Empty,
                 PickupDayId: pickupDay.Id,
                 HeroImagePath: heroPath,
-                CtaLabel: Clean(Input.EmailCtaLabel) ?? "Reserve your rolls",
+                CtaLabel: Input.EmailCtaLabel.TrimToNull() ?? "Reserve your rolls",
                 IncludeMenu: Input.EmailIncludeMenu,
                 IncludePickupInfo: Input.EmailIncludePickupInfo);
 
@@ -613,6 +613,4 @@ public class PickupDateWizardModel(
 
         AvailablePhotos = photos;
     }
-
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

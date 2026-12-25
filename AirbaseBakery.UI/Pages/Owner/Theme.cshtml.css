@@ -1,59 +1,66 @@
-.preset-grid {
+.palette-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.preset-card-wrap {
+.palette-card {
     display: flex;
     flex-direction: column;
+    border: var(--hairline) solid var(--color-primary);
 }
 
-.preset-card {
-    text-align: left;
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: 0px;
+.palette-card.is-in-use {
+    outline: var(--hairline) solid var(--color-secondary);
+    outline-offset: 4px;
+}
+
+/* Drawn in its own colors, set on the element. */
+.palette-card__art {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    height: 84px;
+    border-bottom: var(--hairline) solid var(--color-primary);
     background: var(--color-surface);
+}
+
+.palette-card__word {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(var(--color-primary), var(--color-primary)) left / 32% 100% no-repeat;
+    padding-left: 32%;
     color: var(--color-primary);
+    font-family: var(--font-1);
+    font-size: 1.35rem;
+    font-weight: 500;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.palette-card__band {
+    background: var(--color-secondary);
+}
+
+.palette-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
     padding: 12px;
-    cursor: pointer;
-    transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.preset-card:hover {
-    background: var(--color-surface-tint);
-}
-
-.preset-card.is-active {
-    border-color: var(--color-secondary);
-    background: var(--color-surface-brass);
-}
-
-.preset-swatches {
-    display: inline-flex;
-    gap: 0;
-    border: var(--hairline) solid var(--color-primary);
-}
-
-.preset-swatches span {
-    width: 22px;
-    height: 22px;
-    display: block;
-}
-
-.preset-sub-label {
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.preset-del-btn {
-    align-self: flex-end;
-    font-size: 0.75rem;
+.palette-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: auto;
 }
 
 .color-token-list {
-    display: flex;
-    flex-direction: column;
     border-top: var(--hairline) solid var(--color-primary);
 }
 
@@ -86,6 +93,15 @@
 
 .color-token-hint {
     font-size: 0.75rem;
+}
+
+.color-note {
+    margin: 12px 0 16px;
+}
+
+.color-note.is-problem {
+    color: var(--color-error);
+    font-weight: 600;
 }
 
 .palette-save-bar {
@@ -193,45 +209,12 @@
     top: calc(var(--bar-height) + 16px);
 }
 
-.swatch-pair-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-}
-
-.swatch-pair {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 12px;
-    border: var(--hairline) solid var(--color-primary);
-}
-
-.swatch-pair__kicker {
-    font-size: 0.65rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    opacity: 0.85;
-}
-
-.swatch-pair__sample {
-    font-family: var(--font-1);
-    font-size: 0.95rem;
-    line-height: 1.15;
-}
-
-.swatch-pair__ratio {
-    font-size: 0.7rem;
-    font-weight: 600;
-    margin-top: auto;
-    padding-top: 4px;
-}
-
 /* Miniature Little Drum Preview */
+/* The script sets the three colors on this box, so it shows them before they are saved. */
 .theme-mock {
     border: var(--hairline) solid var(--color-primary);
     background: var(--color-surface);
+    color: var(--color-primary);
 }
 
 .mock-topbar {
@@ -292,27 +275,15 @@
 }
 
 .mock-rail-link.is-active {
+    color: var(--color-secondary);
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 3px;
 }
 
-.mock-rail-note {
-    margin-top: auto;
-    padding-top: 20px;
-    display: flex;
-    flex-direction: column;
-    font-size: 0.58rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
-
-.mock-main {
-    display: flex;
-    flex-direction: column;
-}
-
 .mock-hero {
+    background: var(--color-primary);
+    color: var(--color-surface);
     padding: 16px 14px;
     display: flex;
     flex-direction: column;
@@ -350,12 +321,14 @@
 }
 
 .mock-ledger-name {
+    color: var(--color-secondary);
     font-family: var(--font-1);
     font-size: 1.05rem;
     font-weight: 500;
 }
 
 .mock-cta-outline {
+    color: var(--color-secondary);
     padding: 4px 8px;
     font-size: 0.6rem;
     font-weight: 600;
@@ -364,6 +337,8 @@
 }
 
 .mock-accent-band {
+    background: var(--color-secondary);
+    color: var(--color-surface);
     padding: 10px 14px;
     display: flex;
     align-items: center;

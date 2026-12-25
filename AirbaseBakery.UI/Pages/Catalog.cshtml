@@ -1,12 +1,14 @@
 @page
-@using System.Globalization
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Security
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.UI.Infrastructure
 @model CatalogModel
-@{ ViewData["Title"] = "Order"; }
+@{
+    ViewData["Title"] = "Order";
+    ViewData["Description"] = "See the lineup for each pickup date and reserve homemade cinnamon rolls from Airbase Bakery.";
+}
 
 <section class="catalog-hero mb-4" aria-labelledby="catalog-heading">
     <div class="catalog-hero__inner">
@@ -37,7 +39,7 @@
     <section class="panel catalog-empty text-center py-5 mb-4">
         <icon name="calendar" size="36" class="mb-3" />
         <h2 class="h3 mb-2">No pickup date scheduled yet</h2>
-        <p class="text-muted mx-auto mb-4" style="max-width: 54ch;">
+        <p class="text-muted mx-auto mb-4 text-measure">
             Request the flavors you'd like for the next order, or get an email when a new date opens.
         </p>
         <div class="d-flex flex-wrap justify-content-center gap-3">
@@ -135,7 +137,7 @@ else
             }
         </div>
 
-        <div class="pickup-date-rail" role="tablist" aria-label="Available pickup dates">
+        <div class="pickup-date-rail" role="group" aria-label="Available pickup dates">
             @foreach (PickupDaySnapshot drop in Model.UpcomingPickups)
             {
                 bool isSelected = drop.PickupDay.Id == selected.PickupDay.Id;
@@ -144,10 +146,9 @@ else
                 <a class="pickup-date-card @(isSelected ? "is-selected" : string.Empty) @(drop.IsSoldOut ? "is-soldout" : string.Empty)"
                    asp-page="/Catalog"
                    asp-route-date="@Format.Iso(drop.PickupDay.Date)"
-                   role="tab"
-                   aria-selected="@(isSelected ? "true" : "false")">
+                   aria-current="@(isSelected ? "true" : null)">
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                        <span class="pickup-date-dow">@drop.PickupDay.Date.ToString("dddd", CultureInfo.GetCultureInfo("en-US"))</span>
+                        <span class="pickup-date-dow">@Format.Weekday(drop.PickupDay.Date)</span>
                         @if (isNext)
                         {
                             <span class="pickup-chip pickup-chip-next">Next pickup</span>
@@ -157,7 +158,7 @@ else
                             <span class="pickup-chip pickup-chip-sale">Sale</span>
                         }
                     </div>
-                    <div class="pickup-date-num tabular-nums">@drop.PickupDay.Date.ToString("MMM d", CultureInfo.GetCultureInfo("en-US"))</div>
+                    <div class="pickup-date-num tabular-nums">@Format.Day(drop.PickupDay.Date)</div>
                     @if (!string.IsNullOrWhiteSpace(drop.PickupDay.Title))
                     {
                         <div class="pickup-date-title text-truncate">@drop.PickupDay.Title</div>
@@ -209,7 +210,7 @@ else
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
             <div class="d-flex align-items-center gap-2">
                 <span class="step-badge is-step-two">2</span>
-                <h2 id="step2-heading" class="catalog-step-heading mb-0">Pick your rolls for @selected.PickupDay.Date.ToString("MMMM d", CultureInfo.GetCultureInfo("en-US"))</h2>
+                <h2 id="step2-heading" class="catalog-step-heading mb-0">Pick your rolls for @Format.MonthDay(selected.PickupDay.Date)</h2>
             </div>
         </div>
 
@@ -228,38 +229,27 @@ else
                     <partial name="_PickupBakeCard" model="(selected, item)"/>
                 </div>
             }
+        </div>
 
-            <div class="col-sm-6 col-lg-4">
-                <article class="bake-card custom">
-                    <div class="media">
-                        <icon name="calendar" size="48" class="custom-roll-art"/>
-                    </div>
-                    <div class="body justify-content-center text-center p-4 pt-2">
-                        <h3>Request for next order</h3>
-                        <p>Want a flavor from the full catalog that isn't on this date? Request it for the next order.</p>
-                        <a class="m-btn-outline mt-2 mx-auto" asp-page="/CustomRequest" asp-route-reason="catalog">
-                            Request flavors
-                        </a>
-                    </div>
-                </article>
-            </div>
-
+        <div class="request-row">
+            <article class="request-card">
+                <icon name="calendar" size="40"/>
+                <div>
+                    <h3>Request for next order</h3>
+                    <p>Want a flavor that isn't on this date? Request it for the next order.</p>
+                    <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request flavors</a>
+                </div>
+            </article>
             @if (nextOpen is not null)
             {
-                <div class="col-sm-6 col-lg-4">
-                    <article class="bake-card custom">
-                        <div class="media">
-                            <icon name="custom-roll" class="custom-roll-art"/>
-                        </div>
-                        <div class="body justify-content-center text-center p-4 pt-2">
-                            <h3>Custom pickup date</h3>
-                            <p>Need rolls for an event or a day that isn't listed? Request a private date. I can't always say yes, but I'll try.</p>
-                            <a class="m-btn mt-2 mx-auto" asp-page="/CustomRequest" asp-route-reason="date">
-                                <span class="m-btn__label">Request a custom date</span>
-                            </a>
-                        </div>
-                    </article>
-                </div>
+                <article class="request-card">
+                    <icon name="custom-roll" size="40"/>
+                    <div>
+                        <h3>Custom pickup date</h3>
+                        <p>Need rolls for an event or a day that isn't listed? I can't always say yes, but I'll try.</p>
+                        <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="date">Request a custom date</a>
+                    </div>
+                </article>
             }
         </div>
     </section>

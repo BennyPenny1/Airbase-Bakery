@@ -330,16 +330,6 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv; charset=utf-8", $"airbase-bakery-monthly-pnl-{Today:yyyy-MM-dd}.csv");
     }
 
-    private void ClearPrefix(string prefix)
-    {
-        foreach (string key in ModelState.Keys.Where(k =>
-                     k.Equals(prefix, StringComparison.Ordinal) ||
-                     k.StartsWith(prefix + ".", StringComparison.Ordinal)).ToList())
-        {
-            ModelState.Remove(key);
-        }
-    }
-
     private static string? FormatIso(DateOnly? d) => d is { } v ? Format.Iso(v) : null;
 
     private static string Csv(string? value) => Format.Csv(value);

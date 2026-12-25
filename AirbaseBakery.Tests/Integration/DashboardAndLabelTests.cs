@@ -1,0 +1,82 @@
+using AirbaseBakery.Tests.TestSupport;
+using AirbaseBakery.Core.Models;
+using Microsoft.AspNetCore.Identity;
+
+[TestFixture]
+[Category("Integration")]
+public class DashboardAndLabelTests
+{
+    private static async Task<StoreFactory> WithOrdersAsync()
+    {
+        var factory = new StoreFactory();
+        int roll = await factory.SeedProductAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.Users.Add(new IdentityUser { Id = "sam", UserName = "sam@example.com", Email = "sam@example.com" });
+            db.CustomerProfiles.Add(new CustomerProfile { UserId = "sam", FullName = "Sam <b>Baker</b>" });
+            var request = new CustomRequest { Name = "Guest Gail", Email = "gail@example.com" };
+            db.CustomRequests.Add(request);
+            await db.SaveChangesAsync();
+            db.Orders.AddRange(
+                Order("sam", 6, o => { o.DiscountCents = 500; o.PromoCode = "SAVE5"; o.CustomerNotes = "Nut allergy"; }),
+                Order(string.Empty, 2, o => { o.IsCustomOrder = true; o.CustomRequestId = request.Id; }),
+                Order("sam", 9, o => o.PaymentStatus = PaymentStatuses.Pending),
+                Order("sam", 4, o => o.FulfillmentStatus = FulfillmentStatuses.Collected));
+            await db.SaveChangesAsync();
+        });
+        return factory;
+
+        Order Order(string customer, int quantity, Action<Order> change)
+        {
+            var order = new Order
+            {
+                CustomerId = customer,
+                PickupDate = StoreFactory.OpenPickupDate,
+                CreatedAt = DateTimeOffset.UtcNow,
+                PaymentStatus = PaymentStatuses.Paid,
+                Items = [new OrderItem { ProductId = roll, ProductName = "Tally Roll", Quantity = quantity, UnitPriceCents = 400 }]
+            };
+            change(order);
+            return order;
+        }
+    }
+
+    [Test]
+    public async Task DashboardCountsWhatToBakeAndWhatWasReallyPaid()
+    {
+        using StoreFactory factory = await WithOrdersAsync();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string page = await owner.GetStringAsync("/Owner");
+
+        page.Should()
+            .Contain("$43.00", "12 rolls at $4.00, less the $5.00 promo")
+            .And.Contain("12 rolls to bake for 3 orders", "unpaid orders aren't baked")
+            .And.Contain("1 with a customer note").And.Contain("1 picked up");
+    }
+
+    [Test]
+    public async Task LabelsNameEachPaidOrderStillToCollect()
+    {
+        using StoreFactory factory = await WithOrdersAsync();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string page = await owner.GetStringAsync("/Owner/Labels?date=2099-01-01");
+
+        page.Should()
+            .Contain("Guest Gail", "guests with a custom order have no account")
+            .And.Contain("Sam &lt;b&gt;Baker&lt;/b&gt;", "names are shown as typed, never as page code")
+            .And.Contain("Nut allergy");
+        System.Text.RegularExpressions.Regex.Count(page, "class=\"box-label\"").Should().Be(2);
+        (await owner.GetStringAsync("/Owner/Orders")).Should().Contain("Guest Gail").And.NotContain("Account unavailable");
+    }
+
+    [Test]
+    public async Task CustomersCannotOpenLabels()
+    {
+        using StoreFactory factory = await WithOrdersAsync();
+        HttpClient customer = factory.CreateBrowser();
+        await customer.RegisterAsync("nosy@example.com");
+        (await customer.GetAsync("/Owner/Labels?date=2099-01-01")).Location().Should().Contain("AccessDenied");
+    }
+}

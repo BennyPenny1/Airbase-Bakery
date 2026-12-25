@@ -31,7 +31,7 @@ details ::deep .recorded-payment-cost-form {
     justify-content: space-between;
     align-items: center;
     gap: var(--sp-2);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
 }
 
 .order-refund-box {

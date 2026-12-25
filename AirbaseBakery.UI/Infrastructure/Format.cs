@@ -3,19 +3,37 @@ using AirbaseBakery.Core.Models;
 
 namespace AirbaseBakery.UI.Infrastructure;
 
-/// <summary>Display formatting shared by all pages (prices are USD; dates are UK calendar dates).</summary>
+/// <summary>How prices and dates are written on every page: American style, whatever computer the site runs on.</summary>
 public static class Format
 {
-    private static readonly CultureInfo Usd = CultureInfo.GetCultureInfo("en-US");
-    private static readonly CultureInfo Uk = CultureInfo.GetCultureInfo("en-GB");
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
-    public static string Money(long cents) => (cents / 100m).ToString("C", Usd);
-    public static string Date(DateOnly date) => date.ToString("ddd d MMM yyyy", Uk);
-    public static string LongDate(DateOnly date) => date.ToString("dddd d MMMM yyyy", Uk);
-    public static string DateRange(SeasonDates dates) =>
-        $"{dates.Start.ToString("d MMM", Uk)} – {dates.End.ToString("d MMM yyyy", Uk)}";
+    public static string Money(long cents) => (cents / 100m).ToString("C", Us);
+
+    /// <summary>Jan 2</summary>
+    public static string Day(DateOnly date) => date.ToString("MMM d", Us);
+
+    /// <summary>January 2</summary>
+    public static string MonthDay(DateOnly date) => date.ToString("MMMM d", Us);
+
+    /// <summary>Saturday</summary>
+    public static string Weekday(DateOnly date) => date.ToString("dddd", Us);
+
+    /// <summary>Sat, Jan 2</summary>
+    public static string ShortDate(DateOnly date) => date.ToString("ddd, MMM d", Us);
+
+    /// <summary>Sat, Jan 2, 2027</summary>
+    public static string Date(DateOnly date) => date.ToString("ddd, MMM d, yyyy", Us);
+
+    /// <summary>Saturday, January 2, 2027</summary>
+    public static string LongDate(DateOnly date) => date.ToString("dddd, MMMM d, yyyy", Us);
+
+    /// <summary>January 2, 2027</summary>
+    public static string FullDate(DateOnly date) => date.ToString("MMMM d, yyyy", Us);
+
+    public static string DateRange(SeasonDates dates) => $"{Day(dates.Start)} – {dates.End.ToString("MMM d, yyyy", Us)}";
     public static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    public static string Timestamp(DateTimeOffset value) => value.ToString("d MMM yyyy, HH:mm", Uk);
+    public static string Timestamp(DateTimeOffset value) => value.ToString("MMM d, yyyy, h:mm tt", Us);
 
     /// <summary>
     /// One text cell for a CSV file. Customers choose some of these values, and a spreadsheet runs any cell that starts

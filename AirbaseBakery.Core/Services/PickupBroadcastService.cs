@@ -184,7 +184,7 @@ public class PickupBroadcastService(
         try
         {
             await emailDelivery.SendAsync(
-                Compose(draft, "[Test] " + draft.Subject.Trim(), pickupDay, cleanOrigin, pickupInstructions, recipient, await brand.GetLogoUrlAsync(cancellationToken)),
+                Compose(draft, "[Test] " + draft.Subject.Trim(), pickupDay, cleanOrigin, pickupInstructions, recipient, await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             return (true, $"Test email sent to {recipientEmail.Trim()}.");
         }
@@ -255,10 +255,10 @@ public class PickupBroadcastService(
             return new CampaignSendResult(campaign, false);
         }
 
-        string? logoUrl = await brand.GetLogoUrlAsync(cancellationToken);
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
         IReadOnlyList<EmailDeliveryException?> failures = await emailDelivery.SendAllAsync(
             recipients
-                .Select(r => Compose(draft, campaign.Subject, pickupDay, cleanOrigin, pickupInstructions, r, logoUrl))
+                .Select(r => Compose(draft, campaign.Subject, pickupDay, cleanOrigin, pickupInstructions, r, look))
                 .ToList(),
             cancellationToken);
         foreach ((EmailRecipient recipient, EmailDeliveryException? failure) in recipients.Zip(failures))
@@ -423,12 +423,12 @@ public class PickupBroadcastService(
         string origin,
         string? pickupInstructions,
         EmailRecipient recipient,
-        string? logoUrl) =>
+        EmailLook look) =>
         new(
             recipient.Email,
             subject,
             BuildEmailPlainText(draft, pickupDay, pickupInstructions, recipient),
-            BuildEmailHtml(draft, pickupDay, origin, pickupInstructions, recipient, logoUrl));
+            BuildEmailHtml(draft, pickupDay, origin, pickupInstructions, recipient, look));
 
     private static string BuildEmailHtml(
         EmailDraft draft,
@@ -436,7 +436,7 @@ public class PickupBroadcastService(
         string origin,
         string? pickupInstructions,
         EmailRecipient recipient,
-        string? logoUrl)
+        EmailLook look)
     {
         var body = new StringBuilder();
         if (pickupDay is not null && draft.IncludePickupInfo)
@@ -478,7 +478,7 @@ public class PickupBroadcastService(
               EmailLayout.Link(recipient.UnsubscribeUrl, "Unsubscribe from pickup alerts")
             : pickupDay is null ? null : EmailLayout.Encode(PaidOrderNote(pickupDay));
         return EmailLayout.Render(
-            logoUrl,
+            look,
             string.IsNullOrWhiteSpace(draft.Headline) ? draft.Subject : draft.Headline,
             body.ToString(),
             footer,

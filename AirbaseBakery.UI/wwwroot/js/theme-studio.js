@@ -1,145 +1,81 @@
 (function () {
     "use strict";
 
-    function hexToRgb(hex) {
-        var h = (hex || "").replace("#", "").trim();
-        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-        if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
-        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    function parse(hex) {
+        let h = (hex || "").trim().replace("#", "");
+        if (h.length === 3) h = h.replace(/./g, "$&$&");
+        return /^[0-9a-f]{6}$/i.test(h) ? [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) : null;
     }
 
     function luminance(rgb) {
-        var vals = rgb.map(function (c) {
-            var s = c / 255;
-            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        const [r, g, b] = rgb.map((c) => {
+            const s = c / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
         });
-        return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2];
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     }
 
-    function contrastRatio(hexA, hexB) {
-        var a = hexToRgb(hexA), b = hexToRgb(hexB);
-        if (!a || !b) return null;
-        var l1 = luminance(a), l2 = luminance(b);
-        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    function readable(a, b) {
+        const x = luminance(a), y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) >= 4.5;
     }
 
-    var TOKEN_KEYS = ["primary", "surface", "secondary"];
+    const mix = (color, into, amount) => color.map((c, i) => Math.round(c * amount + into[i] * (1 - amount)));
+    const css = (rgb) => "rgb(" + rgb.join(",") + ")";
+
+    /* The same rule the site follows (SitePalette.ReadableAccent), so the example shows the real result. */
+    function readableAccent(ink, paper, accent) {
+        for (let amount = 0; amount < 1; amount += 0.04) {
+            const candidate = mix(ink, accent, amount);
+            if ([paper, mix(candidate, paper, 0.11), mix(ink, paper, 0.05)].every((ground) => readable(candidate, ground))) {
+                return candidate;
+            }
+        }
+        return ink;
+    }
 
     function initThemeStudio() {
-        var form = document.getElementById("theme-studio-form");
+        const form = document.getElementById("theme-studio-form");
         if (!form || form.dataset.themeStudioBound) return;
         form.dataset.themeStudioBound = "true";
+        const preview = document.getElementById("theme-live-preview");
+        const note = document.getElementById("theme-readability");
+        const codeFor = (key) => form.querySelector(`[data-color-hex="${key}"]`);
+        const pickerFor = (key) => form.querySelector(`[data-color-picker="${key}"]`);
 
-        var contrastBadge = document.getElementById("theme-contrast-badge");
-        var presetHidden = document.getElementById("theme-preset-name");
-        var editingPaletteId = document.getElementById("theme-editing-palette-id");
-        var paletteNameInput = document.getElementById("theme-palette-name-input");
-        var savePaletteBtn = document.getElementById("btn-save-palette");
-        var newPaletteBtn = document.getElementById("btn-new-palette");
-
-        function getColors() {
-            var map = {};
-            form.querySelectorAll("[data-color-hex]").forEach(function (input) {
-                map[input.dataset.colorHex] = input.value.trim();
-            });
-            return map;
+        function showColors() {
+            const [ink, paper, accent] = ["primary", "surface", "secondary"].map((key) => parse(codeFor(key).value));
+            if (!ink || !paper || !accent) return;
+            const shown = readableAccent(ink, paper, accent);
+            preview.style.setProperty("--color-primary", css(ink));
+            preview.style.setProperty("--color-surface", css(paper));
+            preview.style.setProperty("--color-secondary", css(shown));
+            const tooClose = !readable(ink, paper);
+            note.classList.toggle("is-problem", tooClose);
+            note.textContent = tooClose
+                ? "The text and background are too close to read. Make one darker or the other lighter."
+                : css(shown) !== css(accent)
+                    ? "This accent is faint on the background, so the site darkens it slightly to keep words readable."
+                    : "Everything is easy to read in these colors.";
         }
 
-        function syncSavePaletteLabel() {
-            if (!savePaletteBtn || !editingPaletteId) return;
-            savePaletteBtn.textContent = editingPaletteId.value ? "Update & apply palette" : "Save & apply palette";
-        }
-
-        function setRatioLabel(pairKey, ratio) {
-            var el = document.querySelector('[data-ratio-pair="' + pairKey + '"]');
-            if (!el || ratio === null) return;
-            var grade = ratio >= 7 ? "AAA" : ratio >= 4.5 ? "AA" : ratio >= 3 ? "AA Large" : "Low";
-            el.textContent = ratio.toFixed(1) + ":1 · " + grade;
-        }
-
-        function applyPreview() {
-            var colors = getColors();
-
-            document.querySelectorAll("#theme-live-preview [data-prev-bg], #theme-pairing-swatches [data-prev-bg]").forEach(function (el) {
-                var val = colors[el.dataset.prevBg];
-                if (val && hexToRgb(val)) el.style.backgroundColor = val;
-            });
-            document.querySelectorAll("#theme-live-preview [data-prev-color], #theme-pairing-swatches [data-prev-color]").forEach(function (el) {
-                var val = colors[el.dataset.prevColor];
-                if (val && hexToRgb(val)) el.style.color = val;
-            });
-            document.querySelectorAll("#theme-live-preview [data-prev-border], #theme-pairing-swatches [data-prev-border]").forEach(function (el) {
-                var val = colors[el.dataset.prevBorder];
-                if (val && hexToRgb(val)) el.style.borderColor = val;
-            });
-
-            var primaryOnSurface = contrastRatio(colors.primary, colors.surface);
-            var secondaryOnSurface = contrastRatio(colors.secondary, colors.surface);
-
-            setRatioLabel("primary-surface", primaryOnSurface);
-            setRatioLabel("surface-primary", primaryOnSurface);
-            setRatioLabel("secondary-surface", secondaryOnSurface);
-            setRatioLabel("surface-secondary", secondaryOnSurface);
-
-            if (contrastBadge && primaryOnSurface !== null) {
-                if (primaryOnSurface < 4.5) {
-                    contrastBadge.className = "m-badge m-badge--error";
-                    contrastBadge.textContent = "Low contrast (" + primaryOnSurface.toFixed(1) + ":1)";
-                } else {
-                    contrastBadge.className = "m-badge m-badge--dark";
-                    contrastBadge.textContent = "Contrast AA (" + primaryOnSurface.toFixed(1) + ":1)";
-                }
-            }
-        }
-
-        if (newPaletteBtn) {
-            newPaletteBtn.addEventListener("click", function () {
-                if (editingPaletteId) editingPaletteId.value = "";
-                if (presetHidden) presetHidden.value = "custom";
-                form.querySelectorAll(".preset-card").forEach(function (c) { c.classList.remove("is-active"); });
-                if (paletteNameInput) {
-                    paletteNameInput.value = "";
-                    paletteNameInput.focus();
-                }
-                syncSavePaletteLabel();
-            });
-        }
-
-        form.addEventListener("input", function (e) {
-            if (e.target.matches("[data-color-picker]")) {
-                var key = e.target.dataset.colorPicker;
-                var hexInput = form.querySelector('[data-color-hex="' + key + '"]');
-                if (hexInput) hexInput.value = e.target.value.toUpperCase();
-                if (presetHidden && !editingPaletteId.value) presetHidden.value = "custom";
-                applyPreview();
-            } else if (e.target.matches("[data-color-hex]")) {
-                var k = e.target.dataset.colorHex;
-                var picker = form.querySelector('[data-color-picker="' + k + '"]');
-                if (picker && /^#[0-9a-fA-F]{6}$/.test(e.target.value.trim())) {
-                    picker.value = e.target.value.trim();
-                }
-                if (presetHidden && !editingPaletteId.value) presetHidden.value = "custom";
-                applyPreview();
-            }
+        form.addEventListener("input", (event) => {
+            const {colorPicker, colorHex} = event.target.dataset;
+            if (colorPicker) codeFor(colorPicker).value = event.target.value.toUpperCase();
+            if (colorHex && /^#[0-9a-f]{6}$/i.test(event.target.value.trim())) pickerFor(colorHex).value = event.target.value.trim();
+            if (colorPicker || colorHex) showColors();
         });
 
-        form.addEventListener("click", function (e) {
-            var presetBtn = e.target.closest("[data-preset-key]");
-            if (!presetBtn) return;
-            TOKEN_KEYS.forEach(function (key) {
-                var val = presetBtn.dataset[key];
-                var hex = form.querySelector('[data-color-hex="' + key + '"]');
-                var pick = form.querySelector('[data-color-picker="' + key + '"]');
-                if (hex && val) hex.value = val.toUpperCase();
-                if (pick && val) pick.value = val;
-            });
-            if (presetHidden) presetHidden.value = presetBtn.dataset.presetKey;
-            if (editingPaletteId) editingPaletteId.value = presetBtn.dataset.paletteId || "";
-            if (paletteNameInput) paletteNameInput.value = presetBtn.dataset.paletteName || "";
-            form.querySelectorAll(".preset-card").forEach(function (c) { c.classList.toggle("is-active", c === presetBtn); });
-            syncSavePaletteLabel();
-            applyPreview();
-        });
+        document.querySelectorAll("[data-load-palette]").forEach((button) => button.addEventListener("click", () => {
+            for (const key of ["primary", "surface", "secondary"]) {
+                codeFor(key).value = button.dataset[key].toUpperCase();
+                pickerFor(key).value = button.dataset[key];
+            }
+            showColors();
+            const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+            form.scrollIntoView({behavior: calm ? "auto" : "smooth", block: "start"});
+            codeFor("primary").focus({preventScroll: true});
+        }));
 
         // Interactive Drag & Zoom Logo Croppers
         var slotControllers = [];
@@ -332,8 +268,7 @@
             });
         });
 
-        syncSavePaletteLabel();
-        applyPreview();
+        showColors();
     }
 
     if (document.readyState === "loading") {

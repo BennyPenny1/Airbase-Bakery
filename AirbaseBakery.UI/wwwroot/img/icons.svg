@@ -9,12 +9,12 @@
 
     <!-- Site roundel: Air Force blue disc, silver ring, cinnamon-roll swirl, and white star outlined in red -->
     <symbol id="brand-mark" viewBox="0 0 64 64">
-        <circle cx="32" cy="32" r="31" fill="var(--ab-blue-700, #24477e)"/>
-        <circle cx="32" cy="32" r="27" fill="none" stroke="var(--ab-silver, #c9d3de)" stroke-width="2.5"/>
-        <path d="M32 37a2 2 0 0 1 4 0a4 4 0 0 1-8 0a6 6 0 0 1 12 0a8 8 0 0 1-16 0a10 10 0 0 1 20 0a12 12 0 0 1-24 0"
-              fill="none" stroke="var(--ab-silver, #c9d3de)" stroke-width="2.4" stroke-linecap="round"/>
-        <path d="M32 9.5l1.41 4.06 4.3.09-3.43 2.59 1.25 4.11L32 17.9l-3.53 2.45 1.25-4.11-3.43-2.59 4.3-.09Z"
-              fill="#fff" stroke="var(--ab-red, #c0272d)" stroke-width="1" stroke-linejoin="round"/>
+        <circle cx="32" cy="32" r="31" fill="var(--color-primary)"/>
+        <g fill="none" stroke="var(--color-surface)" stroke-linecap="round">
+            <circle cx="32" cy="32" r="27" stroke-width="2"/>
+            <path d="M32 37a2 2 0 0 1 4 0a4 4 0 0 1-8 0a6 6 0 0 1 12 0a8 8 0 0 1-16 0a10 10 0 0 1 20 0a12 12 0 0 1-24 0" stroke-width="2.4"/>
+        </g>
+        <path d="M32 9.5l1.41 4.06 4.3.09-3.43 2.59 1.25 4.11L32 17.9l-3.53 2.45 1.25-4.11-3.43-2.59 4.3-.09Z" fill="var(--color-surface)"/>
     </symbol>
 
     <!-- Shopping bag/cart -->

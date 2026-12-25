@@ -75,7 +75,7 @@
     gap: var(--sp-2) var(--sp-3);
     font-family: var(--font-2);
     font-size: var(--text-sm);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
 }
 
 .rolling-preview-tiers ::deep li {
@@ -139,7 +139,7 @@
 .photo-preview-zoom-value {
     min-width: 3rem;
     text-align: right;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums;
 }
 
 .photo-preview-thumbs {

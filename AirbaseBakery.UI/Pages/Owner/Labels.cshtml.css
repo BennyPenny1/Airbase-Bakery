@@ -1,0 +1,79 @@
+.box-labels {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.box-label {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: var(--hairline) solid var(--color-primary);
+    break-inside: avoid;
+}
+
+.box-label__head,
+.box-label__foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.box-label__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-1);
+    font-size: 1.4rem;
+    font-weight: 500;
+    line-height: 1.05;
+}
+
+.box-label__order {
+    flex: none;
+    font-weight: 700;
+}
+
+.box-label__items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.box-label__note {
+    margin: 0;
+    padding: 6px 8px;
+    background: var(--color-surface-brass);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.box-label__foot {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: var(--hairline) solid var(--color-primary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+@media print {
+    .box-labels {
+        grid-template-columns: 1fr 1fr;
+        gap: 4mm;
+    }
+
+    .box-label {
+        min-height: 60mm;
+        border-style: dashed;
+    }
+
+    .box-label__note {
+        background: none;
+        border: 1px solid;
+    }
+}

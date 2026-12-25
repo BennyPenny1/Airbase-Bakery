@@ -3,7 +3,7 @@
     color: var(--color-primary);
     border: var(--hairline) solid var(--color-primary);
     border-radius: var(--radius-none);
-    padding: clamp(24px, 4vw, 44px);
+    padding: clamp(20px, 2.6vw, 32px) clamp(20px, 4vw, 44px);
     box-shadow: none;
 }
 
@@ -88,7 +88,7 @@
     color: var(--color-primary);
     border: var(--hairline) solid var(--color-primary);
     border-radius: 0px;
-    padding: clamp(24px, 4vw, 44px);
+    padding: clamp(20px, 2.6vw, 32px) clamp(20px, 4vw, 44px);
     box-shadow: none;
 }
 
@@ -189,22 +189,6 @@
     margin-top: var(--sp-1);
 }
 
-.bake-card.custom {
-    background: var(--color-surface-brass);
-    border: 2px dashed var(--color-primary);
-}
-
-.bake-card.custom .media {
-    background: var(--color-surface);
-    border: var(--hairline) solid var(--color-primary);
-}
-
-.bake-card.custom ::deep .custom-roll-art {
-    width: 5.5rem;
-    height: 5.5rem;
-    color: var(--color-secondary);
-}
-
 /* Scoped styling for _PickupBakeCard elements rendered inside the pickup grid */
 .catalog-pickup-grid ::deep .pickup-price-tag {
     background: var(--color-surface-tint);
@@ -284,4 +268,38 @@
 .catalog-pickup-grid ::deep .carousel-control-next-icon {
     width: 16px;
     height: 16px;
+}
+
+.request-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+}
+
+.request-card {
+    display: flex;
+    gap: 1.25rem;
+    padding: clamp(20px, 3vw, 28px);
+    border: var(--hairline) dashed var(--color-primary);
+    background: var(--color-surface-brass);
+}
+
+.request-card ::deep .icon {
+    flex: none;
+    color: var(--color-secondary);
+}
+
+.request-card h3 {
+    margin: 0 0 6px;
+    font-family: var(--font-1);
+    font-size: 1.35rem;
+    font-weight: 500;
+    line-height: 1.05;
+    text-transform: uppercase;
+}
+
+.request-card p {
+    margin: 0 0 14px;
+    max-width: 44ch;
 }

@@ -285,7 +285,7 @@
                     <h2 class="h4 mb-2">You're all set!</h2>
                     @if (Model.VerificationCode is not null)
                     {
-                        <div class="p-3 border mb-3" style="background: var(--color-surface-tint);">
+                        <div class="p-3 border mb-3 surface-tint">
                             <p class="m-text-3 mb-1">Confirmation code</p>
                             <div class="fs-4 fw-bold tabular-nums mb-2">@Model.VerificationCode</div>
                             <div class="mx-auto mb-2" style="width: 148px; color: var(--color-primary);">@Html.Raw(Model.QrSvg)</div>

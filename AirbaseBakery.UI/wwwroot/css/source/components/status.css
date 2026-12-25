@@ -20,7 +20,8 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     line-height: 1.15;
-    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    font-variant-numeric: lining-nums;
     border: var(--hairline) solid var(--color-primary);
     background: transparent;
     color: var(--color-primary);

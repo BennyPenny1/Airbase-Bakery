@@ -1,5 +1,4 @@
 @page
-@using System.Globalization
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
@@ -8,6 +7,7 @@
 @{
     bool isDate = Model.IsCustomDateRequest;
     ViewData["Title"] = isDate ? "Request a custom pickup date" : "Next order request";
+    ViewData["Description"] = "Request a flavor for the next order, or ask for cinnamon rolls on a pickup date of your own.";
 }
 
 <div class="row g-4 g-lg-5 align-items-start">
@@ -141,7 +141,7 @@
                         @foreach (PickupDaySnapshot drop in Model.OpenUpcomingPickups)
                         {
                             <option value="@drop.PickupDay.Id">
-                                @drop.PickupDay.Date.ToString("ddd, MMM d", CultureInfo.GetCultureInfo("en-US"))@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}") (add a custom bake request)
+                                @Format.ShortDate(drop.PickupDay.Date)@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}") (add a custom bake request)
                             </option>
                         }
                     </select>

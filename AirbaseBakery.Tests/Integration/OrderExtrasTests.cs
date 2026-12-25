@@ -84,6 +84,10 @@ public class OrderExtrasTests
         HttpClient client = factory.CreateBrowser();
 
         (await client.GetStringAsync("/robots.txt")).Should().Contain("Disallow: /Owner").And.Contain("/sitemap.xml");
+        string home = await client.GetStringAsync("/");
+        home.Should().Contain("\"@type\":\"Bakery\"").And.Contain("rel=\"canonical\"");
+        string order = await client.GetStringAsync("/Catalog?utm_source=ad");
+        order.Should().Contain("/Catalog\"/>").And.Contain("reserve homemade cinnamon rolls").And.NotContain("ld+json");
         (await client.GetStringAsync("/sitemap.xml")).Should().Contain("/Catalog</loc>").And.NotContain("Owner");
     }
 

@@ -59,6 +59,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CartPricing>();
         services.AddScoped<PickupOrders>();
         services.AddScoped<OrderConfirmationService>();
+        services.AddScoped<OrderCustomers>();
         services.AddScoped<EmailBrand>();
         services.AddScoped<EmailSamples>();
         services.AddScoped<OrderNotifications>();

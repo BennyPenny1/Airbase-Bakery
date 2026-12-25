@@ -203,7 +203,7 @@ public class CustomRequestsModel(
             ModelState.AddModelError("QuoteInput.ApprovedPickupDate", "Choose an approved pickup date.");
         }
 
-        string? resolvedWindow = Clean(QuoteInput.ApprovedPickupWindow);
+        string? resolvedWindow = QuoteInput.ApprovedPickupWindow.TrimToNull();
         if (resolvedWindow is null)
         {
             if (TimeOnly.TryParseExact(QuoteInput.StartTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly st) &&
@@ -240,7 +240,7 @@ public class CustomRequestsModel(
             }
         }
 
-        string? ownerResponse = Clean(QuoteInput.OwnerResponse);
+        string? ownerResponse = QuoteInput.OwnerResponse.TrimToNull();
         if (ownerResponse is { Length: > 2000 })
         {
             ModelState.AddModelError("QuoteInput.OwnerResponse", "Message must be 2,000 characters or fewer.");
@@ -398,7 +398,7 @@ public class CustomRequestsModel(
 
         DateTimeOffset now = clock.GetUtcNow();
         req.Status = CustomRequestStatuses.Declined;
-        req.OwnerResponse = Clean(declineMessage);
+        req.OwnerResponse = declineMessage.TrimToNull();
         req.HandledAt = now;
         await db.SaveChangesAsync(cancellationToken);
 
@@ -668,6 +668,4 @@ public class CustomRequestsModel(
         CustomRequestStatuses.Completed or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired => TabClosed,
         _ => TabNew
     };
-
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

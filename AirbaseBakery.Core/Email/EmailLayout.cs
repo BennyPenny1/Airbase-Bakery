@@ -1,6 +1,10 @@
 using System.Net;
+using AirbaseBakery.Core.Models;
 
 namespace AirbaseBakery.Core.Email;
+
+/// <summary>What makes an email look like the site: its logo (null shows only the name) and its colors.</summary>
+public sealed record EmailLook(string? LogoUrl, SitePalette Colors);
 
 /// <summary>
 /// The one frame every customer email shares: logo, bakery name, message, footer. Mail apps ignore stylesheets,
@@ -8,30 +12,33 @@ namespace AirbaseBakery.Core.Email;
 /// </summary>
 public static class EmailLayout
 {
-    private const string Ink = "#1E324A";
-    private const string Paper = "#F5F3EE";
-    private const string Accent = "#B87D3B";
-    private const string Rule = "#d9d3c7";
-    private const string Muted = "#4B5D73";
+    // Colors are written by name and filled in by Render, so every helper follows the site's theme.
+    private const string Ink = "%ink%";
+    private const string Paper = "%paper%";
+    private const string Accent = "%accent%";
+    private const string Rule = "%rule%";
+    private const string Muted = "%muted%";
+    private const string Panel = "%panel%";
+    private const string AccentPanel = "%accent-panel%";
     private const string BodyFont = "'Radio Canada Big',Arial,sans-serif";
     private const string HeadingFont = "'Brygada 1918',Georgia,serif";
 
-    /// <param name="logoUrl">Full address of the logo, or null to show only the bakery name.</param>
+    /// <param name="look">The logo and colors.</param>
     /// <param name="heading">Plain text; encoded here.</param>
     /// <param name="bodyHtml">Finished HTML, built from the helpers below.</param>
     /// <param name="footerHtml">Finished HTML for the small print, or null for none.</param>
     /// <param name="photoUrl">Optional wide photo above the message.</param>
     public static string Render(
-        string? logoUrl,
+        EmailLook look,
         string heading,
         string bodyHtml,
         string? footerHtml = null,
         string? photoUrl = null)
     {
         // The name sits beside the logo, so an empty alt keeps mail apps that block images tidy.
-        string logo = logoUrl is null
+        string logo = look.LogoUrl is null
             ? string.Empty
-            : $"""<td style="padding:0 14px 0 0;"><img src="{Encode(logoUrl)}" alt="" width="52" height="52" style="display:block;width:52px;height:52px;border:0;border-radius:50%;"/></td>""";
+            : $"""<td style="padding:0 14px 0 0;"><img src="{Encode(look.LogoUrl)}" alt="" width="52" height="52" style="display:block;width:52px;height:52px;border:0;border-radius:50%;"/></td>""";
         string photo = photoUrl is null
             ? string.Empty
             : $"""<tr><td style="padding:0;"><img src="{Encode(photoUrl)}" alt="" width="600" style="display:block;width:100%;max-height:320px;object-fit:cover;border:0;"/></td></tr>""";
@@ -39,12 +46,12 @@ public static class EmailLayout
             ? string.Empty
             : $"""<tr><td style="padding:16px 28px;border-top:1px solid {Rule};font-size:12px;line-height:1.5;color:{Muted};">{footerHtml}</td></tr>""";
 
-        return $"""
+        string html = $"""
             <!DOCTYPE html>
             <html lang="en">
             <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-            <body style="margin:0;padding:0;background:#ECE7DD;">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ECE7DD;">
+            <body style="margin:0;padding:0;background:{Panel};">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:{Panel};">
               <tr><td align="center" style="padding:24px 12px;">
                 <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:{Paper};border:1.5px solid {Ink};color:{Ink};font-family:{BodyFont};text-align:left;">
                   <tr><td style="background:{Ink};padding:18px 28px;">
@@ -68,6 +75,15 @@ public static class EmailLayout
             </body>
             </html>
             """;
+        SitePalette colors = look.Colors;
+        return html
+            .Replace(Ink, colors.Primary)
+            .Replace(Paper, colors.Surface)
+            .Replace(Accent, colors.ReadableAccent)
+            .Replace(AccentPanel, colors.AccentPanel)
+            .Replace(Rule, colors.SoftRule)
+            .Replace(Muted, colors.Muted)
+            .Replace(Panel, colors.Panel);
     }
 
     public static string Encode(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
@@ -82,11 +98,11 @@ public static class EmailLayout
 
     /// <summary>A bordered note with a bold label, such as the pickup date or instructions.</summary>
     public static string Note(string label, string text) =>
-        $"""<div style="margin:0 0 18px;padding:12px 16px;border:1.5px solid {Ink};background:#ECE7DD;font-size:14px;"><strong>{Encode(label)}</strong><br/>{Lines(text)}</div>""";
+        $"""<div style="margin:0 0 18px;padding:12px 16px;border:1.5px solid {Ink};background:{Panel};font-size:14px;"><strong>{Encode(label)}</strong><br/>{Lines(text)}</div>""";
 
     /// <summary>The code a customer needs, set large so it is easy to read out or copy.</summary>
     public static string Code(string label, string code, string hint) => $"""
-        <div style="margin:0 0 18px;padding:16px;border:1.5px solid {Accent};background:#EFE5D6;">
+        <div style="margin:0 0 18px;padding:16px;border:1.5px solid {Accent};background:{AccentPanel};">
           <div style="font-size:12px;font-weight:700;">{Encode(label)}</div>
           <div style="font-size:24px;font-weight:700;letter-spacing:0.08em;font-family:monospace;margin:4px 0 6px;">{Encode(code)}</div>
           <div style="font-size:13px;">{Encode(hint)}</div>

@@ -51,11 +51,4 @@ public class StartupValidationTests
                 ["Store:Channels:3:Name"] = "Sketchy", ["Store:Channels:3:Url"] = "javascript:alert(1)",
             },
             "Sketchy");
-
-    // Theme colours are written into a style block, so anything that is not a hex colour is a CSS injection risk.
-    [TestCase("")]
-    [TestCase("red;}body{display:none")]
-    [TestCase("#123456\n")]
-    public void ThemeColorThatIsNotAHexColor(string color) =>
-        AssertStartupFails(new Dictionary<string, string?> { ["Branding:Colors:Text"] = color, }, "Branding:Colors:Text");
 }

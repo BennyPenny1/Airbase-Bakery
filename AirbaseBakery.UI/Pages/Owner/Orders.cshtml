@@ -1,6 +1,8 @@
 @page
 @using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Infrastructure
+@inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model AirbaseBakery.UI.Pages.Owner.OrdersModel
 @{
     bool isMessages = Model.Tab is OrdersModel.Messages or OrdersModel.HandledMessages;
@@ -46,7 +48,7 @@
                         Wanted for:
                         <strong>@(request.ApproximateDate is { } date ? Format.LongDate(date) : "no date given")</strong>
                         ·
-                        received @Format.Timestamp(request.CreatedAt)
+                        received @Format.Timestamp(Clock.Local(request.CreatedAt))
                     </div>
                     <p class="mb-3 preserve-linebreaks">@request.Description</p>
                     @if (request.Images.Count > 0)
@@ -120,7 +122,7 @@
                             </div>
                             <span class="status-pill status-@(msg.HandledAt is null ? "New" : "Handled")">@msg.Topic</span>
                         </div>
-                        <div class="small text-muted my-2">Received @Format.Timestamp(msg.CreatedAt)</div>
+                        <div class="small text-muted my-2">Received @Format.Timestamp(Clock.Local(msg.CreatedAt))</div>
                         <p class="mb-3 preserve-linebreaks">@msg.Message</p>
                         <div class="d-flex flex-wrap gap-2 mt-auto">
                             <a class="btn btn-primary btn-sm"
@@ -183,7 +185,7 @@
                             @foreach (ManualPayment payment in Model.RecordedPayments)
                             {
                                 <tr>
-                                    <td class="text-nowrap">@payment.Date.ToString("MMM d, yyyy")</td>
+                                    <td class="text-nowrap">@Format.Date(payment.Date)</td>
                                     <td>@payment.Quantity × @payment.ProductName</td>
                                     <td>
                                         @if (payment.Customer is not null)
@@ -283,6 +285,10 @@
                 {
                     <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Emails" asp-route-pickupDayId="@pickupDayId" asp-route-audience="@CampaignAudiences.PaidCustomers">Email paid customers</a>
                 }
+                @if (pickupDate is not null)
+                {
+                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Labels" asp-route-date="@pickupDate">Box labels</a>
+                }
                 <button type="button" class="btn btn-outline-primary btn-sm" data-print>Print baking sheet</button>
             </div>
         </div>
@@ -325,7 +331,12 @@
                                         <span class="status-pill status-CustomBake">Custom order</span>
                                     }
                                 </div>
-                                <div class="text-muted small text-break">@(Model.CustomerEmails.GetValueOrDefault(order.CustomerId) ?? "Account unavailable")</div>
+                                @{ OrderCustomer customer = Model.Customers[order.Id]; }
+                                <div class="fw-semibold text-break">@customer.Label</div>
+                                @if (customer.Name is not null && customer.Email is not null)
+                                {
+                                    <div class="text-muted small text-break">@customer.Email</div>
+                                }
                             </div>
                             <div class="d-flex flex-wrap gap-1 justify-content-end flex-shrink-0">
                                 <span class="status-pill status-@order.PaymentStatus">@order.PaymentStatus</span>
@@ -370,7 +381,7 @@
                             </div>
                         }
                         <div class="mb-3">Total: <strong>@Format.Money(order.TotalCents)</strong>
-                            <span class="text-muted small">· placed @Format.Timestamp(order.CreatedAt)</span></div>
+                            <span class="text-muted small">· placed @Format.Timestamp(Clock.Local(order.CreatedAt))</span></div>
 
                         @if (order.PaymentStatus == PaymentStatuses.Paid)
                         {
@@ -472,7 +483,7 @@
                                 }
                                 @if (order.RefundedAt is { } rAt)
                                 {
-                                    <text> · @Format.Timestamp(rAt)</text>
+                                    <text> · @Format.Timestamp(Clock.Local(rAt))</text>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(order.RefundReason))
                                 {

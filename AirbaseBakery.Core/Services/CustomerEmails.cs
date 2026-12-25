@@ -21,7 +21,7 @@ public static partial class CustomerEmails
         string code,
         string? confirmationUrl,
         string? pickupInstructions,
-        string? logoUrl)
+        EmailLook look)
     {
         string greeting = string.IsNullOrWhiteSpace(customerName) ? "Hi there," : $"Hi {customerName},";
         bool hasPromo = order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode);
@@ -53,10 +53,10 @@ public static partial class CustomerEmails
             html += EmailLayout.Button(confirmationUrl, "Open pickup confirmation & QR code");
         }
 
-        return Message(to, $"Order #{order.Id} confirmed — code {code}", text, $"Order #{order.Id} is confirmed", html, logoUrl);
+        return Message(to, $"Order #{order.Id} confirmed — code {code}", text, $"Order #{order.Id} is confirmed", html, look);
     }
 
-    public static EmailMessage ReadyForPickup(Order order, string to, string? pickupInstructions, string? logoUrl)
+    public static EmailMessage ReadyForPickup(Order order, string to, string? pickupInstructions, EmailLook look)
     {
         var text = new List<string>
         {
@@ -71,10 +71,10 @@ public static partial class CustomerEmails
         const string thanks = "Thank you for ordering from Airbase Bakery!";
         text.Add(thanks);
         html += EmailLayout.Paragraph(thanks);
-        return Message(to, $"Your Airbase Bakery order #{order.Id} is ready for pickup!", text, "Your order is ready", html, logoUrl);
+        return Message(to, $"Your Airbase Bakery order #{order.Id} is ready for pickup!", text, "Your order is ready", html, look);
     }
 
-    public static EmailMessage Refunded(Order order, string to, string? logoUrl)
+    public static EmailMessage Refunded(Order order, string to, EmailLook look)
     {
         const string timing = "Funds typically appear back on your original payment method within 5–10 business days.";
         var text = new List<string>
@@ -92,11 +92,11 @@ public static partial class CustomerEmails
             html += EmailLayout.Note("Note", order.RefundReason);
         }
 
-        return Message(to, $"Refund confirmation for Airbase Bakery order #{order.Id}", text, "Your refund is on its way", html, logoUrl);
+        return Message(to, $"Refund confirmation for Airbase Bakery order #{order.Id}", text, "Your refund is on its way", html, look);
     }
 
     /// <summary>The request must have its order and items loaded.</summary>
-    public static EmailMessage CustomOrderApproved(CustomRequest request, Order order, string quoteUrl, string? logoUrl)
+    public static EmailMessage CustomOrderApproved(CustomRequest request, Order order, string quoteUrl, EmailLook look)
     {
         string kind = request.RequestType switch
         {
@@ -139,10 +139,10 @@ public static partial class CustomerEmails
             text,
             "Your request is approved",
             html,
-            logoUrl);
+            look);
     }
 
-    public static EmailMessage CustomOrderDeclined(CustomRequest request, string? logoUrl)
+    public static EmailMessage CustomOrderDeclined(CustomRequest request, EmailLook look)
     {
         const string sorry = "Thank you so much for reaching out to Airbase Bakery! Unfortunately, we aren't able to fit this custom request into our baking schedule right now.";
         const string invite = "We'd love to bake for you on one of our upcoming scheduled pickup dates!";
@@ -156,7 +156,7 @@ public static partial class CustomerEmails
 
         text.Add(invite);
         html += EmailLayout.Paragraph(invite);
-        return Message(request.Email, "Update on your Airbase Bakery custom request", text, "About your custom request", html, logoUrl);
+        return Message(request.Email, "Update on your Airbase Bakery custom request", text, "About your custom request", html, look);
     }
 
     /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own subject and message.</summary>
@@ -166,7 +166,7 @@ public static partial class CustomerEmails
         string subject,
         string body,
         string origin,
-        string? logoUrl)
+        EmailLook look)
     {
         string discount = promo.PercentOff is { } percent
             ? $"{percent}% off"
@@ -194,20 +194,20 @@ public static partial class CustomerEmails
             $"{message}\n\nCode: {promo.Code}\nShop: {shopUrl}\n\n" +
             (unsubscribeUrl is null ? replyToStop : $"Unsubscribe: {unsubscribeUrl}"),
             EmailLayout.Render(
-                logoUrl,
+                look,
                 "A special offer for you",
                 html,
                 unsubscribeUrl is null ? EmailLayout.Encode(replyToStop) : EmailLayout.Link(unsubscribeUrl, "Unsubscribe")));
     }
 
     /// <summary>An account email, such as a password reset. <paramref name="bodyHtml"/> is finished HTML.</summary>
-    public static EmailMessage Account(string to, string subject, string bodyHtml, string? logoUrl) =>
+    public static EmailMessage Account(string to, string subject, string bodyHtml, EmailLook look) =>
         new(
             to,
             "Airbase Bakery: " + subject,
             WebUtility.HtmlDecode(HtmlTags().Replace(LineEnds().Replace(bodyHtml, "\n"), string.Empty)).Trim(),
             EmailLayout.Render(
-                logoUrl,
+                look,
                 subject,
                 bodyHtml,
                 EmailLayout.Encode("If you didn't request this email, you can safely ignore it.")));
@@ -220,8 +220,8 @@ public static partial class CustomerEmails
         $"""<p style="margin:18px 0 0;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(resetUrl)}</p>""";
 
     private static EmailMessage Message(
-        string to, string subject, IEnumerable<string> text, string heading, string bodyHtml, string? logoUrl) =>
-        new(to, subject, string.Join("\n\n", text), EmailLayout.Render(logoUrl, heading, bodyHtml));
+        string to, string subject, IEnumerable<string> text, string heading, string bodyHtml, EmailLook look) =>
+        new(to, subject, string.Join("\n\n", text), EmailLayout.Render(look, heading, bodyHtml));
 
     private static void AddInstructions(List<string> text, ref string html, string? instructions)
     {
