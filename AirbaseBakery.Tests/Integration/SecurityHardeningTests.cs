@@ -43,7 +43,7 @@ public class SecurityHardeningTests
         foreach (string page in pages)
         {
             string html = await owner.GetStringAsync(page);
-            System.Text.RegularExpressions.Regex.IsMatch(html, @"<script(?![^>]*(\bsrc=|application/json))[^>]*>").Should().BeFalse($"{page} has an inline script");
+            System.Text.RegularExpressions.Regex.IsMatch(html, @"<script(?![^>]*(\bsrc=|type=""application/(json|ld&#x2B;json)""))[^>]*>").Should().BeFalse($"{page} has an inline script");
             System.Text.RegularExpressions.Regex.IsMatch(html, @"<[a-z][^>]*\son[a-z]+=").Should().BeFalse($"{page} has an inline event handler");
         }
     }
