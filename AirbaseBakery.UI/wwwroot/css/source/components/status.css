@@ -97,6 +97,10 @@
 }
 
 /* The page opened further down than its message, so the message comes along (site.js). */
+.ok-status-alert:not(.is-floating) {
+    margin-bottom: 1.5rem;
+}
+
 .ok-status-alert.is-floating {
     position: fixed;
     z-index: 1070;

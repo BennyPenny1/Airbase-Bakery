@@ -96,8 +96,7 @@ public class CustomRequestModel(
         public string Name { get; set; } = string.Empty;
 
         [Required]
-        [EmailAddress]
-        [RegularExpression(@"^[^\s?&#]+@[^\s?&#]+\.[^\s?&#]+$", ErrorMessage = "Enter a valid email address.")]
+        [FullEmail]
         [StringLength(254)]
         public string Email { get; set; } = string.Empty;
 

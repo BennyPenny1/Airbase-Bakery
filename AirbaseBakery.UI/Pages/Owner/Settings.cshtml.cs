@@ -329,7 +329,7 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
             Maintenance = new MaintenanceInput
             {
                 Enabled = cfg.MaintenanceEnabled,
-                BackDate = DateOnly.FromDateTime(cfg.MaintenanceBackDate),
+                BackDate = DateOnly.FromDateTime(cfg.MaintenanceBackDate) is var back && back >= Today ? back : null,
                 Badge = cfg.MaintenanceBadge,
                 Heading = cfg.MaintenanceHeading,
                 Message = cfg.MaintenanceMessage,

@@ -56,7 +56,7 @@ public class PickupDateWizardModel(
         return string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
     }
 
-    private static (string Start, string End) ParseWindow(string? window)
+    public static (string Start, string End) ParseWindow(string? window)
     {
         if (!string.IsNullOrWhiteSpace(window))
         {
@@ -172,7 +172,7 @@ public class PickupDateWizardModel(
 
         public bool EmailIncludeMenu { get; set; } = true;
         public bool EmailIncludePickupInfo { get; set; } = true;
-        public bool ClearNextOrderTally { get; set; } = true;
+        public bool ClearNextOrderTally { get; set; }
     }
 
     public class ProductSelectionInput
@@ -469,11 +469,10 @@ public class PickupDateWizardModel(
             {
                 ModelState.AddModelError(string.Empty, $"{product.Name}: rolls you can make must be at least 1, or blank for no limit.");
             }
-            else if (Input.MaxTotalRolls is > 0 && sel.StockLimit is > 0 && sel.StockLimit.Value > Input.MaxTotalRolls.Value)
+            else if (Input.MaxTotalRolls is > 0 && sel.StockLimit > Input.MaxTotalRolls)
             {
-                ModelState.AddModelError(
-                    string.Empty,
-                    $"{product.Name}: you set {sel.StockLimit.Value} rolls, but only {Input.MaxTotalRolls.Value} for the whole day.");
+                // Often copied from a bigger day. No bake can sell more than the day, so there is nothing to ask.
+                sel.StockLimit = Input.MaxTotalRolls;
             }
 
             if (sel.MaxPerOrder is < 1)
@@ -545,6 +544,7 @@ public class PickupDateWizardModel(
             if (uploadedHeroPath is not null)
             {
                 await images.DeleteAsync(uploadedHeroPath);
+                ModelState.AddModelError("Input.UploadedHeroImage", "Choose your photo again. It can't be kept until the rest is fixed.");
             }
 
             return Page();
@@ -579,6 +579,12 @@ public class PickupDateWizardModel(
         }
 
         await db.SaveChangesAsync();
+        if (IsEditing && pickupDay.MaxTotalRolls is { } most &&
+            (await new PickupScheduleService(db, calendar).GetPickupDayAsync(pickupDay.Date, includeUnpublished: true))?.TotalReserved is { } sold && sold > most)
+        {
+            successMsg += $" {sold} rolls are already sold, so nobody else can order.";
+        }
+
         if (detailsChanged && Input.TellCustomers && PaidOrders > 0)
         {
             (int told, int waiting) = await notifications.SendPickupChangedAsync(pickupDay.Date);
@@ -590,9 +596,13 @@ public class PickupDateWizardModel(
         if (!IsEditing && pickupDay.IsPublished && Input.ClearNextOrderTally)
         {
             DateTimeOffset now = clock.GetUtcNow();
-            await db.NextOrderRequests
+            int cleared = await db.NextOrderRequests
                 .Where(r => r.ArchivedAt == null && r.TargetPickupDayId == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now));
+            if (cleared > 0)
+            {
+                successMsg += $" {Format.Count(cleared, "flavor request")} cleared.";
+            }
         }
 
         if (Input.SendAnnouncement && pickupDay.IsPublished)

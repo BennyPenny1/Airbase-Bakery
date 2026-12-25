@@ -28,7 +28,7 @@ public class EmailModel(
     public class InputModel
     {
         [Required(ErrorMessage = "Type your new email.")]
-        [EmailAddress(ErrorMessage = "That doesn't look like an email address.")]
+        [FullEmail]
         [StringLength(254)]
         public string NewEmail { get; set; } = string.Empty;
 

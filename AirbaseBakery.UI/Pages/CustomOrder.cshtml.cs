@@ -181,7 +181,7 @@ public class CustomOrderModel(
 
         if (!await stripe.TryCancelAsync(req.Order, cancellationToken))
         {
-            TempData.Error("A payment for this order is already going through, so it can't be declined here. Please contact us for help.");
+            TempData.Error("A payment for this order is already going through, so it can't be declined here. Please message me for help.");
             return RedirectToPage("/CustomOrder", new { token });
         }
 

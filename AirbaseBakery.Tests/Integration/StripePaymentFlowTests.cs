@@ -164,6 +164,9 @@ public class StripePaymentFlowTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, "the cart is shown again with an explanation");
         (await response.Content.ReadAsStringAsync()).Should().Contain("Checkout is temporarily unavailable");
+
+        // Nothing was started, so nothing may be waiting for payment or holding rolls.
+        (await factory.QueryDbAsync(db => db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Pending))).Should().Be(0);
         Order order = await factory.QueryDbAsync(db => db.Orders.SingleAsync());
         order.StripePaymentIntentId.Should().BeNull();
     }

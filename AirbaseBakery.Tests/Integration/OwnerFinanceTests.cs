@@ -41,6 +41,16 @@ public class OwnerFinanceTests
     }
 
     [Test]
+    public async Task DatesPickedTheWrongWayRoundStillMakeARange()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        (await owner.GetStringAsync("/Owner/Financials?range=custom&from=2026-12-20&to=2026-12-01")).Should()
+            .MatchRegex("Dec 1(, 2026)? (–|&#x2013;) \\w*,? ?Dec 20|Dec 1.{0,40}Dec 20");
+    }
+
+    [Test]
     public async Task RecordedPaymentCountsInDashboardSalesAndFinancials()
     {
         using var factory = new StoreFactory();

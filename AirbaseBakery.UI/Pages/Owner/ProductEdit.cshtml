@@ -12,7 +12,7 @@
     <div>
         <h1 class="owner-page-title">@ViewData["Title"]</h1>
         <p class="owner-page-subtitle">
-            A name and a price are enough. Customers can order it once you put it on a <a asp-page="/Owner/PickupDates">pickup date</a>.
+            @(isNew ? "A name and a price are enough." : null) Customers can order it once you put it on a <a asp-page="/Owner/PickupDates">pickup date</a>.
         </p>
     </div>
     <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/Products">
@@ -21,7 +21,7 @@
     </a>
 </header>
 
-<form asp-page="/Owner/ProductEdit" method="post" enctype="multipart/form-data" class="catalog-editor-form"
+<form asp-page="/Owner/ProductEdit" method="post" enctype="multipart/form-data" class="catalog-editor-form" data-warn-unsaved
       hx-select="unset" hx-swap="innerHTML">
     @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
     <button type="submit" hidden></button>
@@ -98,6 +98,7 @@
                                    type="number" step="0.01" min="0" max="100000"/>
                         </div>
                         <div class="form-text">Optional. To make one roll, so you see your profit.</div>
+                        <div class="small text-danger" id="cost-warning" role="status" hidden>That's more than your price, so you lose money on every roll.</div>
                         <span id="cost-error" asp-validation-for="Input.UnitCost" class="text-danger small" aria-live="polite"></span>
                     </div>
                     <div class="col-sm-4">
@@ -292,7 +293,6 @@
                             <div class="ri-field ri-per">
                                 <label class="form-label small mb-1" for="ri-per-@i">Per rolls</label>
                                 <div class="input-group input-group-sm">
-                                    <span class="input-group-text">per</span>
                                     <input class="form-control tabular-nums"
                                            id="ri-per-@i"
                                            name="Input.RecipeIngredients[@i].PerRolls"
@@ -369,7 +369,6 @@
                         <div class="ri-field ri-per">
                             <label class="form-label small mb-1" data-ri-label="PerRolls">Per rolls</label>
                             <div class="input-group input-group-sm">
-                                <span class="input-group-text">per</span>
                                 <input class="form-control tabular-nums"
                                        value="12"
                                        type="number"
@@ -438,7 +437,7 @@
                     <ol class="photo-sorter list-unstyled" data-sortable>
                         @foreach (ProductEditModel.MediaTile tile in Model.Media)
                         {
-                            <li class="photo-tile" data-pending="@(tile.IsPending ? "true" : null)">
+                            <li class="photo-tile" data-pending="@(tile.IsPending ? "true" : "false")">
                                 <input type="hidden" name="Input.MediaOrder" value="@tile.Key"/>
                                 <img src="@MediaController.MediaUrl(tile.ImagePath, 480)" alt="" width="120" height="90"/>
                                 <span class="tile-badges">

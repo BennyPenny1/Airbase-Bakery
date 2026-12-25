@@ -42,6 +42,11 @@ public class CartModel(
     [StringLength(500, ErrorMessage = "Order notes must be 500 characters or fewer.")]
     public string? CustomerNotes { get; set; }
 
+    /// <summary>What the promo code they tried takes off <see cref="PickupDate"/>'s order.</summary>
+    public long DiscountCents { get; private set; }
+
+    public string? PromoProblem { get; private set; }
+
     public Task OnGetAsync() => LoadAsync();
 
     public async Task<IActionResult> OnPostAddAsync(
@@ -82,7 +87,7 @@ public class CartModel(
                     cart.Set(targetDate, productId, desiredTotal);
                     TempData.Success(desiredTotal < wantedTotal
                         ? $"Your cart has {desiredTotal} {item.Product.Name}, the most you can order for {Format.Date(targetDate)}."
-                        : $"Added {item.Product.Name} for {Format.Date(targetDate)} pickup.");
+                        : $"Added {desiredTotal - currentInCart} {item.Product.Name} for {Format.Date(targetDate)} pickup.");
                 }
             }
         }
@@ -124,6 +129,36 @@ public class CartModel(
         return RedirectToPage();
     }
 
+    /// <summary>Shows what a promo code takes off before anything is ordered. It is checked again at checkout.</summary>
+    public async Task<IActionResult> OnPostPromoAsync()
+    {
+        await LoadAsync();
+        CartPickup? pickup = Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate);
+        if (pickup is null)
+        {
+            return RedirectToPage();
+        }
+
+        if (string.IsNullOrWhiteSpace(PromoCode))
+        {
+            PromoProblem = "Enter a code first.";
+        }
+        else if (ModelState.IsValid)
+        {
+            try
+            {
+                (_, DiscountCents) = await orders.CheckPromoAsync(
+                    User.FindFirstValue(ClaimTypes.NameIdentifier), PromoCode, pickup.Summary.TotalCents);
+            }
+            catch (ArgumentException ex)
+            {
+                PromoProblem = ex.Message;
+            }
+        }
+
+        return Page();
+    }
+
     public async Task<IActionResult> OnPostCheckoutAsync()
     {
         if (User.Identity?.IsAuthenticated != true)
@@ -159,6 +194,7 @@ public class CartModel(
         }
 
         string customerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        Order? order = null;
         try
         {
             // Starting checkout again replaces any unfinished one, freeing the rolls it was holding.
@@ -167,7 +203,7 @@ public class CartModel(
                 return RedirectToPage("/CheckoutResult", new { orderId = beingPaid.Id });
             }
 
-            Order order = await orders.CreateAsync(
+            order = await orders.CreateAsync(
                 customerId,
                 pickup!.Date,
                 pickup.Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity),
@@ -185,6 +221,12 @@ public class CartModel(
         catch (Exception ex)
         {
             logger.LogError(ex, "Could not create a payment intent for pickup checkout");
+            if (order is not null)
+            {
+                // Payment never started, so don't leave an unpaid order behind that holds the rolls.
+                await holds.ReleaseForCustomerAsync(customerId);
+            }
+
             ModelState.AddModelError(
                 string.Empty,
                 "Checkout is temporarily unavailable. Please try again later, or contact me to place your order.");

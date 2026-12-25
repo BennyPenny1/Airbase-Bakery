@@ -109,6 +109,10 @@ else
                         <strong>@drop.PaidOrderCount order@(drop.PaidOrderCount == 1 ? "" : "s")</strong>,
                         @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} rolls sold" : $"roll{(drop.TotalReserved == 1 ? "" : "s")} sold")
                     </p>
+                    @if (!day.IsPublished && Model.PaidDates.Contains(day.Date))
+                    {
+                        <p class="small text-danger mb-2">Hidden, but people have paid for this day. Bake for them, or call it off to refund them.</p>
+                    }
                     @if (drop.TotalStockLimit is > 0 and { } most)
                     {
                         <progress class="sold-meter" max="@most" value="@Math.Min(drop.TotalReserved, most)" aria-label="Rolls sold"></progress>

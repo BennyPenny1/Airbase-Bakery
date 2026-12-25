@@ -184,7 +184,7 @@
 
     .opening__say {
         display: grid;
-        align-content: space-between;
+        align-content: start;
         gap: 1.6rem;
         padding: 2.2rem var(--gutter);
     }
@@ -228,7 +228,7 @@
     }
 
     .opening__say h1 ::deep .m-text-2 {
-        font-size: clamp(2.8rem, 5cqi, 5.2rem);
+        font-size: clamp(2.8rem, min(5cqi, 8svh), 5.2rem);
     }
 
     .opening__say,

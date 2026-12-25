@@ -155,7 +155,7 @@
 
 .photo-tile .new-badge {
     background: var(--color-primary);
-    color: var(--color-secondary);
+    color: var(--color-surface);
     border: 1.5px solid var(--color-primary);
     font-family: var(--font-1);
     font-size: var(--text-label);
@@ -164,6 +164,6 @@
     border-radius: var(--radius-none);
 }
 
-.photo-tile[data-pending]:has(.remove input:checked) {
+.photo-tile[data-pending="true"]:has(.remove input:checked) {
     display: none;
 }

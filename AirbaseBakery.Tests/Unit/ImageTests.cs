@@ -46,6 +46,16 @@ public class ImageTests
     }
 
     [Test]
+    public async Task APhotoThatWasOnlyPartlySavedIsRefused()
+    {
+        byte[] png = await TestIcons.PngAsync(1200, 600);
+        byte[] half = png[..(png.Length / 2)];
+
+        await uploads.Invoking(u => u.SaveAsync(new MemoryStream(half), half.Length))
+            .Should().ThrowAsync<InvalidDataException>().WithMessage("Part of that photo is missing*");
+    }
+
+    [Test]
     public async Task SmallerCopiesAreMadeOnceAndRemovedWithTheOriginal()
     {
         byte[] png = await TestIcons.PngAsync(1200, 600);

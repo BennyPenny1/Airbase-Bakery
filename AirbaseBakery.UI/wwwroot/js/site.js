@@ -57,7 +57,7 @@
     });
 
     document.addEventListener("change", function (event) {
-        if (event.target.matches("[data-submit-on-change]")) event.target.form.submit();
+        if (event.target.matches("[data-submit-on-change]")) event.target.form.requestSubmit();
     });
 
     // Owner sidebar mobile drawer toggle
@@ -97,9 +97,10 @@
         if (!text) return;
 
         function say(words) {
-            var label = copyBtn.dataset.label = copyBtn.dataset.label || copyBtn.textContent;
+            // Keeps the icon too.
+            copyBtn._label = copyBtn._label || Array.from(copyBtn.childNodes);
             copyBtn.textContent = words;
-            setTimeout(function () { copyBtn.textContent = label; }, 2000);
+            setTimeout(function () { copyBtn.replaceChildren.apply(copyBtn, copyBtn._label); }, 2000);
         }
 
         function copyByHand() {
@@ -126,7 +127,7 @@
     // Auto-submit forms marked data-autosubmit when a field changes (e.g. cart quantities).
     document.addEventListener("change", function (event) {
         var form = event.target.closest("form[data-autosubmit]");
-        if (form) form.requestSubmit ? form.requestSubmit() : form.submit();
+        if (form) form.requestSubmit();
     });
 
     // Remembers a half-written note while the customer signs in or changes a quantity. Cleared once they've paid.
@@ -208,6 +209,63 @@
         sentAt.delete(form);
     };
 
+    /* <form data-warn-unsaved>: ask before typed changes are lost to a link, another form or closing the tab. */
+    var leavingOnPurpose = false;
+    window.markUnsaved = function (form) {
+        form._unsaved = true;
+    };
+    function unsavedForm(except) {
+        return Array.from(document.querySelectorAll("form[data-warn-unsaved]")).find(function (form) {
+            return form !== except && form._unsaved;
+        });
+    }
+    function askToLeave(go) {
+        window.askBakery({
+            title: "Leave without saving?",
+            text: "Your changes on this page haven't been saved.",
+            actions: [{
+                label: "Leave", primary: true, run: function () {
+                    document.querySelectorAll("form[data-warn-unsaved]").forEach(function (form) { form._unsaved = false; });
+                    go();
+                }
+            }],
+            cancel: "Stay here"
+        });
+    }
+    ["input", "change", "click"].forEach(function (name) {
+        document.addEventListener(name, function (event) {
+            if (!event.isTrusted || !event.target.closest) return;
+            var form = event.target.closest("form[data-warn-unsaved]");
+            if (form && (name !== "click" || event.target.closest("[data-step]"))) window.markUnsaved(form);
+        });
+    });
+    document.addEventListener("click", function (event) {
+        var link = event.target.closest("a[href]");
+        if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || link.target === "_blank" || link.hasAttribute("download")) return;
+        var to = new URL(link.href, location.href);
+        if (!/^http/.test(to.protocol) || (to.hash && to.pathname + to.search === location.pathname + location.search) || !unsavedForm()) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        askToLeave(function () { link.click(); });
+    }, true);
+    document.addEventListener("submit", function (event) {
+        var form = event.target;
+        if (!unsavedForm(form)) return;
+        var submitter = event.submitter;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        askToLeave(function () { form.requestSubmit(submitter); });
+    }, true);
+    document.addEventListener("submit", function (event) {
+        // Once every other check has let it through.
+        setTimeout(function () { if (!event.defaultPrevented) leavingOnPurpose = true; });
+        if (!event.defaultPrevented) event.target._unsaved = false;
+    });
+    window.addEventListener("beforeunload", function (event) {
+        if (!leavingOnPurpose && unsavedForm()) event.preventDefault();
+    });
+    window.addEventListener("pageshow", function () { leavingOnPurpose = false; });
+
     // Check before anything that can't be undone: <button data-confirm="Delete this? It can't be undone.">
     var confirmed = null;
     document.addEventListener("submit", function (event) {
@@ -222,6 +280,7 @@
         window.askBakery({
             title: message.slice(0, split),
             text: message.slice(split).trim(),
+            cancel: submitter && submitter.dataset.confirmCancel,
             actions: [{
                 label: (submitter && submitter.textContent.trim()) || "Yes",
                 primary: true,
@@ -232,6 +291,15 @@
                 }
             }]
         });
+    });
+
+    // An empty file would otherwise be left out without a word.
+    document.addEventListener("change", function (event) {
+        var input = event.target;
+        if (!input.matches("input[type=file]")) return;
+        var empty = Array.from(input.files || []).find(function (file) { return file.size === 0; });
+        input.setCustomValidity(empty ? "“" + empty.name + "” is empty. Choose another file." : "");
+        if (empty) input.reportValidity();
     });
 
     // Live preview for image uploads: <input type="file" data-preview="#imgId">
@@ -393,12 +461,14 @@
         if (v.rangeOverflow && field.type === "number") return "The most you can enter is " + field.max + ".";
         if (v.rangeUnderflow && field.type === "number") return "The least you can enter is " + field.min + ".";
         if (v.rangeOverflow || v.rangeUnderflow) return "Choose a different date.";
+        if (v.patternMismatch && field.title) return field.title;
+        if (v.stepMismatch) return Number(field.step || 1) === 1 ? "Enter a whole number." : "Use at most two decimals.";
         if (v.tooShort) return "Use at least " + field.minLength + " characters.";
         return field.validationMessage;
     }
 
     function problemSpot(field) {
-        return field.closest(".pickup-card-actions, .form-check") || field.closest(".input-group, .ld-dp-wrap, .qty, [data-password-field]") || field;
+        return field.closest(".pickup-card-actions, .form-check, form[data-autosubmit] .qty") || field.closest(".input-group, .ld-dp-wrap, .qty, [data-password-field]") || field;
     }
 
     document.addEventListener("invalid", function (event) {
@@ -424,6 +494,13 @@
     ["input", "change"].forEach(function (name) {
         document.addEventListener(name, function (event) {
             var field = event.target;
+            // What the server said about the old answer no longer applies.
+            if (field.name && field.classList.contains("input-validation-error")) {
+                field.classList.remove("input-validation-error");
+                document.querySelectorAll("[data-valmsg-for]").forEach(function (message) {
+                    if (message.dataset.valmsgFor === field.name) message.replaceChildren();
+                });
+            }
             if (!field._problem || !field.validity.valid) return;
             field._problem.remove();
             field._problem = null;
@@ -442,15 +519,36 @@
     /* <form data-keep-place>: after sending it, the page opens where the person was instead of at the top. */
     document.addEventListener("submit", function (event) {
         if (event.defaultPrevented || !event.target.matches("[data-keep-place]")) return;
-        sessionStorage.setItem("keep-place", JSON.stringify({page: location.pathname, top: scrollY, at: Date.now()}));
+        sessionStorage.setItem("keep-place", JSON.stringify({page: location.pathname, top: scrollY, at: Date.now(), focus: focusName()}));
     });
+
+    /* So the same button can be pressed again with the keyboard. Not for text boxes, which open a phone's keyboard. */
+    function focusName() {
+        var field = document.activeElement;
+        return field && field.matches("button, select") ? field.id || field.getAttribute("aria-label") : null;
+    }
+
+    /* A problem the server found, or something that is only shown once, must not be waiting below the screen. */
+    function showWhatNeedsAttention() {
+        var spot = Array.from(document.querySelectorAll("#main [data-show-first], #main .validation-summary-errors, #main .field-validation-error")).find(function (item) {
+            return item.checkVisibility() && item.textContent.trim();
+        });
+        if (!spot) return;
+        var box = spot.getBoundingClientRect();
+        if (box.top < 80 || box.bottom > innerHeight - 80) spot.scrollIntoView({block: box.height > innerHeight / 2 ? "start" : "center", behavior: "instant"});
+    }
 
     function returnToPlace() {
         var place = JSON.parse(sessionStorage.getItem("keep-place") || "null");
         sessionStorage.removeItem("keep-place");
         if (place && place.page === location.pathname && Date.now() - place.at < 15000) {
             window.scrollTo({top: place.top, behavior: "instant"});
+            var field = place.focus && Array.from(document.querySelectorAll("button, select")).find(function (item) {
+                return item.id === place.focus || item.getAttribute("aria-label") === place.focus;
+            });
+            if (field) field.focus({preventScroll: true});
         }
+        showWhatNeedsAttention();
         // Wait for a jump to a #section, then bring the message along if it was left behind.
         setTimeout(function () {
             var message = document.querySelector(".ok-status-alert");
@@ -464,6 +562,10 @@
         initializeUploads();
         initializeSortable();
         initializeRollingPricing();
+        // Sent back with a problem: what they typed still isn't saved.
+        document.querySelectorAll("form[data-warn-unsaved]").forEach(function (form) {
+            if (form.querySelector(".validation-summary-errors, .field-validation-error")) window.markUnsaved(form);
+        });
     }
 
     window.addEventListener("load", function () {
@@ -471,7 +573,10 @@
         returnToPlace();
     });
     document.addEventListener("htmx:afterSettle", function (event) {
-        if (event.detail.elt.id === "page-shell") initialize();
+        if (event.detail.elt.id === "page-shell") {
+            initialize();
+            showWhatNeedsAttention();
+        }
     });
     document.addEventListener("htmx:historyRestore", initialize);
     document.addEventListener("load", function (event) {

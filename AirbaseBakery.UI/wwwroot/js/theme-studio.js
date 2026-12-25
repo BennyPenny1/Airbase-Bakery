@@ -156,7 +156,18 @@
                     if (adjustBar) adjustBar.hidden = !isNewUpload;
                     render();
                 };
+                img.onerror = function () {
+                    if (!isNewUpload) return;
+                    fileInput.value = "";
+                    refuse();
+                };
                 img.src = url;
+            }
+
+            function refuse() {
+                fileInput.setCustomValidity("That file isn't a photo the site can use. Choose a PNG or JPEG.");
+                fileInput.reportValidity();
+                fileInput.setCustomValidity("");
             }
 
             if (canvas.dataset.currentUrl) {
@@ -164,7 +175,8 @@
             }
 
             function handleFile(file) {
-                if (!file || !/^image\/(png|jpeg)$/.test(file.type)) return;
+                if (!file) return;
+                if (!/^image\/(png|jpeg)$/.test(file.type)) return refuse();
                 loadImageUrl(URL.createObjectURL(file), true);
             }
 

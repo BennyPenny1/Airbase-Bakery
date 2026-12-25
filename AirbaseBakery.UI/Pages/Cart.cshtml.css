@@ -164,7 +164,6 @@
     color: var(--color-primary);
     background: var(--color-surface);
     border: var(--hairline) solid var(--color-primary);
-    border-radius: var(--radius-pill);
     cursor: pointer;
     transition: background-color var(--transition-fast), color var(--transition-fast);
 }

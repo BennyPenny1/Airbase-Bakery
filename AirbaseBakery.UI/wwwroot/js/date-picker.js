@@ -87,7 +87,7 @@
             prev.type = "button";
             prev.className = "ld-dp-nav-btn";
             prev.setAttribute("aria-label", "Previous month");
-            prev.textContent = "\u2191";
+            prev.textContent = "\u2190";
             prev.addEventListener("click", function (e) {
                 e.stopPropagation();
                 viewMonth--;
@@ -100,7 +100,7 @@
             next.type = "button";
             next.className = "ld-dp-nav-btn";
             next.setAttribute("aria-label", "Next month");
-            next.textContent = "\u2193";
+            next.textContent = "\u2192";
             next.addEventListener("click", function (e) {
                 e.stopPropagation();
                 viewMonth++;

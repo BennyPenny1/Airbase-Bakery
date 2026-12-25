@@ -57,10 +57,6 @@
                             Custom order for @Format.LongDate(order.PickupDate)
                         </h2>
                         <div class="d-flex flex-wrap align-items-center gap-3 small mt-2">
-                            <span class="d-inline-flex align-items-center gap-1 fw-semibold">
-                                <icon name="calendar" size="15"/>
-                                <span>@Format.LongDate(order.PickupDate)</span>
-                            </span>
                             @if (!string.IsNullOrWhiteSpace(quote.ApprovedPickupWindow))
                             {
                                 <span class="d-inline-flex align-items-center gap-1 text-muted">

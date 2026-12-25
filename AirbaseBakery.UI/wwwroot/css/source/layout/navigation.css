@@ -89,3 +89,11 @@
         flex: 1 1 14rem;
     }
 }
+
+.full-width-message {
+    padding: 1rem var(--gutter);
+}
+
+.full-width-message .alert {
+    margin: 0;
+}

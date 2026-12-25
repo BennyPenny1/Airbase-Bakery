@@ -51,6 +51,7 @@ public class AccountDataTests
         using HttpResponseMessage done = await DeleteAsync(customer, StoreFactory.CustomerPassword);
         done.StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await factory.QueryDbAsync(db => db.Users.CountAsync(u => u.Email == Email))).Should().Be(0);
+        (await customer.GetStringAsync("/")).Should().Contain("Your account is deleted");
         (await factory.QueryDbAsync(db => db.CustomerProfiles.CountAsync())).Should().Be(0);
         (await factory.QueryDbAsync(db => db.PickupSubscribers.CountAsync())).Should().Be(0);
         (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(1);

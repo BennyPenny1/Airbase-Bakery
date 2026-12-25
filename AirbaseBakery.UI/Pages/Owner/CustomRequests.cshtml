@@ -469,7 +469,7 @@ else
                             }
                             else
                             {
-                                <form method="post" asp-page-handler="ApproveQuote" data-quote-builder>
+                                <form method="post" asp-page-handler="ApproveQuote" data-quote-builder data-warn-unsaved>
                                     <input type="hidden" name="QuoteInput.RequestId" value="@req.Id"/>
 
                                     <div class="quote-lines-table mb-3">
@@ -578,7 +578,7 @@ else
                                         <div class="col-md-8">
                                             <label class="form-label small fw-semibold" for="q-how-@req.Id">Pickup instructions</label>
                                             <textarea class="form-control" id="q-how-@req.Id" name="QuoteInput.Instructions" rows="2" maxlength="1000">@Model.QuoteInput.Instructions</textarea>
-                                            <div class="form-text">Leave both blank to use the ones from your pickup date.</div>
+                                            <div class="form-text">If you have a pickup date that day, leave both blank to use its place and instructions.</div>
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label small fw-semibold" for="q-paycutoff-@req.Id">Pay by</label>

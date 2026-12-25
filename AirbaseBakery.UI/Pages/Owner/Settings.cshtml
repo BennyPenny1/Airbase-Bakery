@@ -25,7 +25,7 @@
             <h2 id="settings-location-heading" class="h5 mb-1">Location &amp; time zone</h2>
             <p class="small text-muted mb-3">Tell customers where Airbase Bakery is based out of and where pickups usually happen.</p>
 
-            <form method="post" asp-page-handler="SaveLocation">
+            <form method="post" asp-page-handler="SaveLocation" data-warn-unsaved>
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
                 <div class="row g-3">
                     <div class="col-sm-6">
@@ -188,7 +188,7 @@
                 To only stop orders, <a asp-page="/Owner/Calendar" asp-fragment="pickup-settings">pause them</a> instead.
             </p>
 
-            <form method="post" asp-page-handler="SaveMaintenance" id="maintenance-form">
+            <form method="post" asp-page-handler="SaveMaintenance" id="maintenance-form" data-warn-unsaved>
                 <div class="d-flex align-items-center justify-content-between gap-3 mb-3 p-3 border surface-tint">
                     <label class="fw-semibold small mb-0" for="maint-enabled">Show the closed sign</label>
                     <div class="form-check form-switch fs-5 mb-0 flex-shrink-0">

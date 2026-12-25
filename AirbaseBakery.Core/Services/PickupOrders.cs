@@ -53,6 +53,66 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         }
     }
 
+    /// <summary>The discount a promo code gives this customer, without placing an order. Pass no customer for a guest.</summary>
+    /// <exception cref="ArgumentException">The code can't be used. The message is for the customer.</exception>
+    public async Task<(PromoCode Promo, long DiscountCents)> CheckPromoAsync(
+        string? customerId,
+        string promoCode,
+        long totalCents,
+        CancellationToken cancellationToken = default)
+    {
+        string normalized = promoCode.Trim().ToUpperInvariant();
+        PromoCode? promo = await db.PromoCodes
+            .Include(x => x.Recipients)
+            .FirstOrDefaultAsync(x => x.Code == normalized, cancellationToken);
+        if (promo is null || !promo.IsActive)
+        {
+            throw new ArgumentException("That promo code is not valid.");
+        }
+
+        if (promo.ExpiresOn is { } expires && expires < calendar.Today)
+        {
+            throw new ArgumentException("That promo code has expired.");
+        }
+
+        if (promo.MaxUses is > 0)
+        {
+            // Checkouts other customers are paying for right now count too, or a one-use code could be used by several.
+            int inCheckout = await db.Orders.CountAsync(
+                o => o.PromoCode == normalized &&
+                     o.PaymentStatus == PaymentStatuses.Pending &&
+                     o.CustomerId != customerId,
+                cancellationToken);
+            if (promo.TimesUsed + inCheckout >= promo.MaxUses.Value)
+            {
+                throw new ArgumentException("That promo code has reached its usage limit.");
+            }
+        }
+
+        if (promo.IsRestrictedToRecipients)
+        {
+            if (customerId is null)
+            {
+                throw new ArgumentException("Sign in to use that promo code.");
+            }
+
+            string? userEmail = await db.Users.AsNoTracking()
+                .Where(u => u.Id == customerId)
+                .Select(u => u.Email)
+                .FirstOrDefaultAsync(cancellationToken);
+            bool allowed = promo.Recipients.Any(r =>
+                (!string.IsNullOrEmpty(r.UserId) && string.Equals(r.UserId, customerId, StringComparison.Ordinal)) ||
+                // An address alone isn't proof of who someone is, so it only counts when no account was picked.
+                (string.IsNullOrEmpty(r.UserId) && !string.IsNullOrWhiteSpace(userEmail) && string.Equals(r.Email, userEmail, StringComparison.OrdinalIgnoreCase)));
+            if (!allowed)
+            {
+                throw new ArgumentException("This promo code is reserved for specific customers.");
+            }
+        }
+
+        return (promo, promo.CalculateDiscountCents(totalCents));
+    }
+
     private async Task<Order> CreateCoreAsync(
         string customerId,
         DateOnly pickupDate,
@@ -102,51 +162,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         long discountCents = 0;
         if (!string.IsNullOrWhiteSpace(promoCode))
         {
-            string normalized = promoCode.Trim().ToUpperInvariant();
-            appliedPromo = await db.PromoCodes
-                .Include(x => x.Recipients)
-                .FirstOrDefaultAsync(x => x.Code == normalized, cancellationToken);
-            if (appliedPromo is null || !appliedPromo.IsActive)
-            {
-                throw new ArgumentException("That promo code is not valid.");
-            }
-
-            if (appliedPromo.ExpiresOn is { } expires && expires < calendar.Today)
-            {
-                throw new ArgumentException("That promo code has expired.");
-            }
-
-            if (appliedPromo.MaxUses is > 0)
-            {
-                // Checkouts other customers are paying for right now count too, or a one-use code could be used by several.
-                int inCheckout = await db.Orders.CountAsync(
-                    o => o.PromoCode == normalized &&
-                         o.PaymentStatus == PaymentStatuses.Pending &&
-                         o.CustomerId != customerId,
-                    cancellationToken);
-                if (appliedPromo.TimesUsed + inCheckout >= appliedPromo.MaxUses.Value)
-                {
-                    throw new ArgumentException("That promo code has reached its usage limit.");
-                }
-            }
-
-            if (appliedPromo.IsRestrictedToRecipients)
-            {
-                string? userEmail = await db.Users.AsNoTracking()
-                    .Where(u => u.Id == customerId)
-                    .Select(u => u.Email)
-                    .FirstOrDefaultAsync(cancellationToken);
-                bool allowed = appliedPromo.Recipients.Any(r =>
-                    (!string.IsNullOrEmpty(r.UserId) && string.Equals(r.UserId, customerId, StringComparison.Ordinal)) ||
-                    // An address alone isn't proof of who someone is, so it only counts when no account was picked.
-                    (string.IsNullOrEmpty(r.UserId) && !string.IsNullOrWhiteSpace(userEmail) && string.Equals(r.Email, userEmail, StringComparison.OrdinalIgnoreCase)));
-                if (!allowed)
-                {
-                    throw new ArgumentException("This promo code is reserved for specific customers.");
-                }
-            }
-
-            discountCents = appliedPromo.CalculateDiscountCents(cart.TotalCents);
+            (appliedPromo, discountCents) = await CheckPromoAsync(customerId, promoCode, cart.TotalCents, cancellationToken);
         }
 
         string? cleanedNotes = string.IsNullOrWhiteSpace(customerNotes) ? null : customerNotes.Trim();
@@ -192,7 +208,6 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
 
         return order;
     }
-
 
     public async Task AttachPaymentIntentAsync(
         Order order,

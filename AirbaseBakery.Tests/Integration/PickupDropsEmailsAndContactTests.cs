@@ -929,7 +929,7 @@ public class PickupDropsEmailsAndContactTests
     }
 
     [Test]
-    public async Task SharedPoolRollCapLimitsOtherFlavorsAndRejectsFlavorCapAboveDayCap()
+    public async Task SharedPoolRollCapLimitsOtherFlavorsAndNoFlavorIsCappedAboveTheDay()
     {
         using var factory = new StoreFactory();
         int classicId = await factory.SeedProductAsync("Classic Roll", 500);
@@ -937,8 +937,8 @@ public class PickupDropsEmailsAndContactTests
         DateOnly dropDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(9);
 
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        // Flavor cap > overall pickup date max rolls is rejected
-        using HttpResponseMessage invalidCap = await owner.PostFormAsync(
+        // A flavor cap above the day's total comes down to the total
+        using HttpResponseMessage highCap = await owner.PostFormAsync(
             "/Owner/PickupDateWizard",
             new Dictionary<string, string>
             {
@@ -954,8 +954,9 @@ public class PickupDropsEmailsAndContactTests
                 ["Input.Products[0].Selected"] = "true",
                 ["Input.Products[0].StockLimit"] = "25"
             });
-        invalidCap.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await invalidCap.Content.ReadAsStringAsync()).Should().Contain("for the whole day");
+        highCap.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.PickupDayItems.SingleAsync(i => i.PickupDay.Date == dropDate))).StockLimit.Should().Be(20);
+        await factory.WithDbAsync(db => db.PickupDays.Where(d => d.Date == dropDate).ExecuteDeleteAsync());
 
         // Save valid shared cap: 20 total rolls, Classic uncapped, Maple capped at 15
         await factory.WithDbAsync(async db =>

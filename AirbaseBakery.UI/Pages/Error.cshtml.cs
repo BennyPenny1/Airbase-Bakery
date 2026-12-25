@@ -14,10 +14,16 @@ public class ErrorModel : PageModel
 
     public bool IsMissingPage { get; private set; }
 
+    public bool IsTooManyTries { get; private set; }
+
+    /// <summary>A refused form ends up here as a POST.</summary>
+    public void OnPost(int? code) => OnGet(code);
+
     public void OnGet(int? code)
     {
         IsMissingPage = code == StatusCodes.Status404NotFound;
-        if (IsMissingPage)
+        IsTooManyTries = code == StatusCodes.Status429TooManyRequests;
+        if (IsMissingPage || IsTooManyTries)
         {
             return;
         }

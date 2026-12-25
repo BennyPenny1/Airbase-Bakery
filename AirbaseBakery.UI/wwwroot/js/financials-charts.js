@@ -203,6 +203,8 @@
                     }
                 });
 
+                var nothing = document.getElementById("ledger-nothing");
+                if (nothing) nothing.hidden = totalMatches > 0;
                 if (truncateBar) {
                     truncateBar.hidden = isFiltering || totalMatches <= limit;
                     if (countLabel) {

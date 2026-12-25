@@ -635,7 +635,7 @@ textarea::-webkit-resizer {
 
 .ld-dp-day.is-outside {
     color: var(--color-muted);
-    opacity: 0.55;
+    opacity: 0.8;
 }
 
 .ld-dp-day.is-today:not(.is-selected) {
@@ -1170,4 +1170,26 @@ body:has(.sticky-bag-bar) .ld-inline-bar {
 
 .surface-tint.border {
     border-color: var(--color-primary) !important;
+}
+
+html {
+    scrollbar-color: var(--color-primary) var(--color-surface-tint);
+}
+
+form[data-autosubmit] > .text-danger {
+    flex-basis: 100%;
+}
+
+/* Bootstrap's display classes would otherwise show things that are hidden. */
+[hidden][hidden] {
+    display: none !important;
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--color-primary);
+    clip-path: polygon(12% 0, 50% 38%, 88% 0, 100% 12%, 62% 50%, 100% 88%, 88% 100%, 50% 62%, 12% 100%, 0 88%, 38% 50%, 0 12%);
+    cursor: pointer;
 }

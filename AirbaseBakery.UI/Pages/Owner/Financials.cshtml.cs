@@ -332,6 +332,11 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
     private (DateOnly? Start, DateOnly? End, string Label) ResolveRange(DateOnly today)
     {
+        if (From > To)
+        {
+            (From, To) = (To, From);
+        }
+
         string normalized = (Range ?? RangeAll).Trim().ToLowerInvariant();
         return normalized switch
         {

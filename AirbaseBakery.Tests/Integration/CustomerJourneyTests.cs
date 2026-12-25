@@ -102,6 +102,47 @@ public class CustomerJourneyTests
     }
 
     [Test]
+    public async Task APromoCodeShowsWhatItTakesOffBeforeCheckout()
+    {
+        using var factory = new StoreFactory();
+        int roll = await factory.SeedProductAsync("Classic Roll", 400);
+        await factory.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "SAVE25", PercentOff = 25 });
+            db.PromoCodes.Add(new PromoCode { Code = "FRIENDS", PercentOff = 50, IsRestrictedToRecipients = true });
+            await db.SaveChangesAsync();
+        });
+        HttpClient guest = factory.CreateBrowser();
+        await guest.AddToCartAsync(roll, 5);
+
+        (await ApplyAsync("save25")).Should().Contain("−$5.00").And.Contain("$15.00");
+        (await ApplyAsync("NOPE")).Should().Contain("That promo code is not valid").And.Contain("$20.00");
+        (await ApplyAsync("FRIENDS")).Should().Contain("Sign in to use that promo code");
+        (await ApplyAsync("")).Should().Contain("Enter a code first");
+        (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(0);
+
+        async Task<string> ApplyAsync(string code)
+        {
+            using HttpResponseMessage page = await guest.PostFormAsync(
+                "/Cart", new Dictionary<string, string> { ["PickupDate"] = "2099-01-01", ["PromoCode"] = code }, "/Cart?handler=Promo");
+            return Text(await page.Content.ReadAsStringAsync());
+        }
+    }
+
+    [TestCase("x@y")]
+    [TestCase("zed@example")]
+    public async Task AlertsNeedAnAddressMailCanReach(string address)
+    {
+        using var factory = new StoreFactory();
+        HttpClient guest = factory.CreateBrowser();
+
+        using HttpResponseMessage page = await guest.PostFormAsync(
+            "/Catalog", new Dictionary<string, string> { ["NotifyEmail"] = address }, "/Catalog?handler=Subscribe");
+
+        Text(await page.Content.ReadAsStringAsync()).Should().Contain("Enter a full email address");
+    }
+
+    [Test]
     public async Task RollsHeldByTheirOwnCheckoutCanStillBeAddedTo()
     {
         using var factory = new StoreFactory(FakeStripe.Settings(), stripeHandler: FakeStripe.Accepting());
@@ -110,7 +151,7 @@ public class CustomerJourneyTests
         HttpClient customer = await CheckedOutAsync(factory, roll);
 
         await customer.AddToCartAsync(roll, 1);
-        Text(await customer.GetStringAsync("/Cart")).Should().Contain("Added Classic Roll").And.Contain("value=\"3\"");
+        Text(await customer.GetStringAsync("/Cart")).Should().Contain("Added 1 Classic Roll").And.Contain("value=\"3\"");
     }
 
     [Test]

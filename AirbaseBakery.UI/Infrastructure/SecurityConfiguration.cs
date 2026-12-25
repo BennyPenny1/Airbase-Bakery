@@ -40,7 +40,7 @@ internal static class SecurityConfiguration
                         $"custom-request:{ip}",
                         _ => new FixedWindowRateLimiterOptions
                         {
-                            PermitLimit = 5,
+                            PermitLimit = 20,
                             Window = TimeSpan.FromMinutes(10),
                             QueueLimit = 0
                         });

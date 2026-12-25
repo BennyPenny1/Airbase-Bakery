@@ -46,7 +46,7 @@
     <a class="btn btn-outline-primary btn-sm" href="#testimonials">Testimonials</a>
 </nav>
 
-<form method="post" asp-page-handler="Photos" enctype="multipart/form-data" id="site-photos" class="panel mb-4">
+<form method="post" asp-page-handler="Photos" enctype="multipart/form-data" id="site-photos" class="panel mb-4" data-warn-unsaved>
     <div class="page-card__head">
         <div>
             <h2 class="h4 mb-1">Photos</h2>
@@ -120,7 +120,7 @@
 </form>
 
 <!-- Labels, limits, and example text come from the SiteCopy fields. -->
-<form method="post" asp-page-handler="Copy" class="d-flex flex-column gap-4 mb-4">
+<form method="post" asp-page-handler="Copy" class="d-flex flex-column gap-4 mb-4" data-warn-unsaved>
     <div asp-validation-summary="All" class="alert alert-danger mb-0" role="alert"></div>
 
     <section id="copy-home" class="panel" aria-labelledby="copy-home-heading">

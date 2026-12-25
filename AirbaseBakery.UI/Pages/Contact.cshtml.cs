@@ -49,7 +49,7 @@ public class ContactModel(
         public string Name { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Enter your email address.")]
-        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        [FullEmail]
         [StringLength(254)]
         public string Email { get; set; } = string.Empty;
 
@@ -65,7 +65,7 @@ public class ContactModel(
     public class AlertSignupInput
     {
         [Required(ErrorMessage = "Enter your email address.")]
-        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        [FullEmail]
         [StringLength(254)]
         public string Email { get; set; } = string.Empty;
     }
@@ -117,7 +117,7 @@ public class ContactModel(
 
         string? userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
         await broadcast.SubscribeAsync(AlertSignup.Email, userId);
-        TempData.Success("You're subscribed! We'll email you whenever a new pickup date opens.");
+        TempData.Success("You're subscribed! I'll email you whenever a new pickup date opens.");
         return RedirectToPage();
     }
 

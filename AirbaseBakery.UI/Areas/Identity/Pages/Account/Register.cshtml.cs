@@ -35,7 +35,7 @@ public class RegisterModel(
         public string FullName { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Enter your email.")]
-        [EmailAddress(ErrorMessage = "That doesn't look like an email address.")]
+        [FullEmail]
         [Display(Name = "Email")]
         public string Email { get; set; } = string.Empty;
 

@@ -23,6 +23,8 @@ public sealed class StripeRefunds(
     TimeProvider clock,
     ILogger<StripeRefunds> logger)
 {
+    private const string CustomerRefundFailed = "Your order was not cancelled and nothing was refunded. Please message me and I'll sort it out.";
+
     public const string ByCustomer = "Customer";
     public const string ByOwner = "Owner";
     private const int MaxReasonLength = 500;
@@ -109,7 +111,7 @@ public sealed class StripeRefunds(
             (bool allowed, _) = await GetSelfRefundEligibilityAsync(order, cancellationToken);
             if (!allowed)
             {
-                return new RefundResult(false, "This order can no longer be cancelled online. Please contact us if you need help.");
+                return new RefundResult(false, "This order can no longer be cancelled online. Please message me if you need help.");
             }
         }
 
@@ -132,7 +134,8 @@ public sealed class StripeRefunds(
             if (!stripeOptions.Value.IsConfigured)
             {
                 await RevertClaimAsync(orderId, cancellationToken);
-                return new RefundResult(false, "Stripe is not configured on this server, so the card refund could not be processed.");
+                logger.LogError("Order {OrderId} could not be refunded because Stripe has no keys", orderId);
+                return new RefundResult(false, isCustomer ? CustomerRefundFailed : "Card payments aren't set up on this server, so nothing was refunded.");
             }
 
             try
@@ -159,13 +162,13 @@ public sealed class StripeRefunds(
             {
                 await RevertClaimAsync(orderId, cancellationToken);
                 logger.LogError(ex, "Stripe refund failed for order {OrderId}", order.Id);
-                return new RefundResult(false, $"Stripe could not process the refund: {ex.StripeError?.Message ?? ex.Message}");
+                return new RefundResult(false, isCustomer ? CustomerRefundFailed : $"Stripe could not process the refund: {ex.StripeError?.Message ?? ex.Message}");
             }
             catch (Exception ex)
             {
                 await RevertClaimAsync(orderId, cancellationToken);
                 logger.LogError(ex, "Unexpected refund failure for order {OrderId}", order.Id);
-                return new RefundResult(false, "Could not process the refund right now. Please try again or contact us.");
+                return new RefundResult(false, isCustomer ? CustomerRefundFailed : "The refund didn't go through. Please try again.");
             }
         }
 

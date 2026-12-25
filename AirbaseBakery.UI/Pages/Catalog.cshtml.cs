@@ -36,7 +36,7 @@ public class CatalogModel(
 
     [BindProperty]
     [Required(ErrorMessage = "Enter your email address.")]
-    [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+    [FullEmail]
     [StringLength(254)]
     public string? NotifyEmail { get; set; }
 
@@ -55,7 +55,7 @@ public class CatalogModel(
 
         string? userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
         await broadcast.SubscribeAsync(NotifyEmail!, userId);
-        TempData.Success("You're on the list! We'll email you as soon as new pickup dates open.");
+        TempData.Success("You're on the list! I'll email you as soon as new pickup dates open.");
         return RedirectToPage(new { date = date is { } d ? Format.Iso(d) : null });
     }
 

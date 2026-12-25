@@ -60,6 +60,14 @@
         const canPick = (iso) => (editing || iso >= today) && !taken.has(iso) && !daysOff.has(iso);
 
         function chooseDate(iso) {
+            if (taken.has(iso)) {
+                window.askBakery({
+                    title: "You already have a pickup that day.",
+                    text: "Edit that one, or pick another day.",
+                    actions: [{label: "See pickup dates", href: "/Owner/PickupDates"}],
+                    cancel: "Pick another day"
+                });
+            }
             if (!canPick(iso)) return;
             const previous = dateInput.value;
             dateInput.value = iso;
@@ -73,6 +81,7 @@
             }
             leaveOutOfSeason(iso);
             refresh();
+            window.markUnsaved(form);
         }
 
         // A bake that isn't in season that day can't be sold, so it steps aside and comes back if the day changes again.
@@ -119,7 +128,7 @@
                 : sale >= regular ? `Must be under ${money.format(regular / 100)}` : "";
             const tooMany = Boolean(total && limit > total);
             find("cap-warning").hidden = !tooMany;
-            find("cap-warning").textContent = tooMany ? `That's more than the ${total} rolls you can make that day.` : "";
+            find("cap-warning").textContent = tooMany ? `You can only make ${total} that day, so ${total} is the most this can sell.` : "";
             find("note").textContent = [limit && `${limit} max`, goodSale && `${money.format(sale / 100)} sale`].filter(Boolean).join(" · ");
             return {selected, limit, name: card.dataset.productName, regular, price: goodSale ? sale : regular, most: wholeNumber(find("max"))};
         }
@@ -204,6 +213,7 @@
             if (amount) {
                 totalInput.value = amount.dataset.total;
                 refresh();
+                window.markUnsaved(form);
             }
             const photo = event.target.closest("[data-hero-pick]");
             if (photo) {

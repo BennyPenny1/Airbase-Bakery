@@ -113,6 +113,7 @@ public class CustomRequestsModel(
         if (activeReview is not null)
         {
             InitializeFormsForRequest(activeReview);
+            await ReusePreviousPriceAsync(activeReview, cancellationToken);
         }
     }
 
@@ -742,6 +743,34 @@ public class CustomRequestsModel(
             });
         }
 
+        PadQuoteLines();
+    }
+
+    /// <summary>After "Change the price", the form starts from what was sent before.</summary>
+    private async Task ReusePreviousPriceAsync(CustomRequest req, CancellationToken cancellationToken)
+    {
+        Order? previous = await db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.CustomRequestId == req.Id)
+            .OrderByDescending(o => o.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (previous is null)
+        {
+            return;
+        }
+
+        (string start, string end) = PickupDateWizardModel.ParseWindow(req.ApprovedPickupWindow);
+        QuoteInput.ApprovedPickupDate = previous.PickupDate;
+        QuoteInput.StartTime = start;
+        QuoteInput.EndTime = end;
+        QuoteInput.Location = req.ApprovedPickupLocation;
+        QuoteInput.Instructions = req.ApprovedPickupInstructions;
+        QuoteInput.OwnerResponse = req.OwnerResponse;
+        QuoteInput.ServiceFee = req.ServiceFeeCents is > 0 and var fee ? fee / 100m : null;
+        QuoteInput.PaymentCutoffDate = req.PaymentCutoffDate >= calendar.Today ? req.PaymentCutoffDate : DefaultPaymentCutoff(previous.PickupDate);
+        QuoteInput.Lines = previous.Bakes
+            .Where(i => i.ProductId is { } id && ProductsById.ContainsKey(id))
+            .Select(i => new QuoteLineInput { ProductId = i.ProductId, Quantity = i.Quantity, UnitPrice = i.UnitPriceCents / 100m })
+            .ToList();
         PadQuoteLines();
     }
 

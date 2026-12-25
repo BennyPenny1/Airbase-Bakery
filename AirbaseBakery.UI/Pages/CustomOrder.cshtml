@@ -246,8 +246,9 @@
                         <form method="post" asp-page-handler="DeclineQuote" asp-route-token="@Model.Token">
                             <button type="submit"
                                     class="btn btn-outline-danger btn-sm w-100"
-                                    data-confirm="Cancel this order? You won't be charged.">
-                                No thanks, cancel this
+                                    data-confirm="Cancel this order? You won't be charged."
+                                    data-confirm-cancel="Keep my order">
+                                Cancel this order
                             </button>
                         </form>
                     </div>

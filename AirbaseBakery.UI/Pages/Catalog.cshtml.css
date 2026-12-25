@@ -298,3 +298,7 @@
     margin: 0 0 14px;
     max-width: 44ch;
 }
+
+.catalog-anchor {
+    scroll-margin-top: calc(var(--bar-height) + 1rem);
+}

@@ -21,6 +21,8 @@
             if (!response.ok) throw new Error(body.error || "That didn't save. Please try again.");
             status.textContent = body.message;
             calendar.refetchEvents();
+            // The list of days off under the calendar.
+            window.htmx?.ajax("GET", location.pathname, {target: "#pickup-settings", select: "#pickup-settings", swap: "outerHTML"});
         } catch (error) {
             status.textContent = error.message;
         }

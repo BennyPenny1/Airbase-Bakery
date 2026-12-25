@@ -69,6 +69,7 @@ else
         number++;
         string iso = Format.Iso(pickup.Date);
         bool posted = Model.PickupDate == pickup.Date;
+        long discount = posted ? Model.DiscountCents : 0;
         List<PickupDaySnapshot> choices = CartModel.ChoicesFor(pickup, Model.Cart);
         <section class="cart-pickup" aria-labelledby="pickup-@iso">
             <header class="cart-pickup__head">
@@ -147,7 +148,8 @@ else
                                 <form method="post"
                                       asp-page-handler="Update"
                                       data-autosubmit
-                                      class="d-flex align-items-center gap-2">
+                                      data-keep-place
+                                      class="d-flex flex-wrap align-items-center gap-2">
                                     <input type="hidden" name="pickupDate" value="@iso"/>
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
                                     <div class="qty" data-qty>
@@ -157,6 +159,7 @@ else
                                                value="@line.Quantity"
                                                min="@line.MinimumQuantity"
                                                max="@maxQty"
+                                               required
                                                inputmode="numeric"
                                                aria-label="Quantity of @line.Name"/>
                                         <button type="button" data-step="1" aria-label="More @line.Name">+</button>
@@ -165,7 +168,7 @@ else
                                         <button type="submit" class="btn btn-sm btn-outline-primary">Update</button>
                                     </noscript>
                                 </form>
-                                <form method="post" asp-page-handler="Remove">
+                                <form method="post" asp-page-handler="Remove" data-keep-place>
                                     <input type="hidden" name="pickupDate" value="@iso"/>
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
                                     <button type="submit" class="cart-remove-btn">Remove</button>
@@ -180,7 +183,7 @@ else
                                 {
                                     <div class="cart-rolling-nudge mt-2">
                                         <span>Add 1 more roll for just <strong>@Format.Money(extraCents)</strong> (save @Format.Money(extraSavings))</span>
-                                        <form method="post" asp-page-handler="Update" class="d-inline">
+                                        <form method="post" asp-page-handler="Update" class="d-inline" data-keep-place>
                                             <input type="hidden" name="pickupDate" value="@iso"/>
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
                                             <input type="hidden" name="quantity" value="@(line.Quantity + 1)"/>
@@ -210,7 +213,7 @@ else
                 <div class="cart-pickup__pay">
                     @if (choices.Count > 1)
                     {
-                        <form method="post" asp-page-handler="ChangeDate" class="mb-3">
+                        <form method="post" asp-page-handler="ChangeDate" class="mb-3" data-keep-place>
                             <input type="hidden" name="pickupDate" value="@iso"/>
                             <label class="form-label" for="date-@iso">Change the pickup date</label>
                             <select class="form-select" id="date-@iso" name="newDate" data-submit-on-change>
@@ -222,14 +225,21 @@ else
                             <noscript><button type="submit" class="btn btn-outline-primary btn-sm mt-2">Change date</button></noscript>
                         </form>
                     }
-                    <form method="post" asp-page-handler="Checkout">
+                    <form method="post" asp-page-handler="Checkout" data-keep-place>
                         <input type="hidden" name="PickupDate" value="@iso"/>
                         @if (!Model.OrdersPaused)
                         {
                             <div class="mb-3">
                                 <label class="form-label" for="promo-@iso">Promo code <span class="cart-optional-tag">(optional)</span></label>
-                                <input class="form-control text-uppercase" id="promo-@iso" name="PromoCode" data-keep="promo-@iso" maxlength="40"
-                                       value="@(posted ? Model.PromoCode : null)" placeholder="Enter code if you have one"/>
+                                <div class="input-group">
+                                    <input class="form-control text-uppercase" id="promo-@iso" name="PromoCode" data-keep="promo-@iso" maxlength="40"
+                                           value="@(posted ? Model.PromoCode : null)" placeholder="Enter code"/>
+                                    <button type="submit" class="btn btn-outline-primary" asp-page-handler="Promo">Apply</button>
+                                </div>
+                                @if (posted && Model.PromoProblem is { } problem)
+                                {
+                                    <div class="text-danger small mt-1 field-validation-error" role="alert">@problem</div>
+                                }
                             </div>
                             <div class="mb-3">
                                 <label class="form-label" for="notes-@iso">Anything I should know? <span class="cart-optional-tag">(optional)</span></label>
@@ -245,8 +255,14 @@ else
                                     <span>You save</span><span>−@Format.Money(pickup.Summary.TotalSavingsCents)</span>
                                 </div>
                             }
+                            @if (discount > 0)
+                            {
+                                <div class="summary-row summary-savings">
+                                    <span>Promo code</span><span>−@Format.Money(discount)</span>
+                                </div>
+                            }
                             <div class="summary-row summary-total">
-                                <span>Total (USD)</span><span>@Format.Money(pickup.Summary.TotalCents)</span>
+                                <span>Total (USD)</span><span>@Format.Money(pickup.Summary.TotalCents - discount)</span>
                             </div>
                         </div>
                         @if (Model.OrdersPaused)

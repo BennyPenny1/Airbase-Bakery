@@ -173,7 +173,7 @@ public class CartTests
     }
 
     [Test]
-    public async Task CheckoutWithoutStripeConfiguredFailsGracefullyAndKeepsAPendingOrder()
+    public async Task CheckoutWithoutStripeConfiguredKeepsTheCartAndHoldsNoRolls()
     {
         using var factory = new StoreFactory();
         int rollId = await factory.SeedProductAsync();
@@ -185,7 +185,7 @@ public class CartTests
 
         (await response.Content.ReadAsStringAsync()).Should().Contain("Checkout is temporarily unavailable");
         Order order = await factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync());
-        order.PaymentStatus.Should().Be(PaymentStatuses.Pending);
-        order.Items.Should().ContainSingle().Which.Quantity.Should().Be(2);
+        order.PaymentStatus.Should().Be(PaymentStatuses.Expired);
+        (await client.GetStringAsync("/Cart")).Should().Contain("Classic roll");
     }
 }

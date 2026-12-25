@@ -122,7 +122,7 @@ else
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
             <div class="d-flex align-items-center gap-2">
                 <span class="step-badge">1</span>
-                <h2 id="step1-heading" class="catalog-step-heading mb-0">Select your pickup date</h2>
+                <h2 id="step1-heading" class="catalog-anchor catalog-step-heading mb-0">Select your pickup date</h2>
             </div>
         </div>
 
@@ -135,6 +135,7 @@ else
                 <a class="pickup-date-card @(isSelected ? "is-selected" : string.Empty) @(drop.IsSoldOut ? "is-soldout" : string.Empty)"
                    asp-page="/Catalog"
                    asp-route-date="@Format.Iso(drop.PickupDay.Date)"
+                   asp-fragment="step1-heading"
                    aria-current="@(isSelected ? "true" : null)">
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                         <span class="pickup-date-dow">@Format.Weekday(drop.PickupDay.Date)</span>
@@ -213,6 +214,14 @@ else
             <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
                 <span>Your cart also has rolls for <strong>@string.Join(" and ", Model.OtherCartDates.Select(Format.Date))</strong>. Rolls you add here are for <strong>@Format.Date(selected.PickupDay.Date)</strong> and will be a separate order.</span>
                 <a class="m-btn-outline btn-sm" asp-page="/Cart">View cart</a>
+            </div>
+        }
+
+        @if (selected.IsSoldOut && nextOpen is not null)
+        {
+            <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                <span><strong>@Format.Date(selected.PickupDay.Date) is sold out.</strong> You can still order for @Format.Date(nextOpen.PickupDay.Date).</span>
+                <a class="m-btn" asp-page="/Catalog" asp-route-date="@Format.Iso(nextOpen.PickupDay.Date)" asp-fragment="step1-heading"><span class="m-btn__label">See @Format.Day(nextOpen.PickupDay.Date)</span></a>
             </div>
         }
 

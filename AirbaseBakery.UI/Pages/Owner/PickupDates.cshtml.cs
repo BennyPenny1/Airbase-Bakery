@@ -154,13 +154,14 @@ public class PickupDatesModel(
         }
 
         int refunded = 0;
+        var notRefunded = new List<(int Id, string Why)>();
         foreach (int id in await ToRefund(date).OrderBy(o => o.Id).Select(o => o.Id).ToListAsync())
         {
             RefundResult result = await refunds.RefundOrderAsync(id, StripeRefunds.ByOwner, reason);
             refunded += result.Succeeded ? 1 : 0;
             if (!result.Succeeded)
             {
-                problems.Add($"Order #{id} was not refunded: {result.Message}");
+                notRefunded.Add((id, result.Message));
             }
             else if (!result.CustomerTold)
             {
@@ -168,6 +169,8 @@ public class PickupDatesModel(
             }
         }
 
+        problems.InsertRange(0, notRefunded.GroupBy(x => x.Why).Select(same =>
+            $"{Format.Count(same.Count(), "order")} still {(same.Count() == 1 ? "needs" : "need")} a refund ({string.Join(", ", same.Select(x => "#" + x.Id))}). {same.Key}"));
         TempData.Success($"{Format.LongDate(date)} is called off." +
                          (refunded == 0 ? string.Empty : $" {refunded} order{(refunded == 1 ? " was" : "s were")} refunded.") +
                          (cancelled == 0 ? string.Empty : $" {cancelled} unpaid custom order{(cancelled == 1 ? " was" : "s were")} cancelled."));

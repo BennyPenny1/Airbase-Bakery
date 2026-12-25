@@ -131,7 +131,7 @@ public class SecurityHardeningTests
         using var factory = new StoreFactory();
         HttpClient client = factory.CreateBrowser();
 
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 20; i++)
         {
             using HttpResponseMessage ok = await client.PostFormAsync(
                 "/CustomRequest",
@@ -148,11 +148,12 @@ public class SecurityHardeningTests
             "/CustomRequest",
             new Dictionary<string, string>
             {
-                ["Input.Name"] = "Guest 6",
-                ["Input.Email"] = "guest6@example.com",
+                ["Input.Name"] = "Guest 21",
+                ["Input.Email"] = "guest21@example.com",
                 ["Input.Description"] = "Spam"
             });
         throttled.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await throttled.Content.ReadAsStringAsync()).Should().Contain("Too many tries").And.NotContain("Something went wrong");
     }
 
     [Test]

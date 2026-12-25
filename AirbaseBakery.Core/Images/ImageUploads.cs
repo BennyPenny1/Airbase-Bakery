@@ -140,7 +140,13 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
         var decodeInfo = new SKImageInfo(width, height);
         var bitmap = new SKBitmap(decodeInfo);
         SKCodecResult result = codec.GetPixels(decodeInfo, bitmap.GetPixels());
-        if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+        if (result is SKCodecResult.IncompleteInput)
+        {
+            bitmap.Dispose();
+            throw new InvalidDataException("Part of that photo is missing. Save it to your device again, then choose it here.");
+        }
+
+        if (result is not SKCodecResult.Success)
         {
             bitmap.Dispose();
             throw new InvalidDataException("Choose a valid image.");

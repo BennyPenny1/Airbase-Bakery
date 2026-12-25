@@ -88,7 +88,7 @@ else
                         @foreach (OrderItem item in order.Items)
                         {
                             long lineTotal = item.GetLineTotalCents();
-                            <li class="d-flex justify-content-between py-2 border-bottom">
+                            <li class="d-flex justify-content-between gap-3 py-2 @(item == order.Items[^1] ? null : "border-bottom")">
                                 <span>@item.Quantity &times; @item.ProductName</span>
                                 <span class="tabular-nums fw-bold">@Format.Money(lineTotal)</span>
                             </li>
@@ -132,7 +132,7 @@ else
                         <div class="mt-auto pt-3 border-top d-flex flex-column gap-2">
                             @if (Model.ConfirmationCodes.TryGetValue(order.Id, out string? code))
                             {
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 border surface-tint">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 @(finished ? null : "p-2 border surface-tint")">
                                     @if (!finished)
                                     {
                                         <div class="small">
@@ -140,7 +140,7 @@ else
                                             <code class="fw-bold ms-1">@code</code>
                                         </div>
                                     }
-                                    <a class="m-btn-outline btn-sm" asp-page="/Orders/Confirmation" asp-route-id="@order.Id">View confirmation</a>
+                                    <a class="m-btn-outline btn-sm @(finished ? "w-100" : null)" asp-page="/Orders/Confirmation" asp-route-id="@order.Id">View confirmation</a>
                                 </div>
                             }
                             @if (canSelfRefund)

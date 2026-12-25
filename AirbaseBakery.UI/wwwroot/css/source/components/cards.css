@@ -283,6 +283,28 @@
     border-bottom: var(--hairline) solid var(--color-border-soft);
 }
 
+@media (max-width: 575.98px) {
+    .cart-line {
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 0.75rem;
+    }
+
+    .cart-line .cart-thumb {
+        width: 56px;
+        height: 56px;
+    }
+
+    /* Only the current step keeps its name; screen readers still get them all. */
+    .checkout-step:not(.is-active) > span:last-child {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}
+
 .cart-line:last-child {
     border-bottom: 0;
 }
