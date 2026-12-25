@@ -11,7 +11,7 @@ public class AddressSearchTests
 {
     private const string Answer = """
         {"features":[
-          {"properties":{"type":"Address","address":{"formattedAddress":"12 Elm Road, Testham, IP1 1AA, United Kingdom"}}},
+          {"properties":{"type":"Address","address":{"formattedAddress":"12 Elm Road, Testham, IP1 1AA, England, United Kingdom"}}},
           {"properties":{"type":"Park","name":"Test Park","address":{"formattedAddress":"Testham, United Kingdom"}}},
           {"properties":{"type":"Address","address":{}}}]}
         """;
@@ -25,8 +25,8 @@ public class AddressSearchTests
 
         IReadOnlyList<string> found = await Search(scope, maps).FindAsync(" 12 Elm & co ");
 
-        found.Should().Equal("12 Elm Road, Testham, IP1 1AA, United Kingdom", "Test Park, Testham, United Kingdom");
-        maps.Asked!.RequestUri!.AbsoluteUri.Should().Contain("query=12%20Elm%20%26%20co").And.Contain("countryRegion=GB")
+        found.Should().Equal("12 Elm Road, Testham, IP1 1AA", "Test Park, Testham");
+        maps.Asked!.RequestUri!.AbsoluteUri.Should().Contain("query=12%20Elm%20%26%20co").And.Contain("countryRegion=GB").And.Contain("coordinates=", "Azure Maps refuses a search without them")
             .And.NotContain("test-key");
         maps.Asked.Headers.GetValues("subscription-key").Should().Equal("test-key");
     }
@@ -54,7 +54,7 @@ public class AddressSearchTests
         (await owner.GetStringAsync("/owner/addresses?q=12+Elm")).Should().Be("[]", "there is no key here");
     }
 
-    [TestCase("12 Elm Road, Testham, IP1 1AA, United Kingdom", true)]
+    [TestCase("12 Elm Road, Testham, IP1 1AA", true)]
     [TestCase("1 Main St, Dover, DE 19901, United States", true)]
     [TestCase("St. Edmund / near main gate", false)]
     [TestCase("Base housing, 12 Elm Road", false)]
