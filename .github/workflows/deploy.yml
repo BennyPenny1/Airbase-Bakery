@@ -38,6 +38,7 @@ jobs:
       - name: Check for vulnerable packages
         # The command itself succeeds even when it finds some.
         run: |
+          set -o pipefail
           dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
 
@@ -113,12 +114,14 @@ jobs:
         with:
           connection-string: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
           path: ${{ runner.temp }}/reset.sql
+          arguments: '-b' # stop, and fail, at the first error
 
       - name: Apply migrations to Azure SQL
         uses: azure/sql-action@v2.4
         with:
           connection-string: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
           path: ${{ runner.temp }}/schema.sql
+          arguments: '-b'
 
       - name: Deploy to Azure App Service
         uses: azure/webapps-deploy@v3
