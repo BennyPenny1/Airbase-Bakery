@@ -132,7 +132,7 @@ public class StorefrontFeaturesTests
                 TimeProvider.System,
                 confirmations,
                 new EmailBrand(db, Options.Create(new StripeOptions())),
-                TestPlaces.For(db),
+                TestPlaces.For(db), FakePhones.Off(db),
                 NullLogger<OrderNotifications>.Instance),
             confirmations,
             FakeStripe.Payments(),
@@ -182,7 +182,7 @@ public class StorefrontFeaturesTests
             TimeProvider.System,
             new OrderConfirmationService(db),
             new EmailBrand(db, Options.Create(new StripeOptions())),
-            TestPlaces.For(db),
+            TestPlaces.For(db), FakePhones.Off(db),
             NullLogger<OrderNotifications>.Instance);
 
         bool result = await notifications.SendReadyForPickupAsync(order.Id);

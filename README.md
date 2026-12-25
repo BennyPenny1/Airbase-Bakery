@@ -48,7 +48,7 @@ Global CSS lives in `AirbaseBakery.UI/wwwroot/css/source`. Each build joins it w
 - **Bake planner** shows what to bake for a date and the shopping list from each bake's recipe.
 - **Custom requests** are priced or declined here; the customer gets a link to pay. Requests for the next order are counted here too.
 - **Messages** holds every conversation, longest wait first.
-- **Email studio** and **Promos** send announcements and promo codes, with a test email first.
+- **Notifications** sends announcements by email and to phones that added the site, with a test email first, and is where the owner chooses what they hear about. **Promos** sends promo codes.
 - **Catalog** manages bakes: photos, prices, costs, recipes, order and up to five homepage favorites.
 - **Financials** shows sales, costs and estimated net. A sale keeps the bake's cost from when it was made. Mark purchases already included in bake costs so they aren't deducted twice.
 - **Content & photos**, **Theme & logos** and **Store settings** change the site itself. **Content & photos** also opens shop pages for changing words in place.
@@ -86,6 +86,7 @@ Keep production credentials in Azure Key Vault or another deployment secret stor
 | `Maintenance:Enabled`, `Maintenance:BackDate`, `Maintenance:OwnerAccessCode` | Public maintenance page, return date, and optional bypass code. Store the code as a secret. |
 | `Store:TimeZoneId` | Store calendar time zone for sale and pickup dates; defaults to `Europe/London`. Use a server-supported time zone ID and restart the app after changing it. The environment variable is `Store__TimeZoneId`. |
 | `Store:Location`, `Store:Channels`, `Branding:LogoUrl`, `Privacy` | Public contact links, a fallback logo, and privacy notice details. Colors and logos are chosen in the owner tools under Theme & logos. See [appsettings.json](AirbaseBakery.UI/appsettings.json). |
+| `Push:PublicKey`, `Push:PrivateKey` | The key pair behind phone notifications. In Key Vault they are `push-public-key` and `push-private-key`. Without them, notifications can't be turned on. Changing them signs every phone out until it is next opened. |
 | `Maps:Key` | Azure Maps key that suggests addresses in the pickup forms. In Key Vault it is `maps-key`. Without it, the pickup address is a plain text box. |
 | `KeyVault:Uri` | Load deployment secrets from Azure Key Vault. Conventional names use `--` for nested keys, for example `Stripe--SecretKey`. Existing aliases are listed in [AzureHosting.cs](AirbaseBakery.UI/Infrastructure/AzureHosting.cs). |
 | `DataProtection:BlobUri`, `DataProtection:KeyVaultKeyId` | Share the Data Protection key ring across instances and wrap it with a Key Vault key. |
@@ -106,7 +107,7 @@ dotnet user-secrets set "Email:Owner" "you@example.com" --project AirbaseBakery.
 
 When hosted, put the key in Key Vault as `resender-key`, and set `Email__Provider`, `Email__From`, and `Email__Owner` in App Service.
 
-4. Restart the app and use **Send test** in the owner's Email studio.
+4. Restart the app and use **Send test** on the owner's Notifications page.
 
 Customers' replies go to the `Email:From` address, so it must be a real inbox or forward to one. The app does not start when the provider is set but the key, sender, or owner address is missing. Mailings are sent in batches of up to 100 and slow down when Resend asks. Each recipient counts toward the Resend plan's sending limits.
 

@@ -233,6 +233,8 @@ public sealed class StripeRefunds(
         if (isCustomer)
         {
             await notifications.TellOwnerAsync(
+                OwnerNotices.Cancelled,
+                "/Owner/Orders",
                 $"Order #{order.Id} was cancelled",
                 $"The customer cancelled order #{order.Id} for {order.PickupDate:dddd, MMMM d} and got their money back.\n\nDon't bake:\n" +
                 string.Join("\n", order.Bakes.Select(i => $"- {i.Quantity} x {i.ProductName}")),
@@ -323,6 +325,8 @@ public sealed class StripeRefunds(
         logger.LogWarning("The refund of order {OrderId} never reached Stripe, so it is a paid order again", order.Id);
         await RevertClaimAsync(order.Id, CancellationToken.None);
         await notifications.TellOwnerAsync(
+            OwnerNotices.Payment,
+            "/Owner/Orders",
             $"The refund of order #{order.Id} didn't go through",
             $"Stripe never sent the money back for order #{order.Id}, so it is a paid order again. If you still want to refund it, do it once more on the Orders page.",
             CancellationToken.None);

@@ -6,7 +6,8 @@
 @model AirbaseBakery.UI.Pages.Owner.EmailsModel
 @inject EmailBrand Brand
 @{
-    ViewData["Title"] = "Email Studio";
+    ViewData["Title"] = "Notifications";
+    ViewData["OwnerSubtitle"] = "Write to your customers, and choose what the site tells you.";
     bool forPaidCustomers = Model.Compose.Audience == CampaignAudiences.PaidCustomers;
     var photos = Model.AvailablePhotos.Take(8).ToList();
     if (Model.Compose.SelectedHeroImage is { Length: > 0 } chosenPhoto && photos.All(p => p.ImagePath != chosenPhoto))
@@ -21,12 +22,8 @@
             : "customers with paid orders";
 }
 
-<header class="owner-page-header">
-    <div>
-        <h1 class="owner-page-title">Email Studio</h1>
-        <p class="owner-page-subtitle">Write to your customers, see how it looks, then send it.</p>
-    </div>
-</header>
+<partial name="_OwnerNav"/>
+<partial name="_NoticeNav" model="false"/>
 
 @if (!Model.EmailConfigured)
 {
@@ -37,7 +34,7 @@
 <form method="post" enctype="multipart/form-data" id="email-studio-form" data-warn-unsaved class="row g-4 mb-5">
     <div class="col-lg-6">
         <div class="panel h-100">
-            <h2 class="h5 mb-1">Write your email</h2>
+            <h2 class="h5 mb-1">Write your message</h2>
             <p class="small text-muted mb-3">Will be sent to <strong data-studio-recipients>@recipients</strong>.</p>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
@@ -127,6 +124,14 @@
                 </div>
             </div>
 
+            @if (Model.PhonesConfigured)
+            {
+                <div class="form-check mb-4">
+                    <input class="form-check-input" asp-for="Compose.AlsoPhones" id="studio-phones"/>
+                    <label class="form-check-label" for="studio-phones">Also show it on phones with the app <span class="text-muted">(<span data-studio-phones>@Model.PhonePeople</span>)</span></label>
+                </div>
+            }
+
             <div class="studio-test-box mb-3">
                 <label class="form-label small mb-1" asp-for="Compose.TestRecipient">Send a test email first</label>
                 <div class="input-group input-group-sm">
@@ -140,7 +145,7 @@
                     asp-page-handler="SendCampaign"
                     class="btn btn-primary btn-lg w-100 d-inline-flex align-items-center justify-content-center gap-2"
                     id="studio-send"
-                    data-confirm="Send this email to @recipients?">
+                    data-confirm="Send this to @recipients?">
                 <icon name="send" size="17"/>
                 <span>Send to <span data-studio-recipients>@recipients</span></span>
             </button>
@@ -190,6 +195,19 @@
                     </div>
                 </div>
             </div>
+            @if (Model.PhonesConfigured)
+            {
+                <div class="mt-4" id="studio-phone-preview" hidden="@(!Model.Compose.AlsoPhones)">
+                    <p class="small fw-semibold text-muted mb-2">On their phone</p>
+                    <div class="phone-notice">
+                        <img src="@Model.AppIconUrl" alt="" width="40" height="40"/>
+                        <div>
+                            <strong class="d-block" id="studio-phone-title">@Model.Compose.Subject</strong>
+                            <p class="small" id="studio-phone-body">@Model.Compose.MessageBody</p>
+                        </div>
+                    </div>
+                </div>
+            }
         </div>
     </div>
 </form>
@@ -275,7 +293,7 @@
 
     <div class="col-xl-7">
         <section class="panel h-100">
-            <h2 class="h5 mb-1">Emails you've sent</h2>
+            <h2 class="h5 mb-1">What you've sent</h2>
             @if (Model.Campaigns.Count == 0)
             {
                 <p class="text-muted small mb-0">None yet.</p>
@@ -291,7 +309,7 @@
                                 <div class="small text-muted tabular-nums">
                                     @(c.Audience == CampaignAudiences.PaidCustomers ? "Paid customers" : "People who signed up")@(c.PickupDay is not null ? $" · {Format.Date(c.PickupDay.Date)}" : null)
                                 </div>
-                                <div class="small text-muted tabular-nums">@Format.Timestamp(Clock.Local(c.SentAt ?? c.CreatedAt)) · reached @c.SentCount of @c.RecipientCount</div>
+                                <div class="small text-muted tabular-nums">@Format.Timestamp(Clock.Local(c.SentAt ?? c.CreatedAt)) · emailed @c.SentCount of @c.RecipientCount@(c.PhoneCount > 0 ? $" · {Format.Count(c.PhoneCount.Value, "phone")}" : null)</div>
                                 @if (!string.IsNullOrWhiteSpace(c.ErrorSummary))
                                 {
                                     <div class="small text-danger">@c.ErrorSummary</div>

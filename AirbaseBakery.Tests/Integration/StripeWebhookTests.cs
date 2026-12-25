@@ -45,7 +45,7 @@ public class StripeWebhookTests
                 clock,
                 confirmations,
                 new EmailBrand(store.Db, MsOptions.Create(new StripeOptions())),
-                TestPlaces.For(store.Db),
+                TestPlaces.For(store.Db), FakePhones.Off(store.Db),
                 NullLogger<OrderNotifications>.Instance),
             confirmations,
             FakeStripe.Payments(),

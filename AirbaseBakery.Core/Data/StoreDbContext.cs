@@ -31,6 +31,7 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<PickupDay> PickupDays => Set<PickupDay>();
     public DbSet<PickupDayItem> PickupDayItems => Set<PickupDayItem>();
     public DbSet<PickupSubscriber> PickupSubscribers => Set<PickupSubscriber>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<EmailCampaign> EmailCampaigns => Set<EmailCampaign>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
@@ -90,6 +91,13 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<PickupSubscriber>().HasIndex(x => x.Email).IsUnique();
         builder.Entity<PickupSubscriber>().HasIndex(x => x.UserId);
         builder.Entity<PickupSubscriber>().HasIndex(x => x.UnsubscribeToken).IsUnique();
+
+        builder.Entity<PushDevice>().HasIndex(x => x.EndpointHash).IsUnique();
+        builder.Entity<PushDevice>()
+            .HasOne<Microsoft.AspNetCore.Identity.IdentityUser>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.Entity<EmailCampaign>()
             .HasOne(x => x.PickupDay)

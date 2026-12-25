@@ -1,0 +1,200 @@
+/* The site as an app on a phone: the offer to add it, the steps, and turning notifications on. */
+.app-bar {
+    position: fixed;
+    inset: auto 12px 12px;
+    z-index: 1040;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 480px;
+    margin-inline: auto;
+    padding: 10px 6px 10px 12px;
+    background: var(--color-primary);
+    border: var(--hairline) solid var(--color-surface);
+    color: var(--color-surface);
+    font-family: var(--font-2);
+    animation: app-bar-in 0.35s ease-out 1s backwards;
+}
+
+.app-bar[hidden] {
+    display: none;
+}
+
+@keyframes app-bar-in {
+    from {
+        opacity: 0;
+        transform: translateY(24px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-bar {
+        animation: none;
+    }
+}
+
+.app-bar img {
+    flex: none;
+    border: var(--hairline) solid var(--color-surface);
+}
+
+.app-bar__words {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.app-bar__words strong,
+.app-bar__words span {
+    display: block;
+}
+
+.app-bar__words span {
+    font-size: 0.82rem;
+}
+
+.app-bar__add,
+.app-bar__close {
+    flex: none;
+    min-height: 44px;
+    border: 0;
+    border-radius: var(--radius-none);
+    color: var(--color-surface);
+}
+
+.app-bar__add {
+    padding: 0 18px;
+    background: var(--color-secondary);
+    font-weight: 700;
+}
+
+.app-bar__close {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    background: transparent;
+}
+
+.app-bar button:focus-visible {
+    outline: 2px solid var(--color-surface);
+    outline-offset: 2px;
+}
+
+.app-steps {
+    display: grid;
+    gap: 14px;
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+}
+
+.app-steps[hidden] {
+    display: none;
+}
+
+.app-steps li {
+    display: flex;
+    gap: 12px;
+    counter-increment: step;
+}
+
+.app-steps li::before {
+    content: counter(step);
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: var(--hairline) solid var(--color-primary);
+    font-weight: 700;
+}
+
+.app-steps__share {
+    width: 20px;
+    height: 20px;
+    vertical-align: -3px;
+}
+
+/* A button that sits among links. */
+.link-button {
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: start;
+    text-transform: inherit;
+}
+
+.push-box__state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.push-box__state[hidden] {
+    display: none;
+}
+
+.push-box__device {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 10px;
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.notice-choices th:not([scope="row"]),
+.notice-choices td {
+    width: 4.5rem;
+    text-align: center;
+}
+
+.notice-choices thead th:first-child {
+    width: auto;
+}
+
+.notice-choices th[scope="row"] {
+    padding-inline-start: 0;
+    font-weight: 600;
+}
+
+.notice-choices th .small {
+    font-weight: 400;
+}
+
+.notice-choices .form-check-input {
+    width: 1.4rem;
+    height: 1.4rem;
+    margin: 0;
+}
+
+/* How an announcement looks on a lock screen. */
+.phone-notice {
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
+}
+
+.phone-notice img {
+    flex: none;
+}
+
+.phone-notice div {
+    min-width: 0;
+    line-height: 1.35;
+}
+
+.phone-notice p {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow-wrap: anywhere;
+}

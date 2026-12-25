@@ -211,6 +211,13 @@ public static partial class CustomerEmails
     }
 
     /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own subject and message.</summary>
+    /// <summary>The offer in a few words, for a notification.</summary>
+    public static string PromoSummary(PromoCode promo) =>
+        $"{Discount(promo)} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {date.ToString("MMMM d", Us)}." : ".");
+
+    private static string Discount(PromoCode promo) =>
+        promo.PercentOff is { } percent ? $"{percent}% off" : promo.AmountOffCents is { } cents ? $"{Money(cents)} off" : "a discount";
+
     public static EmailMessage Promo(
         PromoCode promo,
         PromoEmailRecipient recipient,
@@ -219,9 +226,7 @@ public static partial class CustomerEmails
         string origin,
         EmailLook look)
     {
-        string discount = promo.PercentOff is { } percent
-            ? $"{percent}% off"
-            : promo.AmountOffCents is { } cents ? $"{Money(cents)} off" : "a discount";
+        string discount = Discount(promo);
         string expiry = promo.ExpiresOn is { } date ? date.ToString("MMMM d, yyyy", Us) : "no expiration date";
         string name = string.IsNullOrWhiteSpace(recipient.Name) ? "friend" : recipient.Name.Trim();
         string Fill(string template) => template

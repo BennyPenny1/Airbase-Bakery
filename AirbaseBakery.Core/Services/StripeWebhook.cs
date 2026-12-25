@@ -178,10 +178,14 @@ public class StripeWebhook(
 
         bool told = stripeEvent.Type == EventTypes.ChargeDisputeCreated
             ? await notifications.TellOwnerAsync(
+                OwnerNotices.Payment,
+                "/Owner/Orders",
                 $"The payment for order #{orderId} is being disputed",
                 $"The customer's bank is asking for the money for order #{orderId} back. Open the payment in Stripe and answer before the date it shows, or the money goes back to them.",
                 cancellationToken)
             : await notifications.TellOwnerAsync(
+                OwnerNotices.Payment,
+                "/Owner/Orders",
                 $"The refund for order #{orderId} didn't arrive",
                 $"Stripe could not send the refund for order #{orderId} to the customer's card. Open the payment in Stripe to see why, and pay them back another way.",
                 cancellationToken);
@@ -254,8 +258,8 @@ public class StripeWebhook(
                 return order;
             });
 
-        // Owner is only notified immediately for paid custom orders (not every regular pickup order).
-        if (order is { IsCustomOrder: true, PaymentStatus: PaymentStatuses.Paid, NotificationSentAt: null, })
+        // Tells the owner in the ways they chose. Normal orders start out as nothing at all.
+        if (order is { PaymentStatus: PaymentStatuses.Paid, NotificationSentAt: null, })
         {
             await notifications.SendAsync(order.Id, cancellationToken);
         }

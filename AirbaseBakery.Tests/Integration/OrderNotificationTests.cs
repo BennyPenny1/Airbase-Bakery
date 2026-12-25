@@ -36,14 +36,14 @@ public class OrderNotificationTests
             clock,
             new OrderConfirmationService(store.Db),
             new EmailBrand(store.Db, MsOptions.Create(new StripeOptions())),
-            TestPlaces.For(store.Db),
+            TestPlaces.For(store.Db), FakePhones.Off(store.Db),
             NullLogger<OrderNotifications>.Instance);
 
     private async Task<Order> AddOrderAsync(string paymentStatus = PaymentStatuses.Paid)
     {
         var order = new Order
         {
-            CustomerId = "customer", PaymentStatus = paymentStatus, PickupDate = new DateOnly(2030, 4, 4),
+            CustomerId = "customer", IsCustomOrder = true, PaymentStatus = paymentStatus, PickupDate = new DateOnly(2030, 4, 4),
             Items = [new OrderItem { ProductName = "Roll", UnitPriceCents = 425, Quantity = 2, },],
         };
         store.Db.Orders.Add(order);
@@ -60,7 +60,7 @@ public class OrderNotificationTests
 
         EmailMessage message = email.Sent.Should().ContainSingle().Subject;
         message.To.Should().Be("owner@example.com");
-        message.Subject.Should().Be($"Paid pickup order #{order.Id}");
+        message.Subject.Should().StartWith($"Paid custom order #{order.Id}");
         message.PlainText.Should().Contain("2 x Roll").And.Contain("$8.50").And.Contain("April 4, 2030");
         order.NotificationSentAt.Should().NotBeNull();
         order.NotificationError.Should().BeNull();

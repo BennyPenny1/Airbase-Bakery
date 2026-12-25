@@ -1,0 +1,34 @@
+@* Offers to put the site on the phone's home screen. app.js shows it on phones only, and never inside the app itself.
+   The model says whether this page has the bar; the steps are on every page, because the menu links to them too. *@
+@model bool
+@{ bool isOwner = AdminModeMiddleware.IsAdminScreen(Context); }
+@if (Model)
+{
+    <aside class="app-bar" id="app-bar" aria-label="Add to your phone" hidden>
+        <img src="@((await Context.RequestServices.GetRequiredService<SiteThemeReader>().GetSavedAsync()).AppIconUrl(192))" alt="" width="44" height="44"/>
+        <div class="app-bar__words">
+            <strong>Add it to your phone</strong>
+            <span>@(isOwner ? "Get orders and messages like an app." : "Opens like an app. No app store needed.")</span>
+        </div>
+        <button type="button" class="app-bar__add" data-add-to-phone>Add</button>
+        <button type="button" class="app-bar__close" data-close-app-bar aria-label="No thanks"><icon name="x-social" size="16"/></button>
+    </aside>
+}
+<dialog class="ask" id="app-steps" aria-labelledby="app-steps-title">
+    <h2 class="ask__title" id="app-steps-title">Add it to your phone</h2>
+    <ol class="app-steps" data-steps-for="apple">
+        <li>
+            <span>Tap <strong>Share</strong>
+                <svg class="app-steps__share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>
+                in your browser. If you don't see it, tap <strong>&bull;&bull;&bull;</strong> first.</span>
+        </li>
+        <li><span>Scroll down and tap <strong>Add to Home Screen</strong>.</span></li>
+        <li><span>Tap <strong>Add</strong>, then open it from your home screen and sign in.</span></li>
+    </ol>
+    <ol class="app-steps" data-steps-for="android" hidden>
+        <li><span>Open your browser's menu. It's usually <strong>&#8942;</strong> in a corner.</span></li>
+        <li><span>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</span></li>
+        <li><span>Open it from your home screen.</span></li>
+    </ol>
+    <div class="ask__actions"><button type="button" class="btn btn-primary" data-close-dialog>Got it</button></div>
+</dialog>

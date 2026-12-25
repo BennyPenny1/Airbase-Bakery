@@ -19,7 +19,8 @@ public sealed record EmailDraft(
     string? CtaLabel = null,
     bool IncludeMenu = true,
     bool IncludePickupInfo = true,
-    string Audience = CampaignAudiences.Subscribers)
+    string Audience = CampaignAudiences.Subscribers,
+    bool AlsoPhones = true)
 {
     public bool IsForPaidCustomers => Audience == CampaignAudiences.PaidCustomers;
 
@@ -46,6 +47,7 @@ public class PickupBroadcastService(
     IEmailDelivery emailDelivery,
     PickupScheduleService schedule,
     EmailBrand brand,
+    PhoneNotices phones,
     TimeProvider clock,
     ILogger<PickupBroadcastService> logger)
 {
@@ -243,7 +245,7 @@ public class PickupBroadcastService(
 
         // A second click, or the page sent again after a slow answer, must not email everyone twice.
         EmailCampaign? latest = await db.EmailCampaigns.AsNoTracking().OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
-        if (latest is not null && latest.Status != CampaignStatuses.Failed && latest.RecipientCount > 0 &&
+        if (latest is not null && latest.Status != CampaignStatuses.Failed && (latest.RecipientCount > 0 || latest.PhoneCount > 0) &&
             clock.GetUtcNow() - latest.CreatedAt < JustNow &&
             (latest.Subject, latest.MessageBody, latest.Audience, latest.PickupDayId) == (draft.Subject.Trim(), draft.MessageBody.Trim(), draft.Audience, draft.PickupDayId))
         {
@@ -271,12 +273,17 @@ public class PickupBroadcastService(
 
         db.EmailCampaigns.Add(campaign);
         await db.SaveChangesAsync(cancellationToken);
+        if (draft.AlsoPhones && IsEmailConfigured && phones.IsConfigured)
+        {
+            campaign.PhoneCount = await SendToPhonesAsync(draft, pickupDay);
+            await db.SaveChangesAsync(cancellationToken);
+        }
 
         if (recipients.Count == 0)
         {
             campaign.Status = CampaignStatuses.Sent;
             campaign.SentAt = clock.GetUtcNow();
-            campaign.ErrorSummary = draft.IsForPaidCustomers
+            campaign.ErrorSummary = campaign.PhoneCount > 0 ? null : draft.IsForPaidCustomers
                 ? "No paid orders for this pickup date at time of send."
                 : "No active subscribers at time of send.";
             await db.SaveChangesAsync(cancellationToken);
@@ -295,6 +302,12 @@ public class PickupBroadcastService(
         await DeliverAsync(campaign, draft, pickupDay, cleanOrigin, recipients, cancellationToken);
         return new CampaignSendResult(campaign, true);
     }
+
+    /// <summary>What an announcement looks like on a phone: the subject, and as much of the message as fits.</summary>
+    private Task<int> SendToPhonesAsync(EmailDraft draft, PickupDaySnapshot? pickupDay) =>
+        draft.IsForPaidCustomers
+            ? phones.ToPaidCustomersAsync(pickupDay!.PickupDay.Date, new PhoneNotice(draft.Subject, draft.MessageBody, "/Orders"))
+            : phones.ToCustomersAsync(new PhoneNotice(draft.Subject, draft.MessageBody, CatalogUrl(string.Empty, pickupDay)));
 
     private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(5);
 

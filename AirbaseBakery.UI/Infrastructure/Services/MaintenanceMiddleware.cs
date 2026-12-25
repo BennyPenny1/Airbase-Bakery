@@ -67,6 +67,7 @@ public sealed class MaintenanceMiddleware(
         path.StartsWithSegments("/Identity/Account/Lockout", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/Unsubscribe", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/fonts") ||
+        path.Equals("/sw.js") || path.Equals("/site.webmanifest") || path.Equals("/Offline", StringComparison.OrdinalIgnoreCase) || // the phone app
         path.StartsWithSegments("/brand") ||
         path.StartsWithSegments("/media") || // photos in emails, and the logo on the closed sign
         path.Value?.EndsWith(".styles.css", StringComparison.OrdinalIgnoreCase) == true ||

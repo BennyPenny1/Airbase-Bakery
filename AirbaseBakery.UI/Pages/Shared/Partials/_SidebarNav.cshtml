@@ -87,7 +87,7 @@
                     {
                         <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Untold"><span>Emails not sent</span><span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.FailedEmails<span class="visually-hidden"> waiting</span></span></a></li>
                     }
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Emails" aria-current="@(CurrentExact("/Owner/Emails"))"><span>Email studio</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Emails" aria-current="@(CurrentExact("/Owner/Emails", "/Owner/Notifications"))"><span>Notifications</span></a></li>
                 </ul>
             </div>
 
@@ -125,6 +125,7 @@
                 }
             </div>
 
+            <p class="nav__note m-text-4" data-add-to-phone-spot hidden><button type="button" class="m-link link-button" data-add-to-phone>Add to your phone</button></p>
             @if (isClosed)
             {
                 <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Settings">The site is closed</a></p>
@@ -192,6 +193,7 @@ else
                 }
             </div>
 
+            <p class="nav__note m-text-4" data-add-to-phone-spot hidden><button type="button" class="m-link link-button" data-add-to-phone>Add to your phone</button></p>
             <p class="nav__note m-text-4">
                 <strong>Next pickup</strong>
                 @if (nextPickup is not null)

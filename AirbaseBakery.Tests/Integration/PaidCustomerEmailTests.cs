@@ -40,7 +40,7 @@ public class PaidCustomerEmailTests
         });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         string link = $"{Studio}?pickupDayId={dayId}&audience={CampaignAudiences.PaidCustomers}";
-        (await owner.GetStringAsync(link)).Should().Contain("Send this email to 2 customers with paid orders?");
+        (await owner.GetStringAsync(link)).Should().Contain("Send this to 2 customers with paid orders?");
         WebUtility.HtmlDecode(await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain(link);
         WebUtility.HtmlDecode(await owner.GetStringAsync($"/Owner/Orders?pickupDate={Day:yyyy-MM-dd}")).Should().Contain(link);
 
@@ -115,7 +115,7 @@ public class PaidCustomerEmailTests
         });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         (await owner.GetStringAsync($"{Studio}?pickupDayId={dayId}&audience={CampaignAudiences.PaidCustomers}")).Should()
-            .Contain("Send this email to 1 customer with a paid order?");
+            .Contain("Send this to 1 customer with a paid order?");
 
         await SendAsync(owner, dayId);
 

@@ -656,7 +656,11 @@ public class PickupDateWizardModel(
             CampaignSendResult result = await broadcast.SendCampaignAsync(draft, origin);
             if (!result.EmailConfigured)
             {
-                TempData.Success(successMsg + " Email isn't set up yet, so the announcement was saved in Email studio instead of sent.");
+                TempData.Success(successMsg + " Email isn't set up yet, so the announcement was saved in Notifications instead of sent.");
+            }
+            else if (result.Campaign.RecipientCount == 0 && result.Campaign.PhoneCount > 0)
+            {
+                TempData.Success(successMsg + $" It went to {Format.Count(result.Campaign.PhoneCount.Value, "phone")}. Nobody has signed up for emails yet.");
             }
             else if (result.Campaign.RecipientCount == 0)
             {
@@ -664,7 +668,7 @@ public class PickupDateWizardModel(
             }
             else if (result.Campaign.FailedCount > 0)
             {
-                TempData.Error(successMsg + $" The email reached {result.Campaign.SentCount} of {result.Campaign.RecipientCount} subscribers. Send it to the rest from Email studio.");
+                TempData.Error(successMsg + $" The email reached {result.Campaign.SentCount} of {result.Campaign.RecipientCount} subscribers. Send it to the rest from Notifications.");
             }
             else
             {

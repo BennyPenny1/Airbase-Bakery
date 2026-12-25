@@ -421,6 +421,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(5000)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("PhoneCount")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("PickupDayId")
                         .HasColumnType("INTEGER");
 
@@ -1184,6 +1187,63 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.ToTable("Purchases");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PushDevice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EndpointHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Secret")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("WantsNews")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndpointHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PushDevices");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.SavedThemePalette", b =>
                 {
                     b.Property<int>("Id")
@@ -1582,6 +1642,12 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<string>("OrdersPausedMessage")
                         .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("OwnerEmailNotices")
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("OwnerPhoneNotices")
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly?>("PrivacyLastUpdated")
@@ -2006,6 +2072,15 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.HasOne("AirbaseBakery.Core.Models.PromoCode", null)
                         .WithMany("EmailDeliveries")
                         .HasForeignKey("PromoCodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PushDevice", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

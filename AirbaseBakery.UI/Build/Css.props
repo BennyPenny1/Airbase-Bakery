@@ -27,6 +27,7 @@
         <CssBundleSource Include="wwwroot/css/source/components/photo-sorter.css" />
         <CssBundleSource Include="wwwroot/css/source/components/calendar.css" />
         <CssBundleSource Include="wwwroot/css/source/components/dialog.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/app.css" />
         <CssBundleSource Include="wwwroot/css/source/components/chat.css" />
         <CssBundleSource Include="wwwroot/css/source/components/icons.css" />
         <CssBundleSource Include="wwwroot/css/source/components/status.css" />

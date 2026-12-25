@@ -17,6 +17,7 @@ public sealed class Conversations(
     IEmailDelivery email,
     IOptions<EmailOptions> options,
     EmailBrand brand,
+    PhoneNotices phones,
     TimeProvider clock,
     ILogger<Conversations> logger)
 {
@@ -116,17 +117,28 @@ public sealed class Conversations(
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.CustomerUnread, false), cancellationToken);
         bool startsWaiting = await db.Conversations.Where(c => c.Id == conversation.Id && !c.NeedsReply)
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, true), cancellationToken) > 0;
-        if (!startsWaiting || string.IsNullOrWhiteSpace(options.Value.Owner))
+        if (!startsWaiting)
         {
             return;
         }
 
         int waiting = await db.Conversations.CountAsync(c => c.NeedsReply, cancellationToken);
+        if (waiting <= MostWaiting)
+        {
+            await phones.ToOwnerAsync(
+                OwnerNotices.Message, new PhoneNotice($"Message from {conversation.Name}", body, $"/Owner/Messages/{conversation.Id}"));
+        }
+
+        if (string.IsNullOrWhiteSpace(options.Value.Owner) || !(await phones.ChoiceAsync(OwnerNotices.Message, cancellationToken)).Email)
+        {
+            return;
+        }
+
         if (waiting == MostWaiting + 1)
         {
             await SendAsync(
                 new EmailMessage(options.Value.Owner, "Lots of messages are waiting",
-                    $"More than {MostWaiting} customers are waiting for a reply, so you won't get an email about each new message until you catch up.\n\nRead them:\n{ownerUrl}"),
+                    $"More than {MostWaiting} customers are waiting for a reply, so you won't hear about each new message until you catch up.\n\nRead them:\n{ownerUrl}"),
                 conversation, cancellationToken);
         }
         else if (waiting <= MostWaiting)
@@ -148,6 +160,12 @@ public sealed class Conversations(
 
         await db.Conversations.Where(c => c.Id == conversation.Id)
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, false).SetProperty(x => x.CustomerUnread, true), cancellationToken);
+        if (isNew)
+        {
+            await phones.ToCustomerAsync(
+                conversation.CustomerId, new PhoneNotice("Message from Airbase Bakery", body, $"/Messages/{conversation.Token}"));
+        }
+
         bool sent = !string.IsNullOrWhiteSpace(conversation.Email) &&
                     await SendAsync(
                         CustomerEmails.MessageForCustomer(conversation, body.Trim(), customerUrl, await brand.GetLookAsync(cancellationToken)),

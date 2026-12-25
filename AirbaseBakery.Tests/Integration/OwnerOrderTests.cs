@@ -11,14 +11,14 @@ public class OwnerOrderTests
 {
     private const string PickupPage = "/Owner/Orders?pickupDate=2099-01-01";
 
-    private static async Task<(int OrderId, int ItemId)> SeedPaidOrderAsync(StoreFactory factory)
+    private static async Task<(int OrderId, int ItemId)> SeedPaidOrderAsync(StoreFactory factory, bool isCustom = false)
     {
         int orderId = 0, itemId = 0;
         await factory.WithDbAsync(async db =>
         {
             var order = new Order
             {
-                CustomerId = "x", PaymentStatus = PaymentStatuses.Paid, PickupDate = new DateOnly(2099, 1, 1),
+                CustomerId = "x", PaymentStatus = PaymentStatuses.Paid, PickupDate = new DateOnly(2099, 1, 1), IsCustomOrder = isCustom,
                 Items = [new OrderItem { ProductName = "Roll", Quantity = 2, UnitPriceCents = 425, },]
             };
             db.Orders.Add(order);
@@ -154,7 +154,7 @@ public class OwnerOrderTests
         using var factory = new StoreFactory(
             new Dictionary<string, string?> { ["Email:Owner"] = "owner@example.com", },
             emailDelivery: email);
-        (int orderId, _) = await SeedPaidOrderAsync(factory);
+        (int orderId, _) = await SeedPaidOrderAsync(factory, isCustom: true);
         HttpClient client = await factory.CreateOwnerBrowserAsync();
         string retry = $"/Owner/Orders?handler=Retry&id={orderId}";
 

@@ -7,6 +7,7 @@
 @inject SiteThemeReader SiteThemeReader
 @inject StoreConfigReader StoreConfig
 @inject IAntiforgery Antiforgery
+@inject PhoneNotices Phones
 @inject StorefrontSeasonReader Season
 @inject IOptions<AirbaseBakery.Core.Options.StripeOptions> SiteOptions
 @{
@@ -30,6 +31,9 @@
     string description = ViewData["Description"] as string ??
                          "Airbase Bakery: home-baked cinnamon rolls made with faith, family and care. Order ahead for local pickup.";
     bool isHomePage = ViewContext.RouteData.Values["page"] is "/Index";
+    bool canGetNotices = !isErrorPage && User.Identity?.IsAuthenticated == true && Phones.IsConfigured;
+    bool offerApp = !enableInlineEditor && !CustomerViewMiddleware.IsActive(Context) &&
+                    ViewContext.RouteData.Values["page"] is "/Index" or "/Orders" or "/Orders/Confirmation" or "/Owner/Index";
     string? afToken = enableInlineEditor ? Antiforgery.GetAndStoreTokens(Context).RequestToken : null;
 }
 <!DOCTYPE html>
@@ -60,6 +64,14 @@
     <link rel="icon" href="@theme.IconUrl"/>
     <link rel="apple-touch-icon" href="@theme.AppIconUrl(180)"/>
     <link rel="manifest" href="/site.webmanifest"/>
+    <meta name="apple-mobile-web-app-title" content="Airbase Bakery"/>
+    @if (canGetNotices)
+    {
+        string? userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        <meta name="push-key" content="@Phones.PublicKey" data-token="@Antiforgery.GetAndStoreTokens(Context).RequestToken"
+              data-user="@AirbaseBakery.UI.Controllers.PushController.Mark(userId)"
+              data-session="@AirbaseBakery.UI.Controllers.PushController.Mark(userId, User.FindFirst("AspNet.Identity.SecurityStamp")?.Value)"/>
+    }
     <meta name="color-scheme" content="light"/>
     <meta name="htmx-config" content='{"allowEval":false,"selfRequestsOnly":true}'/>
     @if (afToken is not null)
@@ -77,6 +89,7 @@
     <script defer src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
     <script defer src="~/lib/htmx/htmx.min.js" asp-append-version="true"></script>
     <script defer src="~/js/site.js" asp-append-version="true"></script>
+    <script defer src="~/js/app.js" asp-append-version="true"></script>
     <script defer src="~/js/date-picker.js" asp-append-version="true"></script>
     <script defer src="~/js/little-drum-motion.js" asp-append-version="true"></script>
     @if (season is not null)
@@ -165,6 +178,10 @@
     @if (enableInlineEditor || CustomerViewMiddleware.IsActive(Context))
     {
         <partial name="/Pages/Shared/Partials/_SiteViewBar.cshtml"/>
+    }
+    @if (!isErrorPage)
+    {
+        <partial name="/Pages/Shared/Partials/_AddToPhone.cshtml" model="offerApp"/>
     }
     @await RenderSectionAsync("Scripts", false)
 </div>

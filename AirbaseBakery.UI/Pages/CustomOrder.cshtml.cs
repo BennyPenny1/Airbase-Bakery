@@ -192,6 +192,8 @@ public class CustomOrderModel(
         await db.SaveChangesAsync(cancellationToken);
 
         await notifications.TellOwnerAsync(
+            OwnerNotices.CustomLost,
+            "/Owner/CustomRequests",
             $"{req.Name} said no to the price",
             $"{req.Name} ({req.Email}) turned down the price for {req.Order.PickupDate:dddd, MMMM d}. There's nothing to bake.",
             cancellationToken);

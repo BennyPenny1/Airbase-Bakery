@@ -24,7 +24,8 @@ public class EmailsModel(
     EmailSamples samples,
     SiteThemeReader theme,
     IOptions<EmailOptions> emailOptions,
-    ImageUploads images) : PageModel
+    ImageUploads images,
+    PhoneNotices phones) : PageModel
 {
     [BindProperty]
     public ComposeInput Compose { get; set; } = new();
@@ -41,6 +42,11 @@ public class EmailsModel(
     /// <summary>Where tests and samples go: the bakery inbox, or the signed-in owner when none is set.</summary>
     public string OwnerEmail { get; private set; } = string.Empty;
     public string? LogoUrl { get; private set; }
+    public string? AppIconUrl { get; private set; }
+    public bool PhonesConfigured => phones.IsConfigured;
+
+    /// <summary>How many people would see it on their phone, for the audience and date chosen now.</summary>
+    public string PhonePeople { get; private set; } = string.Empty;
     public string StudioJson { get; private set; } = "{}";
     public string SubscriberRecipients => Count(ActiveSubscriberCount, "person who signed up", "people who signed up");
 
@@ -80,6 +86,7 @@ public class EmailsModel(
 
         public bool IncludeMenu { get; set; } = true;
         public bool IncludePickupInfo { get; set; } = true;
+        public bool AlsoPhones { get; set; } = true;
 
         [EmailAddress]
         public string? TestRecipient { get; set; }
@@ -196,6 +203,10 @@ public class EmailsModel(
         {
             TempData.Success("That email just went out, so it wasn't sent again.");
         }
+        else if (result.Campaign.RecipientCount == 0 && result.Campaign.PhoneCount > 0)
+        {
+            TempData.Success($"Sent to {People(result.Campaign.PhoneCount.Value)} on their phone. Nobody has signed up for emails yet.");
+        }
         else if (result.Campaign.RecipientCount == 0)
         {
             TempData.Error(draft.IsForPaidCustomers
@@ -209,7 +220,8 @@ public class EmailsModel(
         }
         else
         {
-            TempData.Success($"Email sent to all {result.Campaign.SentCount} {noun}{(result.Campaign.SentCount == 1 ? "" : "s")}!");
+            TempData.Success($"Email sent to all {result.Campaign.SentCount} {noun}{(result.Campaign.SentCount == 1 ? "" : "s")}!" +
+                             (result.Campaign.PhoneCount > 0 ? $" {People(result.Campaign.PhoneCount.Value)} also got it on their phone." : null));
         }
 
         return RedirectToPage();
@@ -327,7 +339,8 @@ public class EmailsModel(
         CtaLabel: Compose.CtaLabel.TrimToNull(),
         IncludeMenu: Compose.IncludeMenu,
         IncludePickupInfo: Compose.IncludePickupInfo,
-        Audience: Compose.Audience);
+        Audience: Compose.Audience,
+        AlsoPhones: Compose.AlsoPhones);
 
     /// <summary>Keeps an uploaded photo as the chosen one, so it is still there if the page comes back.</summary>
     private async Task SaveHeroUploadAsync()
@@ -351,7 +364,9 @@ public class EmailsModel(
     private async Task LoadAsync()
     {
         OwnerEmail = OwnInbox();
-        LogoUrl = (await theme.GetAsync()).LogoUrl;
+        ResolvedTheme look = await theme.GetAsync();
+        LogoUrl = look.LogoUrl;
+        AppIconUrl = look.AppIconUrl(192);
         UpcomingPickups = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true);
         // Paid customers can still be written to after their pickup date has passed.
         if (Compose.PickupDayId is { } id &&
@@ -385,11 +400,22 @@ public class EmailsModel(
             p => p.PickupDay.Id,
             p => Count(paidCustomers.GetValueOrDefault(p.PickupDay.Date), "customer with a paid order", "customers with paid orders"));
 
+        int newsPhones = await phones.CountNewsAsync();
+        var paidPhones = new Dictionary<int, int>();
+        foreach (PickupDaySnapshot p in UpcomingPickups)
+        {
+            paidPhones[p.PickupDay.Id] = await phones.CountPaidCustomersAsync(p.PickupDay.Date);
+        }
+
+        PhonePeople = People(Compose.Audience != CampaignAudiences.PaidCustomers ? newsPhones
+            : Compose.PickupDayId is { } day ? paidPhones.GetValueOrDefault(day) : 0);
         StudioJson = JsonSerializer.Serialize(
             new
             {
                 subscribers = SubscriberRecipients,
                 hasSubscribers = ActiveSubscriberCount > 0,
+                phones = People(newsPhones),
+                hasPhones = newsPhones > 0,
                 suggested = SuggestForEachAudience(null),
                 pickups = UpcomingPickups.ToDictionary(
                     p => p.PickupDay.Id.ToString(CultureInfo.InvariantCulture),
@@ -398,6 +424,7 @@ public class EmailsModel(
                         dateLong = p.PickupDay.Date.ToString("dddd, MMMM d, yyyy", EnglishDates),
                         window = p.PickupDay.PickupWindow ?? "Free local pickup",
                         paidCustomers = PaidRecipients[p.PickupDay.Id],
+                        phones = People(paidPhones[p.PickupDay.Id]),
                         hasPaidCustomers = paidCustomers.ContainsKey(p.PickupDay.Date),
                         suggested = SuggestForEachAudience(p),
                         items = p.Items.Select(i => new
@@ -414,6 +441,8 @@ public class EmailsModel(
             },
             JsonSerializerOptions.Web);
     }
+
+    private static string People(int count) => count == 0 ? "nobody yet" : Count(count, "person", "people");
 
     private static Dictionary<string, SuggestedText> SuggestForEachAudience(PickupDaySnapshot? pickup) =>
         CampaignAudiences.All.ToDictionary(audience => audience, audience => Suggest(audience, pickup));

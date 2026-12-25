@@ -5,6 +5,7 @@
     .announcement,
     .skip-link,
     .pass-actions,
+    .app-bar,
     .ld-inline-bar {
         display: none !important;
     }

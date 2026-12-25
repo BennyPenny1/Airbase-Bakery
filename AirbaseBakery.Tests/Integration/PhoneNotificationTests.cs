@@ -1,0 +1,449 @@
+using System.Net;
+using System.Text.Json;
+using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
+using AirbaseBakery.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+
+namespace AirbaseBakery.Tests.Integration;
+
+/// <summary>The site on a phone's home screen, and the notifications it shows there.</summary>
+public class PhoneNotificationTests
+{
+    private const string Mine = "/Identity/Account/Manage/Notifications";
+    private const string Choices = "/Owner/Notifications";
+    private const string Jane = "jane@example.com";
+
+    private FakePhones phones = null!;
+    private FakeEmail email = null!;
+    private StoreFactory shop = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        phones = new FakePhones();
+        email = new FakeEmail();
+        shop = new StoreFactory(new Dictionary<string, string?>(phones.Settings) { ["Email:Owner"] = "bakery@example.com" }, emailDelivery: email, phones: phones);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        shop.Dispose();
+        phones.Dispose();
+    }
+
+    [Test]
+    public async Task AMessageReachesTheOwnersPhoneAndOpensTheConversation()
+    {
+        using HttpClient owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone phone = await phones.TurnOnAsync(owner, Choices);
+
+        await WriteToTheBakeryAsync("Do you have\nany  nut-free rolls?");
+
+        FakePhones.Shown shown = phone.Shown.Should().ContainSingle().Subject;
+        shown.Title.Should().Be("Message from Jane");
+        shown.Body.Should().Be("Do you have any nut-free rolls?");
+        (await owner.GetAsync(shown.Url)).StatusCode.Should().Be(HttpStatusCode.OK, "tapping it opens that page");
+        email.Sent.Should().ContainSingle(m => m.To == "bakery@example.com", "the email goes too");
+    }
+
+    [Test]
+    public async Task TheOwnerChoosesWhatComesByEmailAndWhatComesByPhone()
+    {
+        using HttpClient owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone phone = await phones.TurnOnAsync(owner, Choices);
+
+        await ChooseAsync(owner, email: "message", phone: "closed");
+        await WriteToTheBakeryAsync("First");
+        phone.Shown.Should().BeEmpty();
+        email.Sent.Should().ContainSingle();
+
+        await ChooseAsync(owner, email: "closed", phone: "message");
+        await WriteToTheBakeryAsync("Second");
+        phone.Shown.Should().ContainSingle();
+        email.Sent.Should().ContainSingle("messages are no longer emailed");
+
+        string page = await owner.GetStringAsync(Choices);
+        page.Should().MatchRegex("name=\"Phone\" value=\"message\" checked").And.NotMatchRegex("name=\"Email\" value=\"message\" checked");
+    }
+
+    [Test]
+    public async Task PaymentProblemsAreAlwaysEmailed()
+    {
+        using HttpClient owner = await shop.CreateOwnerBrowserAsync();
+        await ChooseAsync(owner, email: "closed", phone: "closed");
+
+        (await UseAsync<OrderNotifications, bool>(n => n.TellOwnerAsync(OwnerNotices.Payment, "/Owner/Orders", "Refund failed", "Look at it."))).Should().BeTrue();
+
+        email.Sent.Should().ContainSingle(m => m.Subject == "Refund failed");
+    }
+
+    [Test]
+    public async Task NormalOrdersOnlyRingWhenAskedFor()
+    {
+        using HttpClient owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone phone = await phones.TurnOnAsync(owner, Choices);
+        int quiet = await AddOrderAsync("someone"), loud = await AddOrderAsync("someone");
+
+        await UseAsync<OrderNotifications>(n => n.SendAsync(quiet));
+        phone.Shown.Should().BeEmpty();
+        email.Sent.Should().BeEmpty();
+
+        await ChooseAsync(owner, email: "message", phone: "order");
+        await UseAsync<OrderNotifications>(n => n.SendAsync(loud));
+        await UseAsync<OrderNotifications>(n => n.SendAsync(loud));
+
+        phone.Shown.Should().ContainSingle().Which.Body.Should().Be("6 × Classic roll. Pickup Thursday, January 1.");
+        email.Sent.Should().BeEmpty();
+        (await owner.GetStringAsync("/Owner/Orders")).Should().NotContain("own copy of this order didn", "nothing went wrong");
+    }
+
+    [Test]
+    public async Task ACustomOrderThatCannotBeEmailedRingsOnce()
+    {
+        using HttpClient owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone phone = await phones.TurnOnAsync(owner, Choices);
+        int id = await AddOrderAsync("someone", isCustom: true);
+        email.Fail = true;
+
+        await UseAsync<OrderNotifications>(n => n.SendAsync(id));
+        await UseAsync<OrderNotifications>(n => n.SendAsync(id));
+
+        phone.Shown.Should().ContainSingle().Which.Title.Should().Be($"Custom order #{id} is paid");
+    }
+
+    [Test]
+    public async Task ClosingADateSendsTheCountToThePhone()
+    {
+        using HttpClient owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone phone = await phones.TurnOnAsync(owner, Choices);
+        await shop.SeedProductAsync();
+        await AddOrderAsync("someone");
+        int day = await shop.QueryDbAsync(db => db.PickupDays.Select(d => d.Id).SingleAsync());
+
+        await UseAsync<OrderNotifications>(n => n.SendPickupCutoffSummaryAsync(day));
+        await UseAsync<OrderNotifications>(n => n.SendPickupCutoffSummaryAsync(day));
+
+        FakePhones.Shown shown = phone.Shown.Should().ContainSingle().Subject;
+        shown.Title.Should().Be("Orders closed for Thursday, January 1");
+        shown.Body.Should().Be("1 order, 6 rolls to bake.");
+        (await owner.GetAsync(shown.Url)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task ACustomerHearsAboutTheirOwnOrderAndNobodyElses()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), sam = await CustomerAsync("sam@example.com");
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine), theirs = await phones.TurnOnAsync(sam, Mine);
+        int id = await AddOrderAsync(await IdOfAsync(Jane));
+
+        await UseAsync<OrderNotifications>(n => n.SendReadyForPickupAsync(id));
+        await UseAsync<OrderNotifications>(n => n.SendPickupChangedAsync(StoreFactory.OpenPickupDate));
+        await UseAsync<OrderNotifications>(n => n.SendRefundConfirmationAsync(id, 1250));
+
+        hers.Shown.Select(s => s.Title).Should().Equal("Your order is ready for pickup", "Your pickup details changed", "Your refund is on its way");
+        hers.Shown[2].Body.Should().Contain("$12.50");
+        (await jane.GetAsync(hers.Shown[0].Url)).StatusCode.Should().Be(HttpStatusCode.OK);
+        theirs.Shown.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task AnAnswerFromTheBakeryReachesTheCustomersPhone()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone phone = await phones.TurnOnAsync(jane, Mine);
+        await WriteToTheBakeryAsync("Hi", jane);
+        int id = await shop.QueryDbAsync(db => db.Conversations.Select(c => c.Id).SingleAsync());
+
+        await owner.PostFormAsync($"/Owner/Messages/{id}", new Dictionary<string, string> { ["Body"] = "Hello Jane!" });
+
+        FakePhones.Shown shown = phone.Shown.Should().ContainSingle().Subject;
+        shown.Body.Should().Be("Hello Jane!");
+        (await jane.GetAsync(shown.Url)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task AnAnnouncementGoesToPhonesThatWantNewsEvenWithNobodyToEmail()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), sam = await CustomerAsync("sam@example.com"), owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine), theirs = await phones.TurnOnAsync(sam, Mine), bakery = await phones.TurnOnAsync(owner, Choices);
+        await sam.PostFormAsync(Mine, new Dictionary<string, string> { ["PhoneNews"] = "false" });
+
+        CampaignSendResult result = await UseAsync<PickupBroadcastService, CampaignSendResult>(
+            b => b.SendCampaignAsync(new EmailDraft("New date!", "Hi", new string('a', 400)), "https://shop.example.com"));
+
+        FakePhones.Shown shown = hers.Shown.Should().ContainSingle().Subject;
+        shown.Title.Should().Be("New date!");
+        shown.Body.Should().HaveLength(180).And.EndWith("…");
+        shown.Url.Should().Be("/Catalog");
+        theirs.Shown.Should().BeEmpty();
+        bakery.Shown.Should().BeEmpty("the owner sent it");
+        result.Campaign.PhoneCount.Should().Be(1);
+        (await owner.GetStringAsync("/Owner/Emails")).Should().Contain("1 phone").And.NotContain("No active subscribers");
+    }
+
+    [Test]
+    public async Task AnAnnouncementCanStayOffPhones()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone phone = await phones.TurnOnAsync(jane, Mine);
+        await UseAsync<PickupBroadcastService>(b => b.SubscribeAsync(Jane));
+
+        await owner.PostFormAsync("/Owner/Emails", new Dictionary<string, string>
+        {
+            ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.Subject"] = "Hi", ["Compose.MessageBody"] = "Hello", ["Compose.AlsoPhones"] = "false"
+        }, "/Owner/Emails?handler=SendCampaign");
+
+        email.Sent.Should().ContainSingle();
+        phone.Shown.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task NewsForOneDateReachesItsPaidCustomersWhateverTheyChose()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), sam = await CustomerAsync("sam@example.com");
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine), theirs = await phones.TurnOnAsync(sam, Mine);
+        await jane.PostFormAsync(Mine, new Dictionary<string, string> { ["PhoneNews"] = "false" });
+        await shop.SeedProductAsync();
+        await AddOrderAsync(await IdOfAsync(Jane));
+        int day = await shop.QueryDbAsync(db => db.PickupDays.Select(d => d.Id).SingleAsync());
+
+        await UseAsync<PickupBroadcastService, CampaignSendResult>(b => b.SendCampaignAsync(
+            new EmailDraft("Running late", "Hi", "Ten minutes!", day, Audience: CampaignAudiences.PaidCustomers), "https://shop.example.com"));
+
+        hers.Shown.Should().ContainSingle().Which.Title.Should().Be("Running late");
+        theirs.Shown.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task APromoCodeIsShownOnPhonesOfThoseWhoWereEmailedIt()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), sam = await CustomerAsync("sam@example.com");
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine), theirs = await phones.TurnOnAsync(sam, Mine);
+
+        await UseAsync<OrderNotifications>(n => n.SendPromoEmailAsync(
+            new PromoCode { Code = "ROLL10", PercentOff = 10 }, [new PromoEmailRecipient(Jane, "Jane")], "Hi {{Name}}", "Use {{Code}}", "https://shop.example.com"));
+
+        hers.Shown.Should().ContainSingle().Which.Body.Should().Be("10% off with code ROLL10.");
+        theirs.Shown.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task SigningOutSilencesThePhone()
+    {
+        using HttpClient jane = await CustomerAsync(Jane);
+        FakePhones.Phone phone = await phones.TurnOnAsync(jane, Mine);
+
+        await jane.PostEmptyFormAsync("/Identity/Account/Logout", "/Identity/Account/Logout");
+        await SendTestTo(Jane);
+
+        phone.Shown.Should().BeEmpty();
+        (await shop.QueryDbAsync(db => db.PushDevices.CountAsync())).Should().Be(0);
+    }
+
+    [Test]
+    public async Task ANewPasswordSilencesOtherPhonesUntilTheySignInAgain()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), lost = shop.CreateBrowser();
+        await lost.SignInAsync(Jane, StoreFactory.CustomerPassword);
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine), stolen = await phones.TurnOnAsync(lost, Mine);
+
+        (await jane.PostFormAsync("/Identity/Account/Manage/ChangePassword", new Dictionary<string, string>
+        {
+            ["Input.OldPassword"] = StoreFactory.CustomerPassword, ["Input.NewPassword"] = "Different456!", ["Input.ConfirmPassword"] = "Different456!"
+        })).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        await phones.TurnOnAsync(jane, Mine, hers); // app.js does this by itself on the next page
+        await SendTestTo(Jane);
+
+        hers.Shown.Should().ContainSingle();
+        stolen.Shown.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task APhoneBelongsToWhoeverIsSignedInOnIt()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), sam = await CustomerAsync("sam@example.com");
+        FakePhones.Phone shared = await phones.TurnOnAsync(jane, Mine);
+        await phones.TurnOnAsync(sam, Mine, shared);
+
+        await SendTestTo(Jane);
+        shared.Shown.Should().BeEmpty();
+        await SendTestTo("sam@example.com");
+        shared.Shown.Should().ContainSingle();
+    }
+
+    [Test]
+    public async Task APhoneWithoutTheAppAnyMoreIsForgottenAndTheOthersStillRing()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), other = shop.CreateBrowser();
+        await other.SignInAsync(Jane, StoreFactory.CustomerPassword);
+        FakePhones.Phone gone = await phones.TurnOnAsync(jane, Mine), kept = await phones.TurnOnAsync(other, Mine);
+        gone.IsGone = true;
+
+        await SendTestTo(Jane);
+
+        kept.Shown.Should().ContainSingle();
+        (await shop.QueryDbAsync(db => db.PushDevices.CountAsync())).Should().Be(1);
+    }
+
+    [Test]
+    public async Task OtherDevicesCanBeRemovedButOnlyYourOwn()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), sam = await CustomerAsync("sam@example.com");
+        await phones.TurnOnAsync(jane, Mine);
+        int id = await shop.QueryDbAsync(db => db.PushDevices.Select(d => d.Id).SingleAsync());
+
+        await sam.PostEmptyFormAsync(Mine, $"/push/remove/{id}");
+        (await shop.QueryDbAsync(db => db.PushDevices.CountAsync())).Should().Be(1);
+        (await jane.PostEmptyFormAsync(Mine, $"/push/remove/{id}?returnUrl={Mine}")).Location().Should().Be(Mine);
+        (await shop.QueryDbAsync(db => db.PushDevices.CountAsync())).Should().Be(0);
+    }
+
+    [TestCase("https://evil.example.com/x")]
+    [TestCase("https://fcm.googleapis.com.evil.example.com/x")]
+    [TestCase("https://evilpush.apple.com/x")]
+    [TestCase("http://web.push.apple.com/x")]
+    [TestCase("https://web.push.apple.com:8443/x")]
+    [TestCase("https://a@web.push.apple.com/x")]
+    [TestCase("https://169.254.169.254/metadata")]
+    [TestCase("")]
+    public async Task OnlyRealNotificationServicesAreAccepted(string address)
+    {
+        using HttpClient jane = await CustomerAsync(Jane);
+
+        (await FakePhones.PostAsync(jane, Mine, "/push/on", new FakePhones.Phone(address).SignUp)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await FakePhones.PostAsync(jane, Mine, "/push/on", new { endpoint = "https://web.push.apple.com/x", publicKey = "nope", secret = "nope" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task StrangersAndForgedRequestsAreRefused()
+    {
+        using HttpClient visitor = shop.CreateBrowser(), jane = await CustomerAsync(Jane);
+        object signUp = phones.AddPhone().SignUp;
+
+        (await visitor.PostAsync("/push/on", System.Net.Http.Json.JsonContent.Create(signUp))).IsSuccessStatusCode.Should().BeFalse();
+        (await jane.PostAsync("/push/on", System.Net.Http.Json.JsonContent.Create(signUp))).StatusCode.Should().Be(HttpStatusCode.BadRequest, "it has no form token");
+        (await visitor.GetStringAsync("/")).Should().NotContain("push-key");
+    }
+
+    [Test]
+    public async Task DeletingAnAccountForgetsItsPhonesAndTheCopyListsThem()
+    {
+        using HttpClient jane = await CustomerAsync(Jane);
+        FakePhones.Phone phone = await phones.TurnOnAsync(jane, Mine);
+        var user = await shop.QueryDbAsync(db => db.Users.SingleAsync(u => u.Email == Jane));
+
+        (await UseAsync<AccountData, AccountData.Copy>(a => a.CopyAsync(user))).Notifications.Should().ContainSingle();
+        using (IServiceScope scope = shop.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>>();
+            (await scope.ServiceProvider.GetRequiredService<AccountData>().DeleteAsync((await users.FindByIdAsync(user.Id))!)).Succeeded.Should().BeTrue();
+        }
+
+        (await shop.QueryDbAsync(db => db.PushDevices.CountAsync())).Should().Be(0);
+        phone.Shown.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task WithoutKeysEverythingElseStillWorks()
+    {
+        using var plain = new StoreFactory();
+        using HttpClient owner = await plain.CreateOwnerBrowserAsync();
+
+        (await owner.GetStringAsync(Choices)).Should().Contain("Phone notifications aren't set up yet").And.NotContain("push-key");
+        await ChooseAsync(owner, email: "message", phone: "");
+        (await plain.QueryDbAsync(db => db.StoreSettings.Select(s => s.OwnerPhoneNotices).FirstAsync())).Should().BeNull("the phone boxes were switched off");
+        (await owner.GetStringAsync("/Owner/Emails")).Should().NotContain("phones with the app");
+    }
+
+    [Test]
+    public async Task TheAppCanBeAddedWithAnIconForEveryPhone()
+    {
+        using HttpClient visitor = shop.CreateBrowser();
+        (await visitor.GetStringAsync("/")).Should().Contain("rel=\"manifest\"").And.Contain("rel=\"apple-touch-icon\"").And.Contain("id=\"app-bar\"");
+
+        using JsonDocument details = JsonDocument.Parse(await visitor.GetStringAsync("/site.webmanifest"));
+        details.RootElement.GetProperty("display").GetString().Should().Be("standalone");
+        var icons = details.RootElement.GetProperty("icons").EnumerateArray().ToList();
+        icons.Select(i => i.GetProperty("purpose").GetString()).Should().Equal("any", "any", "maskable", "maskable");
+        foreach (JsonElement icon in icons)
+        {
+            using SKBitmap picture = SKBitmap.Decode(await visitor.GetByteArrayAsync(icon.GetProperty("src").GetString()));
+            $"{picture.Width}x{picture.Height}".Should().Be(icon.GetProperty("sizes").GetString());
+            picture.GetPixel(0, 0).Alpha.Should().Be(255, "phones turn see-through corners black");
+        }
+
+        using SKBitmap badge = SKBitmap.Decode(await visitor.GetByteArrayAsync("/brand/badge.png"));
+        badge.GetPixel(0, 0).Alpha.Should().Be(0, "Android only uses its shape");
+    }
+
+    [Test]
+    public async Task TheAppsOwnFilesWorkWhileTheShopIsClosed()
+    {
+        using var closed = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", ["Maintenance:OwnerAccessCode"] = "a-long-access-code", ["Maintenance:BackDate"] = "2099-01-01T00:00:00Z" });
+        using HttpClient visitor = closed.CreateBrowser();
+
+        foreach (string path in new[] { "/sw.js", "/site.webmanifest", "/Offline", "/brand/badge.png" })
+        {
+            (await visitor.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.OK, path);
+        }
+
+        (await visitor.GetAsync("/sw.js")).Headers.CacheControl!.ToString().Should().Contain("no-cache", "a phone must not hang on to an old one");
+    }
+
+    private async Task<HttpClient> CustomerAsync(string address)
+    {
+        HttpClient browser = shop.CreateBrowser();
+        await browser.RegisterAsync(address);
+        return browser;
+    }
+
+    private async Task WriteToTheBakeryAsync(string words, HttpClient? from = null)
+    {
+        using HttpClient visitor = shop.CreateBrowser();
+        (await (from ?? visitor).PostFormAsync("/Contact", new Dictionary<string, string>
+        {
+            ["Input.Name"] = "Jane", ["Input.Email"] = Jane, ["Input.Topic"] = "General question", ["Input.Message"] = words
+        }, "/Contact?handler=SendMessage")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+    }
+
+    private static async Task ChooseAsync(HttpClient owner, string email, string phone) =>
+        (await owner.PostFormAsync(Choices, new Dictionary<string, string> { ["Email"] = email, ["Phone"] = phone })).StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+    private Task<string> IdOfAsync(string address) => shop.QueryDbAsync(db => db.Users.Where(u => u.Email == address).Select(u => u.Id).SingleAsync());
+
+    private async Task SendTestTo(string address)
+    {
+        string id = await IdOfAsync(address);
+        await UseAsync<PhoneNotices, int>(p => p.ToCustomerAsync(id, new PhoneNotice("Test", "Test", "/")));
+    }
+
+    private Task<int> AddOrderAsync(string customerId, bool isCustom = false) => shop.QueryDbAsync(async db =>
+    {
+        var order = new Order
+        {
+            CustomerId = customerId, PickupDate = StoreFactory.OpenPickupDate, PaymentStatus = PaymentStatuses.Paid, IsCustomOrder = isCustom, CreatedAt = DateTimeOffset.UtcNow,
+            Items = [new OrderItem { ProductName = "Classic roll", Quantity = 6, UnitPriceCents = 500 }]
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        return order.Id;
+    });
+
+    private async Task UseAsync<T>(Func<T, Task> use) where T : notnull
+    {
+        using IServiceScope scope = shop.Services.CreateScope();
+        await use(scope.ServiceProvider.GetRequiredService<T>());
+    }
+
+    private async Task<TResult> UseAsync<T, TResult>(Func<T, Task<TResult>> use) where T : notnull
+    {
+        using IServiceScope scope = shop.Services.CreateScope();
+        return await use(scope.ServiceProvider.GetRequiredService<T>());
+    }
+}

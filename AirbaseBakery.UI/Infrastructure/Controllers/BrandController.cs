@@ -31,33 +31,52 @@ public sealed class BrandController(SiteThemeReader themes, ImageUploads images)
     /// <summary>For emails, which mail apps open without a session, so this is always the saved theme.</summary>
     [HttpGet("/brand/logo.png")]
     public Task<IActionResult> Logo(CancellationToken cancellationToken) =>
-        PngAsync(208, theme => theme.LogoPicture, false, cancellationToken);
+        PngAsync(208, theme => theme.LogoPicture, false, false, cancellationToken);
 
     [HttpGet("/brand/app-{size:int}.png")]
     public Task<IActionResult> AppIcon(int size, CancellationToken cancellationToken) =>
         size is 180 or 192 or 512
-            ? PngAsync(size, theme => theme.IconPicture, true, cancellationToken)
+            ? PngAsync(size, theme => theme.IconPicture, true, false, cancellationToken)
             : Task.FromResult<IActionResult>(NotFound());
+
+    /// <summary>For phones that cut icons to their own shape, so nothing of the picture is lost.</summary>
+    [HttpGet("/brand/app-mask-{size:int}.png")]
+    public Task<IActionResult> MaskedAppIcon(int size, CancellationToken cancellationToken) =>
+        size is 192 or 512
+            ? PngAsync(size, theme => theme.IconPicture, true, true, cancellationToken)
+            : Task.FromResult<IActionResult>(NotFound());
+
+    [HttpGet("/brand/badge.png")]
+    public IActionResult Badge()
+    {
+        CacheFor("1");
+        return File(BrandArt.Badge(96), "image/png");
+    }
 
     /// <summary>Lets phones add the site to the home screen with its own name, icon and color.</summary>
     [HttpGet("/site.webmanifest")]
     public async Task<IActionResult> Manifest(CancellationToken cancellationToken)
     {
         ResolvedTheme theme = await themes.GetSavedAsync(cancellationToken);
-        object AppIcon(int size) => new
+        object AppIcon(int size, bool masked) => new
         {
-            src = theme.AppIconUrl(size), sizes = $"{size}x{size}", type = "image/png", purpose = "any maskable"
+            src = theme.AppIconUrl(size, masked), sizes = $"{size}x{size}", type = "image/png", purpose = masked ? "maskable" : "any"
         };
         return Content(
             JsonSerializer.Serialize(new
             {
                 name = "Airbase Bakery",
                 short_name = "Airbase Bakery",
+                description = "Home-baked cinnamon rolls. Order ahead for local pickup.",
+                id = "/",
                 start_url = "/",
+                scope = "/",
+                lang = "en-US",
+                categories = new[] { "food", "shopping" },
                 display = "standalone",
                 background_color = theme.Palette.Surface,
                 theme_color = theme.Palette.Primary,
-                icons = new[] { AppIcon(192), AppIcon(512) }
+                icons = new[] { AppIcon(192, false), AppIcon(512, false), AppIcon(192, true), AppIcon(512, true) }
             }),
             "application/manifest+json");
     }
@@ -88,7 +107,7 @@ public sealed class BrandController(SiteThemeReader themes, ImageUploads images)
     }
 
     private async Task<IActionResult> PngAsync(
-        int size, Func<ResolvedTheme, string?> pictureOf, bool fillSquare, CancellationToken cancellationToken)
+        int size, Func<ResolvedTheme, string?> pictureOf, bool fillSquare, bool keepInside, CancellationToken cancellationToken)
     {
         ResolvedTheme theme = await themes.GetSavedAsync(cancellationToken);
         string? picture = pictureOf(theme);
@@ -99,7 +118,7 @@ public sealed class BrandController(SiteThemeReader themes, ImageUploads images)
         {
             using var bytes = new MemoryStream();
             await stored.CopyToAsync(bytes, cancellationToken);
-            own = BrandArt.Png(bytes.ToArray(), theme.Palette, size, fillSquare);
+            own = BrandArt.Png(bytes.ToArray(), theme.Palette, size, fillSquare, keepInside);
         }
 
         return File(own ?? BrandArt.Png(theme.Palette, size, fillSquare), "image/png");

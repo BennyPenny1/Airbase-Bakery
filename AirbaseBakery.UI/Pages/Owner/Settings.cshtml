@@ -12,6 +12,7 @@
         <p class="owner-page-subtitle">Where you are, how people reach you, and closing the site for a while.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Notifications">Notifications</a>
         <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Theme">Theme &amp; logos</a>
         <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/SiteContent">Content &amp; photos</a>
     </div>
@@ -175,30 +176,8 @@
         </section>
     </div>
 
-    <!-- Right Column: Emails to the owner + Closing the site -->
+    <!-- Right Column: Closing the site -->
     <div class="col-xl-5 d-flex flex-column gap-4">
-        <section class="panel" id="owner-emails" aria-labelledby="settings-emails-heading">
-            <h2 id="settings-emails-heading" class="h5 mb-1">Emails you get</h2>
-            @if (Model.OwnerInbox is { } inbox)
-            {
-                <p class="small text-muted mb-3">The site sends these to <strong class="text-break">@inbox</strong>.</p>
-            }
-            else
-            {
-                <p class="small text-danger mb-3">Email isn't set up yet, so none of these are being sent.</p>
-            }
-            <dl class="owner-emails mb-3">
-                @foreach ((string when, string what) in SettingsModel.OwnerEmails)
-                {
-                    <div>
-                        <dt>@when</dt>
-                        <dd>@what</dd>
-                    </div>
-                }
-            </dl>
-            <p class="small text-muted mb-0">You don't get an email for each normal order. Those are on the <a asp-page="/Owner/Orders">Orders</a> page. If more than 25 messages or requests are waiting for you, new ones stop emailing until you catch up.</p>
-        </section>
-
         <section class="panel" aria-labelledby="settings-maint-heading">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                 <h2 id="settings-maint-heading" class="h5 mb-0">Close the site for a while</h2>

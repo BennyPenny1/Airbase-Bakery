@@ -25,7 +25,7 @@ public sealed record ResolvedTheme(
     string? IconPicture)
 {
     /// <summary>The icon phones put on the home screen.</summary>
-    public string AppIconUrl(int size) => $"/brand/app-{size}.png?v={BrandArt.Version(Palette, IconPicture)}";
+    public string AppIconUrl(int size, bool masked = false) => $"/brand/app-{(masked ? "mask-" : null)}{size}.png?v={BrandArt.Version(Palette, IconPicture)}";
 
     /// <summary>Sets the three colors, plus the ones worked out from them so text always stays readable.</summary>
     public string ThemeCss()

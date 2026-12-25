@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
         services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.Section));
         services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.Section));
         services.Configure<MapsOptions>(configuration.GetSection(MapsOptions.Section));
+        services.Configure<PushOptions>(configuration.GetSection(PushOptions.Section));
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
         services.AddOptions<EmailOptions>()
             .Bind(configuration.GetSection(EmailOptions.Section))
@@ -75,6 +76,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<StripeClients>();
         services.AddHttpClient(AddressSearch.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<AddressSearch>();
+        services.AddHttpClient(PhoneNotices.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddScoped<PhoneNotices>();
         services.AddScoped<StripePaymentIntents>();
         services.AddScoped<OwnerSeeder>();
         services.AddScoped<DatabaseInitializer>();

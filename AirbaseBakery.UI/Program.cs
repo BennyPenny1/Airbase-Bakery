@@ -88,6 +88,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Events.OnSigningOut = context =>
+        AirbaseBakery.UI.Controllers.PushController.ForgetThisDeviceAsync(context.HttpContext, context.HttpContext.User);
 });
 builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
 // Changing a password or turning on two-step sign-in signs other devices out within five minutes.

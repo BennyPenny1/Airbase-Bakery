@@ -36,6 +36,8 @@ public static class CustomRequestExpiry
             expired++;
             // The change is saved, so the email must go even if whoever opened the page has already left.
             await notifications.TellOwnerAsync(
+                OwnerNotices.CustomLost,
+                "/Owner/CustomRequests",
                 $"{req.Name} didn't pay in time",
                 $"{req.Name} ({req.Email}) didn't pay by {req.PaymentCutoffDate:dddd, MMMM d}, so their custom order is cancelled. There's nothing to bake.",
                 CancellationToken.None);

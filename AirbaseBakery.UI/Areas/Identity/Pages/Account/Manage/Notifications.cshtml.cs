@@ -1,3 +1,4 @@
+using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -10,10 +11,18 @@ namespace AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage;
 [Authorize]
 public class NotificationsModel(
     UserManager<IdentityUser> userManager,
-    PickupBroadcastService broadcast) : PageModel
+    PickupBroadcastService broadcast,
+    PhoneNotices phones) : PageModel
 {
     [BindProperty]
     public bool NotifyNewPickupDates { get; set; }
+
+    /// <summary>New pickup dates and offers on their phone too, not only their own orders.</summary>
+    [BindProperty]
+    public bool PhoneNews { get; set; }
+
+    public bool PhonesConfigured => phones.IsConfigured;
+    public IReadOnlyList<PushDevice> Devices { get; private set; } = [];
 
     public string UserEmail { get; private set; } = string.Empty;
 
@@ -26,6 +35,8 @@ public class NotificationsModel(
         }
 
         UserEmail = user.Email ?? string.Empty;
+        Devices = await phones.DevicesAsync(user.Id);
+        PhoneNews = Devices.Any(d => d.WantsNews);
         NotifyNewPickupDates = await broadcast.IsSubscribedAsync(user.Email);
         return Page();
     }
@@ -39,9 +50,8 @@ public class NotificationsModel(
         }
 
         await broadcast.SetUserSubscriptionAsync(user.Id, user.Email, NotifyNewPickupDates);
-        TempData.Success(NotifyNewPickupDates
-            ? "You're subscribed to new pickup date email alerts."
-            : "You've been unsubscribed from pickup date alerts.");
+        await phones.SetNewsAsync(user.Id, PhoneNews);
+        TempData.Success("Saved.");
         return RedirectToPage();
     }
 }

@@ -1,0 +1,41 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.UI.Controllers
+@* Turns notifications on or off for the device in someone's hand, and lists their others. app.js picks what to show. *@
+@model IReadOnlyList<PushDevice>
+@{
+    PushDevice? thisOne = Model.FirstOrDefault(d => PushController.IsThisDevice(Context.Request, d));
+    string back = Context.Request.Path + Context.Request.QueryString;
+}
+<div class="push-box" data-push data-push-known="@(thisOne is null ? "false" : "true")">
+    <p class="push-box__state" data-push-when="on" hidden><icon name="check" size="18"/> <strong>On for this device</strong></p>
+    <p class="push-box__state" data-push-when="off" hidden><icon name="bell" size="18"/> <strong>Off for this device</strong></p>
+    <div data-push-when="add-first" hidden>
+        <p class="mb-3"><strong>First add the site to your phone.</strong> iPhones only allow notifications from the home screen. Then open it from there, sign in and come back to this page.</p>
+        <button type="button" class="btn btn-primary" data-add-to-phone>Show me how</button>
+    </div>
+    <p class="mb-0" data-push-when="blocked" hidden><strong>Notifications are blocked.</strong> Allow them for Airbase Bakery in this device's settings, then open this page again.</p>
+    <p class="mb-0" data-push-when="unsupported" hidden>This browser can't show notifications. Open the site in Safari, Chrome or Edge, or on your phone.</p>
+    <p class="text-danger small" data-push-problem role="alert" hidden></p>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" data-push-when="off" data-push-on hidden>Turn on notifications</button>
+        <button type="button" class="btn btn-outline-primary" data-push-when="on" data-push-test hidden>Send a test</button>
+        <button type="button" class="btn btn-outline-primary" data-push-when="on" data-push-off hidden>Turn off</button>
+    </div>
+    <noscript><p class="mb-0">Notifications need JavaScript, which is turned off in this browser.</p></noscript>
+    @if (Model.Any(d => d != thisOne))
+    {
+        <h3 class="h6 mt-4 mb-1">Your other devices</h3>
+        <ul class="list-unstyled mb-0">
+            @foreach (PushDevice device in Model.Where(d => d != thisOne))
+            {
+                <li class="push-box__device">
+                    <span>@device.Name <span class="small text-muted">since @Format.Date(DateOnly.FromDateTime(device.CreatedAt.UtcDateTime))</span></span>
+                    <form method="post" action="~/push/remove/@device.Id" asp-antiforgery="true">
+                        <input type="hidden" name="returnUrl" value="@back"/>
+                        <button type="submit" class="btn btn-link btn-sm text-danger p-0" data-confirm="Stop notifications on this @device.Name?">Remove</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+</div>

@@ -50,8 +50,15 @@
                 el.textContent = recipients;
             });
             var send = document.getElementById("studio-send");
-            send.dataset.confirm = "Send this email to " + recipients + "?";
-            send.disabled = forPaid ? !(chosen && chosen.hasPaidCustomers) : !data.hasSubscribers;
+            var alsoPhones = document.getElementById("studio-phones");
+            var toPhones = Boolean(alsoPhones && alsoPhones.checked);
+            var phones = (forPaid ? chosen && chosen.phones : data.phones) || "nobody yet";
+            if (alsoPhones) {
+                form.querySelector("[data-studio-phones]").textContent = phones;
+                document.getElementById("studio-phone-preview").hidden = !toPhones;
+            }
+            send.dataset.confirm = "Send this to " + recipients + "?" + (toPhones && phones !== "nobody yet" ? " " + phones + " will also see it on their phone." : "");
+            send.disabled = forPaid ? !(chosen && chosen.hasPaidCustomers) : !data.hasSubscribers && !(toPhones && data.hasPhones);
             document.getElementById("studio-date-options").hidden = !chosen;
         }
 
@@ -66,6 +73,10 @@
             document.getElementById("studio-prev-subject").textContent = (subject && subject.value) || "(No subject)";
             document.getElementById("studio-prev-headline").textContent = (headline && headline.value) || (subject && subject.value) || "";
             document.getElementById("studio-prev-body").textContent = (body && body.value) || "";
+            if (document.getElementById("studio-phone-title")) {
+                document.getElementById("studio-phone-title").textContent = (subject && subject.value) || "(No subject)";
+                document.getElementById("studio-phone-body").textContent = (body && body.value) || "";
+            }
             document.getElementById("studio-prev-cta").textContent = (cta && cta.value) || suggestion.cta;
 
             var chosen = chosenPickup();

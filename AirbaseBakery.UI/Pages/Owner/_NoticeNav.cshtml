@@ -1,0 +1,6 @@
+@model bool
+@* Model: true on the tab for what the owner gets. *@
+<nav class="nav nav-pills owner-subnav gap-1 mb-4" aria-label="Notifications">
+    <a class="nav-link @(!Model ? "active" : null)" aria-current="@(!Model ? "page" : null)" asp-page="/Owner/Emails">Write to customers</a>
+    <a class="nav-link @(Model ? "active" : null)" aria-current="@(Model ? "page" : null)" asp-page="/Owner/Notifications">What you get</a>
+</nav>

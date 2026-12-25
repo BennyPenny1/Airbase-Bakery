@@ -199,6 +199,12 @@ public class StoreSettings
     /// <summary>Keys of <see cref="Seasons"/> whose banner and effect the owner turned off.</summary>
     public List<string> DisabledSeasonKeys { get; set; } = [];
 
+    /// <summary>Keys of the OwnerNotices that are emailed to the owner. Null until they choose: each has its own starting point.</summary>
+    public List<string>? OwnerEmailNotices { get; set; }
+
+    /// <summary>The same for the owner's phone.</summary>
+    public List<string>? OwnerPhoneNotices { get; set; }
+
     /// <summary>City/area where the bakery is based out of (e.g. "St. Edmund, UK").</summary>
     [MaxLength(200)]
     public string? BasedLocation { get; set; }
@@ -879,6 +885,43 @@ public class PickupSubscriber
     public DateTimeOffset? UnsubscribedAt { get; set; }
 }
 
+/// <summary>A phone or computer that shows notifications for one account. Goes with the account when it is deleted.</summary>
+public class PushDevice
+{
+    public int Id { get; set; }
+
+    [MaxLength(450)]
+    public string UserId { get; set; } = string.Empty;
+
+    /// <summary>The account's stamp when the phone was last signed in. A new password makes a new one, which silences other phones.</summary>
+    [MaxLength(256)]
+    public string SecurityStamp { get; set; } = string.Empty;
+
+    /// <summary>Where the browser's maker takes notifications for this phone.</summary>
+    [MaxLength(2000)]
+    public string Endpoint { get; set; } = string.Empty;
+
+    /// <summary>Finds the phone by its address, which is too long for an index.</summary>
+    [MaxLength(64)]
+    public string EndpointHash { get; set; } = string.Empty;
+
+    /// <summary>With <see cref="Secret"/>, encrypts notifications so only this phone can read them.</summary>
+    [MaxLength(100)]
+    public string PublicKey { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string Secret { get; set; } = string.Empty;
+
+    /// <summary>What kind of device it is, so its owner can tell them apart: "iPhone".</summary>
+    [MaxLength(40)]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Also show new pickup dates and offers, not only the customer's own orders and messages.</summary>
+    public bool WantsNews { get; set; } = true;
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 public static class CampaignStatuses
 {
     public const string Draft = "Draft";
@@ -926,6 +969,9 @@ public class EmailCampaign
     public int RecipientCount { get; set; }
     public int SentCount { get; set; }
     public int FailedCount { get; set; }
+
+    /// <summary>How many people got it as a notification on their phone. Null when it was only emailed.</summary>
+    public int? PhoneCount { get; set; }
 
     [Required]
     [MaxLength(32)]

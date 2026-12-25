@@ -1,0 +1,36 @@
+@page
+@using AirbaseBakery.Core.Images
+@inject SiteThemeReader SiteThemeReader
+@* Kept on the phone by sw.js and shown when there is no connection, so everything it needs is inside it. *@
+@{
+    Layout = null;
+    ResolvedTheme theme = await SiteThemeReader.GetSavedAsync();
+}
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta name="robots" content="noindex"/>
+    <title>No connection · Airbase Bakery</title>
+    <meta name="theme-color" content="@theme.Palette.Primary"/>
+    <style>
+        @Html.Raw(theme.ThemeCss())
+        body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: var(--color-surface); color: var(--color-primary); font-family: system-ui, sans-serif; text-align: center; }
+        main { padding: 32px 24px; max-width: 22rem; }
+        svg { width: 88px; height: 88px; }
+        h1 { margin: 20px 0 8px; font: 500 2rem/1.15 "Brygada 1918", Georgia, serif; }
+        p { margin: 0 0 24px; line-height: 1.5; }
+        a { display: inline-block; padding: 14px 22px; background: var(--color-primary); color: var(--color-surface); font-weight: 700; text-decoration: none; }
+        a:focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 3px; }
+    </style>
+</head>
+<body>
+<main>
+    @Html.Raw(BrandArt.Svg(theme.Palette))
+    <h1>No connection</h1>
+    <p>You're offline right now. Your cart and orders are safe.</p>
+    <a href="">Try again</a>
+</main>
+</body>
+</html>

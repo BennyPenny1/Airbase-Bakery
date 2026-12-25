@@ -447,6 +447,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(5000)
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("PhoneCount")
+                        .HasColumnType("int");
+
                     b.Property<int?>("PickupDayId")
                         .HasColumnType("int");
 
@@ -1243,6 +1246,65 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.ToTable("Purchases");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PushDevice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("EndpointHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Secret")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("WantsNews")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndpointHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PushDevices");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.SavedThemePalette", b =>
                 {
                     b.Property<int>("Id")
@@ -1646,6 +1708,12 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<string>("OrdersPausedMessage")
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
+
+                    b.PrimitiveCollection<string>("OwnerEmailNotices")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.PrimitiveCollection<string>("OwnerPhoneNotices")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateOnly?>("PrivacyLastUpdated")
                         .HasColumnType("date");
@@ -2077,6 +2145,15 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.HasOne("AirbaseBakery.Core.Models.PromoCode", null)
                         .WithMany("EmailDeliveries")
                         .HasForeignKey("PromoCodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PushDevice", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

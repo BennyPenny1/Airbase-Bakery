@@ -11,7 +11,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items);
 
-    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Requests, IReadOnlyList<string> Messages);
+    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, IReadOnlyList<string> Notifications, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Requests, IReadOnlyList<string> Messages);
 
     public async Task<Copy> CopyAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
@@ -39,6 +39,8 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
             user.Email,
             user.PhoneNumber,
             alerts,
+            (await db.PushDevices.AsNoTracking().Where(d => d.UserId == user.Id).OrderBy(d => d.Id).ToListAsync(cancellationToken))
+                .Select(d => $"{d.Name}, since {d.CreatedAt:yyyy-MM-dd}").ToList(),
             orders.Select(o => new OrderCopy(
                 o.Id,
                 o.PickupDate,

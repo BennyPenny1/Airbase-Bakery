@@ -31,19 +31,23 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
     private readonly HttpMessageHandler? stripeHandler;
     private readonly IEmailDelivery? emailDelivery;
     private readonly TimeProvider? clock;
+    private readonly FakePhones? phones;
 
     /// <param name="settings">Configuration overrides; a null value clears the setting.</param>
     /// <param name="databasePath">A SQLite file to use instead of the default in-memory database.</param>
     /// <param name="stripeHandler">Replaces the network handler behind the app's Stripe client, e.g. <see cref="FakeStripe"/>.</param>
     /// <param name="emailDelivery">Replaces the app's email sender, e.g. <see cref="FakeEmail"/>.</param>
     /// <param name="clock">Replaces the app's clock, e.g. <see cref="TestClock"/>.</param>
+    /// <param name="phones">Receives notifications in place of the browsers' own services. Needs its settings too.</param>
     public StoreFactory(
         Dictionary<string, string?>? settings = null,
         string? databasePath = null,
         HttpMessageHandler? stripeHandler = null,
         IEmailDelivery? emailDelivery = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        FakePhones? phones = null)
     {
+        this.phones = phones;
         this.clock = clock;
         this.stripeHandler = stripeHandler;
         this.emailDelivery = emailDelivery;
@@ -63,6 +67,8 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             ["Email:Provider"] = null,
             ["Images:Provider"] = "Local",
             ["Maps:Key"] = null,
+            ["Push:PublicKey"] = null,
+            ["Push:PrivateKey"] = null,
             ["Stripe:SecretKey"] = null,
             ["Stripe:WebhookSecret"] = null,
             ["Stripe:PublicOrigin"] = null,
@@ -112,6 +118,11 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             {
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(clock);
+            }
+
+            if (phones is not null)
+            {
+                services.AddHttpClient(PhoneNotices.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => phones);
             }
 
             if (stripeHandler is not null)

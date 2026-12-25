@@ -26,6 +26,7 @@ public class OrderNotifications(
     OrderConfirmationService confirmations,
     EmailBrand brand,
     PickupPlaces places,
+    PhoneNotices phones,
     ILogger<OrderNotifications> logger)
 {
     /// <summary>
@@ -43,6 +44,23 @@ public class OrderNotifications(
         }
 
         order.NotificationAttempts++;
+        OwnerNotice kind = order.IsCustomOrder ? OwnerNotices.CustomPaid : OwnerNotices.Order;
+        if (order.NotificationAttempts == 1)
+        {
+            await phones.ToOwnerAsync(kind, new PhoneNotice(
+                order.IsCustomOrder ? $"Custom order #{order.Id} is paid" : $"New order #{order.Id}",
+                $"{string.Join(", ", order.Items.Select(i => $"{i.Quantity} × {i.ProductName}"))}. Pickup {ShortDay(order.PickupDate)}.",
+                "/Owner/Orders"));
+        }
+
+        if (!(await phones.ChoiceAsync(kind, cancellationToken)).Email)
+        {
+            order.NotificationSentAt = clock.GetUtcNow(); // Nothing left to tell them.
+            order.NotificationError = null;
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
         try
         {
             string? to = options.Value.Owner;
@@ -70,12 +88,6 @@ public class OrderNotifications(
         string? adminUrl = null,
         CancellationToken cancellationToken = default)
     {
-        string? ownerEmail = options.Value.Owner;
-        if (string.IsNullOrWhiteSpace(ownerEmail))
-        {
-            return false;
-        }
-
         CustomRequest? req = await db.CustomRequests.AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == customRequestId, cancellationToken);
         if (req is null)
@@ -87,8 +99,10 @@ public class OrderNotifications(
         if (ahead >= MostWaiting)
         {
             return ahead == MostWaiting && await TellOwnerAsync(
+                OwnerNotices.Request,
+                "/Owner/CustomRequests",
                 "Lots of custom requests are waiting",
-                $"More than {MostWaiting} custom requests are waiting for you, so you won't get an email about each new one until you catch up." +
+                $"More than {MostWaiting} custom requests are waiting for you, so you won't hear about each new one until you catch up." +
                 (string.IsNullOrWhiteSpace(adminUrl) ? string.Empty : $"\n\nAnswer them:\n{adminUrl}"),
                 cancellationToken);
         }
@@ -108,6 +122,19 @@ public class OrderNotifications(
         if (!string.IsNullOrWhiteSpace(adminUrl))
         {
             parts.Add($"Set a price or ask a question:\n{adminUrl}");
+        }
+
+        await phones.ToOwnerAsync(
+            OwnerNotices.Request, new PhoneNotice($"New {kindLabel}", $"{req.Name}: {req.Description}", "/Owner/CustomRequests"));
+        if (!(await phones.ChoiceAsync(OwnerNotices.Request, cancellationToken)).Email)
+        {
+            return true;
+        }
+
+        string? ownerEmail = options.Value.Owner;
+        if (string.IsNullOrWhiteSpace(ownerEmail))
+        {
+            return false;
         }
 
         try
@@ -163,6 +190,12 @@ public class OrderNotifications(
             return false;
         }
 
+        if (req.QuoteToken is { } token)
+        {
+            await phones.ToCustomerAsync(req.CustomerId, new PhoneNotice(
+                "Your custom order has a price", $"Pickup {ShortDay(req.Order.PickupDate)}. Tap to see it and pay.", $"/CustomOrder/{Uri.EscapeDataString(token)}"));
+        }
+
         try
         {
             await email.SendAsync(
@@ -188,6 +221,9 @@ public class OrderNotifications(
         {
             return false;
         }
+
+        await phones.ToCustomerAsync(req.CustomerId, new PhoneNotice(
+            "About your custom request", "Sorry, I can't make this one. Your email says more.", "/Messages"));
 
         try
         {
@@ -218,8 +254,9 @@ public class OrderNotifications(
             return false;
         }
 
+        bool byEmail = (await phones.ChoiceAsync(OwnerNotices.Closed, cancellationToken)).Email;
         string? ownerEmail = options.Value.Owner;
-        if (string.IsNullOrWhiteSpace(ownerEmail))
+        if (byEmail && string.IsNullOrWhiteSpace(ownerEmail))
         {
             return false;
         }
@@ -266,11 +303,20 @@ public class OrderNotifications(
 
         try
         {
-            await email.SendAsync(
-                new EmailMessage(ownerEmail, $"Orders closed for {day.Date:MMMM d} — final bake counts ready", string.Join("\n\n", parts)) { OnlyOnce = $"closed-{day.Id}" },
-                cancellationToken);
+            if (byEmail)
+            {
+                await email.SendAsync(
+                    new EmailMessage(ownerEmail!, $"Orders closed for {day.Date:MMMM d} — final bake counts ready", string.Join("\n\n", parts)) { OnlyOnce = $"closed-{day.Id}" },
+                    cancellationToken);
+            }
+
             day.CutoffNotificationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
+            int rolls = totals.Sum(t => t.Qty); // Only now, or an email that keeps failing would ring the phone each time it is tried again.
+            await phones.ToOwnerAsync(OwnerNotices.Closed, new PhoneNotice(
+                $"Orders closed for {ShortDay(day.Date)}",
+                paidOrders.Count == 0 ? "Nobody ordered, so there's nothing to bake." : $"{paidOrders.Count} {(paidOrders.Count == 1 ? "order" : "orders")}, {rolls} {(rolls == 1 ? "roll" : "rolls")} to bake.",
+                $"/Owner/Planner?pickupDayId={day.Id}"));
             return true;
         }
         catch (Exception ex)
@@ -295,8 +341,18 @@ public class OrderNotifications(
     }
 
     /// <summary>Tells the owner something changed that affects what they bake.</summary>
-    public async Task<bool> TellOwnerAsync(string subject, string message, CancellationToken cancellationToken = default)
+    /// <param name="path">The page a notification on their phone opens.</param>
+    /// <returns>False only when an email they want couldn't be sent.</returns>
+    public async Task<bool> TellOwnerAsync(
+        OwnerNotice kind, string path, string subject, string message, CancellationToken cancellationToken = default)
     {
+        // The tag keeps a second try from ringing up a second notification.
+        await phones.ToOwnerAsync(kind, new PhoneNotice(subject, message.Split("\n\n")[0], path, subject));
+        if (!(await phones.ChoiceAsync(kind, cancellationToken)).Email)
+        {
+            return true;
+        }
+
         if (string.IsNullOrWhiteSpace(options.Value.Owner))
         {
             return false;
@@ -338,7 +394,11 @@ public class OrderNotifications(
             }
         }
 
+        await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
+            "Your refund didn't go through", $"Order #{order.Id} still stands for now. Your email says more.", Order.PassPath(order.Id, null)));
         await TellOwnerAsync(
+            OwnerNotices.Payment,
+            "/Owner/Orders",
             $"Order #{order.Id}: the customer cancelled, but the refund failed",
             $"The customer cancelled order #{order.Id} for {order.PickupDate:dddd, MMMM d}, but Stripe refused the refund. It is still a paid order. " +
             "Try the refund again on the Orders page, or send the money another way. " +
@@ -368,6 +428,8 @@ public class OrderNotifications(
             await email.SendAsync(
                 CustomerEmails.Refunded(order, sentBack, customerEmail, await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"refund-{order.Id}" },
                 cancellationToken);
+            await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
+                "Your refund is on its way", $"{(sentBack / 100m).ToString("C", CultureInfo.GetCultureInfo("en-US"))} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
             return true;
         }
         catch (Exception ex)
@@ -394,6 +456,8 @@ public class OrderNotifications(
             return false;
         }
 
+        await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
+            "Your order is ready for pickup", $"Order #{order.Id}. Tap to see where and when.", Order.PassPath(order.Id, null), $"ready-{order.Id}"));
         try
         {
             await email.SendAsync(
@@ -427,6 +491,9 @@ public class OrderNotifications(
                 messages.Add(CustomerEmails.PickupChanged(order, customerEmail, await places.FindAsync(order, cancellationToken), look));
             }
         }
+
+        await phones.ToPaidCustomersAsync(date, new PhoneNotice(
+            "Your pickup details changed", $"{ShortDay(date)}. Tap to see the new details.", "/Orders", $"pickup-{date:yyyy-MM-dd}"));
 
         if (messages.Count == 0)
         {
@@ -481,6 +548,8 @@ public class OrderNotifications(
                 cancellationToken);
             order.CustomerConfirmationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
+            await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
+                "Your order is confirmed", $"Order #{order.Id}. Pickup {ShortDay(order.PickupDate)}.", Order.PassPath(order.Id, null), $"confirmed-{order.Id}"));
             return true;
         }
         catch (Exception ex)
@@ -585,9 +654,16 @@ public class OrderNotifications(
         }
 
         int failed = failures.Count(f => f is not null);
-        return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message,
-            messages.Zip(failures).Where(x => x.Second is null).Select(x => x.First.To).ToList());
+        List<EmailMessage> reached = messages.Zip(failures).Where(x => x.Second is null).Select(x => x.First).ToList();
+        if (reached.Count > 0)
+        {
+            await phones.ToCustomersAsync(new PhoneNotice("A special offer for you", CustomerEmails.PromoSummary(promo), "/Catalog"), reached.Select(m => m.To).ToList());
+        }
+
+        return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message, reached.Select(m => m.To).ToList());
     }
+
+    private static string ShortDay(DateOnly date) => date.ToString("dddd, MMMM d", CultureInfo.GetCultureInfo("en-US"));
 
     private static EmailMessage Compose(Order order, string to)
     {

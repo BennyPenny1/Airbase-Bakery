@@ -46,7 +46,8 @@ public static class BrandArt
 
     /// <summary>The owner's picture as a square PNG, or null when it can't be read.</summary>
     /// <param name="fillSquare">Puts the background color behind see-through parts, which phones would turn black.</param>
-    public static byte[]? Png(byte[] picture, SitePalette colors, int size, bool fillSquare = false)
+    /// <param name="keepInside">Leaves room around it, for phones that cut icons into a circle.</param>
+    public static byte[]? Png(byte[] picture, SitePalette colors, int size, bool fillSquare = false, bool keepInside = false)
     {
         using SKImage? source = SKImage.FromEncodedData(picture);
         if (source is null)
@@ -58,8 +59,21 @@ public static class BrandArt
         surface.Canvas.Clear(fillSquare ? SKColor.Parse(colors.Surface) : SKColors.Transparent);
         float side = Math.Min(source.Width, source.Height);
         SKRect middle = SKRect.Create((source.Width - side) / 2, (source.Height - side) / 2, side, side);
+        SKRect spot = SKRect.Create(size, size);
+        if (keepInside)
+        {
+            using SKBitmap corner = SKBitmap.FromImage(source.Subset(SKRectI.Create((int)middle.Left, (int)middle.Top, 1, 1)));
+            SKColor edge = corner.GetPixel(0, 0);
+            if (edge.Alpha == 255)
+            {
+                surface.Canvas.Clear(edge); // Its own background carries on, instead of a frame in another color.
+            }
+
+            spot.Inflate(-size * 0.12f, -size * 0.12f);
+        }
+
         surface.Canvas.DrawImage(
-            source, middle, SKRect.Create(size, size), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            source, middle, spot, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
         return Encode(surface);
     }
 
@@ -85,6 +99,18 @@ public static class BrandArt
         canvas.Scale(RollScale, RollScale, ViewBox / 2, ViewBox / 2);
         canvas.DrawPath(roll, fill);
 
+        return Encode(surface);
+    }
+
+    /// <summary>The roll by itself. Android draws the small picture at the top of the screen in one color of its own.</summary>
+    public static byte[] Badge(int size)
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul));
+        surface.Canvas.Clear(SKColors.Transparent);
+        surface.Canvas.Scale(size / ViewBox);
+        using SKPath roll = SKPath.ParseSvgPathData(Roll);
+        using var fill = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill, Color = SKColors.White };
+        surface.Canvas.DrawPath(roll, fill);
         return Encode(surface);
     }
 
