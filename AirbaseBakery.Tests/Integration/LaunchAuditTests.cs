@@ -64,22 +64,227 @@ public class LaunchAuditTests
     private static void AddIntent(FakeStripe stripe, string id, int amount, string status = "succeeded") =>
         stripe.Intents[id] = new FakeStripe.Intent { Id = id, Amount = amount, OrderId = "0", Status = status };
 
-    [Test]
-    public async Task RefundWhoseAnswerWasLostCanBeTriedAgainWithoutPayingTwice()
+    private static string Refunded(string eventId, string intent, int amount) => StripePayloads.RefundEvent(eventId, intent, amount);
+
+    /// <summary>The money goes back, Stripe's answer is lost, and Stripe's own message comes first. Everyone still hears about it, once.</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task RefundWithALostAnswerIsSettledOnceAndTellsBothSides(bool webhookComes)
     {
-        (StoreFactory factory, FakeStripe stripe, _) = Shop();
+        (StoreFactory factory, FakeStripe stripe, FakeEmail email) = Shop();
         using StoreFactory running = factory;
         AddIntent(stripe, "pi_1", 1000);
-        int id = await AddAsync(factory, NewOrder(intent: "pi_1"));
-        stripe.LoseNextRefundAnswer = true;
+        await factory.CreateBrowser().RegisterAsync("sam@example.com");
+        Order order = NewOrder(intent: "pi_1");
+        order.CustomerId = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "sam@example.com").Select(u => u.Id).SingleAsync());
+        int id = await AddAsync(factory, order);
+        await factory.SeedProductAsync();
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.FreeRefundDeadlineDate, Day.AddDays(-3))));
+        stripe.LoseRefundAnswers = true;
 
-        await RunAsync<StripeRefunds>(factory, async refunds => (await refunds.RefundOrderAsync(id, StripeRefunds.ByOwner)).Succeeded.Should().BeFalse());
-        (await OrderAsync(factory, id)).PaymentStatus.Should().Be(PaymentStatuses.Paid);
-        await RunAsync<StripeRefunds>(factory, async refunds => (await refunds.RefundOrderAsync(id, StripeRefunds.ByOwner)).Succeeded.Should().BeTrue());
+        await RunAsync<StripeRefunds>(factory, async refunds =>
+        {
+            RefundResult result = await refunds.RefundOrderAsync(id, StripeRefunds.ByCustomer, requestingCustomerId: order.CustomerId);
+            result.Succeeded.Should().BeFalse();
+            result.Message.Should().NotContain("nothing was refunded");
+        });
+        if (webhookComes)
+        {
+            await RunAsync<StripeWebhook>(factory, w => w.HandleAsync(StripePayloads.Parse(Refunded("evt_1", "pi_1", 1000))));
+        }
+
+        email.Sent.Clear();
+        await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.RefundStartedAt, DateTimeOffset.UtcNow.AddHours(-1))));
+        await RunTimerAsync(factory);
+        await RunTimerAsync(factory);
 
         (await OrderAsync(factory, id)).PaymentStatus.Should().Be(PaymentStatuses.Refunded);
         stripe.Refunded["pi_1"].Should().Be(1000);
-        stripe.Calls.Where(c => c.Path == "/v1/refunds").Select(c => c.IdempotencyKey).Should().OnlyHaveUniqueItems("Stripe answers a used key with the old failure");
+        email.Sent.Should().ContainSingle(m => m.To == "sam@example.com").Which.PlainText.Should().Contain("$10.00");
+        email.Sent.Should().ContainSingle(m => m.To == "baker@example.com").Which.PlainText.Should().Contain("Don't bake");
+    }
+
+    [Test]
+    public async Task DisputeWarningIsRetriedWhenEmailIsDown()
+    {
+        (StoreFactory factory, _, FakeEmail email) = Shop();
+        using StoreFactory running = factory;
+        await AddAsync(factory, NewOrder(intent: "pi_1"));
+        const string dispute = """{"id":"evt_d","type":"charge.dispute.created","object":"event","data":{"object":{"object":"dispute","id":"dp_1","payment_intent":"pi_1","amount":1000}}}""";
+        Task Deliver() => RunAsync<StripeWebhook>(factory, w => w.HandleAsync(StripePayloads.Parse(dispute)));
+
+        email.Fail = true;
+        await FluentActions.Awaiting(Deliver).Should().ThrowAsync<InvalidOperationException>("an error makes Stripe send it again");
+        email.Fail = false;
+        await Deliver();
+        await Deliver();
+
+        email.Sent.Should().ContainSingle(m => m.Subject.Contains("disputed"));
+    }
+
+    [TestCase("requires_payment_method", true)]
+    [TestCase("succeeded", false)]
+    public async Task DeletingAnAccountClosesItsOpenCheckoutFirst(string payment, bool deleted)
+    {
+        (StoreFactory factory, FakeStripe stripe, _) = Shop();
+        using StoreFactory running = factory;
+        AddIntent(stripe, "pi_1", 1000, payment);
+        await factory.CreateBrowser().RegisterAsync("sam@example.com");
+        Order order = NewOrder(PaymentStatuses.Pending, "pi_1");
+        order.CustomerId = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "sam@example.com").Select(u => u.Id).SingleAsync());
+        int id = await AddAsync(factory, order);
+
+        await RunAsync<IServiceProvider>(factory, async services =>
+        {
+            IdentityUser user = (await services.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("sam@example.com"))!;
+            (await services.GetRequiredService<AccountData>().DeleteAsync(user)).Succeeded.Should().Be(deleted);
+        });
+
+        (await OrderAsync(factory, id)).PaymentStatus.Should().Be(deleted ? PaymentStatuses.Expired : PaymentStatuses.Pending);
+        (await factory.QueryDbAsync(db => db.Users.AnyAsync(u => u.Email == "sam@example.com"))).Should().Be(!deleted);
+    }
+
+    [Test]
+    public async Task ChangingToAnAddressAlreadyOnTheListStopsTheOldOne()
+    {
+        using var factory = new StoreFactory();
+        await factory.CreateBrowser().RegisterAsync("old@example.com");
+        await RunAsync<IServiceProvider>(factory, async services =>
+        {
+            await services.GetRequiredService<PickupBroadcastService>().SubscribeAsync("new@example.com");
+            UserManager<IdentityUser> users = services.GetRequiredService<UserManager<IdentityUser>>();
+            IdentityUser user = (await users.FindByEmailAsync("old@example.com"))!;
+            string token = await users.GenerateChangeEmailTokenAsync(user, "new@example.com");
+            (await services.GetRequiredService<AccountData>().ChangeEmailAsync(user, "new@example.com", token)).Succeeded.Should().BeTrue();
+        });
+
+        (await factory.QueryDbAsync(db => db.PickupSubscribers.Select(s => s.Email).ToListAsync())).Should().Equal("new@example.com");
+    }
+
+    [Test]
+    public async Task PromoEmailThatRanOutCanGoToTheRest()
+    {
+        var email = new LimitedEmail(130);
+        using var factory = new StoreFactory(emailDelivery: email);
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupSubscribers.AddRange(Enumerable.Range(1, 250).Select(i => new PickupSubscriber { Email = $"p{i}@example.com", UnsubscribeToken = $"t{i}" }));
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await owner.PostFormAsync("/Owner/Promos", new Dictionary<string, string>
+        {
+            ["Input.Code"] = "ROLLS10", ["Input.DiscountType"] = "percent", ["Input.Value"] = "10", ["Input.SendEmail"] = "true"
+        }, "/Owner/Promos?handler=Create");
+        email.Sent.Should().HaveCount(130);
+        (await owner.GetStringAsync("/Owner/Promos")).Should().Contain("Send to the rest");
+        int id = await factory.QueryDbAsync(db => db.PromoCodes.Select(p => p.Id).SingleAsync());
+
+        email.Limit = 1000;
+        await owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler=SendRest&id={id}");
+        await owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler=SendRest&id={id}");
+
+        email.Sent.Should().OnlyHaveUniqueItems().And.HaveCount(251, "the owner has an account too");
+    }
+
+    [Test]
+    public async Task CustomOnlyDayCountsItsOrdersAndLetsHerWriteToThem()
+    {
+        using var factory = new StoreFactory();
+        await factory.SeedProductAsync();
+        Order order = NewOrder(items: [new OrderItem { ProductName = "Party tray", Quantity = 24, UnitPriceCents = 500 }, new OrderItem { ProductName = "Fee", Quantity = 1, UnitPriceCents = 500, IsFee = true }]);
+        order.IsCustomOrder = true;
+        await AddAsync(factory, order);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain(">1 order</strong>").And.Contain("plus 24 in custom orders").And.Contain("Email people who ordered");
+        (await owner.GetStringAsync("/Owner")).Should().Contain("1 order (1 custom)");
+    }
+
+    [Test]
+    public async Task BakeWithAnOrderStillToBakeIsNotDeleted()
+    {
+        using var factory = new StoreFactory();
+        int id = await factory.SeedProductAsync();
+        await AddAsync(factory, NewOrder(items: [new OrderItem { ProductId = id, ProductName = "Classic roll", Quantity = 2, UnitPriceCents = 425 }]));
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        await owner.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Delete&id={id}");
+        (await factory.QueryDbAsync(db => db.Products.AnyAsync(p => p.Id == id))).Should().BeTrue();
+
+        await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.FulfillmentStatus, FulfillmentStatuses.Collected)));
+        await owner.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Delete&id={id}");
+        (await factory.QueryDbAsync(db => db.Products.AnyAsync(p => p.Id == id))).Should().BeFalse("it has been handed over");
+    }
+
+    [Test]
+    public async Task SubscribersAreNotSentToAHiddenDate()
+    {
+        var email = new FakeEmail();
+        using var factory = new StoreFactory(emailDelivery: email);
+        await factory.SeedProductAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupSubscribers.Add(new PickupSubscriber { Email = "sam@example.com", UnsubscribeToken = "t" });
+            await db.SaveChangesAsync();
+            await db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.IsPublished, false));
+        });
+        int dayId = await factory.QueryDbAsync(db => db.PickupDays.Select(d => d.Id).SingleAsync());
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        using HttpResponseMessage response = await owner.PostFormAsync("/Owner/Emails", new Dictionary<string, string>
+        {
+            ["Compose.Subject"] = "Open!", ["Compose.Headline"] = "Open!", ["Compose.MessageBody"] = "Orders are now open.",
+            ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.PickupDayId"] = dayId.ToString()
+        }, "/Owner/Emails?handler=SendCampaign");
+
+        (await response.Content.ReadAsStringAsync()).Should().Contain("closed date");
+        email.Sent.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task EveryCostTypedForAnOrderIsSaved()
+    {
+        using var factory = new StoreFactory();
+        int id = await AddAsync(factory, NewOrder(items:
+        [
+            new OrderItem { ProductName = "A", Quantity = 1, UnitPriceCents = 500 }, new OrderItem { ProductName = "B", Quantity = 1, UnitPriceCents = 500, UnitCostCents = 90 },
+            new OrderItem { ProductName = "Fee", Quantity = 1, UnitPriceCents = 500, IsFee = true }
+        ]));
+        List<OrderItem> items = (await OrderAsync(factory, id)).Items.OrderBy(i => i.Id).ToList();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        await owner.PostFormAsync("/Owner/Orders", new Dictionary<string, string>
+        {
+            [$"costs[{items[0].Id}]"] = "2.22", [$"costs[{items[1].Id}]"] = "", [$"costs[{items[2].Id}]"] = "5"
+        }, $"/Owner/Orders?handler=OrderCost&id={id}");
+
+        (await OrderAsync(factory, id)).Items.OrderBy(i => i.Id).Select(i => i.UnitCostCents).Should().Equal(222, null, null);
+    }
+
+    [TestCase("25.42", "cups", "25 ½")]
+    [TestCase("25", "cups", "25")]
+    [TestCase("0.1", "tsp", "¼")]
+    [TestCase("3.99", "tbsp", "4")]
+    [TestCase("25.42", "oz", "25.42")]
+    public void ShoppingListAmountsCanBeMeasured(string amount, string unit, string shown) =>
+        AirbaseBakery.UI.Pages.Owner.PlannerModel.FormatToBuy(decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), unit).Should().Be(shown);
+
+    [Test]
+    public async Task RefusedPromoCodeIsExplainedAtItsBoxAndOrdersNothing()
+    {
+        (StoreFactory factory, _, _) = Shop();
+        using StoreFactory running = factory;
+        int id = await factory.SeedProductAsync();
+        HttpClient customer = factory.CreateBrowser();
+        await customer.RegisterAsync("sam@example.com");
+        await customer.AddToCartAsync(id, 2);
+
+        using HttpResponseMessage response = await customer.PostFormAsync("/Cart",
+            new Dictionary<string, string> { ["PickupDate"] = "2099-01-01", ["PromoCode"] = "NOPE" }, "/Cart?handler=Checkout");
+
+        (await response.Content.ReadAsStringAsync()).Should().Contain("data-refused=\"true\"").And.Contain("That promo code is not valid.");
+        (await factory.QueryDbAsync(db => db.Orders.AnyAsync())).Should().BeFalse();
     }
 
     [TestCase(true, PaymentStatuses.Refunded)]
@@ -146,7 +351,7 @@ public class LaunchAuditTests
         Order order = await OrderAsync(factory, id);
         order.PaymentStatus.Should().Be(PaymentStatuses.Paid);
         order.KeptCents.Should().Be(700);
-        await RunAsync<StripeRefunds>(factory, async refunds => (await refunds.RefundOrderAsync(id, StripeRefunds.ByOwner)).Succeeded.Should().BeTrue());
+        await RunAsync<StripeRefunds>(factory, async refunds => (await refunds.RefundOrderAsync(id, StripeRefunds.ByOwner)).Message.Should().Contain("$7.00"));
         stripe.Refunded["pi_1"].Should().Be(1000);
     }
 
@@ -320,6 +525,9 @@ public class LaunchAuditTests
             first.Campaign.SentCount.Should().Be(120);
             (await broadcast.SendCampaignAsync(draft, "https://x")).AlreadySent.Should().BeTrue("it was pressed twice");
         });
+        email.Limit = 200;
+        await RunAsync<PickupBroadcastService>(factory, b => b.SendRestAsync(id, "https://x"));
+        (await factory.QueryDbAsync(db => db.EmailCampaigns.Select(c => c.Status).SingleAsync())).Should().Be(CampaignStatuses.PartialFailure);
         email.Limit = 1000;
         await RunAsync<PickupBroadcastService>(factory, async broadcast =>
         {

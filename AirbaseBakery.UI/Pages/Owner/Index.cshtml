@@ -185,7 +185,7 @@
                             {
                                 <text> · @drop.PickupDay.PickupWindow</text>
                             }
-                            · @drop.PaidOrderCount order@(drop.PaidOrderCount == 1 ? "" : "s")
+                            · @Format.Count(drop.AllPaidOrders, "order")@(drop.CustomOrderCount > 0 ? $" ({drop.CustomOrderCount} custom)" : string.Empty)
                         </div>
                     </div>
                     <div class="owner-pickup-progress">

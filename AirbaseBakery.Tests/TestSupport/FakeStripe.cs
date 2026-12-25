@@ -40,8 +40,8 @@ public sealed class FakeStripe : HttpMessageHandler
     /// <summary>What went back for each payment. More than was paid is refused, as Stripe does.</summary>
     public Dictionary<string, long> Refunded { get; } = [];
 
-    /// <summary>The next refund goes through at Stripe, but the answer never arrives.</summary>
-    public bool LoseNextRefundAnswer { get; set; }
+    /// <summary>Refunds go through at Stripe, but no answer ever arrives, not even when the library asks again.</summary>
+    public bool LoseRefundAnswers { get; set; }
 
     /// <summary>Payments for a service that is built by hand and never calls Stripe.</summary>
     public static StripePaymentIntents Payments() =>
@@ -132,6 +132,12 @@ public sealed class FakeStripe : HttpMessageHandler
         {
             string pi = form.GetValueOrDefault("payment_intent", string.Empty);
             int amount = int.TryParse(form.GetValueOrDefault("amount"), out int a) ? a : 0;
+            if (LoseRefundAnswers)
+            {
+                Refunded[pi] = amount;
+                throw new HttpRequestException("The connection was closed.");
+            }
+
             if (Refunded.GetValueOrDefault(pi) is > 0 and var before && Intents.TryGetValue(pi, out Intent? paid) && before + amount > paid.Amount)
             {
                 return Error(HttpStatusCode.BadRequest, "invalid_request_error", "Charge has already been refunded.", "charge_already_refunded");
@@ -140,12 +146,6 @@ public sealed class FakeStripe : HttpMessageHandler
             string refundId = "re_fake_" + (RefundIds.Count + 1);
             RefundIds.Add(refundId);
             Refunded[pi] = Refunded.GetValueOrDefault(pi) + amount;
-            if (LoseNextRefundAnswer)
-            {
-                LoseNextRefundAnswer = false;
-                return Error(HttpStatusCode.BadRequest, "api_error", "Something went wrong");
-            }
-
             return Json(
                 HttpStatusCode.OK,
                 new Dictionary<string, object?>

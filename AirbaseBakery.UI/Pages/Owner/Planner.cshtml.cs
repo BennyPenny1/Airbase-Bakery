@@ -79,6 +79,20 @@ public class PlannerModel(
     public int ProductsMissingRecipeCount => BakingBreakdown.Count(r => r.TotalRolls > 0 && r.ProductId.HasValue && !r.HasRecipe);
     public int CustomUnlinkedItemsCount => BakingBreakdown.Count(r => r.TotalRolls > 0 && !r.ProductId.HasValue);
 
+    /// <summary>Spoons and cups are rounded up to the next quarter, because nobody can measure 25.42 cups.</summary>
+    public static string FormatToBuy(decimal value, string unit)
+    {
+        if (value <= 0m || unit is not ("cups" or "tbsp" or "tsp"))
+        {
+            return FormatQuantity(value);
+        }
+
+        decimal quarters = Math.Ceiling(Math.Round(value * 4m, 2));
+        decimal whole = Math.Floor(quarters / 4m);
+        string part = (int)(quarters % 4m) switch { 1 => "¼", 2 => "½", 3 => "¾", _ => string.Empty };
+        return whole == 0m ? part : $"{whole:0} {part}".TrimEnd();
+    }
+
     public static string FormatQuantity(decimal value)
     {
         if (value <= 0m)

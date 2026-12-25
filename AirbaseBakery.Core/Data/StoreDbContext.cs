@@ -159,6 +159,7 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<CustomerProfile>().HasKey(p => p.UserId);
         builder.Entity<Order>().HasIndex(x => x.ConfirmationCode);
 
+        builder.Entity<PromoCode>().HasMany(x => x.EmailDeliveries).WithOne().HasForeignKey(x => x.PromoCodeId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<PromoCodeRecipient>()
             .HasOne(x => x.PromoCode)
             .WithMany(p => p.Recipients)

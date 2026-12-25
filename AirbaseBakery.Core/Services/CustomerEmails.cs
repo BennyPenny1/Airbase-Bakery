@@ -96,17 +96,17 @@ public static partial class CustomerEmails
             [$"From: {from}", $"About: {conversation.Topic}", body, $"Reply:\n{url}"], "A customer is waiting for you", html, look);
     }
 
-    public static EmailMessage Refunded(Order order, string to, EmailLook look)
+    public static EmailMessage Refunded(Order order, long sentBack, string to, EmailLook look)
     {
         const string timing = "Funds typically appear back on your original payment method within 5–10 business days.";
         var text = new List<string>
         {
             $"Your Airbase Bakery order #{order.Id} for {LongDate(order.PickupDate)} has been refunded.",
-            $"Refund amount: {Money(order.RefundedCents)}",
+            $"Refund amount: {Money(sentBack)}",
             timing
         };
         string html = EmailLayout.Paragraph(text[0]) +
-                      EmailLayout.Note("Refund amount", Money(order.RefundedCents)) +
+                      EmailLayout.Note("Refund amount", Money(sentBack)) +
                       EmailLayout.Paragraph(timing);
         if (!string.IsNullOrWhiteSpace(order.RefundReason))
         {

@@ -134,7 +134,7 @@ For a hosted deployment, configure `Stripe__PublishableKey` and the public HTTPS
 
 ## Azure deployment
 
-The hosted setup uses Linux App Service with .NET 10, Azure SQL, private Blob Storage, Key Vault, and Resend. Grant the App Service managed identity Storage Blob Data Contributor for the storage it uses and Key Vault Secrets User for the configured vault. If Data Protection uses a Key Vault wrapping key, also grant Key Vault Crypto User. For Azure SQL identity authentication, create a database user for the app identity and grant it read/write access. Use a separate migration identity with schema-change permissions where appropriate. Create the private Data Protection container before deployment and point App Service health checks at `/healthz`.
+The hosted setup uses Linux App Service with .NET 10, Azure SQL, private Blob Storage, Key Vault, and Resend. Grant the App Service managed identity Storage Blob Data Contributor for the storage it uses and Key Vault Secrets User for the configured vault. If Data Protection uses a Key Vault wrapping key, also grant Key Vault Crypto User. For Azure SQL identity authentication, create a database user for the app identity and grant it read/write access. Use a separate migration identity with schema-change permissions where appropriate. Create the private Data Protection container before deployment and point App Service health checks at `/healthz`. Turn on **HTTPS Only** in the App Service settings too.
 
 In App Service environment variables, use `__` for nested configuration, such as `Database__Provider=SqlServer`, `Images__Provider=AzureBlob`, and `Email__Provider=Resend`. Set the required secret values in Key Vault and use `Maintenance__Enabled=false` when the public storefront is ready.
 

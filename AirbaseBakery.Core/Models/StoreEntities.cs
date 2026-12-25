@@ -407,6 +407,16 @@ public class PromoCode
 
     public List<PromoCodeRecipient> Recipients { get; set; } = [];
 
+    /// <summary>The email that announced it, kept so it can still go to people it didn't reach.</summary>
+    [MaxLength(200)]
+    public string? EmailSubject { get; set; }
+
+    [MaxLength(4000)]
+    public string? EmailBody { get; set; }
+
+    public int EmailsUnsent { get; set; }
+    public List<PromoEmailDelivery> EmailDeliveries { get; set; } = [];
+
     /// <summary>
     /// Computes the discount in cents for a given subtotal, leaving at least 50 cents
     /// when the subtotal is 50 cents or more so Stripe card payments remain valid.
@@ -561,6 +571,17 @@ public class CustomerProfile
 }
 
 /// <summary>An allowed recipient for a targeted <see cref="PromoCode"/>.</summary>
+/// <summary>Someone who already got the email about a promo code.</summary>
+public class PromoEmailDelivery
+{
+    public int Id { get; set; }
+    public int PromoCodeId { get; set; }
+
+    [Required]
+    [MaxLength(256)]
+    public string Email { get; set; } = string.Empty;
+}
+
 public class PromoCodeRecipient
 {
     public int Id { get; set; }

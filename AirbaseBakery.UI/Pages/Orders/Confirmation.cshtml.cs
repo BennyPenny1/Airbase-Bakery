@@ -1,3 +1,4 @@
+using AirbaseBakery.UI.Controllers;
 using System.Security.Claims;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
@@ -46,7 +47,7 @@ public class ConfirmationModel(
 
         Order = order;
         VerificationCode = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
-        string origin = $"{Request.Scheme}://{Request.Host}";
+        string origin = SearchEngineController.Origin(Request);
         QrSvg = await confirmations.RenderQrSvgAsync(order, origin, cancellationToken);
 
         CustomerName = await db.CustomerProfiles.AsNoTracking()

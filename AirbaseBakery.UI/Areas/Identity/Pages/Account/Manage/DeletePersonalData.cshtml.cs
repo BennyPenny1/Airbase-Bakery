@@ -41,7 +41,7 @@ public class DeletePersonalDataModel(
         if (!result.Succeeded)
         {
             logger.LogError("An account could not be deleted: {Errors}", string.Join(", ", result.Errors.Select(e => e.Code)));
-            ModelState.AddModelError(string.Empty, "Your account couldn't be deleted. Please try again.");
+            ModelState.AddModelError(string.Empty, result.Errors.FirstOrDefault(e => e.Code == AccountData.StillPaying)?.Description ?? "Your account couldn't be deleted. Please try again.");
             return await ShowAsync(user);
         }
 

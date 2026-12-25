@@ -310,7 +310,7 @@
                                     <div class="fw-semibold">@row.ProductName</div>
                                     @if (!row.IsOnMenu)
                                     {
-                                        <span class="status-pill status-CustomBake mt-1">Custom order</span>
+                                        <span class="status-pill @(row.RegularRolls > 0 ? "status-Hidden" : "status-CustomBake") mt-1">@(row.RegularRolls > 0 ? "Off the lineup now" : "Custom order")</span>
                                     }
                                     else if (row.CustomRolls > 0)
                                     {
@@ -333,13 +333,17 @@
                                     @(rowRem <= 0 ? "Sold out" : $"{rowRem} / {limit} left")
                                 </span>
                             }
+                            else if (row.IsOnMenu && row.RemainingStock is <= 0)
+                            {
+                                <span class="status-pill status-SoldOut">Sold out</span>
+                            }
                             else if (row.IsOnMenu)
                             {
                                 <span class="text-muted small">No limit</span>
                             }
                             else
                             {
-                                <span class="text-muted small">Custom only</span>
+                                <span class="text-muted small">@(row.RegularRolls > 0 ? "Not for sale" : "Custom only")</span>
                             }
                         </td>
                         <td class="text-end text-nowrap d-print-none">
@@ -455,7 +459,7 @@
                                     <span class="grocery-item-body">
                                         <span class="grocery-item-main">
                                             <span class="grocery-item-name">@item.Name</span>
-                                            <strong class="grocery-item-qty tabular-nums">@PlannerModel.FormatQuantity(item.TotalQuantity) @item.Unit</strong>
+                                            <strong class="grocery-item-qty tabular-nums">@PlannerModel.FormatToBuy(item.TotalQuantity, item.Unit) @item.Unit</strong>
                                         </span>
                                     </span>
                                 </label>

@@ -106,7 +106,15 @@
     return;
 }
 
-@{ string? pickupDate = Model.PickupDate is { } day ? Format.Iso(day) : null; }
+@{
+    string? pickupDate = Model.PickupDate is { } day ? Format.Iso(day) : null;
+    int? refundOrder = TempData["RefundOrder"] as int?;
+    string? refundReason = TempData["RefundReason"] as string;
+}
+@if (Model.PickupDate is null && Model.Tab == OrdersModel.Untold)
+{
+    <h2 class="h5 mb-3">Customers who haven't had their email</h2>
+}
 <div class="orders-toolbar">
     @{ string? tab = Model.PickupDate is not null ? null : Model.Tab ?? OrdersModel.ToPrepare; }
     <div class="btn-group btn-group-sm" role="group" aria-label="Order list">
@@ -117,10 +125,6 @@
         <a class="btn btn-outline-primary @(tab == OrdersModel.All ? "active" : null)"
            asp-route-tab="@OrdersModel.All">All orders</a>
     </div>
-    @if (tab == OrdersModel.Untold)
-    {
-        <span class="fw-semibold">Customers who haven't had their email</span>
-    }
     <form method="get" class="orders-toolbar__date" aria-label="Orders for one pickup date">
         <label for="pickupDateFilter" class="visually-hidden">Pickup date</label>
         <input id="pickupDateFilter"
@@ -361,22 +365,23 @@
                             {
                                 <p class="small text-muted mt-2 mb-0">Told it's ready @Format.Timestamp(Clock.Local(told))</p>
                             }
-                            <details class="mt-3 small">
-                                <summary>What it cost you</summary>
-                                @foreach (OrderItem item in order.Items)
-                                {
-                                    <form method="post" asp-page-handler="OrderCost" data-keep-place asp-route-itemId="@item.Id"
+                            @if (order.Bakes.Any())
+                            {
+                                <details class="mt-3 small">
+                                    <summary>What it cost you</summary>
+                                    <form method="post" asp-page-handler="OrderCost" data-keep-place asp-route-id="@order.Id"
                                           asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate" class="mt-2">
-                                        <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost to make one ($)</label>
-                                        <div class="input-group input-group-sm order-cost-input">
-                                            <input class="form-control" id="unit-cost-@item.Id" name="unitCost"
+                                        @foreach (OrderItem item in order.Bakes)
+                                        {
+                                            <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost to make one ($)</label>
+                                            <input class="form-control form-control-sm order-cost-input mb-2" id="unit-cost-@item.Id" name="costs[@item.Id]"
                                                    type="number" min="0" max="100000" step="0.01" placeholder="Not set"
                                                    value="@((item.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"/>
-                                            <button class="btn btn-outline-primary">Save</button>
-                                        </div>
+                                        }
+                                        <button class="btn btn-sm btn-outline-primary">@(order.Bakes.Count() == 1 ? "Save cost" : "Save costs")</button>
                                     </form>
-                                }
-                            </details>
+                                </details>
+                            }
                             @if ((order.IsCustomOrder || order.NotificationError != null) && order.NotificationSentAt == null)
                             {
                                 <div class="alert alert-warning small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -391,9 +396,11 @@
                                     </form>
                                 </div>
                             }
-                            <details class="mt-2 small">
+                            bool refundFailed = refundOrder == order.Id;
+                            <details class="mt-2 small" open="@refundFailed">
                                 <summary class="text-danger">Cancel and refund</summary>
                                 <form method="post"
+                                      data-keep-place
                                       asp-page-handler="Refund"
                                       asp-route-id="@order.Id"
                                       asp-route-tab="@Model.Tab" asp-route-q="@Model.Search"
@@ -404,6 +411,7 @@
                                            id="refund-reason-@order.Id"
                                            name="reason"
                                            maxlength="500"
+                                           value="@(refundFailed ? refundReason : null)"
                                            placeholder="e.g. The oven broke. So sorry!"/>
                                     <button type="submit"
                                             class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"

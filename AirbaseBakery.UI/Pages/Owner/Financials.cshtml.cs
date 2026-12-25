@@ -392,7 +392,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         long lifetimeOnline = allPaidOrders.Sum(o => o.KeptCents);
         long lifetimeManual = allManual.Sum(p => p.AmountCents);
         long lifetimeBakeCosts =
-            allPaidOrders.SelectMany(o => o.Items).Sum(i => (long)(i.UnitCostCents ?? 0) * i.Quantity) +
+            allPaidOrders.SelectMany(o => o.Bakes).Sum(i => (long)(i.UnitCostCents ?? 0) * i.Quantity) +
             allManual.Sum(p => (long)(p.UnitCostCents ?? 0) * p.Quantity);
         long lifetimeOtherExp = allPurchases.Where(p => !p.IncludedInBakeCosts).Sum(p => p.AmountCents);
         LifetimeRevenue = lifetimeOnline + lifetimeManual;
@@ -507,7 +507,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             long manualSales = mManual.Sum(p => p.AmountCents);
             long discounts = mOrders.Sum(o => o.DiscountCents);
             long bakeCosts =
-                mOrders.SelectMany(o => o.Items).Sum(i => (long)(i.UnitCostCents ?? 0) * i.Quantity) +
+                mOrders.SelectMany(o => o.Bakes).Sum(i => (long)(i.UnitCostCents ?? 0) * i.Quantity) +
                 mManual.Sum(p => (long)(p.UnitCostCents ?? 0) * p.Quantity);
             long otherExp = mPurchases.Where(p => !p.IncludedInBakeCosts).Sum(p => p.AmountCents);
             long net = onlineSales + manualSales - bakeCosts - otherExp;

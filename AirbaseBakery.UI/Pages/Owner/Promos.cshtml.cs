@@ -1,3 +1,5 @@
+using AirbaseBakery.Core.Email;
+using AirbaseBakery.UI.Controllers;
 using System.ComponentModel.DataAnnotations;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
@@ -192,46 +194,11 @@ public class PromosModel(
         bool emailProblem = false;
         if (Input.SendEmail)
         {
-            List<PromoEmailRecipient> targets;
-            if (promo.IsRestrictedToRecipients)
-            {
-                targets = promo.Recipients.Select(r => new PromoEmailRecipient(r.Email, r.CustomerName)).ToList();
-            }
-            else
-            {
-                await broadcast.AddMissingAccountsAsync(cancellationToken);
-                Dictionary<string, string> namesByUserId = await db.CustomerProfiles.AsNoTracking()
-                    .ToDictionaryAsync(p => p.UserId, p => p.FullName, cancellationToken);
-                var userList = await db.Users.AsNoTracking()
-                    .Where(u => u.Email != null)
-                    .Select(u => new { u.Id, Email = u.Email! })
-                    .ToListAsync(cancellationToken);
-                var subList = await db.PickupSubscribers.AsNoTracking()
-                    .Select(s => new { s.Email, s.Name, s.UnsubscribedAt, s.UnsubscribeToken })
-                    .ToListAsync(cancellationToken);
-
-                // Anyone who unsubscribed stays unsubscribed, even if they have an account.
-                var subsByEmail = subList
-                    .DistinctBy(s => s.Email, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(s => s.Email, StringComparer.OrdinalIgnoreCase);
-                targets = userList
-                    .Select(u => new PromoEmailRecipient(
-                        u.Email,
-                        namesByUserId.GetValueOrDefault(u.Id),
-                        subsByEmail.GetValueOrDefault(u.Email)?.UnsubscribeToken))
-                    .Concat(subList.Select(s => new PromoEmailRecipient(s.Email, s.Name, s.UnsubscribeToken)))
-                    .DistinctBy(x => x.Email, StringComparer.OrdinalIgnoreCase)
-                    .Where(x => subsByEmail.GetValueOrDefault(x.Email)?.UnsubscribedAt is null)
-                    .ToList();
-            }
-
-            (string subject, string body) = EmailText(promo);
-            string siteOrigin = $"{Request.Scheme}://{Request.Host}";
-
-            (int sent, int failed, string? error) = await notifications.SendPromoEmailAsync(promo, targets, subject, body, siteOrigin, cancellationToken);
+            (promo.EmailSubject, promo.EmailBody) = EmailText(promo);
+            (int sent, int failed, string? error, bool anyone) = await EmailAsync(promo);
             message += sent > 0
                 ? $" Emailed {sent} recipient{(sent == 1 ? "" : "s")}" + (failed > 0 ? $" ({failed} failed)." : ".")
-                : targets.Count == 0
+                : !anyone
                     ? " There was nobody to email."
                     : " No emails were sent.";
             if (error is not null)
@@ -254,6 +221,100 @@ public class PromosModel(
         return RedirectToPage();
     }
 
+    /// <summary>
+    /// Emails the code to everyone it is for and hasn't reached yet, and remembers who got it after each batch. Leaving
+    /// the page doesn't stop it halfway.
+    /// </summary>
+    private async Task<(int Sent, int Failed, string? Error, bool Anyone)> EmailAsync(PromoCode promo)
+    {
+        HashSet<string> reached = (await db.PromoCodes.Where(p => p.Id == promo.Id).SelectMany(p => p.EmailDeliveries).Select(d => d.Email).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        List<PromoEmailRecipient> waiting = (await TargetsAsync(promo)).Where(t => !reached.Contains(t.Email)).ToList();
+        int sent = 0;
+        string? error = null;
+        foreach (PromoEmailRecipient[] batch in waiting.Chunk(ResendEmailDelivery.MaxBatchSize))
+        {
+            PromoEmailResult result = await notifications.SendPromoEmailAsync(
+                promo, batch, promo.EmailSubject!, promo.EmailBody!, SearchEngineController.Origin(Request), CancellationToken.None);
+            sent += result.Sent;
+            error ??= result.Error;
+            promo.EmailDeliveries.AddRange(result.Reached.Select(e => new PromoEmailDelivery { Email = e }));
+            await db.SaveChangesAsync(CancellationToken.None);
+            if (result.Sent == 0)
+            {
+                break; // The limit is used up or the service is down, so the next batch would fail too.
+            }
+        }
+
+        promo.EmailsUnsent = waiting.Count - sent;
+        await db.SaveChangesAsync(CancellationToken.None);
+        return (sent, waiting.Count - sent, error, waiting.Count > 0);
+    }
+
+    /// <summary>Everyone a code's email is for: the chosen customers, or all accounts and sign-ups except people who unsubscribed.</summary>
+    private async Task<List<PromoEmailRecipient>> TargetsAsync(PromoCode promo)
+    {
+        List<PromoEmailRecipient> targets;
+        if (promo.IsRestrictedToRecipients)
+        {
+            targets = promo.Recipients.Select(r => new PromoEmailRecipient(r.Email, r.CustomerName)).ToList();
+        }
+        else
+        {
+            await broadcast.AddMissingAccountsAsync(CancellationToken.None);
+            Dictionary<string, string> namesByUserId = await db.CustomerProfiles.AsNoTracking()
+                .ToDictionaryAsync(p => p.UserId, p => p.FullName, CancellationToken.None);
+            var userList = await db.Users.AsNoTracking()
+                .Where(u => u.Email != null)
+                .Select(u => new { u.Id, Email = u.Email! })
+                .ToListAsync(CancellationToken.None);
+            var subList = await db.PickupSubscribers.AsNoTracking()
+                .Select(s => new { s.Email, s.Name, s.UnsubscribedAt, s.UnsubscribeToken })
+                .ToListAsync(CancellationToken.None);
+
+            // Anyone who unsubscribed stays unsubscribed, even if they have an account.
+            var subsByEmail = subList
+                .DistinctBy(s => s.Email, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(s => s.Email, StringComparer.OrdinalIgnoreCase);
+            targets = userList
+                .Select(u => new PromoEmailRecipient(
+                    u.Email,
+                    namesByUserId.GetValueOrDefault(u.Id),
+                    subsByEmail.GetValueOrDefault(u.Email)?.UnsubscribeToken))
+                .Concat(subList.Select(s => new PromoEmailRecipient(s.Email, s.Name, s.UnsubscribeToken)))
+                .DistinctBy(x => x.Email, StringComparer.OrdinalIgnoreCase)
+                .Where(x => subsByEmail.GetValueOrDefault(x.Email)?.UnsubscribedAt is null)
+                .ToList();
+        }
+
+        return targets;
+    }
+
+    /// <summary>Finishes an email that ran into the sending limit.</summary>
+    public async Task<IActionResult> OnPostSendRestAsync(int id)
+    {
+        // Only one click gets to send it.
+        if (await db.PromoCodes.Where(p => p.Id == id && p.EmailsUnsent > 0 && p.IsActive)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.EmailsUnsent, 0)) == 0)
+        {
+            TempData.Error("There is nobody left to email, or the code is paused.");
+            return RedirectToPage();
+        }
+
+        PromoCode promo = await db.PromoCodes.Include(p => p.Recipients).SingleAsync(p => p.Id == id);
+        (int sent, int failed, string? error, _) = await EmailAsync(promo);
+        if (failed > 0)
+        {
+            TempData.Error($"Emailed {sent} more. {failed} still to go. {error}");
+        }
+        else
+        {
+            TempData.Success($"Done. {promo.Code} has now reached everyone.");
+        }
+
+        return RedirectToPage();
+    }
+
     /// <summary>Emails the owner this promo exactly as customers would see it. Nothing is saved.</summary>
     public async Task<IActionResult> OnPostSendTestAsync(CancellationToken cancellationToken)
     {
@@ -268,7 +329,7 @@ public class PromosModel(
                 [new PromoEmailRecipient(inbox, "Alex", "preview")],
                 "[Test] " + subject,
                 body,
-                $"{Request.Scheme}://{Request.Host}",
+                SearchEngineController.Origin(Request),
                 cancellationToken);
             if (result.Sent > 0)
             {

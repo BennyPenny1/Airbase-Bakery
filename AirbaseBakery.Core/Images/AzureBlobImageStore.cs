@@ -14,7 +14,7 @@ namespace AirbaseBakery.Core.Images;
 public sealed class AzureBlobImageStore : IImageStore
 {
     private readonly BlobContainerClient container;
-    private readonly Lazy<Task> ensureContainer;
+    private volatile bool containerExists;
 
     public AzureBlobImageStore(IOptions<ImageStorageOptions> options)
     {
@@ -28,12 +28,16 @@ public sealed class AzureBlobImageStore : IImageStore
                         "Images:BlobServiceUri or Images:BlobConnectionString is required for Azure Blob storage.")),
                 new DefaultAzureCredential());
         container = service.GetBlobContainerClient(settings.ContainerName);
-        ensureContainer = new Lazy<Task>(() => container.CreateIfNotExistsAsync(PublicAccessType.None));
     }
 
     public async Task SaveAsync(string name, Stream content, CancellationToken cancellationToken = default)
     {
-        await ensureContainer.Value;
+        if (!containerExists)
+        {
+            await container.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: cancellationToken);
+            containerExists = true; // only remembered once it worked, so an outage doesn't block photos until a restart
+        }
+
         await container.GetBlobClient(Validate(name))
             .UploadAsync(
                 content,

@@ -1,3 +1,4 @@
+using AirbaseBakery.UI.Controllers;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Claims;
@@ -146,7 +147,7 @@ public class EmailsModel(
         }
 
         EmailDraft draft = BuildDraft();
-        string origin = $"{Request.Scheme}://{Request.Host}";
+        string origin = SearchEngineController.Origin(Request);
         (bool success, string message) = await broadcast.SendTestAsync(draft, recipient, origin);
 
         if (success)
@@ -167,6 +168,13 @@ public class EmailsModel(
         TryValidateModel(Compose, nameof(Compose));
         await LoadAsync();
         RequirePickupForPaidCustomers();
+        if (Compose.Audience == CampaignAudiences.Subscribers &&
+            UpcomingPickups.FirstOrDefault(p => p.PickupDay.Id == Compose.PickupDayId) is { IsOrderable: false } closed)
+        {
+            ModelState.AddModelError(
+                "Compose.PickupDayId",
+                $"Nobody can order for {Format.LongDate(closed.PickupDay.Date)} right now, so this email would send everyone to a closed date. Open it first, or choose another date.");
+        }
 
         await SaveHeroUploadAsync();
         if (!ModelState.IsValid)
@@ -175,7 +183,7 @@ public class EmailsModel(
         }
 
         EmailDraft draft = BuildDraft();
-        string origin = $"{Request.Scheme}://{Request.Host}";
+        string origin = SearchEngineController.Origin(Request);
         CampaignSendResult result = await broadcast.SendCampaignAsync(draft, origin);
 
         string noun = draft.IsForPaidCustomers ? "customer" : "subscriber";
@@ -210,7 +218,7 @@ public class EmailsModel(
     /// <summary>Sends an earlier email to the people it didn't reach.</summary>
     public async Task<IActionResult> OnPostSendRestAsync(int id)
     {
-        CampaignSendResult? result = await broadcast.SendRestAsync(id, $"{Request.Scheme}://{Request.Host}");
+        CampaignSendResult? result = await broadcast.SendRestAsync(id, SearchEngineController.Origin(Request));
         if (result is null)
         {
             TempData.Error("That email is already being sent, or its pickup date is gone.");
@@ -239,7 +247,7 @@ public class EmailsModel(
         (bool success, string message) = await samples.SendAsync(
             key,
             OwnInbox(),
-            $"{Request.Scheme}://{Request.Host}",
+            SearchEngineController.Origin(Request),
             HttpContext.RequestAborted);
         if (success)
         {

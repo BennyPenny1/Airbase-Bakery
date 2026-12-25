@@ -214,8 +214,8 @@ public class OwnerOrderTests
 
         using HttpResponseMessage saved = await client.PostFormAsync(
             PickupPage,
-            new Dictionary<string, string> { ["unitCost"] = "1.25", },
-            $"/Owner/Orders?handler=OrderCost&itemId={itemId}&pickupDate=2099-01-01");
+            new Dictionary<string, string> { [$"costs[{itemId}]"] = "1.25", },
+            $"/Owner/Orders?handler=OrderCost&id={orderId}&pickupDate=2099-01-01");
 
         saved.Location().Should().Be(PickupPage);
         (await factory.QueryDbAsync(db => db.OrderItems.SingleAsync())).UnitCostCents.Should().Be(125);

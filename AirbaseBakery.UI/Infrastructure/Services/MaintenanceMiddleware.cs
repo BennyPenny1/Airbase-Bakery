@@ -59,7 +59,6 @@ public sealed class MaintenanceMiddleware(
         path.StartsWithSegments("/healthz") ||
         path.Equals("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/Identity/Account/LoginWith2fa", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/Identity/Account/LoginWithRecoveryCode", StringComparison.OrdinalIgnoreCase) ||
         // Whoever forgot the password, or was locked out by someone guessing it, must be able to get back in.
         path.StartsWithSegments("/Identity/Account/ForgotPassword", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/Identity/Account/ForgotPasswordConfirmation", StringComparison.OrdinalIgnoreCase) ||

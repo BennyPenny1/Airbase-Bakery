@@ -45,7 +45,6 @@ public class PickupBroadcastService(
     StoreDbContext db,
     IEmailDelivery emailDelivery,
     PickupScheduleService schedule,
-    IOptions<EmailOptions> emailOptions,
     EmailBrand brand,
     TimeProvider clock,
     ILogger<PickupBroadcastService> logger)
@@ -340,6 +339,8 @@ public class PickupBroadcastService(
         }
 
         campaign.CreatedAt = now;
+        campaign.Status = CampaignStatuses.Draft;
+        db.Entry(campaign).State = EntityState.Unchanged; // as saved above, or a second partial send would look like no change
         string cleanOrigin = origin.TrimEnd('/');
         HashSet<string> reached = campaign.Deliveries.Select(d => NormalizeEmail(d.Email)).ToHashSet();
         List<EmailRecipient> rest = (await GetRecipientsAsync(draft, pickupDay, cleanOrigin, cancellationToken))

@@ -94,7 +94,13 @@ public class StripeWebhook(
                         throw new InvalidOperationException("The refund arrived before its payment.");
                     }
 
-                    if (refundedOrder is { PaymentStatus: PaymentStatuses.Paid or PaymentStatuses.Refunding } && charge.Refunded)
+                    if (refundedOrder is { PaymentStatus: PaymentStatuses.Refunding } && charge.Refunded)
+                    {
+                        // The site started this refund, and whoever finishes it also emails everyone. This only
+                        // remembers that the money really went back, in case Stripe's answer to the site got lost.
+                        refundedOrder.RefundedAt = clock.GetUtcNow();
+                    }
+                    else if (refundedOrder is { PaymentStatus: PaymentStatuses.Paid } && charge.Refunded)
                     {
                         refundedOrder.PaymentStatus = PaymentStatuses.Refunded;
                         refundedOrder.RefundedAt ??= clock.GetUtcNow();
@@ -179,11 +185,14 @@ public class StripeWebhook(
                 $"The refund for order #{orderId} didn't arrive",
                 $"Stripe could not send the refund for order #{orderId} to the customer's card. Open the payment in Stripe to see why, and pay them back another way.",
                 cancellationToken);
-        if (told)
+        if (!told)
         {
-            db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
-            await db.SaveChangesAsync(cancellationToken);
+            // There is a deadline, so an email that failed must not end here. An error makes Stripe send this again.
+            throw new InvalidOperationException($"The owner could not be told about order {orderId}.");
         }
+
+        db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private async Task RecordPaymentAsync(PaymentIntent intent, string type, string eventId, CancellationToken cancellationToken)

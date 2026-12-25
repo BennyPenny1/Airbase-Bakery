@@ -10,7 +10,7 @@ namespace AirbaseBakery.Core.Services;
 public sealed record PromoEmailRecipient(string Email, string? Name, string? UnsubscribeToken = null);
 
 /// <summary>How a promo mailing went; <paramref name="Error"/> is safe to show the owner.</summary>
-public sealed record PromoEmailResult(int Sent, int Failed, string? Error);
+public sealed record PromoEmailResult(int Sent, int Failed, string? Error, IReadOnlyList<string> Reached);
 
 /// <summary>
 /// Sends targeted bakery notifications:
@@ -262,7 +262,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                new EmailMessage(ownerEmail, $"Orders closed for {day.Date:MMMM d} — final bake counts ready", string.Join("\n\n", parts)),
+                new EmailMessage(ownerEmail, $"Orders closed for {day.Date:MMMM d} — final bake counts ready", string.Join("\n\n", parts)) { OnlyOnce = $"closed-{day.Id}" },
                 cancellationToken);
             day.CutoffNotificationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
@@ -304,13 +304,13 @@ public class OrderNotifications(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Could not tell the owner: {Subject}", subject);
+            logger.LogWarning(ex, "Could not email the owner"); // subjects can hold a customer's name
             return false;
         }
     }
 
     /// <summary>Emails the customer when their order is refunded.</summary>
-    public async Task<bool> SendRefundConfirmationAsync(int orderId, CancellationToken cancellationToken = default)
+    public async Task<bool> SendRefundConfirmationAsync(int orderId, long sentBack, CancellationToken cancellationToken = default)
     {
         Order? order = await db.Orders.AsNoTracking()
             .Include(o => o.Items)
@@ -329,7 +329,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.Refunded(order, customerEmail, await brand.GetLookAsync(cancellationToken)),
+                CustomerEmails.Refunded(order, sentBack, customerEmail, await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"refund-{order.Id}" },
                 cancellationToken);
             return true;
         }
@@ -442,7 +442,7 @@ public class OrderNotifications(
                     code,
                     confirmationUrl,
                     await places.FindAsync(order, cancellationToken),
-                    await brand.GetLookAsync(cancellationToken)),
+                    await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"confirmed-{order.Id}" },
                 cancellationToken);
             order.CustomerConfirmationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
@@ -536,16 +536,17 @@ public class OrderNotifications(
             .ToList();
 
         IReadOnlyList<EmailDeliveryException?> failures = await email.SendAllAsync(messages, cancellationToken);
-        foreach ((EmailMessage message, EmailDeliveryException? failure) in messages.Zip(failures))
+        foreach (EmailDeliveryException? failure in failures)
         {
             if (failure is not null)
             {
-                logger.LogWarning(failure, "Failed to send promo email for {PromoCode} to {Recipient}", promo.Code, message.To);
+                logger.LogWarning(failure, "Failed to send a promo email for {PromoCode}", promo.Code);
             }
         }
 
         int failed = failures.Count(f => f is not null);
-        return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message);
+        return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message,
+            messages.Zip(failures).Where(x => x.Second is null).Select(x => x.First.To).ToList());
     }
 
     private static EmailMessage Compose(Order order, string to)

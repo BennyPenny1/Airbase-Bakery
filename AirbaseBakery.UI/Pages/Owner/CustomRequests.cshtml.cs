@@ -1,3 +1,4 @@
+using AirbaseBakery.UI.Controllers;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -26,7 +27,6 @@ public class CustomRequestsModel(
     StoreCalendar calendar,
     ImageUploads images,
     StripePaymentIntents stripe,
-    IOptions<StripeOptions> stripeOptions,
     TimeProvider clock) : PageModel
 {
     public const string TabNew = "new";
@@ -122,7 +122,7 @@ public class CustomRequestsModel(
         ModelState.Clear();
         ActiveValidationForm = "catalog";
 
-        CustomRequest? req = await db.CustomRequests.FirstOrDefaultAsync(
+        CustomRequest? req = await db.CustomRequests.Include(r => r.RequestedItems).FirstOrDefaultAsync(
             r => r.Id == CatalogInput.RequestId,
             cancellationToken);
         if (req is null)
@@ -609,10 +609,7 @@ public class CustomRequestsModel(
 
     public string GetQuoteUrl(string token)
     {
-        string origin = !string.IsNullOrWhiteSpace(stripeOptions.Value.PublicOrigin)
-            ? stripeOptions.Value.PublicOrigin.TrimEnd('/')
-            : $"{Request.Scheme}://{Request.Host}";
-        return $"{origin}/CustomOrder/{Uri.EscapeDataString(token)}";
+        return $"{SearchEngineController.Origin(Request)}/CustomOrder/{Uri.EscapeDataString(token)}";
     }
 
     public static string StatusLabel(string status) => status switch
@@ -757,7 +754,10 @@ public class CustomRequestsModel(
                 }
             }
         }
-        else if (req.CatalogProductId is { } prodId && ProductsById.TryGetValue(prodId, out Product? linked))
+
+        // A bake made for this request joins whatever they picked themselves.
+        if (req.CatalogProductId is { } prodId && QuoteInput.Lines.Count < MaxQuoteLines && QuoteInput.Lines.All(l => l.ProductId != prodId) &&
+            ProductsById.TryGetValue(prodId, out Product? linked))
         {
             QuoteInput.Lines.Add(new QuoteLineInput
             {

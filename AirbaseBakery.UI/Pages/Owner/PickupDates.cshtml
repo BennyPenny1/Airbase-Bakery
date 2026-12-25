@@ -106,8 +106,8 @@ else
 
                 <div>
                     <p class="mb-2 tabular-nums">
-                        <strong>@drop.PaidOrderCount order@(drop.PaidOrderCount == 1 ? "" : "s")</strong>,
-                        @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} rolls sold" : $"roll{(drop.TotalReserved == 1 ? "" : "s")} sold")
+                        <strong>@Format.Count(drop.AllPaidOrders, "order")</strong>,
+                        @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} rolls sold" : $"roll{(drop.TotalReserved == 1 ? "" : "s")} sold")@(drop.CustomRolls > 0 ? $", plus {drop.CustomRolls} in custom orders" : string.Empty)
                     </p>
                     @if (!day.IsPublished && Model.PaidDates.Contains(day.Date))
                     {
@@ -145,7 +145,7 @@ else
                             <a class="dropdown-item" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(day.Date)">See orders</a>
                             <a class="dropdown-item" asp-page="/Owner/PickupDateWizard" asp-route-copy="@day.Id">Do it again another day</a>
                             <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@day.Id">@(day.AnnouncementSentAt.HasValue ? "Email everyone about it again" : "Email everyone about it")</a>
-                            @if (drop.PaidOrderCount > 0)
+                            @if (drop.AllPaidOrders > 0)
                             {
                                 <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@day.Id" asp-route-audience="@CampaignAudiences.PaidCustomers">Email people who ordered</a>
                             }
@@ -194,7 +194,7 @@ else
                 <div class="owner-lineup__row">
                     <div>
                         <strong>@Format.Date(drop.PickupDay.Date)</strong>
-                        <div class="small text-muted">@drop.PaidOrderCount order@(drop.PaidOrderCount == 1 ? "" : "s"), @drop.TotalReserved roll@(drop.TotalReserved == 1 ? "" : "s") sold</div>
+                        <div class="small text-muted">@Format.Count(drop.AllPaidOrders, "order"), @Format.Count(drop.TotalReserved + drop.CustomRolls, "roll") sold</div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">See orders</a>

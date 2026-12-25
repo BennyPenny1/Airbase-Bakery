@@ -121,7 +121,7 @@ internal static class SecurityConfiguration
                         });
                 }
 
-                string? handler = context.Request.Query["handler"];
+                string? handler = context.Request.Query["handler"].FirstOrDefault(); // the one the page uses
                 if (string.Equals(handler, "SubscribeAlerts", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(handler, "Subscribe", StringComparison.OrdinalIgnoreCase))
                 {

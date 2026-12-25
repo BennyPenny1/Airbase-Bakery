@@ -1,3 +1,4 @@
+using AirbaseBakery.UI.Controllers;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
@@ -45,7 +46,7 @@ public class PickupDatesModel(
         if (callOff is { } wanted && wanted >= Today)
         {
             List<Order> orders = await ToRefund(wanted).AsNoTracking().Include(o => o.Items).ToListAsync();
-            CallingOff = new CallOffPlan(wanted, orders.Count, orders.Sum(o => o.TotalCents), await UnpaidQuotes(wanted).CountAsync());
+            CallingOff = new CallOffPlan(wanted, orders.Count, orders.Sum(o => o.KeptCents), await UnpaidQuotes(wanted).CountAsync());
         }
 
         Status = await PickupDateStatus.LoadAsync(calendar);
@@ -99,7 +100,7 @@ public class PickupDatesModel(
             string? plannerPath = page.Url.Page("/Owner/Planner", new { pickupDayId = day.Id });
             string? plannerUrl = string.IsNullOrWhiteSpace(plannerPath)
                 ? null
-                : $"{page.Request.Scheme}://{page.Request.Host}{plannerPath}";
+                : SearchEngineController.Origin(page.Request) + plannerPath;
             bool summarySent = await notifications.SendPickupCutoffSummaryAsync(day.Id, plannerUrl);
             int paying = await notifications.CountStillPayingAsync(day.Date);
             page.TempData.Success(paying > 0
@@ -180,9 +181,16 @@ public class PickupDatesModel(
 
         problems.InsertRange(0, notRefunded.GroupBy(x => x.Why).Select(same =>
             $"{Format.Count(same.Count(), "order")} still {(same.Count() == 1 ? "needs" : "need")} a refund ({string.Join(", ", same.Select(x => "#" + x.Id))}). {same.Key}"));
-        TempData.Success($"{Format.LongDate(date)} is called off." +
-                         (refunded == 0 ? string.Empty : $" {refunded} order{(refunded == 1 ? " was" : "s were")} refunded.") +
-                         (cancelled == 0 ? string.Empty : $" {cancelled} unpaid custom order{(cancelled == 1 ? " was" : "s were")} cancelled."));
+        string done = (refunded == 0 ? string.Empty : $" {refunded} order{(refunded == 1 ? " was" : "s were")} refunded.") +
+                      (cancelled == 0 ? string.Empty : $" {cancelled} unpaid custom order{(cancelled == 1 ? " was" : "s were")} cancelled.");
+        if (notRefunded.Count > 0)
+        {
+            // Not finished, so nothing on the page may look as if it were.
+            TempData.Error($"{Format.LongDate(date)} is off the website, but it isn't finished. {string.Join(" ", problems)}{done} Choose \u201cCall it off\u201d again to retry.");
+            return RedirectToPage();
+        }
+
+        TempData.Success($"{Format.LongDate(date)} is called off.{done}");
         if (problems.Count > 0)
         {
             TempData.Error(string.Join(" ", problems));

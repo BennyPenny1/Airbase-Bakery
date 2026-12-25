@@ -485,6 +485,12 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         if (!await BakeFavorites.SaveAsync(db, product))
         {
             ModelState.AddModelError("Input.IsFavorite", BakeFavorites.LimitMessage);
+            if (newTopDownPath is not null)
+            {
+                await images.DeleteAsync(newTopDownPath);
+                ModelState.AddModelError("Input.TopDownPhoto", "Choose this photo again.");
+            }
+
             return Page();
         }
 

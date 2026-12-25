@@ -86,8 +86,8 @@ public class CartModel(
                 {
                     cart.Set(targetDate, productId, desiredTotal);
                     TempData.Success(desiredTotal < wantedTotal
-                        ? $"Your cart has {desiredTotal} {item.Product.Name}, the most you can order for {Format.Date(targetDate)}."
-                        : $"Added {desiredTotal - currentInCart} {item.Product.Name} for {Format.Date(targetDate)} pickup.");
+                        ? $"Your cart has {desiredTotal} × {item.Product.Name}, the most you can order for {Format.Date(targetDate)}."
+                        : $"Added {desiredTotal - currentInCart} × {item.Product.Name} for pickup on {Format.Date(targetDate)}.");
                 }
             }
         }
@@ -136,7 +136,7 @@ public class CartModel(
         CartPickup? pickup = Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate);
         if (pickup is null)
         {
-            return RedirectToPage();
+            return Page(); // The rolls moved to another date. The note about it is only shown once, so don't lose it.
         }
 
         if (string.IsNullOrWhiteSpace(PromoCode))
@@ -194,6 +194,20 @@ public class CartModel(
         }
 
         string customerId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        PickupDate = pickup!.Date;
+        if (!string.IsNullOrWhiteSpace(PromoCode))
+        {
+            try
+            {
+                await orders.CheckPromoAsync(customerId, PromoCode, pickup.Summary.TotalCents);
+            }
+            catch (ArgumentException ex)
+            {
+                PromoProblem = ex.Message; // shown at the box, with nothing ordered yet
+                return Page();
+            }
+        }
+
         Order? order = null;
         try
         {

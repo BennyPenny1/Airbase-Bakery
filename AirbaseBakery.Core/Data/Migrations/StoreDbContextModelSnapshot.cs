@@ -1039,6 +1039,17 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EmailBody")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmailSubject")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EmailsUnsent")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateOnly?>("ExpiresOn")
                         .HasColumnType("TEXT");
 
@@ -1095,6 +1106,27 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("PromoCodeRecipients");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PromoEmailDelivery", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PromoCodeId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PromoCodeId");
+
+                    b.ToTable("PromoEmailDelivery");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.Purchase", b =>
@@ -1949,6 +1981,15 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Navigation("PromoCode");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PromoEmailDelivery", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.PromoCode", null)
+                        .WithMany("EmailDeliveries")
+                        .HasForeignKey("PromoCodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -2041,6 +2082,8 @@ namespace AirbaseBakery.Core.Data.Migrations
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.PromoCode", b =>
                 {
+                    b.Navigation("EmailDeliveries");
+
                     b.Navigation("Recipients");
                 });
 #pragma warning restore 612, 618

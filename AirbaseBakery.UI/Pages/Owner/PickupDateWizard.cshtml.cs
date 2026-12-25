@@ -1,3 +1,4 @@
+using AirbaseBakery.UI.Controllers;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using AirbaseBakery.Core.Data;
@@ -323,7 +324,7 @@ public class PickupDateWizardModel(
 
     private bool IsFree(DateOnly date) => !ExistingDates.Contains(date) && !DaysOff.Contains(date);
 
-    /// <summary>The date being edited as it is saved now, and the bakes on it. They stay sellable that day whatever their season.</summary>
+    /// <summary>The date being edited as it is saved now, and the bakes on it. They can stay when they go out of season, but customers don't see them then.</summary>
     public DateOnly? SavedDate { get; private set; }
 
     public HashSet<int> SavedProductIds { get; private set; } = [];
@@ -598,6 +599,12 @@ public class PickupDateWizardModel(
             (pickupDay, successMsg) = AddDates(selectedItems, catalogById);
         }
 
+        List<string> unseen = selectedItems.Select(i => catalogById[i.ProductId]).Where(p => !p.IsInSeason(pickupDay.Date)).Select(p => p.Name).ToList();
+        if (unseen.Count > 0)
+        {
+            successMsg += $" Customers can't see {string.Join(", ", unseen)}, because {(unseen.Count == 1 ? "it's" : "they're")} out of season that day.";
+        }
+
         if (filledCutoff)
         {
             successMsg += $" The last day to order is {Format.ShortDate(pickupDay.OrderCutoffDate!.Value)}.";
@@ -638,7 +645,7 @@ public class PickupDateWizardModel(
         if (Input.SendAnnouncement && pickupDay.IsPublished)
         {
             string? heroPath = uploadedHeroPath ?? Input.SelectedHeroImage.TrimToNull();
-            string origin = $"{Request.Scheme}://{Request.Host}";
+            string origin = SearchEngineController.Origin(Request);
             var draft = new EmailDraft(
                 Subject: Input.EmailSubject!.Trim(),
                 Headline: Input.EmailHeadline.TrimToNull() ?? Input.EmailSubject.Trim(),

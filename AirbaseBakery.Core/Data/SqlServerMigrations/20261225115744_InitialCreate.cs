@@ -259,7 +259,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     TimesUsed = table.Column<int>(type: "int", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
-                    IsRestrictedToRecipients = table.Column<bool>(type: "bit", nullable: false)
+                    IsRestrictedToRecipients = table.Column<bool>(type: "bit", nullable: false),
+                    EmailSubject = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    EmailBody = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: true),
+                    EmailsUnsent = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -781,6 +784,26 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "PromoEmailDelivery",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    PromoCodeId = table.Column<int>(type: "int", nullable: false),
+                    Email = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PromoEmailDelivery", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PromoEmailDelivery_PromoCodes_PromoCodeId",
+                        column: x => x.PromoCodeId,
+                        principalTable: "PromoCodes",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Conversations",
                 columns: table => new
                 {
@@ -1191,6 +1214,11 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_PromoEmailDelivery_PromoCodeId",
+                table: "PromoEmailDelivery",
+                column: "PromoCodeId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Purchases_Date",
                 table: "Purchases",
                 column: "Date");
@@ -1266,6 +1294,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
             migrationBuilder.DropTable(
                 name: "PromoCodeRecipients");
+
+            migrationBuilder.DropTable(
+                name: "PromoEmailDelivery");
 
             migrationBuilder.DropTable(
                 name: "Purchases");

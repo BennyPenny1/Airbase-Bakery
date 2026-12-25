@@ -1,6 +1,13 @@
 namespace AirbaseBakery.Core.Email;
 
-public sealed record EmailMessage(string To, string Subject, string PlainText, string? Html = null);
+public sealed record EmailMessage(string To, string Subject, string PlainText, string? Html = null)
+{
+    /// <summary>
+    /// A name for an email that must never arrive twice, even when two copies of the site send it at the same moment.
+    /// Resend drops the second one if the name and the words are the same.
+    /// </summary>
+    public string? OnlyOnce { get; init; }
+}
 
 /// <summary>
 /// Sends email through Resend, SMTP, or <see cref="UnconfiguredEmailDelivery"/> when no provider is set.

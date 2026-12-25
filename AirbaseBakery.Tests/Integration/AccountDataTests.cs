@@ -88,7 +88,7 @@ public class AccountDataTests
         (await factory.QueryDbAsync(db => db.Users.CountAsync(u => u.Email == Email))).Should().Be(1);
 
         EmailMessage message = sent.Sent.Single(m => m.To == "new@example.com");
-        string link = WebUtility.HtmlDecode(Regex.Match(message.Html, "href=\"([^\"]*ConfirmEmailChange[^\"]*)\"").Groups[1].Value);
+        string link = WebUtility.HtmlDecode(Regex.Match(message.Html!, "href=\"([^\"]*ConfirmEmailChange[^\"]*)\"").Groups[1].Value);
         string path = new Uri(link).PathAndQuery;
         (await customer.GetStringAsync(path.Replace("email=new", "email=other"))).Should().Contain("did not work", "the link only works for the address it was sent to");
 

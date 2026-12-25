@@ -48,7 +48,7 @@ public class ForgotPasswordModel(UserManager<IdentityUser> userManager, IEmailSe
                 siteOptions.Value);
 
             await emailSender.SendEmailAsync(
-                Input.Email.Trim(),
+                user.Email!, // never what was typed: the database can match an address that only looks the same
                 CustomerEmails.PasswordResetSubject,
                 CustomerEmails.PasswordResetBody(callbackUrl));
         }

@@ -139,6 +139,7 @@ public sealed class StripeRefunds(
         // From here on, leaving the page must not stop halfway: the money may already be on its way back.
         cancellationToken = CancellationToken.None;
         string? stripeRefundId = null;
+        long sentBack = order.TotalCents;
         if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
         {
             if (!stripeOptions.Value.IsConfigured)
@@ -169,10 +170,19 @@ public sealed class StripeRefunds(
                     cancellationToken);
 
                 stripeRefundId = refund.Id;
+                sentBack = order.KeptCents;
             }
             catch (StripeException ex) when (ex.StripeError?.Code == "charge_already_refunded")
             {
                 logger.LogInformation("Order {OrderId} was already refunded in Stripe", order.Id);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested && ex is not StripeException { HttpStatusCode: >= System.Net.HttpStatusCode.BadRequest and < System.Net.HttpStatusCode.InternalServerError })
+            {
+                // No clear answer, so the money may have gone back. The timer asks Stripe and tells everyone.
+                logger.LogError(ex, "Stripe gave no answer about the refund of order {OrderId}", order.Id);
+                return new RefundResult(false, isCustomer
+                    ? "Your refund is taking longer than usual. I'll email you within the hour when it's done. You don't need to do anything."
+                    : "Stripe didn't answer, so this refund is still being checked. It finishes by itself within the hour, or the order goes back to paid.");
             }
             catch (StripeException ex)
             {
@@ -188,12 +198,13 @@ public sealed class StripeRefunds(
             }
         }
 
-        return await CompleteAsync(order, isCustomer, stripeRefundId, cancellationToken);
+        return await CompleteAsync(order, isCustomer, stripeRefundId, sentBack, cancellationToken);
     }
 
+    /// <param name="sentBack">What went back this time, which is less than the total after a part refund in Stripe.</param>
     /// <summary>Records money that went back, and tells whoever needs to know.</summary>
     private async Task<RefundResult> CompleteAsync(
-        Order order, bool isCustomer, string? stripeRefundId, CancellationToken cancellationToken)
+        Order order, bool isCustomer, string? stripeRefundId, long sentBack, CancellationToken cancellationToken)
     {
         int orderId = order.Id;
         DateTimeOffset refundedAt = clock.GetUtcNow();
@@ -211,7 +222,7 @@ public sealed class StripeRefunds(
             .Where(r => r.OrderId == orderId)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, CustomRequestStatuses.Refunded), cancellationToken);
 
-        bool emailed = await notifications.SendRefundConfirmationAsync(order.Id, cancellationToken);
+        bool emailed = await notifications.SendRefundConfirmationAsync(order.Id, sentBack, cancellationToken);
         if (isCustomer)
         {
             await notifications.TellOwnerAsync(
@@ -223,7 +234,7 @@ public sealed class StripeRefunds(
 
         return new RefundResult(
             true,
-            $"Order #{order.Id} has been refunded ({(order.KeptCents / 100m).ToString("C", Us)})." +
+            $"Order #{order.Id} has been refunded ({(sentBack / 100m).ToString("C", Us)})." +
             (emailed || isCustomer ? string.Empty : " The refund email didn't send, so please let them know yourself."),
             stripeRefundId,
             emailed);
@@ -231,7 +242,8 @@ public sealed class StripeRefunds(
 
     private Task RevertClaimAsync(int orderId, CancellationToken cancellationToken) =>
         db.Orders
-            .Where(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Refunding)
+            // Unless Stripe has said the money did go back. Then it stays, and the timer finishes it.
+            .Where(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Refunding && o.RefundedAt == null)
             .ExecuteUpdateAsync(
                 s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid)
                     .SetProperty(o => o.RefundedBy, (string?)null)
@@ -271,7 +283,7 @@ public sealed class StripeRefunds(
                 continue;
             }
 
-            await CompleteAsync(order, order.RefundedBy == ByCustomer, went[0].Id, cancellationToken);
+            await CompleteAsync(order, order.RefundedBy == ByCustomer, went[0].Id, went[0].Amount, cancellationToken);
         }
     }
 }

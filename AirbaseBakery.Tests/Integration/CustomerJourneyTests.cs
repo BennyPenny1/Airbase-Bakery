@@ -151,7 +151,7 @@ public class CustomerJourneyTests
         HttpClient customer = await CheckedOutAsync(factory, roll);
 
         await customer.AddToCartAsync(roll, 1);
-        Text(await customer.GetStringAsync("/Cart")).Should().Contain("Added 1 Classic Roll").And.Contain("value=\"3\"");
+        Text(await customer.GetStringAsync("/Cart")).Should().Contain("Added 1 × Classic Roll").And.Contain("value=\"3\"");
     }
 
     [Test]

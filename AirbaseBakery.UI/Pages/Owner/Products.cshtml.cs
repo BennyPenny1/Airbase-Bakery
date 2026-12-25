@@ -30,8 +30,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
             bakeIds.Distinct().Count() != bakeIds.Length ||
             bakeIds.Any(id => !byId.ContainsKey(id)))
         {
-            TempData.Error("The list of bakes changed. Refresh the order and try again.");
-            return RedirectToPage();
+            return new ConflictResult(); // the page says it didn't save
         }
 
         for (int position = 0; position < bakeIds.Length; position++)
@@ -96,6 +95,14 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
         if (await db.CustomRequestItems.AnyAsync(i => i.ProductId == id))
         {
             TempData.Error($"{product.Name} is part of a custom request, so it can't be deleted. Put it away instead, and customers won't see it.");
+            return RedirectToPage();
+        }
+
+        if (await db.OrderItems.AnyAsync(i => i.ProductId == id &&
+                (i.Order.PaymentStatus == PaymentStatuses.Pending ||
+                 (i.Order.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(i.Order.FulfillmentStatus)))))
+        {
+            TempData.Error($"{product.Name} is in orders you still have to bake or hand over, so its recipe is needed. Put it away instead, and customers won't see it.");
             return RedirectToPage();
         }
 

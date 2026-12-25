@@ -68,6 +68,11 @@ public sealed record PickupDaySnapshot(
     public static PickupDaySnapshot Private(DateOnly date) =>
         new(new PickupDay { Date = date, Title = "Custom orders only" }, [], 0, true, false, 0);
 
+    /// <summary>Paid custom orders for the day. They don't use up its limits, but they are orders to bake.</summary>
+    public int CustomOrderCount { get; init; }
+    public int CustomRolls { get; init; }
+    public int AllPaidOrders => PaidOrderCount + CustomOrderCount;
+
     public bool IsPrivate => PickupDay.Id == 0;
 
     public int? TotalStockLimit
@@ -352,6 +357,12 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             .GroupBy(x => (x.PickupDate, x.ProductId))
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
 
+        var customOrders = (await db.Orders.AsNoTracking()
+                .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.IsCustomOrder && dates.Contains(o.PickupDate))
+                .Select(o => new { o.PickupDate, Rolls = o.Items.Where(i => !i.IsFee).Sum(i => i.Quantity) })
+                .ToListAsync(cancellationToken))
+            .ToLookup(o => o.PickupDate, o => o.Rolls);
+
         var result = new List<PickupDaySnapshot>(days.Count);
         foreach (PickupDay day in days)
         {
@@ -405,7 +416,11 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 })
                 .ToList();
 
-            result.Add(new PickupDaySnapshot(day, itemSnapshots, paidCount, cutoffPassed, isAtCapacity, dayReservedTotal));
+            result.Add(new PickupDaySnapshot(day, itemSnapshots, paidCount, cutoffPassed, isAtCapacity, dayReservedTotal)
+            {
+                CustomOrderCount = customOrders[day.Date].Count(),
+                CustomRolls = customOrders[day.Date].Sum()
+            });
         }
 
         return result;

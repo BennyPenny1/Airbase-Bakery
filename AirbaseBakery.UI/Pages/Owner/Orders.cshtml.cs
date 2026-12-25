@@ -1,3 +1,4 @@
+using System.Globalization;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
@@ -268,6 +269,7 @@ public class OrdersModel(
         else
         {
             TempData.Error(result.Message);
+            (TempData["RefundOrder"], TempData["RefundReason"]) = (id, reason); // so it needn't be typed again
         }
 
         return BackToList();
@@ -342,22 +344,33 @@ public class OrdersModel(
         return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage(new { tab = Payments, });
     }
 
-    public async Task<IActionResult> OnPostOrderCostAsync(int itemId, decimal? unitCost)
+    /// <param name="costs">What each bake in the order cost to make, by order line. Blank means unknown.</param>
+    public async Task<IActionResult> OnPostOrderCostAsync(int id, Dictionary<int, string?> costs)
     {
-        OrderItem? item = await db.OrderItems.FirstOrDefaultAsync(i =>
-            i.Id == itemId && i.Order.PaymentStatus == PaymentStatuses.Paid);
-        if (item is null)
+        List<OrderItem> items = await db.OrderItems
+            .Where(i => i.OrderId == id && !i.IsFee && i.Order.PaymentStatus == PaymentStatuses.Paid)
+            .ToListAsync();
+        if (items.Count == 0 || costs.Count == 0)
         {
             return NotFound();
         }
 
-        if (TryReadCost(unitCost, out int? cents))
+        foreach (OrderItem item in items.Where(i => costs.ContainsKey(i.Id)))
         {
-            item.UnitCostCents = cents;
-            await db.SaveChangesAsync();
-            TempData.Success("Order cost saved.");
+            string? typed = costs[item.Id].TrimToNull();
+            decimal cost = 0;
+            if (typed is not null &&
+                (!decimal.TryParse(typed, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out cost) || cost > 100000))
+            {
+                TempData.Error("Enter a cost between $0 and $100,000, or leave it blank if unknown.");
+                return BackToList();
+            }
+
+            item.UnitCostCents = typed is null ? null : (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero);
         }
 
+        await db.SaveChangesAsync();
+        TempData.Success(items.Count == 1 ? "Order cost saved." : "Order costs saved.");
         return BackToList();
     }
 

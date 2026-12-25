@@ -12,7 +12,7 @@ public sealed record EmailSample(string Key, string Name, string When);
 /// Sends the owner a copy of each customer email, filled with made-up order details. It uses the same code as the real
 /// emails, with the saved logo, and touches no orders, customers or promo codes.
 /// </summary>
-public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailBrand brand, StoreCalendar calendar, ILogger<EmailSamples> logger)
+public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCalendar calendar, ILogger<EmailSamples> logger)
 {
     private const string SamplePath = "/Orders";
     private static readonly PickupPlace SamplePlace = new("9:00–11:00 AM", "Your pickup spot", "Your directions for the day, such as where to park.");
@@ -117,8 +117,7 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
                     origin + SamplePath,
                     look);
             case "refund":
-                order.RefundedCents = order.TotalCents;
-                return CustomerEmails.Refunded(order, to, look);
+                return CustomerEmails.Refunded(order, order.TotalCents, to, look);
             case "custom-approved":
                 request.OwnerResponse = "Your note to the customer appears here.";
                 request.PaymentCutoffDate = pickup.AddDays(-3);

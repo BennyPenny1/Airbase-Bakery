@@ -118,7 +118,7 @@ public class CustomOrderModel(
         if (Order.PaymentStatus == PaymentStatuses.Paid)
         {
             VerificationCode = await confirmations.EnsureConfirmationCodeAsync(Order, cancellationToken);
-            QrSvg = await confirmations.RenderQrSvgAsync(Order, $"{Request.Scheme}://{Request.Host}", cancellationToken);
+            QrSvg = await confirmations.RenderQrSvgAsync(Order, SearchEngineController.Origin(Request), cancellationToken);
         }
 
         if (!IsAwaitingPayment)

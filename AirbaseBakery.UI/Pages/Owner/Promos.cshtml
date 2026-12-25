@@ -13,7 +13,6 @@
             @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
             <button type="submit" hidden data-promo-save>Create promo code</button>
             <h2 class="h4 mb-1">Create a promo code</h2>
-            <p class="text-muted small mb-3">Customers type the code at checkout to get money off.</p>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
             <div class="mb-3">
@@ -158,6 +157,12 @@
                                     <span class="status-pill status-@(finished is not null ? "Expired" : promo.IsActive ? "Visible" : "Hidden")">@(finished ?? (promo.IsActive ? "Active" : "Paused"))</span>
                                 </td>
                                 <td class="text-end text-nowrap">
+                                    @if (finished is null && promo.EmailsUnsent > 0)
+                                    {
+                                        <form method="post" asp-page-handler="SendRest" asp-route-id="@promo.Id" class="d-inline">
+                                            <button class="btn btn-outline-primary btn-sm" type="submit" data-confirm="Email @promo.Code to the @(promo.EmailsUnsent == 1 ? "1 person" : $"{promo.EmailsUnsent} people") it didn't reach? Nobody gets it twice.">Send to the rest</button>
+                                        </form>
+                                    }
                                     @if (finished is null)
                                     {
                                         <form method="post" asp-page-handler="Toggle" asp-route-id="@promo.Id" class="d-inline">

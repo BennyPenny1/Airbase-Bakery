@@ -156,7 +156,8 @@ public class ThemeModel(
         saved.SurfaceColor = colors.Surface;
         saved.AccentColor = colors.Accent;
         await db.SaveChangesAsync();
-        TempData.Success($"Saved \u201c{name}\u201d to your palettes. The site hasn't changed yet.");
+        TempData.Success($"Saved \u201c{name}\u201d to your palettes. The site hasn't changed yet." +
+                         (Request.Form.Files.Any(f => f.Length > 0) ? " The new logo wasn't saved, so please choose it again." : string.Empty));
         return RedirectToPage();
     }
 

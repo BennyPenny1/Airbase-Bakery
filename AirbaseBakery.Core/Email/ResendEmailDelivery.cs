@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using AirbaseBakery.Core.Options;
 using Resend;
 
@@ -19,7 +21,10 @@ public sealed class ResendEmailDelivery(IResend resend, IOptions<EmailOptions> o
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
         Resend.EmailMessage resendMessage = ToResend(message);
-        await RetryAsync(key => resend.EmailSendAsync(key, resendMessage, cancellationToken), cancellationToken);
+        string? key = message.OnlyOnce is null
+            ? null
+            : $"{message.OnlyOnce}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(message.To + message.Subject + message.PlainText)))[..32]}";
+        await RetryAsync(k => resend.EmailSendAsync(k, resendMessage, cancellationToken), cancellationToken, key);
     }
 
     public async Task<IReadOnlyList<EmailDeliveryException?>> SendAllAsync(
@@ -41,6 +46,24 @@ public sealed class ResendEmailDelivery(IResend resend, IOptions<EmailOptions> o
                         "Resend refused one or more addresses. Check them for typos.",
                         new InvalidOperationException(error.Message));
                 }
+            }
+            catch (EmailDeliveryException ex) when (ex.InnerException is ResendException { ErrorType: ErrorType.DailyQuotaExceeded or ErrorType.MonthlyQuotaExceeded })
+            {
+                // The whole batch didn't fit in what is left of the limit, but some of it may.
+                for (int i = start; i < messages.Count; i++)
+                {
+                    try
+                    {
+                        await SendAsync(messages[i], cancellationToken);
+                    }
+                    catch (EmailDeliveryException failure)
+                    {
+                        Array.Fill(failures, failure, i, messages.Count - i);
+                        break;
+                    }
+                }
+
+                break;
             }
             catch (EmailDeliveryException ex)
             {
@@ -66,9 +89,9 @@ public sealed class ResendEmailDelivery(IResend resend, IOptions<EmailOptions> o
         return resendMessage;
     }
 
-    private async Task<T> RetryAsync<T>(Func<string, Task<T>> send, CancellationToken cancellationToken)
+    private async Task<T> RetryAsync<T>(Func<string, Task<T>> send, CancellationToken cancellationToken, string? key = null)
     {
-        string idempotencyKey = Guid.NewGuid().ToString("N");
+        string idempotencyKey = key ?? Guid.NewGuid().ToString("N");
         for (int attempt = 1;; attempt++)
         {
             try

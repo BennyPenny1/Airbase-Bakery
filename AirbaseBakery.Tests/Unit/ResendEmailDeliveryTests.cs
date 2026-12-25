@@ -101,15 +101,16 @@ public class ResendEmailDeliveryTests
     }
 
     [Test]
-    public async Task StopsAMailingWhenEveryLaterBatchWouldFailToo()
+    public async Task UsesUpTheRestOfTheLimitThenStops()
     {
-        var api = new FakeResend((200, BatchAccepted), (429, Error(429, "daily_quota_exceeded", "Quota exceeded")));
+        (int, string) usedUp = (429, Error(429, "daily_quota_exceeded", "Quota exceeded"));
+        var api = new FakeResend((200, BatchAccepted), usedUp, (200, """{"id":"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}"""), usedUp);
 
         IReadOnlyList<EmailDeliveryException?> failures = await Delivery(api).SendAllAsync(Messages(350));
 
-        failures.Count(f => f is null).Should().Be(100);
+        failures.Count(f => f is null).Should().Be(101, "a full batch didn't fit, but one email still did");
         failures[^1]!.Message.Should().Contain("sending limit is used up");
-        api.Calls.Should().HaveCount(2);
+        api.Calls.Should().HaveCount(4);
     }
 
     [TestCase("Resned", "Bakery <hq@example.com>", "owner@example.com", "Email:Provider")]

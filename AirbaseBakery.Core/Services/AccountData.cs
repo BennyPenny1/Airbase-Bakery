@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>What a customer's account holds about them: a copy to take away, and removing it for good.</summary>
-public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, StripePaymentIntents stripe, TimeProvider clock)
+public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, StripePaymentIntents stripe, CheckoutHolds holds, TimeProvider clock)
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items);
 
@@ -58,14 +58,26 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
             cancellationToken);
     }
 
+    public const string StillPaying = "StillPaying";
+
     /// <summary>Removes the sign-in, name, messages, pickup alerts and requests that never became an order. Order records stay, because tax rules require them.</summary>
     public async Task<IdentityResult> DeleteAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
-        // A price they haven't paid goes first, so the link in their email can't be paid afterwards.
+        // Nothing may still be payable afterwards, because there would be nobody left to email about it.
+        await holds.ReleaseForCustomerAsync(user.Id, cancellationToken);
+        // A price they haven't paid goes too, so the link in their email can't be paid afterwards.
         foreach (CustomRequest quoted in await db.CustomRequests.AsNoTracking().Include(r => r.Order)
                      .Where(r => r.CustomerId == user.Id && r.Status == CustomRequestStatuses.Quoted).ToListAsync(cancellationToken))
         {
             await CustomRequestExpiry.CancelUnpaidAsync(db, stripe, quoted, CustomRequestStatuses.Expired, clock.GetUtcNow(), cancellationToken);
+        }
+
+        if (await db.Orders.AnyAsync(
+                o => o.PaymentStatus == PaymentStatuses.Pending &&
+                     (o.CustomerId == user.Id || db.CustomRequests.Any(r => r.OrderId == o.Id && r.CustomerId == user.Id)),
+                cancellationToken))
+        {
+            return IdentityResult.Failed(new IdentityError { Code = StillPaying, Description = "A payment is still going through. Try again in a few minutes." });
         }
 
         string email = PickupBroadcastService.NormalizeEmail(user.Email ?? string.Empty);
@@ -145,12 +157,23 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         await db.NextOrderRequests.Where(r => r.CustomerId == user.Id)
             .ExecuteUpdateAsync(r => r.SetProperty(x => x.Email, email), cancellationToken);
         string normalized = PickupBroadcastService.NormalizeEmail(email);
-        if (!await db.PickupSubscribers.AnyAsync(s => s.Email == normalized, cancellationToken) &&
-            await db.PickupSubscribers.FirstOrDefaultAsync(s => s.UserId == user.Id, cancellationToken) is { } alerts)
+        PickupSubscriber? old = await db.PickupSubscribers.FirstOrDefaultAsync(s => s.UserId == user.Id && s.Email != normalized, cancellationToken);
+        PickupSubscriber? already = await db.PickupSubscribers.FirstOrDefaultAsync(s => s.Email == normalized, cancellationToken);
+        if (already is not null)
         {
-            alerts.Email = normalized;
-            await db.SaveChangesAsync(cancellationToken);
+            // They signed this address up before. One of the two goes, or the old address would keep getting everything.
+            already.UserId = user.Id;
+            if (old is not null)
+            {
+                db.PickupSubscribers.Remove(old);
+            }
         }
+        else if (old is not null)
+        {
+            old.Email = normalized;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
 
         return changed;
     }

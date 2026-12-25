@@ -31,6 +31,10 @@ public class SearchEngineController(IOptions<StripeOptions> site) : ControllerBa
         return Content(xml.Append("</urlset>\n").ToString(), "application/xml; charset=utf-8");
     }
 
+    /// <summary>For links in emails and codes, so they lead to the real address wherever the owner happens to be working.</summary>
+    public static string Origin(HttpRequest request) =>
+        Origin(request, request.HttpContext.RequestServices.GetRequiredService<IOptions<StripeOptions>>().Value);
+
     /// <summary>The configured public address, or the one this request used when none is set.</summary>
     public static string Origin(HttpRequest request, StripeOptions site) =>
         string.IsNullOrWhiteSpace(site.PublicOrigin) ? $"{request.Scheme}://{request.Host}" : site.PublicOrigin.TrimEnd('/');

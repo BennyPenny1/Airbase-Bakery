@@ -259,7 +259,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                     TimesUsed = table.Column<int>(type: "INTEGER", nullable: false),
                     IsActive = table.Column<bool>(type: "INTEGER", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
-                    IsRestrictedToRecipients = table.Column<bool>(type: "INTEGER", nullable: false)
+                    IsRestrictedToRecipients = table.Column<bool>(type: "INTEGER", nullable: false),
+                    EmailSubject = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    EmailBody = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: true),
+                    EmailsUnsent = table.Column<int>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -781,6 +784,26 @@ namespace AirbaseBakery.Core.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "PromoEmailDelivery",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    PromoCodeId = table.Column<int>(type: "INTEGER", nullable: false),
+                    Email = table.Column<string>(type: "TEXT", maxLength: 256, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PromoEmailDelivery", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PromoEmailDelivery_PromoCodes_PromoCodeId",
+                        column: x => x.PromoCodeId,
+                        principalTable: "PromoCodes",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Conversations",
                 columns: table => new
                 {
@@ -1185,6 +1208,11 @@ namespace AirbaseBakery.Core.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_PromoEmailDelivery_PromoCodeId",
+                table: "PromoEmailDelivery",
+                column: "PromoCodeId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Purchases_Date",
                 table: "Purchases",
                 column: "Date");
@@ -1260,6 +1288,9 @@ namespace AirbaseBakery.Core.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "PromoCodeRecipients");
+
+            migrationBuilder.DropTable(
+                name: "PromoEmailDelivery");
 
             migrationBuilder.DropTable(
                 name: "Purchases");
