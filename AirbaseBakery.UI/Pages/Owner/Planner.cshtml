@@ -40,13 +40,13 @@
 @if (selected is null)
 {
     <section class="panel text-center py-5">
-        <h2 class="h4 mb-2">No pickup dates scheduled yet</h2>
+        <h2 class="h4 mb-2">No pickup dates yet</h2>
         <p class="text-muted mx-auto mb-4 text-measure">
-            Schedule a pickup date and add recipe ingredients to your catalog bakes — the Bake Planner will automatically calculate your roll counts and grocery list.
+            Add a pickup date and your orders turn into a baking list and a shopping list here.
         </p>
         <a class="btn btn-primary d-inline-flex align-items-center gap-2" asp-page="/Owner/PickupDateWizard">
             <icon name="plus" size="17"/>
-            <span>Schedule a pickup date</span>
+            <span>Add a pickup date</span>
         </a>
     </section>
     return;
@@ -93,7 +93,7 @@
 <div class="d-none d-print-block planner-print-header mb-3">
     <div class="d-flex justify-content-between align-items-baseline border-bottom pb-2">
         <div>
-            <p class="h3 mb-0">Airbase Bakery — Bake Planner &amp; Shopping List</p>
+            <p class="h3 mb-0">Airbase Bakery: baking and shopping list</p>
             <div class="small text-muted">
                 @Format.LongDate(selected.PickupDay.Date)
                 @if (!string.IsNullOrWhiteSpace(selected.PickupDay.Title))
@@ -111,9 +111,9 @@
             <div>
                 @(Model.OrderingStatus switch
                 {
-                    PlannerModel.OrderingStatusState.StoppedManually => "STOPPED MANUALLY (Final counts)",
-                    PlannerModel.OrderingStatusState.CutoffPassed => "CLOSED (Final counts)",
-                    _ => "OPEN (Live — subject to change)"
+                    PlannerModel.OrderingStatusState.StoppedManually => "Orders stopped. Final numbers.",
+                    PlannerModel.OrderingStatusState.CutoffPassed => "Orders closed. Final numbers.",
+                    _ => "Still taking orders. Numbers may change."
                 })
             </div>
         </div>
@@ -137,25 +137,25 @@
                 {
                     <span class="status-pill status-SoldOut">
                         <icon name="lock" size="13"/>
-                        <span>Orders stopped · final counts</span>
+                        <span>You stopped orders. These are your final numbers.</span>
                     </span>
                 }
                 else if (Model.OrderingStatus == PlannerModel.OrderingStatusState.CutoffPassed)
                 {
                     <span class="status-pill status-Collected">
                         <icon name="clock" size="13"/>
-                        <span>Orders closed · final counts</span>
+                        <span>Orders are closed. These are your final numbers.</span>
                     </span>
                 }
                 else
                 {
                     <span class="status-pill status-Published">
-                        <span>Orders open · counts may still change</span>
+                        <span>Still taking orders, so numbers can go up</span>
                     </span>
                 }
                 @if (!selected.PickupDay.IsPublished)
                 {
-                    <span class="status-pill status-Draft">Draft</span>
+                    <span class="status-pill status-Draft">Hidden</span>
                 }
             </div>
 
@@ -170,24 +170,20 @@
             <div class="planner-meta-chips">
                 <span class="planner-meta-chip">
                     <icon name="calendar" size="14"/>
-                    <span>@(string.IsNullOrWhiteSpace(selected.PickupDay.PickupWindow) ? "Standard pickup hours" : selected.PickupDay.PickupWindow)</span>
+                    <span>@(string.IsNullOrWhiteSpace(selected.PickupDay.PickupWindow) ? "No hours set" : selected.PickupDay.PickupWindow)</span>
                 </span>
-                <span class="planner-meta-chip">
-                    <icon name="clock" size="14"/>
-                    @if (selected.PickupDay.OrderCutoffDate is { } cutoff)
-                    {
-                        <span>Cutoff: <strong>@Format.Date(cutoff)</strong></span>
-                    }
-                    else
-                    {
-                        <span>No automatic cutoff set</span>
-                    }
-                </span>
+                @if (selected.PickupDay.OrderCutoffDate is { } cutoff)
+                {
+                    <span class="planner-meta-chip">
+                        <icon name="clock" size="14"/>
+                        <span>Last day to order: <strong>@Format.Date(cutoff)</strong></span>
+                    </span>
+                }
                 @if (selected.PickupDay.FreeRefundDeadlineDate is { } refundDeadline)
                 {
                     <span class="planner-meta-chip">
                         <icon name="refund" size="14"/>
-                        <span>Free refund through <strong>@Format.Date(refundDeadline)</strong></span>
+                        <span>Customers can cancel until <strong>@Format.Date(refundDeadline)</strong></span>
                     </span>
                 }
             </div>
@@ -200,9 +196,9 @@
                     <input type="hidden" name="pickupDayId" value="@selected.PickupDay.Id"/>
                     <button type="submit"
                             class="btn btn-accent d-inline-flex align-items-center gap-2"
-                            data-confirm="Stop accepting new orders for @Format.LongDate(selected.PickupDay.Date)? Customers won't be able to order until you reopen.">
+                            data-confirm="Stop taking orders for @Format.LongDate(selected.PickupDay.Date)? The orders you have stay. You can start again any time.">
                         <icon name="lock" size="16"/>
-                        <span>Stop orders now</span>
+                        <span>Stop taking orders</span>
                     </button>
                 </form>
             }
@@ -212,7 +208,7 @@
                     <input type="hidden" name="pickupDayId" value="@selected.PickupDay.Id"/>
                     <button type="submit" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
                         <icon name="check" size="16"/>
-                        <span>Reopen orders</span>
+                        <span>Take orders again</span>
                     </button>
                 </form>
             }
@@ -221,7 +217,7 @@
 
     <div class="planner-kpi-strip tabular-nums">
         <div class="planner-kpi">
-            <span class="planner-kpi-label">Total rolls to bake</span>
+            <span class="planner-kpi-label">Rolls to bake</span>
             <strong class="planner-kpi-value">@Model.TotalRollsToBake</strong>
             @if (Model.CustomRollsToBake > 0)
             {
@@ -229,11 +225,11 @@
             }
             else if (selected.TotalStockLimit is int lim)
             {
-                <span class="planner-kpi-sub">of @lim lineup cap</span>
+                <span class="planner-kpi-sub">of @lim you can make</span>
             }
             else
             {
-                <span class="planner-kpi-sub">no roll cap set</span>
+                <span class="planner-kpi-sub">no limit set</span>
             }
         </div>
         <div class="planner-kpi">
@@ -245,18 +241,18 @@
             }
             else
             {
-                <span class="planner-kpi-sub">confirmed &amp; paid</span>
+                <span class="planner-kpi-sub">all paid</span>
             }
         </div>
         <div class="planner-kpi">
-            <span class="planner-kpi-label">Lineup remaining</span>
-            <strong class="planner-kpi-value">@(selected.TotalRemaining is int rem ? rem.ToString() : "∞")</strong>
-            <span class="planner-kpi-sub">@(selected.TotalRemaining.HasValue ? "rolls still available" : "uncapped")</span>
+            <span class="planner-kpi-label">Still for sale</span>
+            <strong class="planner-kpi-value">@(selected.TotalRemaining is int rem ? rem.ToString() : "No limit")</strong>
+            <span class="planner-kpi-sub">@(selected.TotalRemaining.HasValue ? "rolls left" : "keep selling")</span>
         </div>
         <div class="planner-kpi">
-            <span class="planner-kpi-label">Grocery items</span>
+            <span class="planner-kpi-label">Things to buy</span>
             <strong class="planner-kpi-value">@Model.TotalShoppingItems</strong>
-            <span class="planner-kpi-sub">@(Model.ShoppingList.Count == 0 ? "add ingredients to your bakes" : $"in {Model.ShoppingList.Count} aisle{(Model.ShoppingList.Count == 1 ? "" : "s")}")</span>
+            <span class="planner-kpi-sub">@(Model.ShoppingList.Count == 0 ? "add recipes to see these" : $"in {Model.ShoppingList.Count} aisle{(Model.ShoppingList.Count == 1 ? "" : "s")}")</span>
         </div>
     </div>
 
@@ -266,8 +262,8 @@
 <section class="panel mb-4" aria-labelledby="baking-breakdown-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
         <div>
-            <h2 id="baking-breakdown-heading" class="h5 mb-0">Baking breakdown</h2>
-            <p class="small text-muted mb-0">Total rolls ordered per flavor for @Format.Date(selected.PickupDay.Date), including paid custom orders.</p>
+            <h2 id="baking-breakdown-heading" class="h5 mb-0">What to bake</h2>
+            <p class="small text-muted mb-0">Everything people have paid for, custom orders included.</p>
         </div>
         <span class="small text-muted tabular-nums">
             <strong class="text-body">@Model.TotalRollsToBake</strong> total roll@(Model.TotalRollsToBake == 1 ? "" : "s")
@@ -276,7 +272,7 @@
 
     @if (Model.BakingBreakdown.Count == 0)
     {
-        <p class="text-muted mb-0">No bakes are assigned to this pickup date yet.</p>
+        <p class="text-muted mb-0">There are no bakes on this date yet.</p>
     }
     else
     {
@@ -285,8 +281,8 @@
                 <thead>
                 <tr>
                     <th scope="col">Flavor</th>
-                    <th scope="col" class="text-end">Rolls to bake</th>
-                    <th scope="col" class="text-end">Stock / remaining</th>
+                    <th scope="col" class="text-end text-nowrap">Rolls to bake</th>
+                    <th scope="col" class="text-end text-nowrap">Still for sale</th>
                     <th scope="col" class="text-end d-print-none">Recipe</th>
                 </tr>
                 </thead>
@@ -319,7 +315,7 @@
                             <span class="planner-roll-total @(row.TotalRolls == 0 ? "text-muted" : string.Empty)">@row.TotalRolls</span>
                             @if (row.CustomRolls > 0 && row.RegularRolls > 0)
                             {
-                                <div class="small text-muted">@row.RegularRolls reg + @row.CustomRolls custom</div>
+                                <div class="small text-muted">@row.RegularRolls regular, @row.CustomRolls custom</div>
                             }
                         </td>
                         <td class="text-end tabular-nums text-nowrap">
@@ -331,11 +327,11 @@
                             }
                             else if (row.IsOnMenu)
                             {
-                                <span class="text-muted small">No flavor cap</span>
+                                <span class="text-muted small">No limit</span>
                             }
                             else
                             {
-                                <span class="text-muted small">Off-lineup</span>
+                                <span class="text-muted small">Custom only</span>
                             }
                         </td>
                         <td class="text-end text-nowrap d-print-none">
@@ -344,7 +340,6 @@
                                 if (row.HasRecipe)
                                 {
                                     <div class="d-inline-flex align-items-center gap-2">
-                                        <span class="small text-muted tabular-nums">@row.RecipeIngredientCount ingredient@(row.RecipeIngredientCount == 1 ? "" : "s")</span>
                                         <a class="btn btn-outline-primary btn-sm"
                                            asp-page="/Owner/ProductEdit"
                                            asp-route-id="@prodId">Edit recipe</a>
@@ -378,10 +373,10 @@
         <div>
             <h2 id="shopping-list-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
                 <icon name="clipboard-list" size="18"/>
-                <span>Shopping &amp; grocery list</span>
+                <span>Shopping list</span>
             </h2>
             <p class="small text-muted mb-0">
-                Combined totals across all paid orders for @Format.Date(selected.PickupDay.Date). Tap items to check them off at the store — checks stay saved on this device.
+                Everything you need for these orders. Tap things off as you shop; this device remembers.
             </p>
         </div>
         @if (Model.TotalShoppingItems > 0)
@@ -391,7 +386,7 @@
                     0 of @Model.TotalShoppingItems checked
                 </span>
                 <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none p-0" data-grocery-reset hidden>
-                    Reset checks
+                    Uncheck all
                 </button>
             </div>
         }
@@ -402,7 +397,7 @@
         <div class="planner-warning-bar mb-3 d-print-none">
             <span>
                 <strong>@Model.ProductsMissingRecipeCount ordered flavor@(Model.ProductsMissingRecipeCount == 1 ? "" : "s")</strong>
-                @(Model.ProductsMissingRecipeCount == 1 ? "doesn't" : "don't") have recipe ingredients set yet, so @(Model.ProductsMissingRecipeCount == 1 ? "its" : "their") supplies aren't included below. Choose <strong>Add recipe</strong> above to add them.
+                @(Model.ProductsMissingRecipeCount == 1 ? "has" : "have") no recipe, so @(Model.ProductsMissingRecipeCount == 1 ? "its" : "their") ingredients aren't on this list. Choose <strong>Add recipe</strong> above to add them.
             </span>
         </div>
     }
@@ -410,22 +405,22 @@
     @if (Model.CustomUnlinkedItemsCount > 0)
     {
         <div class="small text-muted mb-3">
-            Note: @Model.CustomUnlinkedItemsCount custom order item@(Model.CustomUnlinkedItemsCount == 1 ? "" : "s") @(Model.CustomUnlinkedItemsCount == 1 ? "is" : "are") not linked to a catalog recipe — remember any special ingredients for custom bakes.
+            Note: @Model.CustomUnlinkedItemsCount custom order item@(Model.CustomUnlinkedItemsCount == 1 ? "" : "s") @(Model.CustomUnlinkedItemsCount == 1 ? "is" : "are") not in your catalog. Remember to add what they need.
         </div>
     }
 
     @if (Model.TotalRollsToBake == 0)
     {
         <div class="planner-empty-grocery">
-            <p class="fw-semibold mb-1">No paid orders for this pickup date yet</p>
-            <p class="small text-muted mb-0">As soon as customers reserve rolls for @Format.Date(selected.PickupDay.Date), your scaled grocery list will appear here automatically.</p>
+            <p class="fw-semibold mb-1">No orders yet</p>
+            <p class="small text-muted mb-0">Your shopping list fills in as orders come in.</p>
         </div>
     }
     else if (Model.ShoppingList.Count == 0)
     {
         <div class="planner-empty-grocery">
-            <p class="fw-semibold mb-1">No recipe ingredients configured for these flavors yet</p>
-            <p class="small text-muted mb-0">Add recipe ingredients to each product with the <strong>Add recipe</strong> links above, and your combined grocery list will calculate instantly.</p>
+            <p class="fw-semibold mb-1">These bakes have no recipes yet</p>
+            <p class="small text-muted mb-0">Choose <strong>Add recipe</strong> above and your shopping list works itself out.</p>
         </div>
     }
     else
@@ -454,9 +449,15 @@
                                             <span class="grocery-item-name">@item.Name</span>
                                             <strong class="grocery-item-qty tabular-nums">@PlannerModel.FormatQuantity(item.TotalQuantity) @item.Unit</strong>
                                         </span>
-                                        <span class="grocery-item-breakdown" title="@breakdownText">@breakdownText</span>
                                     </span>
                                 </label>
+                                @if (item.Breakdown.Count > 1)
+                                {
+                                    <details class="grocery-item-breakdown d-print-none">
+                                        <summary>What it's for</summary>
+                                        @breakdownText
+                                    </details>
+                                }
                             </li>
                         }
                     </ul>

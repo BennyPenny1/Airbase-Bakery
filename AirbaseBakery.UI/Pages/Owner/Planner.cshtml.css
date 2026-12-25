@@ -53,11 +53,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--sp-2);
-    padding: var(--sp-1) var(--sp-3);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-    border: 2px solid var(--color-border-soft);
-    font-family: var(--font-2);
+    margin-right: var(--sp-3);
     font-size: var(--text-xs);
     color: var(--color-muted);
 }
@@ -253,6 +249,7 @@
 }
 
 .grocery-item-breakdown {
+    padding: 0 var(--sp-4) var(--sp-3) calc(var(--sp-4) + 20px + var(--sp-3));
     font-family: var(--font-2);
     font-size: var(--text-xs);
     color: var(--color-muted);

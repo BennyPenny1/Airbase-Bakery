@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
+/// <summary>Opens a pickup date for orders. A new date starts as a copy of the last one, so most of the time only the day changes.</summary>
 public class PickupDateWizardModel(
     StoreDbContext db,
     StoreCalendar calendar,
@@ -18,7 +19,16 @@ public class PickupDateWizardModel(
     ImageUploads images,
     TimeProvider clock) : PageModel
 {
+    private const int DefaultCutoffGap = 2;
+    private const int DefaultRefundGap = 3;
     public static readonly IReadOnlyList<(string Value, string Label)> TimeSlots = BuildTimeSlots();
+
+    /// <summary>The half-hour choices, plus the saved time when it falls between them.</summary>
+    public static IEnumerable<(string Value, string Label)> SlotsIncluding(string? time) =>
+        TimeSlots.Any(slot => slot.Value == time) ||
+        !TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly saved)
+            ? TimeSlots
+            : TimeSlots.Append((time!, saved.ToString("h:mm tt", CultureInfo.GetCultureInfo("en-US")))).OrderBy(slot => slot.Item1);
 
     private static List<(string Value, string Label)> BuildTimeSlots()
     {
@@ -67,6 +77,14 @@ public class PickupDateWizardModel(
     public List<Product> CatalogProducts { get; private set; } = [];
     public List<PhotoChoice> AvailablePhotos { get; private set; } = [];
     public List<DateOnly> ExistingDates { get; private set; } = [];
+    public List<DateOnly> DaysOff { get; private set; } = [];
+
+    /// <summary>The earlier date a new one was filled in from.</summary>
+    public PickupDay? CopiedFrom { get; private set; }
+
+    /// <summary>When each season runs over the next year, so out-of-season bakes can be left out as the day changes.</summary>
+    public IReadOnlyList<(DateOnly Start, DateOnly End, string Key)> SeasonRanges { get; private set; } = [];
+
     public List<DateOnly> QuickDateSuggestions { get; private set; } = [];
     public DateOnly Today { get; private set; }
     public int SubscriberCount { get; private set; }
@@ -104,8 +122,12 @@ public class PickupDateWizardModel(
 
         public DateOnly? FreeRefundDeadlineDate { get; set; }
 
-        [Range(1, 5000)]
+        [Range(1, 5000, ErrorMessage = "Rolls you can make must be between 1 and 5000, or blank for no limit.")]
         public int? MaxTotalRolls { get; set; }
+
+        /// <summary>How many more weeks to open the same day, with the same setup.</summary>
+        [Range(0, 11)]
+        public int RepeatWeeks { get; set; }
 
         [StringLength(1000)]
         public string? Notes { get; set; }
@@ -165,7 +187,7 @@ public class PickupDateWizardModel(
         public decimal? RollingAdditionalPriceOverride { get; set; }
     }
 
-    public async Task<IActionResult> OnGetAsync(int? id)
+    public async Task<IActionResult> OnGetAsync(int? id, int? copy, DateOnly? date)
     {
         await LoadContextAsync(id);
 
@@ -194,84 +216,116 @@ public class PickupDateWizardModel(
             Input.IsPublished = existing.IsPublished;
             Input.SendAnnouncement = false;
 
-            Dictionary<int, PickupDayItem> byProduct = existing.Items.ToDictionary(i => i.ProductId);
-            Input.Products = CatalogProducts.Select(p =>
-            {
-                if (byProduct.TryGetValue(p.Id, out PickupDayItem? item))
-                {
-                    string mode = item.DisableRollingPricing
-                        ? "off"
-                        : item.RollingPriceStartQuantityOverride.HasValue || item.RollingAdditionalPriceCentsOverride.HasValue
-                            ? "custom"
-                            : "default";
-                    return new ProductSelectionInput
-                    {
-                        ProductId = p.Id,
-                        Selected = true,
-                        StockLimit = item.StockLimit,
-                        MaxPerOrder = item.MaxPerOrder,
-                        OnSale = item.IsOnSale(p),
-                        SalePrice = item.SalePriceCents is { } sp ? sp / 100m : null,
-                        VolumePricingMode = mode,
-                        RollingStartOverride = item.RollingPriceStartQuantityOverride ?? p.RollingPriceStartQuantity,
-                        RollingAdditionalPriceOverride = (item.RollingAdditionalPriceCentsOverride ?? p.RollingAdditionalPriceCents) / 100m
-                    };
-                }
-
-                return new ProductSelectionInput
-                {
-                    ProductId = p.Id,
-                    Selected = false,
-                    StockLimit = null,
-                    MaxPerOrder = null,
-                    RollingStartOverride = p.RollingPriceStartQuantity,
-                    RollingAdditionalPriceOverride = p.RollingAdditionalPriceCents / 100m
-                };
-            }).ToList();
+            Input.Products = SelectionsFrom(existing, keepSales: true);
         }
         else
         {
-            DateOnly suggested = QuickDateSuggestions.FirstOrDefault();
-            if (suggested == default)
-            {
-                suggested = Today.AddDays(Math.Max(7, await calendar.GetNoticeDaysAsync()));
-            }
-
-            DateOnly defaultCutoff = suggested.AddDays(-2) >= Today ? suggested.AddDays(-2) : Today;
-            DateOnly defaultRefund = defaultCutoff.AddDays(-3) >= Today ? defaultCutoff.AddDays(-3) : Today;
-            if (defaultRefund > defaultCutoff)
-            {
-                defaultRefund = defaultCutoff;
-            }
-
-            Input.Date = suggested;
-            Input.StartTime = "09:00";
-            Input.EndTime = "12:00";
-            Input.OrderCutoffDate = defaultCutoff;
-            Input.AllowFreeRefunds = true;
-            Input.FreeRefundDeadlineDate = defaultRefund;
-            Input.Title = $"{Format.Weekday(suggested)} Bake";
-            Input.SendAnnouncement = true;
-            Input.Products = CatalogProducts.Select(p => new ProductSelectionInput
-            {
-                ProductId = p.Id,
-                Selected = p.IsActiveInCatalog(suggested),
-                StockLimit = null,
-                MaxPerOrder = null,
-                RollingStartOverride = p.RollingPriceStartQuantity,
-                RollingAdditionalPriceOverride = p.RollingAdditionalPriceCents / 100m
-            }).ToList();
+            await FillFromLastDateAsync(copy, date);
         }
 
         if (string.IsNullOrWhiteSpace(Input.EmailSubject) && Input.Date is { } d)
         {
-            string dayStr = d.ToString("dddd, MMMM d", CultureInfo.GetCultureInfo("en-US"));
+            string dayStr = $"{Format.Weekday(d)}, {Format.MonthDay(d)}";
             Input.EmailSubject = $"Fresh cinnamon rolls open for pickup — {dayStr}!";
             Input.EmailHeadline = $"{dayStr} Bake Is Open";
             Input.EmailBody = "I'm warming up the oven for our next pickup! Quantities are limited for each flavor, so reserve your box early while rolls last.";
         }
 
         return Page();
+    }
+
+    /// <summary>Starts a new date from an earlier one: same hours, lineup and limits, a week later. Sales are one-offs, so they aren't copied.</summary>
+    private async Task FillFromLastDateAsync(int? copyId, DateOnly? wanted)
+    {
+        IQueryable<PickupDay> days = db.PickupDays.AsNoTracking().Include(d => d.Items);
+        CopiedFrom = copyId is int id
+            ? await days.FirstOrDefaultAsync(d => d.Id == id)
+            : await days.OrderByDescending(d => d.Date).FirstOrDefaultAsync();
+        DateOnly date = wanted is { } day && day >= Today && IsFree(day) ? day : await SuggestDateAsync(CopiedFrom?.Date);
+
+        int cutoffGap = CopiedFrom is { OrderCutoffDate: { } lastCutoff } ? CopiedFrom.Date.DayNumber - lastCutoff.DayNumber : DefaultCutoffGap;
+        DateOnly cutoff = NotBeforeToday(date.AddDays(-cutoffGap));
+        int refundGap = CopiedFrom is { FreeRefundDeadlineDate: { } lastRefund }
+            ? CopiedFrom.Date.DayNumber - lastRefund.DayNumber
+            : cutoffGap + DefaultRefundGap;
+        DateOnly refund = NotBeforeToday(date.AddDays(-refundGap));
+
+        Input.Date = date;
+        Input.OrderCutoffDate = cutoff;
+        Input.AllowFreeRefunds = CopiedFrom is null || CopiedFrom.FreeRefundDeadlineDate.HasValue;
+        Input.FreeRefundDeadlineDate = refund > cutoff ? cutoff : refund;
+        Input.Title = $"{Format.Weekday(date)} Bake";
+        Input.SendAnnouncement = true;
+        if (CopiedFrom is null)
+        {
+            Input.Products = CatalogProducts.Select(p => NewSelection(p, p.IsActiveInCatalog(date))).ToList();
+            return;
+        }
+
+        (Input.StartTime, Input.EndTime) = ParseWindow(CopiedFrom.PickupWindow);
+        Input.MaxTotalRolls = CopiedFrom.MaxTotalRolls;
+        Input.Notes = CopiedFrom.Notes;
+        Input.Products = SelectionsFrom(CopiedFrom, keepSales: false);
+        foreach (ProductSelectionInput selection in Input.Products)
+        {
+            Product product = CatalogProducts.First(p => p.Id == selection.ProductId);
+            // A bake that has just come into season joins on its own; one that is hidden or out of season drops off.
+            selection.Selected = product.IsActiveInCatalog(date) && (selection.Selected || product.IsSeasonal);
+        }
+
+        DateOnly NotBeforeToday(DateOnly day) => day < Today ? Today : day;
+    }
+
+    /// <summary>The same weekday as last time, on the next week that is free and leaves enough notice.</summary>
+    private async Task<DateOnly> SuggestDateAsync(DateOnly? last)
+    {
+        DateOnly earliest = Today.AddDays(Math.Max(DefaultCutoffGap, await calendar.GetNoticeDaysAsync()));
+        if (last is not { } day)
+        {
+            return QuickDateSuggestions.Count > 0 ? QuickDateSuggestions[0] : earliest.AddDays(DefaultCutoffGap);
+        }
+
+        do
+        {
+            day = day.AddDays(7);
+        } while (day < earliest || !IsFree(day));
+
+        return day;
+    }
+
+    private bool IsFree(DateOnly date) => !ExistingDates.Contains(date) && !DaysOff.Contains(date);
+
+    private static ProductSelectionInput NewSelection(Product product, bool selected) => new()
+    {
+        ProductId = product.Id,
+        Selected = selected,
+        RollingStartOverride = product.RollingPriceStartQuantity,
+        RollingAdditionalPriceOverride = product.RollingAdditionalPriceCents / 100m
+    };
+
+    private List<ProductSelectionInput> SelectionsFrom(PickupDay day, bool keepSales)
+    {
+        Dictionary<int, PickupDayItem> byProduct = day.Items.ToDictionary(i => i.ProductId);
+        return CatalogProducts.Select(product =>
+        {
+            ProductSelectionInput selection = NewSelection(product, byProduct.ContainsKey(product.Id));
+            if (!byProduct.TryGetValue(product.Id, out PickupDayItem? item))
+            {
+                return selection;
+            }
+
+            selection.StockLimit = item.StockLimit;
+            selection.MaxPerOrder = item.MaxPerOrder;
+            selection.OnSale = keepSales && item.IsOnSale(product);
+            selection.SalePrice = keepSales ? item.SalePriceCents / 100m : null;
+            selection.VolumePricingMode = item.DisableRollingPricing ? "off"
+                : item.RollingPriceStartQuantityOverride.HasValue || item.RollingAdditionalPriceCentsOverride.HasValue ? "custom"
+                : "default";
+            selection.RollingStartOverride = item.RollingPriceStartQuantityOverride ?? selection.RollingStartOverride;
+            selection.RollingAdditionalPriceOverride =
+                item.RollingAdditionalPriceCentsOverride / 100m ?? selection.RollingAdditionalPriceOverride;
+            return selection;
+        }).ToList();
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -298,23 +352,48 @@ public class PickupDateWizardModel(
                 d.Date == Input.Date.Value && (!Input.Id.HasValue || d.Id != Input.Id.Value));
             if (duplicate)
             {
-                ModelState.AddModelError("Input.Date", "A pickup date is already scheduled for that day. Edit that date instead.");
+                ModelState.AddModelError("Input.Date", "You already have a pickup on that day. Edit that one instead.");
+            }
+
+            if (!IsEditing && DaysOff.Contains(Input.Date.Value))
+            {
+                ModelState.AddModelError("Input.Date", $"{Format.LongDate(Input.Date.Value)} is a day off. Pick another day, or reopen it on the calendar first.");
+            }
+
+            if (Input.Id is int movingId)
+            {
+                DateOnly? oldDate = await db.PickupDays.Where(d => d.Id == movingId).Select(d => (DateOnly?)d.Date).FirstOrDefaultAsync();
+                if (oldDate is null)
+                {
+                    return NotFound();
+                }
+
+                // Orders belong to a day, so moving the date would strand them on the old one.
+                int paid = oldDate == Input.Date
+                    ? 0
+                    : await db.Orders.CountAsync(o => o.PickupDate == oldDate && o.PaymentStatus == PaymentStatuses.Paid);
+                if (paid > 0)
+                {
+                    ModelState.AddModelError(
+                        "Input.Date",
+                        $"{paid} paid order{(paid == 1 ? " is" : "s are")} already booked for {Format.LongDate(oldDate.Value)}, so the day can't move. Everything else can change.");
+                }
             }
 
             if (Input.OrderCutoffDate is { } cutoff && cutoff > Input.Date.Value)
             {
-                ModelState.AddModelError("Input.OrderCutoffDate", "Order cutoff date must be on or before the pickup date.");
+                ModelState.AddModelError("Input.OrderCutoffDate", "The last day to order must be on or before the pickup day.");
             }
 
             if (Input.FreeRefundDeadlineDate is { } refundDeadline)
             {
                 if (refundDeadline > Input.Date.Value)
                 {
-                    ModelState.AddModelError("Input.FreeRefundDeadlineDate", "Free refund deadline must be on or before the pickup date.");
+                    ModelState.AddModelError("Input.FreeRefundDeadlineDate", "The last day to cancel must be on or before the pickup day.");
                 }
                 else if (Input.OrderCutoffDate is { } cutoffDate && refundDeadline > cutoffDate)
                 {
-                    ModelState.AddModelError("Input.FreeRefundDeadlineDate", "Free refund deadline must be on or before the order cutoff date.");
+                    ModelState.AddModelError("Input.FreeRefundDeadlineDate", "The last day to cancel must be on or before the last day to order.");
                 }
             }
         }
@@ -323,7 +402,7 @@ public class PickupDateWizardModel(
             TimeOnly.TryParseExact(Input.EndTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly et) &&
             et <= st)
         {
-            ModelState.AddModelError("Input.EndTime", "End time must be after start time.");
+            ModelState.AddModelError("Input.EndTime", "Pickup has to end after it starts.");
         }
 
         Dictionary<int, Product> catalogById = CatalogProducts.ToDictionary(p => p.Id);
@@ -333,7 +412,7 @@ public class PickupDateWizardModel(
 
         if (selectedItems.Count == 0)
         {
-            ModelState.AddModelError(string.Empty, "Select at least one product in Step 2 to offer on this pickup date.");
+            ModelState.AddModelError(string.Empty, "Tap at least one bake to put on the lineup.");
         }
 
         foreach (ProductSelectionInput sel in selectedItems)
@@ -348,18 +427,18 @@ public class PickupDateWizardModel(
 
             if (sel.StockLimit is <= 0)
             {
-                ModelState.AddModelError(string.Empty, $"{product.Name}: flavor roll cap must be at least 1 or left blank for no cap.");
+                ModelState.AddModelError(string.Empty, $"{product.Name}: rolls you can make must be at least 1, or blank for no limit.");
             }
             else if (Input.MaxTotalRolls is > 0 && sel.StockLimit is > 0 && sel.StockLimit.Value > Input.MaxTotalRolls.Value)
             {
                 ModelState.AddModelError(
                     string.Empty,
-                    $"{product.Name}: flavor roll cap ({sel.StockLimit.Value}) cannot exceed the pickup date's max total rolls ({Input.MaxTotalRolls.Value}).");
+                    $"{product.Name}: you set {sel.StockLimit.Value} rolls, but only {Input.MaxTotalRolls.Value} for the whole day.");
             }
 
             if (sel.MaxPerOrder is < 1)
             {
-                ModelState.AddModelError(string.Empty, $"{product.Name}: max per order must be at least 1 or left blank.");
+                ModelState.AddModelError(string.Empty, $"{product.Name}: the most one customer can buy must be at least 1, or blank for no limit.");
             }
 
             int effectivePriceCents = product.PriceCents;
@@ -371,7 +450,7 @@ public class PickupDateWizardModel(
                 }
                 else
                 {
-                    int saleCents = (int)Math.Round(sel.SalePrice.Value * 100m, MidpointRounding.AwayFromZero);
+                    int saleCents = Cents(sel.SalePrice)!.Value;
                     if (saleCents >= product.PriceCents)
                     {
                         ModelState.AddModelError(
@@ -389,14 +468,14 @@ public class PickupDateWizardModel(
             {
                 if (sel.RollingStartOverride is not >= 1 || sel.RollingAdditionalPriceOverride is not > 0)
                 {
-                    ModelState.AddModelError(string.Empty, $"{product.Name}: enter both start roll count and discounted extra price for custom volume pricing.");
+                    ModelState.AddModelError(string.Empty, $"{product.Name}: fill in both parts of the bulk price, or choose the usual price.");
                 }
                 else
                 {
-                    int extraCents = (int)Math.Round(sel.RollingAdditionalPriceOverride.Value * 100m, MidpointRounding.AwayFromZero);
+                    int extraCents = Cents(sel.RollingAdditionalPriceOverride)!.Value;
                     if (extraCents >= effectivePriceCents)
                     {
-                        ModelState.AddModelError(string.Empty, $"{product.Name}: custom volume extra price must be lower than {Format.Money(effectivePriceCents)}.");
+                        ModelState.AddModelError(string.Empty, $"{product.Name}: the bulk price must be lower than {Format.Money(effectivePriceCents)}.");
                     }
                 }
             }
@@ -404,7 +483,7 @@ public class PickupDateWizardModel(
 
         if (Input.SendAnnouncement && string.IsNullOrWhiteSpace(Input.EmailSubject))
         {
-            ModelState.AddModelError("Input.EmailSubject", "Enter a subject line for the subscriber announcement email.");
+            ModelState.AddModelError("Input.EmailSubject", "The email needs a subject line.");
         }
 
         string? uploadedHeroPath = null;
@@ -431,69 +510,19 @@ public class PickupDateWizardModel(
             return Page();
         }
 
-        string? formattedWindow = FormatWindow(Input.StartTime, Input.EndTime, Input.PickupWindow);
         PickupDay pickupDay;
+        string successMsg;
         if (Input.Id is int existingId)
         {
-            pickupDay = await db.PickupDays.Include(d => d.Items).FirstOrDefaultAsync(d => d.Id == existingId)
-                        ?? throw new InvalidOperationException("Pickup date not found.");
-            pickupDay.Date = Input.Date!.Value;
-            pickupDay.Title = Input.Title.TrimToNull();
-            pickupDay.PickupWindow = formattedWindow;
-            pickupDay.OrderCutoffDate = Input.OrderCutoffDate;
-            pickupDay.FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate;
-            pickupDay.MaxTotalRolls = Input.MaxTotalRolls is > 0 ? Input.MaxTotalRolls : null;
-            pickupDay.Notes = Input.Notes.TrimToNull();
-            pickupDay.IsPublished = Input.IsPublished;
-
+            pickupDay = await db.PickupDays.Include(d => d.Items).FirstAsync(d => d.Id == existingId);
             db.PickupDayItems.RemoveRange(pickupDay.Items);
             pickupDay.Items.Clear();
+            Apply(pickupDay, Input.Date!.Value, selectedItems, catalogById);
+            successMsg = $"Saved {Format.LongDate(pickupDay.Date)}.";
         }
         else
         {
-            pickupDay = new PickupDay
-            {
-                Date = Input.Date!.Value,
-                Title = Input.Title.TrimToNull(),
-                PickupWindow = formattedWindow,
-                OrderCutoffDate = Input.OrderCutoffDate,
-                FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate,
-                MaxTotalRolls = Input.MaxTotalRolls is > 0 ? Input.MaxTotalRolls : null,
-                Notes = Input.Notes.TrimToNull(),
-                IsPublished = Input.IsPublished,
-                CreatedAt = clock.GetUtcNow()
-            };
-            db.PickupDays.Add(pickupDay);
-        }
-
-        int sort = 0;
-        foreach (ProductSelectionInput sel in selectedItems)
-        {
-            Product product = catalogById[sel.ProductId];
-            int? saleCents = sel.OnSale && sel.SalePrice is > 0
-                ? (int)Math.Round(sel.SalePrice.Value * 100m, MidpointRounding.AwayFromZero)
-                : null;
-            if (saleCents >= product.PriceCents)
-            {
-                saleCents = null;
-            }
-
-            bool disableRolling = string.Equals(sel.VolumePricingMode, "off", StringComparison.OrdinalIgnoreCase);
-            bool customRolling = string.Equals(sel.VolumePricingMode, "custom", StringComparison.OrdinalIgnoreCase);
-
-            pickupDay.Items.Add(new PickupDayItem
-            {
-                ProductId = sel.ProductId,
-                StockLimit = sel.StockLimit is > 0 ? sel.StockLimit : null,
-                MaxPerOrder = sel.MaxPerOrder is > 0 ? sel.MaxPerOrder : null,
-                SalePriceCents = saleCents,
-                DisableRollingPricing = disableRolling,
-                RollingPriceStartQuantityOverride = customRolling ? sel.RollingStartOverride : null,
-                RollingAdditionalPriceCentsOverride = customRolling && sel.RollingAdditionalPriceOverride is > 0
-                    ? (int)Math.Round(sel.RollingAdditionalPriceOverride.Value * 100m, MidpointRounding.AwayFromZero)
-                    : null,
-                SortOrder = sort++
-            });
+            (pickupDay, successMsg) = AddDates(selectedItems, catalogById);
         }
 
         await db.SaveChangesAsync();
@@ -505,10 +534,6 @@ public class PickupDateWizardModel(
                 .Where(r => r.ArchivedAt == null && r.TargetPickupDayId == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now));
         }
-
-        string successMsg = IsEditing
-            ? $"Updated pickup date for {Format.LongDate(pickupDay.Date)}."
-            : $"Scheduled pickup date for {Format.LongDate(pickupDay.Date)} with {selectedItems.Count} item{(selectedItems.Count == 1 ? "" : "s")}.";
 
         if (Input.SendAnnouncement && pickupDay.IsPublished)
         {
@@ -527,7 +552,7 @@ public class PickupDateWizardModel(
             CampaignSendResult result = await broadcast.SendCampaignAsync(draft, origin);
             if (!result.EmailConfigured)
             {
-                TempData.Success(successMsg + " Announcement saved to Email Studio (configure Email:Provider to deliver emails live).");
+                TempData.Success(successMsg + " Email isn't set up yet, so the announcement was saved in Email studio instead of sent.");
             }
             else if (result.Campaign.RecipientCount == 0)
             {
@@ -550,6 +575,73 @@ public class PickupDateWizardModel(
         return RedirectToPage("/Owner/PickupDates");
     }
 
+    /// <summary>Adds the chosen day and any weekly repeats, leaving out weeks that are taken, off, or have nothing in season.</summary>
+    private (PickupDay First, string Message) AddDates(List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
+    {
+        PickupDay? first = null;
+        var opened = new List<DateOnly>();
+        var skipped = new List<DateOnly>();
+        for (int week = 0; week <= Input.RepeatWeeks; week++)
+        {
+            DateOnly date = Input.Date!.Value.AddDays(week * 7);
+            List<ProductSelectionInput> inSeason = items.Where(i => catalog[i.ProductId].IsInSeason(date)).ToList();
+            if (week > 0 && (!IsFree(date) || inSeason.Count == 0))
+            {
+                skipped.Add(date);
+                continue;
+            }
+
+            var day = new PickupDay { CreatedAt = clock.GetUtcNow() };
+            Apply(day, date, inSeason, catalog);
+            db.PickupDays.Add(day);
+            first ??= day;
+            opened.Add(date);
+        }
+
+        string verb = Input.IsPublished ? "is open for orders" : "is saved but hidden";
+        string message = opened.Count == 1
+            ? $"{Format.LongDate(opened[0])} {verb}."
+            : $"{opened.Count} pickup dates added: {string.Join(", ", opened.Select(Format.Day))}.";
+        if (skipped.Count > 0)
+        {
+            message += $" Skipped {string.Join(", ", skipped.Select(Format.Day))} (already taken, a day off, or nothing in season).";
+        }
+
+        return (first!, message);
+    }
+
+    private void Apply(PickupDay day, DateOnly date, List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
+    {
+        int shift = date.DayNumber - Input.Date!.Value.DayNumber;
+        day.Date = date;
+        day.Title = Input.Title.TrimToNull();
+        day.PickupWindow = FormatWindow(Input.StartTime, Input.EndTime, Input.PickupWindow);
+        day.OrderCutoffDate = Input.OrderCutoffDate?.AddDays(shift);
+        day.FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate?.AddDays(shift);
+        day.MaxTotalRolls = Input.MaxTotalRolls;
+        day.Notes = Input.Notes.TrimToNull();
+        day.IsPublished = Input.IsPublished;
+        for (int i = 0; i < items.Count; i++)
+        {
+            ProductSelectionInput item = items[i];
+            bool customRolling = string.Equals(item.VolumePricingMode, "custom", StringComparison.OrdinalIgnoreCase);
+            day.Items.Add(new PickupDayItem
+            {
+                ProductId = item.ProductId,
+                StockLimit = item.StockLimit,
+                MaxPerOrder = item.MaxPerOrder,
+                SalePriceCents = item.OnSale ? Cents(item.SalePrice) : null,
+                DisableRollingPricing = string.Equals(item.VolumePricingMode, "off", StringComparison.OrdinalIgnoreCase),
+                RollingPriceStartQuantityOverride = customRolling ? item.RollingStartOverride : null,
+                RollingAdditionalPriceCentsOverride = customRolling ? Cents(item.RollingAdditionalPriceOverride) : null,
+                SortOrder = i
+            });
+        }
+    }
+
+    private static int? Cents(decimal? dollars) =>
+        dollars is { } amount ? (int)Math.Round(amount * 100m, MidpointRounding.AwayFromZero) : null;
+
     private async Task LoadContextAsync(int? editingId)
     {
         Today = calendar.Today;
@@ -565,18 +657,19 @@ public class PickupDateWizardModel(
             .Select(d => d.Date)
             .ToListAsync();
 
-        HashSet<DateOnly> taken = ExistingDates.ToHashSet();
-        var suggestions = new List<DateOnly>();
-        for (int offset = 7; offset <= 42 && suggestions.Count < 6; offset++)
-        {
-            DateOnly candidate = Today.AddDays(offset);
-            if ((candidate.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Friday or DayOfWeek.Sunday) &&
-                !taken.Contains(candidate))
+        DaysOff = await calendar.UpcomingBlockedDatesAsync();
+        QuickDateSuggestions = Enumerable.Range(7, 36)
+            .Select(Today.AddDays)
+            .Where(day => day.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday && IsFree(day))
+            .Take(6)
+            .ToList();
+        SeasonRanges = Seasons.All
+            .SelectMany(season =>
             {
-                suggestions.Add(candidate);
-            }
-        }
-        QuickDateSuggestions = suggestions;
+                SeasonDates next = season.CurrentOrNext(Today);
+                return new[] { next, season.CurrentOrNext(next.End.AddDays(1)) }.Select(dates => (dates.Start, dates.End, season.Key));
+            })
+            .ToList();
 
         SubscriberCount = await broadcast.GetActiveSubscriberCountAsync();
 

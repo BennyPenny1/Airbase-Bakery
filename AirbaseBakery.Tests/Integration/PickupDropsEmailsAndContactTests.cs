@@ -636,7 +636,7 @@ public class PickupDropsEmailsAndContactTests
             .And.Contain("6 cups")
             .And.Contain("Maple Syrup")
             .And.Contain("0.5 cups")
-            .And.Contain("subject to change");
+            .And.Contain("Numbers may change");
 
         // Stop orders manually -> sends ONE closing summary email to owner
         using HttpResponseMessage stopResp = await owner.PostFormAsync(
@@ -848,6 +848,7 @@ public class PickupDropsEmailsAndContactTests
     {
         using var factory = new StoreFactory();
         int rollId = await factory.SeedProductAsync("Classic Roll", 500);
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteDeleteAsync());
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
         // New pickup date defaults: big calendar, segmented volume pricing (no select), free refund ON (3 days prior), announce ON even with 0 subscribers
@@ -952,7 +953,7 @@ public class PickupDropsEmailsAndContactTests
                 ["Input.Products[0].StockLimit"] = "25"
             });
         invalidCap.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await invalidCap.Content.ReadAsStringAsync()).Should().Contain("cannot exceed the pickup date");
+        (await invalidCap.Content.ReadAsStringAsync()).Should().Contain("for the whole day");
 
         // Save valid shared cap: 20 total rolls, Classic uncapped, Maple capped at 15
         await factory.WithDbAsync(async db =>

@@ -117,11 +117,72 @@
         if (form) form.requestSubmit ? form.requestSubmit() : form.submit();
     });
 
-    // Confirmation for destructive actions: <button data-confirm="Delete this?">
+    // One question box for the whole site. Each action is {label, primary, run} or {label, primary, href}.
+    window.askBakery = function (question) {
+        var box = document.createElement("dialog");
+        box.className = "ask";
+        var title = document.createElement("h2");
+        title.className = "ask__title";
+        title.id = "ask-title";
+        title.textContent = question.title;
+        box.setAttribute("aria-labelledby", title.id);
+        box.append(title);
+        if (question.text) {
+            var text = document.createElement("p");
+            text.className = "ask__text";
+            text.textContent = question.text;
+            box.append(text);
+        }
+        var actions = document.createElement("div");
+        actions.className = "ask__actions";
+        question.actions.concat({label: question.cancel || "Never mind"}).forEach(function (action) {
+            var button = document.createElement(action.href ? "a" : "button");
+            if (action.href) button.href = action.href;
+            else button.type = "button";
+            button.className = "btn " + (action.primary ? "btn-primary" : "btn-outline-primary");
+            button.textContent = action.label;
+            button.addEventListener("click", function () {
+                box.close();
+                if (action.run) action.run();
+            });
+            actions.append(button);
+        });
+        box.append(actions);
+        box.addEventListener("click", function (event) {
+            var edge = box.getBoundingClientRect();
+            var outside = event.clientX < edge.left || event.clientX > edge.right || event.clientY < edge.top || event.clientY > edge.bottom;
+            if (event.target === box && outside) box.close();
+        });
+        box.addEventListener("close", function () {
+            box.remove();
+        });
+        document.body.append(box);
+        box.showModal();
+    };
+
+    // Check before anything that can't be undone: <button data-confirm="Delete this? It can't be undone.">
+    var confirmed = null;
     document.addEventListener("submit", function (event) {
+        var form = event.target;
         var submitter = event.submitter;
-        var message = (submitter && submitter.dataset.confirm) || event.target.dataset.confirm;
-        if (message && !window.confirm(message)) event.preventDefault();
+        var message = (submitter && submitter.dataset.confirm) || form.dataset.confirm;
+        if (!message || confirmed === form) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        var split = message.indexOf("?") + 1 || message.length;
+        window.askBakery({
+            title: message.slice(0, split),
+            text: message.slice(split).trim(),
+            actions: [{
+                label: (submitter && submitter.textContent.trim()) || "Yes",
+                primary: true,
+                run: function () {
+                    confirmed = form;
+                    form.requestSubmit(submitter);
+                    confirmed = null;
+                }
+            }]
+        });
     });
 
     // Live preview for image uploads: <input type="file" data-preview="#imgId">

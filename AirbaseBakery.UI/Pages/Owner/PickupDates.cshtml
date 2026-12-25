@@ -10,9 +10,10 @@
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">Pickup dates</h1>
+        <p class="owner-page-subtitle">The days customers can order for.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Calendar">Calendar settings</a>
+        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Calendar">Calendar and days off</a>
         <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/PickupDateWizard">
             <icon name="plus" size="16"/>
             <span>Add pickup date</span>
@@ -22,239 +23,152 @@
 
 @if (Model.NextOrderTallyCount > 0)
 {
-    <section class="panel mb-4 surface-brass" aria-labelledby="tally-banner-heading">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-                <p class="m-text-3 mb-1">Next-order requests</p>
-                <h2 id="tally-banner-heading" class="h5 mb-1">
-                    @Model.NextOrderTallyCount customer request@(Model.NextOrderTallyCount == 1 ? "" : "s") waiting for the next pickup date
-                </h2>
-                @if (Model.DemandSummary.Count > 0)
-                {
-                    <div class="d-flex flex-wrap gap-2 mt-2">
-                        @foreach (var d in Model.DemandSummary)
-                        {
-                            <span class="m-badge m-badge--surface tabular-nums">@d.ProductName · @d.TotalRolls rolls (@d.RequesterCount)</span>
-                        }
-                    </div>
-                }
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/CustomRequests" asp-route-tab="tally">View tally</a>
-                <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard">Schedule next pickup</a>
-            </div>
+    <section class="panel mb-4 surface-brass d-flex flex-wrap justify-content-between align-items-center gap-3" aria-labelledby="tally-banner-heading">
+        <div>
+            <h2 id="tally-banner-heading" class="h5 mb-1">
+                @Model.NextOrderTallyCount @(Model.NextOrderTallyCount == 1 ? "customer is" : "customers are") waiting for the next pickup date
+            </h2>
+            @if (Model.DemandSummary.Count > 0)
+            {
+                <p class="mb-0">Most wanted: @string.Join(", ", Model.DemandSummary.Take(3).Select(d => $"{d.ProductName} ({d.TotalRolls})"))</p>
+            }
         </div>
+        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/CustomRequests" asp-route-tab="tally">See who asked</a>
     </section>
 }
 
 @if (Model.Upcoming.Count == 0)
 {
     <section class="panel text-center py-5 mb-4">
-        <h2 class="h4 mb-2">No upcoming pickup dates scheduled</h2>
+        <h2 class="h4 mb-2">Nothing coming up</h2>
         <p class="text-muted mx-auto mb-4 text-measure">
-            Create your first pickup date in three quick steps: choose the day, pick which cinnamon rolls you're baking (with stock limits and optional sales), and send an announcement to your @Model.SubscriberCount subscriber@(Model.SubscriberCount == 1 ? "" : "s").
+            Customers can't order until you add a pickup date. @(Model.Past.Count > 0 ? "It starts as a copy of your last one, so it only takes a moment." : "Pick a day, tap what you're baking, and you're open.")
         </p>
-        <a class="btn btn-primary btn-lg d-inline-flex align-items-center gap-2" asp-page="/Owner/PickupDateWizard">
-            <icon name="plus" size="18"/>
-            <span>Schedule a pickup date</span>
-        </a>
+        <a class="btn btn-primary btn-lg" asp-page="/Owner/PickupDateWizard">Add a pickup date</a>
     </section>
 }
 else
 {
-    <section class="mb-5" aria-labelledby="upcoming-heading">
-        <h2 id="upcoming-heading" class="h5 mb-3">Upcoming (@Model.Upcoming.Count)</h2>
-        <div class="row g-3">
-            @foreach (PickupDaySnapshot drop in Model.Upcoming)
-            {
-                int pctSold = drop.TotalStockLimit is > 0
-                    ? Math.Clamp((int)Math.Round(drop.TotalReserved * 100.0 / drop.TotalStockLimit.Value), 0, 100)
-                    : 0;
-                <div class="col-xl-6">
-                    <article class="panel h-100 d-flex flex-column gap-3">
-                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
-                            <div>
-                                <div class="d-flex flex-wrap align-items-center gap-2">
-                                    <h3 class="h5 mb-0">@Format.LongDate(drop.PickupDay.Date)</h3>
-                                    @if (drop.PickupDay.OrdersClosedManually)
-                                    {
-                                        <span class="status-pill status-SoldOut">
-                                            <icon name="lock" size="12"/>
-                                            <span>Orders Stopped</span>
-                                        </span>
-                                    }
-                                    else if (drop.IsOrderCutoffPassed)
-                                    {
-                                        <span class="status-pill status-Collected">
-                                            <icon name="clock" size="12"/>
-                                            <span>Cutoff Passed</span>
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="status-pill status-Published">Orders Open</span>
-                                    }
-                                    @if (!drop.PickupDay.IsPublished)
-                                    {
-                                        <span class="status-pill status-Draft">Draft</span>
-                                    }
-                                    else if (drop.IsSoldOut && !drop.IsOrderCutoffPassed)
-                                    {
-                                        <span class="status-pill status-SoldOut">Sold out</span>
-                                    }
-                                </div>
-                                <div class="small text-muted mt-1">
-                                    @if (!string.IsNullOrWhiteSpace(drop.PickupDay.Title))
-                                    {
-                                        <strong class="text-body">@drop.PickupDay.Title</strong>
-                                        <text> · </text>
-                                    }
-                                    @(string.IsNullOrWhiteSpace(drop.PickupDay.PickupWindow) ? "Standard pickup" : drop.PickupDay.PickupWindow)
-                                </div>
-                                <div class="small text-muted mt-1">
-                                    @(drop.PickupDay.OrderCutoffDate is { } cutoff ? $"Orders close {Format.Date(cutoff)}" : "No order cutoff")
-                                    @if (drop.PickupDay.FreeRefundDeadlineDate is { } refundDeadline)
-                                    {
-                                        <text> · Free refunds through @Format.Date(refundDeadline)</text>
-                                    }
-                                </div>
-                            </div>
-                            <div class="text-end tabular-nums">
-                                @if (drop.TotalRemaining is int rem && drop.TotalStockLimit is int lim)
-                                {
-                                    <div class="fw-bold">@rem <span class="text-muted fw-normal">/ @lim left</span></div>
-                                }
-                                else
-                                {
-                                    <div class="fw-bold">@drop.TotalReserved <span class="text-muted fw-normal">rolls (no cap)</span></div>
-                                }
-                                <div class="small text-muted">@drop.PaidOrderCount paid order@(drop.PaidOrderCount == 1 ? "" : "s")</div>
-                            </div>
-                        </div>
-
-                        <div class="progress" style="height: 6px;" role="progressbar" aria-label="Rolls reserved" aria-valuenow="@pctSold" aria-valuemin="0" aria-valuemax="100">
-                            <div class="progress-bar" style="width: @pctSold%; background: var(--color-secondary);"></div>
-                        </div>
-
-                        <div class="owner-lineup">
-                            @foreach (PickupDayItemSnapshot item in drop.Items)
+    <section class="pickup-list mb-5" aria-label="Coming up">
+        @foreach (PickupDaySnapshot drop in Model.Upcoming)
+        {
+            PickupDay day = drop.PickupDay;
+            (string status, string pill) = Model.StatusOf(drop);
+            <article class="panel pickup-card">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div>
+                        <h2 class="h4 mb-1">@Format.LongDate(day.Date)</h2>
+                        <p class="text-muted mb-0">
+                            @(string.IsNullOrWhiteSpace(day.PickupWindow) ? "No hours set" : day.PickupWindow)
+                            @if (day.OrderCutoffDate is { } cutoff && !drop.IsOrderCutoffPassed)
                             {
-                                <div class="owner-lineup__row">
-                                    <div class="d-flex align-items-center gap-2 min-w-0">
-                                        <span class="fw-semibold text-truncate">@item.Product.Name</span>
-                                        @if (item.IsOnSale)
-                                        {
-                                            <span class="status-pill status-SoldOut">Sale @Format.Money(item.EffectiveUnitPriceCents)</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="small text-muted tabular-nums">@Format.Money(item.EffectiveUnitPriceCents)</span>
-                                        }
-                                    </div>
-                                    <div class="d-flex align-items-center gap-2 text-nowrap small tabular-nums">
-                                        @if (item.Item.MaxPerOrder is > 0)
-                                        {
-                                            <span class="text-muted">max @item.Item.MaxPerOrder/order</span>
-                                        }
-                                        <span class="@(item.IsSoldOut ? "status-pill status-SoldOut" : item.IsLowStock ? "status-pill status-LowStock" : "text-muted")">
-                                            @(item.IsSoldOut
-                                                ? "Sold out"
-                                                : item.RemainingStock is int itemRem && item.Item.StockLimit is int itemCap
-                                                    ? $"{itemRem}/{itemCap} left"
-                                                    : item.RemainingStock is int sharedRem
-                                                        ? $"{sharedRem} left (shared)"
-                                                        : $"{item.ReservedQuantity} ordered")
-                                        </span>
-                                    </div>
-                                </div>
+                                <text> · last day to order is @Format.ShortDate(cutoff)</text>
+                            }
+                        </p>
+                    </div>
+                    <span class="status-pill @pill">@status</span>
+                </div>
+
+                <div>
+                    <p class="mb-2 tabular-nums">
+                        <strong>@drop.PaidOrderCount order@(drop.PaidOrderCount == 1 ? "" : "s")</strong>,
+                        @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} rolls sold" : $"roll{(drop.TotalReserved == 1 ? "" : "s")} sold")
+                    </p>
+                    @if (drop.TotalStockLimit is > 0 and { } most)
+                    {
+                        <progress class="sold-meter" max="@most" value="@Math.Min(drop.TotalReserved, most)" aria-label="Rolls sold"></progress>
+                    }
+                </div>
+
+                <details>
+                    <summary>@drop.Items.Count bake@(drop.Items.Count == 1 ? "" : "s") on the lineup</summary>
+                    <div class="owner-lineup mt-2">
+                        @foreach (PickupDayItemSnapshot item in drop.Items)
+                        {
+                            <div class="owner-lineup__row">
+                                <span class="fw-semibold">@item.Product.Name</span>
+                                <span class="small tabular-nums text-end">
+                                    @(item.IsOnSale ? $"On sale {Format.Money(item.EffectiveUnitPriceCents)}" : Format.Money(item.EffectiveUnitPriceCents))
+                                    · @(item.IsSoldOut ? "sold out" : item.RemainingStock is int left ? $"{left} left" : $"{item.ReservedQuantity} sold")
+                                </span>
+                            </div>
+                        }
+                    </div>
+                </details>
+
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-auto">
+                    <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard" asp-route-id="@day.Id">Edit</a>
+                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Planner" asp-route-pickupDayId="@day.Id">What to bake</a>
+                    <div class="dropdown ms-auto">
+                        <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                                aria-label="More for @Format.LongDate(day.Date)">More</button>
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <a class="dropdown-item" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(day.Date)">See orders</a>
+                            <a class="dropdown-item" asp-page="/Owner/PickupDateWizard" asp-route-copy="@day.Id">Do it again another day</a>
+                            <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@day.Id">@(day.AnnouncementSentAt.HasValue ? "Email everyone about it again" : "Email everyone about it")</a>
+                            @if (drop.PaidOrderCount > 0)
+                            {
+                                <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@day.Id" asp-route-audience="@CampaignAudiences.PaidCustomers">Email people who ordered</a>
+                            }
+                            @if (day.OrdersClosedManually)
+                            {
+                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id">
+                                    <button type="submit" class="dropdown-item">Take orders again</button>
+                                </form>
+                            }
+                            else if (!drop.IsOrderCutoffPassed)
+                            {
+                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id">
+                                    <button type="submit" class="dropdown-item"
+                                            data-confirm="Stop taking orders for @Format.LongDate(day.Date)? The orders you have stay. You can start again any time.">Stop taking orders</button>
+                                </form>
+                            }
+                            <form method="post" asp-page-handler="TogglePublish" asp-route-id="@day.Id">
+                                <button type="submit" class="dropdown-item">@(day.IsPublished ? "Hide from the website" : "Show on the website")</button>
+                            </form>
+                            @if (drop.PaidOrderCount == 0)
+                            {
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@day.Id">
+                                    <button type="submit" class="dropdown-item text-danger" data-confirm="Delete @Format.LongDate(day.Date)? Nobody has ordered for it. This can't be undone.">Delete</button>
+                                </form>
                             }
                         </div>
-
-                        <div class="d-flex flex-wrap align-items-center gap-2 mt-auto">
-                            <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard" asp-route-id="@drop.PickupDay.Id">Edit date</a>
-                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Planner" asp-route-pickupDayId="@drop.PickupDay.Id">Bake planner</a>
-                            <div class="dropdown ms-auto">
-                                <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More</button>
-                                <div class="dropdown-menu dropdown-menu-end">
-                                    <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@drop.PickupDay.Id">@(drop.PickupDay.AnnouncementSentAt.HasValue ? "Email subscribers again" : "Email subscribers")</a>
-                                    @if (drop.PaidOrderCount > 0)
-                                    {
-                                        <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@drop.PickupDay.Id" asp-route-audience="@CampaignAudiences.PaidCustomers">Email paid customers</a>
-                                    }
-                                    <a class="dropdown-item" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">Baking sheet</a>
-                                    @if (drop.PickupDay.OrdersClosedManually)
-                                    {
-                                        <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@drop.PickupDay.Id">
-                                            <button type="submit" class="dropdown-item">Reopen orders</button>
-                                        </form>
-                                    }
-                                    else if (!drop.IsOrderCutoffPassed)
-                                    {
-                                        <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@drop.PickupDay.Id">
-                                            <button type="submit" class="dropdown-item"
-                                                    data-confirm="Stop accepting new orders for @Format.LongDate(drop.PickupDay.Date)? Customers won't be able to order for this date until you reopen it.">Stop orders</button>
-                                        </form>
-                                    }
-                                    <form method="post" asp-page-handler="TogglePublish" asp-route-id="@drop.PickupDay.Id">
-                                        <button type="submit" class="dropdown-item">@(drop.PickupDay.IsPublished ? "Unpublish" : "Publish")</button>
-                                    </form>
-                                    @if (drop.PaidOrderCount == 0)
-                                    {
-                                        <form method="post" asp-page-handler="Delete" asp-route-id="@drop.PickupDay.Id">
-                                            <button type="submit" class="dropdown-item text-danger" data-confirm="Delete pickup date @Format.LongDate(drop.PickupDay.Date)?">Delete</button>
-                                        </form>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                    </article>
+                    </div>
                 </div>
-            }
-        </div>
+            </article>
+        }
     </section>
 }
 
 @if (Model.Past.Count > 0)
 {
-    <section aria-labelledby="past-heading">
-        <h2 id="past-heading" class="h5 mb-3 text-muted">Past pickup dates (@Model.Past.Count)</h2>
-        <div class="panel p-0 overflow-hidden">
-            <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0 tabular-nums">
-                    <thead>
+    <details>
+        <summary class="h5">Past pickup dates (@Model.Past.Count)</summary>
+        <div class="table-responsive mt-3">
+            <table class="table align-middle mb-0 tabular-nums">
+                <thead>
+                <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col" class="text-end">Orders</th>
+                    <th scope="col" class="text-end">Rolls sold</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (PickupDaySnapshot drop in Model.Past)
+                {
                     <tr>
-                        <th scope="col" class="ps-3">Date</th>
-                        <th scope="col">Title</th>
-                        <th scope="col" class="text-end">Bakes</th>
-                        <th scope="col" class="text-end">Orders</th>
-                        <th scope="col" class="text-end">Rolls sold</th>
-                        <th scope="col" class="text-end pe-3">Actions</th>
+                        <th scope="row" class="text-nowrap">@Format.Date(drop.PickupDay.Date)</th>
+                        <td class="text-end">@drop.PaidOrderCount</td>
+                        <td class="text-end">@drop.TotalReserved</td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">See orders</a>
+                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDateWizard" asp-route-copy="@drop.PickupDay.Id">Do it again</a>
+                        </td>
                     </tr>
-                    </thead>
-                    <tbody>
-                    @foreach (PickupDaySnapshot drop in Model.Past)
-                    {
-                        <tr>
-                            <th scope="row" class="ps-3 text-nowrap">@Format.LongDate(drop.PickupDay.Date)</th>
-                            <td>@(drop.PickupDay.Title ?? "—")</td>
-                            <td class="text-end">@drop.Items.Count</td>
-                            <td class="text-end">@drop.PaidOrderCount</td>
-                            <td class="text-end">@(drop.TotalStockLimit is int pLim ? $"{drop.TotalReserved} / {pLim}" : $"{drop.TotalReserved} (no cap)")</td>
-                            <td class="text-end pe-3 text-nowrap">
-                                <div class="d-inline-flex gap-1">
-                                    <a class="btn btn-outline-primary btn-sm"
-                                       asp-page="/Owner/Planner"
-                                       asp-route-pickupDayId="@drop.PickupDay.Id">Planner</a>
-                                    <a class="btn btn-outline-primary btn-sm"
-                                       asp-page="/Owner/Orders"
-                                       asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">Orders</a>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
+                }
+                </tbody>
+            </table>
         </div>
-    </section>
+    </details>
 }

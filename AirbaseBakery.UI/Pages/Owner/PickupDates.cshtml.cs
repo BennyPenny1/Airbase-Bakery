@@ -17,9 +17,19 @@ public class PickupDatesModel(
     public DateOnly Today { get; private set; }
     public List<PickupDaySnapshot> Upcoming { get; private set; } = [];
     public List<PickupDaySnapshot> Past { get; private set; } = [];
-    public int SubscriberCount { get; private set; }
     public int NextOrderTallyCount { get; private set; }
     public List<(string ProductName, int TotalRolls, int RequesterCount)> DemandSummary { get; private set; } = [];
+
+    /// <summary>The one thing the owner needs to know about a date, and the pill that shows it.</summary>
+    public (string Text, string Pill) StatusOf(PickupDaySnapshot day) => day switch
+    {
+        { PickupDay.IsPublished: false } => ("Hidden", "status-Draft"),
+        { PickupDay.OrdersClosedManually: true } => ("You stopped orders", "status-SoldOut"),
+        { IsOrderCutoffPassed: true } => ("Orders closed", "status-Collected"),
+        { IsSoldOut: true } => ("Sold out", "status-SoldOut"),
+        { IsAtOrderCapacity: true } => ("Full", "status-SoldOut"),
+        _ => ("Taking orders", "status-Published")
+    };
 
     public async Task OnGetAsync()
     {
@@ -27,7 +37,6 @@ public class PickupDatesModel(
         List<PickupDaySnapshot> all = await schedule.GetAllPickupDaysAsync();
         Upcoming = all.Where(d => d.PickupDay.Date >= Today).OrderBy(d => d.PickupDay.Date).ToList();
         Past = all.Where(d => d.PickupDay.Date < Today).OrderByDescending(d => d.PickupDay.Date).ToList();
-        SubscriberCount = await db.PickupSubscribers.CountAsync(s => s.IsSubscribed);
 
         List<NextOrderRequest> tally = await db.NextOrderRequests.AsNoTracking()
             .Include(r => r.Items)
@@ -62,15 +71,15 @@ public class PickupDatesModel(
                 : $"{Request.Scheme}://{Request.Host}{plannerPath}";
             bool summarySent = await notifications.SendPickupCutoffSummaryAsync(day.Id, plannerUrl);
             TempData.Success(summarySent
-                ? $"Orders stopped for {Format.LongDate(day.Date)} — final bake counts are locked and your summary email has been sent."
-                : $"Orders stopped for {Format.LongDate(day.Date)} — final bake counts are ready in the Bake Planner.");
+                ? $"Orders stopped for {Format.LongDate(day.Date)}. Your baking list is in your email."
+                : $"Orders stopped for {Format.LongDate(day.Date)}. The bake planner has your final list.");
         }
         else
         {
             bool cutoffAlreadyPassed = day.OrderCutoffDate is { } cutoff && calendar.Today > cutoff;
             TempData.Success(cutoffAlreadyPassed
-                ? $"Manual stop cleared for {Format.LongDate(day.Date)}. Note: the scheduled cutoff date ({Format.Date(day.OrderCutoffDate!.Value)}) has already passed — edit the pickup date to extend ordering."
-                : $"Orders reopened for {Format.LongDate(day.Date)}.");
+                ? $"The last day to order for {Format.LongDate(day.Date)} was {Format.ShortDate(day.OrderCutoffDate!.Value)}, so it is still closed. Choose Edit, then More options, to give people longer."
+                : $"You're taking orders for {Format.LongDate(day.Date)} again.");
         }
 
         return RedirectToPage();
@@ -87,8 +96,8 @@ public class PickupDatesModel(
         day.IsPublished = !day.IsPublished;
         await db.SaveChangesAsync();
         TempData.Success(day.IsPublished
-            ? $"{Format.LongDate(day.Date)} is now live in the storefront."
-            : $"{Format.LongDate(day.Date)} moved to draft (hidden from storefront).");
+            ? $"{Format.LongDate(day.Date)} is on the website now."
+            : $"{Format.LongDate(day.Date)} is hidden from the website.");
         return RedirectToPage();
     }
 
@@ -104,13 +113,13 @@ public class PickupDatesModel(
             o.PickupDate == day.Date && o.PaymentStatus == PaymentStatuses.Paid);
         if (hasPaidOrders)
         {
-            TempData.Error($"Cannot delete {Format.LongDate(day.Date)} because paid orders already exist for that date. Unpublish it instead.");
+            TempData.Error($"{Format.LongDate(day.Date)} has paid orders, so it can't be deleted. You can hide it instead.");
             return RedirectToPage();
         }
 
         db.PickupDays.Remove(day);
         await db.SaveChangesAsync();
-        TempData.Success($"Deleted pickup date {Format.LongDate(day.Date)}.");
+        TempData.Success($"Deleted {Format.LongDate(day.Date)}.");
         return RedirectToPage();
     }
 }

@@ -40,15 +40,15 @@
 @if (isOwnerArea)
 {
     bool isDashboard = path.Equals("/Owner", StringComparison.OrdinalIgnoreCase) || path.Equals("/Owner/Index", StringComparison.OrdinalIgnoreCase);
-    bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase);
+    bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase) ||
+                         path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
     bool isPlanner = path.Equals("/Owner/Planner", StringComparison.OrdinalIgnoreCase);
     bool messagesTab = string.Equals(queryTab, OrdersModel.Messages, StringComparison.OrdinalIgnoreCase) ||
                        string.Equals(queryTab, OrdersModel.HandledMessages, StringComparison.OrdinalIgnoreCase);
-    bool isOrdersQueue = (path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
+    bool isOrdersQueue = path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
                           !string.Equals(queryTab, OrdersModel.Requests, StringComparison.OrdinalIgnoreCase) &&
                           !string.Equals(queryTab, OrdersModel.HandledRequests, StringComparison.OrdinalIgnoreCase) &&
-                          !messagesTab) ||
-                         path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
+                          !messagesTab;
     bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase) ||
                             (path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase) &&
                              (string.Equals(queryTab, OrdersModel.Requests, StringComparison.OrdinalIgnoreCase) ||

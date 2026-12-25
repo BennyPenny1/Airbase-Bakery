@@ -31,7 +31,13 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     [BindProperty]
     public DateOnly? To { get; set; }
 
-    public List<BlockedDate> BlockedDates { get; private set; } = [];
+    /// <summary>Upcoming days off, with days in a row shown as one line.</summary>
+    public List<DaysOffRange> TimeOff { get; private set; } = [];
+
+    public sealed record DaysOffRange(DateOnly First, DateOnly Last, List<int> Ids)
+    {
+        public string Label => First == Last ? Format.ShortDate(First) : $"{Format.ShortDate(First)} – {Format.ShortDate(Last)}";
+    }
     public DateOnly Today { get; private set; }
     public string FeedUrl { get; private set; } = string.Empty;
 
@@ -57,23 +63,31 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
                 .Select(d => d.Date)
                 .ToListAsync()).Select(d => new
             {
-                id = "closed-" + Format.Iso(d), title = "Closed", start = Format.Iso(d), allDay = true,
-                display = "background", classNames = new[] { "closed-day", }
+                id = "closed-" + Format.Iso(d), title = "Off", start = Format.Iso(d), allDay = true,
+                display = "background"
             });
 
         int? maxOrders = await calendar.GetMaxOrdersPerDayAsync();
-        var pickups = (await db.Orders.AsNoTracking()
+        Dictionary<DateOnly, int> orders = await db.Orders.AsNoTracking()
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= from && o.PickupDate < to)
             .GroupBy(o => o.PickupDate)
-            .Select(g => new { Date = g.Key, Count = g.Count(), })
-            .ToListAsync()).Select(p => new
+            .ToDictionaryAsync(g => g.Key, g => g.Count());
+        Dictionary<DateOnly, int> dates = await db.PickupDays.AsNoTracking()
+            .Where(d => d.Date >= from && d.Date < to)
+            .ToDictionaryAsync(d => d.Date, d => d.Id);
+        var pickups = orders.Keys.Union(dates.Keys).Order().Select(day =>
         {
-            id = "pickups-" + Format.Iso(p.Date),
-            title = maxOrders is > 0
-                ? $"{p.Count}/{maxOrders.Value} pickup{(maxOrders.Value == 1 ? string.Empty : "s")}{(p.Count >= maxOrders.Value ? " (full)" : string.Empty)}"
-                : p.Count == 1 ? "1 pickup" : $"{p.Count} pickups",
-            start = Format.Iso(p.Date), allDay = true, classNames = new[] { "pickup", },
-            url = Url.Page("/Owner/Orders", new { pickupDate = Format.Iso(p.Date), })
+            int count = orders.GetValueOrDefault(day);
+            string counted = count == 1 ? "1 order" : $"{count} orders";
+            return new
+            {
+                id = "pickups-" + Format.Iso(day),
+                title = maxOrders is int most && count >= most ? counted + " (full)" : counted,
+                start = Format.Iso(day),
+                allDay = true,
+                url = Url.Page("/Owner/Orders", new { pickupDate = Format.Iso(day) }),
+                editUrl = dates.TryGetValue(day, out int id) ? Url.Page("/Owner/PickupDateWizard", new { id }) : null
+            };
         });
 
         return new JsonResult(new { closed, pickups, });
@@ -103,8 +117,8 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
             {
                 date = Format.Iso(date), closed = existing is null,
                 message = existing is null
-                    ? $"{Format.LongDate(date)} is closed."
-                    : $"{Format.LongDate(date)} is open again."
+                    ? $"{Format.LongDate(date)} is off. Nobody can pick up that day."
+                    : $"{Format.LongDate(date)} is a working day again."
             });
     }
 
@@ -118,7 +132,7 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         }
 
         int count = await CloseAsync(from, to);
-        return new JsonResult(new { message = $"{count} day{(count == 1 ? string.Empty : "s")} closed.", });
+        return new JsonResult(new { message = $"{count} day{(count == 1 ? string.Empty : "s")} taken off.", });
     }
 
     public async Task<IActionResult> OnPostRegenerateFeedAsync()
@@ -145,8 +159,8 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         await calendar.SetMaxOrdersPerDayAsync(MaxOrdersPerDay);
         TempData.Success(
             MaxOrdersPerDay is > 0
-                ? $"Daily pickup limit set to {MaxOrdersPerDay} order{(MaxOrdersPerDay == 1 ? string.Empty : "s")} per day."
-                : "Daily pickup limit removed (unlimited orders per day).");
+                ? $"Each day now stops at {MaxOrdersPerDay} order{(MaxOrdersPerDay == 1 ? string.Empty : "s")}."
+                : "No limit on orders per day now.");
         return RedirectToPage();
     }
 
@@ -163,7 +177,7 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         }
 
         await calendar.SetOrderPauseAsync(OrdersPaused, OrdersPausedMessage);
-        TempData.Success(OrdersPaused ? "Online ordering is now paused." : "Online ordering is open again.");
+        TempData.Success(OrdersPaused ? "Orders are paused. Nobody can order until you start again." : "You're taking orders again.");
         return RedirectToPage();
     }
 
@@ -192,22 +206,20 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         int count = await CloseAsync(From!.Value, to!.Value);
         TempData.Success(
             count == 1 && From == to
-                ? $"{Format.LongDate(From.Value)} is now closed for pickups."
-                : $"{count} days closed for pickups.");
+                ? $"{Format.LongDate(From.Value)} is off."
+                : $"{count} days taken off.");
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostReopenAsync(int id)
+    public async Task<IActionResult> OnPostReopenAsync(int[] id)
     {
-        BlockedDate? date = await db.BlockedDates.FindAsync(id);
-        if (date is null)
+        int reopened = await db.BlockedDates.Where(d => id.Contains(d.Id)).ExecuteDeleteAsync();
+        if (reopened == 0)
         {
             return NotFound();
         }
 
-        db.BlockedDates.Remove(date);
-        await db.SaveChangesAsync();
-        TempData.Success($"{Format.LongDate(date.Date)} is open for pickups again.");
+        TempData.Success(reopened == 1 ? "That day is open again." : $"Those {reopened} days are open again.");
         return RedirectToPage();
     }
 
@@ -215,17 +227,17 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     {
         if (to < from)
         {
-            return "The end date must be on or after the start date.";
+            return "The last day must be on or after the first day.";
         }
 
         if (from < calendar.Today)
         {
-            return "You can't close days in the past.";
+            return "Pick days from today on.";
         }
 
         if (to.DayNumber - from.DayNumber >= MaxRangeDays)
         {
-            return $"Close at most {MaxRangeDays} days at a time.";
+            return $"Take at most {MaxRangeDays} days off at a time.";
         }
 
         return null;
@@ -244,10 +256,19 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     private async Task LoadAsync()
     {
         Today = calendar.Today;
-        BlockedDates = await db.BlockedDates.AsNoTracking()
-            .Where(d => d.Date >= Today)
-            .OrderBy(d => d.Date)
-            .ToListAsync();
+        TimeOff = [];
+        foreach (BlockedDate day in await db.BlockedDates.AsNoTracking().Where(d => d.Date >= Today).OrderBy(d => d.Date).ToListAsync())
+        {
+            if (TimeOff.Count > 0 && TimeOff[^1].Last.AddDays(1) == day.Date)
+            {
+                TimeOff[^1] = TimeOff[^1] with { Last = day.Date, Ids = [.. TimeOff[^1].Ids, day.Id] };
+            }
+            else
+            {
+                TimeOff.Add(new DaysOffRange(day.Date, day.Date, [day.Id]));
+            }
+        }
+
         FeedUrl = CalendarFeedController.FeedUrl(Request, await calendar.GetOrCreateFeedTokenAsync());
     }
 }

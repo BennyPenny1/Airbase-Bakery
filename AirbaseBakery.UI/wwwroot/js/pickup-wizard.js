@@ -1,442 +1,243 @@
+// The "add a pickup date" page: picks the day, keeps the summary current, and previews the email.
 (function () {
     "use strict";
 
-    function formatIsoDate(date) {
-        var y = date.getFullYear();
-        var m = String(date.getMonth() + 1).padStart(2, "0");
-        var d = String(date.getDate()).padStart(2, "0");
-        return y + "-" + m + "-" + d;
-    }
+    const money = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
+    const pad = (n) => String(n).padStart(2, "0");
+    const toIso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const toDate = (iso) => {
+        const [year, month, day] = iso.split("-").map(Number);
+        return new Date(year, month - 1, day);
+    };
+    const daysBetween = (from, to) => Math.round((toDate(to) - toDate(from)) / 864e5);
+    const addDays = (iso, days) => {
+        const date = toDate(iso);
+        date.setDate(date.getDate() + days);
+        return toIso(date);
+    };
+    const words = (iso, options) => toDate(iso).toLocaleDateString("en-US", options);
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
+    const wholeNumber = (input) => parseInt(input?.value, 10) || null;
+    const list = (text) => (text || "").split(" ").filter(Boolean);
 
-    function parseIsoDate(iso) {
-        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
-        var p = iso.split("-").map(Number);
-        return new Date(p[0], p[1] - 1, p[2]);
-    }
+    function start() {
+        const form = document.getElementById("pickup-wizard-form");
+        if (!form || form.dataset.ready) return;
+        form.dataset.ready = "true";
 
-    function shiftIsoDate(iso, deltaDays, minIso) {
-        var dt = parseIsoDate(iso);
-        if (!dt) return "";
-        dt.setDate(dt.getDate() + deltaDays);
-        var shifted = formatIsoDate(dt);
-        if (minIso && shifted < minIso) return minIso;
-        return shifted;
-    }
+        const byId = (id) => document.getElementById(id);
+        const board = byId("wizard-calendar");
+        const dateInput = byId("wiz-date");
+        const totalInput = byId("wiz-max-rolls");
+        const cards = [...form.querySelectorAll("[data-wiz-product]")];
+        const today = board.dataset.today;
+        const editing = board.dataset.editing === "true";
+        const taken = new Set(list(board.dataset.taken));
+        const daysOff = new Set(list(board.dataset.off));
+        const seasons = list(board.dataset.seasons).map((range) => range.split("/"));
+        const buttonText = byId("wiz-submit-label").textContent;
 
-    function initWizard() {
-        var form = document.getElementById("pickup-wizard-form");
-        if (!form || form.dataset.wizardBound) return;
-        form.dataset.wizardBound = "true";
+        // Text that follows the chosen day until the owner types their own.
+        const typed = new Set();
+        form.addEventListener("input", (event) => typed.add(event.target.id));
+        const follow = (id, value) => {
+            if (!typed.has(id)) byId(id).value = value;
+        };
 
-        var usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-        var dateInput = document.getElementById("wiz-date");
-        var selectedLabel = document.getElementById("wiz-selected-date-label");
-        var cutoffInput = document.getElementById("wiz-cutoff");
-        var allowRefundsCheck = document.getElementById("wiz-allow-refunds");
-        var refundInput = document.getElementById("wiz-refund-deadline");
-        var refundBox = document.getElementById("wiz-refund-box");
-        var refundHelpOn = document.getElementById("wiz-refund-help-on");
-        var refundHelpOff = document.getElementById("wiz-refund-help-off");
-        var maxRollsInput = document.getElementById("wiz-max-rolls");
-        var titleInput = document.getElementById("wiz-title");
-        var calendarEl = document.getElementById("wizard-calendar");
-        var fcInstance = null;
+        const canPick = (iso) => (editing || iso >= today) && !taken.has(iso) && !daysOff.has(iso);
 
-        // Track manual user edits on auto-filled fields
-        ["wiz-email-subject", "wiz-email-headline", "wiz-cutoff", "wiz-refund-deadline", "wiz-title"].forEach(function (id) {
-            var el = document.getElementById(id);
-            if (el) el.addEventListener("input", function () { el.dataset.userEdited = "true"; });
-        });
-
-        function computeDefaultRefund(cutoffIso, pickupIso) {
-            var todayIso = calendarEl ? calendarEl.dataset.today : "";
-            var baseIso = cutoffIso || pickupIso;
-            if (!baseIso) return "";
-            var def = shiftIsoDate(baseIso, -3, todayIso);
-            if (cutoffIso && def > cutoffIso) def = cutoffIso;
-            return def;
-        }
-
-        function syncRefundState() {
-            var enabled = !!(allowRefundsCheck && allowRefundsCheck.checked);
-            if (refundInput) {
-                refundInput.disabled = !enabled;
-                if (enabled && !refundInput.value) {
-                    refundInput.value = computeDefaultRefund(cutoffInput ? cutoffInput.value : "", dateInput ? dateInput.value : "");
-                }
-            }
-            var hasActiveWindow = enabled && refundInput && !!refundInput.value;
-            if (refundBox) refundBox.classList.toggle("is-refunds-off", !hasActiveWindow);
-            if (refundHelpOn) refundHelpOn.hidden = !hasActiveWindow;
-            if (refundHelpOff) refundHelpOff.hidden = hasActiveWindow;
-        }
-
-        if (cutoffInput) {
-            cutoffInput.addEventListener("input", function () {
-                if (refundInput && !refundInput.dataset.userEdited && allowRefundsCheck && allowRefundsCheck.checked) {
-                    refundInput.value = computeDefaultRefund(cutoffInput.value, dateInput ? dateInput.value : "");
-                    syncRefundState();
-                }
-            });
-        }
-
-        function paintSelectedCalendarCell() {
-            if (!calendarEl) return;
-            var selectedIso = dateInput ? dateInput.value : "";
-            var takenSet = {};
-            try {
-                (JSON.parse(calendarEl.dataset.taken || "[]") || []).forEach(function (d) { takenSet[d] = true; });
-            } catch (_) { }
-
-            calendarEl.querySelectorAll(".fc-daygrid-day").forEach(function (cell) {
-                var iso = cell.getAttribute("data-date");
-                cell.classList.toggle("wiz-cell-selected", !!iso && iso === selectedIso);
-                cell.classList.toggle("wiz-cell-taken", !!iso && !!takenSet[iso]);
-            });
-        }
-
-        function selectDate(iso) {
-            if (!iso || !dateInput) return;
+        function chooseDate(iso) {
+            if (!canPick(iso)) return;
+            const previous = dateInput.value;
             dateInput.value = iso;
-            var dt = parseIsoDate(iso);
-            var todayIso = calendarEl ? calendarEl.dataset.today : "";
-            if (dt && selectedLabel) {
-                selectedLabel.textContent = dt.toLocaleDateString("en-US", {
-                    weekday: "long", month: "long", day: "numeric", year: "numeric"
-                });
-            }
-
-            if (dt) {
-                var shortLabel = dt.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-                var dow = dt.toLocaleDateString("en-US", { weekday: "long" });
-                var subjectInput = document.getElementById("wiz-email-subject");
-                var headlineInput = document.getElementById("wiz-email-headline");
-                if (subjectInput && !subjectInput.dataset.userEdited) {
-                    subjectInput.value = "Fresh cinnamon rolls open for pickup \u2014 " + shortLabel + "!";
-                }
-                if (headlineInput && !headlineInput.dataset.userEdited) {
-                    headlineInput.value = shortLabel + " Bake Is Open";
-                }
-                if (titleInput && !titleInput.dataset.userEdited && calendarEl && calendarEl.dataset.editing !== "true") {
-                    titleInput.value = dow + " Bake";
+            const weekday = words(iso, {weekday: "long"});
+            const day = words(iso, {weekday: "long", month: "long", day: "numeric"});
+            if (!editing) follow("wiz-title", `${weekday} Bake`);
+            follow("wiz-email-subject", `Fresh cinnamon rolls open for pickup — ${day}!`);
+            follow("wiz-email-headline", `${day} Bake Is Open`);
+            if (previous) {
+                for (const id of ["wiz-cutoff", "wiz-refund-deadline"]) {
+                    const input = byId(id);
+                    if (!input.value) continue;
+                    const moved = addDays(iso, daysBetween(previous, input.value));
+                    follow(id, moved < today ? today : moved);
                 }
             }
-
-            if (cutoffInput && !cutoffInput.dataset.userEdited) {
-                cutoffInput.value = shiftIsoDate(iso, -2, todayIso);
-            }
-            if (refundInput && !refundInput.dataset.userEdited && allowRefundsCheck && allowRefundsCheck.checked) {
-                refundInput.value = computeDefaultRefund(cutoffInput ? cutoffInput.value : "", iso);
-            }
-
-            paintSelectedCalendarCell();
-            syncRefundState();
-            updateSummaryAndPreview();
+            leaveOutOfSeason(iso);
+            refresh();
         }
 
-        if (calendarEl && window.FullCalendar) {
-            var todayIso = calendarEl.dataset.today || formatIsoDate(new Date());
-            var initialIso = (dateInput && dateInput.value) || calendarEl.dataset.selected || todayIso;
-            var isEditing = calendarEl.dataset.editing === "true";
-            var takenDates = [];
-            try { takenDates = JSON.parse(calendarEl.dataset.taken || "[]") || []; } catch (_) { }
-            var takenLookup = {};
-            takenDates.forEach(function (d) { takenLookup[d] = true; });
-
-            fcInstance = new window.FullCalendar.Calendar(calendarEl, {
-                initialView: "dayGridMonth",
-                initialDate: initialIso,
-                height: "auto",
-                fixedWeekCount: false,
-                headerToolbar: {
-                    left: "title",
-                    center: "",
-                    right: "today prev,next"
-                },
-                events: takenDates.map(function (d) {
-                    return {
-                        start: d,
-                        allDay: true,
-                        display: "background",
-                        title: "Scheduled",
-                        classNames: ["wiz-day-taken"]
-                    };
-                }),
-                datesSet: function () {
-                    paintSelectedCalendarCell();
-                },
-                dateClick: function (info) {
-                    var clicked = info.dateStr;
-                    if (!isEditing && clicked < todayIso) return;
-                    if (takenLookup[clicked]) return;
-                    selectDate(clicked);
-                }
-            });
-            fcInstance.render();
-            paintSelectedCalendarCell();
+        // A bake that isn't in season that day can't be sold, so it steps aside and comes back if the day changes again.
+        function leaveOutOfSeason(iso) {
+            const season = seasons.find(([from, to]) => iso >= from && iso <= to)?.[2];
+            for (const card of cards) {
+                const keys = list(card.dataset.seasons);
+                const box = card.querySelector("[data-wiz-select]");
+                const out = keys.length > 0 && !keys.includes(season);
+                if (out && box.checked) card.dataset.wanted = "true";
+                box.checked = !out && (box.checked || card.dataset.wanted === "true");
+                box.disabled = out;
+                if (!out) delete card.dataset.wanted;
+                card.classList.toggle("is-off-season", out);
+                card.querySelector("[data-wiz-off-season]").hidden = !out;
+            }
         }
 
-        function showStep(step) {
-            form.querySelectorAll("[data-wizard-pane]").forEach(function (pane) {
-                pane.hidden = Number(pane.dataset.wizardPane) !== step;
-            });
-            form.querySelectorAll("[data-wizard-goto]").forEach(function (btn) {
-                if (!btn.classList.contains("wizard-step-tab")) return;
-                var n = Number(btn.dataset.wizardGoto);
-                btn.classList.toggle("is-active", n === step);
-                btn.classList.toggle("is-done", n < step);
-            });
-            if (step === 1 && fcInstance) {
-                window.setTimeout(function () {
-                    fcInstance.updateSize();
-                    paintSelectedCalendarCell();
-                }, 20);
-            }
-            updateSummaryAndPreview();
-            window.scrollTo({ top: 0, behavior: "smooth" });
+        // Hidden fields are switched off, so a forgotten number in one can't block saving.
+        function show(element, visible) {
+            element.hidden = !visible;
+            element.querySelectorAll("input").forEach((input) => input.disabled = !visible);
         }
 
-        form.addEventListener("click", function (e) {
-            var gotoBtn = e.target.closest("[data-wizard-goto]");
-            if (gotoBtn) {
-                showStep(Number(gotoBtn.dataset.wizardGoto));
-                return;
-            }
+        function readCard(card) {
+            const find = (name) => card.querySelector(`[data-wiz-${name}]`);
+            const selected = find("select").checked;
+            const onSale = find("sale-toggle").checked;
+            const regular = Number(card.dataset.regularCents);
+            const total = wholeNumber(totalInput);
+            const limit = wholeNumber(find("stock"));
+            const sale = Math.round(Number(find("sale-price").value) * 100);
+            const goodSale = onSale && sale > 0 && sale < regular;
 
-            var stockPreset = e.target.closest("[data-stock-preset]");
-            if (stockPreset) {
-                var card = stockPreset.closest("[data-wiz-product]");
-                var stockInput = card && card.querySelector("[data-wiz-stock]");
-                if (stockInput) {
-                    stockInput.value = stockPreset.dataset.stockPreset;
-                    updateSummaryAndPreview();
-                }
-                return;
+            card.classList.toggle("is-selected", selected);
+            show(find("config"), selected);
+            if (selected) {
+                show(find("sale-fields"), onSale);
+                show(find("vol-fields"), card.querySelector("[data-wiz-vol-mode]:checked")?.value === "custom");
             }
+            find("sale-savings").textContent = goodSale
+                ? `${money.format((regular - sale) / 100)} off`
+                : sale >= regular ? `Must be under ${money.format(regular / 100)}` : "";
+            const tooMany = Boolean(total && limit > total);
+            find("cap-warning").hidden = !tooMany;
+            find("cap-warning").textContent = tooMany ? `That's more than the ${total} rolls you can make that day.` : "";
+            find("note").textContent = [limit && `${limit} max`, goodSale && `${money.format(sale / 100)} sale`].filter(Boolean).join(" · ");
+            return {selected, limit, name: card.dataset.productName, regular, price: goodSale ? sale : regular, most: wholeNumber(find("max"))};
+        }
 
-            var heroPick = e.target.closest("[data-hero-pick]");
-            if (heroPick) {
-                var hidden = document.getElementById("wiz-hero-selected");
-                if (hidden) hidden.value = heroPick.dataset.heroPick || "";
-                form.querySelectorAll("[data-hero-pick]").forEach(function (b) {
-                    b.classList.toggle("is-active", b === heroPick);
-                });
-                var heroImg = document.getElementById("preview-hero-img");
-                if (heroImg) {
-                    var url = heroPick.dataset.heroUrl;
-                    if (url) {
-                        heroImg.src = url;
-                        heroImg.hidden = false;
-                    } else {
-                        heroImg.hidden = true;
-                        heroImg.removeAttribute("src");
-                    }
-                }
-                return;
+        function refresh() {
+            const iso = dateInput.value;
+            const lineup = cards.map(readCard).filter((bake) => bake.selected);
+            const total = wholeNumber(totalInput);
+            const shown = byId("wiz-published").checked;
+            const emailing = byId("wiz-send-email").checked && "ready" in byId("wiz-send-email").dataset;
+            const hours = ["wiz-start-time", "wiz-end-time"].map((id) => byId(id).selectedOptions[0]?.textContent).join(" – ");
+            const weeks = Number(form.elements["Input.RepeatWeeks"]?.value || 0) + 1;
+
+            byId("wiz-selected-date-label").textContent = iso
+                ? words(iso, {weekday: "long", month: "long", day: "numeric", year: "numeric"}) : "Pick a day";
+            byId("wizard-capacity-summary").textContent = plural(lineup.length, "bake") + " chosen";
+            byId("wiz-refund-box").hidden = !byId("wiz-allow-refunds").checked;
+            byId("wiz-refund-deadline").disabled = !byId("wiz-allow-refunds").checked;
+            byId("wiz-email-builder").hidden = !byId("wiz-send-email").checked;
+            byId("wiz-send-email").disabled = !shown;
+            byId("wiz-summary").textContent = !iso ? "Pick a day to start."
+                : lineup.length === 0 ? "Tap at least one bake."
+                : [
+                    words(iso, {weekday: "short", month: "short", day: "numeric"}) + (weeks > 1 ? ` and the ${plural(weeks - 1, "week")} after` : ""),
+                    hours,
+                    plural(lineup.length, "bake"),
+                    total ? `up to ${total} rolls` : "no roll limit",
+                    shown ? emailing && "email goes out now" : "hidden from customers"
+                ].filter(Boolean).join(" · ");
+            byId("wiz-submit-label").textContent = shown || editing ? buttonText : "Save for later";
+            form.querySelectorAll("[data-pick-date]").forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.pickDate === iso));
+            form.querySelectorAll("[data-total]").forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.total === totalInput.value));
+            paintDays();
+            previewEmail(iso, hours, lineup);
+        }
+
+        function previewEmail(iso, hours, lineup) {
+            byId("preview-subject").textContent = byId("wiz-email-subject").value || "(No subject)";
+            byId("preview-headline").textContent = byId("wiz-email-headline").value || byId("wiz-email-subject").value;
+            byId("preview-body").textContent = byId("wiz-email-body").value;
+            byId("preview-cta").textContent = byId("wiz-email-cta").value || "Reserve your rolls";
+            byId("preview-pickup-box").hidden = !byId("wiz-inc-info").checked;
+            byId("preview-date-line").textContent = byId("wiz-selected-date-label").textContent;
+            byId("preview-window-line").textContent = hours;
+            byId("preview-menu-block").hidden = !byId("wiz-inc-menu").checked || lineup.length === 0;
+            byId("preview-menu-list").replaceChildren(...lineup.map((bake) => {
+                const row = document.createElement("div");
+                row.className = "d-flex justify-content-between py-1 border-bottom";
+                const name = document.createElement("strong");
+                name.textContent = bake.name + (bake.most ? ` (up to ${bake.most} each)` : "");
+                const price = document.createElement("span");
+                price.textContent = money.format(bake.price / 100) + (bake.price < bake.regular ? " · on sale" : "");
+                row.append(name, price);
+                return row;
+            }));
+        }
+
+        function paintDays() {
+            board.querySelectorAll(".fc-daygrid-day").forEach((cell) => {
+                const iso = cell.dataset.date;
+                const free = canPick(iso);
+                cell.classList.toggle("is-chosen", iso === dateInput.value);
+                cell.classList.toggle("is-pickable", free);
+                if (free) cell.tabIndex = 0;
+            });
+        }
+
+        function showPhoto(url) {
+            const photo = byId("preview-hero-img");
+            photo.hidden = !url;
+            if (url) photo.src = url;
+            else photo.removeAttribute("src");
+        }
+
+        form.addEventListener("click", (event) => {
+            const day = event.target.closest("[data-pick-date]");
+            if (day) {
+                chooseDate(day.dataset.pickDate);
+                calendar?.gotoDate(day.dataset.pickDate);
+            }
+            const amount = event.target.closest("[data-total]");
+            if (amount) {
+                totalInput.value = amount.dataset.total;
+                refresh();
+            }
+            const photo = event.target.closest("[data-hero-pick]");
+            if (photo) {
+                byId("wiz-hero-selected").value = photo.dataset.heroPick;
+                form.querySelectorAll("[data-hero-pick]").forEach((b) => b.classList.toggle("is-active", b === photo));
+                showPhoto(photo.dataset.heroUrl);
             }
         });
-
-        var uploadInput = document.getElementById("wiz-hero-upload");
-        if (uploadInput) {
-            uploadInput.addEventListener("change", function () {
-                var heroImg = document.getElementById("preview-hero-img");
-                if (!heroImg) return;
-                if (uploadInput.files && uploadInput.files[0]) {
-                    heroImg.src = URL.createObjectURL(uploadInput.files[0]);
-                    heroImg.hidden = false;
-                }
-            });
-        }
-
-        form.addEventListener("change", function (e) {
-            if (e.target.id === "wiz-allow-refunds" || e.target.id === "wiz-refund-deadline") {
-                syncRefundState();
-                return;
-            }
-            if (e.target.matches("[data-wiz-select]")) {
-                var card = e.target.closest("[data-wiz-product]");
-                var checked = e.target.checked;
-                card.classList.toggle("is-selected", checked);
-                var cfg = card.querySelector("[data-wiz-config]");
-                var pill = card.querySelector("[data-wiz-pill]");
-                if (cfg) cfg.hidden = !checked;
-                if (pill) pill.hidden = !checked;
-                updateSummaryAndPreview();
-            } else if (e.target.matches("[data-wiz-sale-toggle]")) {
-                var saleCard = e.target.closest("[data-wiz-product]");
-                var fields = saleCard.querySelector("[data-wiz-sale-fields]");
-                if (fields) fields.hidden = !e.target.checked;
-                updateSummaryAndPreview();
-            } else if (e.target.matches("[data-wiz-vol-mode]")) {
-                var volCard = e.target.closest("[data-wiz-product]");
-                var volFields = volCard.querySelector("[data-wiz-vol-fields]");
-                if (volFields) volFields.hidden = e.target.value !== "custom";
-                updateSummaryAndPreview();
-            } else if (e.target.id === "wiz-send-email") {
-                var builder = document.getElementById("wiz-email-builder");
-                if (builder) builder.hidden = !e.target.checked;
-                updateSummaryAndPreview();
-            } else {
-                updateSummaryAndPreview();
+        byId("wiz-hero-upload").addEventListener("change", (event) => {
+            if (event.target.files[0]) showPhoto(URL.createObjectURL(event.target.files[0]));
+        });
+        board.addEventListener("keydown", (event) => {
+            const cell = event.target.closest(".fc-daygrid-day");
+            if (cell && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                chooseDate(cell.dataset.date);
             }
         });
+        form.addEventListener("input", refresh);
+        form.addEventListener("change", refresh);
 
-        form.addEventListener("input", function (e) {
-            if (e.target.id === "wiz-refund-deadline") {
-                syncRefundState();
-            }
-            updateSummaryAndPreview();
+        // The browser can't point at a mistake inside a closed section, so open it first.
+        form.addEventListener("invalid", (event) => {
+            for (let box = event.target.closest("details"); box; box = box.parentElement.closest("details")) box.open = true;
+        }, true);
+
+        const calendar = window.FullCalendar && new FullCalendar.Calendar(board, {
+            initialView: "dayGridMonth",
+            initialDate: dateInput.value || today,
+            height: "auto",
+            fixedWeekCount: false,
+            headerToolbar: {left: "title", center: "", right: "prev,next"},
+            events: [...taken].map((d) => ({start: d, title: "Pickup", display: "background"}))
+                .concat([...daysOff].map((d) => ({start: d, title: "Off", display: "background"}))),
+            datesSet: paintDays,
+            dateClick: (info) => chooseDate(info.dateStr)
         });
-
-        function updateSummaryAndPreview() {
-            var selectedCount = 0;
-            var totalCappedRolls = 0;
-            var anyUncapped = false;
-            var dayMaxRolls = maxRollsInput && maxRollsInput.value ? parseInt(maxRollsInput.value, 10) : null;
-            var menuItems = [];
-
-            form.querySelectorAll("[data-wiz-product]").forEach(function (card) {
-                var selectBox = card.querySelector("[data-wiz-select]");
-                var stockInput = card.querySelector("[data-wiz-stock]");
-                var capWarning = card.querySelector("[data-wiz-cap-warning]");
-                var maxInput = card.querySelector("[data-wiz-max]");
-                var saleToggle = card.querySelector("[data-wiz-sale-toggle]");
-                var salePriceInput = card.querySelector("[data-wiz-sale-price]");
-                var savingsLabel = card.querySelector("[data-wiz-sale-savings]");
-                var regularCents = Number(card.dataset.regularCents || 0);
-
-                var effectiveCents = regularCents;
-                var isOnSale = false;
-                if (saleToggle && saleToggle.checked && salePriceInput) {
-                    var parsedSale = Math.round(Number(salePriceInput.value) * 100);
-                    if (parsedSale > 0 && parsedSale < regularCents) {
-                        effectiveCents = parsedSale;
-                        isOnSale = true;
-                        var pct = Math.round((regularCents - parsedSale) * 100 / regularCents);
-                        if (savingsLabel) savingsLabel.textContent = "Save " + usd.format((regularCents - parsedSale) / 100) + " (" + pct + "% off)";
-                    } else if (savingsLabel) {
-                        savingsLabel.textContent = salePriceInput.value ? "Must be below " + usd.format(regularCents / 100) : "";
-                    }
-                } else if (savingsLabel) {
-                    savingsLabel.textContent = "";
-                }
-
-                var rawCap = stockInput && stockInput.value ? parseInt(stockInput.value, 10) : null;
-                var exceedsDayCap = !!(dayMaxRolls && dayMaxRolls > 0 && rawCap && rawCap > dayMaxRolls);
-                if (capWarning) {
-                    capWarning.hidden = !exceedsDayCap;
-                    if (exceedsDayCap) {
-                        capWarning.textContent = "Cannot exceed pickup date max (" + dayMaxRolls + " rolls).";
-                    }
-                }
-
-                if (selectBox && selectBox.checked) {
-                    selectedCount++;
-                    if (rawCap && rawCap > 0) {
-                        totalCappedRolls += rawCap;
-                    } else {
-                        anyUncapped = true;
-                    }
-                    menuItems.push({
-                        name: card.dataset.productName || "",
-                        qty: rawCap && rawCap > 0 ? rawCap : null,
-                        maxPerOrder: maxInput && maxInput.value ? parseInt(maxInput.value, 10) : null,
-                        regularCents: regularCents,
-                        effectiveCents: effectiveCents,
-                        isOnSale: isOnSale
-                    });
-                }
-            });
-
-            var summaryEl = document.getElementById("wizard-capacity-summary");
-            if (summaryEl) {
-                summaryEl.textContent = selectedCount + " flavor" + (selectedCount === 1 ? "" : "s") + " on lineup";
-            }
-
-            var subj = document.getElementById("wiz-email-subject");
-            var head = document.getElementById("wiz-email-headline");
-            var body = document.getElementById("wiz-email-body");
-            var cta = document.getElementById("wiz-email-cta");
-            var startSel = document.getElementById("wiz-start-time");
-            var endSel = document.getElementById("wiz-end-time");
-            var incMenu = document.getElementById("wiz-inc-menu");
-            var incInfo = document.getElementById("wiz-inc-info");
-
-            var pSubj = document.getElementById("preview-subject");
-            var pHead = document.getElementById("preview-headline");
-            var pBody = document.getElementById("preview-body");
-            var pCta = document.getElementById("preview-cta");
-            var pDate = document.getElementById("preview-date-line");
-            var pWin = document.getElementById("preview-window-line");
-            var pPickupBox = document.getElementById("preview-pickup-box");
-            var pMenuBlock = document.getElementById("preview-menu-block");
-            var pMenuList = document.getElementById("preview-menu-list");
-
-            if (pSubj && subj) pSubj.textContent = subj.value || "(No subject)";
-            if (pHead && head) pHead.textContent = head.value || (subj ? subj.value : "");
-            if (pBody && body) pBody.textContent = body.value || "";
-            if (pCta && cta) pCta.textContent = cta.value || "Reserve your rolls";
-
-            if (pPickupBox && incInfo) pPickupBox.hidden = !incInfo.checked;
-            if (pDate && dateInput && dateInput.value) {
-                var dt = parseIsoDate(dateInput.value);
-                if (dt) {
-                    pDate.textContent = dt.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-                }
-            }
-            if (pWin) {
-                var startLabel = startSel && startSel.selectedOptions[0] ? startSel.selectedOptions[0].textContent : "";
-                var endLabel = endSel && endSel.selectedOptions[0] ? endSel.selectedOptions[0].textContent : "";
-                pWin.textContent = (startLabel && endLabel) ? (startLabel + " \u2013 " + endLabel) : "Free local pickup";
-            }
-
-            if (pMenuBlock && incMenu) pMenuBlock.hidden = !incMenu.checked || menuItems.length === 0;
-            if (pMenuList) {
-                pMenuList.replaceChildren();
-                menuItems.forEach(function (item) {
-                    var row = document.createElement("div");
-                    row.className = "d-flex justify-content-between align-items-center py-1 border-bottom";
-                    var left = document.createElement("div");
-                    var title = document.createElement("strong");
-                    title.textContent = item.name;
-                    var sub = document.createElement("div");
-                    sub.className = "text-muted";
-                    sub.style.fontSize = "12px";
-                    sub.textContent = (item.qty ? item.qty + " max" : "Available") + (item.maxPerOrder ? " · max " + item.maxPerOrder + "/order" : "");
-                    left.appendChild(title);
-                    left.appendChild(sub);
-
-                    var right = document.createElement("div");
-                    right.className = "text-nowrap";
-                    if (item.isOnSale) {
-                        var badge = document.createElement("span");
-                        badge.className = "status-pill status-SoldOut me-1";
-                        badge.textContent = "Sale";
-                        right.appendChild(badge);
-                        var del = document.createElement("del");
-                        del.className = "text-muted me-1";
-                        del.textContent = usd.format(item.regularCents / 100);
-                        right.appendChild(del);
-                    }
-                    var price = document.createElement("strong");
-                    price.textContent = usd.format(item.effectiveCents / 100) + "/roll";
-                    right.appendChild(price);
-
-                    row.appendChild(left);
-                    row.appendChild(right);
-                    pMenuList.appendChild(row);
-                });
-            }
-        }
-
-        syncRefundState();
-        updateSummaryAndPreview();
+        calendar?.render();
+        if (dateInput.value) leaveOutOfSeason(dateInput.value);
+        refresh();
     }
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initWizard);
-    } else {
-        initWizard();
-    }
-    document.addEventListener("htmx:afterSettle", initWizard);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+    else start();
+    document.addEventListener("htmx:afterSettle", start);
 })();

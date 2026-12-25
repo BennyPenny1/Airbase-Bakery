@@ -32,8 +32,7 @@ public class PlannerModel(
         int? StockLimit,
         int? RemainingStock,
         bool IsOnMenu,
-        bool HasRecipe,
-        int RecipeIngredientCount);
+        bool HasRecipe);
 
     public sealed record GroceryBreakdownPart(string ProductName, decimal Quantity);
 
@@ -201,8 +200,7 @@ public class PlannerModel(
                 StockLimit: menuItem.Item.StockLimit,
                 RemainingStock: menuItem.RemainingStock,
                 IsOnMenu: true,
-                HasRecipe: ingCount > 0,
-                RecipeIngredientCount: ingCount));
+                HasRecipe: ingCount > 0));
         }
 
         foreach ((int pidExtra, (int reg, int cust)) in rollsByProductId.OrderByDescending(kv => kv.Value.Regular + kv.Value.Custom))
@@ -228,8 +226,7 @@ public class PlannerModel(
                 StockLimit: null,
                 RemainingStock: null,
                 IsOnMenu: false,
-                HasRecipe: ingCount > 0,
-                RecipeIngredientCount: ingCount));
+                HasRecipe: ingCount > 0));
         }
 
         foreach ((string displayName, int reg, int cust) in unlinkedByName.Values.OrderByDescending(v => v.Regular + v.Custom))
@@ -244,8 +241,7 @@ public class PlannerModel(
                 StockLimit: null,
                 RemainingStock: null,
                 IsOnMenu: false,
-                HasRecipe: false,
-                RecipeIngredientCount: 0));
+                HasRecipe: false));
         }
 
         BakingBreakdown = rows;

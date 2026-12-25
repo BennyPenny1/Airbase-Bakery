@@ -1,0 +1,32 @@
+.pickup-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+    gap: 16px;
+}
+
+.pickup-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.sold-meter {
+    display: block;
+    width: 100%;
+    height: 8px;
+    border: 0;
+    background: var(--color-surface-tint);
+    appearance: none;
+}
+
+.sold-meter::-webkit-progress-bar {
+    background: var(--color-surface-tint);
+}
+
+.sold-meter::-webkit-progress-value {
+    background: var(--color-secondary);
+}
+
+.sold-meter::-moz-progress-bar {
+    background: var(--color-secondary);
+}

@@ -1,0 +1,36 @@
+/* Questions such as "Delete this?", built by site.js. */
+.ask {
+    width: min(460px, calc(100vw - 32px));
+    padding: 28px;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
+    color: var(--color-primary);
+}
+
+.ask::backdrop {
+    background: color-mix(in srgb, var(--color-primary) 60%, transparent);
+}
+
+.ask__title {
+    margin: 0;
+    font-family: var(--font-1);
+    font-size: 1.6rem;
+    font-weight: 500;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.ask__text {
+    margin: 12px 0 0;
+}
+
+.ask__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.ask__actions .btn {
+    flex: 1 1 auto;
+}

@@ -1,0 +1,128 @@
+/* Month calendars (FullCalendar) on the owner pages. */
+.bake-calendar {
+    --fc-border-color: var(--color-border-soft);
+    --fc-button-bg-color: var(--color-primary);
+    --fc-button-border-color: var(--color-primary);
+    --fc-button-text-color: var(--color-surface);
+    --fc-button-hover-bg-color: var(--color-primary);
+    --fc-button-hover-border-color: var(--color-primary);
+    --fc-button-active-bg-color: var(--color-primary);
+    --fc-button-active-border-color: var(--color-primary);
+    --fc-today-bg-color: var(--color-surface-brass);
+    --fc-highlight-color: var(--color-surface-brass);
+    font-family: var(--font-2);
+}
+
+.bake-calendar a {
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+.bake-calendar .fc-button {
+    border-radius: 0;
+}
+
+.bake-calendar .fc-toolbar-title {
+    font-family: var(--font-1);
+    font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+    font-weight: 500;
+}
+
+.bake-calendar .fc-scrollgrid-section > th {
+    background: none;
+}
+
+.bake-calendar .fc-col-header-cell-cushion {
+    padding: 8px 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.bake-calendar .fc-daygrid-day-number {
+    padding: 8px;
+    font-variant-numeric: lining-nums;
+    font-weight: 600;
+}
+
+.bake-calendar .fc-day-other .fc-daygrid-day-top {
+    opacity: 1;
+}
+
+.bake-calendar .fc-day-past .fc-daygrid-day-number,
+.bake-calendar .fc-day-other .fc-daygrid-day-number {
+    color: var(--color-muted);
+    font-weight: 400;
+}
+
+.bake-calendar .fc-daygrid-day.is-pickable {
+    cursor: pointer;
+}
+
+.bake-calendar .fc-daygrid-day.is-pickable:hover {
+    background: var(--color-surface-tint);
+}
+
+.bake-calendar .fc-daygrid-day:focus-visible {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: -2px;
+}
+
+.bake-calendar .fc-daygrid-day.is-chosen {
+    background: var(--color-secondary);
+}
+
+.bake-calendar .is-chosen .fc-daygrid-day-number {
+    color: var(--color-surface);
+}
+
+.bake-calendar .fc-bg-event {
+    background: var(--color-surface-tint);
+    opacity: 1;
+}
+
+.bake-calendar .fc-bg-event .fc-event-title {
+    position: absolute;
+    inset: auto 0 0;
+    margin: 0;
+    padding: 4px 6px;
+    color: var(--color-primary);
+    font-size: 0.75rem;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.bake-calendar .fc-daygrid-event {
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 0;
+    background: var(--color-primary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: normal;
+}
+
+.bake-calendar .fc-daygrid-event .fc-event-title {
+    color: var(--color-surface);
+}
+
+.bake-calendar .fc-list-event-title a {
+    color: inherit;
+}
+
+@media (max-width: 575.98px) {
+    .bake-calendar .fc-header-toolbar {
+        gap: 8px;
+    }
+
+    .bake-calendar .fc-daygrid-day-number {
+        padding: 4px;
+    }
+
+    .bake-calendar .fc-daygrid-event,
+    .bake-calendar .fc-bg-event .fc-event-title {
+        padding: 2px;
+        font-size: 0.6875rem;
+        overflow-wrap: anywhere;
+    }
+}
