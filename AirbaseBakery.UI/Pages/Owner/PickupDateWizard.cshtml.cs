@@ -325,7 +325,7 @@ public class PickupDateWizardModel(
 
     private bool IsFree(DateOnly date) => !ExistingDates.Contains(date) && !DaysOff.Contains(date);
 
-    /// <summary>The date being edited as it is saved now, and the bakes on it. They can stay when they go out of season, but customers don't see them then.</summary>
+    /// <summary>The date being edited as it is saved now, and the bakes on it. They stay when they go out of season.</summary>
     public DateOnly? SavedDate { get; private set; }
 
     public HashSet<int> SavedProductIds { get; private set; } = [];
@@ -471,14 +471,6 @@ public class PickupDateWizardModel(
         foreach (ProductSelectionInput sel in selectedItems)
         {
             Product product = catalogById[sel.ProductId];
-            bool alreadyOnThatDay = Input.Date == SavedDate && SavedProductIds.Contains(product.Id);
-            if (Input.Date is { } pickupDate && !alreadyOnThatDay && !product.IsInSeason(pickupDate))
-            {
-                ModelState.AddModelError(
-                    string.Empty,
-                    $"{product.Name} is out of season on {Format.LongDate(pickupDate)}. Take it off the lineup or change its seasons.");
-            }
-
             if (sel.StockLimit is <= 0)
             {
                 ModelState.AddModelError(string.Empty, $"{product.Name}: rolls you can make must be at least 1, or blank for no limit.");
@@ -600,10 +592,10 @@ public class PickupDateWizardModel(
             (pickupDay, successMsg) = AddDates(selectedItems, catalogById);
         }
 
-        List<string> unseen = selectedItems.Select(i => catalogById[i.ProductId]).Where(p => !p.IsInSeason(pickupDay.Date)).Select(p => p.Name).ToList();
-        if (unseen.Count > 0)
+        List<string> outOfSeason = selectedItems.Select(i => catalogById[i.ProductId]).Where(p => !p.IsInSeason(pickupDay.Date)).Select(p => p.Name).ToList();
+        if (outOfSeason.Count > 0)
         {
-            successMsg += $" Customers can't see {string.Join(", ", unseen)}, because {(unseen.Count == 1 ? "it's" : "they're")} out of season that day.";
+            successMsg += $" Out of season that day, so sold without a season label: {string.Join(", ", outOfSeason)}.";
         }
 
         if (filledCutoff)
@@ -688,7 +680,7 @@ public class PickupDateWizardModel(
         return RedirectToPage("/Owner/PickupDates");
     }
 
-    /// <summary>Adds the chosen day and any weekly repeats, leaving out weeks that are taken, off, or have nothing in season.</summary>
+    /// <summary>Adds the chosen day and any weekly repeats, leaving out weeks that are taken, off, or have nothing to sell. A bake whose season ends drops off; one the owner added out of season stays.</summary>
     private (PickupDay First, string Message) AddDates(List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
     {
         PickupDay? first = null;
@@ -697,15 +689,17 @@ public class PickupDateWizardModel(
         for (int week = 0; week <= Input.RepeatWeeks; week++)
         {
             DateOnly date = Input.Date!.Value.AddDays(week * 7);
-            List<ProductSelectionInput> inSeason = items.Where(i => catalog[i.ProductId].IsInSeason(date)).ToList();
-            if (week > 0 && (!IsFree(date) || inSeason.Count == 0))
+            List<ProductSelectionInput> lineup = items
+                .Where(i => catalog[i.ProductId].IsInSeason(date) || !catalog[i.ProductId].IsInSeason(Input.Date!.Value))
+                .ToList();
+            if (week > 0 && (!IsFree(date) || lineup.Count == 0))
             {
                 skipped.Add(date);
                 continue;
             }
 
             var day = new PickupDay { CreatedAt = clock.GetUtcNow() };
-            Apply(day, date, inSeason, catalog);
+            Apply(day, date, lineup, catalog);
             db.PickupDays.Add(day);
             first ??= day;
             opened.Add(date);

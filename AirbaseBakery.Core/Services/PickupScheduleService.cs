@@ -299,9 +299,9 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
     private IQueryable<PickupDay> OpenToCustomers(IQueryable<PickupDay> days) =>
         days.Where(d => d.IsPublished && !db.BlockedDates.Any(b => b.Date == d.Date));
 
-    /// <summary>Customers never see or order a flavor that is hidden, not priced, or out of season, even on a scheduled date.</summary>
+    /// <summary>Customers never see or order a flavor that is put away or not priced, even on a scheduled date. One that is out of season is there because the owner chose it, so it sells like any other.</summary>
     private static void RemoveUnavailableFlavors(PickupDay day) =>
-        day.Items = day.Items.Where(i => i.Product.IsActiveInCatalog(day.Date) && i.Product.PriceCents > 0).ToList();
+        day.Items = day.Items.Where(i => i.Product.IsAvailable && i.Product.PriceCents > 0).ToList();
 
     private async Task<List<PickupDaySnapshot>> BuildSnapshotsAsync(
         List<PickupDay> days,

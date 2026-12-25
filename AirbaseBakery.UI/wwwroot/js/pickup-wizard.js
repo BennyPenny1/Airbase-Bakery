@@ -80,27 +80,36 @@
                 const moved = addDays(iso, -gap);
                 byId(id).value = moved < today ? today : moved;
             }
-            leaveOutOfSeason(iso);
+            followSeason(iso, false);
             refresh();
             window.markUnsaved(form);
         }
 
-        // A bake that isn't in season that day can't be sold, so it steps aside and comes back if the day changes again.
-        function leaveOutOfSeason(iso) {
+        // A bake steps aside when it isn't in season that day, and comes back if the day changes again. The owner can
+        // still tick it, and then it stays.
+        function followSeason(iso, isFirst) {
             const season = seasons.find(([from, to]) => iso >= from && iso <= to)?.[2];
             for (const card of cards) {
                 const keys = list(card.dataset.seasons);
                 const box = card.querySelector("[data-wiz-select]");
                 const keeps = card.dataset.onLineup === "true" && iso === board.dataset.saved;
                 const unseen = keys.length > 0 && !keys.includes(season);
-                const out = unseen && !keeps;
+                if (isFirst && unseen && box.checked) card.dataset.byHand = "true";
+                const out = unseen && !keeps && card.dataset.byHand !== "true";
                 if (out && box.checked) card.dataset.wanted = "true";
                 box.checked = !out && (box.checked || card.dataset.wanted === "true");
-                box.disabled = out;
                 if (!out) delete card.dataset.wanted;
-                card.classList.toggle("is-off-season", out);
+                card.dataset.offSeason = String(unseen);
                 card.querySelector("[data-wiz-off-season]").hidden = !unseen;
             }
+        }
+
+        for (const card of cards) {
+            card.querySelector("[data-wiz-select]").addEventListener("change", (event) => {
+                if (card.dataset.offSeason !== "true") return;
+                card.dataset.byHand = String(event.target.checked);
+                delete card.dataset.wanted;
+            });
         }
 
         // Hidden fields are switched off, so a forgotten number in one can't block saving.
@@ -259,7 +268,7 @@
             dateClick: (info) => chooseDate(info.dateStr)
         });
         calendar?.render();
-        if (dateInput.value) leaveOutOfSeason(dateInput.value);
+        if (dateInput.value) followSeason(dateInput.value, true);
         refresh();
     }
 

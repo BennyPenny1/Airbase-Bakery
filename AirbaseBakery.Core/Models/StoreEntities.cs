@@ -77,7 +77,7 @@ public class Product
     [MaxLength(64)]
     public string? TopDownImagePath { get; set; }
 
-    /// <summary>Keys of the <see cref="Seasons"/> this bake is sold in. Empty means all year.</summary>
+    /// <summary>Keys of the <see cref="Seasons"/> this bake is for; empty means all year. Out of season it only sells on the pickup dates the owner puts it on.</summary>
     public List<string> SeasonKeys { get; set; } = [];
 
     public bool IsSeasonal => SeasonKeys.Count > 0;
@@ -86,7 +86,7 @@ public class Product
     public bool IsInSeason(DateOnly date) =>
         !IsSeasonal || Seasons.On(date) is { } season && SeasonKeys.Contains(season.Key);
 
-    /// <summary>The season this bake is sold in on <paramref name="date"/>; null for a year-round bake.</summary>
+    /// <summary>The season this bake is labelled with on <paramref name="date"/>; null all year round or out of season.</summary>
     public Season? SeasonOn(DateOnly date) => IsSeasonal && IsInSeason(date) ? Seasons.On(date) : null;
 
     public bool IsActiveInCatalog(DateOnly date) => IsAvailable && IsInSeason(date);

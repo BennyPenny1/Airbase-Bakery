@@ -160,7 +160,7 @@
     background: var(--color-surface-tint);
 }
 
-.bake-pick.is-off-season {
+.bake-pick[data-off-season="true"]:not(.is-selected) {
     border-style: dashed;
     color: var(--color-muted);
 }

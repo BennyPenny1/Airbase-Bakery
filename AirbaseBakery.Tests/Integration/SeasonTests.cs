@@ -53,8 +53,8 @@ public class SeasonTests
         (await SaveAsync(AfterHalloween, pumpkin)).StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await factory.QueryDbAsync(db => db.PickupDayItems.SingleAsync())).ProductId.Should().Be(pumpkin);
 
-        (await (await SaveAsync(AfterHalloween, turkey)).Content.ReadAsStringAsync()).Should().Contain("Turkey Roll is out of season");
-        (await (await SaveAsync(AfterHalloween.AddDays(1), pumpkin)).Content.ReadAsStringAsync()).Should().Contain("Pumpkin Roll is out of season");
+        (await SaveAsync(AfterHalloween.AddDays(1), turkey)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.PickupDayItems.SingleAsync())).ProductId.Should().Be(turkey);
 
         Task<HttpResponseMessage> SaveAsync(DateOnly date, int bake) => owner.PostFormAsync(
             page,
@@ -175,12 +175,12 @@ public class SeasonTests
     }
 
     [Test]
-    public async Task SeasonalBakeCanOnlyBeReservedForPickupDatesInItsSeason()
+    public async Task OutOfSeasonABakeSellsLikeAnyOtherOnTheDatesTheOwnerPutItOn()
     {
         using StoreFactory factory = On(2027, 10, 8);
         int classic = await AddBakeAsync(factory, "Classic Roll");
         int pumpkin = await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
-        int peppermint = await AddBakeAsync(factory, "Peppermint Roll", "christmas");
+        await AddBakeAsync(factory, "Peppermint Roll", "christmas");
         await factory.WithDbAsync(async db =>
         {
             foreach (DateOnly date in new[] { InHalloween, AfterHalloween })
@@ -189,7 +189,7 @@ public class SeasonTests
                 {
                     Date = date,
                     IsPublished = true,
-                    Items = new[] { classic, pumpkin, peppermint }.Select(id => new PickupDayItem { ProductId = id, }).ToList()
+                    Items = new[] { classic, pumpkin }.Select(id => new PickupDayItem { ProductId = id, }).ToList()
                 });
             }
 
@@ -209,13 +209,14 @@ public class SeasonTests
         var schedule = scope.ServiceProvider.GetRequiredService<PickupScheduleService>();
         List<PickupDaySnapshot> days = await schedule.GetUpcomingPickupDaysAsync();
         days.Select(d => string.Join(", ", d.Items.Select(i => i.Product.Name)))
-            .Should().Equal("Classic Roll, Pumpkin Roll", "Classic Roll");
+            .Should().Equal("Classic Roll, Pumpkin Roll", "Classic Roll, Pumpkin Roll");
+        (await guest.GetStringAsync("/Catalog?date=" + AfterHalloween.ToString("yyyy-MM-dd"))).Should().Contain("Pumpkin Roll").And.NotContain("Seasonal ·");
+        (await guest.GetStringAsync("/CustomRequest")).Should().NotContain("Peppermint Roll", "it is on no date and out of season");
 
         var orders = scope.ServiceProvider.GetRequiredService<PickupOrders>();
         var cart = new Dictionary<int, int> { [pumpkin] = 1, };
         (await orders.CreateAsync("customer", InHalloween, cart)).Items.Should().ContainSingle();
-        await FluentActions.Awaiting(() => orders.CreateAsync("customer", AfterHalloween, cart))
-            .Should().ThrowAsync<ArgumentException>().WithMessage("*not on the lineup*");
+        (await orders.CreateAsync("customer", AfterHalloween, cart)).Items.Should().ContainSingle();
     }
 
     [Test]
@@ -243,22 +244,25 @@ public class SeasonTests
     }
 
     [Test]
-    public async Task PickupDateRejectsABakeThatIsOutOfSeason()
+    public async Task WeeklyRepeatsDropABakeWhoseSeasonEndsButKeepOneAddedOutOfSeason()
     {
         using StoreFactory factory = On(2027, 10, 8);
         int pumpkin = await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        (await (await ScheduleAsync(AfterHalloween)).Content.ReadAsStringAsync()).Should().Contain("Pumpkin Roll is out of season");
-        (await ScheduleAsync(InHalloween)).StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).Date.Should().Be(InHalloween);
+        DateOnly lastInSeason = AfterHalloween.AddDays(-7);
+        (await ScheduleAsync(lastInSeason)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).Date.Should().Be(lastInSeason);
+
+        (await ScheduleAsync(AfterHalloween)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.PickupDays.Where(d => d.Date > lastInSeason && d.Items.Any()).CountAsync())).Should().Be(2);
 
         Task<HttpResponseMessage> ScheduleAsync(DateOnly date) => owner.PostFormAsync(
             "/Owner/PickupDateWizard",
             new Dictionary<string, string>
             {
                 ["Input.Date"] = date.ToString("yyyy-MM-dd"), ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "12:00", ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Side door",
-                ["Input.IsPublished"] = "true", ["Input.Products[0].ProductId"] = pumpkin.ToString(),
+                ["Input.IsPublished"] = "true", ["Input.RepeatWeeks"] = "1", ["Input.Products[0].ProductId"] = pumpkin.ToString(),
                 ["Input.Products[0].Selected"] = "true"
             });
     }
