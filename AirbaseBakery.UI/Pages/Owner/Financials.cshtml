@@ -135,9 +135,6 @@
     }
     else
     {
-        string[] sankeyInTokens = ["var(--color-primary)", "var(--color-muted)", "var(--color-secondary)"];
-        // Profit keeps the accent to itself, so it stands out from the costs beside it.
-        string[] sankeyOutTokens = ["var(--color-primary)", "var(--color-muted)"];
         <div class="row g-3 align-items-center">
             <div class="col-6 col-md-3">
                 <h3 class="h6 text-muted mb-2">@(Model.EstimatedNet < 0 ? "Sales & shortfall" : "Revenue sources")</h3>
@@ -147,7 +144,7 @@
                         (string label, long cents) = Model.SankeyIn[i];
                         string token = string.Equals(label, "Uncovered costs", StringComparison.OrdinalIgnoreCase)
                             ? "var(--color-error)"
-                            : sankeyInTokens[i % sankeyInTokens.Length];
+                            : FinancialsModel.FlowColor(i);
                         <li data-cents="@cents" data-color="@token">
                             <span class="legend-dot" style="background: @token"></span>
                             <span>@label <strong class="d-block tabular-nums">@Format.Money(cents)</strong></span>
@@ -166,7 +163,7 @@
                         (string label, long cents) = Model.SankeyOut[i];
                         string token = label.StartsWith("Estimated net", StringComparison.OrdinalIgnoreCase)
                             ? "var(--color-secondary)"
-                            : sankeyOutTokens[i % sankeyOutTokens.Length];
+                            : FinancialsModel.FlowColor(i, besideProfit: true);
                         <li data-cents="@cents" data-color="@token">
                             <span class="legend-dot" style="background: @token"></span>
                             <span>@label <strong class="d-block tabular-nums">@Format.Money(cents)</strong></span>
@@ -177,6 +174,24 @@
         </div>
     }
 </section>
+
+@if (Model.Popular is { Count: > 0 } popular)
+{
+    <section class="panel mb-4" aria-labelledby="popular-heading">
+        <h2 id="popular-heading" class="h5 mb-0">Most popular bakes</h2>
+        <p class="small text-muted mb-3">@Model.ActiveRangeLabel, by rolls sold. Change the dates above to compare.</p>
+        <ol class="popular-bakes">
+            @foreach (FinancialsModel.ProductMargin bake in popular)
+            {
+                <li>
+                    <span class="popular-bakes__name">@bake.Name</span>
+                    <span class="popular-bakes__count tabular-nums"><strong>@Format.Count(bake.Units, "roll")</strong> · @Format.Money(bake.RevenueCents)</span>
+                    <span class="popular-bakes__bar" style="width: @((bake.Units * 100m / popular[0].Units).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                </li>
+            }
+        </ol>
+    </section>
+}
 
 <!-- Two Core Performance Charts -->
 <section class="row g-4 mb-4" aria-label="Performance trends">

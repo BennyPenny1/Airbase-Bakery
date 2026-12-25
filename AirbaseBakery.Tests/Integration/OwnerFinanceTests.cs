@@ -1,6 +1,7 @@
 using System.Net;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
+using AirbaseBakery.UI.Pages.Owner;
 using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Tests;
@@ -68,6 +69,37 @@ public class OwnerFinanceTests
             .Contain("Maple pecan roll")
             .And.Contain("$28.50", "$36.50 less 8 x $1.00 cost");
         (await client.GetStringAsync(PaymentsTab)).Should().Contain("Baby shower rolls").And.Contain("8 × Maple pecan roll");
+    }
+
+    [Test]
+    public async Task PopularBakesAreRankedByRollsSoldNotByMoney()
+    {
+        using var factory = new StoreFactory();
+        DateOnly day = DateOnly.Parse(Yesterday);
+        await factory.WithDbAsync(async db =>
+        {
+            db.ManualPayments.AddRange(
+                new ManualPayment { Date = day, ProductName = "Fancy Roll", Quantity = 2, AmountCents = 9000 },
+                new ManualPayment { Date = day, ProductName = "Classic Roll", Quantity = 5, AmountCents = 2000 },
+                new ManualPayment { Date = day, ProductName = "Classic Roll", Quantity = 4, AmountCents = 1600 });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string page = await owner.GetStringAsync("/Owner/Financials");
+
+        string ranking = page[page.IndexOf("class=\"popular-bakes\"", StringComparison.Ordinal)..];
+        ranking = ranking[..ranking.IndexOf("</ol>", StringComparison.Ordinal)];
+        ranking.Should().MatchRegex("(?s)Classic Roll.*9 rolls.*Fancy Roll.*2 rolls");
+    }
+
+    [Test]
+    public void FlowColorsTakeTurnsAndLeaveTheFullAccentToProfit()
+    {
+        FinancialsModel.FlowColor(0).Should().Contain("primary) 100%");
+        FinancialsModel.FlowColor(1).Should().Contain("secondary) 100%");
+        FinancialsModel.FlowColor(2).Should().Contain("primary) 82%");
+        FinancialsModel.FlowColor(1, besideProfit: true).Should().Contain("secondary) 82%");
     }
 
     [Test]

@@ -10,7 +10,8 @@
         if (value.startsWith("--")) {
             value = "var(" + value + ")";
         }
-        if (value.startsWith("var(")) {
+        // The canvas can't read variables, alone or inside a mix, so the browser works them out first.
+        if (value.includes("var(")) {
             const match = value.match(/^var\(\s*(--[^,\s)]+)/);
             if (match) {
                 const direct = rootStyle.getPropertyValue(match[1]).trim();

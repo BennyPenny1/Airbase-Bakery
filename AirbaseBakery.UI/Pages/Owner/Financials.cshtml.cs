@@ -60,6 +60,23 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
     public List<Purchase> Purchases { get; private set; } = [];
     public List<ProductMargin> Products { get; private set; } = [];
+    public const int PopularLimit = 10;
+
+    /// <summary>Bakes by rolls sold, most first.</summary>
+    public IReadOnlyList<ProductMargin> Popular =>
+        Products.Where(p => p.Units > 0).OrderByDescending(p => p.Units).ThenByDescending(p => p.RevenueCents).ThenBy(p => p.Name).Take(PopularLimit).ToList();
+
+    /// <summary>
+    /// Money flow colors take turns between the theme's main and accent color. Each new pair is a lighter shade of the
+    /// same two, so any theme stays in its own colors. Profit has the full accent to itself; costs start one shade lighter.
+    /// </summary>
+    public static string FlowColor(int index, bool besideProfit = false)
+    {
+        bool isAccent = index % 2 == 1;
+        int shade = Math.Min(index / 2 + (isAccent && besideProfit ? 1 : 0), 4);
+        return $"color-mix(in srgb, var(--color-{(isAccent ? "secondary" : "primary")}) {100 - shade * 18}%, var(--color-surface))";
+    }
+
     public List<MonthlyPnlRow> MonthlyPnl { get; private set; } = [];
     public List<LedgerEntry> Ledger { get; private set; } = [];
     public List<(string Label, long AmountCents)> SankeyIn { get; private set; } = [];

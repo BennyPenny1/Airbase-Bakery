@@ -129,3 +129,46 @@
 .finance-wide th[scope="row"] {
     min-width: 9rem;
 }
+
+.popular-bakes {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: place;
+}
+
+.popular-bakes li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 4px 16px;
+    counter-increment: place;
+}
+
+.popular-bakes__name::before {
+    content: counter(place) ". ";
+    color: var(--color-muted);
+}
+
+.popular-bakes__name {
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.popular-bakes__count {
+    font-size: 0.9rem;
+}
+
+.popular-bakes__bar {
+    grid-column: 1 / -1;
+    min-width: 2px;
+    height: 8px;
+    background: var(--color-primary);
+}
+
+.popular-bakes li:first-child .popular-bakes__bar {
+    background: var(--color-secondary);
+}
