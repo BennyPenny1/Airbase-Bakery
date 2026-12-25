@@ -128,22 +128,6 @@ public class DynamicPricingTests
     }
 
     [Test]
-    public async Task DuplicatingProductCopiesRollingPricing()
-    {
-        using var factory = new StoreFactory();
-        int sourceId = await SeedRollingProductAsync(factory);
-        HttpClient owner = await factory.CreateOwnerBrowserAsync();
-
-        using HttpResponseMessage duplicated =
-            await owner.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Duplicate&id={sourceId}");
-        duplicated.StatusCode.Should().Be(HttpStatusCode.Redirect);
-
-        Product copy = await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id != sourceId));
-        copy.RollingPriceStartQuantity.Should().Be(4);
-        copy.RollingAdditionalPriceCents.Should().Be(350);
-    }
-
-    [Test]
     public async Task CatalogShowsRollingPricingOfferAndSubtleNudge()
     {
         using var factory = new StoreFactory();

@@ -420,8 +420,7 @@ else
                                                min="0.50"
                                                max="100000"
                                                value="@(Model.CatalogInput.StandardPrice?.ToString("0.00", CultureInfo.InvariantCulture))"
-                                               required
-                                               placeholder="5.50"/>
+                                               required/>
                                     </div>
                                     <div class="col-6 col-md-2">
                                         <label class="form-label small mb-1" for="cat-cost-@req.Id">Bake cost <span class="text-muted">(opt.)</span></label>
@@ -432,8 +431,7 @@ else
                                                step="0.01"
                                                min="0"
                                                max="100000"
-                                               value="@(Model.CatalogInput.BakeCost?.ToString("0.00", CultureInfo.InvariantCulture))"
-                                               placeholder="1.75"/>
+                                               value="@(Model.CatalogInput.BakeCost?.ToString("0.00", CultureInfo.InvariantCulture))"/>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label small mb-1" for="cat-desc-@req.Id">Description <span class="text-muted">(opt.)</span></label>
@@ -517,7 +515,6 @@ else
                                                            min="1"
                                                            max="500"
                                                            value="@line.Quantity"
-                                                           placeholder="Qty"
                                                            data-quote-qty/>
                                                 </div>
                                                 <div>
@@ -530,7 +527,6 @@ else
                                                            min="0.50"
                                                            max="100000"
                                                            value="@(line.UnitPrice?.ToString("0.00", CultureInfo.InvariantCulture))"
-                                                           placeholder="0.00"
                                                            data-quote-price/>
                                                 </div>
                                                 <div class="quote-line-total tabular-nums" data-quote-line-total>—</div>
@@ -608,7 +604,6 @@ else
                                                    min="0"
                                                    max="10000"
                                                    value="@(Model.QuoteInput.ServiceFee?.ToString("0.00", CultureInfo.InvariantCulture))"
-                                                   placeholder="0.00"
                                                    data-quote-service-fee/>
                                         </div>
                                         <div class="col-md-4">

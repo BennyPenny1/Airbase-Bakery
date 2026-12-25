@@ -1,4 +1,4 @@
-// Content & photos: show the photo each spot will get, whether it's a new file or one of the roll photos.
+// Content & photos: show the photo picked for each spot, whether it's a new file or one of the roll photos.
 (function () {
     // The browser can't point at a mistake inside a closed part, so open it first.
     document.querySelectorAll(".copy-part").forEach(function (part) {

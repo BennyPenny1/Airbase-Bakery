@@ -219,8 +219,7 @@
                                 <label class="mt-2" data-wiz-sale-fields hidden="@(!pick.OnSale)">
                                     <span>Sale price each ($)</span>
                                     <input class="form-control form-control-sm" name="Input.Products[@i].SalePrice" type="number" inputmode="decimal"
-                                           step="0.01" min="0.50" max="@Money((product.PriceCents - 1) / 100m)"
-                                           placeholder="@Money(Math.Max(50, product.PriceCents - 50) / 100m)" value="@Money(pick.SalePrice)" data-wiz-sale-price/>
+                                           step="0.01" min="0.50" max="@Money((product.PriceCents - 1) / 100m)" value="@Money(pick.SalePrice)" data-wiz-sale-price/>
                                     <small class="text-accent" data-wiz-sale-savings></small>
                                 </label>
                             </div>
@@ -245,12 +244,12 @@
                                     <label>
                                         <span>After the first</span>
                                         <input class="form-control form-control-sm" name="Input.Products[@i].RollingStartOverride" type="number"
-                                               inputmode="numeric" min="1" max="99" value="@pick.RollingStartOverride" placeholder="4"/>
+                                               inputmode="numeric" min="1" max="99" value="@pick.RollingStartOverride"/>
                                     </label>
                                     <label>
                                         <span>Each extra costs ($)</span>
                                         <input class="form-control form-control-sm" name="Input.Products[@i].RollingAdditionalPriceOverride" type="number"
-                                               inputmode="decimal" step="0.01" min="0.01" value="@Money(pick.RollingAdditionalPriceOverride)" placeholder="3.50"/>
+                                               inputmode="decimal" step="0.01" min="0.01" value="@Money(pick.RollingAdditionalPriceOverride)"/>
                                     </label>
                                 </div>
                             </div>
@@ -331,7 +330,7 @@
                     </div>
                 }
                 <label class="form-label small text-muted" asp-for="Input.UploadedHeroImage" for="wiz-hero-upload">Or use a new photo</label>
-                <input class="form-control form-control-sm" asp-for="Input.UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="wiz-hero-upload"/>
+                <input class="form-control form-control-sm" asp-for="Input.UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="wiz-hero-upload" data-frame="16/9"/>
                 <span asp-validation-for="Input.UploadedHeroImage" class="text-danger small"></span>
             </div>
 

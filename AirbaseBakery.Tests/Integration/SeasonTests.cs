@@ -184,7 +184,7 @@ public class SeasonTests
     }
 
     [Test]
-    public async Task OwnerTicksSeasonsForABakeAndCopiesKeepThem()
+    public async Task OwnerTicksSeasonsForABake()
     {
         using StoreFactory factory = On(2027, 10, 8);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
@@ -205,9 +205,6 @@ public class SeasonTests
         (await owner.GetStringAsync($"{editor}?id={saved.Id}")).Should()
             .MatchRegex("value=\"halloween\"[^>]*checked")
             .And.NotMatchRegex("value=\"christmas\"[^>]*checked");
-        await owner.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Duplicate&id={saved.Id}");
-        (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id != saved.Id)))
-            .SeasonKeys.Should().Equal("halloween", "thanksgiving");
     }
 
     [Test]

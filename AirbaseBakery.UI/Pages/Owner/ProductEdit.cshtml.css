@@ -70,65 +70,14 @@
     font-size: var(--text-xs);
 }
 
-.photo-preview-panel {
-    padding: var(--sp-4);
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-}
-
-.photo-preview-canvas {
-    display: block;
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    border-radius: var(--radius-none);
-    border: var(--hairline) solid var(--color-primary);
-    background: var(--color-surface-tint);
-    cursor: grab;
-    touch-action: none;
-}
-
-.photo-preview-canvas.dragging {
-    cursor: grabbing;
-}
-
-.photo-preview-controls {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-}
-
-.photo-preview-zoom-value {
-    min-width: 3rem;
-    text-align: right;
-    font-variant-numeric: lining-nums;
-}
-
-.photo-preview-thumbs {
+.new-photos {
     display: flex;
     flex-wrap: wrap;
     gap: var(--sp-2);
 }
 
-.photo-preview-thumbs ::deep .photo-preview-thumb {
-    padding: 0;
-    width: 56px;
-    height: 42px;
-    border-radius: var(--radius-none);
-    overflow: hidden;
-    border: 2px solid transparent;
-    background: var(--color-surface-tint);
-}
-
-.photo-preview-thumbs ::deep .photo-preview-thumb.active {
-    border-color: var(--color-secondary);
-}
-
-.photo-preview-thumbs ::deep .photo-preview-thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
+.new-photos:not(:empty) {
+    margin-top: var(--sp-3);
 }
 
 .recipe-ingredients-list {

@@ -16,10 +16,10 @@
     </header>
 
     <figure class="about-photo-frame">
-        @if (!string.IsNullOrWhiteSpace(Model.PhotoPath))
+        @if (!string.IsNullOrWhiteSpace(Model.Copy.AboutPagePhotoPath))
         {
-            <img src="@MediaController.MediaUrl(Model.PhotoPath, 960)"
-                 srcset="@MediaController.SrcSet(Model.PhotoPath)"
+            <img src="@MediaController.MediaUrl(Model.Copy.AboutPagePhotoPath, 960)"
+                 srcset="@MediaController.SrcSet(Model.Copy.AboutPagePhotoPath)"
                  sizes="(max-width: 1023px) 94vw, 1000px"
                  alt="Airbase Bakery founders Carmen and Jason Raines"
                  class="about-photo-img"

@@ -104,6 +104,22 @@ public class OwnerSiteContentTests
     }
 
     [Test]
+    public async Task ABakesPhotoNeverFillsAnEmptyPhotoSpot()
+    {
+        const string bakePhoto = "0123456789abcdef0123456789abcdef.webp";
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            db.Products.Add(new Product { Name = "Classic", PriceCents = 400, IsAvailable = true, ImagePath = bakePhoto });
+            await db.SaveChangesAsync();
+        });
+
+        string home = await factory.CreateBrowser().GetStringAsync("/");
+        home.Should().Contain("opening__placeholder").And.Contain("refills__placeholder").And.Contain("visit__placeholder");
+        (await factory.CreateBrowser().GetStringAsync("/About")).Should().Contain("about-photo-placeholder").And.NotContain(bakePhoto);
+    }
+
+    [Test]
     public void EveryTextPropertyIsEditable()
     {
         IEnumerable<string> text = typeof(SiteCopy).GetProperties()

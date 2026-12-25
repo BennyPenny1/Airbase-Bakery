@@ -3,6 +3,11 @@
     touch-action: none;
 }
 
+/* Both labels take the same room, so the buttons line up from row to row. */
+.bake-put-away {
+    min-width: 7rem;
+}
+
 .owner-table {
     background: var(--color-surface);
     border: var(--hairline) solid var(--color-primary);

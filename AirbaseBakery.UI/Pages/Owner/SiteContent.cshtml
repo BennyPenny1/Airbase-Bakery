@@ -8,10 +8,10 @@
     bool hasErrors = !ViewData.ModelState.IsValid;
     (string Key, string Field, string Title, string Where, string Shape, string Empty, string? Path)[] photoSlots =
     [
-        ("hero", "Hero", "Main photo", "The big photo at the top of the homepage.", "portrait", "Uses a roll photo", Model.Copy.HeroPhotoPath),
-        ("drop", "Drop", "Pickup emails", "In the circle next to the email signup.", "circle", "Uses a roll photo", Model.Copy.DropAlertsPhotoPath),
-        ("about", "About", "About and pickup", "Next to the words about you on the homepage.", "square", "Uses a roll photo", Model.Copy.AboutPhotoPath),
-        ("aboutpage", "AboutPage", "About Us page", "Above your names on the About Us page.", "square", "Uses your other photos", Model.Copy.AboutPagePhotoPath)
+        ("hero", "Hero", "Main photo", "The big photo at the top of the homepage.", "portrait", "No photo yet", Model.Copy.HeroPhotoPath),
+        ("drop", "Drop", "Pickup emails", "In the circle next to the email signup.", "circle", "No photo yet", Model.Copy.DropAlertsPhotoPath),
+        ("about", "About", "About and pickup", "Next to the words about you on the homepage.", "square", "No photo yet", Model.Copy.AboutPhotoPath),
+        ("aboutpage", "AboutPage", "About Us page", "Above your names on the About Us page.", "square", "No photo yet", Model.Copy.AboutPagePhotoPath)
     ];
 }
 <header class="owner-page-header">
@@ -52,7 +52,7 @@
         <div>
             <h2 class="h4 mb-1">Photos</h2>
             <p class="small text-muted mb-0">
-                Anything you leave empty uses one of your roll photos.
+                An empty spot shows your logo.
                 To change a roll's own photo, open it in your <a asp-page="/Owner/Products">Catalog</a>.
             </p>
         </div>
@@ -77,7 +77,7 @@
                     </div>
 
                     <label class="form-label small mb-1" for="upload-@slot.Key">Choose a new photo</label>
-                    <input class="form-control form-control-sm mb-2" id="upload-@slot.Key" name="Photos.@(slot.Field)Upload" type="file" accept="image/png,image/jpeg" data-preview="#preview-@slot.Key-slot"/>
+                    <input class="form-control form-control-sm mb-2" id="upload-@slot.Key" name="Photos.@(slot.Field)Upload" type="file" accept="image/png,image/jpeg" data-preview="#preview-@slot.Key-slot" data-frame="@(slot.Shape == "portrait" ? "4/5" : "1")" data-frame-shape="@slot.Shape"/>
                     @Html.ValidationMessage($"Photos.{slot.Field}Upload", new { @class = "text-danger small d-block mb-2" })
 
                     @if (Model.CatalogPhotoChoices.Count > 0)

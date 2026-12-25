@@ -35,9 +35,6 @@ public class IndexModel(
     public int TotalLineupCount { get; private set; }
     public bool HasMoreRolls => TotalLineupCount > MaxHomepageRolls;
     public const int MaxHomepageRolls = 5;
-    public string? HeroImagePath { get; private set; }
-    public string? DropImagePath { get; private set; }
-    public string? VisitImagePath { get; private set; }
     public SiteCopy Copy { get; private set; } = new();
     public ResolvedStoreConfig StoreConfig { get; private set; } = null!;
     public List<Testimonial> Testimonials { get; private set; } = [];
@@ -189,23 +186,6 @@ public class IndexModel(
         }
 
         Copy = await copy.GetAsync();
-
-        var availablePhotos = TrayRolls
-            .Select(r => r.PhotoPath)
-            .Concat(activeShop.Select(p => p.ImagePath))
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Distinct()
-            .ToList();
-
-        HeroImagePath = !string.IsNullOrWhiteSpace(Copy.HeroPhotoPath)
-            ? Copy.HeroPhotoPath
-            : availablePhotos.ElementAtOrDefault(0);
-        DropImagePath = !string.IsNullOrWhiteSpace(Copy.DropAlertsPhotoPath)
-            ? Copy.DropAlertsPhotoPath
-            : availablePhotos.ElementAtOrDefault(1) ?? HeroImagePath;
-        VisitImagePath = !string.IsNullOrWhiteSpace(Copy.AboutPhotoPath)
-            ? Copy.AboutPhotoPath
-            : availablePhotos.ElementAtOrDefault(2) ?? availablePhotos.ElementAtOrDefault(1) ?? HeroImagePath;
 
         StoreConfig = await storeConfig.GetAsync();
         Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.Id).ToListAsync();

@@ -47,11 +47,11 @@
         </div>
 
         <div class="opening__drop">
-            @if (Model.HeroImagePath is not null)
+            @if (Model.Copy.HeroPhotoPath is not null)
             {
                 <img fetchpriority="high"
-                     src="@MediaController.MediaUrl(Model.HeroImagePath, 960)"
-                     srcset="@MediaController.SrcSet(Model.HeroImagePath)"
+                     src="@MediaController.MediaUrl(Model.Copy.HeroPhotoPath, 960)"
+                     srcset="@MediaController.SrcSet(Model.Copy.HeroPhotoPath)"
                      sizes="(min-width: 1436px) 29vw, (min-width: 656px) 42vw, 92vw"
                      alt="Homemade cinnamon rolls from Airbase Bakery"
                      width="1000"
@@ -414,10 +414,10 @@
     <div class="refills__track">
         <div class="refills__tin-wrap">
             <div class="refills__tin">
-                @if (Model.DropImagePath is not null)
+                @if (Model.Copy.DropAlertsPhotoPath is not null)
                 {
-                    <img src="@MediaController.MediaUrl(Model.DropImagePath, 960)"
-                     srcset="@MediaController.SrcSet(Model.DropImagePath)"
+                    <img src="@MediaController.MediaUrl(Model.Copy.DropAlertsPhotoPath, 960)"
+                     srcset="@MediaController.SrcSet(Model.Copy.DropAlertsPhotoPath)"
                      sizes="(max-width: 1023px) 42vw, 330px"
                          alt="Top-down view of a frosted homemade cinnamon roll"
                          width="640"
@@ -528,10 +528,10 @@
     <div class="visit__side">
         <div class="visit__window-wrap">
             <div class="visit__window">
-                @if (Model.VisitImagePath is not null)
+                @if (Model.Copy.AboutPhotoPath is not null)
                 {
-                    <img src="@MediaController.MediaUrl(Model.VisitImagePath, 960)"
-                     srcset="@MediaController.SrcSet(Model.VisitImagePath)"
+                    <img src="@MediaController.MediaUrl(Model.Copy.AboutPhotoPath, 960)"
+                     srcset="@MediaController.SrcSet(Model.Copy.AboutPhotoPath)"
                      sizes="(max-width: 1023px) 92vw, 470px"
                          alt="Airbase Bakery homemade cinnamon rolls"
                          width="900"

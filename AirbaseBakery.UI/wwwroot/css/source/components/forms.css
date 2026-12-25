@@ -39,6 +39,12 @@
     box-shadow: none;
 }
 
+.form-control::file-selector-button,
+.form-control:hover:not(:disabled):not([readonly])::file-selector-button {
+    background-color: var(--color-surface-tint);
+    color: var(--color-primary);
+}
+
 .form-control:not(.form-control-sm):not(.form-control-lg) {
     padding: 0.65rem 0.85rem;
 }
@@ -678,7 +684,7 @@ textarea::-webkit-resizer {
 
 .ld-inline-bar {
     position: fixed;
-    left: 16px;
+    right: 16px;
     bottom: 16px;
     z-index: 1080;
     display: inline-flex;
@@ -758,13 +764,6 @@ body:has(.look-preview) .ld-inline-bar:not(.look-preview) {
     outline-offset: 2px;
 }
 
-/* Beside the menu, not over it. */
-@media (min-width: 1024px) {
-    .ld-inline-bar {
-        left: calc(var(--rail-width) + 16px);
-    }
-}
-
 .ld-inline-bar__note {
     display: inline-flex;
     align-items: center;
@@ -790,6 +789,106 @@ body:has(.sticky-bag-bar) .ld-inline-bar {
     body:has(.sticky-bag-bar) .ld-inline-bar {
         bottom: 220px;
     }
+}
+
+/* Sliders: a navy line with a square cinnamon handle. */
+.form-range {
+    height: 1.75rem;
+    cursor: pointer;
+}
+
+.form-range::-webkit-slider-runnable-track {
+    height: 2px;
+    border-radius: 0px;
+    background: var(--color-primary);
+}
+
+.form-range::-moz-range-track {
+    height: 2px;
+    border-radius: 0px;
+    background: var(--color-primary);
+}
+
+.form-range::-webkit-slider-thumb {
+    width: 14px;
+    height: 22px;
+    margin-top: -10px;
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    background: var(--color-secondary);
+    box-shadow: none;
+}
+
+.form-range::-moz-range-thumb {
+    width: 14px;
+    height: 22px;
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0px;
+    background: var(--color-secondary);
+    box-shadow: none;
+}
+
+.form-range:active::-webkit-slider-thumb {
+    background: var(--color-primary);
+}
+
+.form-range:active::-moz-range-thumb {
+    background: var(--color-primary);
+}
+
+.form-range:focus-visible {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: 2px;
+}
+
+.form-range:focus::-webkit-slider-thumb {
+    box-shadow: none;
+}
+
+.form-range:focus::-moz-range-thumb {
+    box-shadow: none;
+}
+
+/* Framing a photo (photo-framer.js), in the .ask dialog */
+.photo-framer__canvas {
+    display: block;
+    width: min(100%, calc(50vh * var(--frame-aspect)));
+    margin: 1rem auto;
+    border: var(--hairline) solid var(--color-primary);
+    cursor: grab;
+    touch-action: none;
+}
+
+.photo-framer__canvas:active {
+    cursor: grabbing;
+}
+
+.photo-framer__canvas:focus-visible {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: 2px;
+}
+
+.photo-framer__canvas.is-circle {
+    border-radius: 50%;
+}
+
+.photo-framer__zoom {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.photo-framer__zoom output {
+    min-width: 3rem;
+    text-align: right;
+}
+
+.photo-framer__tools {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0.5rem 0 1.25rem;
 }
 
 .ld-inline-dialog {

@@ -84,7 +84,7 @@
                             <input class="form-control tabular-nums"
                                    asp-for="Input.Price"
                                    hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#price-error"
-                                   type="number" step="0.01" min="0.50" inputmode="decimal" placeholder="4.50"/>
+                                   type="number" step="0.01" min="0.50" inputmode="decimal"/>
                         </div>
                         <span id="price-error" asp-validation-for="Input.Price" class="text-danger small" aria-live="polite"></span>
                     </div>
@@ -95,7 +95,7 @@
                             <input class="form-control tabular-nums"
                                    asp-for="Input.UnitCost"
                                    hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#cost-error"
-                                   type="number" step="0.01" min="0" max="100000" placeholder="1.10"/>
+                                   type="number" step="0.01" min="0" max="100000"/>
                         </div>
                         <div class="form-text">To make one roll. Shows your profit.</div>
                         <span id="cost-error" asp-validation-for="Input.UnitCost" class="text-danger small" aria-live="polite"></span>
@@ -106,7 +106,7 @@
                             <input class="form-control tabular-nums"
                                    asp-for="Input.MinimumQuantity"
                                    hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#minimum-error"
-                                   type="number" min="1" max="100" inputmode="numeric" placeholder="1"/>
+                                   type="number" min="1" max="100" inputmode="numeric"/>
                             <span class="input-group-text">rolls</span>
                         </div>
                         <span id="minimum-error" asp-validation-for="Input.MinimumQuantity" class="text-danger small" aria-live="polite"></span>
@@ -132,7 +132,7 @@
                                 <div class="input-group input-group-sm">
                                     <input class="form-control tabular-nums"
                                            asp-for="Input.RollingPriceStartQuantity"
-                                           type="number" min="1" max="99" inputmode="numeric" placeholder="4"/>
+                                           type="number" min="1" max="99" inputmode="numeric"/>
                                     <span class="input-group-text">rolls</span>
                                 </div>
                                 <span asp-validation-for="Input.RollingPriceStartQuantity" class="text-danger small"></span>
@@ -144,7 +144,7 @@
                                     <input class="form-control tabular-nums"
                                            asp-for="Input.RollingAdditionalPrice"
                                            asp-format="{0:0.00}"
-                                           type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="3.50"/>
+                                           type="number" step="0.01" min="0.01" inputmode="decimal"/>
                                 </div>
                                 <span asp-validation-for="Input.RollingAdditionalPrice" class="text-danger small"></span>
                             </div>
@@ -275,7 +275,6 @@
                                        min="0.001"
                                        max="100000"
                                        inputmode="decimal"
-                                       placeholder="4.5"
                                        data-ri-field="Quantity"/>
                                 <span asp-validation-for="Input.RecipeIngredients[i].Quantity" class="text-danger small"></span>
                             </div>
@@ -287,7 +286,6 @@
                                        value="@(string.IsNullOrWhiteSpace(ing.Unit) ? "cups" : ing.Unit)"
                                        list="ingredient-unit-suggestions"
                                        maxlength="40"
-                                       placeholder="cups"
                                        data-ri-field="Unit"/>
                                 <span asp-validation-for="Input.RecipeIngredients[i].Unit" class="text-danger small"></span>
                             </div>
@@ -358,7 +356,6 @@
                                    min="0.001"
                                    max="100000"
                                    inputmode="decimal"
-                                   placeholder="4.5"
                                    data-ri-field="Quantity"/>
                         </div>
                         <div class="ri-field ri-unit">
@@ -367,7 +364,6 @@
                                    value="cups"
                                    list="ingredient-unit-suggestions"
                                    maxlength="40"
-                                   placeholder="cups"
                                    data-ri-field="Unit"/>
                         </div>
                         <div class="ri-field ri-per">
@@ -472,7 +468,8 @@
                            type="file"
                            multiple
                            accept="image/png,image/jpeg"
-                           data-photo-preview-input/>
+                           data-frame="4/3"
+                           data-preview-list="#new-photos"/>
                     <button class="btn btn-outline-primary text-nowrap"
                             type="submit"
                             asp-page-handler="Upload"
@@ -482,28 +479,7 @@
                     </button>
                 </div>
 
-                <div id="photo-preview-panel" class="photo-preview-panel mt-3" hidden>
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small fw-semibold">How it will look</span>
-                        <span id="photo-preview-filename" class="small text-muted text-truncate ms-2"></span>
-                    </div>
-                    <canvas id="photo-preview-canvas"
-                            class="photo-preview-canvas"
-                            width="800"
-                            height="600"
-                            aria-label="Product photo crop preview"></canvas>
-                    <p class="form-text mt-1 mb-2">Drag to reposition, or zoom and rotate to frame it cleanly.</p>
-                    <div class="photo-preview-controls">
-                        <label class="small text-muted mb-0" for="photo-preview-zoom">Zoom</label>
-                        <input id="photo-preview-zoom" class="form-range flex-grow-1" type="range" min="1" max="3" step="0.05" value="1"/>
-                        <span id="photo-preview-zoom-value" class="small text-muted photo-preview-zoom-value">100%</span>
-                    </div>
-                    <div class="d-flex gap-2 mt-2">
-                        <button id="photo-preview-rotate" type="button" class="btn btn-sm btn-outline-secondary">Rotate 90°</button>
-                        <button id="photo-preview-reset" type="button" class="btn btn-sm btn-outline-secondary">Reset</button>
-                    </div>
-                    <div id="photo-preview-thumbs" class="photo-preview-thumbs mt-2" hidden></div>
-                </div>
+                <div id="new-photos" class="new-photos"></div>
 
                 <div class="form-text">PNG or JPEG, up to @Model.PhotoSizeLimit each. They're added when you save.</div>
                 <span asp-validation-for="Input.NewMedia" class="text-danger small"></span>
@@ -538,6 +514,8 @@
                                type="file"
                                accept="image/png,image/jpeg"
                                id="topdown-file-input"
+                               data-frame="1"
+                               data-frame-shape="circle"
                                data-preview="#topdown-preview-img"/>
                         <span asp-validation-for="Input.TopDownPhoto" class="text-danger small"></span>
                         @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
@@ -562,7 +540,6 @@
 @section Scripts {
     <script src="~/lib/sortablejs/Sortable.min.js"></script>
     <script src="~/js/product-rolling-pricing.js" asp-append-version="true"></script>
-    <script src="~/js/product-photo-preview.js" asp-append-version="true"></script>
     <script src="~/js/product-ingredients.js" asp-append-version="true"></script>
     <script src="~/js/product-edit.js" asp-append-version="true" defer></script>
 }

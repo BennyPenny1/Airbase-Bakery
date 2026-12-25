@@ -85,42 +85,6 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostDuplicateAsync(int id)
-    {
-        Product? source = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
-        if (source is null)
-        {
-            return NotFound();
-        }
-
-        string copyName = source.Name.Length > 110
-            ? $"{source.Name[..110]} (Copy)"
-            : $"{source.Name} (Copy)";
-
-        var copy = new Product
-        {
-            Name = copyName,
-            Description = source.Description,
-            PriceCents = source.PriceCents,
-            RollingPriceStartQuantity = source.RollingPriceStartQuantity,
-            RollingAdditionalPriceCents = source.RollingAdditionalPriceCents,
-            UnitCostCents = source.UnitCostCents,
-            MinimumQuantity = source.MinimumQuantity,
-            NoticeDaysOverride = source.NoticeDaysOverride,
-            ServingSize = source.ServingSize,
-            Allergens = source.Allergens,
-            Ingredients = source.Ingredients,
-            SeasonKeys = source.SeasonKeys,
-            IsAvailable = false,
-            IsFavorite = false
-        };
-        db.Products.Add(copy);
-        await db.SaveChangesAsync();
-
-        TempData.Success($"This is a copy of {source.Name}. Customers can't order it until you turn on “Ready to sell”.");
-        return RedirectToPage("/Owner/ProductEdit", new { id = copy.Id, });
-    }
-
     public async Task<IActionResult> OnPostDeleteAsync(int id)
     {
         Product? product = await db.Products.Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == id);

@@ -83,6 +83,10 @@
     {
         <script defer src="~/js/season-scene.js" asp-append-version="true"></script>
     }
+    @if (isOwnerArea)
+    {
+        <script defer src="~/js/photo-framer.js" asp-append-version="true"></script>
+    }
     @if (enableInlineEditor)
     {
         <script defer src="~/js/inline-editor.js" asp-append-version="true"></script>
