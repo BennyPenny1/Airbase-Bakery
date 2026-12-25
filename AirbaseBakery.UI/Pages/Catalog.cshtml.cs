@@ -15,8 +15,10 @@ public class CatalogModel(
     StoreDbContext db,
     StoreCalendar calendar,
     PickupScheduleService schedule,
-    PickupBroadcastService broadcast,
+    AlertSignups signups,
     LiveCartService liveCart,
+    CartCookie cartCookie,
+    GuestCustomer guest,
     SiteCopyReader copyReader) : PageModel
 {
     public List<PickupDaySnapshot> UpcomingPickups { get; private set; } = [];
@@ -32,6 +34,9 @@ public class CatalogModel(
     public bool OrdersPaused { get; private set; }
     public string? OrdersPausedMessage { get; private set; }
     public LiveCart Cart { get; private set; } = LiveCart.Empty;
+
+    /// <summary>What the cart comes to after its offers, as the cart page says.</summary>
+    public long CartTotalCents { get; private set; }
 
     /// <summary>Dates in the cart other than the one being looked at.</summary>
     public List<DateOnly> OtherCartDates { get; private set; } = [];
@@ -57,8 +62,9 @@ public class CatalogModel(
         }
 
         string? userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
-        await broadcast.SubscribeAsync(NotifyEmail!, userId);
-        TempData.Success("You're on the list! I'll email you as soon as new pickup dates open.");
+        TempData.Success(await signups.AddAsync(NotifyEmail!, userId, Url)
+            ? "You're on the list! I'll email you as soon as new pickup dates open."
+            : AlertSignups.CheckEmail);
         if (Url.IsLocalUrl(returnUrl))
         {
             return LocalRedirect(returnUrl);
@@ -87,6 +93,13 @@ public class CatalogModel(
 
         // Loaded first: it tells the schedule who is shopping, so their own held rolls still show as available.
         Cart = await liveCart.GetAsync();
+        var promotions = new Promotions(db, calendar);
+        foreach (CartPickup pickup in Cart.Pickups)
+        {
+            PromoOffer? offer = await promotions.ForCartAsync(guest.CustomerId, cartCookie.PromoFor(pickup.Date), pickup.Summary);
+            CartTotalCents += pickup.Summary.TotalCents - (offer?.DiscountCents ?? 0);
+        }
+
 
         List<PickupDaySnapshot> allUpcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         // Roll forward past closed/cutoff pickup dates so customers always see orderable upcoming dates.

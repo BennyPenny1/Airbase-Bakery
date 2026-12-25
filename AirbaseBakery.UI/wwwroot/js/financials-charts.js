@@ -115,7 +115,7 @@
                     tooltip: {
                         backgroundColor: ink, titleColor: paper, bodyColor: paper, borderColor: paper, borderWidth: 1, cornerRadius: 0, padding: 12, bodySpacing: 5,
                         boxWidth: 9, boxHeight: 9, boxPadding: 6,
-                        filter: function (item) { return item.raw !== 0; },
+                        filter: function (item) { return Boolean(item.raw); },
                         callbacks: {
                             label: function (item) {
                                 // Costs are drawn below the line, but a cost is still a plain amount.
@@ -164,7 +164,8 @@
         function bar(label, amounts, color, isCost) {
             return {
                 label: label,
-                data: isCost ? amounts.map(function (amount) { return amount ? -amount : 0; }) : amounts,
+                data: amounts.map(function (amount) { return !amount ? null : isCost ? -amount : amount; }),
+                minBarLength: 5, // so a small cost can still be seen
                 isCost: isCost,
                 key: color,
                 backgroundColor: color,

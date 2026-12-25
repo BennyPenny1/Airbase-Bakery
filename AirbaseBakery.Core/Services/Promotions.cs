@@ -64,7 +64,8 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         int most = buy == 0 ? free : promo.MaxFree ?? int.MaxValue;
         int count = Math.Min(buy == 0 ? prices.Count : prices.Count / set * free, most);
         int over = prices.Count % set;
-        string? hint = buy == 0 || count >= most ? null
+        string? hint = buy == 0 ? count is > 0 && count < free ? $"Add {free - count} more and you get {free} free." : null
+            : count >= most ? null
             : count == 0 ? $"Add {set - over} more and the cheapest {(free == 1 ? "one is" : $"{free} are")} free."
             : over >= buy ? $"Add {set - over} more and you get {(set - over == 1 ? "another one" : $"{set - over} more")} free."
             : null;
@@ -143,6 +144,24 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         return offers.OrderByDescending(o => o.Applies).ThenByDescending(o => o.ValueCents).FirstOrDefault();
     }
 
+    /// <summary>The offer a cart has now: its code when that works, or else the best one that needs no code.</summary>
+    public async Task<PromoOffer?> ForCartAsync(string? customerId, string? code, CartSummary cart, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (code is not null)
+            {
+                return await CheckCodeAsync(customerId, null, code, cart, cancellationToken);
+            }
+        }
+        catch (ArgumentException)
+        {
+            // The cart page says why.
+        }
+
+        return await BestAutomaticAsync(customerId, null, cart, cancellationToken);
+    }
+
     /// <summary>Offers to announce in the shop: running now and for anyone.</summary>
     public async Task<List<PromoCode>> AnnouncedAsync(CancellationToken cancellationToken = default)
     {
@@ -152,25 +171,13 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
     }
 
     /// <summary>
-    /// Whether a limited promo is in another checkout of the same person that isn't paid yet. Starting checkout closes
-    /// their earlier one, so this is for two opened at the same moment, which could otherwise both be paid.
+    /// Whether a limited promo is in another checkout of the same customer that isn't paid yet. Starting checkout closes
+    /// their earlier one, so this is for two opened at the same moment, which could otherwise both be paid. It goes by the
+    /// customer and not by a typed email, or anyone could block someone else's offer by typing theirs.
     /// </summary>
-    public async Task<bool> IsInAnotherCheckoutAsync(PromoCode promo, string customerId, string? guestEmail, CancellationToken cancellationToken = default)
-    {
-        if (promo.MaxUses is not > 0 && !promo.OncePerCustomer)
-        {
-            return false;
-        }
-
-        string? address = guestEmail ?? await db.Users.AsNoTracking().Where(u => u.Id == customerId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
-        string? lower = promo.OncePerCustomer ? address?.Trim().ToLowerInvariant() : null;
-        return await db.Orders.AnyAsync(
-            o => o.PromoCode == promo.Code && o.PaymentStatus == PaymentStatuses.Pending &&
-                 (o.CustomerId == customerId ||
-                  (lower != null && o.GuestEmail != null && o.GuestEmail.ToLower() == lower) ||
-                  (lower != null && db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower))),
-            cancellationToken);
-    }
+    public async Task<bool> IsInAnotherCheckoutAsync(PromoCode promo, string customerId, CancellationToken cancellationToken = default) =>
+        (promo.MaxUses is > 0 || promo.OncePerCustomer) &&
+        await db.Orders.AnyAsync(o => o.PromoCode == promo.Code && o.PaymentStatus == PaymentStatuses.Pending && o.CustomerId == customerId, cancellationToken);
 
     /// <summary>Why this person can't use it, or null when they can.</summary>
     private async Task<string?> RefusalAsync(PromoCode promo, string? customerId, string? email, CancellationToken cancellationToken)

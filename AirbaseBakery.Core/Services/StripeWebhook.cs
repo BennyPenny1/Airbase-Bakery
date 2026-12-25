@@ -113,7 +113,8 @@ public class StripeWebhook(
                     }
                     else if (refundedOrder is { PaymentStatus: PaymentStatuses.Paid })
                     {
-                        refundedOrder.RefundedCents = charge.AmountRefunded; // part of it, so the order still stands
+                        // Part of it, so the order still stands. Stripe's messages can arrive out of order, and the total only grows.
+                        refundedOrder.RefundedCents = Math.Max(refundedOrder.RefundedCents, charge.AmountRefunded);
                     }
 
                     db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });

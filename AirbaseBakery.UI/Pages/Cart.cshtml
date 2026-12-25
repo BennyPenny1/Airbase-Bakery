@@ -349,7 +349,7 @@ else
                         else
                         {
                             bool signedIn = User.Identity?.IsAuthenticated == true;
-                            @if (!signedIn)
+                            @if (!signedIn && Model.TotalFor(pickup) > 0)
                             {
                                 <div class="mt-4 mb-3">
                                     <label class="form-label" for="guest-name-@iso">Your name</label>
@@ -363,6 +363,15 @@ else
                                     <div class="form-text" id="guest-help-@iso">Your pickup code goes here.</div>
                                 </div>
                             }
+                            bool needsAccount = !signedIn && Model.TotalFor(pickup) == 0;
+                            if (needsAccount)
+                            {
+                                <p class="fw-bold mt-4 mb-0">Your order is free. Sign in or make an account to place it.</p>
+                                <a class="m-btn m-btn--fill m-btn--block mt-3" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Cart"><span class="m-btn__label">Make an account</span></a>
+                                <p class="cart-helper-text mt-3 mb-0 text-center">Have one? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">Sign in</a></p>
+                            }
+                            else
+                            {
                             <button type="submit" id="checkout-@iso" class="m-btn m-btn--fill m-btn--block mt-3">
                                 <span class="m-btn__label">@(Model.TotalFor(pickup) == 0 ? "Place my free order" : several ? $"Check out for {Format.Day(pickup.Date)}" : "Continue to checkout")</span>
                             </button>
@@ -372,6 +381,7 @@ else
                                 <p class="cart-helper-text mt-3 mb-0 text-center">
                                     No account needed. Have one? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">Sign in</a>
                                 </p>
+                            }
                             }
                         }
                     </form>

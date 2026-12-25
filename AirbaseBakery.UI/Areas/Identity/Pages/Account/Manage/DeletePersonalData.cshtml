@@ -1,4 +1,5 @@
 @page
+@inject AirbaseBakery.Core.Services.Loyalty Loyalty
 @model AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage.DeletePersonalDataModel
 @{
     ViewData["Title"] = "Delete your account";
@@ -31,12 +32,16 @@
             <li>Your sign-in and password</li>
             <li>Your name and phone number</li>
             <li>Your pickup alerts</li>
+            @if ((await Loyalty.ProgramAsync()).IsOn)
+            {
+                <li>Your @((await Loyalty.ProgramAsync()).PointsName) and rewards you haven't used</li>
+            }
         </ul>
     </div>
     <div class="col-sm-6">
         <h3>What stays</h3>
         <ul class="ps-3 mb-0">
-            <li>Records of past orders, because tax rules require them</li>
+            <li>Records of past orders, because tax rules require them. A custom order you paid for keeps the name and email it was made with</li>
         </ul>
     </div>
 </div>

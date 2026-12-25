@@ -180,6 +180,91 @@ public class LoyaltyTests
     }
 
     [Test]
+    public async Task ARewardCantGoIntoAnOrderAndBackIntoPointsAtOnce()
+    {
+        await SetUpProgramAsync();
+        await AddRewardAsync(("DiscountType", "amount"), ("Value", "5"), ("Points", "50"));
+        (_, string id) = await CustomerAsync();
+        await GiveAsync(id, 50);
+        int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
+        for (int round = 0; round < 10; round++)
+        {
+            using IServiceScope a = factory.Services.CreateScope(), b = factory.Services.CreateScope();
+            PromoCode mine = await a.ServiceProvider.GetRequiredService<Loyalty>().ClaimAsync(id, reward);
+            async Task<bool> WorksAsync(Func<Task> action)
+            {
+                try
+                {
+                    await action();
+                    return true;
+                }
+                catch (ArgumentException)
+                {
+                    return false;
+                }
+            }
+
+            bool[] worked = await Task.WhenAll(
+                Task.Run(() => WorksAsync(() => a.ServiceProvider.GetRequiredService<Loyalty>().ReturnAsync(id, mine.Id))),
+                Task.Run(() => WorksAsync(() => b.ServiceProvider.GetRequiredService<PickupOrders>()
+                    .CreateAsync(id, DateOnly.Parse(Date), new Dictionary<int, int> { [roll] = 1 }, null, mine.Code))));
+            worked.Count(w => w).Should().Be(1);
+            await factory.WithDbAsync(async db =>
+            {
+                await db.Orders.ExecuteDeleteAsync();
+                await db.PromoCodes.ExecuteDeleteAsync();
+                await db.LoyaltyEntries.ExecuteDeleteAsync();
+            });
+            await GiveAsync(id, 50);
+        }
+    }
+
+    [Test]
+    public async Task AFreeOrderIsNoFirstOrderAndCancellingItTalksAboutTheReward()
+    {
+        await SetUpProgramAsync(("FirstOrderPoints", "100"));
+        await AddRewardAsync(("DiscountType", "freebake"), ("FreeQuantity", "1"), ("Title", "A free roll"), ("Points", "60"));
+        (HttpClient kim, string id) = await CustomerAsync();
+        await GiveAsync(id, 60);
+        int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.FreeRefundDeadlineDate, new DateOnly(2098, 12, 30))));
+        await kim.AddToCartAsync(roll, 1);
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date }, $"/Cart?handler=Reward&rewardId={reward}");
+        await CheckoutAsync(kim, (await MineAsync()).Code);
+
+        (await BalanceAsync(id)).Should().Be(LoyaltyBalance.None, "nothing was paid");
+        Text(await kim.GetStringAsync("/Orders")).Should().Contain("You'll get your reward back too.").And.NotContain("$0.00 back");
+        await kim.PostEmptyFormAsync("/Orders", "/Orders?handler=SelfRefund&id=1");
+        Text(await kim.GetStringAsync("/Orders")).Should().Contain("Your reward is ready to use again.").And.NotContain("goes back to");
+
+        // A cancelled order doesn't stop them from changing it back.
+        await kim.PostEmptyFormAsync("/Rewards", $"/Rewards?handler=Return&id={(await MineAsync()).Id}");
+        (await BalanceAsync(id)).Ready.Should().Be(60);
+    }
+
+    [Test]
+    public async Task TheOwnerCantTakeMorePointsThanThereAre()
+    {
+        await SetUpProgramAsync();
+        (_, string id) = await CustomerAsync();
+        await GiveAsync(id, 60);
+
+        HttpResponseMessage answer = await owner.PostFormAsync(
+            $"{Page}?tab=customers&who={id}", new Dictionary<string, string> { ["Give.Points"] = "-100", ["Give.Note"] = "Oops" }, $"{Page}?tab=customers&who={id}&handler=Give");
+
+        Text(await answer.Content.ReadAsStringAsync()).Should().Contain("You can't take more than that");
+        (await BalanceAsync(id)).Ready.Should().Be(60);
+    }
+
+    [Test]
+    public async Task StarterRewardsNeedABakeToPriceThemBy()
+    {
+        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.IsAvailable, false)));
+        await owner.PostEmptyFormAsync(Page, $"{Page}?handler=Starter");
+        (await factory.QueryDbAsync(db => db.LoyaltyRewards.CountAsync())).Should().Be(0);
+    }
+
+    [Test]
     public async Task PointsWaitUntilTheOrderCantBeCancelledAnyMore()
     {
         await SetUpProgramAsync();
@@ -203,8 +288,8 @@ public class LoyaltyTests
         int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
 
         // In one press from the cart.
-        HttpResponseMessage used = await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date }, $"/Cart?handler=Reward&rewardId={reward}");
-        Text(await used.Content.ReadAsStringAsync()).Should().Contain("−$5.00").And.Contain("Take it off");
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date }, $"/Cart?handler=Reward&rewardId={reward}");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$5.00").And.Contain("Take it off");
         PromoCode mine = await MineAsync();
         await CheckoutAsync(kim, mine.Code);
         await PayAsync(1, 500);
@@ -229,9 +314,9 @@ public class LoyaltyTests
         await kim.AddToCartAsync(roll, 2);
         int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
 
-        HttpResponseMessage answer = await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date }, $"/Cart?handler=Reward&rewardId={reward}");
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date }, $"/Cart?handler=Reward&rewardId={reward}");
 
-        Text(await answer.Content.ReadAsStringAsync()).Should().Contain("Add $20.00 more");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("Add $20.00 more");
         (await BalanceAsync(id)).Ready.Should().Be(50);
     }
 

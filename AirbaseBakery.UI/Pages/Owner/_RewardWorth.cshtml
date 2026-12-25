@@ -9,7 +9,7 @@
 }
 @if (w is null || w.ValueCents == 0)
 {
-    <p class="mb-0">Fill in the reward and I'll work out what it's worth.</p>
+    <p class="mb-0">@(w is not null && Model.IsGift ? "Fill in what the gift costs you and I'll work out the rest." : "Fill in the reward and I'll work out what it's worth.")</p>
 }
 else if (Model.Points == 0)
 {

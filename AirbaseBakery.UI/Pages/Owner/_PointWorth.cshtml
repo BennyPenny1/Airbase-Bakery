@@ -11,7 +11,7 @@
         {
             <li>A usual order of @Format.Money(usual) earns <strong>@p.Points(p.PointsFor(usual))</strong> and costs you about <strong>@Format.Money((long)Math.Round(usual * p.GiveBackPercent / 100))</strong> in rewards later.</li>
         }
-        <li>@p.Points(100) buy about <strong>@(hundred >= 1 ? Format.Money((long)Math.Round(hundred)) : "less than 1¢")</strong> of rewards.</li>
+        <li>@p.Points(100) buy <strong>@(hundred >= 1 ? $"about {Format.Money((long)Math.Round(hundred))}" : "less than 1¢")</strong> of rewards.</li>
         @if (p.FirstOrderPoints > 0)
         {
             <li>The first order extra is worth about <strong>@Format.Money((long)Math.Round(hundred * p.FirstOrderPoints / 100))</strong>.</li>

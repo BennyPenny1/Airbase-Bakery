@@ -104,6 +104,7 @@ builder.Services.ConfigureOptions<RazorPagesConfiguration>();
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CartCookie>();
+builder.Services.AddScoped<AlertSignups>();
 builder.Services.AddScoped<GuestCustomer>();
 builder.Services.AddScoped<LiveCartService>();
 builder.Services.AddScoped<Attention>();

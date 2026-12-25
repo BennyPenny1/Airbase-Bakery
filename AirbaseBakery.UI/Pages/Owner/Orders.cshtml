@@ -426,9 +426,9 @@
                                            placeholder="e.g. The oven broke. So sorry!"/>
                                     <button type="submit"
                                             class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
-                                            data-confirm="Refund @Format.Money(order.KeptCents) for order #@order.Id? The money goes back to their card, and the rolls go back on sale.">
+                                            data-confirm="@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)} for order #{order.Id}? The money goes back to their card, and the rolls go back on sale." : $"Cancel order #{order.Id}? It was free, so there's nothing to pay back. The rolls go back on sale.")">
                                         <icon name="refund" size="14"/>
-                                        <span>Refund @Format.Money(order.KeptCents)</span>
+                                        <span>@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)}" : "Cancel order")</span>
                                     </button>
                                 </form>
                             </details>

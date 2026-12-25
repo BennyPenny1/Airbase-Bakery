@@ -65,7 +65,7 @@
     }
     else
     {
-        <div class="pass-alert"><strong>This order was refunded.</strong> The money goes back to the card you paid with, usually within 5 to 10 days.</div>
+        <div class="pass-alert"><strong>This order was @(Model.Order.TotalCents == 0 ? "cancelled" : "refunded").</strong> @RefundWords.Where(Model.Order)</div>
     }
 
     <div class="pass-body">
@@ -149,9 +149,9 @@
             <form method="post" asp-page-handler="Cancel" asp-route-id="@Model.Order.Id" asp-route-key="@Model.Key">
                 <button type="submit"
                         class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
-                        data-confirm="Cancel order #@Model.Order.Id? You'll get @Format.Money(Model.Order.KeptCents) back on your card.">
+                        data-confirm="@RefundWords.Ask(Model.Order)">
                     <icon name="refund" size="14"/>
-                    <span>Cancel &amp; refund</span>
+                    <span>@RefundWords.Button(Model.Order)</span>
                 </button>
             </form>
         }

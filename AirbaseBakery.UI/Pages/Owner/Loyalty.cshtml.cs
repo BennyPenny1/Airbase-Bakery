@@ -146,7 +146,7 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
 
         var offer = new LoyaltyReward();
         await reward.CopyToAsync(offer, db);
-        return Partial("_RewardWorth", new RewardWorthView(program, math, math.Work(offer, Math0(reward.Points), program), Math0(reward.Points)));
+        return Partial("_RewardWorth", new RewardWorthView(program, math, math.Work(offer, Math0(reward.Points), program), Math0(reward.Points), offer.Kind == PromoKinds.Gift));
 
         static int Math0(int? points) => System.Math.Max(0, points ?? 0);
     }
@@ -240,6 +240,12 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         {
             LoyaltyProgram program = await loyalty.ProgramAsync(cancellationToken);
             RewardMath math = await RewardMath.LoadAsync(db, cancellationToken);
+            if (math.Bakes.Count == 0)
+            {
+                TempData.Error("Put a bake with a price on sale first, so I can work out what these should cost.");
+                return RedirectToPage(new { tab = RewardsTab });
+            }
+
             foreach (LoyaltyReward reward in new[]
                      {
                          new LoyaltyReward { PercentOff = 10 },
@@ -294,6 +300,11 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
             ModelState.AddModelError("Give.Points", "Enter how many points.");
         }
 
+        else if (give.Points < 0 && await loyalty.BalanceAsync(customer.Id, cancellationToken) is var has && -(long)give.Points.Value > has.Ready)
+        {
+            ModelState.AddModelError("Give.Points", $"They have {has.Ready:N0}. You can't take more than that.");
+        }
+
         if (!ModelState.IsValid)
         {
             Tab = CustomersTab;
@@ -334,9 +345,7 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         Rewards = await db.LoyaltyRewards.AsNoTracking().OrderBy(r => r.Points).ThenBy(r => r.Id).ToListAsync(cancellationToken);
         Math = await RewardMath.LoadAsync(db, cancellationToken);
         Bakes = await db.Products.AsNoTracking().OrderBy(p => p.Name).ToListAsync(cancellationToken);
-        PastOrders = await db.Orders.CountAsync(
-            o => o.PaymentStatus == PaymentStatuses.Paid && db.Users.Any(u => u.Id == o.CustomerId) && !db.LoyaltyEntries.Any(e => e.OrderId == o.Id),
-            cancellationToken);
+        PastOrders = await loyalty.UncountedOrdersAsync(cancellationToken);
 
         Dictionary<string, LoyaltyBalance> balances = (await db.LoyaltyEntries.AsNoTracking().ToListAsync(cancellationToken))
             .GroupBy(e => e.UserId)
@@ -384,6 +393,6 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
 }
 
 /// <param name="Worth">Null while the form isn't filled in enough to say.</param>
-public sealed record RewardWorthView(LoyaltyProgram Program, RewardMath Math, RewardWorth? Worth, int Points);
+public sealed record RewardWorthView(LoyaltyProgram Program, RewardMath Math, RewardWorth? Worth, int Points, bool IsGift = false);
 
 public sealed record PointWorthView(LoyaltyProgram Program, RewardMath Math);

@@ -309,7 +309,7 @@ else
                 <span class="sticky-bag-count tabular-nums d-none d-sm-flex">@Model.Cart.ItemCount</span>
                 <div>
                     <div class="sticky-bag-title">
-                        @Model.Cart.ItemCount roll@(Model.Cart.ItemCount == 1 ? "" : "s")<span class="d-none d-sm-inline"> in your cart</span> · <span class="tabular-nums">@Format.Money(Model.Cart.TotalCents)</span>
+                        @Model.Cart.ItemCount roll@(Model.Cart.ItemCount == 1 ? "" : "s")<span class="d-none d-sm-inline"> in your cart</span> · <span class="tabular-nums">@Format.Money(Model.CartTotalCents)</span>
                     </div>
                     <div class="sticky-bag-sub">Pickup on @string.Join(" and ", Model.Cart.Pickups.Select(p => Format.ShortDate(p.Date)))</div>
                 </div>

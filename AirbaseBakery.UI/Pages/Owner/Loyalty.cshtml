@@ -147,7 +147,7 @@
 else if (customersTab)
 {
     <div class="row g-4">
-        <div class="@(Model.Chosen is null ? "col-12" : "col-xl-7")">
+        <div class="@(Model.Chosen is null ? "col-12" : "col-xl-7 order-last order-xl-first")">
             <section class="panel" aria-label="Customers">
                 <form method="get" class="d-flex flex-wrap gap-2 mb-3" role="search">
                     <input type="hidden" name="tab" value="@LoyaltyModel.CustomersTab"/>
@@ -197,6 +197,10 @@ else if (customersTab)
                 <section class="panel" aria-labelledby="chosen-heading">
                     <h2 id="chosen-heading" class="h4 mb-1 text-break">@(chosen.Name ?? chosen.Email)</h2>
                     <p class="tabular-nums">@club.Points(chosen.Balance.Ready) ready@(chosen.Balance.Coming > 0 ? $", {chosen.Balance.Coming:N0} on the way" : null)</p>
+                    @if (chosen.Balance.Owed > 0)
+                    {
+                        <p>They spent @club.Points(chosen.Balance.Owed) from an order that was refunded. What they get next covers that first.</p>
+                    }
                     <form method="post" asp-page-handler="Give" asp-route-tab="@Model.Tab" asp-route-who="@chosen.Id" asp-route-search="@Model.Search" class="p-3 border surface-tint mb-3">
                         <div class="row g-2">
                             <div class="col-4">

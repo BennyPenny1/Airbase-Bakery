@@ -157,7 +157,9 @@
 }
 
 .cart-quick-add-btn {
+    flex-shrink: 0;
     padding: 4px 12px;
+    white-space: nowrap;
     font-family: var(--font-1);
     font-size: var(--text-label);
     font-weight: 800;

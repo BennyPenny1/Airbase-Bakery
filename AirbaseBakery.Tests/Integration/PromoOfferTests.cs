@@ -145,22 +145,19 @@ public class PromoOfferTests
     }
 
     [Test]
-    public async Task OncePerCustomerCountsAnotherUnpaidCheckoutWithTheSameEmail()
+    public async Task ATypedEmailCantBlockSomeoneElsesOffer()
     {
-        await CreateAsync(("DiscountType", "amount"), ("Value", "2"), ("Code", "HELLO"), ("OncePerCustomer", "true"));
-        async Task<HttpResponseMessage> GuestAsync(string address)
-        {
-            HttpClient guest = factory.CreateBrowser();
-            await guest.AddToCartAsync(roll, 2);
-            return await guest.PostFormAsync(
-                "/Cart",
-                new Dictionary<string, string> { ["PickupDate"] = Date, ["PromoCode"] = "HELLO", ["GuestName"] = "Kim", ["GuestEmail"] = address },
-                "/Cart?handler=Checkout");
-        }
+        await CreateAsync(("DiscountType", "amount"), ("Value", "2"), ("Title", "Welcome"), ("IsAutomatic", "true"), ("OncePerCustomer", "true"));
+        HttpClient stranger = factory.CreateBrowser();
+        await stranger.AddToCartAsync(roll, 2);
+        (await stranger.PostFormAsync(
+            "/Cart", new Dictionary<string, string> { ["PickupDate"] = Date, ["GuestName"] = "X", ["GuestEmail"] = "kim@example.com" }, "/Cart?handler=Checkout"))
+            .StatusCode.Should().Be(HttpStatusCode.Redirect);
 
-        (await GuestAsync("kim@example.com")).StatusCode.Should().Be(HttpStatusCode.Redirect);
-        Text(await (await GuestAsync("KIM@example.com")).Content.ReadAsStringAsync()).Should().Contain("another checkout");
-        (await GuestAsync("lee@example.com")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        HttpClient kim = await CustomerAsync();
+        await kim.AddToCartAsync(roll, 2);
+        (await CheckoutAsync(kim)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await OrderAsync()).DiscountCents.Should().Be(200);
     }
 
     [Test]
@@ -191,8 +188,8 @@ public class PromoOfferTests
         HttpClient kim = await CustomerAsync();
         await kim.AddToCartAsync(roll, 2);
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$2.00").And.Contain("Big");
-        Text(await (await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date, ["PromoCode"] = "TEN" }, "/Cart?handler=Promo"))
-            .Content.ReadAsStringAsync()).Should().Contain("Big already saves you more");
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date, ["PromoCode"] = "TEN" }, "/Cart?handler=Promo");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("Big already saves you more");
 
         int big = await factory.QueryDbAsync(db => db.PromoCodes.Where(p => p.Title == "Big").Select(p => p.Id).SingleAsync());
         Text(await owner.GetStringAsync($"/Owner/Promos?edit={big}")).Should().Contain("Change this promo").And.Contain("value=\"20\"");

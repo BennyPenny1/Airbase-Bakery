@@ -14,7 +14,7 @@ namespace AirbaseBakery.UI.Pages;
 
 public class ContactModel(
     StoreDbContext db,
-    PickupBroadcastService broadcast,
+    AlertSignups signups,
     PickupScheduleService schedule,
     SiteCopyReader siteCopyReader,
     StoreConfigReader storeConfigReader,
@@ -116,8 +116,9 @@ public class ContactModel(
         }
 
         string? userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
-        await broadcast.SubscribeAsync(AlertSignup.Email, userId);
-        TempData.Success("You're subscribed! I'll email you whenever a new pickup date opens.");
+        TempData.Success(await signups.AddAsync(AlertSignup.Email, userId, Url)
+            ? "You're subscribed! I'll email you whenever a new pickup date opens."
+            : AlertSignups.CheckEmail);
         return RedirectToPage();
     }
 

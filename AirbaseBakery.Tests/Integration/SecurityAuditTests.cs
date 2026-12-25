@@ -41,6 +41,34 @@ public class SecurityAuditTests
     }
 
     [Test]
+    public async Task AStrangerCantPutSomeoneBackOnTheEmailList()
+    {
+        var email = new FakeEmail();
+        using var factory = new StoreFactory(emailDelivery: email);
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupSubscribers.Add(new PickupSubscriber { Email = "kim@example.com", UnsubscribeToken = "kims-link", IsSubscribed = false, UnsubscribedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        HttpClient browser = factory.CreateBrowser();
+
+        await browser.PostFormAsync("/Catalog", new Dictionary<string, string> { ["NotifyEmail"] = "kim@example.com" }, "/Catalog?handler=Subscribe");
+        (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync())).IsSubscribed.Should().BeFalse();
+        email.Sent.Should().ContainSingle(m => m.To == "kim@example.com" && m.Html!.Contains("kims-link"));
+
+        await browser.PostEmptyFormAsync("/Unsubscribe?token=kims-link&again=true", "/Unsubscribe?handler=Again&token=kims-link");
+        (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync())).IsSubscribed.Should().BeTrue();
+    }
+
+    [Test]
+    public void OneHomesIPv6AddressesCountAsOneVisitor()
+    {
+        static string Visitor(string address) => SecurityConfiguration.Visitor(System.Net.IPAddress.Parse(address));
+        Visitor("2001:db8:1:2::1").Should().Be(Visitor("2001:db8:1:2:ffff::9")).And.NotBe(Visitor("2001:db8:1:3::1"));
+        Visitor("203.0.113.7").Should().NotBe(Visitor("203.0.113.8"));
+    }
+
+    [Test]
     public async Task TheCrashPageKeepsItsProtectiveHeaders()
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder();

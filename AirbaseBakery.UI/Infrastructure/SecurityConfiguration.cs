@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 
 namespace AirbaseBakery.UI.Infrastructure;
@@ -32,7 +34,7 @@ internal static class SecurityConfiguration
                 }
 
                 PathString path = context.Request.Path;
-                string ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                string ip = Visitor(context.Connection.RemoteIpAddress);
 
                 if (path.StartsWithSegments("/CustomRequest", StringComparison.OrdinalIgnoreCase))
                 {
@@ -168,6 +170,19 @@ internal static class SecurityConfiguration
         });
 
         return services;
+    }
+
+    /// <summary>One home gets a whole block of IPv6 addresses, so the block counts as one visitor.</summary>
+    internal static string Visitor(IPAddress? address)
+    {
+        if (address is null)
+        {
+            return "unknown";
+        }
+
+        return address is { AddressFamily: AddressFamily.InterNetworkV6, IsIPv4MappedToIPv6: false }
+            ? Convert.ToHexString(address.GetAddressBytes(), 0, 8)
+            : address.ToString();
     }
 
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>

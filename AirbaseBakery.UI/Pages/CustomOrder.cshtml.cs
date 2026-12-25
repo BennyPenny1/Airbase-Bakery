@@ -267,6 +267,7 @@ public class CustomOrderModel(
             await db.Conversations.Where(c => c.CustomRequestId == req.Id && c.CustomerId == null)
                 .ExecuteUpdateAsync(c => c.SetProperty(x => x.CustomerId, signedInUserId), cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
+            await Loyalty.SyncOrderAsync(db, order.Id, DateTimeOffset.UtcNow, cancellationToken);
         }
     }
 

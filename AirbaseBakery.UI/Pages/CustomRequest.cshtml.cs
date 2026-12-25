@@ -20,7 +20,7 @@ public class CustomRequestModel(
     PickupScheduleService schedule,
     ImageUploads images,
     OrderNotifications notifications,
-    PickupBroadcastService broadcast,
+    AlertSignups signups,
     Conversations conversations,
     IOptions<StripeOptions> site,
     TimeProvider clock) : PageModel
@@ -215,7 +215,7 @@ public class CustomRequestModel(
 
             if (Input.EmailWhenOpen)
             {
-                await broadcast.SubscribeAsync(tally.Email, customerId);
+                await signups.AddAsync(tally.Email, customerId, Url);
             }
 
             if (linkedCustom is not null)

@@ -283,7 +283,7 @@ public class EmailsModel(
             return Page();
         }
 
-        await broadcast.SubscribeAsync(NewSubscriber.Email, userId: null, name: NewSubscriber.Name);
+        await broadcast.SubscribeAsync(NewSubscriber.Email, userId: null, name: NewSubscriber.Name, byOwner: true);
         TempData.Success($"Added {NewSubscriber.Email.Trim()} to pickup date alerts.");
         return RedirectToPage(null, null, null, "subscribers");
     }

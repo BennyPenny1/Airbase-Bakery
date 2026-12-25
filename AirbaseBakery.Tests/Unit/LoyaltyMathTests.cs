@@ -30,8 +30,19 @@ public class LoyaltyMathTests
     }
 
     [Test]
-    public void ABalanceIsNeverShownBelowZero() =>
-        LoyaltyBalance.Of([Entry(50, Today), Entry(-100, Today)], null, Today).Ready.Should().Be(0);
+    public void TakingARewardAndGivingItBackDoesntKeepPointsAlive()
+    {
+        LoyaltyEntry[] entries =
+        [
+            Entry(100, Today.AddMonths(-5)),
+            new() { Points = -50, SpendableOn = Today, Key = "claim:A" }, new() { Points = 50, SpendableOn = Today, Key = "return:A" }
+        ];
+        LoyaltyBalance.Of(entries, 6, Today).Should().Be(new LoyaltyBalance(100, 0, Today.AddMonths(1)));
+    }
+
+    [Test]
+    public void ABalanceIsNeverShownBelowZeroButWhatIsOwedIs() =>
+        LoyaltyBalance.Of([Entry(50, Today), Entry(-100, Today)], null, Today).Should().Be(LoyaltyBalance.None with { Owed = 50 });
 
     private static RewardMath Menu(int? cost = 120) => new()
     {

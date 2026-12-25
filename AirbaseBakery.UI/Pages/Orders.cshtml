@@ -124,12 +124,12 @@ else
                     @if (order.PaymentStatus == PaymentStatuses.Refunded)
                     {
                         <div class="mt-3 pt-2 border-top small text-muted">
-                            <strong style="color: var(--color-error);">Refunded @Format.Money(order.RefundedCents > 0 ? order.RefundedCents : order.TotalCents)</strong>
+                            <strong style="color: var(--color-error);">@(order.TotalCents == 0 ? "Cancelled" : $"Refunded {Format.Money(order.RefundedCents > 0 ? order.RefundedCents : order.TotalCents)}")</strong>
                             @if (order.RefundedAt is { } refundedAt)
                             {
                                 <text> on @Format.Timestamp(Clock.Local(refundedAt))</text>
                             }
-                            <div class="mt-1">The money goes back to the card you paid with, usually within 5 to 10 days.</div>
+                            <div class="mt-1">@RefundWords.Where(order)</div>
                             @if (!string.IsNullOrWhiteSpace(order.RefundReason) && order.RefundedBy != StripeRefunds.ByCustomer)
                             {
                                 <div class="mt-1">@order.RefundReason</div>
@@ -166,9 +166,9 @@ else
                                     <form method="post" asp-page-handler="SelfRefund" asp-route-id="@order.Id">
                                         <button type="submit"
                                                 class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
-                                                data-confirm="Cancel order #@order.Id? You'll get @Format.Money(order.KeptCents) back on your card.">
+                                                data-confirm="@RefundWords.Ask(order)">
                                             <icon name="refund" size="14"/>
-                                            <span>Cancel &amp; refund</span>
+                                            <span>@RefundWords.Button(order)</span>
                                         </button>
                                     </form>
                                 </div>

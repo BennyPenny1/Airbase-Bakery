@@ -87,7 +87,7 @@ public class ConfirmationModel(
             id, StripeRefunds.ByCustomer, "Cancelled by the customer", cancellationToken, requestingCustomerId: order.CustomerId);
         if (result.Succeeded)
         {
-            TempData.Success($"Order #{id} is cancelled. Your money goes back to your card, usually within 5 to 10 days.");
+            TempData.Success(RefundWords.Done(order));
         }
         else
         {

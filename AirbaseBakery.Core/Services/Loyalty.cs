@@ -1,4 +1,5 @@
 using System.Data;
+using System.Linq.Expressions;
 using System.Security.Cryptography;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
@@ -13,6 +14,9 @@ namespace AirbaseBakery.Core.Services;
 public sealed record LoyaltyBalance(int Ready, int Coming, DateOnly? ExpiresOn)
 {
     public static readonly LoyaltyBalance None = new(0, 0, null);
+
+    /// <summary>Points they spent before the order that earned them was refunded. What they earn next covers these first.</summary>
+    public int Owed { get; init; }
 
     /// <summary>Adds up what someone earned and spent, forgetting points that ran out in a long gap without an order.</summary>
     public static LoyaltyBalance Of(IEnumerable<LoyaltyEntry> entries, int? expireAfterMonths, DateOnly today)
@@ -33,11 +37,14 @@ public sealed record LoyaltyBalance(int Ready, int Coming, DateOnly? ExpiresOn)
             }
 
             total += entry.Points;
-            last = entry.SpendableOn;
+            if (last is null || entry.Points > 0 && (entry.OrderId is not null || entry.Key is null))
+            {
+                last = entry.SpendableOn; // Taking a reward and giving it back doesn't keep points alive.
+            }
         }
 
         DateOnly? expires = expireAfterMonths is { } after && total > 0 ? last?.AddMonths(after) : null;
-        return expires < today ? new LoyaltyBalance(0, coming, null) : new LoyaltyBalance(Math.Max(0, total), coming, expires);
+        return expires < today ? new LoyaltyBalance(0, coming, null) : new LoyaltyBalance(Math.Max(0, total), coming, expires) { Owed = Math.Max(0, -total) };
     }
 }
 
@@ -45,9 +52,6 @@ public sealed record LoyaltyBalance(int Ready, int Coming, DateOnly? ExpiresOn)
 public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvider clock)
 {
     private const string CodePrefix = "TREAT-";
-
-    // One claim at a time, so two quick clicks can't spend the same points twice.
-    private static readonly SemaphoreSlim ClaimGate = new(1, 1);
 
     private LoyaltyProgram? program;
 
@@ -127,13 +131,22 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             PromoCode? promo = await db.PromoCodes.SingleOrDefaultAsync(
                 p => p.Id == promoId && p.RewardId != null && p.TimesUsed == 0 && p.Recipients.Any(r => r.UserId == userId), cancellationToken);
             if (promo is null || promo.ExpiresOn < calendar.Today ||
-                await db.Orders.AnyAsync(o => o.PromoCode == promo.Code && o.PaymentStatus != PaymentStatuses.Expired, cancellationToken))
+                await db.Orders.AnyAsync(
+                    o => o.PromoCode == promo.Code && o.PaymentStatus != PaymentStatuses.Expired && o.PaymentStatus != PaymentStatuses.Refunded, cancellationToken))
             {
                 throw new ArgumentException("That reward has been used, or is in an order you're paying for right now.");
             }
 
+            LoyaltyEntry back = Entry(userId, promo.RewardPoints ?? 0, $"return:{promo.Code}", $"{promo.DisplayName}, not used");
+            LoyaltyProgram rules = await ProgramAsync(cancellationToken);
+            List<LoyaltyEntry> after = [.. await db.LoyaltyEntries.AsNoTracking().Where(e => e.UserId == userId).ToListAsync(cancellationToken), back];
+            if (LoyaltyBalance.Of(after, rules.ExpireAfterMonths, calendar.Today).Ready == 0 && LoyaltyBalance.Of(after, null, calendar.Today).Ready > 0)
+            {
+                throw new ArgumentException($"Those {rules.PointsName} would have run out by now, so keep the reward and use that.");
+            }
+
             db.PromoCodes.Remove(promo);
-            db.LoyaltyEntries.Add(Entry(userId, promo.RewardPoints ?? 0, $"return:{promo.Code}", $"{promo.DisplayName}, not used"));
+            db.LoyaltyEntries.Add(back);
             await db.SaveChangesAsync(cancellationToken);
             return promo;
         }, cancellationToken);
@@ -164,12 +177,23 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>How many paid orders from before the program started could still give points.</summary>
+    public async Task<int> UncountedOrdersAsync(CancellationToken cancellationToken = default) =>
+        await db.Orders.CountAsync(IsUncounted(await ProgramAsync(cancellationToken)), cancellationToken);
+
+    private Expression<Func<Order, bool>> IsUncounted(LoyaltyProgram rules)
+    {
+        bool customToo = rules.CountCustomOrders;
+        return o => o.PaymentStatus == PaymentStatuses.Paid && (customToo || o.CustomRequestId == null) &&
+                    db.Users.Any(u => u.Id == o.CustomerId) && !db.LoyaltyEntries.Any(e => e.OrderId == o.Id);
+    }
+
     /// <summary>Gives points for paid orders from before the program started.</summary>
     /// <returns>How many orders got points.</returns>
     public async Task<int> CountPastOrdersAsync(CancellationToken cancellationToken = default)
     {
         List<int> orders = await db.Orders.AsNoTracking()
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && db.Users.Any(u => u.Id == o.CustomerId) && !db.LoyaltyEntries.Any(e => e.OrderId == o.Id))
+            .Where(IsUncounted(await ProgramAsync(cancellationToken)))
             .OrderBy(o => o.Id).Select(o => o.Id).ToListAsync(cancellationToken);
         int counted = 0;
         foreach (int id in orders)
@@ -234,7 +258,7 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         }
 
         earned.Points = isPaid ? (int)(order.KeptCents * earned.Rate!.Value / 100) : 0;
-        await SyncFirstOrderAsync(db, order, rules, isPaid, cancellationToken);
+        await SyncFirstOrderAsync(db, order, rules, isPaid && order.KeptCents > 0, cancellationToken); // a free order isn't one they paid for
         await db.SaveChangesAsync(cancellationToken);
         return earned.Points > 0;
     }
@@ -284,9 +308,11 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             o => o.PromoCode == promo.Code && (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding), cancellationToken);
         if (used < promo.TimesUsed && promo.ExpiresOn is { } last)
         {
-            // It may have run out while the order was waiting. Two weeks is time for another order.
-            DateOnly soonest = DateOnly.FromDateTime(now.UtcDateTime).AddDays(14);
-            promo.ExpiresOn = last < soonest ? soonest : last;
+            // It may have run out while the order was waiting. Two weeks is time for another order. Someone who cancels
+            // while it is still good gets no more time, or cancelling over and over would keep it good forever.
+            DateOnly today = DateOnly.FromDateTime(now.UtcDateTime);
+            bool hasTime = last >= (order.RefundedBy == StripeRefunds.ByCustomer ? today : today.AddDays(14));
+            promo.ExpiresOn = hasTime ? last : today.AddDays(14);
         }
 
         promo.TimesUsed = used;
@@ -294,7 +320,8 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
 
     private async Task<T> OneAtATimeAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
     {
-        await ClaimGate.WaitAsync(cancellationToken);
+        // One at a time, so two quick clicks can't spend the same points twice.
+        await PickupOrders.StockGate.WaitAsync(cancellationToken);
         try
         {
             return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
@@ -308,7 +335,7 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         }
         finally
         {
-            ClaimGate.Release();
+            PickupOrders.StockGate.Release();
         }
     }
 }

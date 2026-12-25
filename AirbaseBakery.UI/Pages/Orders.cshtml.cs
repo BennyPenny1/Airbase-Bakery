@@ -145,9 +145,9 @@ public class OrdersModel(
             return Challenge();
         }
 
-        bool ownsOrder = await db.Orders.AsNoTracking()
-            .AnyAsync(o => o.Id == id && o.CustomerId == customerId, cancellationToken);
-        if (!ownsOrder)
+        Order? order = await db.Orders.AsNoTracking().Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.Id == id && o.CustomerId == customerId, cancellationToken);
+        if (order is null)
         {
             return NotFound();
         }
@@ -161,7 +161,7 @@ public class OrdersModel(
 
         if (result.Succeeded)
         {
-            TempData.Success($"Order #{id} is cancelled. Your money goes back to your card, usually within 5 to 10 days.");
+            TempData.Success(RefundWords.Done(order));
         }
         else
         {

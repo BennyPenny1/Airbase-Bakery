@@ -44,7 +44,11 @@
                 }
                 @if (Model.Balance.Coming > 0)
                 {
-                    <p class="mb-1">@club.Points(Model.Balance.Coming) more on the way. They're ready on your pickup day.</p>
+                    <p class="mb-1">@club.Points(Model.Balance.Coming) more on the way. They're ready after your pickup.</p>
+                }
+                @if (Model.Balance.Owed > 0)
+                {
+                    <p class="mb-1">An order you used @club.PointsName from was refunded. The next @club.Points(Model.Balance.Owed) you earn cover that.</p>
                 }
                 @if (Model.Balance.ExpiresOn is { } expires)
                 {
@@ -124,7 +128,7 @@
 
 @if (Model.SignedIn && club.IsOn)
 {
-    <p>Every $1 you spend earns @club.Points(club.PointsPerDollar). They're ready to use on your pickup day.@(club.FirstOrderPoints > 0 && Model.History.Count == 0 ? $" Your first order comes with {club.Points(club.FirstOrderPoints)} extra." : null)</p>
+    <p>Every $1 you spend earns @club.Points(club.PointsPerDollar). They're ready to use after your pickup.@(club.FirstOrderPoints > 0 && Model.History.Count == 0 ? $" Your first order comes with {club.Points(club.FirstOrderPoints)} extra." : null)</p>
 }
 
 @if (Model.History.Count > 0)

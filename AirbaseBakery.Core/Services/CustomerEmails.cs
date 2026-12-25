@@ -61,7 +61,7 @@ public static partial class CustomerEmails
 
         if (earned is not null)
         {
-            string points = $"You earned {earned} with this order. They're ready to use on your pickup day.";
+            string points = $"You earned {earned} with this order. They're ready to use after your pickup.";
             text.Add(points);
             html += EmailLayout.Paragraph(points);
         }
@@ -298,6 +298,13 @@ public static partial class CustomerEmails
     public static string EmailChangeBody(string confirmUrl) =>
         EmailLayout.Paragraph("Use the button below to start signing in to Airbase Bakery with this email address:") +
         EmailLayout.Button(confirmUrl, "Use this email") +
+        $"""<p style="margin:18px 0 0;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(confirmUrl)}</p>""";
+
+    public const string BackOnListSubject = "Want my emails again?";
+
+    public static string BackOnListBody(string confirmUrl) =>
+        EmailLayout.Paragraph("Someone signed this address up for Airbase Bakery emails. You unsubscribed before, so I'm asking first. If it wasn't you, ignore this and nothing changes.") +
+        EmailLayout.Button(confirmUrl, "Yes, email me again") +
         $"""<p style="margin:18px 0 0;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(confirmUrl)}</p>""";
 
     private static EmailMessage Message(

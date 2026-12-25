@@ -170,6 +170,14 @@
             button.addEventListener("click", function () {
                 box.close();
                 if (action.run) action.run();
+                // The second half of a double click would land on whatever is behind the question.
+                function swallow(second) {
+                    if (!second.isTrusted) return;
+                    second.preventDefault();
+                    second.stopImmediatePropagation();
+                }
+                document.addEventListener("click", swallow, true);
+                setTimeout(function () { document.removeEventListener("click", swallow, true); }, 400);
             });
             actions.append(button);
         });

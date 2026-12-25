@@ -80,7 +80,19 @@ public class CartModel(
 
     public long TotalFor(CartPickup pickup) => pickup.Summary.TotalCents - (Promos.GetValueOrDefault(pickup.Date)?.DiscountCents ?? 0);
 
-    public Task OnGetAsync() => LoadAsync();
+    private const string ProblemKey = "cart-promo-problem";
+
+    public async Task OnGetAsync()
+    {
+        await LoadAsync();
+        if (TempData[ProblemKey] is string[] { Length: 3 } said)
+        {
+            foreach (DateOnly date in Promos.Keys.Where(d => Format.Iso(d) == said[0]).ToList())
+            {
+                Promos[date] = Promos[date] with { Problem = said[1], Code = said[2].Length > 0 ? said[2] : Promos[date].Code };
+            }
+        }
+    }
 
     public async Task<IActionResult> OnPostAddAsync(
         int productId,
@@ -171,7 +183,7 @@ public class CartModel(
         CartPickup? pickup = Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate);
         if (pickup is null)
         {
-            return Page(); // The rolls moved to another date. The note about it is only shown once, so don't lose it.
+            return ShowCart(); // The rolls moved to another date.
         }
 
         if (string.IsNullOrWhiteSpace(PromoCode))
@@ -183,9 +195,45 @@ public class CartModel(
         else if (ModelState.IsValid)
         {
             await ApplyPromoAsync(pickup, PromoCode);
+            KeepOnOneDate(pickup.Date);
+        }
+        else
+        {
+            return Page();
         }
 
-        return Page();
+        return ShowCart(pickup.Date);
+    }
+
+    /// <summary>
+    /// Opens the cart again, so the Back button and a refresh don't ask to send the form once more. The code is in the
+    /// cart by now, and why it didn't work goes along.
+    /// </summary>
+    private IActionResult ShowCart(DateOnly? date = null)
+    {
+        if (Notice is not null || Moves.Count > 0)
+        {
+            return Page(); // The note about what changed is only shown once, so don't lose it.
+        }
+
+        if (date is { } asked && Promos.GetValueOrDefault(asked) is { Problem: { } problem } promo)
+        {
+            TempData[ProblemKey] = new[] { Format.Iso(asked), problem, promo.Code ?? string.Empty };
+        }
+
+        return RedirectToPage();
+    }
+
+    /// <summary>A reward works once, so using it for one date takes it off the others.</summary>
+    private void KeepOnOneDate(DateOnly date)
+    {
+        if (cart.PromoFor(date) is { } code && MyRewards.Any(r => r.Code == code))
+        {
+            foreach (DateOnly other in cart.Dates.Where(d => d != date && cart.PromoFor(d) == code).ToList())
+            {
+                cart.SetPromo(other, null);
+            }
+        }
     }
 
     public async Task<IActionResult> OnPostCheckoutAsync()
@@ -339,7 +387,6 @@ public class CartModel(
         }
     }
 
-    /// <summary>Works out the discount again each time, because the amount, the code or who is signed in may have changed.</summary>
     /// <summary>Gets a reward for points and puts it on this order in one go.</summary>
     public async Task<IActionResult> OnPostRewardAsync(int rewardId)
     {
@@ -351,7 +398,7 @@ public class CartModel(
 
         if (Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate) is not { } pickup || CanGet.FirstOrDefault(r => r.Id == rewardId) is not { } reward)
         {
-            return Page();
+            return ShowCart();
         }
 
         // Looked at first, so nobody spends points on something that does nothing for this cart.
@@ -359,7 +406,8 @@ public class CartModel(
         trial.CopyOffer(reward);
         PromoOffer offer = Promotions.Price(trial, pickup.Summary);
         PromoOffer? own = await new Promotions(db, calendar).BestAutomaticAsync(account, null, pickup.Summary);
-        string? problem = !offer.Applies ? offer.Hint
+        // Nor on two free rolls when the cart has one.
+        string? problem = !offer.Applies || reward.Kind == PromoKinds.FreeBake && offer.Hint is not null ? offer.Hint
             : own is { Applies: true } && own.ValueCents > offer.ValueCents ? $"{own.Promo.DisplayName} already saves you more, and an order gets one offer."
             : null;
         try
@@ -368,6 +416,7 @@ public class CartModel(
             {
                 await ApplyPromoAsync(pickup, (await loyalty.ClaimAsync(account, rewardId)).Code);
                 await LoadRewardsAsync();
+                KeepOnOneDate(pickup.Date);
             }
         }
         catch (ArgumentException ex)
@@ -380,15 +429,15 @@ public class CartModel(
             Promos[pickup.Date] = Promos[pickup.Date] with { Problem = problem };
         }
 
-        return Page();
+        return ShowCart(pickup.Date);
     }
 
     private async Task LoadRewardsAsync()
     {
         Club = await loyalty.ProgramAsync();
-        if (guest.AccountId is not { } account || Cart.Pickups.Count == 0)
+        if (guest.AccountId is not { } account || Cart.Pickups.Count == 0 || OrdersPaused)
         {
-            return;
+            return; // Nothing can be ordered, so no points get spent either.
         }
 
         MyRewards = await loyalty.UnusedAsync(account);
@@ -401,6 +450,7 @@ public class CartModel(
         }
     }
 
+    /// <summary>Works out the discount again each time, because the amount, the code or who is signed in may have changed.</summary>
     private async Task<bool> ApplyPromoAsync(CartPickup pickup, string typed, string? email = null)
     {
         string code = typed.Trim().ToUpperInvariant();

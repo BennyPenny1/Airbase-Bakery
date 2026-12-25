@@ -9,9 +9,9 @@ namespace AirbaseBakery.Core.Services;
 /// <summary>What a customer's account holds about them: a copy to take away, and removing it for good.</summary>
 public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, StripePaymentIntents stripe, CheckoutHolds holds, TimeProvider clock)
 {
-    public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items);
+    public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items, string? Notes);
 
-    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, IReadOnlyList<string> Notifications, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Requests, IReadOnlyList<string> Messages, IReadOnlyList<string> RewardPoints);
+    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, IReadOnlyList<string> Notifications, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Requests, IReadOnlyList<string> Messages, IReadOnlyList<string> UnusedRewards, IReadOnlyList<string> RewardPoints);
 
     public async Task<Copy> CopyAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
@@ -46,9 +46,12 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
                 o.PickupDate,
                 o.PaymentStatus,
                 o.TotalCents / 100m,
-                o.Items.Select(i => $"{i.Quantity} × {i.ProductName}").ToList())).ToList(),
+                o.Items.Select(i => $"{i.Quantity} × {i.ProductName}").ToList(),
+                o.CustomerNotes)).ToList(),
             requests,
             messages.Select(m => $"{(m.FromBakery ? "Bakery" : "You")}, {m.SentAt:yyyy-MM-dd}: {m.Body}").ToList(),
+            (await db.PromoCodes.AsNoTracking().Where(p => p.RewardId != null && p.TimesUsed == 0 && p.Recipients.Any(r => r.UserId == user.Id)).OrderBy(p => p.Id).ToListAsync(cancellationToken))
+                .Select(p => $"{p.CreatedAt:yyyy-MM-dd}: {p.DisplayName}, not used").ToList(),
             (await db.LoyaltyEntries.AsNoTracking().Where(e => e.UserId == user.Id && e.Points != 0).OrderBy(e => e.Id).ToListAsync(cancellationToken))
                 .Select(e => $"{e.At:yyyy-MM-dd}: {e.Points:+0;-0} {e.Note}").ToList());
     }
@@ -104,6 +107,9 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
             // The private link to an order from before they had an account.
             await db.Orders.Where(o => o.CustomerId == user.Id && o.GuestKey != null)
                 .ExecuteUpdateAsync(s => s.SetProperty(o => o.GuestKey, (string?)null), cancellationToken);
+            // And the one to a custom order they paid for.
+            await db.CustomRequests.Where(r => r.CustomerId == user.Id && r.QuoteToken != null)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.QuoteToken, (string?)null), cancellationToken);
         }
 
         return deleted;

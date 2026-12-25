@@ -17,6 +17,21 @@
                          model='new ButtonModel("Return to the shop", Variant: "primary", AspPage: "/Catalog")'/>
             </div>
         }
+        else if (Model.BackOn)
+        {
+            <h1 class="h3 mb-3">You're back on the list</h1>
+            <p class="mb-4">I'll email you when a new pickup date opens.</p>
+            <a class="btn btn-primary" asp-page="/Catalog">See the lineup</a>
+        }
+        else if (Model.LinkWorks && Model.Again)
+        {
+            <h1 class="h3 mb-3">Want my emails again?</h1>
+            <p class="mb-4">You'll hear about new pickup dates and offers. You can stop any time.</p>
+            <form method="post" asp-page-handler="Again" class="d-flex justify-content-center">
+                <input type="hidden" asp-for="Token"/>
+                <button type="submit" class="btn btn-primary">Yes, email me</button>
+            </form>
+        }
         else if (Model.LinkWorks)
         {
             <h1 class="h3 mb-3">Stop getting my emails?</h1>

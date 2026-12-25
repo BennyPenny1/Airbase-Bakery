@@ -210,7 +210,8 @@
                                 <td>
                                     <span class="status-pill status-@(finished is not null ? "Expired" : promo.IsActive && !(promo.StartsOn > Model.Today) ? "Visible" : "Hidden")">@(finished ?? (promo.IsActive ? promo.StartsOn > Model.Today ? "Starts later" : "Active" : "Paused"))</span>
                                 </td>
-                                <td class="text-end text-nowrap">
+                                <td>
+                                    <div class="d-flex flex-wrap justify-content-md-end gap-1">
                                     @if (finished is null && promo.EmailsUnsent > 0)
                                     {
                                         <form method="post" asp-page-handler="SendRest" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
@@ -228,6 +229,7 @@
                                         <button class="btn btn-link btn-sm text-danger"
                                                 data-confirm="Delete @PromosModel.Name(promo)? Orders that used it keep their price.">Delete</button>
                                     </form>
+                                    </div>
                                 </td>
                             </tr>
                         }

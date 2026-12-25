@@ -341,15 +341,16 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         await LoadAsync();
         var sb = new StringBuilder();
         sb.AppendLine("Month,Orders,RollsSold,OnlineSalesUSD,ManualSalesUSD,TotalSalesUSD,PromosAndGiftsUSD,LoyaltyRewardsUSD,BakeCostsUSD,OperatingPurchasesUSD,NetProfitUSD,MarginPct,CumulativeNetUSD");
+        // Sales are at menu prices, as on the page, so taking off every cost column leaves the net profit.
         foreach (MonthlyPnlRow row in MonthlyPnl)
         {
             sb.AppendLine(string.Join(",",
                 Csv(row.MonthKey),
                 row.Orders,
                 row.Rolls,
-                (row.OnlineSalesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
+                ((row.OnlineSalesCents + row.DiscountsCents) / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.ManualSalesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
-                (row.TotalSalesCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
+                ((row.TotalSalesCents + row.DiscountsCents) / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.PromoCostCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.RewardCostsCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
                 (row.BakeCostsCents / 100m).ToString("0.00", CultureInfo.InvariantCulture),
@@ -518,6 +519,16 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         foreach (Purchase p in Purchases)
         {
             monthKeys.Add($"{p.Date.Year:0000}-{p.Date.Month:00}");
+        }
+
+        // A quiet month still gets its place, or the charts would put March right next to July.
+        if (monthKeys.Count > 1)
+        {
+            DateOnly last = DateOnly.ParseExact(monthKeys.Max + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            for (DateOnly month = DateOnly.ParseExact(monthKeys.Min + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture); month < last; month = month.AddMonths(1))
+            {
+                monthKeys.Add($"{month.Year:0000}-{month.Month:00}");
+            }
         }
 
         var usdCulture = CultureInfo.GetCultureInfo("en-US");

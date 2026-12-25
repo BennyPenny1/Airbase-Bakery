@@ -10,7 +10,8 @@ namespace AirbaseBakery.Core.Services;
 public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing pricing, TimeProvider clock)
 {
     // Checking stock and saving the order must happen as one step, or two people could both get the last rolls.
-    private static readonly SemaphoreSlim StockGate = new(1);
+    /// <summary>Also held while points and rewards change hands, so a reward can't go into an order and back into points at once.</summary>
+    internal static readonly SemaphoreSlim StockGate = new(1);
 
     /// <summary>Throws <see cref="ArgumentException"/> with a customer-facing message when the order is not allowed.</summary>
     public async Task<Order> CreateAsync(
@@ -110,7 +111,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             offer = string.IsNullOrWhiteSpace(promoCode) ? null : throw new ArgumentException(offer.Hint);
         }
 
-        if (offer is not null && await promotions.IsInAnotherCheckoutAsync(offer.Promo, customerId, guest?.Email, cancellationToken))
+        if (offer is not null && await promotions.IsInAnotherCheckoutAsync(offer.Promo, customerId, cancellationToken))
         {
             throw new ArgumentException($"{offer.Promo.DisplayName} is in another checkout you started. Finish that one, or try again in half an hour.");
         }

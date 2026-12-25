@@ -55,11 +55,17 @@ public class PickupBroadcastService(
 
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
+    /// <summary>
+    /// Puts an address on the list. One that unsubscribed stays off when anyone could have typed it: the answer then has
+    /// IsSubscribed off, and they have to confirm by email.
+    /// </summary>
+    /// <param name="byOwner">The owner adds it, because they asked.</param>
     public async Task<PickupSubscriber> SubscribeAsync(
         string email,
         string? userId = null,
         string? name = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool byOwner = false)
     {
         string normalized = NormalizeEmail(email);
         // Someone signed in can type another person's address. That one stays theirs.
@@ -73,6 +79,11 @@ public class PickupBroadcastService(
 
         if (existing is not null)
         {
+            if (existing is { IsSubscribed: false, UnsubscribedAt: not null } && userId is null && !byOwner)
+            {
+                return existing;
+            }
+
             existing.IsSubscribed = true;
             existing.UnsubscribedAt = null;
             if (!string.IsNullOrWhiteSpace(userId))
@@ -159,6 +170,12 @@ public class PickupBroadcastService(
 
     public Task<bool> IsUnsubscribeLinkAsync(string? token, CancellationToken cancellationToken = default) =>
         db.PickupSubscribers.AnyAsync(x => token != null && x.UnsubscribeToken == token.Trim(), cancellationToken);
+
+    /// <summary>For someone who unsubscribed and opened the link that asks whether they want back on.</summary>
+    public async Task<bool> SubscribeByTokenAsync(string token, CancellationToken cancellationToken = default) =>
+        !string.IsNullOrWhiteSpace(token) &&
+        await db.PickupSubscribers.Where(x => x.UnsubscribeToken == token.Trim())
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsSubscribed, true).SetProperty(x => x.UnsubscribedAt, (DateTimeOffset?)null), cancellationToken) > 0;
 
     public async Task<bool> UnsubscribeByTokenAsync(string token, CancellationToken cancellationToken = default)
     {

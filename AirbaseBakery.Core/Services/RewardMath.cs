@@ -73,7 +73,10 @@ public sealed class RewardMath
     {
         List<Product> counts = Bakes.Where(b => offer.BakeIds.Count == 0 || offer.BakeIds.Contains(b.Id)).ToList();
         long price = counts.Count == 0 ? 0 : (long)Math.Round(counts.Average(b => (decimal)b.PriceCents));
-        long? ingredients = CostShare is { } share ? (long)Math.Round(price * share) : null;
+        // Their own costs where the owner filled them in, and the usual share of the price for the rest.
+        long? ingredients = CostShare is { } share && counts.Count > 0
+            ? (long)Math.Round(counts.Average(b => b.UnitCostCents ?? b.PriceCents * share))
+            : null;
         long order = Math.Max(UsualOrderCents, offer.MinimumCents ?? 0);
         (long value, long? cost) = offer.Kind switch
         {

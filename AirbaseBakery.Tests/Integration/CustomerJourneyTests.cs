@@ -125,7 +125,8 @@ public class CustomerJourneyTests
         {
             using HttpResponseMessage page = await guest.PostFormAsync(
                 "/Cart", new Dictionary<string, string> { ["PickupDate"] = "2099-01-01", ["PromoCode"] = code }, "/Cart?handler=Promo");
-            return Text(await page.Content.ReadAsStringAsync());
+            page.StatusCode.Should().Be(HttpStatusCode.Redirect, "the Back button must not ask to send a form again");
+            return Text(await guest.GetStringAsync("/Cart"));
         }
     }
 

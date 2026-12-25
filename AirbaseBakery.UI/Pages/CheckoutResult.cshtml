@@ -1,5 +1,6 @@
 @page
 @using AirbaseBakery.Core.Models
+@inject AirbaseBakery.Core.Services.Loyalty Loyalty
 @model CheckoutResultModel
 @{ ViewData["Title"] = Model.PaymentConfirmed ? "Payment confirmed" : Model.Processing ? "Payment processing" : "Your payment"; }
 @if (Model.Processing)
@@ -28,8 +29,8 @@
     }
     else if (Model.Refunded)
     {
-        <h1 class="checkout-result-title mb-2">This order was refunded</h1>
-        <p class="checkout-result-sub mb-4">The money goes back to the card you paid with, usually within 5 to 10 days.</p>
+        <h1 class="checkout-result-title mb-2">This order was @(Model.Order.TotalCents == 0 ? "cancelled" : "refunded")</h1>
+        <p class="checkout-result-sub mb-4">@RefundWords.Where(Model.Order)</p>
         @if (!Model.Order.IsGuest)
         {
             <a class="m-btn" asp-page="/Orders">
@@ -44,7 +45,7 @@
         <p class="checkout-result-lead mb-0">@(Model.Order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")</p>
         @if (Model.Earned is not null)
         {
-            <p class="mt-2 mb-0">You earned <a class="m-link fw-bold" asp-page="/Rewards">@Model.Earned</a>, ready to use on your pickup day.</p>
+            <p class="mt-2 mb-0">You earned @if ((await Loyalty.ProgramAsync()).IsOn) {<a class="m-link fw-bold" asp-page="/Rewards">@Model.Earned</a>} else {<strong>@Model.Earned</strong>}, ready to use after your pickup.</p>
         }
         <div class="checkout-receipt text-start my-4">
             <div class="d-flex justify-content-between align-items-center mb-2">
