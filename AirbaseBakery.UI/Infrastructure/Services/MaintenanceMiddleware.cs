@@ -55,8 +55,6 @@ public sealed class MaintenanceMiddleware(
     private static bool IsAllowedPath(PathString path) =>
         path.StartsWithSegments("/Maintenance") ||
         path.Equals("/Error", StringComparison.OrdinalIgnoreCase) || // or a sign-in that fails would show the closed sign with no reason
-        path.StartsWithSegments("/suprise", StringComparison.OrdinalIgnoreCase) ||
-        path.StartsWithSegments("/surprise", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/healthz") ||
         path.StartsWithSegments(VisitorPass.PathPrefix) || // checks its own secret
         path.Equals("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase) ||

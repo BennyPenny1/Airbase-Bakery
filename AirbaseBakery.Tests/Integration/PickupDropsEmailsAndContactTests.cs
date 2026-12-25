@@ -261,27 +261,6 @@ public class PickupDropsEmailsAndContactTests
     }
 
     [Test]
-    public async Task SurprisePageIsStandaloneAndAccessibleDuringMaintenance()
-    {
-        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true" });
-        HttpClient visitor = factory.CreateBrowser();
-
-        using HttpResponseMessage response = await visitor.GetAsync("/suprise");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        string html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
-        html.Should()
-            .Contain("Whatup nerd")
-            .And.Contain("I got you a website for Christmas")
-            .And.Contain("lol get rick rolled")
-            .And.Contain("Who is your favorite brother?")
-            .And.NotContain("site-footer", "the surprise page is segmented off from the rest of the app");
-
-        using HttpResponseMessage alias = await visitor.GetAsync("/surprise");
-        alias.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        alias.Location().Should().Be("/suprise");
-    }
-
-    [Test]
     public async Task CustomPickupDateRequestPageExplainsNonGuaranteedAvailability()
     {
         using var factory = new StoreFactory();
