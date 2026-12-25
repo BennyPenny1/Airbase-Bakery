@@ -5,157 +5,127 @@ using Microsoft.AspNetCore.DataProtection;
 namespace AirbaseBakery.UI.Infrastructure;
 
 /// <summary>
-/// Keeps the shopping cart (product id → quantity) in an encrypted, HttpOnly cookie, so carts work for guests,
-/// survive sign-in, and need no server session state (safe across multiple App Service instances once
-/// Data Protection keys are shared). Prices are never stored here; they are always re-read from the database.
+/// Keeps the shopping cart in an encrypted, HttpOnly cookie, so carts work for guests, survive sign-in, and need no
+/// server session state (safe across multiple App Service instances once Data Protection keys are shared). Rolls are
+/// kept per pickup date, because each date is paid for and collected as its own order. Prices are never stored here;
+/// they are always re-read from the database.
 /// </summary>
 public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionProvider protection)
 {
     public const string CookieName = "abk_cart";
-    private readonly IDataProtector protector = protection.CreateProtector("AirbaseBakery.Cart.v1");
+    private readonly IDataProtector protector = protection.CreateProtector("AirbaseBakery.Cart.v2");
     private CartState? cached;
 
+    /// <param name="OrderId">The order these exact rolls went to checkout as. Forgotten as soon as the customer changes them.</param>
+    private sealed record Basket(Dictionary<int, int> Items, int? OrderId = null);
+
     /// <param name="Notice">What changed by itself since the customer last looked at the cart.</param>
-    /// <param name="OrderId">The order this exact cart went to checkout as. Forgotten as soon as the customer changes the cart.</param>
-    private sealed record CartState(DateOnly? PickupDate, Dictionary<int, int> Items, string? Notice = null, int? OrderId = null);
+    private sealed record CartState(SortedDictionary<DateOnly, Basket> Baskets, string? Notice = null);
 
     private HttpContext Http => accessor.HttpContext ?? throw new InvalidOperationException("No active HTTP request.");
 
-    private CartState ReadState()
+    private CartState State => cached ??= ReadCookie();
+
+    public IReadOnlyList<DateOnly> Dates => State.Baskets.Keys.ToList();
+
+    public int ItemCount => State.Baskets.Values.Sum(b => b.Items.Values.Sum());
+
+    public IReadOnlyList<int> OrderIds => State.Baskets.Values.Select(b => b.OrderId).OfType<int>().ToList();
+
+    public IReadOnlyDictionary<int, int> Read(DateOnly date) =>
+        State.Baskets.TryGetValue(date, out Basket? basket) ? basket.Items : new Dictionary<int, int>();
+
+    public void Set(DateOnly date, int productId, int quantity) =>
+        Replace(date, new Dictionary<int, int>(Read(date)) { [productId] = Math.Max(quantity, 0) });
+
+    /// <summary>Puts these rolls in the cart for a date, in place of what it had. No rolls takes the date out.</summary>
+    public void Replace(DateOnly date, IReadOnlyDictionary<int, int> items)
     {
-        if (cached is not null)
+        Dictionary<int, int> wanted = CartLimits.Normalize(items);
+        if (wanted.Count == 0)
         {
-            return cached;
-        }
-
-        cached = new CartState(null, []);
-        if (Http.Request.Cookies.TryGetValue(CookieName, out string? value) && !string.IsNullOrEmpty(value))
-        {
-            try
-            {
-                string json = protector.Unprotect(value);
-                using JsonDocument doc = JsonDocument.Parse(json);
-                if (doc.RootElement.ValueKind == JsonValueKind.Object &&
-                    doc.RootElement.TryGetProperty("Items", out JsonElement itemsEl))
-                {
-                    DateOnly? date = null;
-                    if (doc.RootElement.TryGetProperty("PickupDate", out JsonElement dateEl) &&
-                        dateEl.ValueKind == JsonValueKind.String &&
-                        DateOnly.TryParse(dateEl.GetString(), out DateOnly parsed))
-                    {
-                        date = parsed;
-                    }
-
-                    var rawItems = JsonSerializer.Deserialize<Dictionary<int, int>>(itemsEl.GetRawText()) ?? [];
-                    string? notice = doc.RootElement.TryGetProperty("Notice", out JsonElement noticeEl) ? noticeEl.GetString() : null;
-                    int? orderId = doc.RootElement.TryGetProperty("OrderId", out JsonElement orderEl) &&
-                                   orderEl.ValueKind == JsonValueKind.Number
-                        ? orderEl.GetInt32()
-                        : null;
-                    cached = new CartState(date, CartLimits.Normalize(rawItems), notice, orderId);
-                }
-                else
-                {
-                    var legacy = JsonSerializer.Deserialize<Dictionary<int, int>>(json) ?? [];
-                    cached = new CartState(null, CartLimits.Normalize(legacy));
-                }
-            }
-            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or JsonException)
-            {
-                /* tampered or old key: start empty */
-            }
-        }
-
-        return cached;
-    }
-
-    public IReadOnlyDictionary<int, int> Read() => ReadState().Items;
-
-    public DateOnly? PickupDate => ReadState().PickupDate;
-
-    public int ItemCount => ReadState().Items.Values.Sum();
-
-    public int? OrderId => ReadState().OrderId;
-
-    public void CheckedOutAs(int orderId) => Write(ReadState() with { OrderId = orderId });
-
-    /// <summary>Empties the cart once its order is paid. A cart filled since then is left alone.</summary>
-    public void ClearIfCheckedOutAs(int orderId)
-    {
-        if (OrderId == orderId)
-        {
-            Clear();
-        }
-    }
-
-    public void SetPickupDate(DateOnly? pickupDate)
-    {
-        CartState state = ReadState();
-        Write(new CartState(pickupDate, new Dictionary<int, int>(state.Items), state.Notice));
-    }
-
-    public void Add(int productId, int quantity, DateOnly? pickupDate = null)
-    {
-        CartState state = ReadState();
-        bool switchingDate = pickupDate.HasValue && state.PickupDate.HasValue && state.PickupDate != pickupDate;
-        var cart = switchingDate ? new Dictionary<int, int>() : new Dictionary<int, int>(state.Items);
-        cart[productId] = cart.GetValueOrDefault(productId) + Math.Max(quantity, 1);
-        Write(new CartState(pickupDate ?? state.PickupDate, cart, state.Notice));
-    }
-
-    public void Set(int productId, int quantity)
-    {
-        CartState state = ReadState();
-        var cart = new Dictionary<int, int>(state.Items);
-        if (quantity <= 0)
-        {
-            cart.Remove(productId);
+            State.Baskets.Remove(date);
         }
         else
         {
-            cart[productId] = quantity;
+            State.Baskets[date] = new Basket(wanted);
         }
 
-        Write(new CartState(cart.Count == 0 ? null : state.PickupDate, cart, state.Notice));
+        Save();
     }
 
-    public void Remove(int productId) => Set(productId, 0);
+    public void Move(DateOnly from, DateOnly to, IReadOnlyDictionary<int, int> items)
+    {
+        State.Baskets.Remove(from);
+        Replace(to, items);
+    }
 
-    /// <summary>Matches the cart to what can still be ordered, keeping a note to show the customer when that changed something.</summary>
-    public void Sync(DateOnly? pickupDate, IReadOnlyDictionary<int, int> validItems, string? notice = null) =>
-        Write(new CartState(pickupDate, CartLimits.Normalize(validItems), notice ?? ReadState().Notice, OrderId));
+    public void CheckedOutAs(DateOnly date, int orderId)
+    {
+        if (State.Baskets.TryGetValue(date, out Basket? basket))
+        {
+            State.Baskets[date] = basket with { OrderId = orderId };
+            Save();
+        }
+    }
+
+    /// <summary>Takes a date out of the cart once its order is paid. Rolls changed since then are left alone.</summary>
+    public void ClearIfCheckedOutAs(int orderId)
+    {
+        foreach (DateOnly date in Dates.Where(d => State.Baskets[d].OrderId == orderId))
+        {
+            Replace(date, new Dictionary<int, int>());
+        }
+    }
+
+    public void AddNotice(string notice)
+    {
+        cached = State with { Notice = string.Join(" ", new[] { State.Notice, notice }.OfType<string>()) };
+        Save();
+    }
 
     /// <summary>The note about what changed, once.</summary>
     public string? TakeNotice()
     {
-        CartState state = ReadState();
-        if (state.Notice is not null)
+        string? notice = State.Notice;
+        if (notice is not null)
         {
-            Write(state with { Notice = null });
+            cached = State with { Notice = null };
+            Save();
         }
 
-        return state.Notice;
+        return notice;
     }
 
-    public void Clear()
+    private CartState ReadCookie()
     {
-        cached = new CartState(null, []);
-        if (!Http.Response.HasStarted)
+        if (Http.Request.Cookies.TryGetValue(CookieName, out string? value) && !string.IsNullOrEmpty(value))
         {
-            Http.Response.Cookies.Delete(CookieName);
+            try
+            {
+                CartState? saved = JsonSerializer.Deserialize<CartState>(protector.Unprotect(value));
+                if (saved?.Baskets is not null)
+                {
+                    return saved;
+                }
+            }
+            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or JsonException)
+            {
+                /* tampered or old: start empty */
+            }
         }
+
+        return new CartState([]);
     }
 
-    private void Write(CartState state)
+    private void Save()
     {
-        Dictionary<int, int> normalized = CartLimits.Normalize(state.Items);
-        cached = state with { PickupDate = normalized.Count == 0 ? null : state.PickupDate, Items = normalized };
         if (Http.Response.HasStarted)
         {
             return;
         }
 
-        if (cached.Items.Count == 0 && cached.Notice is null)
+        if (State.Baskets.Count == 0 && State.Notice is null)
         {
             Http.Response.Cookies.Delete(CookieName);
             return;
@@ -163,7 +133,7 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
 
         Http.Response.Cookies.Append(
             CookieName,
-            protector.Protect(JsonSerializer.Serialize(cached)),
+            protector.Protect(JsonSerializer.Serialize(State)),
             new CookieOptions
             {
                 HttpOnly = true,

@@ -146,7 +146,8 @@
                         }
                     </div>
                     <div class="fw-bold fs-5 mt-1">@Format.LongDate(nextDrop.PickupDay.Date)</div>
-                    <div class="small text-muted mb-3">@(nextDrop.PickupDay.PickupWindow ?? "Free local pickup")</div>
+                    <div class="small text-muted">@(nextDrop.PickupDay.PickupWindow ?? "Free local pickup")</div>
+                    <div class="small mb-3">@nextDrop.PickupDay.Location</div>
                     <partial name="/Pages/Shared/Partials/_Button.cshtml"
                              model='new ButtonModel(
                                  "Reserve for this date",

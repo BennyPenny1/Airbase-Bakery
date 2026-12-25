@@ -20,23 +20,17 @@ public class CartModel(
     PickupOrders orders,
     CheckoutHolds holds,
     StripePaymentIntents stripe,
-    SiteCopyReader siteCopyReader,
     ILogger<CartModel> logger) : PageModel
 {
-    public CartSummary Summary { get; private set; } = new([], []);
-
-    /// <summary>The dates this whole cart can move to without losing anything, and the date it is for now.</summary>
-    public List<PickupDaySnapshot> PickupChoices { get; private set; } = [];
-    public PickupDaySnapshot? SelectedPickupDay { get; private set; }
+    /// <summary>One section per pickup date. Each is its own order.</summary>
+    public LiveCart Cart { get; private set; } = LiveCart.Empty;
     public bool OrdersPaused { get; private set; }
     public string? OrdersPausedMessage { get; private set; }
-    public string? PickupInstructions { get; private set; }
 
     /// <summary>What changed by itself since they last looked.</summary>
     public string? Notice { get; private set; }
 
-    private bool cartChanged;
-
+    /// <summary>The section being checked out.</summary>
     [BindProperty]
     public DateOnly? PickupDate { get; set; }
 
@@ -56,10 +50,11 @@ public class CartModel(
         DateOnly? pickupDate = null,
         string? returnUrl = null)
     {
-        schedule.CurrentCustomerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        LiveCart current = await liveCart.GetAsync();
 
-        // No date chosen: use the date the cart is already for, or the next open one.
-        pickupDate ??= (await liveCart.GetAsync()).EffectivePickupDate;
+        // No date chosen: use the first date in the cart, or the next open one.
+        pickupDate ??= current.Pickups.FirstOrDefault()?.Date
+                       ?? (await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false)).FirstOrDefault(d => d.IsOrderable)?.PickupDay.Date;
         if (pickupDate is null)
         {
             TempData.Error("No pickup date is open right now. You can request flavors for the next order instead.");
@@ -74,7 +69,7 @@ public class CartModel(
             }
             else
             {
-                int currentInCart = cart.PickupDate == targetDate ? cart.Read().GetValueOrDefault(productId) : 0;
+                int currentInCart = cart.Read(targetDate).GetValueOrDefault(productId);
                 int clampedAdd = Math.Clamp(quantity, 1, CartLimits.MaxQuantityPerProduct);
                 int wantedTotal = Math.Max(currentInCart + clampedAdd, item.Product.MinimumQuantity);
                 int desiredTotal = Math.Min(wantedTotal, item.MaxOrderableQuantity);
@@ -84,22 +79,10 @@ public class CartModel(
                 }
                 else
                 {
-                    string replaced = cart.PickupDate is { } before && before != targetDate && cart.ItemCount > 0
-                        ? $" It replaced your cart for {Format.Date(before)}."
-                        : string.Empty;
-                    if (cart.PickupDate != targetDate)
-                    {
-                        cart.Add(productId, desiredTotal, targetDate);
-                    }
-                    else
-                    {
-                        cart.Set(productId, desiredTotal);
-                        cart.SetPickupDate(targetDate);
-                    }
-
+                    cart.Set(targetDate, productId, desiredTotal);
                     TempData.Success(desiredTotal < wantedTotal
-                        ? $"Your cart has {desiredTotal} {item.Product.Name}, the most you can order for {Format.Date(targetDate)}.{replaced}"
-                        : $"Added {item.Product.Name} for {Format.Date(targetDate)} pickup.{replaced}");
+                        ? $"Your cart has {desiredTotal} {item.Product.Name}, the most you can order for {Format.Date(targetDate)}."
+                        : $"Added {item.Product.Name} for {Format.Date(targetDate)} pickup.");
                 }
             }
         }
@@ -107,29 +90,35 @@ public class CartModel(
         return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage();
     }
 
-    public IActionResult OnPostUpdate(int productId, int quantity)
+    public IActionResult OnPostUpdate(DateOnly pickupDate, int productId, int quantity)
     {
-        cart.Set(productId, Math.Clamp(quantity, 0, CartLimits.MaxQuantityPerProduct));
+        // Only what is already there: rolls are added through Add, which checks they can be ordered.
+        if (cart.Read(pickupDate).ContainsKey(productId))
+        {
+            cart.Set(pickupDate, productId, Math.Clamp(quantity, 0, CartLimits.MaxQuantityPerProduct));
+        }
+
         return RedirectToPage();
     }
 
-    public IActionResult OnPostRemove(int productId)
+    public IActionResult OnPostRemove(DateOnly pickupDate, int productId)
     {
-        cart.Remove(productId);
+        cart.Set(pickupDate, productId, 0);
         TempData.Success("Item removed from your cart.");
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostChangeDateAsync(DateOnly pickupDate)
+    public async Task<IActionResult> OnPostChangeDateAsync(DateOnly pickupDate, DateOnly newDate)
     {
-        LiveCartState state = await liveCart.GetAsync();
-        if (state.UpcomingPickups.FirstOrDefault(d => d.PickupDay.Date == pickupDate) is { } day && HasEverything(day, state.Summary))
+        LiveCart current = await liveCart.GetAsync();
+        CartPickup? moving = current.Pickups.FirstOrDefault(p => p.Date == pickupDate);
+        if (moving is not null && ChoicesFor(moving, current).Any(d => d.PickupDay.Date == newDate))
         {
-            cart.SetPickupDate(pickupDate);
+            cart.Move(pickupDate, newDate, cart.Read(pickupDate));
         }
         else
         {
-            TempData.Error($"Not everything in your cart is available for {Format.Date(pickupDate)}, so the date wasn't changed.");
+            TempData.Error($"Those rolls can't all move to {Format.Date(newDate)}, so the date wasn't changed.");
         }
 
         return RedirectToPage();
@@ -142,30 +131,26 @@ public class CartModel(
             return Challenge();
         }
 
-        DateOnly? requestedDate = PickupDate;
         await LoadAsync();
+        CartPickup? pickup = PickupDate is null && Cart.Pickups.Count == 1
+            ? Cart.Pickups[0]
+            : Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate);
+        // Never quietly charge for a different date or amount than the customer was looking at.
         // A note they haven't seen yet means the cart changed after this page was opened.
-        if (cartChanged || Notice is not null || (requestedDate is not null && PickupDate is not null && requestedDate != PickupDate))
+        if (Cart.Changed || Notice is not null)
         {
-            // Never quietly charge for a different date or amount than the customer was looking at.
             ModelState.Clear();
-            Notice = Summary.IsEmpty ? Notice : null; // the message below says it
-            ModelState.AddModelError(
-                string.Empty,
-                requestedDate is { } wanted && PickupDate is { } offered && wanted != offered
-                    ? $"{Format.LongDate(wanted)} is not currently open for orders. Your cart now shows {Format.LongDate(offered)}; please check it before continuing."
-                    : "Some rolls sold out or changed while you were shopping. Your cart is updated; please check it before continuing.");
+            ModelState.AddModelError(string.Empty, "Your cart changed while you were shopping. Please check it before continuing.");
         }
-
-        if (Summary.IsEmpty)
+        else if (Cart.Pickups.Count == 0)
         {
             ModelState.AddModelError(string.Empty, "Your cart is empty.");
         }
-
-        DateOnly? chosenDate = PickupDate ?? cart.PickupDate;
-        if (chosenDate is null)
+        else if (pickup is null)
         {
-            ModelState.AddModelError(nameof(PickupDate), "Choose a pickup date.");
+            ModelState.AddModelError(string.Empty, PickupDate is { } wanted
+                ? $"{Format.LongDate(wanted)} is not currently open for orders. Please check your cart before continuing."
+                : "Choose which pickup date to check out.");
         }
 
         if (!ModelState.IsValid)
@@ -184,13 +169,13 @@ public class CartModel(
 
             Order order = await orders.CreateAsync(
                 customerId,
-                chosenDate!.Value,
-                Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity),
+                pickup!.Date,
+                pickup.Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity),
                 CustomerNotes,
                 PromoCode);
             Stripe.PaymentIntent paymentIntent = await stripe.CreateAsync(order);
             await orders.AttachPaymentIntentAsync(order, paymentIntent.Id);
-            cart.CheckedOutAs(order.Id);
+            cart.CheckedOutAs(pickup.Date, order.Id);
             return RedirectToPage("/Checkout", new { orderId = order.Id, });
         }
         catch (ArgumentException ex)
@@ -208,20 +193,18 @@ public class CartModel(
         return Page();
     }
 
+    /// <summary>The dates these rolls can move to without losing any or mixing with another order, and the date they are for now.</summary>
+    public static List<PickupDaySnapshot> ChoicesFor(CartPickup pickup, LiveCart cart) =>
+        cart.Upcoming
+            .Where(d => d.PickupDay.Date == pickup.Date ||
+                        (cart.Pickups.All(p => p.Date != d.PickupDay.Date) && HasEverything(d, pickup.Summary)))
+            .ToList();
+
     private async Task LoadAsync()
     {
-        LiveCartState state = await liveCart.GetAsync(PickupDate, includeScheduleIfEmpty: true);
-        PickupChoices = state.UpcomingPickups
-            .Where(d => d.PickupDay.Id == state.SelectedPickupDay?.PickupDay.Id || HasEverything(d, state.Summary))
-            .ToList();
-        SelectedPickupDay = state.SelectedPickupDay;
-        PickupDate = state.EffectivePickupDate;
-        Summary = state.Summary;
-        cartChanged = state.WasPruned;
+        Cart = await liveCart.GetAsync();
         Notice = cart.TakeNotice();
-
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
-        PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
     }
 
     private static bool HasEverything(PickupDaySnapshot day, CartSummary cart) =>

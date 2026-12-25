@@ -7,7 +7,7 @@
     Attention.Counts waiting = Attention.Counts.None;
     try
     {
-        cartCount = await LiveCart.GetItemCountAsync();
+        cartCount = (await LiveCart.GetAsync()).ItemCount;
         waiting = await Attention.GetAsync();
     }
     catch

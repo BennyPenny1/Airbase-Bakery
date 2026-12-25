@@ -23,10 +23,7 @@
             </div>
 
             <div class="mb-3">
-                <div class="d-flex justify-content-between align-items-baseline mb-1">
-                    <label asp-for="Input.Password" class="form-label mb-0">Password</label>
-                    <a class="m-link small fw-semibold" asp-page="./ForgotPassword" asp-route-returnUrl="@Model.ReturnUrl">Forgot password?</a>
-                </div>
+                <label asp-for="Input.Password" class="form-label">Password</label>
                 <div class="input-group input-group-lg" data-password-field>
                     <input asp-for="Input.Password"
                            class="form-control form-control-lg"
@@ -37,6 +34,7 @@
                     </button>
                 </div>
                 <span asp-validation-for="Input.Password" class="text-danger small"></span>
+                <div class="mt-2"><a class="m-link small fw-semibold" asp-page="./ForgotPassword" asp-route-returnUrl="@Model.ReturnUrl">Forgot password?</a></div>
             </div>
 
             <div class="form-check mb-4">

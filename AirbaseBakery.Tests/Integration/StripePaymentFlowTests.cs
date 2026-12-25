@@ -130,8 +130,8 @@ public class StripePaymentFlowTests
         create.Form["amount"].Should().Be("850", "the amount is priced from the catalog, in cents");
         create.Form["currency"].Should().Be("usd");
         create.Form["metadata[order_id]"].Should().Be(orderId.ToString());
-        create.IdempotencyKey.Should().Be($"pickup-order-{orderId}", "retries must not create a second intent");
         Order order = await factory.QueryDbAsync(db => db.Orders.SingleAsync());
+        create.IdempotencyKey.Should().Be($"pickup-order-{orderId}-{order.CreatedAt.UtcTicks}", "retries must not create a second intent");
         order.StripePaymentIntentId.Should().Be($"pi_fake_{orderId}");
         order.PaymentStatus.Should().Be(PaymentStatuses.Pending, "only the verified webhook marks an order paid");
     }

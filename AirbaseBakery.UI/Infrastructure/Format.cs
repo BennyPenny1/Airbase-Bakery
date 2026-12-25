@@ -32,6 +32,9 @@ public static class Format
     public static string FullDate(DateOnly date) => date.ToString("MMMM d, yyyy", Us);
 
     public static string DateRange(SeasonDates dates) => $"{Day(dates.Start)} – {dates.End.ToString("MMM d, yyyy", Us)}";
+    /// <summary>"1 roll", "2 rolls".</summary>
+    public static string Count(int number, string thing) => $"{number} {thing}{(number == 1 ? string.Empty : "s")}";
+
     public static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     public static string Timestamp(DateTimeOffset value) => value.ToString("MMM d, yyyy, h:mm tt", Us);
 

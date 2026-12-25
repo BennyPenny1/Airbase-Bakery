@@ -175,6 +175,13 @@
                     <icon name="calendar" size="14"/>
                     <span>@(string.IsNullOrWhiteSpace(selected.PickupDay.PickupWindow) ? "No hours set" : selected.PickupDay.PickupWindow)</span>
                 </span>
+                @if (!string.IsNullOrWhiteSpace(selected.PickupDay.Location))
+                {
+                    <span class="planner-meta-chip">
+                        <icon name="map-pin" size="14"/>
+                        <span>@selected.PickupDay.Location</span>
+                    </span>
+                }
                 @if (selected.PickupDay.OrderCutoffDate is { } cutoff)
                 {
                     <span class="planner-meta-chip">

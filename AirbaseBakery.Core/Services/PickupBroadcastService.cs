@@ -173,7 +173,6 @@ public class PickupBroadcastService(
         PickupDaySnapshot? pickupDay = draft.PickupDayId is { } id
             ? await schedule.GetPickupDayByIdAsync(id, cancellationToken)
             : null;
-        string? pickupInstructions = await GetPickupInstructionsAsync(cancellationToken);
         string cleanOrigin = origin.TrimEnd('/');
         var recipient = new EmailRecipient(
             recipientEmail.Trim(),
@@ -184,7 +183,7 @@ public class PickupBroadcastService(
         try
         {
             await emailDelivery.SendAsync(
-                Compose(draft, "[Test] " + draft.Subject.Trim(), pickupDay, cleanOrigin, pickupInstructions, recipient, await brand.GetLookAsync(cancellationToken)),
+                Compose(draft, "[Test] " + draft.Subject.Trim(), pickupDay, cleanOrigin, recipient, await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             return (true, $"Test email sent to {recipientEmail.Trim()}.");
         }
@@ -214,7 +213,6 @@ public class PickupBroadcastService(
                 .Select(c => new EmailRecipient(c.Email, cleanOrigin + c.OrderPath, null, $"order {c.OrderId}"))
                 .ToList()
             : await GetSubscriberRecipientsAsync(cleanOrigin, pickupDay, cancellationToken);
-        string? pickupInstructions = await GetPickupInstructionsAsync(cancellationToken);
 
         var campaign = new EmailCampaign
         {
@@ -258,7 +256,7 @@ public class PickupBroadcastService(
         EmailLook look = await brand.GetLookAsync(cancellationToken);
         IReadOnlyList<EmailDeliveryException?> failures = await emailDelivery.SendAllAsync(
             recipients
-                .Select(r => Compose(draft, campaign.Subject, pickupDay, cleanOrigin, pickupInstructions, r, look))
+                .Select(r => Compose(draft, campaign.Subject, pickupDay, cleanOrigin, r, look))
                 .ToList(),
             cancellationToken);
         foreach ((EmailRecipient recipient, EmailDeliveryException? failure) in recipients.Zip(failures))
@@ -356,12 +354,6 @@ public class PickupBroadcastService(
             .ToList();
     }
 
-    private Task<string?> GetPickupInstructionsAsync(CancellationToken cancellationToken) =>
-        db.SiteCopy.AsNoTracking()
-            .OrderBy(x => x.Id)
-            .Select(x => x.PickupInstructions)
-            .FirstOrDefaultAsync(cancellationToken);
-
     private static string CatalogUrl(string origin, PickupDaySnapshot? pickupDay) =>
         pickupDay is null ? $"{origin}/Catalog" : $"{origin}/Catalog?date={pickupDay.PickupDay.Date:yyyy-MM-dd}";
 
@@ -376,20 +368,18 @@ public class PickupBroadcastService(
         string subject,
         PickupDaySnapshot? pickupDay,
         string origin,
-        string? pickupInstructions,
         EmailRecipient recipient,
         EmailLook look) =>
         new(
             recipient.Email,
             subject,
-            BuildEmailPlainText(draft, pickupDay, pickupInstructions, recipient),
-            BuildEmailHtml(draft, pickupDay, origin, pickupInstructions, recipient, look));
+            BuildEmailPlainText(draft, pickupDay, recipient),
+            BuildEmailHtml(draft, pickupDay, origin, recipient, look));
 
     private static string BuildEmailHtml(
         EmailDraft draft,
         PickupDaySnapshot? pickupDay,
         string origin,
-        string? pickupInstructions,
         EmailRecipient recipient,
         EmailLook look)
     {
@@ -407,10 +397,7 @@ public class PickupBroadcastService(
                 details.Add($"Orders close {cutoff.ToString("dddd, MMMM d", Us)} (or while rolls last)");
             }
 
-            if (!string.IsNullOrWhiteSpace(pickupInstructions))
-            {
-                details.Add(pickupInstructions);
-            }
+            details.AddRange(new[] { day.Location, day.Instructions }.Where(line => !string.IsNullOrWhiteSpace(line)));
 
             body.Append(EmailLayout.Note("Pickup date", string.Join("\n", details)));
         }
@@ -452,7 +439,6 @@ public class PickupBroadcastService(
     private static string BuildEmailPlainText(
         EmailDraft draft,
         PickupDaySnapshot? pickupDay,
-        string? pickupInstructions,
         EmailRecipient recipient)
     {
         var usd = CultureInfo.GetCultureInfo("en-US");
@@ -477,10 +463,7 @@ public class PickupBroadcastService(
                 lines.Add($"Orders close: {cutoff.ToString("dddd, MMMM d", usd)}");
             }
 
-            if (!string.IsNullOrWhiteSpace(pickupInstructions))
-            {
-                lines.Add($"Pickup info: {pickupInstructions}");
-            }
+            lines.AddRange(new[] { pickupDay.PickupDay.Location, pickupDay.PickupDay.Instructions }.Where(line => !string.IsNullOrWhiteSpace(line)));
 
             lines.Add(string.Empty);
         }

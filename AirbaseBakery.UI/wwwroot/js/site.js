@@ -132,8 +132,9 @@
     // Remembers a half-written note while the customer signs in or changes a quantity. Cleared once they've paid.
     function keepNotes() {
         try {
-            if (document.querySelector("[data-forget]")) {
-                ["promo", "notes"].forEach(function (key) { sessionStorage.removeItem("keep-" + key); });
+            var paid = document.querySelector("[data-forget]"); // the pickup date they just paid for
+            if (paid) {
+                ["promo-", "notes-"].forEach(function (key) { sessionStorage.removeItem("keep-" + key + paid.dataset.forget); });
             }
             document.querySelectorAll("[data-keep]").forEach(function (field) {
                 field.value = field.value || sessionStorage.getItem("keep-" + field.dataset.keep) || "";

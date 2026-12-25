@@ -3,6 +3,7 @@
 @using AirbaseBakery.Core.Models
 @using Microsoft.EntityFrameworkCore
 @inject StoreDbContext Db
+@inject AirbaseBakery.Core.Services.PickupPlaces Places
 @{
     if (User.Identity?.IsAuthenticated != true)
     {
@@ -41,6 +42,7 @@
         @foreach (CustomRequest quote in pendingQuotes)
         {
             Order order = quote.Order!;
+            string? where = (await Places.FindAsync(order)).Where;
             bool isCustomDate = quote.RequestType == CustomRequestTypes.CustomDate;
             <div class="panel quote-panel p-4">
                 <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
@@ -64,6 +66,13 @@
                                 <span class="d-inline-flex align-items-center gap-1 text-muted">
                                     <icon name="clock" size="15"/>
                                     <span>@quote.ApprovedPickupWindow</span>
+                                </span>
+                            }
+                            @if (where is not null)
+                            {
+                                <span class="d-inline-flex align-items-center gap-1 text-muted">
+                                    <icon name="map-pin" size="15"/>
+                                    <span>@where</span>
                                 </span>
                             }
                         </div>

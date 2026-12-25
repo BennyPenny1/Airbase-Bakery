@@ -21,7 +21,6 @@ public class CustomOrderModel(
     StoreCalendar calendar,
     StripePaymentIntents stripe,
     IOptions<StripeOptions> stripeOptions,
-    SiteCopyReader siteCopyReader,
     OrderConfirmationService confirmations,
     OrderNotifications notifications,
     Conversations conversations,
@@ -32,7 +31,6 @@ public class CustomOrderModel(
     public CustomRequest CustomRequest { get; private set; } = null!;
     public Order Order { get; private set; } = null!;
     public Dictionary<int, string?> ImagePaths { get; private set; } = [];
-    public string? PickupInstructions { get; private set; }
 
     public string PublishableKey { get; private set; } = string.Empty;
     public string ClientSecret { get; private set; } = string.Empty;
@@ -116,7 +114,6 @@ public class CustomOrderModel(
                 .ToDictionaryAsync(p => p.Id, p => p.ImagePath, cancellationToken);
         }
 
-        PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
 
         if (Order.PaymentStatus == PaymentStatuses.Paid)
         {

@@ -13,11 +13,12 @@ namespace AirbaseBakery.UI.Pages;
 public class CheckoutResultModel(
     CartCookie cart,
     StoreDbContext db,
-    SiteCopyReader siteCopyReader,
     OrderConfirmationService confirmations,
     StripePaymentIntents stripe,
     ILogger<CheckoutResultModel> logger) : PageModel
 {
+    /// <summary>Other pickup dates they haven't checked out yet.</summary>
+    public IReadOnlyList<DateOnly> StillInCart { get; private set; } = [];
     public bool PaymentConfirmed { get; private set; }
 
     /// <summary>The card was refused or the bank check failed, and the rolls are still held.</summary>
@@ -29,7 +30,6 @@ public class CheckoutResultModel(
     public bool Processing => !PaymentConfirmed && !CanRetry && !TimedOut && !Refunded;
     public Order Order { get; private set; } = null!;
     public string? VerificationCode { get; private set; }
-    public string? PickupInstructions { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(
         int? orderId,
@@ -59,8 +59,8 @@ public class CheckoutResultModel(
         if (PaymentConfirmed)
         {
             cart.ClearIfCheckedOutAs(order.Id);
+            StillInCart = cart.Dates;
             VerificationCode = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
-            PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
         }
         else if (order.PaymentStatus == PaymentStatuses.Pending)
         {

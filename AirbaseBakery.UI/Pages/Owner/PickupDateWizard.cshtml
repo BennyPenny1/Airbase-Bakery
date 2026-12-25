@@ -113,6 +113,30 @@
         </div>
     </section>
 
+    <section class="panel mb-4" aria-labelledby="place-heading">
+        <h2 id="place-heading" class="h4 mb-1">Where do they pick up?</h2>
+        <p class="text-muted mb-3">Customers see this in their cart, with their order and in their emails.</p>
+        <div class="row g-3">
+            <div class="col-md-5">
+                <label class="form-label" asp-for="Input.Location">Place</label>
+                <input class="form-control" asp-for="Input.Location" placeholder="e.g. Base housing, 12 Elm Road"/>
+                <span asp-validation-for="Input.Location" class="text-danger small"></span>
+            </div>
+            <div class="col-md-7">
+                <label class="form-label" asp-for="Input.Instructions">Instructions</label>
+                <textarea class="form-control" asp-for="Input.Instructions" rows="3" placeholder="e.g. Park on the road. Your box is in the cooler on the porch."></textarea>
+                <span asp-validation-for="Input.Instructions" class="text-danger small"></span>
+            </div>
+        </div>
+        @if (Model.PaidOrders > 0)
+        {
+            <div class="form-check mt-3 mb-0">
+                <input class="form-check-input" asp-for="Input.TellCustomers"/>
+                <label class="form-check-label" asp-for="Input.TellCustomers">If the hours, place or instructions change, email the @Format.Count(Model.PaidOrders, "customer") who already ordered</label>
+            </div>
+        }
+    </section>
+
     <section class="panel mb-4" aria-labelledby="lineup-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
             <h2 id="lineup-heading" class="h4 mb-0">What are you baking?</h2>
@@ -366,7 +390,7 @@
     </section>
 
     <details class="panel mb-4" id="wiz-more" open="@hasErrors">
-        <summary class="h5 mb-0">More options <span class="small text-muted fw-normal">· name, last day to order, cancellations, note</span></summary>
+        <summary class="h5 mb-0">More options <span class="small text-muted fw-normal">· name, last day to order, cancellations</span></summary>
         <div class="row g-4 mt-1">
             <div class="col-md-6">
                 <label class="form-label" asp-for="Input.Title" for="wiz-title">Name for this bake</label>
@@ -389,10 +413,6 @@
                 </div>
                 <div class="form-text">You can always refund someone yourself from Orders. Customers aren't shown this date.</div>
                 <span asp-validation-for="Input.FreeRefundDeadlineDate" class="text-danger small"></span>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" asp-for="Input.Notes">Note for customers</label>
-                <textarea class="form-control" asp-for="Input.Notes" rows="2" placeholder="e.g. Your box will be in the cooler on the porch."></textarea>
             </div>
             <div class="col-12">
                 <div class="form-check form-switch mb-0">

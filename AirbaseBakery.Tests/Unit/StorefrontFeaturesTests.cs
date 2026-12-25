@@ -187,7 +187,7 @@ public class StorefrontFeaturesTests
         await using var __ = db;
 
         db.Users.Add(new IdentityUser { Id = "cust-1", UserName = "jane@example.com", Email = "jane@example.com" });
-        db.SiteCopy.Add(new SiteCopy { Id = 1, PickupInstructions = "Porch pickup at 123 Main St." });
+        db.PickupDays.Add(new PickupDay { Date = new DateOnly(2026, 12, 20), Location = "Elm Road", Instructions = "Porch pickup at 123 Main St." });
         var order = new Order
         {
             CustomerId = "cust-1",

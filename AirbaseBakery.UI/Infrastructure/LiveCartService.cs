@@ -7,144 +7,118 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Infrastructure;
 
-public sealed record LiveCartState(
-    CartSummary Summary,
-    DateOnly? EffectivePickupDate,
-    List<PickupDaySnapshot> UpcomingPickups,
-    PickupDaySnapshot? SelectedPickupDay,
-    bool WasPruned);
+/// <summary>The rolls in the cart for one pickup date. Paid for and collected as one order.</summary>
+public sealed record CartPickup(PickupDaySnapshot Day, CartSummary Summary)
+{
+    public DateOnly Date => Day.PickupDay.Date;
+}
+
+/// <param name="Changed">Something sold out or closed just now, so this isn't what the customer last saw.</param>
+public sealed record LiveCart(List<CartPickup> Pickups, List<PickupDaySnapshot> Upcoming, bool Changed)
+{
+    public static readonly LiveCart Empty = new([], [], false);
+    public int ItemCount => Pickups.Sum(p => p.Summary.ItemCount);
+    public long TotalCents => Pickups.Sum(p => p.Summary.TotalCents);
+}
 
 /// <summary>
 /// Single source of truth for the live shopping cart across the top bar badge, Catalog, and Cart page.
-/// Validates cookie items against active products / open pickup dates and automatically prunes stale entries
-/// so the displayed cart count can never get out of sync with what is actually orderable.
+/// Checks what is in the cookie against active products and open pickup dates and takes out what can't be ordered
+/// any more, so the displayed count can never get out of sync with what is actually orderable.
 /// </summary>
 public sealed class LiveCartService(
-    CartCookie cartCookie,
+    CartCookie cart,
     CartPricing pricing,
     PickupScheduleService schedule,
     StoreDbContext db,
     IHttpContextAccessor http)
 {
-    private LiveCartState? cached;
+    private LiveCart? cached;
 
-    public async Task<int> GetItemCountAsync(CancellationToken cancellationToken = default) =>
-        (await GetAsync(includeScheduleIfEmpty: false, cancellationToken: cancellationToken)).Summary.ItemCount;
+    public async Task<LiveCart> GetAsync(CancellationToken cancellationToken = default) =>
+        cached ??= await LoadAsync(cancellationToken);
 
-    public Task<LiveCartState> GetAsync(
-        DateOnly? requestedPickupDate = null,
-        bool includeScheduleIfEmpty = true,
-        CancellationToken cancellationToken = default)
-    {
-        if (cached is not null && requestedPickupDate is null && (!includeScheduleIfEmpty || cached.UpcomingPickups.Count > 0))
-        {
-            return Task.FromResult(cached);
-        }
-
-        return LoadAsync(requestedPickupDate, includeScheduleIfEmpty, cancellationToken);
-    }
-
-    private async Task<LiveCartState> LoadAsync(
-        DateOnly? requestedPickupDate,
-        bool includeScheduleIfEmpty,
-        CancellationToken cancellationToken)
+    private async Task<LiveCart> LoadAsync(CancellationToken cancellationToken)
     {
         string? customerId = http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
         schedule.CurrentCustomerId = customerId;
         pricing.CurrentCustomerId = customerId;
-        if (cartCookie.OrderId is { } orderId &&
-            await db.Orders.AnyAsync(
-                o => o.Id == orderId &&
-                     (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding || o.PaymentStatus == PaymentStatuses.Refunded),
-                cancellationToken))
+        await RemovePaidAsync(cancellationToken);
+        if (cart.Dates.Count == 0)
         {
-            cartCookie.Clear(); // paid, even if they closed the page before seeing it, so it can't be bought twice
+            return LiveCart.Empty;
         }
 
-        IReadOnlyDictionary<int, int> rawItems = cartCookie.Read();
-        if (rawItems.Count == 0)
+        List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false, cancellationToken);
+        var pickups = new List<CartPickup>();
+        bool changed = false;
+        foreach (DateOnly date in cart.Dates)
         {
-            List<PickupDaySnapshot> emptyUpcoming = includeScheduleIfEmpty
-                ? await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false, cancellationToken)
-                : [];
-            PickupDaySnapshot? selectedEmpty = includeScheduleIfEmpty
-                ? (requestedPickupDate is { } reqDate
-                    ? emptyUpcoming.FirstOrDefault(d => d.PickupDay.Date == reqDate && !d.IsOrderCutoffPassed)
-                    : null) ?? emptyUpcoming.FirstOrDefault(d => d.IsOrderable)
-                : null;
-
-            if (cartCookie.PickupDate is not null)
+            IReadOnlyDictionary<int, int> wanted = cart.Read(date);
+            PickupDaySnapshot? day = upcoming.FirstOrDefault(d => d.PickupDay.Date == date && !d.IsOrderCutoffPassed && !d.IsAtOrderCapacity);
+            // Never mixed into a date that already has rolls: those are another order.
+            day ??= upcoming.FirstOrDefault(d => d.IsOrderable && !cart.Dates.Contains(d.PickupDay.Date));
+            if (day is null)
             {
-                cartCookie.Sync(null, new Dictionary<int, int>());
+                cart.Replace(date, new Dictionary<int, int>());
+                cart.AddNotice($"Ordering closed for {Format.Date(date)}, so those rolls were taken out of your cart.");
+                changed = true;
+                continue;
             }
 
-            var emptyState = new LiveCartState(
-                new CartSummary([], []),
-                selectedEmpty?.PickupDay.Date,
-                emptyUpcoming,
-                selectedEmpty,
-                WasPruned: false);
-            cached = emptyState;
-            return emptyState;
-        }
-
-        List<PickupDaySnapshot> upcoming = [];
-        PickupDaySnapshot? selectedDay = null;
-        DateOnly? effectiveDate = null;
-        CartSummary summary;
-        bool wasPruned = false;
-
-        upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false, cancellationToken);
-        DateOnly? cookieDate = requestedPickupDate ?? cartCookie.PickupDate;
-        if (cookieDate is { } target)
-        {
-            selectedDay = upcoming.FirstOrDefault(d => d.PickupDay.Date == target && !d.IsOrderCutoffPassed && !d.IsAtOrderCapacity);
-        }
-
-        selectedDay ??= upcoming.FirstOrDefault(d => d.IsOrderable);
-
-        if (selectedDay is null)
-        {
-            // No open pickup dates remain; prune stale items completely so bag count is 0.
-            var droppedIds = rawItems.Keys.ToList();
-            cartCookie.Sync(null, new Dictionary<int, int>(), "Ordering closed for the day you picked, so your cart was emptied.");
-            summary = new CartSummary([], droppedIds);
-            wasPruned = droppedIds.Count > 0;
-        }
-        else
-        {
-            effectiveDate = selectedDay.PickupDay.Date;
-            summary = await pricing.PriceAsync(rawItems, effectiveDate, cancellationToken);
+            DateOnly now = day.PickupDay.Date;
+            CartSummary summary = await pricing.PriceAsync(wanted, now, cancellationToken);
             if (summary.IsEmpty)
             {
-                cartCookie.Sync(null, new Dictionary<int, int>(), $"Sorry, the rolls in your cart are gone for {Format.Date(effectiveDate.Value)}.");
-                wasPruned = true;
+                cart.Replace(date, new Dictionary<int, int>());
+                cart.AddNotice($"Sorry, the rolls you picked are gone for {Format.Date(now)}.");
+                changed = true;
+                continue;
             }
-            else
+
+            Dictionary<int, int> offered = summary.Lines.ToDictionary(l => l.ProductId, l => l.Quantity);
+            bool amountsChanged = offered.Count != wanted.Count || offered.Any(kv => wanted.GetValueOrDefault(kv.Key) != kv.Value);
+            if (now != date)
             {
-                Dictionary<int, int> syncedItems = summary.Lines.ToDictionary(l => l.ProductId, l => l.Quantity);
-                bool qtyChanged = syncedItems.Count != rawItems.Count ||
-                                  syncedItems.Any(kv => rawItems.GetValueOrDefault(kv.Key) != kv.Value);
-                bool dateChanged = cartCookie.PickupDate != effectiveDate;
-                if (summary.UnavailableProductIds.Count > 0 || qtyChanged || dateChanged)
-                {
-                    string? moved = cookieDate is { } wanted && wanted != effectiveDate
-                        ? $"Ordering closed for {Format.Date(wanted)}, so your cart moved to {Format.Date(effectiveDate.Value)}."
-                        : null;
-                    bool soldOut = summary.UnavailableProductIds.Count > 0 ||
-                                   summary.Lines.Any(l => l.RemainingStock < rawItems.GetValueOrDefault(l.ProductId));
-                    string? fewer = soldOut
-                        ? "Some rolls sold out, so your cart has fewer than you picked."
-                        : qtyChanged ? "An amount in your cart changed to fit the limit for that roll." : null;
-                    string notice = string.Join(" ", new[] { moved, fewer }.OfType<string>());
-                    cartCookie.Sync(effectiveDate, syncedItems, notice.Length > 0 ? notice : null);
-                    wasPruned = summary.UnavailableProductIds.Count > 0 || qtyChanged;
-                }
+                cart.Move(date, now, offered);
+                cart.AddNotice($"Ordering closed for {Format.Date(date)}, so those rolls moved to {Format.Date(now)}. Check that the day and place work for you.");
+                changed = true;
             }
+            else if (amountsChanged)
+            {
+                cart.Replace(date, offered);
+                changed = true;
+            }
+
+            if (amountsChanged)
+            {
+                bool soldOut = summary.UnavailableProductIds.Count > 0 ||
+                               summary.Lines.Any(l => l.RemainingStock < wanted.GetValueOrDefault(l.ProductId));
+                cart.AddNotice(soldOut
+                    ? $"Some rolls sold out for {Format.Date(now)}, so there are fewer than you picked."
+                    : $"An amount for {Format.Date(now)} changed to fit the limit for that roll.");
+            }
+
+            pickups.Add(new CartPickup(day, summary));
         }
 
-        var result = new LiveCartState(summary, effectiveDate, upcoming, selectedDay, wasPruned);
-        cached = result;
-        return result;
+        return new LiveCart(pickups.OrderBy(p => p.Date).ToList(), upcoming, changed);
+    }
+
+    /// <summary>Paid orders leave the cart even when the customer closed the page before seeing it, so they can't be bought twice.</summary>
+    private async Task RemovePaidAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<int> orderIds = cart.OrderIds;
+        if (orderIds.Count == 0)
+        {
+            return;
+        }
+
+        List<int> paid = await db.Orders
+            .Where(o => orderIds.Contains(o.Id) &&
+                        (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding || o.PaymentStatus == PaymentStatuses.Refunded))
+            .Select(o => o.Id)
+            .ToListAsync(cancellationToken);
+        paid.ForEach(cart.ClearIfCheckedOutAs);
     }
 }

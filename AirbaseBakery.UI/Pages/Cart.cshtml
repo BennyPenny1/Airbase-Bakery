@@ -30,7 +30,9 @@
     <div class="alert alert-warning mb-4" role="status">@Model.Notice</div>
 }
 
-@if (Model.Summary.IsEmpty)
+<div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+@if (Model.Cart.Pickups.Count == 0)
 {
     <div class="panel cart-empty-panel text-center py-4">
         <icon name="brand-wings" class="mb-3" size="150"/>
@@ -43,10 +45,50 @@
 }
 else
 {
-    <div class="row g-4">
-        <div class="col-lg-7">
-            <div class="panel">
-                @foreach (CartLine line in Model.Summary.Lines)
+    int number = 0;
+    bool several = Model.Cart.Pickups.Count > 1;
+    @if (several)
+    {
+        <div class="alert alert-info mb-4">
+            <strong>You're ordering for @Model.Cart.Pickups.Count pickup dates.</strong>
+            Each date is its own order: check out for one, then the other. You'll get a separate confirmation and pickup code for each.
+        </div>
+    }
+    @if (Model.OrdersPaused)
+    {
+        <div class="alert alert-warning mb-4" role="status">
+            <strong>Online ordering is currently paused.</strong>
+            <p class="mb-0 mt-1 small">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</p>
+        </div>
+    }
+    @foreach (CartPickup pickup in Model.Cart.Pickups)
+    {
+        number++;
+        string iso = Format.Iso(pickup.Date);
+        bool posted = Model.PickupDate == pickup.Date;
+        List<PickupDaySnapshot> choices = CartModel.ChoicesFor(pickup, Model.Cart);
+        <section class="cart-pickup" aria-labelledby="pickup-@iso">
+            <header class="cart-pickup__head">
+                <div>
+                    <p class="cart-pickup__eyebrow">@(several ? $"Pickup {number} of {Model.Cart.Pickups.Count}" : "Your pickup")</p>
+                    <h2 class="cart-pickup__date" id="pickup-@iso">@Format.LongDate(pickup.Date)</h2>
+                    @if (!string.IsNullOrWhiteSpace(pickup.Day.PickupDay.PickupWindow))
+                    {
+                        <p class="mb-0">@pickup.Day.PickupDay.PickupWindow</p>
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(pickup.Day.PickupDay.Location))
+                {
+                    <div class="cart-pickup__place">
+                        <p class="cart-pickup__eyebrow">Where</p>
+                        <p class="cart-pickup__where">@pickup.Day.PickupDay.Location</p>
+                        <p class="mb-0 small preserve-linebreaks">@pickup.Day.PickupDay.Instructions</p>
+                    </div>
+                }
+            </header>
+            <div class="cart-pickup__body">
+                <div class="cart-pickup__rolls">
+                @foreach (CartLine line in pickup.Summary.Lines)
                 {
                     int maxQty = Math.Max(line.MinimumQuantity, line.MaxOrderableQuantity);
                     <div class="cart-line">
@@ -103,6 +145,7 @@ else
                                       asp-page-handler="Update"
                                       data-autosubmit
                                       class="d-flex align-items-center gap-2">
+                                    <input type="hidden" name="pickupDate" value="@iso"/>
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
                                     <div class="qty" data-qty>
                                         <button type="button" data-step="-1" aria-label="Fewer @line.Name">&minus;</button>
@@ -120,6 +163,7 @@ else
                                     </noscript>
                                 </form>
                                 <form method="post" asp-page-handler="Remove">
+                                    <input type="hidden" name="pickupDate" value="@iso"/>
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
                                     <button type="submit" class="cart-remove-btn">Remove</button>
                                 </form>
@@ -134,7 +178,8 @@ else
                                     <div class="cart-rolling-nudge mt-2">
                                         <span>Add 1 more roll for just <strong>@Format.Money(extraCents)</strong> (save @Format.Money(extraSavings))</span>
                                         <form method="post" asp-page-handler="Update" class="d-inline">
-                                            <input type="hidden" name="productId" value="@line.ProductId"/>
+                                            <input type="hidden" name="pickupDate" value="@iso"/>
+                                    <input type="hidden" name="productId" value="@line.ProductId"/>
                                             <input type="hidden" name="quantity" value="@(line.Quantity + 1)"/>
                                             <button type="submit" class="cart-quick-add-btn">+1 for @Format.Money(extraCents)</button>
                                         </form>
@@ -157,135 +202,80 @@ else
                         </div>
                     </div>
                 }
-            </div>
-            <div class="mt-3">
-                <a class="m-link fw-bold"
-                   asp-page="/Catalog"
-                   asp-route-date="@(Model.PickupDate is { } d ? Format.Iso(d) : null)">&larr; Keep shopping</a>
-            </div>
-        </div>
-
-        <div class="col-lg-5">
-            <div class="panel position-sticky cart-checkout-panel">
-                <h2 class="h3 mb-3">Pickup &amp; checkout</h2>
-                <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
-                @if (Model.OrdersPaused)
-                {
-                    <div class="alert alert-warning" role="status">
-                        <strong>Online ordering is currently paused.</strong>
-                        <p class="mb-0 mt-1 small">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</p>
-                    </div>
-                }
-
-                @if (Model.SelectedPickupDay is { } selected)
-                {
-                    <form method="post" asp-page-handler="ChangeDate" class="cart-pickup-card mb-3">
-                        @if (Model.PickupChoices.Count > 1)
-                        {
-                            <label class="cart-pickup-label" for="cart-date">Pickup date</label>
-                            <select class="form-select mt-1" id="cart-date" name="pickupDate" data-submit-on-change>
-                                @foreach (PickupDaySnapshot day in Model.PickupChoices)
+                    <a class="m-link fw-bold d-inline-block mt-3" asp-page="/Catalog" asp-route-date="@iso">Add more for @Format.Day(pickup.Date)</a>
+                </div>
+                <div class="cart-pickup__pay">
+                    @if (choices.Count > 1)
+                    {
+                        <form method="post" asp-page-handler="ChangeDate" class="mb-3">
+                            <input type="hidden" name="pickupDate" value="@iso"/>
+                            <label class="form-label" for="date-@iso">Change the pickup date</label>
+                            <select class="form-select" id="date-@iso" name="newDate" data-submit-on-change>
+                                @foreach (PickupDaySnapshot day in choices)
                                 {
-                                    <option value="@Format.Iso(day.PickupDay.Date)" selected="@(day.PickupDay.Id == selected.PickupDay.Id)">@Format.LongDate(day.PickupDay.Date)</option>
+                                    <option value="@Format.Iso(day.PickupDay.Date)" selected="@(day.PickupDay.Date == pickup.Date)">@Format.Date(day.PickupDay.Date)</option>
                                 }
                             </select>
                             <noscript><button type="submit" class="btn btn-outline-primary btn-sm mt-2">Change date</button></noscript>
+                        </form>
+                    }
+                    <form method="post" asp-page-handler="Checkout">
+                        <input type="hidden" name="PickupDate" value="@iso"/>
+                        @if (!Model.OrdersPaused)
+                        {
+                            <div class="mb-3">
+                                <label class="form-label" for="promo-@iso">Promo code <span class="cart-optional-tag">(optional)</span></label>
+                                <input class="form-control text-uppercase" id="promo-@iso" name="PromoCode" data-keep="promo-@iso" maxlength="40"
+                                       value="@(posted ? Model.PromoCode : null)" placeholder="Enter code if you have one"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="notes-@iso">Anything I should know? <span class="cart-optional-tag">(optional)</span></label>
+                                <textarea class="form-control" id="notes-@iso" name="CustomerNotes" data-keep="notes-@iso" rows="2" maxlength="500"
+                                          placeholder="e.g. Nut allergy, or extra frosting on the side">@(posted ? Model.CustomerNotes : null)</textarea>
+                            </div>
+                        }
+                        <div class="tabular-nums">
+                            <div class="summary-row"><span>Items</span><strong>@pickup.Summary.ItemCount</strong></div>
+                            @if (pickup.Summary.TotalSavingsCents > 0)
+                            {
+                                <div class="summary-row summary-savings">
+                                    <span>You save</span><span>−@Format.Money(pickup.Summary.TotalSavingsCents)</span>
+                                </div>
+                            }
+                            <div class="summary-row summary-total">
+                                <span>Total (USD)</span><span>@Format.Money(pickup.Summary.TotalCents)</span>
+                            </div>
+                        </div>
+                        @if (Model.OrdersPaused)
+                        {
+                            <a class="m-btn m-btn--block mt-3" asp-page="/CustomRequest" asp-route-reason="next-order">
+                                <span class="m-btn__label">Request for next order</span>
+                            </a>
+                        }
+                        else if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <button type="submit" class="m-btn m-btn--block mt-3">
+                                <span class="m-btn__label">@(several ? $"Check out for {Format.Day(pickup.Date)}" : "Continue to checkout")</span>
+                            </button>
+                            <p class="cart-helper-text mt-2 mb-0 text-center">Secure card payment powered by Stripe.</p>
                         }
                         else
                         {
-                            <span class="cart-pickup-label">Pickup date</span>
-                            <div class="cart-pickup-date">@Format.LongDate(selected.PickupDay.Date)</div>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(selected.PickupDay.PickupWindow))
-                        {
-                            <div class="small text-muted mt-1">@selected.PickupDay.PickupWindow</div>
+                            <a class="m-btn m-btn--block mt-3" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">
+                                <span class="m-btn__label">Sign in to check out</span>
+                            </a>
+                            <p class="cart-helper-text mt-2 mb-0 text-center">New here? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Cart">Create an account</a>. Your cart will be waiting.</p>
                         }
                     </form>
-                }
-                else
-                {
-                    <div class="alert alert-warning small">No upcoming pickup dates are open right now.</div>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
-                {
-                    <div class="cart-instructions-box small mt-3 mb-3">
-                        <strong class="d-block mb-1">Pickup info</strong>
-                        @Model.PickupInstructions
-                    </div>
-                }
-
-                <form method="post" asp-page-handler="Checkout">
-                @if (Model.SelectedPickupDay is { } chosen)
-                {
-                    <input type="hidden" asp-for="PickupDate" value="@Format.Iso(chosen.PickupDay.Date)"/>
-                }
-                @if (!Model.OrdersPaused && Model.SelectedPickupDay is not null)
-                {
-                <div class="mt-3">
-                    <label class="form-label" asp-for="PromoCode">Promo code <span class="cart-optional-tag">(optional)</span></label>
-                    <input class="form-control text-uppercase"
-                           asp-for="PromoCode"
-                           data-keep="promo"
-                           maxlength="40"
-                           placeholder="Enter code if you have one"/>
-                    <span asp-validation-for="PromoCode" class="cart-field-error small"></span>
                 </div>
-                <div class="mt-3">
-                    <label class="form-label" asp-for="CustomerNotes">Anything I should know? <span class="cart-optional-tag">(optional)</span></label>
-                    <textarea class="form-control"
-                              asp-for="CustomerNotes"
-                              data-keep="notes"
-                              rows="2"
-                              maxlength="500"
-                              placeholder="e.g. Nut allergy, or extra frosting on the side"></textarea>
-                    <span asp-validation-for="CustomerNotes" class="cart-field-error small"></span>
-                </div>
-                }
-                <div class="mt-4 tabular-nums">
-                    <div class="summary-row"><span>Items</span><strong>@Model.Summary.ItemCount</strong></div>
-                    <div class="summary-row"><span>Pickup</span><strong>Free</strong></div>
-                    @if (Model.Summary.TotalSavingsCents > 0)
-                    {
-                        <div class="summary-row summary-savings">
-                            <span>You save</span><span>−@Format.Money(Model.Summary.TotalSavingsCents)</span>
-                        </div>
-                    }
-                    <div class="summary-row summary-total">
-                        <span>Total (USD)</span><span>@Format.Money(Model.Summary.TotalCents)</span>
-                    </div>
-                </div>
-                @if (Model.OrdersPaused || Model.SelectedPickupDay is null)
-                {
-                    <a class="m-btn m-btn--block mt-3" asp-page="/CustomRequest" asp-route-reason="next-order">
-                        <span class="m-btn__label">Request for next order</span>
-                    </a>
-                }
-                else if (User.Identity?.IsAuthenticated == true)
-                {
-                    <button type="submit" class="m-btn m-btn--block mt-3">
-                        <span class="m-btn__label">Continue to checkout</span>
-                    </button>
-                    <p class="cart-helper-text mt-2 mb-0 text-center">Secure card payment powered by Stripe.</p>
-                }
-                else
-                {
-                    <a class="m-btn m-btn--block mt-3"
-                       asp-area="Identity"
-                       asp-page="/Account/Login"
-                       asp-route-returnUrl="/Cart">
-                        <span class="m-btn__label">Sign in to check out</span>
-                    </a>
-                    <p class="cart-helper-text mt-2 mb-0 text-center">New here? <a class="m-link fw-bold"
-                                                                                   asp-area="Identity"
-                                                                                   asp-page="/Account/Register"
-                                                                                   asp-route-returnUrl="/Cart">Create an account</a>. Your cart will be waiting.</p>
-                }
-                </form>
-                <hr class="cart-divider"/>
-                <p class="cart-helper-text mb-2">Need delivery or have a question? Visit my <a class="m-link fw-bold" asp-page="/Contact">contact page</a> or reach out directly:</p>
-                <partial name="_ContactOptions"/>
             </div>
+        </section>
+    }
+    <div class="cart-foot">
+        <a class="m-link fw-bold" asp-page="/Catalog">&larr; Keep shopping</a>
+        <div>
+            <p class="cart-helper-text mb-2">Need delivery or have a question? Visit my <a class="m-link fw-bold" asp-page="/Contact">contact page</a> or reach out directly:</p>
+            <partial name="_ContactOptions"/>
         </div>
     </div>
 }

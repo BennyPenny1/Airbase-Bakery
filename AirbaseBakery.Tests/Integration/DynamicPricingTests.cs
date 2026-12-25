@@ -189,7 +189,7 @@ public class DynamicPricingTests
         // Use the quick-add +1 update to 5 rolls ($23.50, saving $1.50)
         await client.PostFormAsync(
             "/Cart",
-            new Dictionary<string, string> { ["productId"] = rollId.ToString(), ["quantity"] = "5", },
+            new Dictionary<string, string> { ["pickupDate"] = "2099-01-01", ["productId"] = rollId.ToString(), ["quantity"] = "5", },
             "/Cart?handler=Update");
 
         string withFive = WebUtility.HtmlDecode(await client.GetStringAsync("/Cart"));
@@ -204,7 +204,7 @@ public class DynamicPricingTests
         // Update to 7 rolls ($30.50, non-divisible into integer unit cents)
         await client.PostFormAsync(
             "/Cart",
-            new Dictionary<string, string> { ["productId"] = rollId.ToString(), ["quantity"] = "7", },
+            new Dictionary<string, string> { ["pickupDate"] = "2099-01-01", ["productId"] = rollId.ToString(), ["quantity"] = "7", },
             "/Cart?handler=Update");
 
         string withSeven = WebUtility.HtmlDecode(await client.GetStringAsync("/Cart"));

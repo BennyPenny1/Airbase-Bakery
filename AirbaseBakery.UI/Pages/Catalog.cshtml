@@ -173,6 +173,10 @@ else
                     {
                         <div class="pickup-date-window">@drop.PickupDay.PickupWindow</div>
                     }
+                    @if (!string.IsNullOrWhiteSpace(drop.PickupDay.Location))
+                    {
+                        <div class="pickup-date-meta">@drop.PickupDay.Location</div>
+                    }
                     @if (drop.PickupDay.OrderCutoffDate is { } cutoff)
                     {
                         <div class="pickup-date-meta">Order by @Format.Date(cutoff)</div>
@@ -203,11 +207,12 @@ else
             }
         </div>
 
-        @if (!string.IsNullOrWhiteSpace(selected.PickupDay.Notes))
+        @if (!string.IsNullOrWhiteSpace(selected.PickupDay.Location))
         {
-            <p class="small text-muted mt-2 mb-0 ps-1">
-                <strong>Pickup note:</strong> @selected.PickupDay.Notes
-            </p>
+            <div class="alert alert-info mb-4">
+                <strong>Pick up at @selected.PickupDay.Location</strong>
+                <span class="d-block small mt-1 preserve-linebreaks">@selected.PickupDay.Instructions</span>
+            </div>
         }
     </section>
 
@@ -220,11 +225,11 @@ else
             </div>
         </div>
 
-        @if (Model.CartPickupDate is { } cartDate && cartDate != selected.PickupDay.Date && Model.CurrentCart.ItemCount > 0)
+        @if (Model.OtherCartDates.Count > 0)
         {
             <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-                <span>Your cart currently has <strong>@Model.CurrentCart.ItemCount roll@(Model.CurrentCart.ItemCount == 1 ? "" : "s")</strong> for <strong>@Format.LongDate(cartDate)</strong>. Adding from @Format.Date(selected.PickupDay.Date) will start a fresh cart for this date.</span>
-                <a class="m-btn-outline btn-sm" asp-page="/Cart">View current cart</a>
+                <span>Your cart also has rolls for <strong>@string.Join(" and ", Model.OtherCartDates.Select(Format.Date))</strong>. Rolls you add here are for <strong>@Format.Date(selected.PickupDay.Date)</strong> and will be a separate order.</span>
+                <a class="m-btn-outline btn-sm" asp-page="/Cart">View cart</a>
             </div>
         }
 
@@ -290,20 +295,17 @@ else
 </section>
 
 <!-- Sticky Order Bag Bar when user has items -->
-@if (Model.CurrentCart.ItemCount > 0 && !Model.OrdersPaused && !User.IsInRole(Roles.Owner))
+@if (Model.Cart.ItemCount > 0 && !Model.OrdersPaused && !User.IsInRole(Roles.Owner))
 {
     <div class="sticky-bag-bar" role="region" aria-label="Cart summary">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div class="d-flex align-items-center gap-3">
-                <span class="sticky-bag-count tabular-nums">@Model.CurrentCart.ItemCount</span>
+                <span class="sticky-bag-count tabular-nums">@Model.Cart.ItemCount</span>
                 <div>
                     <div class="sticky-bag-title">
-                        @Model.CurrentCart.ItemCount roll@(Model.CurrentCart.ItemCount == 1 ? "" : "s") in your cart · <span class="tabular-nums">@Format.Money(Model.CurrentCart.TotalCents)</span>
+                        @Model.Cart.ItemCount roll@(Model.Cart.ItemCount == 1 ? "" : "s") in your cart · <span class="tabular-nums">@Format.Money(Model.Cart.TotalCents)</span>
                     </div>
-                    @if (Model.CartPickupDate is { } bagDate)
-                    {
-                        <div class="sticky-bag-sub">Pickup on @Format.LongDate(bagDate)</div>
-                    }
+                    <div class="sticky-bag-sub">Pickup on @string.Join(" and ", Model.Cart.Pickups.Select(p => Format.ShortDate(p.Date)))</div>
                 </div>
             </div>
             <a class="m-btn-2 sticky-bag-cta" asp-page="/Cart">

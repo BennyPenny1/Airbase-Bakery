@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AirbaseBakery.Core.Data.Migrations
 {
     [DbContext(typeof(StoreDbContext))]
-    [Migration("20261225015658_InitialCreate")]
+    [Migration("20261225030112_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -222,6 +222,14 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<DateOnly?>("ApprovedPickupDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovedPickupInstructions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovedPickupLocation")
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ApprovedPickupWindow")
@@ -743,15 +751,21 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<DateOnly?>("FreeRefundDeadlineDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Instructions")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("MaxTotalRolls")
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT");
 
                     b.Property<DateOnly?>("OrderCutoffDate")
                         .HasColumnType("TEXT");

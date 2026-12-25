@@ -82,7 +82,7 @@ public class CustomerJourneyTests
         using HttpResponseMessage response = await customer.PostAsync("/Cart?handler=Checkout", new FormUrlEncodedContent(
             new Dictionary<string, string> { ["PickupDate"] = "2099-01-01", ["__RequestVerificationToken"] = token }));
 
-        Text(await response.Content.ReadAsStringAsync()).Should().Contain("please check it before continuing");
+        Text(await response.Content.ReadAsStringAsync()).Should().Contain("Please check it before continuing");
         (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(0);
     }
 
@@ -94,7 +94,7 @@ public class CustomerJourneyTests
         await factory.WithDbAsync(db => db.PickupDayItems.ExecuteUpdateAsync(i => i.SetProperty(x => x.MaxPerOrder, 6)));
         HttpClient guest = factory.CreateBrowser();
         await guest.AddToCartAsync(roll, 6);
-        await guest.PostFormAsync("/Cart", new Dictionary<string, string> { ["productId"] = roll.ToString(), ["quantity"] = "20" }, "/Cart?handler=Update");
+        await guest.PostFormAsync("/Cart", new Dictionary<string, string> { ["pickupDate"] = "2099-01-01", ["productId"] = roll.ToString(), ["quantity"] = "20" }, "/Cart?handler=Update");
         Text(await guest.GetStringAsync("/Cart")).Should().Contain("fit the limit").And.NotContain("sold out");
 
         await guest.AddToCartAsync(roll, 1);
@@ -244,7 +244,7 @@ public class CustomerJourneyTests
     });
 
     private static Task<HttpResponseMessage> ChangeDateAsync(HttpClient client) =>
-        client.PostFormAsync("/Cart", new Dictionary<string, string> { ["pickupDate"] = "2099-01-08" }, "/Cart?handler=ChangeDate");
+        client.PostFormAsync("/Cart", new Dictionary<string, string> { ["pickupDate"] = "2099-01-01", ["newDate"] = "2099-01-08" }, "/Cart?handler=ChangeDate");
 
     private static string Text(string html) => WebUtility.HtmlDecode(html);
 }

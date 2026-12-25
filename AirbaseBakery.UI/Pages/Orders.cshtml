@@ -25,15 +25,6 @@
     </div>
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.PickupInstructions) &&
-     Model.Orders.Any(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)))
-{
-    <div class="alert alert-info mb-4">
-        <strong class="d-block mb-1">Pickup instructions</strong>
-        <span class="small preserve-linebreaks">@Model.PickupInstructions</span>
-    </div>
-}
-
 @if (Model.Orders.Count == 0)
 {
     <div class="panel ld-card text-center py-5">

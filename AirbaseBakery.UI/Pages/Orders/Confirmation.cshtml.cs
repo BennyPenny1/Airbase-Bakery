@@ -15,15 +15,13 @@ namespace AirbaseBakery.UI.Pages.Orders;
 public class ConfirmationModel(
     StoreDbContext db,
     OrderConfirmationService confirmations,
-    PickupPlaces places,
-    SiteCopyReader siteCopy) : PageModel
+    PickupPlaces places) : PageModel
 {
     public Order Order { get; private set; } = null!;
     public string VerificationCode { get; private set; } = string.Empty;
     public string QrSvg { get; private set; } = string.Empty;
     public string? CustomerName { get; private set; }
     public string? CustomerEmail { get; private set; }
-    public string? PickupInstructions { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(int id, CancellationToken cancellationToken)
     {
@@ -60,7 +58,6 @@ public class ConfirmationModel(
             .Where(u => u.Id == order.CustomerId)
             .Select(u => u.Email)
             .FirstOrDefaultAsync(cancellationToken);
-        PickupInstructions = (await siteCopy.GetAsync()).PickupInstructions;
         return Page();
     }
 

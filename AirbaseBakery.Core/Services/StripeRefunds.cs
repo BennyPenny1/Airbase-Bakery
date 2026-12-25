@@ -150,7 +150,7 @@ public sealed class StripeRefunds(
                             ["refunded_by"] = refundedBy
                         }
                     },
-                    new RequestOptions { IdempotencyKey = $"refund-order-{order.Id}" },
+                    new RequestOptions { IdempotencyKey = $"refund-{order.StripePaymentIntentId}" },
                     cancellationToken);
 
                 stripeRefundId = refund.Id;

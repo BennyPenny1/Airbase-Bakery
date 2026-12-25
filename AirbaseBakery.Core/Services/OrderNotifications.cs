@@ -338,15 +338,10 @@ public class OrderNotifications(
             return false;
         }
 
-        string? pickupInstructions = await db.SiteCopy.AsNoTracking()
-            .OrderBy(x => x.Id)
-            .Select(x => x.PickupInstructions)
-            .FirstOrDefaultAsync(cancellationToken);
-
         try
         {
             await email.SendAsync(
-                CustomerEmails.ReadyForPickup(order, customerEmail, pickupInstructions, await places.FindAsync(order, cancellationToken), await brand.GetLookAsync(cancellationToken)),
+                CustomerEmails.ReadyForPickup(order, customerEmail, await places.FindAsync(order, cancellationToken), await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             order.ReadyEmailSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
@@ -357,6 +352,38 @@ public class OrderNotifications(
             logger.LogError(ex, "Ready-for-pickup email failed for order {OrderId}", order.Id);
             return false;
         }
+    }
+
+    /// <summary>Emails everyone still to collect on a day whose hours, place or instructions changed.</summary>
+    /// <returns>How many were told, out of how many.</returns>
+    public async Task<(int Told, int Orders)> SendPickupChangedAsync(DateOnly date, CancellationToken cancellationToken = default)
+    {
+        List<Order> orders = await db.Orders
+            .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
+            .ToListAsync(cancellationToken);
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
+        var messages = new List<EmailMessage>();
+        foreach (Order order in orders)
+        {
+            (string? customerEmail, _, _) = await ResolveCustomerAsync(order, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(customerEmail))
+            {
+                messages.Add(CustomerEmails.PickupChanged(order, customerEmail, await places.FindAsync(order, cancellationToken), look));
+            }
+        }
+
+        if (messages.Count == 0)
+        {
+            return (0, orders.Count);
+        }
+
+        IReadOnlyList<EmailDeliveryException?> failures = await email.SendAllAsync(messages, cancellationToken);
+        foreach (EmailDeliveryException failure in failures.OfType<EmailDeliveryException>())
+        {
+            logger.LogError(failure, "A pickup change email for {Date} could not be sent", date);
+        }
+
+        return (failures.Count(f => f is null), orders.Count);
     }
 
     /// <summary>Emails the customer their official, tamper-proof order confirmation with verification code.</summary>
@@ -380,11 +407,6 @@ public class OrderNotifications(
         }
 
         string code = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
-        string? pickupInstructions = await db.SiteCopy.AsNoTracking()
-            .OrderBy(x => x.Id)
-            .Select(x => x.PickupInstructions)
-            .FirstOrDefaultAsync(cancellationToken);
-
         string? confirmationUrl = string.IsNullOrWhiteSpace(baseOrigin)
             ? null
             : quoteToken is not null
@@ -400,7 +422,6 @@ public class OrderNotifications(
                     customerName,
                     code,
                     confirmationUrl,
-                    pickupInstructions,
                     await places.FindAsync(order, cancellationToken),
                     await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);

@@ -28,8 +28,10 @@ public class CatalogModel(
     public DateOnly? ClosedDate { get; private set; }
     public bool OrdersPaused { get; private set; }
     public string? OrdersPausedMessage { get; private set; }
-    public CartSummary CurrentCart { get; private set; } = new([], []);
-    public DateOnly? CartPickupDate { get; private set; }
+    public LiveCart Cart { get; private set; } = LiveCart.Empty;
+
+    /// <summary>Dates in the cart other than the one being looked at.</summary>
+    public List<DateOnly> OtherCartDates { get; private set; } = [];
     public SiteCopy Copy { get; private set; } = new();
 
     [BindProperty]
@@ -75,7 +77,7 @@ public class CatalogModel(
             .ToList();
 
         // Loaded first: it tells the schedule who is shopping, so their own held rolls still show as available.
-        LiveCartState cartState = await liveCart.GetAsync(includeScheduleIfEmpty: false);
+        Cart = await liveCart.GetAsync();
 
         List<PickupDaySnapshot> allUpcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         // Roll forward past closed/cutoff pickup dates so customers always see orderable upcoming dates.
@@ -88,7 +90,6 @@ public class CatalogModel(
 
         SelectedPickup ??= UpcomingPickups.FirstOrDefault(p => p.IsOrderable)
                           ?? UpcomingPickups.FirstOrDefault();
-        CartPickupDate = cartState.EffectivePickupDate;
-        CurrentCart = cartState.Summary;
+        OtherCartDates = Cart.Pickups.Select(p => p.Date).Where(d => d != SelectedPickup?.PickupDay.Date).ToList();
     }
 }

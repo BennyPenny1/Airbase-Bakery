@@ -28,7 +28,8 @@ public class StripePaymentIntents(StripeClients clients, IOptions<StripeOptions>
 
         return await new PaymentIntentService(clients.Create()).CreateAsync(
             create,
-            new RequestOptions { IdempotencyKey = "pickup-order-" + orderId, },
+            // The time too: order numbers start over when the database does, and Stripe remembers keys for a day.
+            new RequestOptions { IdempotencyKey = $"pickup-order-{orderId}-{order.CreatedAt.UtcTicks}" },
             cancellationToken);
     }
 

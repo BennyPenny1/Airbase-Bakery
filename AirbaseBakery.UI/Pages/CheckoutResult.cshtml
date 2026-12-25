@@ -36,7 +36,7 @@
     }
     else if (Model.PaymentConfirmed)
     {
-        <p class="m-text-3 mb-2" data-forget>Oven preheating soon!</p>
+        <p class="m-text-3 mb-2" data-forget="@Format.Iso(Model.Order.PickupDate)">Oven preheating soon!</p>
         <h1 class="checkout-result-title mb-2">Thank you for your order!</h1>
         <p class="checkout-result-lead mb-0">Your payment is confirmed.</p>
         <div class="checkout-receipt text-start my-4">
@@ -76,18 +76,18 @@
                     <strong>Your notes:</strong> <span class="preserve-linebreaks">@Model.Order.CustomerNotes</span>
                 </div>
             }
-            @if (!string.IsNullOrWhiteSpace(Model.PickupInstructions))
-            {
-                <div class="checkout-receipt__instructions small mt-3 mb-0">
-                    <strong class="d-block mb-1">Pickup instructions</strong>
-                    @Model.PickupInstructions
-                </div>
-            }
         </div>
         <a class="m-btn" asp-page="/Orders/Confirmation" asp-route-id="@Model.Order.Id">
             <span class="m-btn__label">Open my pickup pass</span>
         </a>
         <p class="mt-3 mb-0"><a class="m-link fw-bold" asp-page="/Orders">View my orders</a></p>
+        @if (Model.StillInCart.Count > 0)
+        {
+            <div class="alert alert-warning mt-4 mb-0">
+                <p class="mb-2"><strong>You still have rolls in your cart for @string.Join(" and ", Model.StillInCart.Select(Format.Date)).</strong> They aren't ordered until you check out for that date too.</p>
+                <a class="m-link fw-bold" asp-page="/Cart">Finish that order</a>
+            </div>
+        }
     }
     else
     {

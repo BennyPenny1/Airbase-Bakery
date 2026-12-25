@@ -1,4 +1,4 @@
-@* When and where to collect an order. *@
+@* When, where and how to collect an order. *@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
 @inject PickupPlaces Places
@@ -18,5 +18,9 @@
     @if (place.Where is not null)
     {
         <span>@place.Where</span>
+    }
+    @if (place.Instructions is not null)
+    {
+        <span class="pickup-details__how preserve-linebreaks">@place.Instructions</span>
     }
 </div>

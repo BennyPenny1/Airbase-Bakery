@@ -10,12 +10,12 @@ public sealed record EmailSample(string Key, string Name, string When);
 
 /// <summary>
 /// Sends the owner a copy of each customer email, filled with made-up order details. It uses the same code as the real
-/// emails, with the saved logo and pickup instructions, and touches no orders, customers or promo codes.
+/// emails, with the saved logo, and touches no orders, customers or promo codes.
 /// </summary>
 public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailBrand brand, StoreCalendar calendar, ILogger<EmailSamples> logger)
 {
     private const string SamplePath = "/Orders";
-    private static readonly PickupPlace SamplePlace = new("9:00–11:00 AM", "Your usual pickup spot");
+    private static readonly PickupPlace SamplePlace = new("9:00–11:00 AM", "Your pickup spot", "Your directions for the day, such as where to park.");
 
     public static readonly IReadOnlyList<EmailSample> All =
     [
@@ -50,13 +50,9 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
             return (false, "That sample email doesn't exist.");
         }
 
-        string? instructions = await db.SiteCopy.AsNoTracking()
-            .OrderBy(x => x.Id)
-            .Select(x => x.PickupInstructions)
-            .FirstOrDefaultAsync(cancellationToken);
         EmailLook look = await brand.GetLookAsync(cancellationToken);
         List<EmailMessage> messages = chosen
-            .Select(s => Write(s.Key, recipient, origin.TrimEnd('/'), instructions, look))
+            .Select(s => Write(s.Key, recipient, origin.TrimEnd('/'), look))
             .Select(m => m with { Subject = "[Sample] " + m.Subject })
             .ToList();
 
@@ -72,7 +68,7 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
             : $"Sent {chosen.Count} sample emails to {recipient}.");
     }
 
-    private EmailMessage Write(string key, string to, string origin, string? instructions, EmailLook look)
+    private EmailMessage Write(string key, string to, string origin, EmailLook look)
     {
         const string name = "Alex";
         DateOnly pickup = calendar.Today.AddDays(7);
@@ -105,7 +101,6 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
                     draft.Subject,
                     SamplePickup(order, pickup),
                     origin,
-                    instructions,
                     new EmailRecipient(
                         to,
                         origin + (paid ? SamplePath : "/Catalog"),
@@ -113,11 +108,11 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
                         "sample"),
                     look);
             case "order-confirmed":
-                return CustomerEmails.OrderConfirmed(order, to, name, "SAMPLE-1024", origin + SamplePath, instructions, SamplePlace, look);
+                return CustomerEmails.OrderConfirmed(order, to, name, "SAMPLE-1024", origin + SamplePath, SamplePlace, look);
             case "request-received":
                 return CustomerEmails.RequestReceived(to, origin + SamplePath, look);
             case "ready":
-                return CustomerEmails.ReadyForPickup(order, to, instructions, SamplePlace, look);
+                return CustomerEmails.ReadyForPickup(order, to, SamplePlace, look);
             case "message":
                 return CustomerEmails.MessageForCustomer(
                     new Conversation { Name = name, Email = to, Topic = $"Order #{order.Id}" },
@@ -154,7 +149,7 @@ public sealed class EmailSamples(StoreDbContext db, IEmailDelivery email, EmailB
     }
 
     private static PickupDaySnapshot SamplePickup(Order order, DateOnly date) => new(
-        new PickupDay { Date = date, PickupWindow = "9:00–11:00 AM", OrderCutoffDate = date.AddDays(-2) },
+        new PickupDay { Date = date, PickupWindow = "9:00–11:00 AM", Location = SamplePlace.Where!, Instructions = SamplePlace.Instructions!, OrderCutoffDate = date.AddDays(-2) },
         order.Items
             .Select(i => new PickupDayItemSnapshot(
                 new PickupDayItem(),

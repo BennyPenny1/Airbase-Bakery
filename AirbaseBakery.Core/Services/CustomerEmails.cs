@@ -20,7 +20,6 @@ public static partial class CustomerEmails
         string? customerName,
         string code,
         string? confirmationUrl,
-        string? pickupInstructions,
         PickupPlace place,
         EmailLook look)
     {
@@ -47,7 +46,7 @@ public static partial class CustomerEmails
                       EmailLayout.Code("Confirmation code", code, "Save this email and show the code at pickup as proof of purchase.") +
                       EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));
-        AddInstructions(text, ref html, pickupInstructions);
+        AddInstructions(text, ref html, place.Instructions);
         if (!string.IsNullOrWhiteSpace(confirmationUrl))
         {
             text.Add($"View your pickup confirmation pass (with QR code) anytime:\n{confirmationUrl}");
@@ -57,7 +56,7 @@ public static partial class CustomerEmails
         return Message(to, $"Order #{order.Id} confirmed — code {code}", text, $"Order #{order.Id} is confirmed", html, look);
     }
 
-    public static EmailMessage ReadyForPickup(Order order, string to, string? pickupInstructions, PickupPlace place, EmailLook look)
+    public static EmailMessage ReadyForPickup(Order order, string to, PickupPlace place, EmailLook look)
     {
         var text = new List<string>
         {
@@ -68,7 +67,7 @@ public static partial class CustomerEmails
         string html = EmailLayout.Paragraph($"Good news! Your order #{order.Id} is ready for pickup.") +
                       EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(order.Items.Select(x => (x.ProductName, $"× {x.Quantity}")));
-        AddInstructions(text, ref html, pickupInstructions);
+        AddInstructions(text, ref html, place.Instructions);
         const string thanks = "Thank you for ordering from Airbase Bakery!";
         text.Add(thanks);
         html += EmailLayout.Paragraph(thanks);
@@ -264,6 +263,19 @@ public static partial class CustomerEmails
     private static EmailMessage Message(
         string to, string subject, IEnumerable<string> text, string heading, string bodyHtml, EmailLook look) =>
         new(to, subject, string.Join("\n\n", text), EmailLayout.Render(look, heading, bodyHtml));
+
+    /// <summary>Tells someone who already paid that the hours, place or instructions for their day are different now.</summary>
+    public static EmailMessage PickupChanged(Order order, string to, PickupPlace place, EmailLook look)
+    {
+        const string intro = "The pickup details for your order have changed. Please use the ones below.";
+        var text = new List<string> { intro, $"Order #{order.Id}", $"Pickup: {When(order, place)}" };
+        string html = EmailLayout.Paragraph(intro) + EmailLayout.Note($"Pickup for order #{order.Id}", When(order, place));
+        AddInstructions(text, ref html, place.Instructions);
+        const string help = "If this doesn't work for you, reply to this email and I'll help.";
+        text.Add(help);
+        html += EmailLayout.Paragraph(help);
+        return Message(to, $"New pickup details for {LongDate(order.PickupDate)}", text, "Your pickup details have changed", html, look);
+    }
 
     private static string When(Order order, PickupPlace place) =>
         string.Join("\n", new[] { LongDate(order.PickupDate), place.Hours, place.Where }.Where(line => line is not null));

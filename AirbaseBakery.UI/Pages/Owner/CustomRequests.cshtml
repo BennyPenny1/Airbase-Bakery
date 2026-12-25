@@ -578,6 +578,15 @@ else
                                             </div>
                                         </div>
                                         <div class="col-md-4">
+                                            <label class="form-label small fw-semibold" for="q-place-@req.Id">Pickup place</label>
+                                            <input class="form-control" id="q-place-@req.Id" name="QuoteInput.Location" maxlength="200" value="@Model.QuoteInput.Location"/>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <label class="form-label small fw-semibold" for="q-how-@req.Id">Pickup instructions</label>
+                                            <textarea class="form-control" id="q-how-@req.Id" name="QuoteInput.Instructions" rows="2" maxlength="1000">@Model.QuoteInput.Instructions</textarea>
+                                            <div class="form-text">Leave both blank to use the ones from your pickup date.</div>
+                                        </div>
+                                        <div class="col-md-4">
                                             <label class="form-label small fw-semibold" for="q-paycutoff-@req.Id">Pay by</label>
                                             <input class="form-control"
                                                    id="q-paycutoff-@req.Id"

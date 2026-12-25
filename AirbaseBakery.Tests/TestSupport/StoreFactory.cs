@@ -173,7 +173,7 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
                 PickupDay? day = await db.PickupDays.SingleOrDefaultAsync(d => d.Date == OpenPickupDate);
                 if (day is null)
                 {
-                    day = new PickupDay { Date = OpenPickupDate, IsPublished = true, };
+                    day = new PickupDay { Date = OpenPickupDate, IsPublished = true, Location = "Front gate", Instructions = "Look for the blue car." };
                     db.PickupDays.Add(day);
                 }
 

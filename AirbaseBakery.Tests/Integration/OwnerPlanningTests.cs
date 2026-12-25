@@ -158,7 +158,7 @@ public class OwnerPlanningTests
     {
         ["Input.Date"] = date.ToString("yyyy-MM-dd"),
         ["Input.StartTime"] = "09:00",
-        ["Input.EndTime"] = "12:00",
+        ["Input.EndTime"] = "12:00", ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Side door",
         ["Input.IsPublished"] = "true",
         ["Input.SendAnnouncement"] = "false",
         ["Input.Products[0].ProductId"] = productId.ToString(),

@@ -160,8 +160,6 @@ public class IndexModel(
                 "Customers can only order for a date you've opened.", "/Owner/PickupDateWizard"),
             new(!string.IsNullOrWhiteSpace(copy?.HeroPhotoPath), "Choose the homepage photo",
                 "It's the first thing people see, and shows when the site is shared.", "/Owner/SiteContent#site-photos"),
-            new(!string.IsNullOrWhiteSpace(copy?.PickupInstructions), "Write your pickup instructions",
-                "Where to park and which door to knock on. Shown in the cart and with every order.", "/Owner/SiteContent#copy-banner"),
             new(twoStepOn, "Protect your account", "Add a phone code, so a stolen password isn't enough.",
                 "/Identity/Account/Manage/TwoStep"),
             new(stripe.Value.IsConfigured, "Connect card payments",

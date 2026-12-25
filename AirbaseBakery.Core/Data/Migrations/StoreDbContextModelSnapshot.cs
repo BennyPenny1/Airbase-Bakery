@@ -221,6 +221,14 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<DateOnly?>("ApprovedPickupDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ApprovedPickupInstructions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovedPickupLocation")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ApprovedPickupWindow")
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
@@ -740,15 +748,21 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<DateOnly?>("FreeRefundDeadlineDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Instructions")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("MaxTotalRolls")
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT");
 
                     b.Property<DateOnly?>("OrderCutoffDate")
                         .HasColumnType("TEXT");

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Cryptography;
 using AirbaseBakery.Core.Data;
@@ -81,6 +82,12 @@ public class CustomRequestsModel(
         public string? StartTime { get; set; } = "10:00";
         public string? EndTime { get; set; } = "12:00";
         public string? ApprovedPickupWindow { get; set; }
+
+        [StringLength(200)]
+        public string? Location { get; set; }
+
+        [StringLength(1000)]
+        public string? Instructions { get; set; }
         public string? OwnerResponse { get; set; }
         public decimal? ServiceFee { get; set; }
         public DateOnly? PaymentCutoffDate { get; set; }
@@ -220,6 +227,23 @@ public class CustomRequestsModel(
         else if (resolvedWindow.Length > 120)
         {
             ModelState.AddModelError("QuoteInput.ApprovedPickupWindow", "Pickup window must be 120 characters or fewer.");
+        }
+
+        // On one of the bakery's own dates the place is already known.
+        string? place = QuoteInput.Location.TrimToNull();
+        string? instructions = QuoteInput.Instructions.TrimToNull();
+        if ((place is null || instructions is null) && QuoteInput.ApprovedPickupDate is { } day)
+        {
+            bool isPickupDate = await db.PickupDays.AnyAsync(d => d.Date == day);
+            if (place is null && !isPickupDate)
+            {
+                ModelState.AddModelError("QuoteInput.Location", $"{Format.LongDate(day)} isn't one of your pickup dates, so say where they pick up.");
+            }
+
+            if (instructions is null && (place is not null || !isPickupDate))
+            {
+                ModelState.AddModelError("QuoteInput.Instructions", "Tell them how to pick up.");
+            }
         }
 
         // Every quote needs a cutoff, otherwise an unpaid request would never cancel itself.
@@ -366,6 +390,8 @@ public class CustomRequestsModel(
         req.Order = order;
         req.ApprovedPickupDate = QuoteInput.ApprovedPickupDate!.Value;
         req.ApprovedPickupWindow = resolvedWindow;
+        req.ApprovedPickupLocation = place;
+        req.ApprovedPickupInstructions = instructions;
         req.ServiceFeeCents = serviceFeeCents;
         req.PaymentCutoffDate = QuoteInput.PaymentCutoffDate;
         req.OwnerResponse = ownerResponse;

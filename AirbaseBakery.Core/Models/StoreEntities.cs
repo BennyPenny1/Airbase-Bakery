@@ -486,6 +486,13 @@ public class CustomRequest
     [MaxLength(120)]
     public string? ApprovedPickupWindow { get; set; }
 
+    /// <summary>Only when this order is handed over somewhere other than the pickup date's own place.</summary>
+    [MaxLength(200)]
+    public string? ApprovedPickupLocation { get; set; }
+
+    [MaxLength(1000)]
+    public string? ApprovedPickupInstructions { get; set; }
+
     /// <summary>Catalog product created or linked when approving a custom bake request.</summary>
     public int? CatalogProductId { get; set; }
 
@@ -722,8 +729,13 @@ public class PickupDay
     [MaxLength(120)]
     public string? PickupWindow { get; set; }
 
+    /// <summary>Where this day's orders are handed over. Every date has its own, because the place can change.</summary>
+    [MaxLength(200)]
+    public string Location { get; set; } = string.Empty;
+
+    /// <summary>How to collect: where to park, which door, who to ask for.</summary>
     [MaxLength(1000)]
-    public string? Notes { get; set; }
+    public string Instructions { get; set; } = string.Empty;
 
     /// <summary>Last calendar day customers may place orders for this pickup date. Null defaults to the store notice rule.</summary>
     public DateOnly? OrderCutoffDate { get; set; }

@@ -84,6 +84,13 @@
     text-align: left;
 }
 
+.pickup-details__how {
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: var(--hairline) solid var(--color-border-soft);
+    font-size: 0.9rem;
+}
+
 .pickup-details__label {
     color: var(--color-secondary);
     font-size: 0.78rem;

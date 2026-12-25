@@ -104,7 +104,7 @@
                 </div>
                 <div>
                     <dt class="m-text-4">Location</dt>
-                    <dd class="m-text-6">@Model.StoreConfig.CommonPickupLocation</dd>
+                    <dd class="m-text-6">@(string.IsNullOrWhiteSpace(nextDrop?.PickupDay.Location) ? Model.StoreConfig.CommonPickupLocation : nextDrop.PickupDay.Location)</dd>
                 </div>
                 <div>
                     <dt class="m-text-4">Available flavors</dt>

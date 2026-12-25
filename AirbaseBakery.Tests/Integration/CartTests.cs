@@ -11,7 +11,7 @@ public class CartTests
 {
     private static Task<HttpResponseMessage> PostCartAsync(HttpClient client, string handler, int productId, int? quantity = null)
     {
-        var fields = new Dictionary<string, string> { ["productId"] = productId.ToString(), };
+        var fields = new Dictionary<string, string> { ["pickupDate"] = "2099-01-01", ["productId"] = productId.ToString(), };
         if (quantity is { } q)
         {
             fields["quantity"] = q.ToString();

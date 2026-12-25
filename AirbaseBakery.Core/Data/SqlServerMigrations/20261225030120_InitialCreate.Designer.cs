@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AirbaseBakery.Core.Data.SqlServerMigrations
 {
     [DbContext(typeof(SqlServerStoreDbContext))]
-    [Migration("20261225015722_InitialCreate")]
+    [Migration("20261225030120_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -242,6 +242,14 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.Property<DateOnly?>("ApprovedPickupDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("ApprovedPickupInstructions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ApprovedPickupLocation")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("ApprovedPickupWindow")
                         .HasMaxLength(120)
@@ -784,15 +792,21 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<DateOnly?>("FreeRefundDeadlineDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("Instructions")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<int?>("MaxTotalRolls")
                         .HasColumnType("int");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<DateOnly?>("OrderCutoffDate")
                         .HasColumnType("date");

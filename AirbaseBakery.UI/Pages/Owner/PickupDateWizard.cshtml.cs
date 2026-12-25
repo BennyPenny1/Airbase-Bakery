@@ -17,6 +17,7 @@ public class PickupDateWizardModel(
     StoreCalendar calendar,
     PickupBroadcastService broadcast,
     ImageUploads images,
+    OrderNotifications notifications,
     TimeProvider clock) : PageModel
 {
     private const int DefaultCutoffGap = 2;
@@ -96,6 +97,9 @@ public class PickupDateWizardModel(
     public Dictionary<int, (int TotalRolls, int RequesterCount)> DemandByProductId { get; private set; } = [];
     public List<(string ProductName, int TotalRolls, int RequesterCount)> DemandSummary { get; private set; } = [];
 
+    /// <summary>People who already paid for the day being edited and still have to collect.</summary>
+    public int PaidOrders { get; private set; }
+
     public sealed record PhotoChoice(string ImagePath, string Label);
 
     public class WizardInput
@@ -131,8 +135,16 @@ public class PickupDateWizardModel(
         [Range(0, 11)]
         public int RepeatWeeks { get; set; }
 
+        [Required(ErrorMessage = "Say where customers pick up on this day.")]
+        [StringLength(200)]
+        public string? Location { get; set; }
+
+        [Required(ErrorMessage = "Tell customers how to pick up on this day.")]
         [StringLength(1000)]
-        public string? Notes { get; set; }
+        public string? Instructions { get; set; }
+
+        /// <summary>Email people who already ordered when the hours, place or instructions change.</summary>
+        public bool TellCustomers { get; set; } = true;
 
         public bool IsPublished { get; set; } = true;
 
@@ -215,7 +227,8 @@ public class PickupDateWizardModel(
             Input.FreeRefundDeadlineDate = existing.FreeRefundDeadlineDate ?? DefaultRefundDeadline(existing.Date, existing.OrderCutoffDate);
             Input.AllowFreeRefunds = existing.FreeRefundDeadlineDate.HasValue;
             Input.MaxTotalRolls = existing.MaxTotalRolls;
-            Input.Notes = existing.Notes;
+            Input.Location = existing.Location;
+            Input.Instructions = existing.Instructions;
             Input.IsPublished = existing.IsPublished;
             Input.SendAnnouncement = false;
 
@@ -261,13 +274,16 @@ public class PickupDateWizardModel(
         Input.SendAnnouncement = true;
         if (CopiedFrom is null)
         {
+            Input.Location = await db.StoreSettings.Select(s => s.CommonPickupLocation).FirstOrDefaultAsync();
+            Input.Instructions = await db.SiteCopy.Select(c => c.PickupInstructions).FirstOrDefaultAsync();
             Input.Products = CatalogProducts.Select(p => NewSelection(p, p.IsActiveInCatalog(date))).ToList();
             return;
         }
 
         (Input.StartTime, Input.EndTime) = ParseWindow(CopiedFrom.PickupWindow);
         Input.MaxTotalRolls = CopiedFrom.MaxTotalRolls;
-        Input.Notes = CopiedFrom.Notes;
+        Input.Location = CopiedFrom.Location;
+        Input.Instructions = CopiedFrom.Instructions;
         Input.Products = SelectionsFrom(CopiedFrom, keepSales: false);
         foreach (ProductSelectionInput selection in Input.Products)
         {
@@ -530,6 +546,7 @@ public class PickupDateWizardModel(
 
         PickupDay pickupDay;
         string successMsg;
+        bool detailsChanged = false;
         if (Input.Id is int existingId)
         {
             pickupDay = await db.PickupDays.Include(d => d.Items).FirstAsync(d => d.Id == existingId);
@@ -540,7 +557,9 @@ public class PickupDateWizardModel(
                 db.PickupDayItems.Remove(item);
             }
 
+            var before = (pickupDay.PickupWindow, pickupDay.Location, pickupDay.Instructions);
             Apply(pickupDay, Input.Date!.Value, selectedItems, catalogById);
+            detailsChanged = before != (pickupDay.PickupWindow, pickupDay.Location, pickupDay.Instructions);
             successMsg = $"Saved {Format.LongDate(pickupDay.Date)}.";
         }
         else
@@ -554,6 +573,13 @@ public class PickupDateWizardModel(
         }
 
         await db.SaveChangesAsync();
+        if (detailsChanged && Input.TellCustomers && PaidOrders > 0)
+        {
+            (int told, int waiting) = await notifications.SendPickupChangedAsync(pickupDay.Date);
+            successMsg += told == waiting
+                ? $" Emailed the new pickup details to {Format.Count(told, "customer")}."
+                : $" The new pickup details reached {told} of {waiting} customers. Message the others from Orders.";
+        }
 
         if (!IsEditing && pickupDay.IsPublished && Input.ClearNextOrderTally)
         {
@@ -647,7 +673,8 @@ public class PickupDateWizardModel(
         day.OrderCutoffDate = Input.OrderCutoffDate?.AddDays(shift);
         day.FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate?.AddDays(shift);
         day.MaxTotalRolls = Input.MaxTotalRolls;
-        day.Notes = Input.Notes.TrimToNull();
+        day.Location = Input.Location!.Trim();
+        day.Instructions = Input.Instructions!.Trim();
         day.IsPublished = Input.IsPublished;
         for (int i = 0; i < items.Count; i++)
         {
@@ -686,6 +713,13 @@ public class PickupDateWizardModel(
             .OrderBy(d => d.Date)
             .Select(d => d.Date)
             .ToListAsync();
+
+        if (editingId is { } editing)
+        {
+            PaidOrders = await db.Orders.CountAsync(o =>
+                o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) &&
+                db.PickupDays.Any(d => d.Id == editing && d.Date == o.PickupDate));
+        }
 
         DaysOff = await calendar.UpcomingBlockedDatesAsync();
         QuickDateSuggestions = Enumerable.Range(7, 36)

@@ -16,7 +16,6 @@ public class OrdersModel(
     StoreCalendar calendar,
     OrderNotifications notifications,
     TimeProvider clock,
-    SiteCopyReader siteCopyReader,
     StripeRefunds stripeRefunds,
     StripePaymentIntents stripe,
     OrderConfirmationService confirmations,
@@ -26,7 +25,6 @@ public class OrdersModel(
     public List<Order> Orders { get; private set; } = [];
     public Dictionary<int, (bool CanSelfRefund, DateOnly? Deadline)> RefundEligibility { get; private set; } = [];
     public Dictionary<int, string> ConfirmationCodes { get; private set; } = [];
-    public string? PickupInstructions { get; private set; }
     /// <summary>Links to pay, for custom orders with a price.</summary>
     public Dictionary<int, string> QuoteTokens { get; private set; } = [];
 
@@ -77,7 +75,6 @@ public class OrdersModel(
             .OrderBy(r => r.Id)
             .ToListAsync(cancellationToken);
 
-        PickupInstructions = (await siteCopyReader.GetAsync()).PickupInstructions;
         HasOpenPickupDate = Orders.Count > 0 && await NextOpenDateAsync(cancellationToken) is not null;
     }
 
@@ -109,11 +106,11 @@ public class OrdersModel(
         foreach (OrderItem wanted in order.Items)
         {
             PickupDayItemSnapshot? item = day.Items.FirstOrDefault(i => i.Product.Id == wanted.ProductId);
-            int inCart = cart.PickupDate == day.PickupDay.Date ? cart.Read().GetValueOrDefault(item?.Product.Id ?? 0) : 0;
+            int inCart = cart.Read(day.PickupDay.Date).GetValueOrDefault(item?.Product.Id ?? 0);
             int quantity = item is null || item.IsSoldOut ? 0 : Math.Min(wanted.Quantity, item.MaxOrderableQuantity - inCart);
             if (quantity > 0)
             {
-                cart.Add(item!.Product.Id, quantity, day.PickupDay.Date);
+                cart.Set(day.PickupDay.Date, item!.Product.Id, inCart + quantity);
                 added = true;
             }
 

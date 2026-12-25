@@ -181,14 +181,6 @@
                         <span>@Format.Money(Model.Order.TotalCents)</span>
                     </div>
                 </div>
-
-                @if (Model.IsPaid && !string.IsNullOrWhiteSpace(Model.PickupInstructions))
-                {
-                    <div class="custom-instructions-box small mt-4 mb-0">
-                        <strong class="d-block mb-1">Pickup instructions</strong>
-                        @Model.PickupInstructions
-                    </div>
-                }
             </section>
         </div>
 
