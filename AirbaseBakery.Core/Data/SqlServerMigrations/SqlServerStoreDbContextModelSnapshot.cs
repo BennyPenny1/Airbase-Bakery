@@ -1096,6 +1096,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
+                    b.Property<DateTimeOffset?>("EmailSendingAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("EmailSubject")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");

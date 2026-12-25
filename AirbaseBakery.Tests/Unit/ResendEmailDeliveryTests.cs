@@ -113,6 +113,17 @@ public class ResendEmailDeliveryTests
         api.Calls.Should().HaveCount(4);
     }
 
+    [Test]
+    public async Task RefusedAddressDoesNotStopTheRestOfALimitedBatch()
+    {
+        (int, string) sent = (200, """{"id":"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}""");
+        var api = new FakeResend((429, Error(429, "daily_quota_exceeded", "Quota exceeded")), sent, (422, Error(422, "validation_error", "Invalid `to` field.")), sent);
+
+        IReadOnlyList<EmailDeliveryException?> failures = await Delivery(api).SendAllAsync(Messages(3));
+
+        failures.Select(f => f is null).Should().Equal(true, false, true);
+    }
+
     [TestCase("Resned", "Bakery <hq@example.com>", "owner@example.com", "Email:Provider")]
     [TestCase("Resend", "", "owner@example.com", "Email:From")]
     [TestCase("Resend", "Bakery <hq@example.com>", "", "Email:Owner")]

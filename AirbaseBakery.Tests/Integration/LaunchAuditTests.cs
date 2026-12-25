@@ -287,6 +287,178 @@ public class LaunchAuditTests
         (await factory.QueryDbAsync(db => db.Orders.AnyAsync())).Should().BeFalse();
     }
 
+    /// <summary>They were told the refund is on its way, so the site has to keep trying or say that it failed.</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task CustomerCancellationThatNeverReachedStripeIsRetried(bool stripeAgrees)
+    {
+        (StoreFactory factory, FakeStripe stripe, FakeEmail email) = Shop();
+        using StoreFactory running = factory;
+        AddIntent(stripe, "pi_1", 1000);
+        stripe.RefuseRefunds = !stripeAgrees;
+        await factory.CreateBrowser().RegisterAsync("sam@example.com");
+        Order order = NewOrder(PaymentStatuses.Refunding, "pi_1");
+        order.CustomerId = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "sam@example.com").Select(u => u.Id).SingleAsync());
+        order.RefundedBy = StripeRefunds.ByCustomer;
+        order.CustomerConfirmationSentAt = order.NotificationSentAt = DateTimeOffset.UtcNow.AddDays(-1);
+        order.RefundStartedAt = DateTimeOffset.UtcNow.AddHours(-1);
+        order.RefundedAt = DateTimeOffset.UtcNow.AddHours(-1); // Stripe said it went back, and then it failed there
+        int id = await AddAsync(factory, order);
+        email.Sent.Clear();
+
+        await RunTimerAsync(factory);
+        await RunTimerAsync(factory);
+
+        (await OrderAsync(factory, id)).PaymentStatus.Should().Be(stripeAgrees ? PaymentStatuses.Refunded : PaymentStatuses.Paid);
+        email.Sent.Should().ContainSingle(m => m.To == "sam@example.com").Which.Subject.Should().Contain(stripeAgrees ? "Refund confirmation" : "didn't go through");
+        email.Sent.Should().ContainSingle(m => m.To == "baker@example.com").Which.Subject.Should().Contain(stripeAgrees ? "was cancelled" : "the refund failed");
+    }
+
+    [Test]
+    public async Task UnsettledRefundKeepsItsPlaceAndHoldsBackTheFinalCount()
+    {
+        (StoreFactory factory, _, FakeEmail email) = Shop();
+        using StoreFactory running = factory;
+        await factory.SeedProductAsync();
+        int id = await AddAsync(factory, NewOrder(PaymentStatuses.Refunding, "pi_1"));
+        int dayId = await factory.QueryDbAsync(db => db.PickupDays.Where(d => d.Date == Day).Select(d => d.Id).SingleAsync());
+        await RunAsync<StoreCalendar>(factory, c => c.SetMaxOrdersPerDayAsync(1));
+
+        await RunAsync<PickupScheduleService>(factory, async schedule =>
+            (await schedule.GetUpcomingPickupDaysAsync()).Single(d => d.PickupDay.Id == dayId).IsAtOrderCapacity.Should().BeTrue());
+        await RunAsync<OrderNotifications>(factory, async n => (await n.SendPickupCutoffSummaryAsync(dayId, null)).Should().BeFalse());
+        await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid)));
+        await RunAsync<OrderNotifications>(factory, async n => (await n.SendPickupCutoffSummaryAsync(dayId, null)).Should().BeTrue());
+        email.Sent.Should().ContainSingle(m => m.To == "baker@example.com");
+        id.Should().BePositive();
+    }
+
+    [Test]
+    public async Task PromoEmailToChosenCustomersSkipsPeopleWhoUnsubscribed()
+    {
+        var email = new FakeEmail();
+        using var factory = new StoreFactory(emailDelivery: email);
+        await factory.CreateBrowser().RegisterAsync("sam@example.com");
+        await factory.CreateBrowser().RegisterAsync("kim@example.com");
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupSubscribers.RemoveRange(db.PickupSubscribers);
+            db.PickupSubscribers.Add(new PickupSubscriber { Email = "sam@example.com", UnsubscribeToken = "t1", UnsubscribedAt = DateTimeOffset.UtcNow });
+            db.PickupSubscribers.Add(new PickupSubscriber { Email = "kim@example.com", UnsubscribeToken = "t2" });
+            await db.SaveChangesAsync();
+        });
+        List<string> ids = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "sam@example.com" || u.Email == "kim@example.com").Select(u => u.Id).ToListAsync());
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+
+        await owner.PostFormAsync("/Owner/Promos", new Dictionary<string, string>
+        {
+            ["Input.Code"] = "THANKS10", ["Input.DiscountType"] = "percent", ["Input.Value"] = "10", ["Input.SendEmail"] = "true",
+            ["Input.RestrictToRecipients"] = "true", ["Input.RecipientUserIds[0]"] = ids[0], ["Input.RecipientUserIds[1]"] = ids[1]
+        }, "/Owner/Promos?handler=Create");
+
+        email.Sent.Should().ContainSingle().Which.To.Should().Be("kim@example.com");
+        email.Sent[0].PlainText.Should().Contain("t2", "an offer needs a way to unsubscribe");
+        (await owner.GetStringAsync("/Owner/Promos")).Should().Contain("they unsubscribed: sam@example.com");
+    }
+
+    [Test]
+    public async Task UnfinishedAnnouncementIsNotSentOnAfterTheDateCloses()
+    {
+        var email = new LimitedEmail(1);
+        using var factory = new StoreFactory(emailDelivery: email);
+        await factory.SeedProductAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupSubscribers.AddRange(Enumerable.Range(1, 3).Select(i => new PickupSubscriber { Email = $"p{i}@example.com", UnsubscribeToken = $"t{i}" }));
+            await db.SaveChangesAsync();
+        });
+        int dayId = await factory.QueryDbAsync(db => db.PickupDays.Select(d => d.Id).FirstAsync());
+        await RunAsync<PickupBroadcastService>(factory, b => b.SendCampaignAsync(new EmailDraft("Open!", "Open!", "Order now.", dayId, null, null, true, true), "https://x"));
+        int id = await factory.QueryDbAsync(db => db.EmailCampaigns.Select(c => c.Id).SingleAsync());
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.OrdersClosedManually, true)));
+        email.Limit = 1000;
+
+        await RunAsync<PickupBroadcastService>(factory, async b => (await b.SendRestAsync(id, "https://x")).Should().BeNull());
+
+        email.Sent.Should().HaveCount(1);
+    }
+
+    [Test]
+    public async Task MovedRollsTellThePageSoTheTypedNoteFollows()
+    {
+        using var factory = new StoreFactory();
+        int id = await factory.SeedProductAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.Add(new PickupDay { Date = Day.AddDays(7), IsPublished = true, PickupWindow = "9:00 AM - 11:00 AM", Items = [new PickupDayItem { ProductId = id }] });
+            await db.SaveChangesAsync();
+        });
+        HttpClient customer = factory.CreateBrowser();
+        await customer.AddToCartAsync(id, 2);
+        await factory.WithDbAsync(db => db.PickupDays.Where(d => d.Date == Day).ExecuteUpdateAsync(s => s.SetProperty(d => d.OrdersClosedManually, true)));
+
+        (await customer.GetStringAsync("/Cart")).Should().Contain("data-moved=\"2099-01-01 2099-01-08\"");
+        (await customer.GetStringAsync("/Cart")).Should().NotContain("data-moved");
+    }
+
+    [Test]
+    public async Task PromoMailingCutShortByARestartCanBeFinishedOnce()
+    {
+        var email = new FakeEmail();
+        using var factory = new StoreFactory(emailDelivery: email);
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupSubscribers.AddRange(Enumerable.Range(1, 5).Select(i => new PickupSubscriber { Email = $"p{i}@example.com", UnsubscribeToken = $"t{i}" }));
+            db.PromoCodes.Add(new PromoCode
+            {
+                Code = "ROLLS10", PercentOff = 10, EmailSubject = "Hi", EmailBody = "Ten off", EmailsUnsent = 4, EmailSendingAt = DateTimeOffset.UtcNow,
+                EmailDeliveries = [new PromoEmailDelivery { Email = "p1@example.com" }]
+            });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        int id = await factory.QueryDbAsync(db => db.PromoCodes.Select(p => p.Id).SingleAsync());
+        Task Rest() => owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler=SendRest&id={id}");
+
+        await Rest();
+        email.Sent.Should().BeEmpty("it may still be going out");
+        await factory.WithDbAsync(db => db.PromoCodes.ExecuteUpdateAsync(s => s.SetProperty(p => p.EmailSendingAt, DateTimeOffset.UtcNow.AddHours(-1))));
+        await Rest();
+        await Rest();
+
+        email.Sent.Select(m => m.To).Where(t => t.StartsWith('p')).Should().BeEquivalentTo("p2@example.com", "p3@example.com", "p4@example.com", "p5@example.com");
+    }
+
+    [Test]
+    public async Task OldRequestsAndDeletedAccountsLeaveNoMessagesOrAddressesBehind()
+    {
+        using var factory = new StoreFactory();
+        await factory.CreateBrowser().RegisterAsync("sam@example.com");
+        await factory.WithDbAsync(async db =>
+        {
+            db.Conversations.Add(new Conversation
+            {
+                Token = "t", Name = "Guest", Email = "guest@example.com", Topic = "Cake",
+                CustomRequest = new CustomRequest { Name = "Guest", Email = "guest@example.com", Description = "Cake", CreatedAt = DateTimeOffset.UtcNow.AddMonths(-13) }
+            });
+            db.PromoCodes.Add(new PromoCode { Code = "A", PercentOff = 10, EmailDeliveries = [new PromoEmailDelivery { Email = "Sam@example.com" }] });
+            await db.SaveChangesAsync();
+        });
+
+        await RunAsync<IServiceProvider>(factory, async services =>
+        {
+            AccountData data = services.GetRequiredService<AccountData>();
+            await data.RemoveOldRequestsAsync();
+            IdentityUser user = (await services.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("sam@example.com"))!;
+            (await data.DeleteAsync(user)).Succeeded.Should().BeTrue();
+        });
+
+        (await factory.QueryDbAsync(db => db.CustomRequests.AnyAsync())).Should().BeFalse();
+        (await factory.QueryDbAsync(db => db.Conversations.AnyAsync())).Should().BeFalse();
+        (await factory.QueryDbAsync(db => db.Set<PromoEmailDelivery>().AnyAsync())).Should().BeFalse();
+    }
+
     [TestCase(true, PaymentStatuses.Refunded)]
     [TestCase(false, PaymentStatuses.Paid)]
     public async Task InterruptedRefundIsSettledByAskingStripe(bool moneyWentBack, string expected)

@@ -642,7 +642,12 @@ public class PickupDateWizardModel(
             }
         }
 
-        if (Input.SendAnnouncement && pickupDay.IsPublished)
+        if (Input.SendAnnouncement && pickupDay.IsPublished &&
+            await new PickupScheduleService(db, calendar).GetPickupDayAsync(pickupDay.Date) is not { IsOrderable: true })
+        {
+            TempData.Error(successMsg + " The email wasn't sent, because nobody can order for that date right now.");
+        }
+        else if (Input.SendAnnouncement && pickupDay.IsPublished)
         {
             string? heroPath = uploadedHeroPath ?? Input.SelectedHeroImage.TrimToNull();
             string origin = SearchEngineController.Origin(Request);
@@ -667,7 +672,7 @@ public class PickupDateWizardModel(
             }
             else if (result.Campaign.FailedCount > 0)
             {
-                TempData.Success(successMsg + $" Sent announcement to {result.Campaign.SentCount} of {result.Campaign.RecipientCount} subscribers.");
+                TempData.Error(successMsg + $" The email reached {result.Campaign.SentCount} of {result.Campaign.RecipientCount} subscribers. Send it to the rest from Email studio.");
             }
             else
             {

@@ -68,14 +68,11 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     public string ChartsJson { get; private set; } = "{}";
 
     private sealed record SaleLine(
-        DateOnly Date,
         int? ProductId,
         string Name,
         int Quantity,
         long RevenueCents,
-        int? UnitCostCents,
-        string Source,
-        string PaymentMethod);
+        int? UnitCostCents);
 
     public sealed record ProductMargin(string Name, int Units, long RevenueCents, long CostCents, int MissingCosts)
     {
@@ -111,7 +108,6 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         string Counterparty,
         long AmountCents,
         long? CostCents,
-        bool CountsInExpenses,
         int? DeletePurchaseId = null);
 
     public class PurchaseInput
@@ -428,28 +424,22 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                     : Math.Min(left, item.GetLineTotalCents() * order.KeptCents / order.SubtotalCents);
                 left -= share;
                 saleLines.Add(new SaleLine(
-                    orderDate,
                     item.ProductId,
                     item.ProductName,
                     item.IsFee ? 0 : item.Quantity,
                     share,
-                    item.IsFee ? 0 : item.UnitCostCents,
-                    "Online",
-                    "Stripe (Online)"));
+                    item.IsFee ? 0 : item.UnitCostCents));
             }
         }
 
         foreach (ManualPayment mp in filteredManual)
         {
             saleLines.Add(new SaleLine(
-                mp.Date,
                 mp.ProductId,
                 mp.ProductName,
                 mp.Quantity,
                 mp.AmountCents,
-                mp.UnitCostCents,
-                "Recorded",
-                string.IsNullOrWhiteSpace(mp.PaymentMethod) ? PaymentMethods.Other : mp.PaymentMethod));
+                mp.UnitCostCents));
         }
 
         OnlineRevenue = filteredOrders.Sum(o => o.KeptCents);
@@ -555,8 +545,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 itemsDesc,
                 customerEmails.GetValueOrDefault(o.CustomerId) ?? "Customer",
                 o.KeptCents,
-                cost,
-                false));
+                cost));
         }
 
         foreach (ManualPayment mp in filteredManual)
@@ -571,8 +560,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 desc,
                 mp.Customer ?? "Walk-in / Direct",
                 mp.AmountCents,
-                cost,
-                false));
+                cost));
         }
 
         foreach (Purchase p in Purchases)
@@ -592,7 +580,6 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 p.Vendor ?? "—",
                 -p.AmountCents,
                 null,
-                !p.IncludedInBakeCosts,
                 p.Id));
         }
 

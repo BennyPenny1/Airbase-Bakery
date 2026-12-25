@@ -333,8 +333,9 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         int? maxOrdersPerDay = await calendar.GetMaxOrdersPerDayAsync(cancellationToken);
         Dictionary<DateOnly, int> heldCountsByDate = maxOrdersPerDay is > 0
             ? (await db.Orders.AsNoTracking()
-                .Where(o => o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder &&
-                            o.CustomerId != CurrentCustomerId && dates.Contains(o.PickupDate))
+                .Where(o => (o.PaymentStatus == PaymentStatuses.Refunding ||
+                             (o.PaymentStatus == PaymentStatuses.Pending && o.CustomerId != CurrentCustomerId)) &&
+                            !o.IsCustomOrder && dates.Contains(o.PickupDate))
                 .Select(o => o.PickupDate)
                 .ToListAsync(cancellationToken))
             .GroupBy(d => d)

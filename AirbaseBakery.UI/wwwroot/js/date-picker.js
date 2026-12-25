@@ -250,6 +250,8 @@
         start.focus({preventScroll: true});
     }
 
+    var labelCount = 0;
+
     function enhanceInput(input) {
         if (input.dataset.ldDateBound === "true" || input.dataset.nativeDate === "true") return;
         input.dataset.ldDateBound = "true";
@@ -318,6 +320,14 @@
                     }
                 });
             }
+        }
+
+        // The button stands in for the field, so it needs the field's name as well as the date.
+        var named = input.labels && input.labels[0];
+        if (named) {
+            if (!named.id) named.id = "ld-dp-label-" + (++labelCount);
+            valSpan.id = named.id + "-value";
+            trigger.setAttribute("aria-labelledby", named.id + " " + valSpan.id);
         }
 
         syncDisplay(input);

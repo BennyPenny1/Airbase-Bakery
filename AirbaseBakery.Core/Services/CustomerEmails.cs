@@ -117,6 +117,17 @@ public static partial class CustomerEmails
         return Message(to, $"Refund confirmation for Airbase Bakery order #{order.Id}", text, "Your refund is on its way", html, look);
     }
 
+    public static EmailMessage RefundRefused(Order order, string to, EmailLook look)
+    {
+        var text = new List<string>
+        {
+            $"You cancelled your Airbase Bakery order #{order.Id} for {LongDate(order.PickupDate)}, but your refund didn't go through.",
+            "I know about it and will sort it out with you. Nothing has been sent back to your card yet."
+        };
+        return Message(to, $"Your refund for Airbase Bakery order #{order.Id} didn't go through", text, "Your refund didn't go through",
+            string.Concat(text.Select(EmailLayout.Paragraph)), look);
+    }
+
     /// <summary>Leaves out the name that was typed: anyone can put any address in the form, and any words in the name.</summary>
     public static EmailMessage RequestReceived(string to, string url, EmailLook look)
     {

@@ -60,34 +60,6 @@
         if (event.target.matches("[data-submit-on-change]")) event.target.form.requestSubmit();
     });
 
-    // Owner sidebar mobile drawer toggle
-    function closeOwnerDrawer() {
-        var shellToClose = document.getElementById("owner-shell");
-        if (shellToClose) shellToClose.classList.remove("is-drawer-open");
-        var btn = document.querySelector("[data-owner-drawer-toggle]");
-        if (btn) btn.setAttribute("aria-expanded", "false");
-    }
-
-    document.addEventListener("click", function (event) {
-        var toggle = event.target.closest("[data-owner-drawer-toggle]");
-        if (toggle) {
-            var shell = document.getElementById("owner-shell");
-            if (!shell) return;
-            var open = shell.classList.toggle("is-drawer-open");
-            toggle.setAttribute("aria-expanded", String(open));
-            return;
-        }
-        if (event.target.closest("[data-owner-drawer-close]") || event.target.closest(".owner-sidebar-link")) {
-            closeOwnerDrawer();
-        }
-    });
-
-    document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") {
-            closeOwnerDrawer();
-        }
-    });
-
     // Copy to clipboard: <button data-copy="#selector"> or <button data-copy-text="value">
     document.addEventListener("click", function (event) {
         var copyBtn = event.target.closest("[data-copy], [data-copy-text]");
@@ -137,6 +109,18 @@
             if (paid) {
                 ["promo-", "notes-"].forEach(function (key) { sessionStorage.removeItem("keep-" + key + paid.dataset.forget); });
             }
+            // data-moved="2027-01-02 2027-01-09": rolls went to another date, so their note and code go along.
+            document.querySelectorAll("[data-moved]").forEach(function (note) {
+                note.dataset.moved.split(",").forEach(function (move) {
+                    var dates = move.split(" ");
+                    ["promo-", "notes-"].forEach(function (key) {
+                        var words = sessionStorage.getItem("keep-" + key + dates[0]);
+                        if (words) sessionStorage.setItem("keep-" + key + dates[1], words);
+                        sessionStorage.removeItem("keep-" + key + dates[0]);
+                    });
+                });
+                note.remove();
+            });
             document.querySelectorAll("[data-keep]").forEach(function (field) {
                 if (field.dataset.refused) {
                     sessionStorage.removeItem("keep-" + field.dataset.keep); // a code that didn't work must not come back
@@ -149,19 +133,6 @@
     document.addEventListener("input", function (event) {
         if (!event.target.matches("[data-keep]")) return;
         try { sessionStorage.setItem("keep-" + event.target.dataset.keep, event.target.value); } catch (_) { /* storage switched off */ }
-    });
-    // <form data-moves-notes="2027-01-02">: rolls moving to another date take their note and code along.
-    document.addEventListener("submit", function (event) {
-        var from = event.target.dataset.movesNotes;
-        var to = from && event.target.elements.newDate.value;
-        if (!to || to === from) return;
-        try {
-            ["promo-", "notes-"].forEach(function (key) {
-                var words = sessionStorage.getItem("keep-" + key + from);
-                if (words) sessionStorage.setItem("keep-" + key + to, words);
-                sessionStorage.removeItem("keep-" + key + from);
-            });
-        } catch (_) { /* storage switched off */ }
     });
     document.addEventListener("DOMContentLoaded", keepNotes);
     document.addEventListener("htmx:afterSettle", keepNotes);

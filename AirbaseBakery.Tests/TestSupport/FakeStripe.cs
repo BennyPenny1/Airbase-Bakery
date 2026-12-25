@@ -42,6 +42,7 @@ public sealed class FakeStripe : HttpMessageHandler
 
     /// <summary>Refunds go through at Stripe, but no answer ever arrives, not even when the library asks again.</summary>
     public bool LoseRefundAnswers { get; set; }
+    public bool RefuseRefunds { get; set; }
 
     /// <summary>Payments for a service that is built by hand and never calls Stripe.</summary>
     public static StripePaymentIntents Payments() =>
@@ -132,6 +133,11 @@ public sealed class FakeStripe : HttpMessageHandler
         {
             string pi = form.GetValueOrDefault("payment_intent", string.Empty);
             int amount = int.TryParse(form.GetValueOrDefault("amount"), out int a) ? a : 0;
+            if (RefuseRefunds)
+            {
+                return Error(HttpStatusCode.BadRequest, "invalid_request_error", "This charge can't be refunded");
+            }
+
             if (LoseRefundAnswers)
             {
                 Refunded[pi] = amount;

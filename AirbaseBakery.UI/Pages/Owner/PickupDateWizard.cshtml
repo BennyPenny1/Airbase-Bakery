@@ -150,7 +150,7 @@
             <div class="p-3 mb-3 surface-brass">
                 <strong>Next-order requests:</strong>
                 @Model.ActiveDemandRequests.Count @(Model.ActiveDemandRequests.Count == 1 ? "customer has" : "customers have") asked for
-                @string.Join(", ", Model.DemandSummary.Select(d => $"{d.ProductName} ({d.TotalRolls} rolls)")).
+                @string.Join(", ", Model.DemandSummary.Select(d => $"{d.ProductName} ({Format.Count(d.TotalRolls, "roll")})")).
                 @foreach (NextOrderRequest request in Model.ActiveDemandRequests.Where(r => !string.IsNullOrWhiteSpace(r.CustomBakeNotes)).Take(6))
                 {
                     <div class="small mt-1">@request.Name: “@request.CustomBakeNotes”</div>
@@ -175,6 +175,7 @@
                      data-regular-cents="@product.PriceCents"
                      data-on-lineup="@(Model.SavedProductIds.Contains(product.Id) ? "true" : "false")"
                      data-seasons="@string.Join(' ', product.SeasonKeys)">
+                    <input type="hidden" name="Input.Products.Index" value="@i"/>
                     <input type="hidden" name="Input.Products[@i].ProductId" value="@product.Id"/>
                     <label class="bake-pick__main">
                         <input class="form-check-input" type="checkbox" name="Input.Products[@i].Selected" value="true"

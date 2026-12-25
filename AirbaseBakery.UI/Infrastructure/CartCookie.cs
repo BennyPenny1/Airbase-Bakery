@@ -20,7 +20,8 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     private sealed record Basket(Dictionary<int, int> Items, int? OrderId = null);
 
     /// <param name="Notice">What changed by itself since the customer last looked at the cart.</param>
-    private sealed record CartState(SortedDictionary<DateOnly, Basket> Baskets, string? Notice = null);
+    /// <param name="Moves">Rolls that went to another date since then, as "from to", so what was typed for them can follow.</param>
+    private sealed record CartState(SortedDictionary<DateOnly, Basket> Baskets, string? Notice = null, List<string>? Moves = null);
 
     private HttpContext Http => accessor.HttpContext ?? throw new InvalidOperationException("No active HTTP request.");
 
@@ -57,6 +58,7 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
     public void Move(DateOnly from, DateOnly to, IReadOnlyDictionary<int, int> items)
     {
         State.Baskets.Remove(from);
+        cached = State with { Moves = [.. State.Moves ?? [], $"{Format.Iso(from)} {Format.Iso(to)}"] };
         Replace(to, items);
     }
 
@@ -95,6 +97,19 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
         }
 
         return notice;
+    }
+
+    /// <summary>The moves since the customer last looked at the cart, once.</summary>
+    public IReadOnlyList<string> TakeMoves()
+    {
+        IReadOnlyList<string> moves = State.Moves ?? [];
+        if (moves.Count > 0)
+        {
+            cached = State with { Moves = null };
+            Save();
+        }
+
+        return moves;
     }
 
     private CartState ReadCookie()

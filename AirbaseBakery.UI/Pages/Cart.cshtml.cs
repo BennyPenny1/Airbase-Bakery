@@ -30,6 +30,9 @@ public class CartModel(
     /// <summary>What changed by itself since they last looked.</summary>
     public string? Notice { get; private set; }
 
+    /// <summary>Rolls that went to another date since then. site.js moves the typed note and code along.</summary>
+    public IReadOnlyList<string> Moves { get; private set; } = [];
+
     /// <summary>The section being checked out.</summary>
     [BindProperty]
     public DateOnly? PickupDate { get; set; }
@@ -260,6 +263,7 @@ public class CartModel(
     {
         Cart = await liveCart.GetAsync();
         Notice = cart.TakeNotice();
+        Moves = cart.TakeMoves();
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
     }
 

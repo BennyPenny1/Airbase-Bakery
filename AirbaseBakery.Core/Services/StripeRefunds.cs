@@ -137,7 +137,14 @@ public sealed class StripeRefunds(
         }
 
         // From here on, leaving the page must not stop halfway: the money may already be on its way back.
-        cancellationToken = CancellationToken.None;
+        return await SendBackAsync(order, refundedBy, CancellationToken.None);
+    }
+
+    /// <summary>Asks Stripe to send the money back for an order already marked as Refunding.</summary>
+    private async Task<RefundResult> SendBackAsync(Order order, string refundedBy, CancellationToken cancellationToken)
+    {
+        int orderId = order.Id;
+        bool isCustomer = string.Equals(refundedBy, ByCustomer, StringComparison.OrdinalIgnoreCase);
         string? stripeRefundId = null;
         long sentBack = order.TotalCents;
         if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
@@ -201,8 +208,8 @@ public sealed class StripeRefunds(
         return await CompleteAsync(order, isCustomer, stripeRefundId, sentBack, cancellationToken);
     }
 
-    /// <param name="sentBack">What went back this time, which is less than the total after a part refund in Stripe.</param>
     /// <summary>Records money that went back, and tells whoever needs to know.</summary>
+    /// <param name="sentBack">What went back this time, which is less than the total after a part refund in Stripe.</param>
     private async Task<RefundResult> CompleteAsync(
         Order order, bool isCustomer, string? stripeRefundId, long sentBack, CancellationToken cancellationToken)
     {
@@ -252,7 +259,8 @@ public sealed class StripeRefunds(
 
     /// <summary>
     /// Settles refunds the site was in the middle of when it stopped. Stripe knows whether the money went back:
-    /// if it did the order is refunded, and if not it is an ordinary paid order again.
+    /// if it did the order is refunded. If not, a customer's cancellation is sent again, because they were told it was
+    /// on its way, and an owner's refund becomes an ordinary paid order again.
     /// </summary>
     public async Task FinishInterruptedAsync(CancellationToken cancellationToken = default)
     {
@@ -278,12 +286,45 @@ public sealed class StripeRefunds(
             List<Refund> went = refunds.Data.Where(r => r.Status is not ("failed" or "canceled")).ToList();
             if (went.Sum(r => r.Amount) < order.TotalCents)
             {
-                logger.LogWarning("The refund of order {OrderId} never reached Stripe, so it is a paid order again", order.Id);
-                await RevertClaimAsync(order.Id, cancellationToken);
+                await RetryOrRevertAsync(order, cancellationToken);
                 continue;
             }
 
             await CompleteAsync(order, order.RefundedBy == ByCustomer, went[0].Id, went[0].Amount, cancellationToken);
         }
+    }
+
+    /// <summary>For a refund Stripe knows nothing about, or that failed there.</summary>
+    private async Task RetryOrRevertAsync(Order order, CancellationToken cancellationToken)
+    {
+        // Stripe was just asked, so an earlier note that the money went back is out of date.
+        DateTimeOffset now = clock.GetUtcNow();
+        int claimed = await db.Orders
+            .Where(o => o.Id == order.Id && o.PaymentStatus == PaymentStatuses.Refunding && o.RefundStartedAt == order.RefundStartedAt)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(o => o.RefundStartedAt, now).SetProperty(o => o.RefundedAt, (DateTimeOffset?)null),
+                cancellationToken);
+        if (claimed == 0)
+        {
+            return; // Someone else is on it.
+        }
+
+        if (order.RefundedBy == ByCustomer)
+        {
+            RefundResult again = await SendBackAsync(order, ByCustomer, CancellationToken.None);
+            if (!again.Succeeded && await db.Orders.AnyAsync(o => o.Id == order.Id && o.PaymentStatus == PaymentStatuses.Paid, CancellationToken.None))
+            {
+                await notifications.SendRefundRefusedAsync(order.Id, CancellationToken.None);
+            }
+
+            return;
+        }
+
+        logger.LogWarning("The refund of order {OrderId} never reached Stripe, so it is a paid order again", order.Id);
+        await RevertClaimAsync(order.Id, CancellationToken.None);
+        await notifications.TellOwnerAsync(
+            $"The refund of order #{order.Id} didn't go through",
+            $"Stripe never sent the money back for order #{order.Id}, so it is a paid order again. If you still want to refund it, do it once more on the Orders page.",
+            CancellationToken.None);
     }
 }

@@ -415,6 +415,9 @@ public class PromoCode
     public string? EmailBody { get; set; }
 
     public int EmailsUnsent { get; set; }
+
+    /// <summary>When the last batch started, while the email is going out. Old means it was cut short.</summary>
+    public DateTimeOffset? EmailSendingAt { get; set; }
     public List<PromoEmailDelivery> EmailDeliveries { get; set; } = [];
 
     /// <summary>
@@ -570,7 +573,6 @@ public class CustomerProfile
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
-/// <summary>An allowed recipient for a targeted <see cref="PromoCode"/>.</summary>
 /// <summary>Someone who already got the email about a promo code.</summary>
 public class PromoEmailDelivery
 {
@@ -582,6 +584,7 @@ public class PromoEmailDelivery
     public string Email { get; set; } = string.Empty;
 }
 
+/// <summary>An allowed recipient for a targeted <see cref="PromoCode"/>.</summary>
 public class PromoCodeRecipient
 {
     public int Id { get; set; }

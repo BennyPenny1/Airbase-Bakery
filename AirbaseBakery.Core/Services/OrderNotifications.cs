@@ -229,6 +229,11 @@ public class OrderNotifications(
             return false; // The timer sends it once they have paid or given up.
         }
 
+        if (await db.Orders.AnyAsync(o => o.PickupDate == day.Date && o.PaymentStatus == PaymentStatuses.Refunding, cancellationToken))
+        {
+            return false; // Nor until it is clear whether these are still to be baked.
+        }
+
         List<Order> paidOrders = await db.Orders.AsNoTracking()
             .Include(o => o.Items)
             .Where(o => o.PickupDate == day.Date && o.PaymentStatus == PaymentStatuses.Paid)
@@ -307,6 +312,38 @@ public class OrderNotifications(
             logger.LogWarning(ex, "Could not email the owner"); // subjects can hold a customer's name
             return false;
         }
+    }
+
+    /// <summary>A cancellation was promised, but the card company refused it. Both sides hear that the order still stands.</summary>
+    public async Task SendRefundRefusedAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        Order? order = await db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+        if (order is null)
+        {
+            return;
+        }
+
+        bool told = false;
+        (string? customerEmail, _, _) = await ResolveCustomerAsync(order, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(customerEmail))
+        {
+            try
+            {
+                await email.SendAsync(CustomerEmails.RefundRefused(order, customerEmail, await brand.GetLookAsync(cancellationToken)), cancellationToken);
+                told = true;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Failed to tell the customer that the refund of order {OrderId} was refused", orderId);
+            }
+        }
+
+        await TellOwnerAsync(
+            $"Order #{order.Id}: the customer cancelled, but the refund failed",
+            $"The customer cancelled order #{order.Id} for {order.PickupDate:dddd, MMMM d}, but Stripe refused the refund. It is still a paid order. " +
+            "Try the refund again on the Orders page, or send the money another way. " +
+            (told ? "The customer has been told that you'll sort it out." : "The customer doesn't know yet, so please tell them."),
+            cancellationToken);
     }
 
     /// <summary>Emails the customer when their order is refunded.</summary>

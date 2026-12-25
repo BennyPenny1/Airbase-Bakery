@@ -107,6 +107,8 @@ public class PickupDatesModel(
                 ? $"Orders stopped for {Format.LongDate(day.Date)}. {Format.Count(paying, "customer")} {(paying == 1 ? "is" : "are")} still paying, so your baking list comes by email once they're done, within the hour."
                 : summarySent
                 ? $"Orders stopped for {Format.LongDate(day.Date)}. Your baking list is in your email."
+                : await db.Orders.AnyAsync(o => o.PickupDate == day.Date && o.PaymentStatus == PaymentStatuses.Refunding)
+                ? $"Orders stopped for {Format.LongDate(day.Date)}. A refund is still being checked, so your baking list comes by email once that's settled, within the hour."
                 : $"Orders stopped for {Format.LongDate(day.Date)}. The bake planner has your final list.");
         }
         else

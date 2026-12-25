@@ -21,7 +21,7 @@
             <td class="text-end">
                 @if (entry.DeletePurchaseId is int pid)
                 {
-                    <button type="submit" form="ledger-delete-form" formaction="@Url.Page(null, "DeletePurchase", new { id = pid })"
+                    <button type="submit" form="ledger-delete-form" formaction="@Url.Page(null, "DeletePurchase", new { id = pid, range = Model.Range, from = Model.From?.ToString("yyyy-MM-dd"), to = Model.To?.ToString("yyyy-MM-dd") })"
                             class="btn btn-sm btn-outline-danger" data-confirm="Delete this purchase from your log?">Delete</button>
                 }
             </td>
@@ -316,7 +316,7 @@
 <!-- Record Purchase + Record Outside Payment -->
 <section id="purchases" class="row g-4 mb-4" aria-label="Record financial entries">
     <div class="col-lg-6">
-        <form method="post" asp-page-handler="AddPurchase" asp-fragment="purchases" class="panel h-100">
+        <form method="post" asp-page-handler="AddPurchase" asp-route-range="@Model.Range" asp-route-from="@(Model.From is { } f3 ? Format.Iso(f3) : null)" asp-route-to="@(Model.To is { } t3 ? Format.Iso(t3) : null)" asp-fragment="purchases" class="panel h-100">
             <h2 class="h5 mb-1">Record a purchase or expense</h2>
             <p class="text-muted small mb-3">Log ingredients, boxes, equipment, permits, or supplies.</p>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
@@ -367,7 +367,7 @@
     </div>
 
     <div class="col-lg-6">
-        <form method="post" asp-page-handler="AddQuickPayment" asp-fragment="ledger" class="panel h-100">
+        <form method="post" asp-page-handler="AddQuickPayment" asp-route-range="@Model.Range" asp-route-from="@(Model.From is { } f4 ? Format.Iso(f4) : null)" asp-route-to="@(Model.To is { } t4 ? Format.Iso(t4) : null)" asp-fragment="ledger" class="panel h-100">
             <h2 class="h5 mb-1">Record an outside payment</h2>
             <p class="text-muted small mb-3">For cash, Venmo, Zelle, or anything else not paid on the website.</p>
             <div class="row g-3">

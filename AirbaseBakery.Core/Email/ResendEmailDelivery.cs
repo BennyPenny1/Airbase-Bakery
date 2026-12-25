@@ -56,6 +56,10 @@ public sealed class ResendEmailDelivery(IResend resend, IOptions<EmailOptions> o
                     {
                         await SendAsync(messages[i], cancellationToken);
                     }
+                    catch (EmailDeliveryException refused) when (refused.InnerException is ResendException { StatusCode: HttpStatusCode.UnprocessableEntity })
+                    {
+                        failures[i] = refused; // only this address
+                    }
                     catch (EmailDeliveryException failure)
                     {
                         Array.Fill(failures, failure, i, messages.Count - i);

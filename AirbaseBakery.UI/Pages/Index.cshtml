@@ -31,16 +31,10 @@
                         <span class="m-btn-2__label">Order for @Format.Day(nextDrop.PickupDay.Date)</span>
                     </a>
                 }
-                else if (showRequestMode)
+                else
                 {
                     <a class="m-btn-2" asp-page="/CustomRequest" asp-route-reason="catalog">
                         <span class="m-btn-2__label">Request for next order</span>
-                    </a>
-                }
-                else
-                {
-                    <a class="m-btn-2" asp-page="/Catalog">
-                        <span class="m-btn-2__label">Order cinnamon rolls</span>
                     </a>
                 }
             </div>
@@ -113,7 +107,7 @@
                         {
                             @if (nextDrop.TotalRemaining is int rem)
                             {
-                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · @rem rolls left</text>
+                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · @Format.Count(rem, "roll") left</text>
                             }
                             else
                             {

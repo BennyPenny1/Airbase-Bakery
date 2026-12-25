@@ -324,9 +324,9 @@ public class PickupBroadcastService(
             campaign.Subject, campaign.Headline ?? campaign.Subject, campaign.MessageBody, campaign.PickupDayId, campaign.HeroImagePath,
             campaign.CtaLabel, campaign.IncludeMenu, campaign.IncludePickupInfo, campaign.Audience);
         PickupDaySnapshot? pickupDay = draft.PickupDayId is { } dayId ? await schedule.GetPickupDayByIdAsync(dayId, cancellationToken) : null;
-        if (draft.IsForPaidCustomers && pickupDay is null)
+        if (draft.IsForPaidCustomers ? pickupDay is null : pickupDay is { IsOrderable: false })
         {
-            return null;
+            return null; // Nobody to send it to, or nothing left to order.
         }
 
         // Only one click gets to send it.

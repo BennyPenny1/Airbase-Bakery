@@ -174,7 +174,7 @@ else
                         else if (drop.TotalRemaining is int rem && rem <= 10)
                         {
                             <span class="stock-dot is-low"></span>
-                            <span>Only @rem rolls left</span>
+                            <span>Only @Format.Count(rem, "roll") left</span>
                         }
                         else if (drop.TotalRemaining is int avail)
                         {

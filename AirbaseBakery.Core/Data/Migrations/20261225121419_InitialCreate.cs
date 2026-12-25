@@ -262,7 +262,8 @@ namespace AirbaseBakery.Core.Data.Migrations
                     IsRestrictedToRecipients = table.Column<bool>(type: "INTEGER", nullable: false),
                     EmailSubject = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
                     EmailBody = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: true),
-                    EmailsUnsent = table.Column<int>(type: "INTEGER", nullable: false)
+                    EmailsUnsent = table.Column<int>(type: "INTEGER", nullable: false),
+                    EmailSendingAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {

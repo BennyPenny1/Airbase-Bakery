@@ -1043,6 +1043,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("EmailSendingAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("EmailSubject")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");

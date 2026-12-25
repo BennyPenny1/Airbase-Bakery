@@ -28,6 +28,10 @@
 <h1 class="m-text-2 mb-4">Your cart</h1>
 
 
+@if (Model.Moves.Count > 0)
+{
+    <div hidden data-moved="@string.Join(",", Model.Moves)"></div>
+}
 @if (Model.Notice is not null)
 {
     <div class="alert alert-warning mb-4" role="status">@Model.Notice</div>
@@ -212,7 +216,7 @@ else
                 <div class="cart-pickup__pay">
                     @if (choices.Count > 1)
                     {
-                        <form method="post" asp-page-handler="ChangeDate" class="mb-3" data-keep-place data-moves-notes="@iso">
+                        <form method="post" asp-page-handler="ChangeDate" class="mb-3" data-keep-place>
                             <input type="hidden" name="pickupDate" value="@iso"/>
                             <label class="form-label" for="date-@iso">Change the pickup date</label>
                             <select class="form-select" id="date-@iso" name="newDate" data-submit-on-change>

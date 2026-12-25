@@ -82,6 +82,8 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
 
         string email = PickupBroadcastService.NormalizeEmail(user.Email ?? string.Empty);
         db.PromoCodeRecipients.RemoveRange(await db.PromoCodeRecipients.Where(p => p.UserId == user.Id || p.Email.ToLower() == email).ToListAsync(cancellationToken));
+        db.Set<PromoEmailDelivery>().RemoveRange(await db.Set<PromoEmailDelivery>().Where(d => d.Email.ToLower() == email).ToListAsync(cancellationToken));
+        db.Set<EmailCampaignDelivery>().RemoveRange(await db.Set<EmailCampaignDelivery>().Where(d => d.Email.ToLower() == email).ToListAsync(cancellationToken));
         db.CustomerProfiles.RemoveRange(await db.CustomerProfiles.Where(p => p.UserId == user.Id).ToListAsync(cancellationToken));
         db.PickupSubscribers.RemoveRange(await db.PickupSubscribers.Where(s => s.UserId == user.Id || s.Email == email).ToListAsync(cancellationToken));
         db.Conversations.RemoveRange(await db.Conversations.Where(c => c.CustomerId == user.Id).ToListAsync(cancellationToken));
@@ -125,6 +127,8 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
     {
         List<int> ids = requests.Select(r => r.Id).ToList();
         db.CustomRequests.RemoveRange(requests);
+        db.Conversations.RemoveRange(await db.Conversations
+            .Where(c => c.OrderId == null && c.CustomRequestId != null && ids.Contains(c.CustomRequestId.Value)).ToListAsync(cancellationToken));
         // The prices they never paid keep only what they were for.
         await db.Orders.Where(o => o.CustomRequestId != null && ids.Contains(o.CustomRequestId.Value) && o.PaymentStatus == PaymentStatuses.Expired)
             .ExecuteUpdateAsync(s => s.SetProperty(o => o.CustomerId, "removed").SetProperty(o => o.CustomerNotes, (string?)null), cancellationToken);

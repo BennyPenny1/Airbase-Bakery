@@ -755,18 +755,7 @@ public class CustomRequestsModel(
             }
         }
 
-        // A bake made for this request joins whatever they picked themselves.
-        if (req.CatalogProductId is { } prodId && QuoteInput.Lines.Count < MaxQuoteLines && QuoteInput.Lines.All(l => l.ProductId != prodId) &&
-            ProductsById.TryGetValue(prodId, out Product? linked))
-        {
-            QuoteInput.Lines.Add(new QuoteLineInput
-            {
-                ProductId = linked.Id,
-                Quantity = 1,
-                UnitPrice = linked.PriceCents / 100m
-            });
-        }
-
+        AddLinkedBake(req);
         PadQuoteLines();
     }
 
@@ -802,7 +791,18 @@ public class CustomRequestsModel(
             .Where(i => i.ProductId is { } id && ProductsById.ContainsKey(id))
             .Select(i => new QuoteLineInput { ProductId = i.ProductId, Quantity = i.Quantity, UnitPrice = i.UnitPriceCents / 100m })
             .ToList();
+        AddLinkedBake(req);
         PadQuoteLines();
+    }
+
+    /// <summary>A bake made for this request joins whatever else is on the form.</summary>
+    private void AddLinkedBake(CustomRequest req)
+    {
+        if (req.CatalogProductId is { } id && QuoteInput.Lines.Count < MaxQuoteLines && QuoteInput.Lines.All(l => l.ProductId != id) &&
+            ProductsById.TryGetValue(id, out Product? linked))
+        {
+            QuoteInput.Lines.Add(new QuoteLineInput { ProductId = linked.Id, Quantity = 1, UnitPrice = linked.PriceCents / 100m });
+        }
     }
 
     /// <summary>Three days to pay, but no later than two days before pickup.</summary>

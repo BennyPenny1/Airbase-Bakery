@@ -207,6 +207,15 @@ public class PromosModel(
             }
 
             emailProblem = sent == 0 || failed > 0;
+            if (promo.IsRestrictedToRecipients)
+            {
+                HashSet<string> open = (await TargetsAsync(promo)).Select(t => t.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                List<string> optedOut = promo.Recipients.Select(r => r.Email).Where(e => !open.Contains(e)).ToList();
+                if (optedOut.Count > 0)
+                {
+                    message += $" Not emailed, because they unsubscribed: {string.Join(", ", optedOut)}. They can still use the code if you tell them.";
+                }
+            }
         }
 
         if (emailProblem)
@@ -232,13 +241,17 @@ public class PromosModel(
         List<PromoEmailRecipient> waiting = (await TargetsAsync(promo)).Where(t => !reached.Contains(t.Email)).ToList();
         int sent = 0;
         string? error = null;
+        promo.EmailsUnsent = waiting.Count;
         foreach (PromoEmailRecipient[] batch in waiting.Chunk(ResendEmailDelivery.MaxBatchSize))
         {
+            promo.EmailSendingAt = clock.GetUtcNow();
+            await db.SaveChangesAsync(CancellationToken.None);
             PromoEmailResult result = await notifications.SendPromoEmailAsync(
                 promo, batch, promo.EmailSubject!, promo.EmailBody!, SearchEngineController.Origin(Request), CancellationToken.None);
             sent += result.Sent;
             error ??= result.Error;
             promo.EmailDeliveries.AddRange(result.Reached.Select(e => new PromoEmailDelivery { Email = e }));
+            promo.EmailsUnsent = waiting.Count - sent;
             await db.SaveChangesAsync(CancellationToken.None);
             if (result.Sent == 0)
             {
@@ -246,7 +259,7 @@ public class PromosModel(
             }
         }
 
-        promo.EmailsUnsent = waiting.Count - sent;
+        promo.EmailSendingAt = null;
         await db.SaveChangesAsync(CancellationToken.None);
         return (sent, waiting.Count - sent, error, waiting.Count > 0);
     }
@@ -255,9 +268,14 @@ public class PromosModel(
     private async Task<List<PromoEmailRecipient>> TargetsAsync(PromoCode promo)
     {
         List<PromoEmailRecipient> targets;
+        // Anyone who unsubscribed stays unsubscribed, even if they have an account or were picked for this code.
+        Dictionary<string, PickupSubscriber> subsByEmail;
         if (promo.IsRestrictedToRecipients)
         {
-            targets = promo.Recipients.Select(r => new PromoEmailRecipient(r.Email, r.CustomerName)).ToList();
+            subsByEmail = await SubscribersByEmailAsync();
+            targets = promo.Recipients
+                .Select(r => new PromoEmailRecipient(r.Email, r.CustomerName, subsByEmail.GetValueOrDefault(r.Email)?.UnsubscribeToken))
+                .ToList();
         }
         else
         {
@@ -268,40 +286,46 @@ public class PromosModel(
                 .Where(u => u.Email != null)
                 .Select(u => new { u.Id, Email = u.Email! })
                 .ToListAsync(CancellationToken.None);
-            var subList = await db.PickupSubscribers.AsNoTracking()
-                .Select(s => new { s.Email, s.Name, s.UnsubscribedAt, s.UnsubscribeToken })
-                .ToListAsync(CancellationToken.None);
-
-            // Anyone who unsubscribed stays unsubscribed, even if they have an account.
-            var subsByEmail = subList
-                .DistinctBy(s => s.Email, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(s => s.Email, StringComparer.OrdinalIgnoreCase);
+            subsByEmail = await SubscribersByEmailAsync();
             targets = userList
                 .Select(u => new PromoEmailRecipient(
                     u.Email,
                     namesByUserId.GetValueOrDefault(u.Id),
                     subsByEmail.GetValueOrDefault(u.Email)?.UnsubscribeToken))
-                .Concat(subList.Select(s => new PromoEmailRecipient(s.Email, s.Name, s.UnsubscribeToken)))
+                .Concat(subsByEmail.Values.Select(s => new PromoEmailRecipient(s.Email, s.Name, s.UnsubscribeToken)))
                 .DistinctBy(x => x.Email, StringComparer.OrdinalIgnoreCase)
-                .Where(x => subsByEmail.GetValueOrDefault(x.Email)?.UnsubscribedAt is null)
                 .ToList();
         }
 
-        return targets;
+        return targets.Where(x => subsByEmail.GetValueOrDefault(x.Email)?.UnsubscribedAt is null).ToList();
     }
+
+    private async Task<Dictionary<string, PickupSubscriber>> SubscribersByEmailAsync() =>
+        (await db.PickupSubscribers.AsNoTracking().ToListAsync(CancellationToken.None))
+        .DistinctBy(s => s.Email, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(s => s.Email, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Finishes an email that ran into the sending limit.</summary>
     public async Task<IActionResult> OnPostSendRestAsync(int id)
     {
-        // Only one click gets to send it.
-        if (await db.PromoCodes.Where(p => p.Id == id && p.EmailsUnsent > 0 && p.IsActive)
-                .ExecuteUpdateAsync(s => s.SetProperty(p => p.EmailsUnsent, 0)) == 0)
+        PromoCode? promo = await db.PromoCodes.Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == id);
+        if (promo is not { EmailsUnsent: > 0, IsActive: true })
         {
             TempData.Error("There is nobody left to email, or the code is paused.");
             return RedirectToPage();
         }
 
-        PromoCode promo = await db.PromoCodes.Include(p => p.Recipients).SingleAsync(p => p.Id == id);
+        // Only one click gets to send it. A mailing the site was in the middle of when it restarted can be picked up again.
+        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset? before = promo.EmailSendingAt;
+        if (before > now.AddMinutes(-10) ||
+            await db.PromoCodes.Where(p => p.Id == id && p.EmailSendingAt == before)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.EmailSendingAt, now)) == 0)
+        {
+            TempData.Error("This email is still going out. Give it a few minutes.");
+            return RedirectToPage();
+        }
+
         (int sent, int failed, string? error, _) = await EmailAsync(promo);
         if (failed > 0)
         {
