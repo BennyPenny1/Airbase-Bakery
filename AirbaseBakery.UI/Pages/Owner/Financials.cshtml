@@ -18,7 +18,7 @@
                 <div class="small text-muted">@entry.Description</div>
             </td>
             <td class="small">@entry.Counterparty</td>
-            <td class="text-end fw-semibold text-nowrap @(entry.AmountCents < 0 ? "text-danger" : "text-success")">@(entry.AmountCents >= 0 ? "+" : "−")@Format.Money(Math.Abs(entry.AmountCents))</td>
+            <td class="text-end fw-semibold text-nowrap @(entry.AmountCents < 0 ? "text-danger" : string.Empty)">@(entry.AmountCents >= 0 ? "+" : "−")@Format.Money(Math.Abs(entry.AmountCents))</td>
             <td class="text-end">
                 @if (entry.DeletePurchaseId is int pid)
                 {
@@ -122,7 +122,7 @@
         </div>
         <div class="small text-muted tabular-nums">
             <strong class="text-body">@Format.Money(Model.TotalSales)</strong> in ·
-            <strong class="@(Model.EstimatedNet < 0 ? "text-danger" : "text-success")">@Format.Money(Model.EstimatedNet)</strong> net
+            <strong class="@(Model.EstimatedNet < 0 ? "text-danger" : string.Empty)">@Format.Money(Model.EstimatedNet)</strong> net
             @if (Model.OrderCount > 0)
             {
                 <text> · @Model.OrderCount sale@(Model.OrderCount == 1 ? "" : "s") (avg @Format.Money(Model.AverageOrderValue))</text>
@@ -136,8 +136,9 @@
     }
     else
     {
-        string[] sankeyInTokens = ["var(--color-secondary)", "var(--color-secondary)", "var(--color-surface-tint)", "var(--color-secondary)", "var(--color-secondary)", "var(--color-primary)"];
-        string[] sankeyOutTokens = ["var(--color-secondary)", "var(--color-error)", "var(--color-secondary)", "var(--color-secondary)", "var(--color-surface-tint)", "var(--color-secondary)", "var(--color-primary)"];
+        string[] sankeyInTokens = ["var(--color-primary)", "var(--color-muted)", "var(--color-secondary)"];
+        // Profit keeps the accent to itself, so it stands out from the costs beside it.
+        string[] sankeyOutTokens = ["var(--color-primary)", "var(--color-muted)"];
         <div class="row g-3 align-items-center">
             <div class="col-6 col-md-3">
                 <h3 class="h6 text-muted mb-2">@(Model.EstimatedNet < 0 ? "Sales & shortfall" : "Revenue sources")</h3>
@@ -253,7 +254,7 @@
                                 <td class="text-end">@Format.Money(row.ManualSalesCents)</td>
                                 <td class="text-end">@Format.Money(row.BakeCostsCents)</td>
                                 <td class="text-end">@Format.Money(row.ExpensesCents)</td>
-                                <td class="text-end fw-semibold @(row.NetProfitCents < 0 ? "text-danger" : "text-success")">@Format.Money(row.NetProfitCents)</td>
+                                <td class="text-end fw-semibold @(row.NetProfitCents < 0 ? "text-danger" : string.Empty)">@Format.Money(row.NetProfitCents)</td>
                                 <td class="text-end text-muted">@row.MarginPercent.ToString("0.0")%</td>
                                 <td class="text-end fw-semibold">@Format.Money(row.CumulativeNetCents)</td>
                             </tr>

@@ -27,14 +27,10 @@ code {
     --bs-table-color: var(--color-primary);
 }
 
-.tabular-nums {
+/* This font's fixed-width digits leave a gap before decimals, so numbers use its normal ones. */
+.tabular-nums,
+td.text-end {
     font-variant-numeric: lining-nums;
-}
-
-td.text-end,
-.tabular-nums td.text-end {
-    font-variant-numeric: lining-nums tabular-nums;
-    word-spacing: -0.25em;
 }
 
 .lead {

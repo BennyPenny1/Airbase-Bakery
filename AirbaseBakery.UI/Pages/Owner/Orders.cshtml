@@ -369,7 +369,7 @@
                         </ul>
                         @if (order.DiscountCents > 0 && !string.IsNullOrWhiteSpace(order.PromoCode))
                         {
-                            <div class="small text-success mb-1">
+                            <div class="small fw-semibold mb-1">
                                 Promo <code>@order.PromoCode</code>: −@Format.Money(order.DiscountCents)
                             </div>
                         }

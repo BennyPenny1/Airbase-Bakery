@@ -184,15 +184,6 @@
    Square 0px corners, 1.5px hairline rules, zero drop shadows
    ========================================================================== */
 
-.tabular-nums {
-    font-variant-numeric: lining-nums;
-}
-
-td.text-end,
-.tabular-nums td.text-end {
-    font-variant-numeric: lining-nums tabular-nums;
-    word-spacing: -0.25em;
-}
 
 .m-text {
     font-family: var(--font-2);

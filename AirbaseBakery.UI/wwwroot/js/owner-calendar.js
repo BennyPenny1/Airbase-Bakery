@@ -42,7 +42,7 @@
 
     function say(message, isError) {
         status.textContent = message;
-        status.className = "small fw-semibold mb-2 " + (isError ? "text-danger" : "text-success");
+        status.className = "small fw-semibold mb-2 " + (isError ? "text-danger" : "");
     }
 
     function post(url, data) {
