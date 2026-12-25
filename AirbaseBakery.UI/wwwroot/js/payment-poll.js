@@ -7,6 +7,7 @@
     let attempts = 0;
     const maxAttempts = 24;
     async function poll() {
+        if (!el.isConnected) return; // they moved on to another page
         attempts++;
         try {
             const res = await fetch(url, { credentials: 'same-origin' });

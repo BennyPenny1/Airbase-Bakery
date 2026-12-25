@@ -126,12 +126,11 @@ else
                             {
                                 int baseQty = line.RollingStartQuantity!.Value;
                                 int extraQty = line.Quantity - baseQty;
-                                long avgCents = (long)Math.Round((decimal)line.LineTotalCents / line.Quantity, MidpointRounding.AwayFromZero);
                                 <div class="text-muted small tabular-nums">
                                     @baseQty &times; @Format.Money(line.UnitPriceCents) + @extraQty &times; @Format.Money(line.RollingAdditionalPriceCents!.Value)
                                 </div>
                                 <div class="cart-savings-pill mt-1 tabular-nums">
-                                    Saved @Format.Money(line.SavingsCents) &middot; @Format.Money(avgCents)/roll avg
+                                    Saved @Format.Money(line.SavingsCents)
                                 </div>
                             }
                             else
@@ -213,7 +212,7 @@ else
                 <div class="cart-pickup__pay">
                     @if (choices.Count > 1)
                     {
-                        <form method="post" asp-page-handler="ChangeDate" class="mb-3" data-keep-place>
+                        <form method="post" asp-page-handler="ChangeDate" class="mb-3" data-keep-place data-moves-notes="@iso">
                             <input type="hidden" name="pickupDate" value="@iso"/>
                             <label class="form-label" for="date-@iso">Change the pickup date</label>
                             <select class="form-select" id="date-@iso" name="newDate" data-submit-on-change>
@@ -232,7 +231,7 @@ else
                             <div class="mb-3">
                                 <label class="form-label" for="promo-@iso">Promo code <span class="cart-optional-tag">(optional)</span></label>
                                 <div class="input-group">
-                                    <input class="form-control text-uppercase" id="promo-@iso" name="PromoCode" data-keep="promo-@iso" maxlength="40"
+                                    <input class="form-control text-uppercase" id="promo-@iso" name="PromoCode" data-keep="promo-@iso" data-refused="@(posted && Model.PromoProblem is not null ? "true" : null)" maxlength="40"
                                            value="@(posted ? Model.PromoCode : null)" placeholder="Enter code"/>
                                     <button type="submit" class="btn btn-outline-primary" asp-page-handler="Promo">Apply</button>
                                 </div>
@@ -283,7 +282,10 @@ else
                             <a class="m-btn m-btn--fill m-btn--block mt-3" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">
                                 <span class="m-btn__label">Sign in to check out</span>
                             </a>
-                            <p class="cart-helper-text mt-2 mb-0 text-center">New here? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Cart">Create an account</a>. Your cart will be waiting.</p>
+                            <a class="m-btn m-btn--block mt-2" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Cart">
+                                <span class="m-btn__label">New here? Create an account</span>
+                            </a>
+                            <p class="cart-helper-text mt-2 mb-0 text-center">Your cart will be waiting.</p>
                         }
                     </form>
                 </div>

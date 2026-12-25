@@ -23,3 +23,9 @@
     justify-content: center;
     flex: none;
 }
+
+@media (min-width: 576px) {
+    .settings-channel-row {
+        flex-wrap: nowrap;
+    }
+}

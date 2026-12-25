@@ -34,7 +34,7 @@
         <div class="col-8">
             <label class="form-label small mb-1" for="pay-product">What they ordered</label>
             <select class="form-select" id="pay-product" name="Input.ProductId">
-                <option value="">Custom / other order</option>
+                <option value="">Something else</option>
                 @foreach ((int id, string name) in Model.ProductChoices)
                 {
                     <option value="@id" selected="@(id == Model.ProductId)">@name</option>
@@ -71,7 +71,7 @@
                    name="Input.Note"
                    maxlength="500"
                    value="@Model.Note"
-                   placeholder="e.g. paid by Venmo, for a baby shower"/>
+                   placeholder="e.g. Venmo, baby shower"/>
             @Html.ValidationMessage("Input.Note", null, new { @class = "text-danger small", })
         </div>
         <div class="col-12 d-grid mt-2">

@@ -138,6 +138,10 @@
                 ["promo-", "notes-"].forEach(function (key) { sessionStorage.removeItem("keep-" + key + paid.dataset.forget); });
             }
             document.querySelectorAll("[data-keep]").forEach(function (field) {
+                if (field.dataset.refused) {
+                    sessionStorage.removeItem("keep-" + field.dataset.keep); // a code that didn't work must not come back
+                    return;
+                }
                 field.value = field.value || sessionStorage.getItem("keep-" + field.dataset.keep) || "";
             });
         } catch (_) { /* storage switched off */ }
@@ -145,6 +149,19 @@
     document.addEventListener("input", function (event) {
         if (!event.target.matches("[data-keep]")) return;
         try { sessionStorage.setItem("keep-" + event.target.dataset.keep, event.target.value); } catch (_) { /* storage switched off */ }
+    });
+    // <form data-moves-notes="2027-01-02">: rolls moving to another date take their note and code along.
+    document.addEventListener("submit", function (event) {
+        var from = event.target.dataset.movesNotes;
+        var to = from && event.target.elements.newDate.value;
+        if (!to || to === from) return;
+        try {
+            ["promo-", "notes-"].forEach(function (key) {
+                var words = sessionStorage.getItem("keep-" + key + from);
+                if (words) sessionStorage.setItem("keep-" + key + to, words);
+                sessionStorage.removeItem("keep-" + key + from);
+            });
+        } catch (_) { /* storage switched off */ }
     });
     document.addEventListener("DOMContentLoaded", keepNotes);
     document.addEventListener("htmx:afterSettle", keepNotes);
@@ -203,6 +220,10 @@
             return;
         }
         sentAt.set(form, Date.now());
+        // Stopped because something is missing: the next try is a new one, however quick.
+        setTimeout(function () {
+            if (event.defaultPrevented && form.querySelector(".input-validation-error, :invalid")) sentAt.delete(form);
+        });
     }, true);
     // For scripts that stop a form to do something first and then send it themselves.
     window.formNotSentYet = function (form) {
@@ -254,12 +275,16 @@
         var submitter = event.submitter;
         event.preventDefault();
         event.stopImmediatePropagation();
+        window.formNotSentYet(form);
         askToLeave(function () { form.requestSubmit(submitter); });
     }, true);
     document.addEventListener("submit", function (event) {
         // Once every other check has let it through.
-        setTimeout(function () { if (!event.defaultPrevented) leavingOnPurpose = true; });
-        if (!event.defaultPrevented) event.target._unsaved = false;
+        setTimeout(function () {
+            if (event.defaultPrevented) return;
+            leavingOnPurpose = true;
+            event.target._unsaved = false;
+        });
     });
     window.addEventListener("beforeunload", function (event) {
         if (!leavingOnPurpose && unsavedForm()) event.preventDefault();

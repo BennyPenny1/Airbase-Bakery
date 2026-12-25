@@ -196,7 +196,7 @@
 }
 
 .bake-pick__more summary {
-    padding: 6px 0;
+    padding-block: 6px;
 }
 
 .bake-pick__fields {

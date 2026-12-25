@@ -1,7 +1,9 @@
 @using System.Security.Claims
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.ViewModels
+@using AirbaseBakery.Core.Models
 @inject PickupBroadcastService Broadcast
+@inject AirbaseBakery.Core.Data.StoreDbContext Db
 @{
     if (ViewData.TryGetValue("ParentLayout", out object? parentLayout) && parentLayout is not null)
         Layout = parentLayout.ToString();
@@ -11,7 +13,9 @@
     bool isOwner = User.IsInRole(AirbaseBakery.Core.Security.Roles.Owner);
     string userEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
     bool alertsOn = !string.IsNullOrWhiteSpace(userEmail) && await Broadcast.IsSubscribedAsync(userEmail);
-    string initial = !string.IsNullOrWhiteSpace(userEmail) ? userEmail[..1].ToUpperInvariant() : "A";
+    string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    string? fullName = Db.CustomerProfiles.Where(p => p.UserId == userId).Select(p => p.FullName).FirstOrDefault();
+    string initial = (fullName.TrimToNull() ?? userEmail.TrimToNull() ?? "A")[..1].ToUpperInvariant();
 }
 
 <section class="account-header mb-4">

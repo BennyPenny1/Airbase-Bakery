@@ -182,6 +182,12 @@
     display: none;
 }
 
+.validation-summary-errors ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 .input-group-text {
     background: var(--color-surface-tint);
     border: var(--hairline) solid var(--color-primary);

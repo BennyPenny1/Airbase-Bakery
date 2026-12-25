@@ -891,9 +891,9 @@
         grid-column: 1;
         grid-row: auto;
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.6rem 1.2rem;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.6rem;
     }
 
     .beans__name {

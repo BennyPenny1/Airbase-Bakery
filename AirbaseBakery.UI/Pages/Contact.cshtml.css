@@ -184,3 +184,7 @@
 .contact-faq-item summary::before {
     content: none;
 }
+
+.contact-alerts-panel .m-btn {
+    flex-shrink: 0;
+}

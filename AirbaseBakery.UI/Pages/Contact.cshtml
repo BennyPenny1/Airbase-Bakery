@@ -87,15 +87,15 @@
                                 <div class="small text-muted text-truncate">@channel.DisplaySubtitle</div>
                             </div>
                         </div>
-                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
                             @if (channel.IsEmail)
                             {
-                                <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-text="@channel.Value">Copy</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm" data-copy-text="@channel.Value">Copy</button>
                                 <a class="btn btn-outline-primary btn-sm" href="@channel.Href">Email</a>
                             }
                             else if (channel.IsPhone)
                             {
-                                <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-text="@channel.Value">Copy</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm" data-copy-text="@channel.Value">Copy</button>
                                 <a class="btn btn-outline-primary btn-sm" href="@channel.Href">Call</a>
                                 <a class="btn btn-outline-primary btn-sm" href="@channel.SmsHref">Text</a>
                             }

@@ -42,7 +42,8 @@
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Location.LocationAddress">Public address <span class="text-muted fw-normal">(optional)</span></label>
-                        <input class="form-control" asp-for="Location.LocationAddress" placeholder="Leave blank to keep your address private"/>
+                        <input class="form-control" asp-for="Location.LocationAddress"/>
+                        <div class="form-text">Leave blank to keep your address private.</div>
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Location.LocationMapUrl">Map link <span class="text-muted fw-normal">(optional)</span></label>

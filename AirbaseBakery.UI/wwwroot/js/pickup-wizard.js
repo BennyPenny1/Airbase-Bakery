@@ -91,13 +91,14 @@
                 const keys = list(card.dataset.seasons);
                 const box = card.querySelector("[data-wiz-select]");
                 const keeps = card.dataset.onLineup === "true" && iso === board.dataset.saved;
-                const out = keys.length > 0 && !keys.includes(season) && !keeps;
+                const unseen = keys.length > 0 && !keys.includes(season);
+                const out = unseen && !keeps;
                 if (out && box.checked) card.dataset.wanted = "true";
                 box.checked = !out && (box.checked || card.dataset.wanted === "true");
                 box.disabled = out;
                 if (!out) delete card.dataset.wanted;
                 card.classList.toggle("is-off-season", out);
-                card.querySelector("[data-wiz-off-season]").hidden = !out;
+                card.querySelector("[data-wiz-off-season]").hidden = !unseen;
             }
         }
 
