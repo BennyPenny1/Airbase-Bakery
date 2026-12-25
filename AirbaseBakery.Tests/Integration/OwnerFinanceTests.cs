@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
 using AirbaseBakery.UI.Pages.Owner;
@@ -92,6 +93,101 @@ public class OwnerFinanceTests
         ranking = ranking[..ranking.IndexOf("</ol>", StringComparison.Ordinal)];
         ranking.Should().MatchRegex("(?s)Classic Roll.*9 rolls.*Fancy Roll.*2 rolls");
     }
+
+    [Test]
+    public async Task PaymentsAndCostsCanBeDeletedFromTheLedgerButWebsiteOrdersCannot()
+    {
+        using var factory = new StoreFactory();
+        DateOnly day = DateOnly.Parse(Yesterday);
+        await factory.WithDbAsync(async db =>
+        {
+            db.ManualPayments.Add(new ManualPayment { Date = day, ProductName = "Cash Roll", Quantity = 6, AmountCents = 3000 });
+            db.Purchases.Add(new Purchase { Date = day, Description = "Boxes", AmountCents = 900 });
+            db.Orders.Add(new Order
+            {
+                CustomerId = "guest:1", PickupDate = day, PaymentStatus = PaymentStatuses.Paid, PaidAt = DateTimeOffset.UtcNow.AddDays(-1),
+                Items = [new OrderItem { ProductName = "Online Roll", Quantity = 1, UnitPriceCents = 500 }]
+            });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        string address = $"/Owner/Financials?range=custom&from={day.AddDays(-3):yyyy-MM-dd}&to={Yesterday}";
+
+        List<string> rows = LedgerRows(await owner.GetStringAsync(address));
+        rows.Should().HaveCount(3);
+        rows.Single(r => r.Contains("Online Roll")).Should().NotContain("<button");
+        await DeleteAsync("Cash Roll", "Delete this $30.00 payment?");
+        await DeleteAsync("Boxes", "Delete this cost from your log?");
+
+        LedgerRows(await owner.GetStringAsync(address)).Should().ContainSingle().Which.Should().Contain("Online Roll");
+        (await factory.QueryDbAsync(db => db.ManualPayments.CountAsync())).Should().Be(0);
+        (await factory.QueryDbAsync(db => db.Purchases.CountAsync())).Should().Be(0);
+
+        async Task DeleteAsync(string what, string question)
+        {
+            string row = rows.Single(r => r.Contains(what));
+            row.Should().Contain($"data-confirm=\"{question}\"").And.MatchRegex($"aria-label=\"Delete [^\"]*{what}");
+            using HttpResponseMessage deleted = await owner.PostFormAsync(address, [], DeleteAddress(row));
+            deleted.Location().Should().EndWith(address + "#ledger", "the same dates stay chosen");
+        }
+    }
+
+    [Test]
+    public async Task OlderLedgerRowsCanBeDeletedToo()
+    {
+        using var factory = new StoreFactory();
+        DateOnly day = DateOnly.Parse(Yesterday);
+        await factory.WithDbAsync(async db =>
+        {
+            db.ManualPayments.AddRange(Enumerable.Range(0, 20).Select(i =>
+                new ManualPayment { Date = day.AddDays(-i), ProductName = $"Roll no. {i}.", Quantity = 1, AmountCents = 500 }));
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string page = await owner.GetStringAsync("/Owner/Financials");
+        List<string> older = LedgerRows(page[page.IndexOf("id=\"ledger-older\"", StringComparison.Ordinal)..]);
+        older.Should().HaveCount(5);
+        await owner.PostFormAsync("/Owner/Financials", [], DeleteAddress(older[^1]));
+
+        (await factory.QueryDbAsync(db => db.ManualPayments.Select(p => p.ProductName).ToListAsync())).Should()
+            .HaveCount(19).And.NotContain("Roll no. 19.");
+    }
+
+    [Test]
+    public async Task OnlyTheOwnerCanDeletePayments()
+    {
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            db.ManualPayments.Add(new ManualPayment { Date = DateOnly.Parse(Yesterday), ProductName = "Cash Roll", Quantity = 1, AmountCents = 500 });
+            await db.SaveChangesAsync();
+        });
+        int id = await factory.QueryDbAsync(db => db.ManualPayments.Select(p => p.Id).SingleAsync());
+        string delete = $"/Owner/Orders?handler=DeletePayment&id={id}";
+        HttpClient client = factory.CreateBrowser();
+
+        (await client.PostFormAsync("/Catalog", [], delete)).Location().Should().Contain("/Identity/Account/Login");
+        await client.RegisterAsync("customer@example.com");
+        (await client.PostFormAsync("/Catalog", [], delete)).Location().Should().Contain("AccessDenied");
+
+        (await factory.QueryDbAsync(db => db.ManualPayments.CountAsync())).Should().Be(1);
+    }
+
+    [Test]
+    public async Task DeletingAPaymentNeverLeavesTheSite()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        (await owner.PostFormAsync(PaymentsTab, [], "/Owner/Orders?handler=DeletePayment&id=1&returnUrl=https%3A%2F%2Fexample.com")).Location()
+            .Should().Be(PaymentsTab);
+    }
+
+    private static List<string> LedgerRows(string page) =>
+        Regex.Matches(page, "(?s)<tr[^>]*data-ledger-row.*?</tr>").Select(m => WebUtility.HtmlDecode(m.Value)).ToList();
+
+    private static string DeleteAddress(string row) => Regex.Match(row, "formaction=\"([^\"]+)\"").Groups[1].Value;
 
     [Test]
     public async Task MissingCostsPointOnlyToWhatIsMissing()

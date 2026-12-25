@@ -5,24 +5,33 @@
     ViewData["Title"] = "Financials";
     string ActiveRange(string r) => string.Equals(Model.Range, r, StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty;
     const int initialLedgerLimit = 15;
+    var dates = new { range = Model.Range, from = Model.From is { } fromDay ? Format.Iso(fromDay) : null, to = Model.To is { } toDay ? Format.Iso(toDay) : null };
+    string? ledgerUrl = Url.Page(null, null, dates, null, null, "ledger");
 
-    void LedgerRow(FinancialsModel.LedgerEntry entry)
+    async Task LedgerRow(FinancialsModel.LedgerEntry entry)
     {
         <tr data-ledger-row data-ledger-type="@entry.Type" data-ledger-date="@Format.Iso(entry.Date)">
-            <td class="text-nowrap">@Format.Date(entry.Date)</td>
-            <td class="text-nowrap"><span class="status-pill @(entry.Type == "Purchase" ? "status-Hidden" : "status-Paid")">@entry.Type</span></td>
-            <td class="text-nowrap small text-muted">@entry.Category</td>
-            <td>
+            <td class="text-nowrap stack-top">@Format.Date(entry.Date)</td>
+            <td class="text-nowrap stack-left ledger-end"><span class="status-pill @(entry.IsPurchase ? "status-Hidden" : "status-Paid")">@entry.Type</span></td>
+            <td class="text-nowrap small text-muted stack-right ledger-end">@entry.Category</td>
+            <td class="stack-top">
                 <span class="fw-semibold">@entry.Reference</span>
                 <div class="small text-muted">@entry.Description</div>
             </td>
-            <td class="small">@entry.Counterparty</td>
-            <td class="text-end fw-semibold text-nowrap @(entry.AmountCents < 0 ? "text-danger" : string.Empty)">@(entry.AmountCents >= 0 ? "+" : "−")@Format.Money(Math.Abs(entry.AmountCents))</td>
-            <td class="text-end">
-                @if (entry.DeletePurchaseId is int pid)
+            <td class="small stack-left">@entry.Counterparty</td>
+            <td class="text-end fw-semibold text-nowrap stack-right @(entry.AmountCents < 0 ? "text-danger" : string.Empty)">@(entry.AmountCents >= 0 ? "+" : "−")@Format.Money(Math.Abs(entry.AmountCents))</td>
+            <td class="text-end stack-corner">
+                @if (entry.DeleteId is int id)
                 {
-                    <button type="submit" form="ledger-delete-form" formaction="@Url.Page(null, "DeletePurchase", new { id = pid, range = Model.Range, from = Model.From?.ToString("yyyy-MM-dd"), to = Model.To?.ToString("yyyy-MM-dd") })"
-                            class="btn btn-sm btn-outline-danger" data-confirm="Delete this cost from your log?">Delete</button>
+                    string? deleteUrl = entry.IsPurchase
+                        ? Url.Page(null, "DeletePurchase", new { id, dates.range, dates.from, dates.to })
+                        : Url.Page("/Owner/Orders", "DeletePayment", new { id, returnUrl = ledgerUrl });
+                    <button type="submit" form="ledger-delete-form" formaction="@deleteUrl" class="row-delete" title="Delete"
+                            aria-label="Delete @entry.Reference, @entry.Description"
+                            data-confirm="@(entry.IsPurchase ? "Delete this cost from your log?" : $"Delete this {Format.Money(entry.AmountCents)} payment?")">
+                        <icon name="trash" size="18"/>
+                        <span class="visually-hidden">Delete</span>
+                    </button>
                 }
             </td>
         </tr>
@@ -478,7 +487,7 @@
     else
     {
         <div class="table-responsive" tabindex="0">
-            <table class="table table-sm align-middle mb-0 tabular-nums stack-table" id="ledger-table" data-initial-limit="@initialLedgerLimit">
+            <table class="table table-sm align-middle mb-0 tabular-nums stack-table stack-table--grid" id="ledger-table" data-initial-limit="@initialLedgerLimit">
                 <thead>
                 <tr>
                     <th scope="col">Date</th>
@@ -493,7 +502,7 @@
                 <tbody>
                 @foreach (FinancialsModel.LedgerEntry entry in Model.Ledger.Take(initialLedgerLimit))
                 {
-                    LedgerRow(entry);
+                    await LedgerRow(entry);
                 }
                 </tbody>
             </table>
@@ -504,7 +513,7 @@
                 <tbody>
                 @foreach (FinancialsModel.LedgerEntry entry in Model.Ledger.Skip(initialLedgerLimit))
                 {
-                    LedgerRow(entry);
+                    await LedgerRow(entry);
                 }
                 </tbody>
             </table>

@@ -130,7 +130,10 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         string Counterparty,
         long AmountCents,
         long? CostCents,
-        int? DeletePurchaseId = null);
+        int? DeleteId = null)
+    {
+        public bool IsPurchase => Type == "Purchase";
+    }
 
     public class PurchaseInput
     {
@@ -295,7 +298,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         db.Purchases.Remove(purchase);
         await db.SaveChangesAsync();
         TempData.Success("Cost deleted.");
-        return RedirectToPage(null, null, new { range = Range, from = FormatIso(From), to = FormatIso(To) }, "purchases");
+        return RedirectToPage(null, null, new { range = Range, from = FormatIso(From), to = FormatIso(To) }, "ledger");
     }
 
     public async Task<IActionResult> OnGetExportLedgerCsvAsync()
@@ -584,7 +587,8 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 desc,
                 mp.Customer ?? "Walk-in / Direct",
                 mp.AmountCents,
-                cost));
+                cost,
+                mp.Id));
         }
 
         foreach (Purchase p in Purchases)

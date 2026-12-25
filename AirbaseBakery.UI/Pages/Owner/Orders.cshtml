@@ -37,7 +37,7 @@
                 else
                 {
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 stack-table">
+                        <table class="table table-sm align-middle mb-0 stack-table stack-table--grid">
                             <thead>
                             <tr>
                                 <th scope="col">Date</th>
@@ -52,9 +52,9 @@
                             @foreach (ManualPayment payment in Model.RecordedPayments)
                             {
                                 <tr class="@(payment.UnitCostCents is null ? "needs-cost" : null)">
-                                    <td class="text-nowrap">@Format.Date(payment.Date)</td>
-                                    <td>@payment.Quantity × @payment.ProductName</td>
-                                    <td>
+                                    <td class="text-nowrap stack-top">@Format.Date(payment.Date)</td>
+                                    <td class="stack-top">@payment.Quantity × @payment.ProductName</td>
+                                    <td class="stack-left">
                                         @if (payment.Customer is not null)
                                         {
                                             <div class="fw-semibold">@payment.Customer</div>
@@ -64,7 +64,7 @@
                                             <div class="small text-muted">@payment.Note</div>
                                         }
                                     </td>
-                                    <td class="text-end fw-semibold text-nowrap ms-auto">@Format.Money(payment.AmountCents) <span class="d-md-none fw-normal small">paid</span></td>
+                                    <td class="text-end fw-semibold text-nowrap stack-right">@Format.Money(payment.AmountCents) <span class="d-md-none fw-normal small">paid</span></td>
                                     <td>
                                         @if (payment.CostCents is { } cost)
                                         {
@@ -83,12 +83,15 @@
                                             </div>
                                         }
                                     </td>
-                                    <td class="text-end">
+                                    <td class="text-end stack-corner">
                                         <form method="post" asp-page-handler="DeletePayment" asp-route-id="@payment.Id">
-                                            <button class="btn btn-sm btn-outline-danger"
+                                            <button class="row-delete"
                                                     type="submit"
+                                                    title="Delete"
+                                                    aria-label="Delete @payment.Quantity × @payment.ProductName, @Format.Money(payment.AmountCents), @Format.Date(payment.Date)"
                                                     data-confirm="Delete this @Format.Money(payment.AmountCents) payment?">
-                                                Delete
+                                                <icon name="trash" size="18"/>
+                                                <span class="visually-hidden">Delete</span>
                                             </button>
                                         </form>
                                     </td>

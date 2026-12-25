@@ -126,6 +126,11 @@
     }
 }
 
+/* On phones the type and method come last, under the customer and amount. */
+.ledger-end {
+    order: 1;
+}
+
 .finance-wide th[scope="row"] {
     min-width: 9rem;
 }

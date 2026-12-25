@@ -413,7 +413,7 @@ public class OrdersModel(
         return true;
     }
 
-    public async Task<IActionResult> OnPostDeletePaymentAsync(int id)
+    public async Task<IActionResult> OnPostDeletePaymentAsync(int id, string? returnUrl = null)
     {
         ManualPayment? payment = await db.ManualPayments.FindAsync(id);
         if (payment is not null)
@@ -423,7 +423,7 @@ public class OrdersModel(
             TempData.Success("Payment deleted.");
         }
 
-        return RedirectToPage(new { tab = Payments, });
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage(new { tab = Payments, });
     }
 
     /// <summary>Every bake (shown or hidden), by name, for the "What they ordered" dropdown.</summary>
