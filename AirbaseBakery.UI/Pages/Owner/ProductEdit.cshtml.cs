@@ -27,7 +27,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
     /// <summary>
     /// One tile in the gallery sorter. <paramref name="Key"/> is the saved photo's id, or for a photo added with
-    /// "Add files" but not saved yet, its stored file name.
+    /// the form but not saved yet, its stored file name.
     /// </summary>
     public sealed record MediaTile(string Key, string ImagePath, bool IsPending);
 
@@ -189,7 +189,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     }
 
     /// <summary>
-    /// "Add files": stores the chosen photos straight away and shows them in the sorter so they can be arranged
+    /// Stores photos as soon as they are chosen and shows them in the sorter so they can be arranged
     /// before saving. Nothing about the bake itself is saved until the owner presses Save.
     /// </summary>
     public async Task<IActionResult> OnPostUploadAsync()
@@ -408,7 +408,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             }
         }
 
-        // Files chosen but not sent with "Add files" are still added, at the end. When something else is wrong they
+        // Files that did not upload by themselves are still added, at the end. When something else is wrong they
         // stay as new photos, because a browser empties its file boxes.
         List<string>? added = await StoreUploadsAsync(product);
         Input.MediaOrder.AddRange(added ?? []);

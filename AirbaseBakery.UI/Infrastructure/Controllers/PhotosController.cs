@@ -72,7 +72,7 @@ public sealed class PhotosController(StoreDbContext db, ImageUploads images, Sit
     {
         switch (place)
         {
-            case "new": // Added with "Add files" but not saved yet, so only the form knows about it.
+            case "new": // Added to a bake but not saved yet, so only the form knows about it.
                 return !await db.ProductImages.AnyAsync(i => i.ImagePath == old, cancellationToken) &&
                        await images.OpenAsync(old, cancellationToken) is { } stream && await CloseAsync(stream);
             case "bake":

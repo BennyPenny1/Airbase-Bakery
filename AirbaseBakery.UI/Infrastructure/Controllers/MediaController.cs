@@ -39,7 +39,7 @@ public class MediaController(StoreDbContext db, ImageUploads images) : Controlle
                             cancellationToken);
 
         // Everything else (hidden products' photos, customers' inspiration photos, and photos added to a bake
-        // with "Add files" but not saved yet) is owner-only.
+        // to a bake but not saved yet) is owner-only.
         if (!isPublic && !User.IsInRole(Roles.Owner))
         {
             return NotFound();

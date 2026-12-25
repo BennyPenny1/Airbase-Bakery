@@ -389,25 +389,6 @@
         });
     });
 
-    // "Add files" buttons: hidden until files are chosen (<div data-upload-picker> file input + [data-upload-button]).
-    var initializedUploads = new WeakSet();
-
-    function initializeUploads() {
-        document.querySelectorAll("[data-upload-picker]").forEach(function (picker) {
-            var input = picker.querySelector("input[type=file]");
-            var button = picker.querySelector("[data-upload-button]");
-            if (!input || !button || initializedUploads.has(picker)) return;
-            initializedUploads.add(picker);
-            var sync = function () {
-                var count = input.files ? input.files.length : 0;
-                button.hidden = count === 0;
-                button.textContent = count > 1 ? "Add " + count + " files" : "Add file";
-            };
-            input.addEventListener("change", sync);
-            sync();
-        });
-    }
-
     // Drag-to-reorder photo lists (SortableJS is loaded only on pages that use it, after this file).
     function initializeSortable() {
         if (!window.Sortable) return;
@@ -595,7 +576,6 @@
     function initialize() {
         showChosenDate();
         initializePasswords();
-        initializeUploads();
         initializeSortable();
         initializeRollingPricing();
         // Sent back with a problem: what they typed still isn't saved.
@@ -617,7 +597,6 @@
     document.addEventListener("htmx:historyRestore", initialize);
     // A script put a fresh copy of one part of the page in place.
     document.addEventListener("part-replaced", function () {
-        initializeUploads();
         initializeSortable();
     });
     document.addEventListener("load", function (event) {

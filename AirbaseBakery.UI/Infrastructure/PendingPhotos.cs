@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace AirbaseBakery.UI.Infrastructure;
 
 /// <summary>
-/// Shared plumbing for the owner's photo sorters (bake photos and homepage slideshow), where "Add files" stores
+/// Shared plumbing for the owner's photo sorters (bake photos and homepage slideshow), where adding stores
 /// photos straight away and shows them as "New" tiles to arrange before pressing Save.
 /// A tile's key is the saved row's id, or for a photo that isn't saved yet, its stored file name.
 /// </summary>

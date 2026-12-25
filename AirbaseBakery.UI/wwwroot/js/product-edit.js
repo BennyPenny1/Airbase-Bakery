@@ -24,7 +24,7 @@
 })();
 
 // "Add photo" in the framing popup is enough: the photo goes straight into the list below, without sending the rest of
-// the form. Without this script, the "Add files" button does the same.
+// the form. "Try again" only shows when that fails.
 (function () {
     var ID = "bake-photos";
 
@@ -56,13 +56,17 @@
         } catch {
             section.inert = false;
             button.hidden = false;
-            status.textContent = "That didn't upload. Check your connection, then press the Add button to try again.";
+            status.textContent = "That didn't upload. Check your connection, then try again.";
         }
     }
 
     function listen() {
         var input = document.querySelector("#" + ID + " input[type=file]");
         if (!input) return;
+        document.querySelector("#" + ID + " [data-upload-button]").addEventListener("click", function (event) {
+            event.preventDefault();
+            if (input.files.length > 0) addNow(input);
+        });
         input.addEventListener("change", function (event) {
             // After every other script has seen the framed photo.
             if (event.detail === "framed" && input.files.length > 0) setTimeout(function () { addNow(input); });

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Tests;
 
 /// <summary>
-/// The "Add files, arrange, save" photo editors. Each test is one multi-step owner journey: the steps depend on
+/// The "add, arrange, save" photo editors. Each test is one multi-step owner journey: the steps depend on
 /// each other because uploaded photos are only pending until the form is saved.
 /// </summary>
 [Category("Integration")]
@@ -115,7 +115,7 @@ public partial class OwnerPhotoTests
         HttpClient client = await factory.CreateOwnerBrowserAsync();
         const string editor = "/Owner/ProductEdit";
 
-        // "Add files" with the rest of the form still empty: no validation complaints, two pending tiles.
+        // The upload with the rest of the form still empty: no validation complaints, two pending tiles.
         using HttpResponseMessage uploaded = await PostEditorAsync(
             client,
             editor,
@@ -175,7 +175,7 @@ public partial class OwnerPhotoTests
     private static string UploadAction(string html)
     {
         Match action = Regex.Match(html, """<button\b(?=[^>]*data-upload-button)[^>]*\bformaction="([^"]+)"[^>]*>""");
-        action.Success.Should().BeTrue("Add files must submit to the upload handler");
+        action.Success.Should().BeTrue("adding photos must submit to the upload handler");
         return WebUtility.HtmlDecode(action.Groups[1].Value);
     }
 
@@ -184,7 +184,7 @@ public partial class OwnerPhotoTests
         Match action = Regex.Match(
             html,
             """<form\b(?=[^>]*enctype="multipart/form-data")[^>]*\baction="([^"]+)"[^>]*>""");
-        action.Success.Should().BeTrue("the editor must specify where to save after Add files");
+        action.Success.Should().BeTrue("the editor must specify where to save after adding photos");
         return WebUtility.HtmlDecode(action.Groups[1].Value);
     }
 
