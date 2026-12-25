@@ -32,6 +32,18 @@ public static class BrandArt
         </svg>
         """;
 
+    /// <summary>
+    /// The built-in roll for the round sender picture in an inbox. Mail services only take a strict kind of drawing (SVG
+    /// Tiny PS, from the BIMI standard): a title, a filled square, and no photos, so an uploaded logo can't be used.
+    /// </summary>
+    public static string SenderSvg(SitePalette colors) => $"""
+        <svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 64 64">
+            <title>Airbase Bakery</title>
+            <rect width="64" height="64" fill="{colors.Primary}"/>
+            <path transform="translate(6.4 6.4) scale(.8)" d="{Roll}" fill="{colors.Surface}"/>
+        </svg>
+        """;
+
     /// <summary>The owner's picture as a square PNG, or null when it can't be read.</summary>
     /// <param name="fillSquare">Puts the background color behind see-through parts, which phones would turn black.</param>
     public static byte[]? Png(byte[] picture, SitePalette colors, int size, bool fillSquare = false)

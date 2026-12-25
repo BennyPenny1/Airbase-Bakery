@@ -375,6 +375,7 @@ public class PickupDropsEmailsAndContactTests
     }
 
     [TestCase("/brand/icon.svg", "image/svg+xml")]
+    [TestCase("/brand/sender.svg", "image/svg+xml")]
     [TestCase("/brand/logo.png", "image/png")]
     [TestCase("/brand/app-180.png", "image/png")]
     [TestCase("/brand/app-512.png", "image/png")]

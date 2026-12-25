@@ -27,6 +27,8 @@ public class LogoTests
         (await visitor.GetAsync($"/media/{theme.WideLogoImagePath}")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await MiddleOfAsync(visitor, "/brand/logo.png")).Red.Should().BeGreaterThan(200, "emails and search results use the main logo");
         (await MiddleOfAsync(visitor, "/brand/app-192.png")).Blue.Should().BeGreaterThan(200, "phones use the small icon");
+        (await visitor.GetStringAsync("/brand/sender.svg")).Should()
+            .Contain("baseProfile=\"tiny-ps\"").And.Contain("<title>Airbase Bakery</title>").And.NotContain("<image", "the sender picture is always the small built-in roll");
     }
 
     [Test]

@@ -19,6 +19,15 @@ public sealed class BrandController(SiteThemeReader themes, ImageUploads images)
         return Content(BrandArt.Svg(palette), "image/svg+xml");
     }
 
+    /// <summary>The sender picture in inboxes. The domain's BIMI record points here, so keep the address.</summary>
+    [HttpGet("/brand/sender.svg")]
+    public async Task<IActionResult> Sender(CancellationToken cancellationToken)
+    {
+        SitePalette palette = (await themes.GetSavedAsync(cancellationToken)).Palette;
+        CacheFor(BrandArt.Version(palette));
+        return Content(BrandArt.SenderSvg(palette), "image/svg+xml");
+    }
+
     /// <summary>For emails, which mail apps open without a session, so this is always the saved theme.</summary>
     [HttpGet("/brand/logo.png")]
     public Task<IActionResult> Logo(CancellationToken cancellationToken) =>

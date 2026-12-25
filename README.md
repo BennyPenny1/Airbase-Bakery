@@ -109,6 +109,8 @@ When hosted, put the key in Key Vault as `resender-key`, and set `Email__Provide
 
 Customers' replies go to the `Email:From` address, so it must be a real inbox or forward to one. The app does not start when the provider is set but the key, sender, or owner address is missing. Mailings are sent in batches of up to 100 and slow down when Resend asks. Each recipient counts toward the Resend plan's sending limits.
 
+The round sender picture in an inbox is not part of an email. `/brand/sender.svg` is the small built-in roll in the site's colors, whatever logo the emails use. To offer it to mail services, add a DNS TXT record named `default._bimi` with `v=BIMI1; l=https://<site address>/brand/sender.svg;`. Yahoo may show it like that; Gmail also needs a paid certificate.
+
 ## Stripe Payment Element checkout
 
 For local testing, start the HTTPS profile and run `stripe login` followed by:
