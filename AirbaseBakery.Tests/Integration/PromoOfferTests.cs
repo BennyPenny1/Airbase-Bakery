@@ -145,6 +145,25 @@ public class PromoOfferTests
     }
 
     [Test]
+    public async Task OncePerCustomerCountsAnotherUnpaidCheckoutWithTheSameEmail()
+    {
+        await CreateAsync(("DiscountType", "amount"), ("Value", "2"), ("Code", "HELLO"), ("OncePerCustomer", "true"));
+        async Task<HttpResponseMessage> GuestAsync(string address)
+        {
+            HttpClient guest = factory.CreateBrowser();
+            await guest.AddToCartAsync(roll, 2);
+            return await guest.PostFormAsync(
+                "/Cart",
+                new Dictionary<string, string> { ["PickupDate"] = Date, ["PromoCode"] = "HELLO", ["GuestName"] = "Kim", ["GuestEmail"] = address },
+                "/Cart?handler=Checkout");
+        }
+
+        (await GuestAsync("kim@example.com")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        Text(await (await GuestAsync("KIM@example.com")).Content.ReadAsStringAsync()).Should().Contain("another checkout");
+        (await GuestAsync("lee@example.com")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+    }
+
+    [Test]
     public async Task AGiftOffTheMenuIsOnTheOrderAndItsCostIsCounted()
     {
         await CreateAsync(("DiscountType", "gift"), ("GiftName", "Cocoa mix"), ("GiftCost", "1.25"), ("Minimum", "10"), ("IsAutomatic", "true"));

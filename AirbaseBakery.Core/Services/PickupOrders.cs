@@ -110,6 +110,11 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             offer = string.IsNullOrWhiteSpace(promoCode) ? null : throw new ArgumentException(offer.Hint);
         }
 
+        if (offer is not null && await promotions.IsInAnotherCheckoutAsync(offer.Promo, customerId, guest?.Email, cancellationToken))
+        {
+            throw new ArgumentException($"{offer.Promo.DisplayName} is in another checkout you started. Finish that one, or try again in half an hour.");
+        }
+
         if (guest is not null && offer?.DiscountCents == cart.TotalCents)
         {
             // Nothing is charged, so there's no card to stop someone from doing this over and over.

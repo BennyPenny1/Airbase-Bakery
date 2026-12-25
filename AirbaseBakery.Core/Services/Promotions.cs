@@ -151,6 +151,27 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         return automatic.Where(p => !(p.StartsOn > calendar.Today) && !(p.ExpiresOn < calendar.Today) && !(p.TimesUsed >= p.MaxUses)).ToList();
     }
 
+    /// <summary>
+    /// Whether a limited promo is in another checkout of the same person that isn't paid yet. Starting checkout closes
+    /// their earlier one, so this is for two opened at the same moment, which could otherwise both be paid.
+    /// </summary>
+    public async Task<bool> IsInAnotherCheckoutAsync(PromoCode promo, string customerId, string? guestEmail, CancellationToken cancellationToken = default)
+    {
+        if (promo.MaxUses is not > 0 && !promo.OncePerCustomer)
+        {
+            return false;
+        }
+
+        string? address = guestEmail ?? await db.Users.AsNoTracking().Where(u => u.Id == customerId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
+        string? lower = promo.OncePerCustomer ? address?.Trim().ToLowerInvariant() : null;
+        return await db.Orders.AnyAsync(
+            o => o.PromoCode == promo.Code && o.PaymentStatus == PaymentStatuses.Pending &&
+                 (o.CustomerId == customerId ||
+                  (lower != null && o.GuestEmail != null && o.GuestEmail.ToLower() == lower) ||
+                  (lower != null && db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower))),
+            cancellationToken);
+    }
+
     /// <summary>Why this person can't use it, or null when they can.</summary>
     private async Task<string?> RefusalAsync(PromoCode promo, string? customerId, string? email, CancellationToken cancellationToken)
     {

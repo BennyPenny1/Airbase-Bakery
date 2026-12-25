@@ -228,7 +228,7 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             earned = new LoyaltyEntry
             {
                 UserId = order.CustomerId, Key = key, OrderId = orderId, Rate = rules.PointsPerDollar, Note = $"Order #{orderId}",
-                At = order.PaidAt ?? now, SpendableOn = order.PickupDate
+                At = order.PaidAt ?? now, SpendableOn = await ReadyOnAsync(db, order, cancellationToken)
             };
             db.LoyaltyEntries.Add(earned);
         }
@@ -237,6 +237,13 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         await SyncFirstOrderAsync(db, order, rules, isPaid, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return earned.Points > 0;
+    }
+
+    /// <summary>The pickup day, or the day after when the order can still be cancelled then, so nobody spends points and then cancels.</summary>
+    private static async Task<DateOnly> ReadyOnAsync(StoreDbContext db, Order order, CancellationToken cancellationToken)
+    {
+        DateOnly? deadline = await db.PickupDays.Where(d => d.Date == order.PickupDate).Select(d => d.FreeRefundDeadlineDate).FirstOrDefaultAsync(cancellationToken);
+        return deadline >= order.PickupDate ? order.PickupDate.AddDays(1) : order.PickupDate;
     }
 
     /// <summary>The extra for a first order goes with that order, so cancelling it doesn't leave free points behind.</summary>
@@ -260,7 +267,7 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             extra.Points = rules.FirstOrderPoints;
             extra.Rate = rules.FirstOrderPoints;
             extra.At = order.PaidAt ?? order.CreatedAt;
-            extra.SpendableOn = order.PickupDate;
+            extra.SpendableOn = await ReadyOnAsync(db, order, cancellationToken);
         }
     }
 

@@ -26,9 +26,25 @@
     font-variant-numeric: lining-nums;
 }
 
-/* No stronger than this: the labels on top stay readable (AA) in every built-in palette. */
+/* Pale, so the bars and labels lead. No stronger than 0.36: the labels on top stay readable (AA) in every built-in palette. */
 .finance-flow ::deep .flow-ribbon {
+    fill-opacity: 0.24;
+}
+
+.finance-flow ::deep .is-lit .flow-ribbon.is-on {
     fill-opacity: 0.36;
+}
+
+.finance-flow ::deep .flow-share {
+    font-weight: 400;
+}
+
+/* A label taller than its bar has the ribbon running behind it, so it gets a rim of paper. */
+.finance-flow ::deep .flow-spill {
+    paint-order: stroke;
+    stroke: var(--color-surface);
+    stroke-width: 5px;
+    stroke-linejoin: round;
 }
 
 .finance-flow ::deep .is-lit .flow-ribbon:not(.is-on) {
@@ -142,7 +158,7 @@
 
 .chart-box {
     position: relative;
-    height: 280px;
+    height: 320px;
 }
 
 .chart-empty {

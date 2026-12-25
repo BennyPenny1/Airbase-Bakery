@@ -228,7 +228,7 @@
     <div class="col-lg-7">
         <div class="panel h-100">
             <h2 class="h5 mb-0">Month by month</h2>
-            <p class="small text-muted mb-3">What came in, what it cost, and what you kept.</p>
+            <p class="small text-muted mb-3">Sales go up, costs go down, and the line is what you kept.</p>
             @if (Model.MonthlyPnl.Count == 0)
             {
                 <div class="chart-empty">Monthly bars will appear as sales and expenses are recorded.</div>
@@ -236,7 +236,7 @@
             else
             {
                 <div class="chart-box">
-                    <canvas id="chart-monthly-pnl" aria-label="Monthly revenue, costs, and net profit chart"></canvas>
+                    <canvas id="chart-monthly-pnl" role="img" aria-label="Sales, costs and profit for each month. The table below has the same numbers."></canvas>
                 </div>
             }
         </div>
@@ -252,7 +252,7 @@
             else
             {
                 <div class="chart-box">
-                    <canvas id="chart-cumulative-growth" aria-label="Cumulative revenue and profit growth chart"></canvas>
+                    <canvas id="chart-cumulative-growth" role="img" aria-label="Sales and profit added up month after month. The table below has the profit."></canvas>
                 </div>
             }
         </div>
@@ -264,7 +264,7 @@
     <div class="col-12">
         <section class="panel" aria-labelledby="pnl-heading">
             <h2 id="pnl-heading" class="h5 mb-1">Monthly profit &amp; loss</h2>
-            <p class="small text-muted mb-3">Month-by-month breakdown for @Model.ActiveRangeLabel.</p>
+            <p class="small text-muted mb-3">Month-by-month breakdown for @Model.ActiveRangeLabel.@(Model.PromoDiscounts > 0 ? " Online sales are at menu prices, before promos and rewards." : null)</p>
             @if (Model.MonthlyPnl.Count == 0)
             {
                 <p class="text-muted mb-0">No monthly data in this timeframe yet.</p>
@@ -296,7 +296,7 @@
                                 <th scope="row" class="text-nowrap">@row.MonthLabel</th>
                                 <td class="text-end">@row.Orders</td>
                                 <td class="text-end">@row.Rolls</td>
-                                <td class="text-end">@Format.Money(row.OnlineSalesCents)</td>
+                                <td class="text-end">@Format.Money(row.OnlineSalesCents + row.DiscountsCents)</td>
                                 <td class="text-end">@Format.Money(row.ManualSalesCents)</td>
                                 <td class="text-end">@Format.Money(row.PromoCostCents + row.RewardCostsCents)</td>
                                 <td class="text-end">@Format.Money(row.BakeCostsCents)</td>

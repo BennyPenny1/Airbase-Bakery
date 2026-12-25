@@ -161,6 +161,38 @@ public class LoyaltyTests
     }
 
     [Test]
+    public async Task TwoCheckoutsAtOnceCantShareAReward()
+    {
+        await SetUpProgramAsync();
+        await AddRewardAsync(("DiscountType", "amount"), ("Value", "5"), ("Points", "50"));
+        (_, string id) = await CustomerAsync();
+        await GiveAsync(id, 50);
+        int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
+        using IServiceScope scope = factory.Services.CreateScope();
+        string code = (await scope.ServiceProvider.GetRequiredService<Loyalty>().ClaimAsync(id, reward)).Code;
+
+        // Straight to the order, as when both requests looked for an unfinished checkout before either had one.
+        Task<Order> OrderAsync() => scope.ServiceProvider.GetRequiredService<PickupOrders>()
+            .CreateAsync(id, DateOnly.Parse(Date), new Dictionary<int, int> { [roll] = 2 }, null, code);
+        await OrderAsync();
+
+        await FluentActions.Awaiting(OrderAsync).Should().ThrowAsync<ArgumentException>().WithMessage("*another checkout*");
+    }
+
+    [Test]
+    public async Task PointsWaitUntilTheOrderCantBeCancelledAnyMore()
+    {
+        await SetUpProgramAsync();
+        (HttpClient kim, _) = await CustomerAsync();
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.FreeRefundDeadlineDate, d => d.Date)));
+        await kim.AddToCartAsync(roll, 2);
+        await CheckoutAsync(kim);
+        await PayAsync(1, 1000);
+
+        (await factory.QueryDbAsync(db => db.LoyaltyEntries.SingleAsync())).SpendableOn.Should().Be(new DateOnly(2099, 1, 2));
+    }
+
+    [Test]
     public async Task ARefundedOrderGivesTheRewardBackOnce()
     {
         await SetUpProgramAsync();

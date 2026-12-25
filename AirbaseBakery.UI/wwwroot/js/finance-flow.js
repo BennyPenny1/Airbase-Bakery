@@ -8,7 +8,7 @@
     const GAP = 18;
     const LINE = 17;
     const PAD = 8;
-    const FULL_HEIGHT = 380;
+    const FULL_HEIGHT = 400;
     const NARROW = 700;
 
     function svg(name, attributes, parent) {
@@ -103,7 +103,8 @@
             const left = column => places[column] * (width - BAR);
             for (const node of nodes) {
                 node.x = left(node.column);
-                node.side = narrow && node.column > 0 && node.column < last ? "above"
+                // The total in the middle has ribbons on both sides, so its label goes on top.
+                node.side = node.column > 0 && node.column < last && (narrow || node === columns[1][0]) ? "above"
                     : node.column < 2 && node.column < last ? "right" : "left";
             }
             for (const node of nodes) {
@@ -111,11 +112,12 @@
                 const facing = {left: "right", right: "left"}[node.side];
                 const space = Math.abs(left(beside) - node.x) - BAR;
                 const room = (columns[beside].some(other => other.side === facing) ? space / 2 : space) - PAD * 1.5;
-                const amount = `${node.amount} (${node.share})`;
+                const amount = `${node.amount} ${node.share}`;
                 node.lines = [
                     ...nameLines(node.label, room).map(text => ({text, className: ""})),
-                    ...(fits(amount, room, "flow-amount") ? [amount] : [node.amount, `(${node.share})`])
-                        .map(text => ({text, className: "flow-amount"}))
+                    ...(fits(amount, room, "flow-amount")
+                        ? [{text: node.amount, share: node.share, className: "flow-amount"}]
+                        : [{text: node.amount, className: "flow-amount"}, {text: node.share, className: ""}])
                 ];
                 node.labelHeight = node.lines.length * LINE;
             }
@@ -198,8 +200,8 @@
                 const [top1, bottom1] = stretch(link.from, "out", link.cents);
                 const [top2, bottom2] = stretch(link.to, "in", link.cents);
                 const fade = svg("linearGradient", {id: "flow-fade-" + index, gradientUnits: "userSpaceOnUse", x1, x2, y1: 0, y2: 0}, colors);
-                svg("stop", {offset: "0.1"}, fade).style.stopColor = link.from.color;
-                svg("stop", {offset: "0.9"}, fade).style.stopColor = link.to.color;
+                svg("stop", {offset: "0"}, fade).style.stopColor = link.from.color;
+                svg("stop", {offset: "0.5"}, fade).style.stopColor = link.to.color;
                 link.element = svg("path", {
                     class: "flow-ribbon",
                     fill: `url(#flow-fade-${index})`,
@@ -213,8 +215,11 @@
                 const x = {right: node.x + BAR + PAD, left: node.x - PAD, above: node.x + BAR / 2}[node.side];
                 const top = node.side === "above" ? node.y - PAD - node.labelHeight : node.y + (node.height - node.labelHeight) / 2;
                 const anchor = {right: "start", left: "end", above: "middle"}[node.side];
+                const spill = node.side !== "above" && node.labelHeight > node.height ? " flow-spill" : "";
                 node.lines.forEach((line, index) => {
-                    svg("text", {class: line.className, x, y: top + LINE * index + 13, "text-anchor": anchor}, node.element).textContent = line.text;
+                    const text = svg("text", {class: line.className + spill, x, y: top + LINE * index + 13, "text-anchor": anchor}, node.element);
+                    text.textContent = line.text;
+                    if (line.share) svg("tspan", {class: "flow-share", dx: 5}, text).textContent = line.share;
                 });
             }
 
