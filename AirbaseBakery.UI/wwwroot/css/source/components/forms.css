@@ -1199,3 +1199,14 @@ input[type="search"]::-webkit-search-cancel-button {
     clip-path: polygon(12% 0, 50% 38%, 88% 0, 100% 12%, 62% 50%, 100% 88%, 88% 100%, 50% 62%, 12% 100%, 0 88%, 38% 50%, 0 12%);
     cursor: pointer;
 }
+
+/* Nor under the save bar. */
+html:has(.save-bar) {
+    scroll-padding-bottom: 5.5rem;
+}
+
+.list-group-item-action:hover,
+.list-group-item-action:focus {
+    background: var(--color-surface-brass);
+    color: var(--color-primary);
+}

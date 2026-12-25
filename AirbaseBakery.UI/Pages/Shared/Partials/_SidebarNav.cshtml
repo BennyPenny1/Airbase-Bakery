@@ -9,6 +9,7 @@
 @inject PickupScheduleService Schedule
 @inject StoreDbContext Db
 @inject StoreCalendar Calendar
+@inject StoreConfigReader StoreConfig
 @inject Attention Attention
 @model SiteCopy
 @{
@@ -53,11 +54,13 @@
     int toPrepare = 0;
     Attention.Counts waiting = Attention.Counts.None;
     bool isPaused = false;
+    bool isClosed = false;
     try
     {
         toPrepare = await Db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending);
         waiting = await Attention.GetAsync();
         (isPaused, _) = await Calendar.GetOrderPauseAsync();
+        isClosed = (await StoreConfig.GetAsync()).MaintenanceEnabled;
     }
     catch
     {
@@ -122,7 +125,11 @@
                 }
             </div>
 
-            @if (isPaused)
+            @if (isClosed)
+            {
+                <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Settings">The site is closed</a></p>
+            }
+            else if (isPaused)
             {
                 <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">Ordering is paused</a></p>
             }

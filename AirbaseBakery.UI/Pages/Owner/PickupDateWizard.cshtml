@@ -58,6 +58,7 @@
                  data-today="@Format.Iso(Model.Today)"
                  data-editing="@(Model.IsEditing ? "true" : "false")"
                  data-taken="@string.Join(' ', Model.ExistingDates.Select(Format.Iso))"
+                 data-taken-ids="@string.Join(' ', Model.ExistingIds)"
                  data-saved="@(Model.SavedDate is { } saved ? Format.Iso(saved) : null)"
                  data-off="@string.Join(' ', Model.DaysOff.Select(Format.Iso))"
                  data-seasons="@string.Join(' ', Model.SeasonRanges.Select(r => $"{Format.Iso(r.Start)}/{Format.Iso(r.End)}/{r.Key}"))">
@@ -413,8 +414,9 @@
                 <div id="wiz-refund-box" class="mt-2" hidden="@(!Model.Input.AllowFreeRefunds)">
                     <label class="form-label" asp-for="Input.FreeRefundDeadlineDate" for="wiz-refund-deadline">Last day to cancel</label>
                     <input class="form-control" asp-for="Input.FreeRefundDeadlineDate" type="date" id="wiz-refund-deadline"/>
+                    <div class="form-text">Customers aren't told this deadline.</div>
                 </div>
-                <div class="form-text">You can always refund someone yourself from Orders. Customers aren't shown this date.</div>
+                <div class="form-text">You can always refund someone yourself from Orders.</div>
                 <span asp-validation-for="Input.FreeRefundDeadlineDate" class="text-danger small"></span>
             </div>
             <div class="col-12">

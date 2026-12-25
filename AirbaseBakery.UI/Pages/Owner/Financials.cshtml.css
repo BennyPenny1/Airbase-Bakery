@@ -125,3 +125,7 @@
         font-size: var(--text-sm);
     }
 }
+
+.finance-wide th[scope="row"] {
+    min-width: 9rem;
+}

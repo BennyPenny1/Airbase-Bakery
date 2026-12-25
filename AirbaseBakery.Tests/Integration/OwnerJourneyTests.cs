@@ -70,11 +70,15 @@ public class OwnerJourneyTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         for (int click = 0; click < 2; click++)
         {
-            await owner.PostFormAsync(Requests, new Dictionary<string, string>
+            HttpResponseMessage sent = await owner.PostFormAsync(Requests, new Dictionary<string, string>
             {
                 ["QuoteInput.RequestId"] = "1", ["QuoteInput.ApprovedPickupDate"] = "2099-01-01",
                 ["QuoteInput.Lines[0].ProductId"] = roll.ToString(), ["QuoteInput.Lines[0].Quantity"] = "6", ["QuoteInput.Lines[0].UnitPrice"] = "5.00"
             }, Requests + "?handler=ApproveQuote");
+            if (click == 0)
+            {
+                sent.Headers.Location!.ToString().Should().EndWith("#request-1", "the first payment link on the page may be another customer's");
+            }
         }
 
         email.Sent.Should().ContainSingle(m => m.To == "gail@example.com");
@@ -83,6 +87,21 @@ public class OwnerJourneyTests
         CustomRequest request = await factory.QueryDbAsync(db => db.CustomRequests.SingleAsync());
         request.OrderId.Should().Be(order.Id);
         request.Status.Should().Be(CustomRequestStatuses.Quoted);
+    }
+
+    [Test]
+    public async Task TheMenuSaysWhenTheSiteIsClosed()
+    {
+        using StoreFactory factory = Create(new FakeEmail());
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync("/Owner")).Should().NotContain("The site is closed");
+
+        await owner.PostFormAsync("/Owner/Settings", new Dictionary<string, string>
+        {
+            ["Maintenance.Enabled"] = "true", ["Maintenance.BackDate"] = "2099-01-01"
+        }, "/Owner/Settings?handler=SaveMaintenance");
+
+        (await owner.GetStringAsync("/Owner")).Should().Contain("The site is closed");
     }
 
     [Test]

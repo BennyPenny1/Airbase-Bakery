@@ -33,6 +33,7 @@
         const today = board.dataset.today;
         const editing = board.dataset.editing === "true";
         const taken = new Set(list(board.dataset.taken));
+        const takenIds = list(board.dataset.takenIds);
         const daysOff = new Set(list(board.dataset.off));
         const seasons = list(board.dataset.seasons).map((range) => range.split("/"));
         const buttonText = byId("wiz-submit-label").textContent;
@@ -63,8 +64,8 @@
             if (taken.has(iso)) {
                 window.askBakery({
                     title: "You already have a pickup that day.",
-                    text: "Edit that one, or pick another day.",
-                    actions: [{label: "See pickup dates", href: "/Owner/PickupDates"}],
+                    text: "You can edit it, or pick another day.",
+                    actions: [{label: "Edit that one", href: "/Owner/PickupDateWizard/" + takenIds[[...taken].indexOf(iso)]}],
                     cancel: "Pick another day"
                 });
             }

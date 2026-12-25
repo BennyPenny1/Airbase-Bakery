@@ -81,6 +81,7 @@ public class PickupDateWizardModel(
     public bool AllPutAway { get; private set; }
     public List<PhotoChoice> AvailablePhotos { get; private set; } = [];
     public List<DateOnly> ExistingDates { get; private set; } = [];
+    public List<int> ExistingIds { get; private set; } = [];
     public List<DateOnly> DaysOff { get; private set; } = [];
 
     /// <summary>The earlier date a new one was filled in from.</summary>
@@ -771,11 +772,13 @@ public class PickupDateWizardModel(
 
         AllPutAway = CatalogProducts.Count == 0 && await db.Products.AnyAsync(p => p.PriceCents > 0);
 
-        ExistingDates = await db.PickupDays.AsNoTracking()
+        var existing = await db.PickupDays.AsNoTracking()
             .Where(d => d.Date >= Today && (!editingId.HasValue || d.Id != editingId.Value))
             .OrderBy(d => d.Date)
-            .Select(d => d.Date)
+            .Select(d => new { d.Date, d.Id })
             .ToListAsync();
+        ExistingDates = existing.Select(d => d.Date).ToList();
+        ExistingIds = existing.Select(d => d.Id).ToList();
 
         if (editingId is { } editing)
         {

@@ -8,7 +8,7 @@
 <partial name="_OwnerNav"/>
 
 <div class="row g-4">
-    <div class="col-lg-5">
+    <div class="col-xl-5">
         <form method="post" asp-page-handler="Create" class="panel" id="promo-create-form">
             @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
             <button type="submit" hidden data-promo-save>Create promo code</button>
@@ -114,7 +114,7 @@
         </form>
     </div>
 
-    <div class="col-lg-7">
+    <div class="col-xl-7">
         <div class="panel">
             <h2 class="h4 mb-3">Your codes</h2>
             @if (Model.Promos.Count == 0)
@@ -159,17 +159,17 @@
                                 <td class="text-end text-nowrap">
                                     @if (finished is null && promo.EmailsUnsent > 0)
                                     {
-                                        <form method="post" asp-page-handler="SendRest" asp-route-id="@promo.Id" class="d-inline">
+                                        <form method="post" asp-page-handler="SendRest" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
                                             <button class="btn btn-outline-primary btn-sm" type="submit" data-confirm="Email @promo.Code to the @(promo.EmailsUnsent == 1 ? "1 person" : $"{promo.EmailsUnsent} people") it didn't reach? Nobody gets it twice.">Send to the rest</button>
                                         </form>
                                     }
                                     @if (finished is null)
                                     {
-                                        <form method="post" asp-page-handler="Toggle" asp-route-id="@promo.Id" class="d-inline">
+                                        <form method="post" asp-page-handler="Toggle" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
                                             <button class="btn btn-outline-secondary btn-sm" type="submit">@(promo.IsActive ? "Pause" : "Turn on")</button>
                                         </form>
                                     }
-                                    <form method="post" asp-page-handler="Delete" asp-route-id="@promo.Id" class="d-inline">
+                                    <form method="post" asp-page-handler="Delete" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
                                         <button class="btn btn-link btn-sm text-danger"
                                                 data-confirm="Delete promo code @promo.Code?">Delete</button>
                                     </form>

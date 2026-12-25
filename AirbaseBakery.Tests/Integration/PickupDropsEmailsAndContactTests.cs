@@ -1284,7 +1284,7 @@ public class PickupDropsEmailsAndContactTests
 
         // Owner sees Change photo links on /, guest does NOT
         await owner.GetAsync("/edit-site");
-        (await owner.GetStringAsync("/")).Should().Contain("Change hero photo").And.Contain(heroUrl);
-        (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("Change hero photo").And.Contain(heroUrl);
+        (await owner.GetStringAsync("/")).Should().Contain("Change main photo").And.Contain(heroUrl);
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("Change main photo").And.Contain(heroUrl);
     }
 }

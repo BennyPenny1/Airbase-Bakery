@@ -29,8 +29,9 @@
 }
 
 .site-photo-preview--portrait {
+    width: 176px;
+    max-width: 100%;
     aspect-ratio: 4 / 5;
-    max-height: 220px;
 }
 
 .site-photo-preview--circle {

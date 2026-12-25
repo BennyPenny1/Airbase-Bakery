@@ -145,7 +145,7 @@
                             <form method="post" asp-page="/Owner/Messages/Index" asp-page-handler="About" asp-route-flavorsId="@tr.Id">
                                 <button type="submit" class="btn btn-outline-primary btn-sm">Reply</button>
                             </form>
-                            <form method="post" asp-page-handler="PutAway" asp-route-id="@tr.Id">
+                            <form method="post" asp-page-handler="PutAway" asp-route-id="@tr.Id" data-keep-place>
                                 <button type="submit" class="btn btn-link btn-sm">Put away</button>
                             </form>
                         </div>
@@ -225,7 +225,7 @@ else
                             {
                                 <a class="btn btn-outline-secondary btn-sm"
                                    asp-page="/Owner/CustomRequests"
-                                   asp-route-tab="@Model.ActiveTab">Close</a>
+                                   asp-route-tab="@Model.ActiveTab">Hide form</a>
                             }
                             else
                             {
@@ -403,7 +403,7 @@ else
                                     <div asp-validation-summary="All" class="alert alert-danger small py-2" role="alert"></div>
                                 }
 
-                                <form method="post" asp-page-handler="AddToCatalog" class="row g-2 align-items-end">
+                                <form method="post" asp-page-handler="AddToCatalog" data-carries-quote class="row g-2 align-items-end">
                                     <input type="hidden" name="CatalogInput.RequestId" value="@req.Id"/>
                                     <div class="col-md-4">
                                         <label class="form-label small mb-1" for="cat-name-@req.Id">Bake name</label>
@@ -463,11 +463,6 @@ else
                                 <h3 id="step-b-@req.Id" class="h6 mb-0">What are they getting, and for how much?</h3>
                             </div>
 
-                            @if (Model.ActiveValidationForm == "quote" && !ViewData.ModelState.IsValid)
-                            {
-                                <div asp-validation-summary="All" class="alert alert-danger small py-2" role="alert"></div>
-                            }
-
                             @if (Model.AllProducts.Count == 0)
                             {
                                 <div class="alert alert-warning small mb-0">
@@ -478,6 +473,10 @@ else
                             {
                                 <form method="post" asp-page-handler="ApproveQuote" data-quote-builder data-warn-unsaved>
                                     <input type="hidden" name="QuoteInput.RequestId" value="@req.Id"/>
+                                    @if (Model.ActiveValidationForm == "quote" && !ViewData.ModelState.IsValid)
+                                    {
+                                        <div asp-validation-summary="All" class="alert alert-danger small py-2" role="alert"></div>
+                                    }
 
                                     <div class="quote-lines-table mb-3">
                                         <div class="quote-line-head small fw-semibold text-muted">
@@ -534,7 +533,10 @@ else
                                                            value="@(line.UnitPrice?.ToString("0.00", CultureInfo.InvariantCulture))"
                                                            placeholder="Price each" data-quote-price/>
                                                 </div>
-                                                <div class="quote-line-total tabular-nums" data-quote-line-total>—</div>
+                                                <div class="quote-line-total tabular-nums">
+                                                    <span data-quote-line-total>—</span>
+                                                    <button type="button" class="btn btn-link btn-sm text-danger p-0" data-quote-remove aria-label="Remove item @(i + 1)">Remove</button>
+                                                </div>
                                             </div>
                                         }
                                     </div>
@@ -581,10 +583,12 @@ else
                                         <div class="col-md-4">
                                             <label class="form-label small fw-semibold" for="q-place-@req.Id">Pickup place</label>
                                             <input class="form-control" id="q-place-@req.Id" name="QuoteInput.Location" maxlength="200" value="@Model.QuoteInput.Location"/>
+                                            @Html.ValidationMessage("QuoteInput.Location", new { @class = "text-danger small" })
                                         </div>
                                         <div class="col-md-8">
                                             <label class="form-label small fw-semibold" for="q-how-@req.Id">Pickup instructions</label>
                                             <textarea class="form-control" id="q-how-@req.Id" name="QuoteInput.Instructions" rows="2" maxlength="1000">@Model.QuoteInput.Instructions</textarea>
+                                            @Html.ValidationMessage("QuoteInput.Instructions", new { @class = "text-danger small" })
                                             <div class="form-text">If you have a pickup date that day, leave both blank to use its place and instructions.</div>
                                         </div>
                                         <div class="col-md-4">

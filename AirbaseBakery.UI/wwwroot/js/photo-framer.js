@@ -6,6 +6,7 @@
 (() => {
     const LONGEST_SIDE = 1600;
     const FULL_SIDE = 2400;
+    const LEFT_OUT = Symbol("left out");
     const originals = new WeakMap(); // the untouched photos, for "Adjust photo"
 
     function make(tag, className, text) {
@@ -61,7 +62,7 @@
         return [across / (down || 1), element.dataset.frameShape === "circle"];
     }
 
-    /** Asks how to frame one photo. Gives back the framed file, or the one already chosen if they skip it. */
+    /** Asks how to frame one photo. Gives back the framed file, the one already chosen if they leave it as it is, or LEFT_OUT. */
     function frame(name, chosen, image, [aspect, isCircle], count) {
         return new Promise((resolve) => {
             const view = {zoom: 1, turn: 0, x: 0, y: 0}; // x and y: how far it's moved, as a share of the frame's width
@@ -172,7 +173,13 @@
             const actions = make("div", "ask__actions");
             actions.append(
                 button("Use this photo", "btn-primary", use),
-                button("Skip", "btn-outline-primary", () => dialog.close()));
+                button(chosen ? "Use it as it is" : "Never mind", "btn-outline-primary", () => dialog.close()));
+            if (chosen) {
+                actions.append(button("Don't add this one", "btn-link", () => {
+                    result = LEFT_OUT;
+                    dialog.close();
+                }));
+            }
 
             dialog.append(title, hint, canvas, zoomRow, tools, actions);
             dialog.addEventListener("close", () => {
@@ -245,16 +252,26 @@
         const chosen = Array.from(input.files);
         const framed = new DataTransfer();
         const whole = new DataTransfer();
+        const kept = [];
         for (const [index, file] of files.entries()) {
             const image = await load(URL.createObjectURL(file));
-            framed.items.add(image
+            const result = image
                 ? await frame(file.name, chosen[index] || file, image, shapeOf(input), files.length > 1 ? `Photo ${index + 1} of ${files.length}` : "")
-                : file);
-            whole.items.add(image ? wholePhoto(file, image) : file);
+                : file;
+            if (result !== LEFT_OUT) {
+                kept.push(file);
+                framed.items.add(result);
+                whole.items.add(image ? wholePhoto(file, image) : file);
+            }
+
             if (image) URL.revokeObjectURL(image.src);
         }
+        originals.set(input, kept);
+        if (kept.length === 0) forget(input);
+        const again = (input.closest("[data-upload-picker]") || input).parentElement.querySelector(".photo-framer__again");
+        if (again) again.textContent = kept.length > 1 ? "Adjust photos" : "Adjust photo";
         input.files = framed.files;
-        sendAlong(input, whole.files);
+        if (kept.length > 0) sendAlong(input, whole.files);
         input.dispatchEvent(new CustomEvent("change", {bubbles: true, detail: "framed"}));
     }
 
@@ -276,7 +293,7 @@
         const saved = document.querySelector(`[data-adjust-input="#${input.id}"]`);
         if (saved) saved.hidden = input.files.length > 0;
         if (!Array.from(input.files).some((file) => /^image\/(png|jpeg)$/.test(file.type))) return;
-        spot.after(button("Adjust photo" + (input.files.length > 1 ? "s" : ""), "btn-link btn-sm px-0 photo-framer__again", () => frameAll(input)));
+        spot.after(button("Adjust photo", "btn-link btn-sm px-0 photo-framer__again", () => frameAll(input)));
         void frameAll(input);
     });
 })();

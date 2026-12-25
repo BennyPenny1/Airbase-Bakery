@@ -74,7 +74,8 @@
             el.classList.add("is-pickable");
         },
         dateClick: (info) => openDay(info.dateStr),
-        eventClick: (info) => openDay(info.event.startStr),
+        // A day off is a background event, and the day under it has already opened.
+        eventClick: (info) => info.event.display !== "background" && openDay(info.event.startStr),
         select: (range) => {
             const last = new Date(range.end);
             last.setDate(last.getDate() - 1); // the end is the day after

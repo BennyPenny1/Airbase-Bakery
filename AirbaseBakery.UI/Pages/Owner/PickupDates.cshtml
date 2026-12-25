@@ -151,18 +151,18 @@ else
                             }
                             @if (day.OrdersClosedManually)
                             {
-                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id" asp-route-closed="false">
+                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id" asp-route-closed="false" data-keep-place>
                                     <button type="submit" class="dropdown-item">Take orders again</button>
                                 </form>
                             }
                             else if (!drop.IsOrderCutoffPassed)
                             {
-                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id" asp-route-closed="true">
+                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id" asp-route-closed="true" data-keep-place>
                                     <button type="submit" class="dropdown-item"
                                             data-confirm="Stop taking orders for @Format.LongDate(day.Date)? The orders you have stay. You can start again any time.">Stop taking orders</button>
                                 </form>
                             }
-                            <form method="post" asp-page-handler="TogglePublish" asp-route-id="@day.Id" asp-route-show="@(day.IsPublished ? "false" : "true")">
+                            <form method="post" asp-page-handler="TogglePublish" asp-route-id="@day.Id" asp-route-show="@(day.IsPublished ? "false" : "true")" data-keep-place>
                                 <button type="submit" class="dropdown-item"
                                         data-confirm="@(day.IsPublished && Model.PaidDates.Contains(day.Date) ? "Hide this date? Nobody new can order. The paid orders you have stay, and nobody is emailed or refunded." : null)">@(day.IsPublished ? "Hide from the website" : "Show on the website (sends no email)")</button>
                             </form>
@@ -172,7 +172,7 @@ else
                             }
                             else
                             {
-                                <form method="post" asp-page-handler="Delete" asp-route-id="@day.Id">
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@day.Id" data-keep-place>
                                     <button type="submit" class="dropdown-item text-danger" data-confirm="Delete @Format.LongDate(day.Date)? Nobody has ordered for it. This can't be undone.">Delete</button>
                                 </form>
                             }

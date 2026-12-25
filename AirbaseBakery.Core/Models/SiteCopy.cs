@@ -102,22 +102,22 @@ public sealed class SiteCopy
     public string? PickupInstructions { get; set; }
 
     [StringLength(120)]
-    [Display(Name = "Top kicker line")]
+    [Display(Name = "Small line above the heading")]
     [DefaultText("Homemade to order")]
     public string? HeroKickerTop { get; set; }
 
     [StringLength(160)]
-    [Display(Name = "Main hero headline")]
+    [Display(Name = "Main heading")]
     [DefaultText("Fresh from the hangar")]
     public string? HeroHeading { get; set; }
 
     [StringLength(120)]
-    [Display(Name = "Bottom kicker line")]
+    [Display(Name = "Small line below the heading")]
     [DefaultText("Homemade cinnamon rolls")]
     public string? HeroKickerBottom { get; set; }
 
     [StringLength(600)]
-    [Display(Name = "Hero description")]
+    [Display(Name = "Text below the heading")]
     [DataType(DataType.MultilineText)]
     [DefaultText("Soft, generously swirled homemade cinnamon rolls prepared for scheduled pickup dates. Reserve from the lineup online and collect during your pickup window.")]
     public string? HeroDescription { get; set; }
@@ -294,12 +294,12 @@ public sealed class SiteCopy
     public string? AboutPagePhotoPath { get; set; }
 
     [StringLength(120)]
-    [Display(Name = "Top kicker")]
+    [Display(Name = "Small line above the About heading")]
     [DefaultText("The people behind the rolls")]
     public string? AboutKickerTop { get; set; }
 
     [StringLength(120)]
-    [Display(Name = "Bottom kicker")]
+    [Display(Name = "Small line below the About heading")]
     [DefaultText("Homemade from scratch")]
     public string? AboutKickerBottom { get; set; }
 

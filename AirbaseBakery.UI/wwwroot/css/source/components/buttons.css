@@ -152,3 +152,31 @@
     border-color: var(--bs-btn-border-color);
     opacity: 0.5;
 }
+
+/* Sent, and still working on it. */
+.is-busy {
+    opacity: 0.7;
+    cursor: progress;
+}
+
+.is-busy::after {
+    content: "";
+    flex: none;
+    display: inline-block;
+    width: 0.9em;
+    height: 0.9em;
+    margin-left: 0.6em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.1em;
+    animation: spinner-border 0.8s linear infinite;
+}
+
+/* Room for a finger. */
+@media (pointer: coarse) {
+    .btn-sm {
+        min-width: 40px;
+        padding-block: 0.68rem;
+    }
+}

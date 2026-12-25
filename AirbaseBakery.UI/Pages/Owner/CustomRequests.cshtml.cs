@@ -267,11 +267,11 @@ public class CustomRequestsModel(
         {
             if (payCutoff < calendar.Today)
             {
-                ModelState.AddModelError("QuoteInput.PaymentCutoffDate", "Payment cutoff date cannot be in the past.");
+                ModelState.AddModelError("QuoteInput.PaymentCutoffDate", "Pay by can't be in the past.");
             }
             else if (QuoteInput.ApprovedPickupDate is { } pickupDt && payCutoff > pickupDt)
             {
-                ModelState.AddModelError("QuoteInput.PaymentCutoffDate", "Payment cutoff date must be on or before the approved pickup date.");
+                ModelState.AddModelError("QuoteInput.PaymentCutoffDate", "Pay by has to be on or before the pickup date.");
             }
         }
 
@@ -288,7 +288,7 @@ public class CustomRequestsModel(
 
         if (rawLines.Count == 0)
         {
-            ModelState.AddModelError("QuoteInput.Lines", "Add at least one item to build the fixed-price custom order.");
+            ModelState.AddModelError("QuoteInput.Lines", "Choose at least one bake.");
         }
 
         var requestedProductIds = rawLines
@@ -309,20 +309,20 @@ public class CustomRequestsModel(
 
             if (!line.ProductId.HasValue || !catalogLookup.TryGetValue(line.ProductId.Value, out Product? product))
             {
-                ModelState.AddModelError("QuoteInput.Lines", $"Item #{rowNum}: select a valid product from your catalog.");
+                ModelState.AddModelError("QuoteInput.Lines", $"Item {rowNum}: choose a bake.");
                 continue;
             }
 
             if (line.Quantity is null or < 1 or > 500)
             {
-                ModelState.AddModelError("QuoteInput.Lines", $"Item #{rowNum} ({product.Name}): enter a quantity between 1 and 500.");
+                ModelState.AddModelError("QuoteInput.Lines", $"{product.Name}: enter how many, from 1 to 500.");
                 continue;
             }
 
             decimal effectivePrice = line.UnitPrice ?? (product.PriceCents / 100m);
             if (effectivePrice < 0.50m || effectivePrice > 100000m)
             {
-                ModelState.AddModelError("QuoteInput.Lines", $"Item #{rowNum} ({product.Name}): enter a fixed unit price between $0.50 and $100,000.");
+                ModelState.AddModelError("QuoteInput.Lines", $"{product.Name}: enter a price between $0.50 and $100,000.");
                 continue;
             }
 
@@ -434,7 +434,8 @@ public class CustomRequestsModel(
 
         TellAboutQuote(emailed, req, order);
 
-        return RedirectToPage(new { tab = TabQuoted });
+        // To this customer's card, or the first payment link on the page would be someone else's.
+        return RedirectToPage(null, null, new { tab = TabQuoted }, $"request-{req.Id}");
     }
 
     public async Task<IActionResult> OnPostDeclineAsync(
@@ -563,6 +564,7 @@ public class CustomRequestsModel(
         await db.NextOrderRequests
             .Where(r => r.Id == id && r.ArchivedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now), cancellationToken);
+        TempData.Success("Put away.");
         return RedirectToPage(new { tab = TabTally });
     }
 

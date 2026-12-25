@@ -84,6 +84,41 @@
             });
         }
 
+        form.addEventListener('click', (event) => {
+            const row = event.target.closest('[data-quote-remove]') && event.target.closest('[data-quote-row]');
+            if (!row) return;
+            row.querySelectorAll('select, input').forEach(field => { field.value = ''; });
+            row.hidden = rows.some(r => r !== row && !r.hidden);
+            window.markUnsaved(form);
+            syncAddButton();
+            recalc();
+            addBtn?.focus();
+        });
+
+        // Adding a new bake reloads the page. What was typed in the price form comes back, with the new bake added.
+        const key = 'quote-' + form.elements['QuoteInput.RequestId'].value;
+        const typed = JSON.parse(sessionStorage.getItem(key) || 'null');
+        sessionStorage.removeItem(key);
+        if (typed) {
+            const products = () => rows.map(row => row.querySelector('[data-quote-product]'));
+            const given = products().filter(p => p.value).map(p => p.value);
+            typed.forEach(([name, value]) => {
+                const field = form.elements[name];
+                if (field) field.value = value;
+            });
+            given.filter(id => products().every(p => p.value !== id)).forEach(id => {
+                const empty = products().find(p => !p.value);
+                if (!empty) return;
+                empty.value = id;
+                empty.dispatchEvent(new Event('change', {bubbles: true}));
+            });
+            rows.forEach(row => { row.hidden = row.hidden && !row.querySelector('[data-quote-product]').value; });
+            window.markUnsaved(form);
+        }
+        document.querySelector('form[data-carries-quote]')?.addEventListener('submit', () => {
+            sessionStorage.setItem(key, JSON.stringify([...new FormData(form)].filter(([name]) => name.startsWith('QuoteInput.'))));
+        });
+
         syncAddButton();
         recalc();
     });

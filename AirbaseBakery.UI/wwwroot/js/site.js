@@ -242,7 +242,7 @@
     }, true);
     document.addEventListener("submit", function (event) {
         var form = event.target;
-        if (!unsavedForm(form)) return;
+        if (form.hasAttribute("data-carries-quote") || !unsavedForm(form)) return;
         var submitter = event.submitter;
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -255,8 +255,24 @@
             if (event.defaultPrevented) return;
             leavingOnPurpose = true;
             event.target._unsaved = false;
+            showBusy(event.submitter);
         });
     });
+    // A slow save, such as photos from a phone, must not look as if nothing happened.
+    function showBusy(button) {
+        if (!button) return;
+        var wait = setTimeout(function () {
+            button.classList.add("is-busy");
+            button.setAttribute("aria-busy", "true");
+        }, 400);
+        function done() {
+            clearTimeout(wait);
+            button.classList.remove("is-busy");
+            button.removeAttribute("aria-busy");
+        }
+        window.addEventListener("pageshow", done, {once: true}); // back to this page
+        setTimeout(done, 60000);
+    }
     window.addEventListener("beforeunload", function (event) {
         if (!leavingOnPurpose && unsavedForm()) event.preventDefault();
     });
@@ -476,7 +492,7 @@
     }
 
     function problemSpot(field) {
-        return field.closest(".pickup-card-actions, .form-check, .cart-line-actions") || field.closest(".input-group, .ld-dp-wrap, .qty, [data-password-field]") || field;
+        return field.closest(".pickup-card-actions, .form-check, .cart-line-actions, .color-token-row") || field.closest(".input-group, .ld-dp-wrap, .qty, [data-password-field]") || field;
     }
 
     document.addEventListener("invalid", function (event) {

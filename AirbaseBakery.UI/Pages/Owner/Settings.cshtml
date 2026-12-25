@@ -19,7 +19,7 @@
 
 <div class="row g-4 align-items-start">
     <!-- Left Column: Location & Time Zone + Contact Channels -->
-    <div class="col-lg-7 d-flex flex-column gap-4">
+    <div class="col-xl-7 d-flex flex-column gap-4">
         <!-- 1. Location & Time Zone -->
         <section class="panel" aria-labelledby="settings-location-heading">
             <h2 id="settings-location-heading" class="h5 mb-1">Location &amp; time zone</h2>
@@ -102,13 +102,13 @@
                             @if (Model.Channels.Count > 1)
                             {
                                 <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@ch.Id" asp-route-position="@i" asp-route-direction="-1">
+                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@ch.Id" asp-route-position="@i" asp-route-direction="-1" data-keep-place>
                                         <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == 0)" aria-label="Move @ch.Name up">&uarr;</button>
                                     </form>
-                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@ch.Id" asp-route-position="@i" asp-route-direction="1">
+                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@ch.Id" asp-route-position="@i" asp-route-direction="1" data-keep-place>
                                         <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == Model.Channels.Count - 1)" aria-label="Move @ch.Name down">&darr;</button>
                                     </form>
-                                    <form method="post" asp-page-handler="DeleteChannel" asp-route-id="@ch.Id" asp-route-position="@i">
+                                    <form method="post" asp-page-handler="DeleteChannel" asp-route-id="@ch.Id" asp-route-position="@i" data-keep-place>
                                         <button type="submit" class="btn btn-link btn-sm text-danger" data-confirm="Remove @ch.Name?">Remove</button>
                                     </form>
                                 </div>
@@ -176,7 +176,7 @@
     </div>
 
     <!-- Right Column: Closing the site -->
-    <div class="col-lg-5 d-flex flex-column gap-4">
+    <div class="col-xl-5 d-flex flex-column gap-4">
         <section class="panel" aria-labelledby="settings-maint-heading">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                 <h2 id="settings-maint-heading" class="h5 mb-0">Close the site for a while</h2>

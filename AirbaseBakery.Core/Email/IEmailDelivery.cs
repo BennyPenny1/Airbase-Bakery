@@ -45,5 +45,5 @@ public interface IEmailDelivery
 public sealed class UnconfiguredEmailDelivery : IEmailDelivery
 {
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default) =>
-        throw new EmailDeliveryException("Email is not set up yet. Set Email:Provider.");
+        throw new EmailDeliveryException("Email isn't set up yet. Ask whoever looks after the site to connect it.");
 }
