@@ -42,11 +42,12 @@ internal sealed class RazorPagesConfiguration(IOptions<ImageStorageOptions> imag
         }
 
         pages.Conventions.AuthorizeFolder("/Owner", Policies.Owner);
-        AddPhotoLimits(pages, "/Owner/ProductEdit", ProductEditModel.MaxPhotos + 1);
+        // Twice as many files where the full photo is sent along with the framed one.
+        AddPhotoLimits(pages, "/Owner/ProductEdit", (ProductEditModel.MaxPhotos + 1) * 2);
         AddPhotoLimits(pages, "/Owner/PickupDateWizard", 2);
         AddPhotoLimits(pages, "/Owner/Emails", 2);
         AddPhotoLimits(pages, "/Owner/Theme", 4);
-        AddPhotoLimits(pages, "/Owner/SiteContent", 4);
+        AddPhotoLimits(pages, "/Owner/SiteContent", 8);
         AddPhotoLimits(pages, "/CustomRequest", CustomRequestModel.MaxPhotos);
     }
 

@@ -72,8 +72,7 @@ public class SiteContentModel(
             {
                 try
                 {
-                    await using Stream stream = upload.OpenReadStream();
-                    string saved = await images.SaveAsync(stream, upload.Length, HttpContext.RequestAborted);
+                    string saved = await images.SaveFramedAsync(upload, Request.Form.Files, HttpContext.RequestAborted);
                     newlySaved.Add(saved);
                     if (!string.IsNullOrWhiteSpace(currentPath) && currentPath != saved)
                     {

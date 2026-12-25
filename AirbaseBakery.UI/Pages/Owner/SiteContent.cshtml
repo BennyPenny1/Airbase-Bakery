@@ -76,6 +76,16 @@
                         <span class="small text-muted text-center px-2" data-slot-empty hidden="@hasPhoto">@slot.Empty</span>
                     </div>
 
+                    @if (hasPhoto)
+                    {
+                        <button type="button" class="btn btn-link btn-sm px-0 align-self-start"
+                                data-adjust-photo="@slot.Path"
+                                data-adjust-place="@slot.Key"
+                                data-adjust-image="#preview-@slot.Key-slot"
+                                data-adjust-input="#upload-@slot.Key"
+                                data-frame="@(slot.Shape == "portrait" ? "4/5" : "1")"
+                                data-frame-shape="@slot.Shape">Adjust this photo</button>
+                    }
                     <label class="form-label small mb-1" for="upload-@slot.Key">Choose a new photo</label>
                     <input class="form-control form-control-sm mb-2" id="upload-@slot.Key" name="Photos.@(slot.Field)Upload" type="file" accept="image/png,image/jpeg" data-preview="#preview-@slot.Key-slot" data-frame="@(slot.Shape == "portrait" ? "4/5" : "1")" data-frame-shape="@slot.Shape"/>
                     @Html.ValidationMessage($"Photos.{slot.Field}Upload", new { @class = "text-danger small d-block mb-2" })

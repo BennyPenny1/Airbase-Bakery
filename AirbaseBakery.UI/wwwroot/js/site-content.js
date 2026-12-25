@@ -15,6 +15,10 @@
         var empty = slot.querySelector("[data-slot-empty]");
         var current = preview.getAttribute("src");
 
+        preview.addEventListener("photo-adjusted", function () {
+            current = preview.getAttribute("src");
+        });
+
         function show(url) {
             preview.hidden = !url;
             empty.hidden = !!url;

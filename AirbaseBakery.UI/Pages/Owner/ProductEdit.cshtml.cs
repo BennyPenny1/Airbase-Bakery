@@ -389,8 +389,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         {
             try
             {
-                await using Stream tdStream = topDownUpload.OpenReadStream();
-                newTopDownPath = await images.SaveAsync(tdStream, topDownUpload.Length, HttpContext.RequestAborted);
+                newTopDownPath = await images.SaveFramedAsync(topDownUpload, Request.Form.Files, HttpContext.RequestAborted);
             }
             catch (InvalidDataException ex)
             {
@@ -520,6 +519,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         PendingPhotos.StoreAsync(
             images,
             Input.NewMedia,
+            Request.Form.Files,
             MaxPhotos - BuildTiles(product).Count(t => !IsRemoved(t.Key)),
             ModelState,
             "Input.NewMedia",

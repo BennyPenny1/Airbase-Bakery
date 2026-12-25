@@ -60,6 +60,31 @@
     color: var(--color-surface);
 }
 
+.photo-tile .adjust {
+    display: block;
+    width: calc(100% - 2 * var(--sp-2));
+    margin: var(--sp-2) var(--sp-2) 0;
+    padding: var(--sp-1) var(--sp-2);
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: var(--radius-none);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-family: var(--font-1);
+    font-size: var(--text-label);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.photo-tile .adjust:hover {
+    background: var(--color-primary);
+    color: var(--color-surface);
+}
+
+.photo-tile .adjust:focus-visible {
+    outline: 3px solid var(--color-secondary);
+    outline-offset: 2px;
+}
+
 .photo-tile .remove {
     display: block;
     margin: var(--sp-2);

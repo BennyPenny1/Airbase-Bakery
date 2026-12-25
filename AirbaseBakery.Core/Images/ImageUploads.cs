@@ -18,6 +18,9 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
 
     public const int MaxDimension = 8192;
     public const int MaxStoredDimension = 1600;
+
+    /// <summary>The full photo behind a framed one is kept larger, so zooming in later stays sharp.</summary>
+    public const int MaxFullDimension = 2400;
     private const int WebpQuality = 85;
     private const int VariantQuality = 78;
 
@@ -29,6 +32,37 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
 
     /// <summary>Validates and stores an upload. Throws <see cref="InvalidDataException"/> with a user-facing message.</summary>
     public async Task<string> SaveAsync(Stream upload, long length, CancellationToken cancellationToken = default)
+    {
+        byte[] photo = await ProcessAsync(upload, length, MaxStoredDimension, cancellationToken);
+        string name = Guid.NewGuid().ToString("N") + ".webp";
+        await store.SaveAsync(name, new MemoryStream(photo), cancellationToken);
+        return name;
+    }
+
+    /// <summary>Keeps the whole photo behind the framed photo <paramref name="name"/>, so it can be framed again later.</summary>
+    public async Task SaveFullAsync(string name, Stream upload, long length, CancellationToken cancellationToken = default)
+    {
+        byte[] photo = await ProcessAsync(upload, length, MaxFullDimension, cancellationToken);
+        await store.SaveAsync(FullName(name), new MemoryStream(photo), cancellationToken);
+    }
+
+    /// <summary>Opens the whole photo behind a framed one, or the framed one itself when nothing more was kept.</summary>
+    public async Task<Stream?> OpenFullAsync(string? name, CancellationToken cancellationToken = default) =>
+        IsValidName(name)
+            ? await store.OpenReadAsync(FullName(name!), cancellationToken) ?? await store.OpenReadAsync(name!, cancellationToken)
+            : null;
+
+    /// <summary>Gives <paramref name="to"/> the same full photo as <paramref name="from"/>.</summary>
+    public async Task CopyFullAsync(string from, string to, CancellationToken cancellationToken = default)
+    {
+        await using Stream? full = await OpenFullAsync(from, cancellationToken);
+        if (full is not null)
+        {
+            await store.SaveAsync(FullName(to), full, cancellationToken);
+        }
+    }
+
+    private async Task<byte[]> ProcessAsync(Stream upload, long length, int maxEdge, CancellationToken cancellationToken)
     {
         if (length <= 0 || length > MaxBytes)
         {
@@ -63,7 +97,7 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
                 "That photo's dimensions are too large. Try a smaller copy.");
         }
 
-        SKBitmap current = DecodeScaled(codec, info);
+        SKBitmap current = DecodeScaled(codec, info, maxEdge);
         try
         {
             // Re-encoding drops all metadata (EXIF, GPS) and anything appended to the file; apply the camera rotation first.
@@ -74,7 +108,7 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
                 current = oriented;
             }
 
-            SKBitmap sized = DownscaleIfNeeded(current, MaxStoredDimension);
+            SKBitmap sized = DownscaleIfNeeded(current, maxEdge);
             if (!ReferenceEquals(sized, current))
             {
                 current.Dispose();
@@ -83,10 +117,7 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
 
             using SKData encoded = current.Encode(SKEncodedImageFormat.Webp, WebpQuality) ??
                                    throw new InvalidDataException("Choose a valid image.");
-            await using var output = new MemoryStream(encoded.ToArray());
-            string name = Guid.NewGuid().ToString("N") + ".webp";
-            await store.SaveAsync(name, output, cancellationToken);
-            return name;
+            return encoded.ToArray();
         }
         finally
         {
@@ -94,13 +125,13 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
         }
     }
 
-    private static SKBitmap DecodeScaled(SKCodec codec, SKImageInfo info)
+    private static SKBitmap DecodeScaled(SKCodec codec, SKImageInfo info, int maxEdge)
     {
         int width = info.Width;
         int height = info.Height;
-        if (width > MaxStoredDimension || height > MaxStoredDimension)
+        if (width > maxEdge || height > maxEdge)
         {
-            float scale = Math.Min((float)MaxStoredDimension / width, (float)MaxStoredDimension / height);
+            float scale = Math.Min((float)maxEdge / width, (float)maxEdge / height);
             SKSizeI scaled = codec.GetScaledDimensions(scale);
             width = scaled.Width;
             height = scaled.Height;
@@ -271,15 +302,18 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
         }
 
         await store.DeleteAsync(name!, cancellationToken);
+        await store.DeleteAsync(FullName(name!), cancellationToken);
         foreach (int width in VariantWidths)
         {
             await store.DeleteAsync(VariantName(name!, width), cancellationToken);
         }
     }
 
+    private static string FullName(string name) => $"{Path.GetFileNameWithoutExtension(name)}-full.webp";
+
     private static string VariantName(string name, int width) => $"{Path.GetFileNameWithoutExtension(name)}-w{width}.webp";
 
-    /// <summary>Names a store may hold: originals plus their generated smaller copies.</summary>
+    /// <summary>Names a store may hold: photos, the full photos behind them, and generated smaller copies.</summary>
     internal static bool IsStorableName(string? name) => name is not null && StorablePattern().IsMatch(name);
 
     public static bool IsValidName(string? name) => name is not null && NamePattern().IsMatch(name);
@@ -290,6 +324,6 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
     [GeneratedRegex(@"^[a-f0-9]{32}\.(png|webp)$")]
     private static partial Regex NamePattern();
 
-    [GeneratedRegex(@"^[a-f0-9]{32}(-w[0-9]{3,4}\.webp|\.(png|webp))$")]
+    [GeneratedRegex(@"^[a-f0-9]{32}(-w[0-9]{3,4}\.webp|-full\.webp|\.(png|webp))$")]
     private static partial Regex StorablePattern();
 }

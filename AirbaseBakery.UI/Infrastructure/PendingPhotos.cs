@@ -33,6 +33,7 @@ public static class PendingPhotos
     public static async Task<List<string>?> StoreAsync(
         ImageUploads images,
         IEnumerable<IFormFile> files,
+        IFormFileCollection sent,
         int room,
         ModelStateDictionary modelState,
         string errorKey,
@@ -50,8 +51,7 @@ public static class PendingPhotos
         {
             try
             {
-                await using Stream stream = upload.OpenReadStream();
-                saved.Add(await images.SaveAsync(stream, upload.Length));
+                saved.Add(await images.SaveFramedAsync(upload, sent));
             }
             catch (InvalidDataException ex)
             {

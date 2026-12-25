@@ -1,8 +1,11 @@
 // Lets the owner frame a photo as soon as they choose one:
 // <input type="file" data-frame="4/3">, plus data-frame-shape="circle" where the site shows it in a circle.
-// The framed copy replaces the chosen file, so forms and previews need nothing else.
+// The framed copy replaces the chosen file, so previews need nothing else. The full photo is sent along under the
+// same name plus ".Full", so a saved photo can be framed again:
+// <button data-adjust-photo="file name" data-adjust-place="bake" data-frame="4/3">, see PhotosController.
 (() => {
     const LONGEST_SIDE = 1600;
+    const FULL_SIDE = 2400;
     const originals = new WeakMap(); // the untouched photos, for "Adjust photo"
 
     function make(tag, className, text) {
@@ -19,17 +22,47 @@
         return element;
     }
 
-    function load(file) {
+    function load(address) {
         return new Promise((resolve) => {
             const image = new Image();
             image.onload = () => resolve(image);
             image.onerror = () => resolve(null);
-            image.src = URL.createObjectURL(file);
+            image.src = address;
         });
     }
 
+    function siteBackground() {
+        return getComputedStyle(document.documentElement).getPropertyValue("--color-surface").trim();
+    }
+
+    function toFile(canvas, name) {
+        // Not toBlob: it waits for the browser to be idle, which can take seconds on a busy page.
+        const bytes = atob(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]);
+        return new File([Uint8Array.from(bytes, (byte) => byte.charCodeAt(0))],
+            name.replace(/\.[^.]+$/, "") + ".jpg", {type: "image/jpeg"});
+    }
+
+    /** The whole photo, no larger than the site keeps. */
+    function wholePhoto(file, image) {
+        const scale = Math.min(1, FULL_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(image.naturalWidth * scale);
+        canvas.height = Math.round(image.naturalHeight * scale);
+        const context = canvas.getContext("2d");
+        context.fillStyle = siteBackground();
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.imageSmoothingQuality = "high";
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return toFile(canvas, file.name);
+    }
+
+    function shapeOf(element) {
+        const [across, down] = element.dataset.frame.split("/").map(Number);
+        return [across / (down || 1), element.dataset.frameShape === "circle"];
+    }
+
     /** Asks how to frame one photo. Gives back the framed file, or the one already chosen if they skip it. */
-    function frame(file, chosen, image, aspect, isCircle, count) {
+    function frame(name, chosen, image, [aspect, isCircle], count) {
         return new Promise((resolve) => {
             const view = {zoom: 1, turn: 0, x: 0, y: 0}; // x and y: how far it's moved, as a share of the frame's width
             const dialog = make("dialog", "ask photo-framer");
@@ -67,7 +100,7 @@
                 const context = target.getContext("2d");
                 context.setTransform(1, 0, 0, 1, 0, 0);
                 // See-through parts of a PNG get the site's background.
-                context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--color-surface").trim();
+                context.fillStyle = siteBackground();
                 context.fillRect(0, 0, target.width, target.height);
                 context.translate(target.width / 2 + view.x * target.width, target.height / 2 + view.y * target.width);
                 context.rotate(view.turn * Math.PI / 180);
@@ -121,10 +154,7 @@
                 output.width = Math.max(1, Math.round(width));
                 output.height = Math.max(1, Math.round(width / aspect));
                 draw(output);
-                // Not toBlob: it waits for the browser to be idle, which can take seconds on a busy page.
-                const bytes = atob(output.toDataURL("image/jpeg", 0.92).split(",")[1]);
-                result = new File([Uint8Array.from(bytes, (byte) => byte.charCodeAt(0))],
-                    file.name.replace(/\.[^.]+$/, "") + ".jpg", {type: "image/jpeg"});
+                result = toFile(output, name);
                 dialog.close();
             }
 
@@ -155,19 +185,76 @@
         });
     }
 
+    function sendAlong(input, files) {
+        const name = input.name + ".Full";
+        let full = input.form?.elements.namedItem(name);
+        if (!full) {
+            full = make("input");
+            Object.assign(full, {type: "file", name, multiple: true, hidden: true});
+            input.after(full);
+        }
+        full.files = files;
+    }
+
+    /** Frames a photo that is already on the site, and saves it straight away. */
+    async function adjustSaved(opener) {
+        const {adjustPhoto: old, adjustPlace: place, adjustImage} = opener.dataset;
+        const label = opener.textContent;
+        opener.disabled = true;
+        try {
+            const image = await load(`/owner/photos/${old}/full`);
+            if (!image) throw new Error("The photo couldn't be opened. Reload the page and try again.");
+            const file = await frame(old, null, image, shapeOf(opener), "");
+            if (!file) return;
+
+            opener.textContent = "Saving…";
+            const body = new FormData();
+            body.append("photo", old);
+            body.append("place", place);
+            body.append("file", file);
+            body.append("__RequestVerificationToken", document.querySelector("[name=__RequestVerificationToken]").value);
+            const response = await fetch("/owner/photos/adjust", {method: "POST", body});
+            const answer = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(answer.error || "Reload the page and try again.");
+
+            opener.dataset.adjustPhoto = answer.photo;
+            const tile = opener.closest("li");
+            // A photo that isn't saved with its bake yet is known to the form by its file name.
+            tile?.querySelectorAll("input").forEach((input) => {
+                if (input.value === old) input.value = answer.photo;
+            });
+            const shown = adjustImage ? document.querySelector(adjustImage) : tile.querySelector("img");
+            shown.src = `/media/${answer.photo}?w=480`;
+            shown.dispatchEvent(new CustomEvent("photo-adjusted"));
+        } catch (error) {
+            window.askBakery({title: "That didn't save", text: error.message, actions: [], cancel: "OK"});
+        } finally {
+            opener.textContent = label;
+            opener.disabled = false;
+            opener.focus();
+        }
+    }
+
+    document.addEventListener("click", (event) => {
+        const opener = event.target.closest("[data-adjust-photo]");
+        if (opener) void adjustSaved(opener);
+    });
+
     async function frameAll(input) {
         const files = originals.get(input);
         const chosen = Array.from(input.files);
-        const [across, down] = input.dataset.frame.split("/").map(Number);
         const framed = new DataTransfer();
+        const whole = new DataTransfer();
         for (const [index, file] of files.entries()) {
-            const image = await load(file);
+            const image = await load(URL.createObjectURL(file));
             framed.items.add(image
-                ? await frame(file, chosen[index], image, across / (down || 1), input.dataset.frameShape === "circle", files.length > 1 ? `Photo ${index + 1} of ${files.length}` : "")
+                ? await frame(file.name, chosen[index], image, shapeOf(input), files.length > 1 ? `Photo ${index + 1} of ${files.length}` : "")
                 : file);
+            whole.items.add(image ? wholePhoto(file, image) : file);
             if (image) URL.revokeObjectURL(image.src);
         }
         input.files = framed.files;
+        sendAlong(input, whole.files);
         input.dispatchEvent(new CustomEvent("change", {bubbles: true, detail: "framed"}));
     }
 
@@ -177,6 +264,10 @@
         const spot = input.closest("[data-upload-picker]") || input;
         if (spot.nextElementSibling?.matches(".photo-framer__again")) spot.nextElementSibling.remove();
         originals.set(input, Array.from(input.files));
+        input.form?.elements.namedItem(input.name + ".Full")?.remove();
+        // A newly chosen photo has its own "Adjust photo".
+        const saved = document.querySelector(`[data-adjust-input="#${input.id}"]`);
+        if (saved) saved.hidden = input.files.length > 0;
         if (input.files.length === 0) return;
         spot.after(button("Adjust photo" + (input.files.length > 1 ? "s" : ""), "btn-link btn-sm px-0 photo-framer__again", () => frameAll(input)));
         void frameAll(input);

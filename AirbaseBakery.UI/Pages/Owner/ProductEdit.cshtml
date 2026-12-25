@@ -449,6 +449,11 @@
                                     }
                                 </span>
                                 <span class="drag-handle" aria-hidden="true">&#x283F;</span>
+                                <button type="button" class="adjust"
+                                        aria-label="Adjust this photo"
+                                        data-adjust-photo="@tile.ImagePath"
+                                        data-adjust-place="@(tile.IsPending ? "new" : "bake")"
+                                        data-frame="4/3">Adjust</button>
                                 <label class="remove">
                                     <input type="checkbox"
                                            name="Input.RemoveMedia"
@@ -520,6 +525,13 @@
                         <span asp-validation-for="Input.TopDownPhoto" class="text-danger small"></span>
                         @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
                         {
+                            <button type="button" class="btn btn-link btn-sm px-0"
+                                    data-adjust-photo="@Model.ExistingTopDownImagePath"
+                                    data-adjust-place="above"
+                                    data-adjust-image="#topdown-preview-img"
+                                    data-adjust-input="#topdown-file-input"
+                                    data-frame="1"
+                                    data-frame-shape="circle">Adjust this photo</button>
                             <label class="form-check mt-2 small text-danger">
                                 <input class="form-check-input" asp-for="Input.RemoveTopDownPhoto"/>
                                 <span class="form-check-label">Remove this photo when I save</span>
