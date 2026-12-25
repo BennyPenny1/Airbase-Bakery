@@ -6,6 +6,7 @@ public class StripeOptionsTests
 {
     [TestCase("sk_test_secret", "pk_test_public")]
     [TestCase("sk_live_secret", "pk_live_public")]
+    [TestCase("rk_live_limited", "pk_live_public")]
     public void MatchingStripeKeyModesAreConfigured(string secretKey, string publishableKey)
     {
         StripeOptions options = ValidOptions(secretKey, publishableKey);

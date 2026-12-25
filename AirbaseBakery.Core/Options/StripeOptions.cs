@@ -16,9 +16,9 @@ public sealed class StripeOptions
     {
         get
         {
-            bool testKeys = SecretKey?.StartsWith("sk_test_", StringComparison.Ordinal) == true &&
+            bool testKeys = IsSecretKey("test") &&
                             PublishableKey?.StartsWith("pk_test_", StringComparison.Ordinal) == true;
-            bool liveKeys = SecretKey?.StartsWith("sk_live_", StringComparison.Ordinal) == true &&
+            bool liveKeys = IsSecretKey("live") &&
                             PublishableKey?.StartsWith("pk_live_", StringComparison.Ordinal) == true;
 
             return (testKeys || liveKeys) &&
@@ -27,8 +27,8 @@ public sealed class StripeOptions
         }
     }
 
-    /// <summary>True for Stripe test-mode keys (sk_test_...), so the owner can see that payments are not real.</summary>
-    public bool IsTestMode => SecretKey?.StartsWith("sk_test_", StringComparison.Ordinal) == true;
+    /// <summary>True for Stripe test-mode keys (sk_test_... or rk_test_...), so the owner can see that payments are not real.</summary>
+    public bool IsTestMode => IsSecretKey("test");
 
     private static bool IsBareHttpsOrigin(string? origin) =>
         Uri.TryCreate(origin, UriKind.Absolute, out Uri? uri) &&
@@ -37,4 +37,9 @@ public sealed class StripeOptions
         string.IsNullOrEmpty(uri.Query) &&
         string.IsNullOrEmpty(uri.Fragment) &&
         string.IsNullOrEmpty(uri.UserInfo);
+
+    /// <summary>A full secret key (sk_), or a restricted one (rk_) that can only do what the shop needs.</summary>
+    private bool IsSecretKey(string mode) =>
+        SecretKey?.StartsWith($"sk_{mode}_", StringComparison.Ordinal) == true ||
+        SecretKey?.StartsWith($"rk_{mode}_", StringComparison.Ordinal) == true;
 }
