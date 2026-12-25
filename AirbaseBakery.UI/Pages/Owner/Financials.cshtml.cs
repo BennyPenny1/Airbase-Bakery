@@ -54,7 +54,8 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     public long OtherExpenses => Purchases.Where(p => !p.IncludedInBakeCosts).Sum(p => p.AmountCents);
     public long EstimatedNet => TotalSales - BakeCosts - OtherExpenses;
     public decimal NetMarginPercent => TotalSales > 0 ? Math.Round(EstimatedNet * 100m / TotalSales, 1) : 0m;
-    public int MissingCosts => Products.Sum(p => p.MissingCosts);
+    public int OrdersMissingCosts { get; private set; }
+    public int PaymentsMissingCosts { get; private set; }
     public int OrderCount { get; private set; }
     public long AverageOrderValue => OrderCount > 0 ? TotalSales / OrderCount : 0;
 
@@ -66,15 +67,19 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     public IReadOnlyList<ProductMargin> Popular =>
         Products.Where(p => p.Units > 0).OrderByDescending(p => p.Units).ThenByDescending(p => p.RevenueCents).ThenBy(p => p.Name).Take(PopularLimit).ToList();
 
+    /// <summary>The theme color itself, then a little lighter, a little darker, lighter still and darker still.</summary>
+    private static readonly string[] FlowShades = ["100%, var(--color-surface)", "74%, var(--color-surface)", "72%, black", "50%, var(--color-surface)", "48%, black"];
+
     /// <summary>
-    /// Money flow colors take turns between the theme's main and accent color. Each new pair is a lighter shade of the
-    /// same two, so any theme stays in its own colors. Profit has the full accent to itself; costs start one shade lighter.
+    /// Money flow colors take turns between the theme's main and accent color, each time in another shade. Profit has the
+    /// plain accent to itself. There are at most 8 kinds of money on a side, so no two share a color.
     /// </summary>
     public static string FlowColor(int index, bool besideProfit = false)
     {
         bool isAccent = index % 2 == 1;
-        int shade = Math.Min(index / 2 + (isAccent && besideProfit ? 1 : 0), 4);
-        return $"color-mix(in srgb, var(--color-{(isAccent ? "secondary" : "primary")}) {100 - shade * 18}%, var(--color-surface))";
+        int turn = index / 2;
+        int shade = isAccent && besideProfit ? 1 + turn % (FlowShades.Length - 1) : turn % FlowShades.Length;
+        return $"color-mix(in srgb, var(--color-{(isAccent ? "secondary" : "primary")}) {FlowShades[shade]})";
     }
 
     public List<MonthlyPnlRow> MonthlyPnl { get; private set; } = [];
@@ -462,6 +467,8 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         OnlineRevenue = filteredOrders.Sum(o => o.KeptCents);
         RecordedRevenue = filteredManual.Sum(p => p.AmountCents);
         OrderCount = filteredOrders.Count + filteredManual.Count;
+        OrdersMissingCosts = filteredOrders.Count(o => o.IsMissingCost);
+        PaymentsMissingCosts = filteredManual.Count(p => p.UnitCostCents is null);
 
         Products = saleLines
             .GroupBy(l => l.ProductId is { } id && productNames.TryGetValue(id, out string? current) ? current : l.Name, StringComparer.OrdinalIgnoreCase)

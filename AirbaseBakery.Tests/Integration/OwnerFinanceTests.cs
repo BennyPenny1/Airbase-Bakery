@@ -94,12 +94,51 @@ public class OwnerFinanceTests
     }
 
     [Test]
+    public async Task MissingCostsPointOnlyToWhatIsMissing()
+    {
+        using var factory = new StoreFactory();
+        await factory.WithDbAsync(async db =>
+        {
+            db.ManualPayments.Add(new ManualPayment { Date = DateOnly.Parse(Yesterday), ProductName = "Cash Roll", Quantity = 8, AmountCents = 3650 });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string page = await owner.GetStringAsync("/Owner/Financials");
+        page.Should().Contain("1 recorded payment doesn").And.Contain("Fix recorded payments").And.NotContain("Fix orders");
+        (await owner.GetStringAsync(PaymentsTab)).Should().Contain("Cost missing").And.Contain("Not known yet");
+
+        int id = await factory.QueryDbAsync(db => db.ManualPayments.Select(p => p.Id).SingleAsync());
+        await owner.PostFormAsync(PaymentsTab, new Dictionary<string, string> { ["unitCost"] = "1.00" }, $"/Owner/Orders?handler=PaymentCost&id={id}");
+        (await owner.GetStringAsync(PaymentsTab)).Should().NotContain("Cost missing").And.Contain("8 × $1.00 each").And.Contain("$8.00", "the cost of one is multiplied by how many they bought").And.Contain("= $28.50");
+
+        await factory.WithDbAsync(async db =>
+        {
+            db.Orders.Add(new Order
+            {
+                CustomerId = "guest:1", PickupDate = DateOnly.Parse(Yesterday), PaymentStatus = PaymentStatuses.Paid,
+                PaidAt = DateTimeOffset.UtcNow.AddDays(-1),
+                Items = [new OrderItem { ProductName = "Online Roll", Quantity = 1, UnitPriceCents = 500 }]
+            });
+            await db.SaveChangesAsync();
+        });
+        page = await owner.GetStringAsync("/Owner/Financials");
+        page.Should().Contain("1 order doesn").And.Contain("Fix orders").And.NotContain("Fix recorded payments");
+        (await owner.GetStringAsync("/Owner/Orders?tab=cost")).Should().Contain("Online Roll").And.Contain("Cost missing");
+    }
+
+    [Test]
     public void FlowColorsTakeTurnsAndLeaveTheFullAccentToProfit()
     {
         FinancialsModel.FlowColor(0).Should().Contain("primary) 100%");
         FinancialsModel.FlowColor(1).Should().Contain("secondary) 100%");
-        FinancialsModel.FlowColor(2).Should().Contain("primary) 82%");
-        FinancialsModel.FlowColor(1, besideProfit: true).Should().Contain("secondary) 82%");
+        FinancialsModel.FlowColor(2).Should().Contain("primary)").And.Contain("surface", "it gets lighter first");
+        FinancialsModel.FlowColor(4).Should().Contain("primary)").And.Contain("black", "then darker");
+
+        // Online sales or baking costs, plus every type the owner can choose.
+        Enumerable.Range(0, PaymentMethods.All.Count + 1).Select(i => FinancialsModel.FlowColor(i)).Should().OnlyHaveUniqueItems();
+        Enumerable.Range(0, PurchaseCategories.All.Count + 1).Select(i => FinancialsModel.FlowColor(i, besideProfit: true)).Should()
+            .OnlyHaveUniqueItems().And.NotContain(FinancialsModel.FlowColor(1), "that one is for profit");
     }
 
     [Test]

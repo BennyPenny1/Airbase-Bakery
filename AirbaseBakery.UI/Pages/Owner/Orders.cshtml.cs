@@ -32,6 +32,9 @@ public class OrdersModel(
     public const string All = "all";
     public const string Payments = "payments";
 
+    /// <summary>Paid orders with a bake that has no cost yet.</summary>
+    public const string NoCost = "cost";
+
     /// <summary>Product name stored for payments that weren't for a bake on the menu.</summary>
     public const string CustomOrder = "Custom order";
 
@@ -108,6 +111,8 @@ public class OrdersModel(
                 Late => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid &&
                                          FulfillmentStatuses.Open.Contains(x.FulfillmentStatus) && x.PickupDate < Today)
                     .OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
+                NoCost => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && x.Items.Any(i => !i.IsFee && i.UnitCostCents == null))
+                    .OrderByDescending(x => x.Id),
                 Untold => query.Where(x => UntoldIds.Contains(x.Id)).OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
                 _ => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus == stage)
                     .OrderBy(x => x.PickupDate)
@@ -116,7 +121,7 @@ public class OrdersModel(
         }
 
         // Only the full history is cut short: the baking totals must count every order.
-        bool isHistory = Tab == All && PickupDate is null;
+        bool isHistory = Tab is All or NoCost && PickupDate is null;
         Orders = await (isHistory ? query.Take(HistoryLimit + 1) : query).ToListAsync();
         if (isHistory && Orders.Count > HistoryLimit)
         {
@@ -124,7 +129,7 @@ public class OrdersModel(
             Orders.RemoveAt(HistoryLimit);
         }
 
-        if (PickupDate is not null || Tab is not (All or Waiting or Untold or Late))
+        if (PickupDate is not null || Tab is not (All or NoCost or Waiting or Untold or Late))
         {
             PrepSummary = Orders
                 .Where(o => o.PaymentStatus == PaymentStatuses.Paid)
@@ -431,7 +436,8 @@ public class OrdersModel(
     {
         Input.ProductChoices = await ProductChoicesAsync(db);
         RecordedPayments = await db.ManualPayments.AsNoTracking()
-            .OrderByDescending(p => p.Date)
+            .OrderBy(p => p.UnitCostCents != null) // the ones that need something come first
+            .ThenByDescending(p => p.Date)
             .ThenByDescending(p => p.Id)
             .Take(500)
             .ToListAsync();

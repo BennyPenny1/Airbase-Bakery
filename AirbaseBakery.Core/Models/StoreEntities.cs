@@ -404,6 +404,9 @@ public class Order
     [NotMapped]
     public IEnumerable<OrderItem> Bakes => Items.Where(i => !i.IsFee);
 
+    /// <summary>A paid order whose profit can't be known yet, because a bake in it has no cost.</summary>
+    public bool IsMissingCost => PaymentStatus == PaymentStatuses.Paid && Bakes.Any(i => i.UnitCostCents is null);
+
     public long SubtotalCents => Items.Sum(x => x.GetLineTotalCents());
     public long TotalCents => Math.Max(0, SubtotalCents - DiscountCents);
 
@@ -690,6 +693,9 @@ public class CustomRequestImage
 /// </summary>
 public class ManualPayment
 {
+    /// <summary>What all of it cost to make. Null when nobody has filled that in.</summary>
+    public long? CostCents => (long?)UnitCostCents * Quantity;
+
     public int Id { get; set; }
 
     /// <summary>Day the payment was received.</summary>

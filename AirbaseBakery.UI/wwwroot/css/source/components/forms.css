@@ -1243,3 +1243,39 @@ html:has(.save-bar, .finish-bar) {
     padding-block: 4px;
     font-size: 0.9rem;
 }
+
+/* A sale without its cost: the owner has something to fill in. */
+.cost-missing {
+    padding: 10px 12px;
+    border: 2px solid var(--color-error);
+    background: var(--color-error-bg);
+}
+
+.cost-missing > strong,
+.cost-missing > summary {
+    color: var(--color-error);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.cost-missing .is-missing,
+.cost-missing .payment-cost-form .form-control {
+    border-color: var(--color-error);
+}
+
+.payment-cost-form {
+    min-width: 11rem;
+    max-width: 15rem;
+}
+
+.cost-alert {
+    padding: 16px 18px;
+    border: 2px solid var(--color-error);
+    background: var(--color-error-bg);
+}
+
+.cost-alert__title {
+    display: block;
+    color: var(--color-error);
+    font-size: 1.15rem;
+}

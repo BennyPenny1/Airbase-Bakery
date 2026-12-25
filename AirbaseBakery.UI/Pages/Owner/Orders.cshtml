@@ -43,15 +43,16 @@
                                 <th scope="col">Date</th>
                                 <th scope="col">Ordered</th>
                                 <th scope="col">Customer / note</th>
-                                <th scope="col" class="text-end">Amount</th>
-                                <th scope="col">Cost per item</th>
+                                <th scope="col" class="text-end">They paid</th>
+                                <th scope="col">− Cost to make</th>
+                                <th scope="col" class="text-end">= Profit</th>
                                 <th scope="col"><span class="visually-hidden">Actions</span></th>
                             </tr>
                             </thead>
                             <tbody>
                             @foreach (ManualPayment payment in Model.RecordedPayments)
                             {
-                                <tr>
+                                <tr class="@(payment.UnitCostCents is null ? "needs-cost" : null)">
                                     <td class="text-nowrap">@Format.Date(payment.Date)</td>
                                     <td>@payment.Quantity × @payment.ProductName</td>
                                     <td>
@@ -64,26 +65,35 @@
                                             <div class="small text-muted">@payment.Note</div>
                                         }
                                     </td>
-                                    <td class="text-end fw-semibold ms-auto">@Format.Money(payment.AmountCents)</td>
+                                    <td class="text-end fw-semibold text-nowrap ms-auto">@Format.Money(payment.AmountCents) <span class="d-md-none fw-normal small">paid</span></td>
                                     <td>
-                                        <details>
-                                            <summary class="small text-nowrap">@(payment.UnitCostCents is { } cost ? Format.Money(cost) : "Unknown")</summary>
-                                            <form method="post"
-                                                  data-keep-place
-                                                  asp-page-handler="PaymentCost"
-                                                  asp-route-id="@payment.Id"
-                                                  class="input-group input-group-sm mt-1 recorded-payment-cost-form">
-                                                <input class="form-control"
-                                                       name="unitCost"
-                                                       type="number"
-                                                       min="0"
-                                                       max="100000"
-                                                       step="0.01"
-                                                       value="@((payment.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"
-                                                       aria-label="Cost per item for payment @payment.Id in USD"/>
-                                                <button class="btn btn-outline-primary">Save</button>
-                                            </form>
-                                        </details>
+                                        @if (payment.CostCents is { } cost)
+                                        {
+                                            <span class="text-nowrap">− @Format.Money(cost) <span class="d-md-none small">cost</span></span>
+                                            <details class="payment-cost">
+                                                <summary class="small text-nowrap">@payment.Quantity × @Format.Money(payment.UnitCostCents!.Value) each. <span class="payment-cost__change">Change</span></summary>
+                                                <partial name="_PaymentCostForm" model="payment"/>
+                                            </details>
+                                        }
+                                        else
+                                        {
+                                            <div class="cost-missing">
+                                                <strong>Cost missing</strong>
+                                                <span class="small d-block">What did one cost to make?@(payment.Quantity > 1 ? $" It's multiplied by {payment.Quantity}." : null)</span>
+                                                <partial name="_PaymentCostForm" model="payment"/>
+                                            </div>
+                                        }
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        @if (payment.AmountCents - payment.CostCents is { } profit)
+                                        {
+                                            <strong class="@(profit < 0 ? "text-danger" : null)">= @Format.Money(profit)</strong>
+                                            <span class="d-md-none small">profit</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-danger small">Not known yet</span>
+                                        }
                                     </td>
                                     <td class="text-end">
                                         <form method="post" asp-page-handler="DeletePayment" asp-route-id="@payment.Id">
@@ -114,6 +124,14 @@
 @if (Model.PickupDate is null && Model.Tab == OrdersModel.Untold)
 {
     <h2 class="h5 mb-3">Customers who haven't had their email</h2>
+}
+@if (Model.PickupDate is null && Model.Tab == OrdersModel.NoCost)
+{
+    <h2 class="h5 mb-1">Orders missing what they cost to make</h2>
+    <p class="text-muted small mb-3">
+        Fill in what one roll cost you. To have it filled in for new orders, add the cost to the bake in your <a asp-page="/Owner/Products">catalog</a>.
+        @(Model.HasOlder ? $"Showing the latest {OrdersModel.HistoryLimit}. The rest show up as you fix these." : null)
+    </p>
 }
 <div class="orders-toolbar">
     @{ string? tab = Model.PickupDate is not null ? null : Model.Tab ?? OrdersModel.ToPrepare; }
@@ -206,9 +224,9 @@
 
 @if (Model.Orders.Count == 0)
 {
-    <div class="panel text-center text-muted">@(Model.PickupDate is not null ? "No paid pickups on this day." : Model.Tab == OrdersModel.All ? (string.IsNullOrWhiteSpace(Model.Search) ? "No orders yet." : "No orders match that.") : "Nothing to prepare right now. Enjoy the break!")</div>
+    <div class="panel text-center text-muted">@(Model.PickupDate is not null ? "No paid pickups on this day." : Model.Tab == OrdersModel.All ? (string.IsNullOrWhiteSpace(Model.Search) ? "No orders yet." : "No orders match that.") : Model.Tab == OrdersModel.NoCost ? "Every order has its costs. Nothing to fix." : "Nothing to prepare right now. Enjoy the break!")</div>
 }
-@foreach (IGrouping<DateOnly?, Order> group in Model.Orders.GroupBy(order => Model.Tab == OrdersModel.All || Model.PickupDate is not null ? (DateOnly?)null : order.PickupDate))
+@foreach (IGrouping<DateOnly?, Order> group in Model.Orders.GroupBy(order => Model.Tab is OrdersModel.All or OrdersModel.NoCost || Model.PickupDate is not null ? (DateOnly?)null : order.PickupDate))
 {
     <section class="mb-4">
         @if (group.Key is { } groupDate)
@@ -367,14 +385,14 @@
                             }
                             @if (order.Bakes.Any())
                             {
-                                <details class="mt-3 small">
-                                    <summary>What it cost you</summary>
+                                <details class="mt-3 small @(order.IsMissingCost ? "cost-missing" : null)" open="@(order.IsMissingCost && Model.Tab == OrdersModel.NoCost)">
+                                    <summary>@(order.IsMissingCost ? "Cost missing: add what it cost you" : "What it cost you")</summary>
                                     <form method="post" asp-page-handler="OrderCost" data-keep-place asp-route-id="@order.Id"
                                           asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate" class="mt-2">
                                         @foreach (OrderItem item in order.Bakes)
                                         {
                                             <label class="form-label mb-1" for="unit-cost-@item.Id">@item.ProductName cost to make one ($)</label>
-                                            <input class="form-control form-control-sm order-cost-input mb-2" id="unit-cost-@item.Id" name="costs[@item.Id]"
+                                            <input class="form-control form-control-sm order-cost-input mb-2 @(order.IsMissingCost && item.UnitCostCents is null ? "is-missing" : null)" id="unit-cost-@item.Id" name="costs[@item.Id]"
                                                    type="number" min="0" max="100000" step="0.01" placeholder="Not set"
                                                    value="@((item.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"/>
                                         }

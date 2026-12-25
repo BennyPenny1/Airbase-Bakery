@@ -98,16 +98,29 @@
     </form>
 </section>
 
-@if (Model.MissingCosts > 0)
+@if (Model.OrdersMissingCosts + Model.PaymentsMissingCosts > 0)
 {
-    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4" role="note">
+    int orders = Model.OrdersMissingCosts;
+    int payments = Model.PaymentsMissingCosts;
+    string missing = string.Join(" and ", new[]
+    {
+        orders > 0 ? Format.Count(orders, "order") : null,
+        payments > 0 ? Format.Count(payments, "recorded payment") : null
+    }.Where(part => part is not null));
+    <div class="cost-alert d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4" role="note">
         <span>
-            <strong>@Model.MissingCosts sale line@(Model.MissingCosts == 1 ? " is" : "s are") missing what they cost to make.</strong>
+            <strong class="cost-alert__title">@missing @(orders + payments == 1 ? "doesn't" : "don't") say what @(orders + payments == 1 ? "it" : "they") cost to make</strong>
             Your profit looks higher than it is until you add it.
         </span>
-        <div class="d-flex gap-2">
-            <a class="btn btn-sm btn-outline-dark" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.All">All orders</a>
-            <a class="btn btn-sm btn-outline-dark" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a>
+        <div class="d-flex flex-wrap gap-2">
+            @if (orders > 0)
+            {
+                <a class="btn btn-sm btn-primary" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.NoCost">Fix orders</a>
+            }
+            @if (payments > 0)
+            {
+                <a class="btn btn-sm btn-primary" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Fix recorded payments</a>
+            }
         </div>
     </div>
 }
