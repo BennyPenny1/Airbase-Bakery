@@ -56,7 +56,7 @@ public class CustomOrderModel(
     public bool IsCancelled =>
         !IsPaid &&
         (CustomRequest.Status is CustomRequestStatuses.RejectedByCustomer or CustomRequestStatuses.Expired ||
-         Order.PaymentStatus is PaymentStatuses.Expired or PaymentStatuses.Failed || IsRefunded);
+         Order.PaymentStatus is PaymentStatuses.Expired || IsRefunded);
 
     public bool IsAwaitingPayment =>
         !IsPaid &&
@@ -273,8 +273,16 @@ public class CustomOrderModel(
             if (string.IsNullOrWhiteSpace(Order.StripePaymentIntentId))
             {
                 paymentIntent = await stripe.CreateAsync(Order, cancellationToken);
+                // The bakery may have changed the price while Stripe was answering. Then this payment must not be possible.
+                int saved = await db.Orders.Where(o => o.Id == Order.Id && o.PaymentStatus == PaymentStatuses.Pending)
+                    .ExecuteUpdateAsync(s => s.SetProperty(o => o.StripePaymentIntentId, paymentIntent.Id), cancellationToken);
                 Order.StripePaymentIntentId = paymentIntent.Id;
-                await db.SaveChangesAsync(cancellationToken);
+                if (saved == 0)
+                {
+                    await stripe.TryCancelAsync(Order, cancellationToken);
+                    PaymentErrorMessage = "The price was just changed. I'll email you a new link in a moment.";
+                    return;
+                }
             }
             else
             {

@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Web;
+using AirbaseBakery.Core.Options;
+using AirbaseBakery.Core.Services;
 
 namespace AirbaseBakery.Tests.TestSupport;
 
@@ -34,6 +36,16 @@ public sealed class FakeStripe : HttpMessageHandler
     public List<Call> Calls { get; } = [];
     public Dictionary<string, Intent> Intents { get; } = [];
     public List<string> RefundIds { get; } = [];
+
+    /// <summary>What went back for each payment. More than was paid is refused, as Stripe does.</summary>
+    public Dictionary<string, long> Refunded { get; } = [];
+
+    /// <summary>The next refund goes through at Stripe, but the answer never arrives.</summary>
+    public bool LoseNextRefundAnswer { get; set; }
+
+    /// <summary>Payments for a service that is built by hand and never calls Stripe.</summary>
+    public static StripePaymentIntents Payments() =>
+        new(new StripeClients(null!, Microsoft.Extensions.Options.Options.Create(new StripeOptions())), Microsoft.Extensions.Options.Options.Create(new StripeOptions()));
 
     /// <summary>A Stripe that accepts the configured test key.</summary>
     public static FakeStripe Accepting() => new(false);
@@ -120,8 +132,20 @@ public sealed class FakeStripe : HttpMessageHandler
         {
             string pi = form.GetValueOrDefault("payment_intent", string.Empty);
             int amount = int.TryParse(form.GetValueOrDefault("amount"), out int a) ? a : 0;
+            if (Refunded.GetValueOrDefault(pi) is > 0 and var before && Intents.TryGetValue(pi, out Intent? paid) && before + amount > paid.Amount)
+            {
+                return Error(HttpStatusCode.BadRequest, "invalid_request_error", "Charge has already been refunded.", "charge_already_refunded");
+            }
+
             string refundId = "re_fake_" + (RefundIds.Count + 1);
             RefundIds.Add(refundId);
+            Refunded[pi] = Refunded.GetValueOrDefault(pi) + amount;
+            if (LoseNextRefundAnswer)
+            {
+                LoseNextRefundAnswer = false;
+                return Error(HttpStatusCode.BadRequest, "api_error", "Something went wrong");
+            }
+
             return Json(
                 HttpStatusCode.OK,
                 new Dictionary<string, object?>
@@ -135,6 +159,15 @@ public sealed class FakeStripe : HttpMessageHandler
                 });
         }
 
+        if (request.Method == HttpMethod.Get && path == "/v1/refunds")
+        {
+            string pi = HttpUtility.ParseQueryString(request.RequestUri.Query)["payment_intent"]!;
+            object[] refunds = Refunded.TryGetValue(pi, out long amount)
+                ? [new Dictionary<string, object?> { ["id"] = "re_fake_found", ["object"] = "refund", ["amount"] = amount, ["currency"] = "usd", ["payment_intent"] = pi, ["status"] = "succeeded" }]
+                : [];
+            return Json(HttpStatusCode.OK, new Dictionary<string, object?> { ["object"] = "list", ["data"] = refunds, ["has_more"] = false, ["url"] = "/v1/refunds" });
+        }
+
         return Error(HttpStatusCode.NotFound, "invalid_request_error", $"Unexpected request {request.Method} {path}");
     }
 
@@ -146,18 +179,19 @@ public sealed class FakeStripe : HttpMessageHandler
                 ["id"] = intent.Id,
                 ["object"] = "payment_intent",
                 ["amount"] = intent.Amount,
+                ["amount_received"] = intent.Status == "succeeded" ? intent.Amount : 0,
                 ["currency"] = "usd",
                 ["status"] = intent.Status,
                 ["client_secret"] = intent.ClientSecret,
                 ["metadata"] = new Dictionary<string, string> { ["order_id"] = intent.OrderId, },
             });
 
-    private static HttpResponseMessage Error(HttpStatusCode status, string type, string message) =>
+    private static HttpResponseMessage Error(HttpStatusCode status, string type, string message, string? code = null) =>
         Json(
             status,
             new Dictionary<string, object?>
             {
-                ["error"] = new Dictionary<string, string> { ["type"] = type, ["message"] = message, },
+                ["error"] = new Dictionary<string, string?> { ["type"] = type, ["message"] = message, ["code"] = code },
             });
 
     private static HttpResponseMessage Json(HttpStatusCode status, object body) =>

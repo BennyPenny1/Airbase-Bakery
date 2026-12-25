@@ -126,11 +126,11 @@ dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..." --project AirbaseBake
 dotnet user-secrets set "Stripe:PublicOrigin" "https://localhost:7062" --project AirbaseBakery.UI
 ```
 
-The checkout page uses Stripe's Payment Element for card entry while displaying the order, product photos, pickup date, and total on Airbase Bakery. The server creates each PaymentIntent from its saved order-price snapshot; card details stay with Stripe, and only the verified webhook marks an order paid. The publishable key must match the secret key's mode (`pk_test_` with `sk_test_`, or `pk_live_` with `sk_live_`).
+The checkout page uses Stripe's Payment Element for card entry while displaying the order, product photos, pickup date, and total on Airbase Bakery. The server creates each PaymentIntent from its saved order-price snapshot; card details stay with Stripe, and only the verified webhook marks an order paid. If a webhook never arrives, a timer asks Stripe about payments older than 30 minutes and confirms those that succeeded. The publishable key must match the secret key's mode (`pk_test_` with `sk_test_`, or `pk_live_` with `sk_live_`).
 
 Restart the app and check out with Stripe test card `4242 4242 4242 4242`, a future expiration date, and any CVC. The owner dashboard shows a **Stripe test mode** notice while a test key is in use.
 
-For a hosted deployment, configure `Stripe__PublishableKey` and the public HTTPS origin in App Service settings, keep the secret and webhook signing keys in Key Vault or another secret store, and create the webhook endpoint at `/api/stripe/webhook`. Disable maintenance mode for the end-to-end test so Stripe can reach the webhook. For new Payment Element checkouts, subscribe to `payment_intent.succeeded` and `payment_intent.canceled`. Test the hosted checkout and webhook with test keys before switching to matching live keys; use the signing secret for the deployed endpoint.
+For a hosted deployment, configure `Stripe__PublishableKey` and the public HTTPS origin in App Service settings, keep the secret and webhook signing keys in Key Vault or another secret store, and create the webhook endpoint at `/api/stripe/webhook`. Disable maintenance mode for the end-to-end test so Stripe can reach the webhook. For new Payment Element checkouts, subscribe to `payment_intent.succeeded`, `payment_intent.canceled`, `charge.refunded`, `charge.dispute.created`, and `refund.failed`. Without `charge.refunded`, refunds made in Stripe's own dashboard never reach the shop. Test the hosted checkout and webhook with test keys before switching to matching live keys; use the signing secret for the deployed endpoint.
 
 ## Azure deployment
 

@@ -286,7 +286,7 @@ public class Round3FeatureTests
         await factory.WithDbAsync(async db =>
         {
             db.PickupSubscribers.Add(new PickupSubscriber { Email = "in@example.com", UnsubscribeToken = "tok-in" });
-            db.PickupSubscribers.Add(new PickupSubscriber { Email = "out@example.com", UnsubscribeToken = "tok-out", IsSubscribed = false });
+            db.PickupSubscribers.Add(new PickupSubscriber { Email = "out@example.com", UnsubscribeToken = "tok-out", IsSubscribed = false, UnsubscribedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();

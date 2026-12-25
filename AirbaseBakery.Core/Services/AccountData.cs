@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>What a customer's account holds about them: a copy to take away, and removing it for good.</summary>
-public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, TimeProvider clock)
+public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, StripePaymentIntents stripe, TimeProvider clock)
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items);
 
-    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Messages);
+    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Requests, IReadOnlyList<string> Messages);
 
     public async Task<Copy> CopyAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
@@ -26,6 +26,14 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
             .Where(m => m.Conversation.CustomerId == user.Id)
             .OrderBy(m => m.Id)
             .ToListAsync(cancellationToken);
+        List<string> requests =
+        [
+            .. (await db.CustomRequests.AsNoTracking().Where(r => r.CustomerId == user.Id).OrderBy(r => r.Id).ToListAsync(cancellationToken))
+                .Select(r => $"{r.CreatedAt:yyyy-MM-dd}: {r.Description}"),
+            .. (await db.NextOrderRequests.AsNoTracking().Include(r => r.Items).ThenInclude(i => i.Product)
+                    .Where(r => r.CustomerId == user.Id).OrderBy(r => r.Id).ToListAsync(cancellationToken))
+                .Select(r => $"{r.CreatedAt:yyyy-MM-dd}: {string.Join(", ", r.Items.Select(i => $"{i.Quantity} × {i.Product.Name}"))}")
+        ];
         return new Copy(
             name,
             user.Email,
@@ -37,6 +45,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
                 o.PaymentStatus,
                 o.TotalCents / 100m,
                 o.Items.Select(i => $"{i.Quantity} × {i.ProductName}").ToList())).ToList(),
+            requests,
             messages.Select(m => $"{(m.FromBakery ? "Bakery" : "You")}, {m.SentAt:yyyy-MM-dd}: {m.Body}").ToList());
     }
 
@@ -52,12 +61,21 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
     /// <summary>Removes the sign-in, name, messages, pickup alerts and requests that never became an order. Order records stay, because tax rules require them.</summary>
     public async Task<IdentityResult> DeleteAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
+        // A price they haven't paid goes first, so the link in their email can't be paid afterwards.
+        foreach (CustomRequest quoted in await db.CustomRequests.AsNoTracking().Include(r => r.Order)
+                     .Where(r => r.CustomerId == user.Id && r.Status == CustomRequestStatuses.Quoted).ToListAsync(cancellationToken))
+        {
+            await CustomRequestExpiry.CancelUnpaidAsync(db, stripe, quoted, CustomRequestStatuses.Expired, clock.GetUtcNow(), cancellationToken);
+        }
+
+        string email = PickupBroadcastService.NormalizeEmail(user.Email ?? string.Empty);
+        db.PromoCodeRecipients.RemoveRange(await db.PromoCodeRecipients.Where(p => p.UserId == user.Id || p.Email.ToLower() == email).ToListAsync(cancellationToken));
         db.CustomerProfiles.RemoveRange(await db.CustomerProfiles.Where(p => p.UserId == user.Id).ToListAsync(cancellationToken));
-        db.PickupSubscribers.RemoveRange(await db.PickupSubscribers.Where(s => s.UserId == user.Id).ToListAsync(cancellationToken));
+        db.PickupSubscribers.RemoveRange(await db.PickupSubscribers.Where(s => s.UserId == user.Id || s.Email == email).ToListAsync(cancellationToken));
         db.Conversations.RemoveRange(await db.Conversations.Where(c => c.CustomerId == user.Id).ToListAsync(cancellationToken));
         db.NextOrderRequests.RemoveRange(await db.NextOrderRequests.Where(r => r.CustomerId == user.Id).ToListAsync(cancellationToken));
         List<string> photos = await RemoveRequestsAsync(
-            await db.CustomRequests.Where(r => r.CustomerId == user.Id && r.OrderId == null).ToListAsync(cancellationToken), cancellationToken);
+            await NeverPaid().Where(r => r.CustomerId == user.Id).ToListAsync(cancellationToken), cancellationToken);
 
         IdentityResult deleted = await users.DeleteAsync(user); // saves everything above in the same step
         if (deleted.Succeeded)
@@ -72,7 +90,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
     public async Task RemoveOldRequestsAsync(CancellationToken cancellationToken = default)
     {
         DateTimeOffset oldest = clock.GetUtcNow().AddMonths(-12);
-        var unordered = await db.CustomRequests.AsNoTracking().Where(r => r.OrderId == null).Select(r => new { r.Id, r.CreatedAt }).ToListAsync(cancellationToken);
+        var unordered = await NeverPaid().AsNoTracking().Select(r => new { r.Id, r.CreatedAt }).ToListAsync(cancellationToken);
         List<int> old = unordered.Where(r => r.CreatedAt < oldest).Select(r => r.Id).ToList(); // compared here: SQLite can't compare these times
         var flavors = await db.NextOrderRequests.AsNoTracking().Select(r => new { r.Id, r.CreatedAt }).ToListAsync(cancellationToken);
         List<int> oldFlavors = flavors.Where(r => r.CreatedAt < oldest).Select(r => r.Id).ToList();
@@ -87,11 +105,17 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         await DeletePhotosAsync(photos, cancellationToken);
     }
 
+    private IQueryable<CustomRequest> NeverPaid() =>
+        db.CustomRequests.Where(r => r.OrderId == null || r.Order!.PaymentStatus == PaymentStatuses.Expired);
+
     /// <returns>The photos to delete once the change is saved.</returns>
     private async Task<List<string>> RemoveRequestsAsync(List<CustomRequest> requests, CancellationToken cancellationToken)
     {
         List<int> ids = requests.Select(r => r.Id).ToList();
         db.CustomRequests.RemoveRange(requests);
+        // The prices they never paid keep only what they were for.
+        await db.Orders.Where(o => o.CustomRequestId != null && ids.Contains(o.CustomRequestId.Value) && o.PaymentStatus == PaymentStatuses.Expired)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.CustomerId, "removed").SetProperty(o => o.CustomerNotes, (string?)null), cancellationToken);
         return await db.CustomRequestImages.Where(i => ids.Contains(i.CustomRequestId)).Select(i => i.ImagePath).ToListAsync(cancellationToken);
     }
 
@@ -116,6 +140,10 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         changed = await users.SetUserNameAsync(user, email);
         await db.Conversations.Where(c => c.CustomerId == user.Id)
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.Email, email), cancellationToken);
+        await db.CustomRequests.Where(r => r.CustomerId == user.Id)
+            .ExecuteUpdateAsync(r => r.SetProperty(x => x.Email, email), cancellationToken);
+        await db.NextOrderRequests.Where(r => r.CustomerId == user.Id)
+            .ExecuteUpdateAsync(r => r.SetProperty(x => x.Email, email), cancellationToken);
         string normalized = PickupBroadcastService.NormalizeEmail(email);
         if (!await db.PickupSubscribers.AnyAsync(s => s.Email == normalized, cancellationToken) &&
             await db.PickupSubscribers.FirstOrDefaultAsync(s => s.UserId == user.Id, cancellationToken) is { } alerts)

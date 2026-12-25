@@ -1,4 +1,5 @@
 using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,16 +65,17 @@ public sealed class PickupCutoffNotificationService(
         string? publicOrigin = scope.ServiceProvider.GetRequiredService<IOptions<StripeOptions>>().Value.PublicOrigin;
         TimeProvider clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
-        await scope.ServiceProvider.GetRequiredService<CheckoutHolds>().ReleaseAbandonedAsync(cancellationToken);
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
-
-        await scope.ServiceProvider.GetRequiredService<AccountData>().RemoveOldRequestsAsync(cancellationToken);
-
         DateOnly today = calendar.Today;
-        await notifications.RetryUnsentConfirmationsAsync(today, publicOrigin, cancellationToken);
+        await TryAsync("confirm missed payments", () => scope.ServiceProvider.GetRequiredService<StripeWebhook>().ConfirmMissedPaymentsAsync(cancellationToken));
+        await TryAsync("finish refunds", () => scope.ServiceProvider.GetRequiredService<StripeRefunds>().FinishInterruptedAsync(cancellationToken));
+        await TryAsync("release holds", () => scope.ServiceProvider.GetRequiredService<CheckoutHolds>().ReleaseAbandonedAsync(cancellationToken));
+        await TryAsync("expire prices", () => CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken));
+        await TryAsync("remove old requests", () => scope.ServiceProvider.GetRequiredService<AccountData>().RemoveOldRequestsAsync(cancellationToken));
+        await TryAsync("retry emails", () => notifications.RetryUnsentConfirmationsAsync(today, publicOrigin, cancellationToken));
 
+        // A hidden day still has to be baked for if people paid.
         List<int> closedIds = await db.PickupDays.AsNoTracking()
-            .Where(d => d.IsPublished &&
+            .Where(d => (d.IsPublished || db.Orders.Any(o => o.PickupDate == d.Date && o.PaymentStatus == PaymentStatuses.Paid)) &&
                         d.CutoffNotificationSentAt == null &&
                         d.Date >= today.AddDays(-1) &&
                         (d.OrdersClosedManually || (d.OrderCutoffDate != null && today > d.OrderCutoffDate)))
@@ -83,6 +85,19 @@ public sealed class PickupCutoffNotificationService(
         foreach (int id in closedIds)
         {
             await notifications.SendPickupCutoffSummaryAsync(id, cancellationToken: cancellationToken);
+        }
+
+        // One job failing must not stop the others until the next round.
+        async Task TryAsync(string job, Func<Task> run)
+        {
+            try
+            {
+                await run();
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "The timer could not {Job}", job);
+            }
         }
     }
 }

@@ -99,9 +99,9 @@ public class IndexModel(
         // SQLite can't compare these times itself, so the recent orders are picked out here before their items are read.
         var recentIds = (await db.Orders
                 .Where(o => o.PaymentStatus == PaymentStatuses.Paid)
-                .Select(o => new { o.Id, o.CreatedAt })
+                .Select(o => new { o.Id, o.CreatedAt, o.PaidAt })
                 .ToListAsync())
-            .Where(o => o.CreatedAt >= start)
+            .Where(o => (o.PaidAt ?? o.CreatedAt) >= start)
             .Select(o => o.Id)
             .ToList();
         List<Order> paid = await db.Orders.AsNoTracking()
@@ -111,7 +111,7 @@ public class IndexModel(
         long recorded = await db.ManualPayments
             .Where(p => p.Date >= firstDay && p.Date <= calendar.Today)
             .SumAsync(p => (long)p.AmountCents);
-        return paid.Sum(o => o.TotalCents) + recorded;
+        return paid.Sum(o => o.KeptCents) + recorded;
     }
 
     private async Task<NextBakeSummary?> GetNextBakeAsync()

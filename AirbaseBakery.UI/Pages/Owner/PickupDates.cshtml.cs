@@ -69,7 +69,7 @@ public class PickupDatesModel(
             .ToList();
     }
 
-    public async Task<IActionResult> OnPostToggleOrdersClosedAsync(int id)
+    public async Task<IActionResult> OnPostToggleOrdersClosedAsync(int id, bool? closed = null)
     {
         PickupDay? day = await db.PickupDays.FindAsync(id);
         if (day is null)
@@ -77,15 +77,21 @@ public class PickupDatesModel(
             return NotFound();
         }
 
-        await ToggleOrdersAsync(this, day, db, calendar, notifications);
+        await ToggleOrdersAsync(this, day, closed, db, calendar, notifications);
         return RedirectToPage();
     }
 
     /// <summary>Stops or restarts orders for a day and says what happened. The bake planner has the same button.</summary>
     internal static async Task ToggleOrdersAsync(
-        PageModel page, PickupDay day, StoreDbContext db, StoreCalendar calendar, OrderNotifications notifications)
+        PageModel page, PickupDay day, bool? closed, StoreDbContext db, StoreCalendar calendar, OrderNotifications notifications)
     {
-        day.OrdersClosedManually = !day.OrdersClosedManually;
+        // The button says which way, so pressing it on a page left open can't do the opposite.
+        day.OrdersClosedManually = closed ?? !day.OrdersClosedManually;
+        if (!day.OrdersClosedManually)
+        {
+            day.CutoffNotificationSentAt = null; // The final count comes again when orders really end.
+        }
+
         await db.SaveChangesAsync();
 
         if (day.OrdersClosedManually)
@@ -95,7 +101,10 @@ public class PickupDatesModel(
                 ? null
                 : $"{page.Request.Scheme}://{page.Request.Host}{plannerPath}";
             bool summarySent = await notifications.SendPickupCutoffSummaryAsync(day.Id, plannerUrl);
-            page.TempData.Success(summarySent
+            int paying = await notifications.CountStillPayingAsync(day.Date);
+            page.TempData.Success(paying > 0
+                ? $"Orders stopped for {Format.LongDate(day.Date)}. {Format.Count(paying, "customer")} {(paying == 1 ? "is" : "are")} still paying, so your baking list comes by email once they're done, within the hour."
+                : summarySent
                 ? $"Orders stopped for {Format.LongDate(day.Date)}. Your baking list is in your email."
                 : $"Orders stopped for {Format.LongDate(day.Date)}. The bake planner has your final list.");
         }
@@ -182,6 +191,23 @@ public class PickupDatesModel(
         return RedirectToPage();
     }
 
+    /// <summary>Why a day nobody has paid for yet still can't move or go: someone may be about to pay.</summary>
+    internal static async Task<string?> WhyBusyAsync(StoreDbContext db, DateOnly date)
+    {
+        List<Order> open = await db.Orders.AsNoTracking()
+            .Where(o => o.PickupDate == date && (o.PaymentStatus == PaymentStatuses.Pending || o.PaymentStatus == PaymentStatuses.Refunding))
+            .ToListAsync();
+        return open switch
+        {
+            [] => null,
+            _ when open.Any(o => o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Pending) =>
+                $"A custom order for {Format.LongDate(date)} is waiting for payment. Call the day off to cancel it, or change its price and day in Custom requests.",
+            _ when open.Any(o => o.PaymentStatus == PaymentStatuses.Pending) =>
+                $"Someone is paying for {Format.LongDate(date)} right now. Try again in half an hour, or call the day off.",
+            _ => $"A refund for {Format.LongDate(date)} is still going through. Try again in a few minutes."
+        };
+    }
+
     /// <summary>Custom orders with a price for this day that nobody has paid yet.</summary>
     private IQueryable<CustomRequest> UnpaidQuotes(DateOnly date) => db.CustomRequests.Where(r =>
         r.Status == CustomRequestStatuses.Quoted && r.Order!.PickupDate == date && r.Order.PaymentStatus == PaymentStatuses.Pending);
@@ -189,7 +215,7 @@ public class PickupDatesModel(
     private IQueryable<Order> ToRefund(DateOnly date) => db.Orders.Where(o =>
         o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
 
-    public async Task<IActionResult> OnPostTogglePublishAsync(int id)
+    public async Task<IActionResult> OnPostTogglePublishAsync(int id, bool? show = null)
     {
         PickupDay? day = await db.PickupDays.FindAsync(id);
         if (day is null)
@@ -197,7 +223,7 @@ public class PickupDatesModel(
             return NotFound();
         }
 
-        day.IsPublished = !day.IsPublished;
+        day.IsPublished = show ?? !day.IsPublished;
         await db.SaveChangesAsync();
         TempData.Success(day.IsPublished
             ? $"{Format.LongDate(day.Date)} is on the website now. No email was sent. To tell people, choose More, then Email everyone about it."
@@ -218,6 +244,12 @@ public class PickupDatesModel(
         if (hasPaidOrders)
         {
             TempData.Error($"{Format.LongDate(day.Date)} has paid orders, so it can't be deleted. Call it off instead, and everyone gets their money back.");
+            return RedirectToPage();
+        }
+
+        if (await WhyBusyAsync(db, day.Date) is { } busy)
+        {
+            TempData.Error(busy);
             return RedirectToPage();
         }
 

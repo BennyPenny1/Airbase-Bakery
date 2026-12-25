@@ -15,7 +15,9 @@ public class StripeWebhook(
     IOptions<StripeOptions> options,
     TimeProvider clock,
     OrderNotifications notifications,
-    OrderConfirmationService confirmations)
+    OrderConfirmationService confirmations,
+    StripePaymentIntents stripe,
+    ILogger<StripeWebhook> logger)
 {
     private const int ToleranceSeconds = 300;
 
@@ -23,7 +25,9 @@ public class StripeWebhook(
     [
         EventTypes.PaymentIntentSucceeded,
         EventTypes.PaymentIntentCanceled,
-        EventTypes.ChargeRefunded
+        EventTypes.ChargeRefunded,
+        EventTypes.ChargeDisputeCreated,
+        EventTypes.RefundFailed
     ];
 
     /// <summary>Verifies the Stripe-Signature header and parses the event; null if the signature is missing, wrong or stale.</summary>
@@ -58,6 +62,12 @@ public class StripeWebhook(
             return;
         }
 
+        if (stripeEvent.Data.Object is Dispute or Refund)
+        {
+            await WarnOwnerAsync(stripeEvent, cancellationToken);
+            return;
+        }
+
         if (stripeEvent.Type == EventTypes.ChargeRefunded)
         {
             if (stripeEvent.Data.Object is not Charge charge || string.IsNullOrWhiteSpace(charge.PaymentIntentId))
@@ -65,9 +75,11 @@ public class StripeWebhook(
                 return;
             }
 
+            int attempts = 0;
             await db.Database.CreateExecutionStrategy()
                 .ExecuteAsync(async () =>
                 {
+                    StartOver(ref attempts);
                     await using IDbContextTransaction tx = await db.Database.BeginTransactionAsync(cancellationToken);
                     if (await db.StripeEvents.AnyAsync(x => x.Id == stripeEvent.Id, cancellationToken))
                     {
@@ -93,6 +105,10 @@ public class StripeWebhook(
                             request.Status = CustomRequestStatuses.Refunded;
                         }
                     }
+                    else if (refundedOrder is { PaymentStatus: PaymentStatuses.Paid })
+                    {
+                        refundedOrder.RefundedCents = charge.AmountRefunded; // part of it, so the order still stands
+                    }
 
                     db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
                     await db.SaveChangesAsync(cancellationToken);
@@ -106,21 +122,99 @@ public class StripeWebhook(
             throw new InvalidDataException("Event is not a supported Stripe payment object.");
         }
 
+        await RecordPaymentAsync(intent, stripeEvent.Type, stripeEvent.Id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Confirms orders that were paid but whose webhook never arrived. Asks Stripe itself, so nothing the browser says
+    /// is trusted.
+    /// </summary>
+    public async Task ConfirmMissedPaymentsAsync(CancellationToken cancellationToken = default)
+    {
+        if (!options.Value.IsConfigured)
+        {
+            return;
+        }
+
+        DateTimeOffset longAgo = clock.GetUtcNow() - CheckoutHolds.HoldTime;
+        var waiting = await db.Orders.AsNoTracking()
+            .Where(o => o.PaymentStatus == PaymentStatuses.Pending && o.StripePaymentIntentId != null)
+            .Select(o => new { o.Id, o.CreatedAt, o.StripePaymentIntentId })
+            .ToListAsync(cancellationToken);
+        foreach (var order in waiting.Where(o => o.CreatedAt < longAgo))
+        {
+            try
+            {
+                PaymentIntent intent = await stripe.GetAsync(order.StripePaymentIntentId!, cancellationToken);
+                if (intent.Status == "succeeded")
+                {
+                    logger.LogWarning("Order {OrderId} was paid but Stripe's webhook never arrived. Check the webhook in Stripe", order.Id);
+                    await RecordPaymentAsync(intent, EventTypes.PaymentIntentSucceeded, $"confirmed-{intent.Id}", cancellationToken);
+                }
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Could not check the payment of order {OrderId}", order.Id);
+            }
+        }
+    }
+
+    /// <summary>A customer's bank taking the money back, or a refund that bounced, needs the owner to act in Stripe.</summary>
+    private async Task WarnOwnerAsync(Event stripeEvent, CancellationToken cancellationToken)
+    {
+        string? paymentId = stripeEvent.Data.Object is Dispute dispute ? dispute.PaymentIntentId : ((Refund)stripeEvent.Data.Object).PaymentIntentId;
+        int? orderId = await db.Orders.Where(o => o.StripePaymentIntentId == paymentId && paymentId != null)
+            .Select(o => (int?)o.Id).FirstOrDefaultAsync(cancellationToken);
+        if (orderId is null || await db.StripeEvents.AnyAsync(x => x.Id == stripeEvent.Id, cancellationToken))
+        {
+            return;
+        }
+
+        bool told = stripeEvent.Type == EventTypes.ChargeDisputeCreated
+            ? await notifications.TellOwnerAsync(
+                $"The payment for order #{orderId} is being disputed",
+                $"The customer's bank is asking for the money for order #{orderId} back. Open the payment in Stripe and answer before the date it shows, or the money goes back to them.",
+                cancellationToken)
+            : await notifications.TellOwnerAsync(
+                $"The refund for order #{orderId} didn't arrive",
+                $"Stripe could not send the refund for order #{orderId} to the customer's card. Open the payment in Stripe to see why, and pay them back another way.",
+                cancellationToken);
+        if (told)
+        {
+            db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    private async Task RecordPaymentAsync(PaymentIntent intent, string type, string eventId, CancellationToken cancellationToken)
+    {
         // The execution strategy retries transient Azure SQL failures; the whole transaction is the retry unit.
+        int attempts = 0;
         Order? order = await db.Database.CreateExecutionStrategy()
             .ExecuteAsync(async () =>
             {
+                StartOver(ref attempts);
                 await using IDbContextTransaction transaction =
                     await db.Database.BeginTransactionAsync(cancellationToken);
-                if (await db.StripeEvents.AnyAsync(x => x.Id == stripeEvent.Id, cancellationToken))
+                if (await db.StripeEvents.AnyAsync(x => x.Id == eventId, cancellationToken))
                 {
                     return null;
                 }
 
-                Order order = await FindOrderAsync(intent, cancellationToken) ??
-                              throw new InvalidOperationException("Payment intent is not associated with an order.");
+                if (await FindOrderAsync(intent, cancellationToken) is not { } order)
+                {
+                    // Something else sold through the same Stripe account, such as a payment link.
+                    return intent.Metadata?.ContainsKey("order_id") == true
+                        ? throw new InvalidOperationException("Payment intent is not associated with an order.")
+                        : null;
+                }
+
                 bool wasPaid = order.PaymentStatus == PaymentStatuses.Paid;
-                Apply(order, stripeEvent.Type, intent);
+                Apply(order, type, intent);
+                if (!wasPaid && order.PaymentStatus == PaymentStatuses.Paid)
+                {
+                    order.PaidAt = clock.GetUtcNow();
+                }
 
                 if (!wasPaid && order.PaymentStatus == PaymentStatuses.Paid && order.CustomRequestId is { } reqId)
                 {
@@ -133,7 +227,7 @@ public class StripeWebhook(
                     }
                 }
 
-                db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id, });
+                db.StripeEvents.Add(new StripeEvent { Id = eventId, });
                 await db.SaveChangesAsync(cancellationToken);
 
                 if (!wasPaid &&
@@ -173,6 +267,15 @@ public class StripeWebhook(
         }
     }
 
+
+    /// <summary>A second attempt must not save what the first one had already lined up.</summary>
+    private void StartOver(ref int attempts)
+    {
+        if (attempts++ > 0)
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
 
     private static void Apply(Order order, string type, PaymentIntent paymentIntent)
     {

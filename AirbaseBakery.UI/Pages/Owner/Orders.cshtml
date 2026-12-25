@@ -308,6 +308,11 @@
                             </div>
                         }
                         <div class="mb-3">Total: <strong>@Format.Money(order.TotalCents)</strong>
+                            @if (order.PaymentStatus == PaymentStatuses.Paid && order.RefundedCents > 0)
+                            {
+                                <span class="small">(@Format.Money(order.RefundedCents) of it refunded in Stripe)</span>
+                            }
+
                             <span class="text-muted small">· placed @Format.Timestamp(Clock.Local(order.CreatedAt))</span></div>
 
                         @if (order.PaymentStatus == PaymentStatuses.Paid)
@@ -402,9 +407,9 @@
                                            placeholder="e.g. The oven broke. So sorry!"/>
                                     <button type="submit"
                                             class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
-                                            data-confirm="Refund @Format.Money(order.TotalCents) for order #@order.Id? The money goes back to their card, and the rolls go back on sale.">
+                                            data-confirm="Refund @Format.Money(order.KeptCents) for order #@order.Id? The money goes back to their card, and the rolls go back on sale.">
                                         <icon name="refund" size="14"/>
-                                        <span>Refund @Format.Money(order.TotalCents)</span>
+                                        <span>Refund @Format.Money(order.KeptCents)</span>
                                     </button>
                                 </form>
                             </details>

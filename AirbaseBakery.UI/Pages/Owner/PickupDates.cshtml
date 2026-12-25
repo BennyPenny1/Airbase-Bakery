@@ -151,18 +151,18 @@ else
                             }
                             @if (day.OrdersClosedManually)
                             {
-                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id">
+                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id" asp-route-closed="false">
                                     <button type="submit" class="dropdown-item">Take orders again</button>
                                 </form>
                             }
                             else if (!drop.IsOrderCutoffPassed)
                             {
-                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id">
+                                <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id" asp-route-closed="true">
                                     <button type="submit" class="dropdown-item"
                                             data-confirm="Stop taking orders for @Format.LongDate(day.Date)? The orders you have stay. You can start again any time.">Stop taking orders</button>
                                 </form>
                             }
-                            <form method="post" asp-page-handler="TogglePublish" asp-route-id="@day.Id">
+                            <form method="post" asp-page-handler="TogglePublish" asp-route-id="@day.Id" asp-route-show="@(day.IsPublished ? "false" : "true")">
                                 <button type="submit" class="dropdown-item"
                                         data-confirm="@(day.IsPublished && Model.PaidDates.Contains(day.Date) ? "Hide this date? Nobody new can order. The paid orders you have stay, and nobody is emailed or refunded." : null)">@(day.IsPublished ? "Hide from the website" : "Show on the website (sends no email)")</button>
                             </form>

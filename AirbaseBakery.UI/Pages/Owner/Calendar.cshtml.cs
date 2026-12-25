@@ -74,6 +74,11 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
             });
 
         int? maxOrders = await calendar.GetMaxOrdersPerDayAsync();
+        // Custom orders don't use up the day's limit in the shop.
+        Dictionary<DateOnly, int> counted = await db.Orders.AsNoTracking()
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && !o.IsCustomOrder && o.PickupDate >= from && o.PickupDate < to)
+            .GroupBy(o => o.PickupDate)
+            .ToDictionaryAsync(g => g.Key, g => g.Count());
         Dictionary<DateOnly, int> orders = await db.Orders.AsNoTracking()
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= from && o.PickupDate < to)
             .GroupBy(o => o.PickupDate)
@@ -84,11 +89,11 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         var pickups = orders.Keys.Union(dates.Keys).Order().Select(day =>
         {
             int count = orders.GetValueOrDefault(day);
-            string counted = count == 1 ? "1 order" : $"{count} orders";
+            string label = count == 1 ? "1 order" : $"{count} orders";
             return new
             {
                 id = "pickups-" + Format.Iso(day),
-                title = maxOrders is int most && count >= most ? counted + " (full)" : counted,
+                title = maxOrders is > 0 and var most && counted.GetValueOrDefault(day) >= most ? label + " (full)" : label,
                 start = Format.Iso(day),
                 allDay = true,
                 url = Url.Page("/Owner/Orders", new { pickupDate = Format.Iso(day) }),
@@ -102,7 +107,7 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     }
 
     /// <summary>Calendar click: closes an open day, reopens a closed one.</summary>
-    public async Task<IActionResult> OnPostToggleDayAsync(DateOnly date)
+    public async Task<IActionResult> OnPostToggleDayAsync(DateOnly date, bool? closed = null)
     {
         if (date < calendar.Today)
         {
@@ -110,11 +115,12 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         }
 
         BlockedDate? existing = await db.BlockedDates.FirstOrDefaultAsync(d => d.Date == date);
-        if (existing is null)
+        bool close = closed ?? existing is null;
+        if (close && existing is null)
         {
             db.BlockedDates.Add(new BlockedDate { Date = date, });
         }
-        else
+        else if (!close && existing is not null)
         {
             db.BlockedDates.Remove(existing);
         }
@@ -123,8 +129,8 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         return new JsonResult(
             new
             {
-                date = Format.Iso(date), closed = existing is null,
-                message = existing is null
+                date = Format.Iso(date), closed = close,
+                message = close
                     ? $"{Format.LongDate(date)} is off. Nobody can pick up that day."
                     : $"{Format.LongDate(date)} is a working day again."
             });

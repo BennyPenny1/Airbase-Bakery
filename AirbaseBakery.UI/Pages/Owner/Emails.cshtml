@@ -252,12 +252,15 @@
                                 }
                                 @if (!sub.IsSubscribed)
                                 {
-                                    <div class="small text-muted">Unsubscribed, so they get no emails</div>
+                                    <div class="small text-muted">@(sub.UnsubscribedAt is null ? "Has an account. Gets offers, but no pickup alerts" : "Unsubscribed, so they get no emails")</div>
                                 }
                             </div>
-                            <form method="post" asp-page-handler="RemoveSubscriber" asp-route-id="@sub.Id">
-                                <button type="submit" class="btn btn-link btn-sm text-danger p-0" data-confirm="Remove @sub.Email?">Remove</button>
-                            </form>
+                            @if (sub.UnsubscribedAt is null)
+                            {
+                                <form method="post" asp-page-handler="RemoveSubscriber" asp-route-id="@sub.Id">
+                                    <button type="submit" class="btn btn-link btn-sm text-danger p-0" data-confirm="Stop emailing @sub.Email? They can sign up again themselves.">Remove</button>
+                                </form>
+                            }
                         </li>
                     }
                 </ul>
@@ -291,6 +294,12 @@
                                 @if (!string.IsNullOrWhiteSpace(c.ErrorSummary))
                                 {
                                     <div class="small text-danger">@c.ErrorSummary</div>
+                                }
+                                @if (Model.CanSendRest(c))
+                                {
+                                    <form method="post" asp-page-handler="SendRest" asp-route-id="@c.Id" class="mt-2">
+                                        <button type="submit" class="btn btn-outline-primary btn-sm" data-confirm="Send this email to everyone it hasn't reached? Nobody gets it twice.">Send to the rest</button>
+                                    </form>
                                 }
                             </div>
                             @if (c.Status != CampaignStatuses.Sent)

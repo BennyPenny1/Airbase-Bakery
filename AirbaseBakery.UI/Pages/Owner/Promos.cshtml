@@ -35,6 +35,7 @@
                     <label class="form-label" asp-for="Input.Value">How much off</label>
                     <input class="form-control tabular-nums" asp-for="Input.Value" type="number" step="0.01" min="0.01"
                            placeholder="e.g. 10"/>
+                    <div class="form-text">At least $0.50 always stays to pay, because cards can't be charged less.</div>
                     <span asp-validation-for="Input.Value" class="text-danger small"></span>
                 </div>
             </div>

@@ -184,6 +184,10 @@ public class EmailsModel(
             TempData.Error("Nothing was sent: email isn't set up yet. Ask whoever looks after the site to connect it.");
             return Page();
         }
+        else if (result.AlreadySent)
+        {
+            TempData.Success("That email just went out, so it wasn't sent again.");
+        }
         else if (result.Campaign.RecipientCount == 0)
         {
             TempData.Error(draft.IsForPaidCustomers
@@ -202,6 +206,32 @@ public class EmailsModel(
 
         return RedirectToPage();
     }
+
+    /// <summary>Sends an earlier email to the people it didn't reach.</summary>
+    public async Task<IActionResult> OnPostSendRestAsync(int id)
+    {
+        CampaignSendResult? result = await broadcast.SendRestAsync(id, $"{Request.Scheme}://{Request.Host}");
+        if (result is null)
+        {
+            TempData.Error("That email is already being sent, or its pickup date is gone.");
+        }
+        else if (!result.EmailConfigured)
+        {
+            TempData.Error("Nothing was sent: email isn't set up yet. Ask whoever looks after the site to connect it.");
+        }
+        else if (result.Campaign.FailedCount > 0)
+        {
+            TempData.Error($"It has now reached {result.Campaign.SentCount} of {result.Campaign.RecipientCount}. {result.Campaign.ErrorSummary}");
+        }
+        else
+        {
+            TempData.Success($"Done. It reached all {result.Campaign.SentCount}.");
+        }
+
+        return RedirectToPage();
+    }
+
+    public bool CanSendRest(EmailCampaign campaign) => broadcast.CanSendRest(campaign);
 
     /// <summary>Sends the owner a sample of one customer email.</summary>
     public async Task<IActionResult> OnPostSendSampleAsync(string? key)
@@ -243,9 +273,9 @@ public class EmailsModel(
         PickupSubscriber? sub = await db.PickupSubscribers.FindAsync(id);
         if (sub is not null)
         {
-            db.PickupSubscribers.Remove(sub);
-            await db.SaveChangesAsync();
-            TempData.Success($"Removed {sub.Email}.");
+            // Kept as unsubscribed. Forgetting them would send them the next offer, because they may have an account.
+            await broadcast.UnsubscribeByTokenAsync(sub.UnsubscribeToken);
+            TempData.Success($"{sub.Email} won't get any more alerts or offers.");
         }
 
         return RedirectToPage(null, null, null, "subscribers");
@@ -339,14 +369,6 @@ public class EmailsModel(
             photos.Add(new PickupDateWizardModel.PhotoChoice(p.ImagePath!, p.Name));
         }
 
-        List<GalleryImage> gallery = await db.GalleryImages.AsNoTracking().OrderBy(g => g.SortOrder).ToListAsync();
-        foreach (GalleryImage g in gallery)
-        {
-            if (photos.All(x => x.ImagePath != g.ImagePath))
-            {
-                photos.Add(new PickupDateWizardModel.PhotoChoice(g.ImagePath, string.IsNullOrWhiteSpace(g.Caption) ? g.AltText : g.Caption));
-            }
-        }
         AvailablePhotos = photos;
 
         List<DateOnly> dates = UpcomingPickups.Select(p => p.PickupDay.Date).ToList();

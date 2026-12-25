@@ -50,7 +50,7 @@ public class StripePaymentIntents(StripeClients clients, IOptions<StripeOptions>
             await service.CancelAsync(order.StripePaymentIntentId, cancellationToken: cancellationToken);
             return true;
         }
-        catch (Exception ex) when (ex is StripeException or HttpRequestException)
+        catch (Exception ex) when (ex is StripeException or HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
             try
             {
@@ -59,7 +59,7 @@ public class StripePaymentIntents(StripeClients clients, IOptions<StripeOptions>
                     cancellationToken: cancellationToken);
                 return intent.Status == "canceled";
             }
-            catch (Exception inner) when (inner is StripeException or HttpRequestException)
+            catch (Exception inner) when (inner is StripeException or HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
             {
                 return false;
             }

@@ -15,7 +15,8 @@ public sealed record PickupDayItemSnapshot(
     int? EffectiveCap,
     int MaxOrderableQuantity)
 {
-    public bool IsSoldOut => RemainingStock is <= 0;
+    /// <summary>Fewer left than the smallest order counts too, because nobody could buy those.</summary>
+    public bool IsSoldOut => RemainingStock < Math.Clamp(Product.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
     public bool IsLowStock => !IsSoldOut && RemainingStock is > 0 && (RemainingStock.Value <= 6 || (EffectiveCap is > 0 && RemainingStock.Value * 4 <= EffectiveCap.Value));
     public int PercentRemaining => EffectiveCap is not > 0 ? 100 : Math.Clamp((int)Math.Round((RemainingStock ?? EffectiveCap.Value) * 100.0 / EffectiveCap.Value), 0, 100);
 
@@ -145,7 +146,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         if (!includeUnpublished)
         {
-            query = query.Where(d => d.IsPublished);
+            query = OpenToCustomers(query);
         }
 
         List<PickupDay> days = await query.OrderBy(d => d.Date).ToListAsync(cancellationToken);
@@ -181,7 +182,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         if (!includeUnpublished)
         {
-            query = query.Where(d => d.IsPublished);
+            query = OpenToCustomers(query);
         }
 
         PickupDay? day = await query.FirstOrDefaultAsync(cancellationToken);
@@ -250,11 +251,6 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             return $"Pickup for {pickupDate:dddd, MMMM d} is full. Please choose another pickup date.";
         }
 
-        if (await db.BlockedDates.AnyAsync(x => x.Date == pickupDate, cancellationToken))
-        {
-            return "That pickup date is closed.";
-        }
-
         if (snapshot.PickupDay.MaxTotalRolls is > 0)
         {
             int requestedTotalRolls = quantities.Values.Sum();
@@ -299,6 +295,10 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         return null;
     }
+
+    /// <summary>On the website, and not on a day the owner has taken off.</summary>
+    private IQueryable<PickupDay> OpenToCustomers(IQueryable<PickupDay> days) =>
+        days.Where(d => d.IsPublished && !db.BlockedDates.Any(b => b.Date == d.Date));
 
     /// <summary>Customers never see or order a flavor that is hidden, not priced, or out of season, even on a scheduled date.</summary>
     private static void RemoveUnavailableFlavors(PickupDay day) =>

@@ -224,6 +224,11 @@ public class OrderNotifications(
             return false;
         }
 
+        if (await CountStillPayingAsync(day.Date, cancellationToken) > 0)
+        {
+            return false; // The timer sends it once they have paid or given up.
+        }
+
         List<Order> paidOrders = await db.Orders.AsNoTracking()
             .Include(o => o.Items)
             .Where(o => o.PickupDate == day.Date && o.PaymentStatus == PaymentStatuses.Paid)
@@ -237,7 +242,7 @@ public class OrderNotifications(
             .ToList();
 
         var usd = CultureInfo.GetCultureInfo("en-US");
-        long totalRevenue = paidOrders.Sum(o => o.TotalCents);
+        long totalRevenue = paidOrders.Sum(o => o.KeptCents);
         var parts = new List<string>
         {
             $"Ordering is now closed for {day.Date:dddd, MMMM d, yyyy}" +
@@ -268,6 +273,20 @@ public class OrderNotifications(
             logger.LogWarning(ex, "Failed to send pickup cutoff summary for PickupDay {PickupDayId}", pickupDayId);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Customers on the payment page for a date. A payment a bank takes days over doesn't count, so it can't hold
+    /// everything up.
+    /// </summary>
+    public async Task<int> CountStillPayingAsync(DateOnly date, CancellationToken cancellationToken = default)
+    {
+        DateTimeOffset recent = clock.GetUtcNow() - 3 * CheckoutHolds.HoldTime;
+        List<DateTimeOffset> started = await db.Orders
+            .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder)
+            .Select(o => o.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return started.Count(s => s > recent);
     }
 
     /// <summary>Tells the owner something changed that affects what they bake.</summary>
@@ -458,6 +477,17 @@ public class OrderNotifications(
         foreach (int id in unsent)
         {
             await SendCustomerOrderConfirmationAsync(id, baseOrigin, cancellationToken);
+        }
+
+        List<int> untold = await db.Orders.AsNoTracking()
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.IsCustomOrder && o.NotificationSentAt == null && o.PickupDate >= today)
+            .OrderBy(o => o.Id)
+            .Select(o => o.Id)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+        foreach (int id in untold)
+        {
+            await SendAsync(id, cancellationToken);
         }
     }
 

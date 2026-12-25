@@ -7,10 +7,10 @@
         if (!root || root.dataset.plannerBound) return;
         root.dataset.plannerBound = "true";
 
-        var pickupDayId = root.getAttribute("data-pickup-day-id");
-        if (!pickupDayId) return;
+        var pickupDate = root.getAttribute("data-pickup-date");
+        if (!pickupDate) return;
 
-        var storageKey = "airbase-planner-checked-" + pickupDayId;
+        var storageKey = "airbase-planner-checked-" + pickupDate;
         var checkboxes = Array.prototype.slice.call(root.querySelectorAll("[data-grocery-check]"));
         var progressEl = root.querySelector("[data-grocery-progress]");
         var resetBtn = root.querySelector("[data-grocery-reset]");

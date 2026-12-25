@@ -10,7 +10,6 @@ public static class Labels
         PaymentStatuses.Pending => "Not paid yet",
         PaymentStatuses.Refunding => "Refund on its way",
         PaymentStatuses.Expired => "Not paid, cancelled",
-        PaymentStatuses.Failed => "Payment didn't work",
         _ => status
     };
 

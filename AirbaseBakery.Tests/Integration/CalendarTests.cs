@@ -12,30 +12,6 @@ namespace AirbaseBakery.Tests;
 public class CalendarTests
 {
     [Test]
-    public async Task CartNoticeIsTheLongestOfEachBakesOwnNotice()
-    {
-        using var factory = new StoreFactory();
-        int quick = 0, slow = 0;
-        await factory.WithDbAsync(async db =>
-        {
-            var a = new Product { Name = "Quick", PriceCents = 400, IsAvailable = true, NoticeDaysOverride = 1, };
-            var b = new Product { Name = "Slow", PriceCents = 900, IsAvailable = true, NoticeDaysOverride = 10, };
-            db.Products.AddRange(a, b);
-            await db.SaveChangesAsync();
-            (quick, slow) = (a.Id, b.Id);
-        });
-
-        using IServiceScope scope = factory.Services.CreateScope();
-        StoreCalendar calendar = scope.ServiceProvider.GetRequiredService<StoreCalendar>();
-        int storeDefault = await calendar.GetNoticeDaysAsync();
-        (await calendar.GetNoticeDaysAsync([quick,])).Should().Be(1);
-        (await calendar.GetNoticeDaysAsync([quick, slow,])).Should().Be(10);
-        (await calendar.GetNoticeDaysAsync([])).Should().Be(storeDefault);
-        (await calendar.IsAvailableAsync(calendar.Today.AddDays(5), [slow,])).Should().BeFalse();
-        (await calendar.IsAvailableAsync(calendar.Today.AddDays(5), [quick,])).Should().BeTrue();
-    }
-
-    [Test]
     public async Task CalendarFeedIsNotServedWithoutTheSecretToken()
     {
         using var factory = new StoreFactory();

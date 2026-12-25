@@ -157,7 +157,7 @@
                 {
                     <span class="status-pill status-Draft">Hidden</span>
                 }
-                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? (selected.IsSoldOut ? "If someone cancels, those rolls go back on sale." : "Numbers can still change.") : "These are your final numbers.")</span>
+                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? (selected.IsSoldOut ? "If someone cancels, those rolls go back on sale." : "Numbers can still change.") : Model.StillPaying > 0 ? $"{Format.Count(Model.StillPaying, "customer")} still paying, so these can go up a little." : "These are your final numbers.")</span>
             </div>
 
             <h2 id="planner-status-heading" class="h4 mb-1">
@@ -202,6 +202,7 @@
             {
                 <form method="post" asp-page-handler="ToggleOrdersClosed">
                     <input type="hidden" name="pickupDayId" value="@selected.PickupDay.Id"/>
+                    <input type="hidden" name="closed" value="true"/>
                     <button type="submit"
                             class="btn btn-outline-primary d-inline-flex align-items-center gap-2"
                             data-confirm="Stop taking orders for @Format.LongDate(selected.PickupDay.Date)? The orders you have stay. You can start again any time.">
@@ -214,6 +215,7 @@
             {
                 <form method="post" asp-page-handler="ToggleOrdersClosed">
                     <input type="hidden" name="pickupDayId" value="@selected.PickupDay.Id"/>
+                    <input type="hidden" name="closed" value="false"/>
                     <button type="submit" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
                         <icon name="check" size="16"/>
                         <span>Take orders again</span>
@@ -374,7 +376,7 @@
 </section>
 
 <!-- 2. Aggregated Shopping / Grocery List -->
-<section class="panel" aria-labelledby="shopping-list-heading" data-planner-shopping data-pickup-day-id="@selected.PickupDay.Id">
+<section class="panel" aria-labelledby="shopping-list-heading" data-planner-shopping data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
         <div>
             <h2 id="shopping-list-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
@@ -449,7 +451,7 @@
                                 <label class="grocery-item" data-grocery-item="@item.Key">
                                     <input type="checkbox"
                                            class="form-check-input grocery-checkbox"
-                                           data-grocery-check="@item.Key"/>
+                                           data-grocery-check="@item.Key @PlannerModel.FormatQuantity(item.TotalQuantity)"/>
                                     <span class="grocery-item-body">
                                         <span class="grocery-item-main">
                                             <span class="grocery-item-name">@item.Name</span>

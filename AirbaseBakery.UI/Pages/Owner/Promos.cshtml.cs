@@ -14,6 +14,7 @@ namespace AirbaseBakery.UI.Pages.Owner;
 public class PromosModel(
     StoreDbContext db,
     OrderNotifications notifications,
+    PickupBroadcastService broadcast,
     IOptions<EmailOptions> emailOptions,
     StoreCalendar calendar,
     TimeProvider clock) : PageModel
@@ -198,6 +199,7 @@ public class PromosModel(
             }
             else
             {
+                await broadcast.AddMissingAccountsAsync(cancellationToken);
                 Dictionary<string, string> namesByUserId = await db.CustomerProfiles.AsNoTracking()
                     .ToDictionaryAsync(p => p.UserId, p => p.FullName, cancellationToken);
                 var userList = await db.Users.AsNoTracking()
@@ -205,7 +207,7 @@ public class PromosModel(
                     .Select(u => new { u.Id, Email = u.Email! })
                     .ToListAsync(cancellationToken);
                 var subList = await db.PickupSubscribers.AsNoTracking()
-                    .Select(s => new { s.Email, s.Name, s.IsSubscribed, s.UnsubscribeToken })
+                    .Select(s => new { s.Email, s.Name, s.UnsubscribedAt, s.UnsubscribeToken })
                     .ToListAsync(cancellationToken);
 
                 // Anyone who unsubscribed stays unsubscribed, even if they have an account.
@@ -219,7 +221,7 @@ public class PromosModel(
                         subsByEmail.GetValueOrDefault(u.Email)?.UnsubscribeToken))
                     .Concat(subList.Select(s => new PromoEmailRecipient(s.Email, s.Name, s.UnsubscribeToken)))
                     .DistinctBy(x => x.Email, StringComparer.OrdinalIgnoreCase)
-                    .Where(x => subsByEmail.GetValueOrDefault(x.Email)?.IsSubscribed != false)
+                    .Where(x => subsByEmail.GetValueOrDefault(x.Email)?.UnsubscribedAt is null)
                     .ToList();
             }
 

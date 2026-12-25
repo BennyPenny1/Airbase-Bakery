@@ -80,13 +80,6 @@ public class SalePricingScheduleTests
     }
 
     [Test]
-    public async Task EarliestPickupIsCountedFromTheStoreCalendarDay()
-    {
-        (await Calendar("America/New_York").EarliestPickupAsync()).Should().Be(new DateOnly(2030, 6, 4));
-        (await Calendar().EarliestPickupAsync()).Should().Be(new DateOnly(2030, 6, 5));
-    }
-
-    [Test]
     public async Task OrderKeepsTheSalePriceItWasPlacedAt()
     {
         StoreCalendar calendar = Calendar();

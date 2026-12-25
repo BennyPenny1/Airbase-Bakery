@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AirbaseBakery.Core.Data.Migrations
 {
     [DbContext(typeof(StoreDbContext))]
-    [Migration("20261225040712_InitialCreate")]
+    [Migration("20261225080018_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -200,6 +200,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("ConversationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("EmailFailed")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("FromBakery")
@@ -452,34 +455,25 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.ToTable("EmailCampaigns");
                 });
 
-            modelBuilder.Entity("AirbaseBakery.Core.Models.GalleryImage", b =>
+            modelBuilder.Entity("AirbaseBakery.Core.Models.EmailCampaignDelivery", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("AltText")
+                    b.Property<string>("Email")
                         .IsRequired()
-                        .HasMaxLength(300)
+                        .HasMaxLength(254)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Caption")
-                        .HasMaxLength(300)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ImagePath")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("SortOrder")
+                    b.Property<int>("EmailCampaignId")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SortOrder");
+                    b.HasIndex("EmailCampaignId");
 
-                    b.ToTable("GalleryImages");
+                    b.ToTable("EmailCampaignDelivery");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.ManualPayment", b =>
@@ -544,7 +538,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("CustomBakeNotes")
-                        .HasMaxLength(2000)
+                        .HasMaxLength(5000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("CustomerId")
@@ -643,6 +637,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<DateTimeOffset?>("NotificationSentAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PaymentStatus")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -659,6 +656,9 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<string>("RefundReason")
                         .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("RefundStartedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset?>("RefundedAt")
@@ -915,9 +915,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
-
-                    b.Property<int?>("NoticeDaysOverride")
-                        .HasColumnType("INTEGER");
 
                     b.Property<int>("PriceCents")
                         .HasColumnType("INTEGER");
@@ -1788,8 +1785,7 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.HasOne("AirbaseBakery.Core.Models.Order", "Order")
                         .WithMany()
-                        .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .HasForeignKey("OrderId");
 
                     b.Navigation("CustomRequest");
 
@@ -1853,6 +1849,15 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("PickupDay");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.EmailCampaignDelivery", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.EmailCampaign", null)
+                        .WithMany("Deliveries")
+                        .HasForeignKey("EmailCampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.NextOrderRequest", b =>
@@ -2008,6 +2013,11 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Navigation("Images");
 
                     b.Navigation("RequestedItems");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.EmailCampaign", b =>
+                {
+                    b.Navigation("Deliveries");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.NextOrderRequest", b =>

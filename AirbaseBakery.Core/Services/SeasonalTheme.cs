@@ -8,7 +8,7 @@ namespace AirbaseBakery.Core.Services;
 public sealed record StorefrontSeason(Season Season, DateOnly? BakesOn);
 
 /// <summary>Which season's banner and effect the storefront shows, and the owner's switches for them.</summary>
-public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar)
+public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar, PickupScheduleService schedule)
 {
     /// <summary>Today's season unless the owner turned it off. <paramref name="previewKey"/> shows any season instead.</summary>
     public async Task<StorefrontSeason?> GetAsync(string? previewKey = null, CancellationToken cancellationToken = default)
@@ -19,13 +19,27 @@ public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar)
             return null;
         }
 
+        // Only dates in the season itself, and only while one of its bakes can still be bought.
         DateOnly today = calendar.Today;
-        DateOnly? bakesOn = await db.PickupDays
+        SeasonDates run = season.CurrentOrNext(today);
+        List<DateOnly> candidates = await db.PickupDays
             .Where(d => d.IsPublished && !d.OrdersClosedManually && d.Date >= today &&
                         (d.OrderCutoffDate == null || d.OrderCutoffDate >= today) &&
                         d.Items.Any(i => i.Product!.IsAvailable && i.Product.PriceCents > 0 && i.Product.SeasonKeys.Contains(season.Key)))
-            .MinAsync(d => (DateOnly?)d.Date, cancellationToken);
-        return new StorefrontSeason(season, bakesOn);
+            .Where(d => d.Date >= run.Start && d.Date <= run.End)
+            .OrderBy(d => d.Date)
+            .Select(d => d.Date)
+            .ToListAsync(cancellationToken);
+        foreach (DateOnly date in candidates)
+        {
+            if (await schedule.GetPickupDayAsync(date, cancellationToken: cancellationToken) is { IsOrderable: true } day &&
+                day.Items.Any(i => !i.IsSoldOut && i.Product.SeasonKeys.Contains(season.Key)))
+            {
+                return new StorefrontSeason(season, date);
+            }
+        }
+
+        return new StorefrontSeason(season, null);
     }
 
     public async Task<(bool Enabled, IReadOnlyList<string> DisabledSeasonKeys)> GetSwitchesAsync(

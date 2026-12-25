@@ -136,20 +136,25 @@ public sealed class OrderConfirmationService(StoreDbContext db)
             return secretForThisRequest;
         }
 
-        StoreSettings? settings = await db.StoreSettings.FirstOrDefaultAsync(cancellationToken);
-        if (settings is null)
+        IQueryable<StoreSettings> settings = db.StoreSettings.OrderBy(s => s.Id);
+        if (!await settings.AnyAsync(cancellationToken))
         {
-            settings = new StoreSettings { Id = 1, OrderVerificationSecret = GenerateSecret() };
-            db.StoreSettings.Add(settings);
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        else if (string.IsNullOrWhiteSpace(settings.OrderVerificationSecret))
-        {
-            settings.OrderVerificationSecret = GenerateSecret();
+            db.StoreSettings.Add(new StoreSettings());
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return secretForThisRequest = Convert.FromBase64String(settings.OrderVerificationSecret!);
+        string? secret = await settings.Select(s => s.OrderVerificationSecret).FirstAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(secret))
+        {
+            // Two first orders at once must end up with the same secret, or one customer's code would never check out.
+            string made = GenerateSecret();
+            int first = await settings.Select(s => s.Id).FirstAsync(cancellationToken);
+            await db.StoreSettings.Where(s => s.Id == first && (s.OrderVerificationSecret == null || s.OrderVerificationSecret == ""))
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.OrderVerificationSecret, made), cancellationToken);
+            secret = await settings.Select(s => s.OrderVerificationSecret).FirstAsync(cancellationToken);
+        }
+
+        return secretForThisRequest = Convert.FromBase64String(secret!);
     }
 
     private static string GenerateSecret()

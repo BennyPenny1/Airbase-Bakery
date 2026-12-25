@@ -29,34 +29,6 @@ public class StorefrontFeaturesTests
     }
 
     [Test]
-    public async Task DailyOrderLimitClosesDateOncePaidOrdersReachMax()
-    {
-        (SqliteConnection connection, StoreDbContext db) = CreateDb();
-        await using var _ = connection;
-        await using var __ = db;
-
-        var calendar = new StoreCalendar(db, TimeProvider.System);
-        DateOnly targetDate = calendar.Today.AddDays(5);
-
-        await calendar.SetMaxOrdersPerDayAsync(2);
-        (await calendar.IsAvailableAsync(targetDate)).Should().BeTrue();
-
-        db.Orders.AddRange(
-            new Order { CustomerId = "c1", PickupDate = targetDate, PaymentStatus = PaymentStatuses.Paid, CreatedAt = DateTimeOffset.UtcNow },
-            new Order { CustomerId = "c2", PickupDate = targetDate, PaymentStatus = PaymentStatuses.Pending, CreatedAt = DateTimeOffset.UtcNow });
-        await db.SaveChangesAsync();
-
-        // 1 paid + 1 pending is still under the limit of 2 paid orders.
-        (await calendar.IsAvailableAsync(targetDate)).Should().BeTrue();
-
-        db.Orders.Add(new Order { CustomerId = "c3", PickupDate = targetDate, PaymentStatus = PaymentStatuses.Paid, CreatedAt = DateTimeOffset.UtcNow });
-        await db.SaveChangesAsync();
-
-        (await calendar.IsAvailableAsync(targetDate)).Should().BeFalse();
-        (await calendar.UpcomingFullDatesAsync()).Should().ContainSingle().Which.Should().Be(targetDate);
-    }
-
-    [Test]
     public async Task PausedOrdersRejectsCheckoutWithCustomMessage()
     {
         (SqliteConnection connection, StoreDbContext db) = CreateDb();
@@ -162,7 +134,9 @@ public class StorefrontFeaturesTests
                 new EmailBrand(db, Options.Create(new StripeOptions())),
                 TestPlaces.For(db),
                 NullLogger<OrderNotifications>.Instance),
-            confirmations);
+            confirmations,
+            FakeStripe.Payments(),
+            NullLogger<StripeWebhook>.Instance);
         await webhook.HandleAsync(StripePayloads.Parse(
             StripePayloads.PaymentIntentEvent("evt_promo_1", "payment_intent.succeeded", "pi_promo_1", 800)));
 

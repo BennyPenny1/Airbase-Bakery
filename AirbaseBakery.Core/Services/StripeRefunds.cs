@@ -115,11 +115,21 @@ public sealed class StripeRefunds(
             }
         }
 
+        string? cleanReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (cleanReason?.Length > MaxReasonLength)
+        {
+            cleanReason = cleanReason[..MaxReasonLength];
+        }
+
+        DateTimeOffset startedAt = clock.GetUtcNow();
         // Atomic lock so concurrent requests cannot double-refund the same order.
         int claimed = await db.Orders
             .Where(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid)
             .ExecuteUpdateAsync(
-                s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Refunding),
+                s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Refunding)
+                    .SetProperty(o => o.RefundStartedAt, startedAt)
+                    .SetProperty(o => o.RefundedBy, refundedBy)
+                    .SetProperty(o => o.RefundReason, cleanReason),
                 cancellationToken);
         if (claimed == 0)
         {
@@ -145,7 +155,7 @@ public sealed class StripeRefunds(
                     new RefundCreateOptions
                     {
                         PaymentIntent = order.StripePaymentIntentId,
-                        Amount = order.TotalCents,
+                        Amount = order.KeptCents,
                         Reason = RefundReasons.RequestedByCustomer,
                         Metadata = new Dictionary<string, string>
                         {
@@ -153,10 +163,16 @@ public sealed class StripeRefunds(
                             ["refunded_by"] = refundedBy
                         }
                     },
-                    new RequestOptions { IdempotencyKey = $"refund-{order.StripePaymentIntentId}" },
+                    // A new key each time, because Stripe answers a used one with the old failure. It never pays back
+                    // more than was paid, so trying again can't refund twice.
+                    new RequestOptions { IdempotencyKey = $"refund-{order.StripePaymentIntentId}-{Guid.NewGuid():N}" },
                     cancellationToken);
 
                 stripeRefundId = refund.Id;
+            }
+            catch (StripeException ex) when (ex.StripeError?.Code == "charge_already_refunded")
+            {
+                logger.LogInformation("Order {OrderId} was already refunded in Stripe", order.Id);
             }
             catch (StripeException ex)
             {
@@ -172,13 +188,15 @@ public sealed class StripeRefunds(
             }
         }
 
-        DateTimeOffset refundedAt = clock.GetUtcNow();
-        string? cleanReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
-        if (cleanReason?.Length > MaxReasonLength)
-        {
-            cleanReason = cleanReason[..MaxReasonLength];
-        }
+        return await CompleteAsync(order, isCustomer, stripeRefundId, cancellationToken);
+    }
 
+    /// <summary>Records money that went back, and tells whoever needs to know.</summary>
+    private async Task<RefundResult> CompleteAsync(
+        Order order, bool isCustomer, string? stripeRefundId, CancellationToken cancellationToken)
+    {
+        int orderId = order.Id;
+        DateTimeOffset refundedAt = clock.GetUtcNow();
         await db.Orders
             .Where(o => o.Id == orderId)
             .ExecuteUpdateAsync(
@@ -186,9 +204,7 @@ public sealed class StripeRefunds(
                     .SetProperty(o => o.PaymentStatus, PaymentStatuses.Refunded)
                     .SetProperty(o => o.RefundedAt, refundedAt)
                     .SetProperty(o => o.RefundedCents, order.TotalCents)
-                    .SetProperty(o => o.StripeRefundId, stripeRefundId)
-                    .SetProperty(o => o.RefundedBy, refundedBy)
-                    .SetProperty(o => o.RefundReason, cleanReason),
+                    .SetProperty(o => o.StripeRefundId, stripeRefundId),
                 cancellationToken);
 
         await db.CustomRequests
@@ -207,7 +223,7 @@ public sealed class StripeRefunds(
 
         return new RefundResult(
             true,
-            $"Order #{order.Id} has been refunded ({(order.TotalCents / 100m).ToString("C", Us)})." +
+            $"Order #{order.Id} has been refunded ({(order.KeptCents / 100m).ToString("C", Us)})." +
             (emailed || isCustomer ? string.Empty : " The refund email didn't send, so please let them know yourself."),
             stripeRefundId,
             emailed);
@@ -217,6 +233,45 @@ public sealed class StripeRefunds(
         db.Orders
             .Where(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Refunding)
             .ExecuteUpdateAsync(
-                s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid),
+                s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid)
+                    .SetProperty(o => o.RefundedBy, (string?)null)
+                    .SetProperty(o => o.RefundReason, (string?)null),
                 cancellationToken);
+
+    /// <summary>
+    /// Settles refunds the site was in the middle of when it stopped. Stripe knows whether the money went back:
+    /// if it did the order is refunded, and if not it is an ordinary paid order again.
+    /// </summary>
+    public async Task FinishInterruptedAsync(CancellationToken cancellationToken = default)
+    {
+        if (!stripeOptions.Value.IsConfigured)
+        {
+            return;
+        }
+
+        DateTimeOffset longAgo = clock.GetUtcNow() - TimeSpan.FromMinutes(10);
+        List<Order> stuck = await db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.PaymentStatus == PaymentStatuses.Refunding)
+            .ToListAsync(cancellationToken);
+        foreach (Order order in stuck.Where(o => o.RefundStartedAt is null || o.RefundStartedAt < longAgo))
+        {
+            if (string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
+            {
+                await RevertClaimAsync(order.Id, cancellationToken);
+                continue;
+            }
+
+            StripeList<Refund> refunds = await new RefundService(clients.Create()).ListAsync(
+                new RefundListOptions { PaymentIntent = order.StripePaymentIntentId, Limit = 100 }, cancellationToken: cancellationToken);
+            List<Refund> went = refunds.Data.Where(r => r.Status is not ("failed" or "canceled")).ToList();
+            if (went.Sum(r => r.Amount) < order.TotalCents)
+            {
+                logger.LogWarning("The refund of order {OrderId} never reached Stripe, so it is a paid order again", order.Id);
+                await RevertClaimAsync(order.Id, cancellationToken);
+                continue;
+            }
+
+            await CompleteAsync(order, order.RefundedBy == ByCustomer, went[0].Id, cancellationToken);
+        }
+    }
 }

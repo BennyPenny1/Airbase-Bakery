@@ -389,7 +389,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 .ToDictionaryAsync(u => u.Id, u => u.Email);
 
         // Compute permanent all-time lifetime stats
-        long lifetimeOnline = allPaidOrders.Sum(o => o.TotalCents);
+        long lifetimeOnline = allPaidOrders.Sum(o => o.KeptCents);
         long lifetimeManual = allManual.Sum(p => p.AmountCents);
         long lifetimeBakeCosts =
             allPaidOrders.SelectMany(o => o.Items).Sum(i => (long)(i.UnitCostCents ?? 0) * i.Quantity) +
@@ -397,7 +397,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         long lifetimeOtherExp = allPurchases.Where(p => !p.IncludedInBakeCosts).Sum(p => p.AmountCents);
         LifetimeRevenue = lifetimeOnline + lifetimeManual;
         LifetimeNet = LifetimeRevenue - lifetimeBakeCosts - lifetimeOtherExp;
-        LifetimeRollsSold = allPaidOrders.SelectMany(o => o.Items).Sum(i => i.Quantity) + allManual.Sum(p => p.Quantity);
+        LifetimeRollsSold = allPaidOrders.SelectMany(o => o.Bakes).Sum(i => i.Quantity) + allManual.Sum(p => p.Quantity);
         LifetimeTransactionCount = allPaidOrders.Count + allManual.Count + allPurchases.Count;
 
         bool InRange(DateOnly d) =>
@@ -405,7 +405,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             (!rangeEnd.HasValue || d <= rangeEnd.Value);
 
         List<Order> filteredOrders = allPaidOrders
-            .Where(o => InRange(calendar.DayOf(o.CreatedAt)))
+            .Where(o => InRange(calendar.DayOf(o.SoldAt)))
             .ToList();
         List<ManualPayment> filteredManual = allManual
             .Where(p => InRange(p.Date))
@@ -414,20 +414,26 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             .Where(p => InRange(p.Date))
             .ToList();
 
-        // Build sale lines (with discount proportionally reflected on order total, keeping per-item revenue intact)
+        // A discount or part refund is shared out over the order's lines, so the bakes add up to the sales above.
         var saleLines = new List<SaleLine>();
         foreach (Order order in filteredOrders)
         {
-            DateOnly orderDate = calendar.DayOf(order.CreatedAt);
-            foreach (OrderItem item in order.Items)
+            DateOnly orderDate = calendar.DayOf(order.SoldAt);
+            long left = order.KeptCents;
+            for (int i = 0; i < order.Items.Count; i++)
             {
+                OrderItem item = order.Items[i];
+                long share = i == order.Items.Count - 1 || order.SubtotalCents == 0
+                    ? left
+                    : Math.Min(left, item.GetLineTotalCents() * order.KeptCents / order.SubtotalCents);
+                left -= share;
                 saleLines.Add(new SaleLine(
                     orderDate,
                     item.ProductId,
                     item.ProductName,
-                    item.Quantity,
-                    item.GetLineTotalCents(),
-                    item.UnitCostCents,
+                    item.IsFee ? 0 : item.Quantity,
+                    share,
+                    item.IsFee ? 0 : item.UnitCostCents,
                     "Online",
                     "Stripe (Online)"));
             }
@@ -446,7 +452,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 string.IsNullOrWhiteSpace(mp.PaymentMethod) ? PaymentMethods.Other : mp.PaymentMethod));
         }
 
-        OnlineRevenue = filteredOrders.Sum(o => o.TotalCents);
+        OnlineRevenue = filteredOrders.Sum(o => o.KeptCents);
         RecordedRevenue = filteredManual.Sum(p => p.AmountCents);
         OrderCount = filteredOrders.Count + filteredManual.Count;
 
@@ -467,7 +473,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         var monthKeys = new SortedSet<string>(StringComparer.Ordinal);
         foreach (Order o in filteredOrders)
         {
-            DateOnly d = calendar.DayOf(o.CreatedAt);
+            DateOnly d = calendar.DayOf(o.SoldAt);
             monthKeys.Add($"{d.Year:0000}-{d.Month:00}");
         }
         foreach (ManualPayment mp in filteredManual)
@@ -491,13 +497,13 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
             var mOrders = filteredOrders.Where(o =>
             {
-                DateOnly d = calendar.DayOf(o.CreatedAt);
+                DateOnly d = calendar.DayOf(o.SoldAt);
                 return d.Year == year && d.Month == month;
             }).ToList();
             var mManual = filteredManual.Where(p => p.Date.Year == year && p.Date.Month == month).ToList();
             var mPurchases = Purchases.Where(p => p.Date.Year == year && p.Date.Month == month).ToList();
 
-            long onlineSales = mOrders.Sum(o => o.TotalCents);
+            long onlineSales = mOrders.Sum(o => o.KeptCents);
             long manualSales = mManual.Sum(p => p.AmountCents);
             long discounts = mOrders.Sum(o => o.DiscountCents);
             long bakeCosts =
@@ -505,7 +511,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 mManual.Sum(p => (long)(p.UnitCostCents ?? 0) * p.Quantity);
             long otherExp = mPurchases.Where(p => !p.IncludedInBakeCosts).Sum(p => p.AmountCents);
             long net = onlineSales + manualSales - bakeCosts - otherExp;
-            int rolls = mOrders.SelectMany(o => o.Items).Sum(i => i.Quantity) + mManual.Sum(p => p.Quantity);
+            int rolls = mOrders.SelectMany(o => o.Bakes).Sum(i => i.Quantity) + mManual.Sum(p => p.Quantity);
 
             runningRev += onlineSales + manualSales;
             runningNet += net;
@@ -531,15 +537,15 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         var ledger = new List<LedgerEntry>();
         foreach (Order o in filteredOrders)
         {
-            DateOnly d = calendar.DayOf(o.CreatedAt);
+            DateOnly d = calendar.DayOf(o.SoldAt);
             string itemsDesc = string.Join(", ", o.Items.Select(i => $"{i.Quantity}× {i.ProductName}"));
             if (o.DiscountCents > 0 && !string.IsNullOrWhiteSpace(o.PromoCode))
             {
                 itemsDesc += $" (Promo {o.PromoCode} −{Format.Money(o.DiscountCents)})";
             }
 
-            long? cost = o.Items.All(i => i.UnitCostCents.HasValue)
-                ? o.Items.Sum(i => (long)i.UnitCostCents!.Value * i.Quantity)
+            long? cost = o.Bakes.All(i => i.UnitCostCents.HasValue)
+                ? o.Bakes.Sum(i => (long)i.UnitCostCents!.Value * i.Quantity)
                 : null;
             ledger.Add(new LedgerEntry(
                 d,
@@ -548,7 +554,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 $"Order #{o.Id}",
                 itemsDesc,
                 customerEmails.GetValueOrDefault(o.CustomerId) ?? "Customer",
-                o.TotalCents,
+                o.KeptCents,
                 cost,
                 false));
         }

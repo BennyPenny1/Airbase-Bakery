@@ -112,22 +112,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "GalleryImages",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    ImagePath = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
-                    AltText = table.Column<string>(type: "TEXT", maxLength: 300, nullable: false),
-                    Caption = table.Column<string>(type: "TEXT", maxLength: 300, nullable: true),
-                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_GalleryImages", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "ManualPayments",
                 columns: table => new
                 {
@@ -169,6 +153,8 @@ namespace AirbaseBakery.Core.Data.Migrations
                     DiscountCents = table.Column<long>(type: "INTEGER", nullable: false),
                     IsCustomOrder = table.Column<bool>(type: "INTEGER", nullable: false),
                     CustomRequestId = table.Column<int>(type: "INTEGER", nullable: true),
+                    PaidAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    RefundStartedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
                     RefundedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
                     RefundedCents = table.Column<long>(type: "INTEGER", nullable: false),
                     StripeRefundId = table.Column<string>(type: "TEXT", maxLength: 120, nullable: true),
@@ -249,7 +235,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                     SeasonKeys = table.Column<string>(type: "TEXT", nullable: false),
                     IsFavorite = table.Column<bool>(type: "INTEGER", nullable: false),
                     DisplayOrder = table.Column<int>(type: "INTEGER", nullable: true),
-                    NoticeDaysOverride = table.Column<int>(type: "INTEGER", nullable: true),
                     ServingSize = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
                     Allergens = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
                     Ingredients = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true)
@@ -679,7 +664,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                     Name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
                     Email = table.Column<string>(type: "TEXT", maxLength: 254, nullable: false),
                     TargetPickupDayId = table.Column<int>(type: "INTEGER", nullable: true),
-                    CustomBakeNotes = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    CustomBakeNotes = table.Column<string>(type: "TEXT", maxLength: 5000, nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
                     ArchivedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true)
                 },
@@ -824,8 +809,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                         name: "FK_Conversations_Orders_OrderId",
                         column: x => x.OrderId,
                         principalTable: "Orders",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -876,6 +860,26 @@ namespace AirbaseBakery.Core.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "EmailCampaignDelivery",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    EmailCampaignId = table.Column<int>(type: "INTEGER", nullable: false),
+                    Email = table.Column<string>(type: "TEXT", maxLength: 254, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_EmailCampaignDelivery", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_EmailCampaignDelivery_EmailCampaigns_EmailCampaignId",
+                        column: x => x.EmailCampaignId,
+                        principalTable: "EmailCampaigns",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "NextOrderRequestItems",
                 columns: table => new
                 {
@@ -911,7 +915,8 @@ namespace AirbaseBakery.Core.Data.Migrations
                     ConversationId = table.Column<int>(type: "INTEGER", nullable: false),
                     FromBakery = table.Column<bool>(type: "INTEGER", nullable: false),
                     Body = table.Column<string>(type: "TEXT", maxLength: 4000, nullable: false),
-                    SentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false)
+                    SentAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false),
+                    EmailFailed = table.Column<bool>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -1048,6 +1053,11 @@ namespace AirbaseBakery.Core.Data.Migrations
                 column: "Status");
 
             migrationBuilder.CreateIndex(
+                name: "IX_EmailCampaignDelivery_EmailCampaignId",
+                table: "EmailCampaignDelivery",
+                column: "EmailCampaignId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_EmailCampaigns_CreatedAt",
                 table: "EmailCampaigns",
                 column: "CreatedAt");
@@ -1056,11 +1066,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                 name: "IX_EmailCampaigns_PickupDayId",
                 table: "EmailCampaigns",
                 column: "PickupDayId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_GalleryImages_SortOrder",
-                table: "GalleryImages",
-                column: "SortOrder");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ManualPayments_Date",
@@ -1230,10 +1235,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                 name: "CustomRequestItems");
 
             migrationBuilder.DropTable(
-                name: "EmailCampaigns");
-
-            migrationBuilder.DropTable(
-                name: "GalleryImages");
+                name: "EmailCampaignDelivery");
 
             migrationBuilder.DropTable(
                 name: "ManualPayments");
@@ -1288,6 +1290,9 @@ namespace AirbaseBakery.Core.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "Conversations");
+
+            migrationBuilder.DropTable(
+                name: "EmailCampaigns");
 
             migrationBuilder.DropTable(
                 name: "NextOrderRequests");

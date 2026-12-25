@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
@@ -25,7 +26,6 @@ public class IndexModel(
         bool IsOnSale,
         bool IsSoldOut,
         int MinimumQuantity,
-        int MaxOrderableQuantity,
         string? PickupDateIso,
         Season? Season);
 
@@ -41,6 +41,7 @@ public class IndexModel(
 
     public async Task OnGetAsync()
     {
+        schedule.CurrentCustomerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         // Once orders close for a pickup date, always move on to the next open/orderable pickup date.
         // While orders are paused nothing can be bought, so the page asks for requests instead.
@@ -121,7 +122,6 @@ public class IndexModel(
                     item.IsOnSale,
                     item.IsSoldOut || !NextPickup.IsOrderable,
                     Math.Max(1, item.Product.MinimumQuantity),
-                    Math.Max(Math.Max(1, item.Product.MinimumQuantity), item.MaxOrderableQuantity),
                     pickupIso,
                     item.Product.SeasonOn(NextPickup.PickupDay.Date));
             }).ToList();
@@ -174,7 +174,6 @@ public class IndexModel(
                     onSale,
                     false,
                     Math.Max(1, product.MinimumQuantity),
-                    100,
                     null,
                     product.SeasonOn(today));
             }).ToList();

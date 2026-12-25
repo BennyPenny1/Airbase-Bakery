@@ -20,7 +20,6 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<CustomRequest> CustomRequests => Set<CustomRequest>();
     public DbSet<NextOrderRequest> NextOrderRequests => Set<NextOrderRequest>();
     public DbSet<NextOrderRequestItem> NextOrderRequestItems => Set<NextOrderRequestItem>();
-    public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<CustomRequestImage> CustomRequestImages => Set<CustomRequestImage>();
     public DbSet<Purchase> Purchases => Set<Purchase>();
@@ -60,7 +59,6 @@ public class StoreDbContext : IdentityDbContext
             .WithMany(x => x.Items)
             .HasForeignKey(x => x.OrderId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder.Entity<GalleryImage>().HasIndex(x => x.SortOrder);
         builder.Entity<ProductImage>()
             .HasOne(x => x.Product)
             .WithMany(x => x.Images)
@@ -99,6 +97,11 @@ public class StoreDbContext : IdentityDbContext
             .HasForeignKey(x => x.PickupDayId)
             .OnDelete(DeleteBehavior.SetNull);
         builder.Entity<EmailCampaign>().HasIndex(x => x.CreatedAt);
+        builder.Entity<EmailCampaign>()
+            .HasMany(x => x.Deliveries)
+            .WithOne()
+            .HasForeignKey(x => x.EmailCampaignId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.Entity<Conversation>().HasIndex(x => x.Token).IsUnique();
         builder.Entity<Conversation>().HasIndex(x => x.CustomerId);
@@ -108,7 +111,8 @@ public class StoreDbContext : IdentityDbContext
             .HasOne(x => x.Order)
             .WithMany()
             .HasForeignKey(x => x.OrderId)
-            .OnDelete(DeleteBehavior.SetNull);
+            // An order already reaches a conversation through its custom request. SQL Server versions differ on two such paths.
+            .OnDelete(DeleteBehavior.ClientSetNull);
         builder.Entity<Conversation>()
             .HasOne(x => x.CustomRequest)
             .WithMany()

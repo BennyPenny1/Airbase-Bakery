@@ -17,6 +17,15 @@
                          model='new ButtonModel("Return to the shop", Variant: "primary", AspPage: "/Catalog")'/>
             </div>
         }
+        else if (Model.LinkWorks)
+        {
+            <h1 class="h3 mb-3">Stop getting my emails?</h1>
+            <p class="mb-4">You won't hear about new pickup dates or offers any more. Emails about your own orders still come.</p>
+            <form method="post" class="d-flex justify-content-center">
+                <input type="hidden" asp-for="Token"/>
+                <button type="submit" class="btn btn-primary">Unsubscribe</button>
+            </form>
+        }
         else
         {
             <div class="mb-3">

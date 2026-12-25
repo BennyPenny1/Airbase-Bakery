@@ -105,7 +105,7 @@ public sealed class Conversations(
     /// <summary>Adds the customer's message and lets the owner know, once, until they answer.</summary>
     public async Task FromCustomerAsync(Conversation conversation, string body, string ownerUrl, CancellationToken cancellationToken = default)
     {
-        if (!await SaveAsync(conversation, body, false, cancellationToken))
+        if (!(await SaveAsync(conversation, body, false, cancellationToken)).IsNew)
         {
             return;
         }
@@ -140,17 +140,25 @@ public sealed class Conversations(
     /// <summary>Adds the bakery's message and emails it to the customer. False when the email couldn't be sent.</summary>
     public async Task<bool> FromBakeryAsync(Conversation conversation, string body, string customerUrl, CancellationToken cancellationToken = default)
     {
-        if (!await SaveAsync(conversation, body, true, cancellationToken))
+        (ConversationMessage message, bool isNew) = await SaveAsync(conversation, body, true, cancellationToken);
+        if (!isNew && !message.EmailFailed)
         {
             return true;
         }
 
         await db.Conversations.Where(c => c.Id == conversation.Id)
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, false).SetProperty(x => x.CustomerUnread, true), cancellationToken);
-        return !string.IsNullOrWhiteSpace(conversation.Email) &&
-               await SendAsync(
-                   CustomerEmails.MessageForCustomer(conversation, body.Trim(), customerUrl, await brand.GetLookAsync(cancellationToken)),
-                   conversation, cancellationToken);
+        bool sent = !string.IsNullOrWhiteSpace(conversation.Email) &&
+                    await SendAsync(
+                        CustomerEmails.MessageForCustomer(conversation, body.Trim(), customerUrl, await brand.GetLookAsync(cancellationToken)),
+                        conversation, cancellationToken);
+        if (sent == message.EmailFailed)
+        {
+            await db.ConversationMessages.Where(m => m.Id == message.Id)
+                .ExecuteUpdateAsync(m => m.SetProperty(x => x.EmailFailed, !sent), cancellationToken);
+        }
+
+        return sent;
     }
 
     private async Task<Conversation> AddAsync(Conversation conversation, CancellationToken cancellationToken)
@@ -174,8 +182,8 @@ public sealed class Conversations(
         }
     }
 
-    /// <summary>False when this is the same message again, from a second click on Send.</summary>
-    private async Task<bool> SaveAsync(Conversation conversation, string body, bool fromBakery, CancellationToken cancellationToken)
+    /// <summary>Not new when this is the same message again, from a second click on Send.</summary>
+    private async Task<(ConversationMessage Message, bool IsNew)> SaveAsync(Conversation conversation, string body, bool fromBakery, CancellationToken cancellationToken)
     {
         body = body.Trim();
         DateTimeOffset now = clock.GetUtcNow();
@@ -185,18 +193,19 @@ public sealed class Conversations(
             .FirstOrDefaultAsync(cancellationToken);
         if (last is not null && last.FromBakery == fromBakery && last.Body == body && now - last.SentAt < TimeSpan.FromMinutes(1))
         {
-            return false;
+            return (last, false);
         }
 
-        db.ConversationMessages.Add(new ConversationMessage
+        var message = new ConversationMessage
         {
             ConversationId = conversation.Id,
             FromBakery = fromBakery,
             Body = body,
             SentAt = now
-        });
+        };
+        db.ConversationMessages.Add(message);
         await db.SaveChangesAsync(cancellationToken);
-        return true;
+        return (message, true);
     }
 
     private async Task<bool> SendAsync(EmailMessage message, Conversation conversation, CancellationToken cancellationToken)

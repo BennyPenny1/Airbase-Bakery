@@ -79,7 +79,7 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
 
         foreach (Order order in orders)
         {
-            string items = string.Join(", ", order.Items.Select(i => $"{i.Quantity}× {i.ProductName}"));
+            string items = string.Join(", ", order.Bakes.Select(i => $"{i.Quantity}× {i.ProductName}"));
             AllDay(
                 Line,
                 $"order-{order.Id}@airbasebakery",
@@ -97,7 +97,7 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
     /// <summary>One customer's pickup, for the "Add to calendar" button on their confirmation.</summary>
     public static string BuildPickup(Order order, PickupPlace place, string? confirmationCode, DateTimeOffset now)
     {
-        string items = string.Join(", ", order.Items.Select(i => $"{i.Quantity}× {i.ProductName}"));
+        string items = string.Join(", ", order.Bakes.Select(i => $"{i.Quantity}× {i.ProductName}"));
         var ics = new StringBuilder();
         void Line(string text) => ics.Append(Fold(text)).Append("\r\n");
 

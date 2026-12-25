@@ -34,7 +34,8 @@ public sealed record EmailDraft(
 /// <summary>One address and the links that are personal to it. <c>Source</c> identifies it in logs.</summary>
 public sealed record EmailRecipient(string Email, string ActionUrl, string? UnsubscribeUrl, string Source);
 
-public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfigured);
+/// <param name="AlreadySent">The same email went out moments ago, so nothing was sent this time.</param>
+public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfigured, bool AlreadySent = false);
 
 /// <summary>
 /// Manages pickup-date notification subscribers, composes rich HTML/plain-text pickup drop emails,
@@ -60,6 +61,12 @@ public class PickupBroadcastService(
         CancellationToken cancellationToken = default)
     {
         string normalized = NormalizeEmail(email);
+        // Someone signed in can type another person's address. That one stays theirs.
+        if (userId is not null && !await db.Users.AnyAsync(u => u.Id == userId && u.Email!.ToLower() == normalized, cancellationToken))
+        {
+            userId = null;
+        }
+
         PickupSubscriber? existing = await db.PickupSubscribers
             .FirstOrDefaultAsync(x => x.Email == normalized, cancellationToken);
 
@@ -103,7 +110,7 @@ public class PickupBroadcastService(
     {
         string normalized = NormalizeEmail(email);
         PickupSubscriber? existing = await db.PickupSubscribers
-            .FirstOrDefaultAsync(x => x.UserId == userId || x.Email == normalized, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Email == normalized, cancellationToken);
 
         if (subscribed)
         {
@@ -111,18 +118,46 @@ public class PickupBroadcastService(
             return;
         }
 
-        if (existing is not null)
+        if (existing is null)
         {
-            existing.IsSubscribed = false;
-            existing.UnsubscribedAt = clock.GetUtcNow();
-            if (string.IsNullOrEmpty(existing.UserId))
+            // Remembered, so offers to every account leave them out too.
+            db.PickupSubscribers.Add(existing = new PickupSubscriber
             {
-                existing.UserId = userId;
-            }
-
-            await db.SaveChangesAsync(cancellationToken);
+                Email = normalized, UnsubscribeToken = GenerateToken(), SubscribedAt = clock.GetUtcNow()
+            });
         }
+
+        existing.IsSubscribed = false;
+        existing.UnsubscribedAt = clock.GetUtcNow();
+        existing.UserId = userId;
+        await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Gives accounts that never chose anything about emails an unsubscribe link of their own. They get offers but no
+    /// pickup alerts until they sign up, and nothing at all once they unsubscribe.
+    /// </summary>
+    public async Task AddMissingAccountsAsync(CancellationToken cancellationToken = default)
+    {
+        HashSet<string> known = [.. await db.PickupSubscribers.Select(s => s.Email).ToListAsync(cancellationToken)];
+        var accounts = await db.Users.Where(u => u.Email != null).Select(u => new { u.Id, u.Email }).ToListAsync(cancellationToken);
+        foreach (var account in accounts)
+        {
+            string address = NormalizeEmail(account.Email!);
+            if (known.Add(address))
+            {
+                db.PickupSubscribers.Add(new PickupSubscriber
+                {
+                    Email = address, UserId = account.Id, IsSubscribed = false, UnsubscribeToken = GenerateToken(), SubscribedAt = clock.GetUtcNow()
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<bool> IsUnsubscribeLinkAsync(string? token, CancellationToken cancellationToken = default) =>
+        db.PickupSubscribers.AnyAsync(x => token != null && x.UnsubscribeToken == token.Trim(), cancellationToken);
 
     public async Task<bool> UnsubscribeByTokenAsync(string token, CancellationToken cancellationToken = default)
     {
@@ -207,12 +242,17 @@ public class PickupBroadcastService(
             throw new ArgumentException("Emailing paid customers needs a pickup date.", nameof(draft));
         }
 
+        // A second click, or the page sent again after a slow answer, must not email everyone twice.
+        EmailCampaign? latest = await db.EmailCampaigns.AsNoTracking().OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
+        if (latest is not null && latest.Status != CampaignStatuses.Failed && latest.RecipientCount > 0 &&
+            clock.GetUtcNow() - latest.CreatedAt < JustNow &&
+            (latest.Subject, latest.MessageBody, latest.Audience, latest.PickupDayId) == (draft.Subject.Trim(), draft.MessageBody.Trim(), draft.Audience, draft.PickupDayId))
+        {
+            return new CampaignSendResult(latest, true, true);
+        }
+
         string cleanOrigin = origin.TrimEnd('/');
-        List<EmailRecipient> recipients = draft.IsForPaidCustomers
-            ? (await GetPaidCustomersAsync([pickupDay!.PickupDay.Date], cancellationToken))
-                .Select(c => new EmailRecipient(c.Email, cleanOrigin + c.OrderPath, null, $"order {c.OrderId}"))
-                .ToList()
-            : await GetSubscriberRecipientsAsync(cleanOrigin, pickupDay, cancellationToken);
+        List<EmailRecipient> recipients = await GetRecipientsAsync(draft, pickupDay, cleanOrigin, cancellationToken);
 
         var campaign = new EmailCampaign
         {
@@ -253,27 +293,106 @@ public class PickupBroadcastService(
             return new CampaignSendResult(campaign, false);
         }
 
-        EmailLook look = await brand.GetLookAsync(cancellationToken);
-        IReadOnlyList<EmailDeliveryException?> failures = await emailDelivery.SendAllAsync(
-            recipients
-                .Select(r => Compose(draft, campaign.Subject, pickupDay, cleanOrigin, r, look))
-                .ToList(),
-            cancellationToken);
-        foreach ((EmailRecipient recipient, EmailDeliveryException? failure) in recipients.Zip(failures))
+        await DeliverAsync(campaign, draft, pickupDay, cleanOrigin, recipients, cancellationToken);
+        return new CampaignSendResult(campaign, true);
+    }
+
+    private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(5);
+
+    /// <summary>Whether part of a mailing is still waiting to go out. One being sent right now is left alone.</summary>
+    public bool CanSendRest(EmailCampaign campaign) =>
+        campaign.Status is CampaignStatuses.PartialFailure or CampaignStatuses.Failed ||
+        (campaign.Status == CampaignStatuses.Draft && clock.GetUtcNow() - campaign.CreatedAt > 2 * JustNow);
+
+    /// <summary>
+    /// Sends a mailing to everyone it hasn't reached yet, for when the day's sending limit ran out. Null when there is
+    /// nothing left to do or its pickup date is gone.
+    /// </summary>
+    public async Task<CampaignSendResult?> SendRestAsync(int campaignId, string origin, CancellationToken cancellationToken = default)
+    {
+        EmailCampaign? campaign = await db.EmailCampaigns.Include(c => c.Deliveries).FirstOrDefaultAsync(c => c.Id == campaignId, cancellationToken);
+        if (campaign is null || !CanSendRest(campaign))
         {
-            if (failure is not null)
+            return null;
+        }
+
+        if (!IsEmailConfigured)
+        {
+            return new CampaignSendResult(campaign, false);
+        }
+
+        var draft = new EmailDraft(
+            campaign.Subject, campaign.Headline ?? campaign.Subject, campaign.MessageBody, campaign.PickupDayId, campaign.HeroImagePath,
+            campaign.CtaLabel, campaign.IncludeMenu, campaign.IncludePickupInfo, campaign.Audience);
+        PickupDaySnapshot? pickupDay = draft.PickupDayId is { } dayId ? await schedule.GetPickupDayByIdAsync(dayId, cancellationToken) : null;
+        if (draft.IsForPaidCustomers && pickupDay is null)
+        {
+            return null;
+        }
+
+        // Only one click gets to send it.
+        string was = campaign.Status;
+        DateTimeOffset now = clock.GetUtcNow();
+        if (await db.EmailCampaigns.Where(c => c.Id == campaignId && c.Status == was && c.CreatedAt == campaign.CreatedAt)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, CampaignStatuses.Draft).SetProperty(c => c.CreatedAt, now), cancellationToken) == 0)
+        {
+            return null;
+        }
+
+        campaign.CreatedAt = now;
+        string cleanOrigin = origin.TrimEnd('/');
+        HashSet<string> reached = campaign.Deliveries.Select(d => NormalizeEmail(d.Email)).ToHashSet();
+        List<EmailRecipient> rest = (await GetRecipientsAsync(draft, pickupDay, cleanOrigin, cancellationToken))
+            .Where(r => !reached.Contains(NormalizeEmail(r.Email)))
+            .ToList();
+        campaign.RecipientCount = reached.Count + rest.Count;
+        await DeliverAsync(campaign, draft, pickupDay, cleanOrigin, rest, cancellationToken);
+        return new CampaignSendResult(campaign, true);
+    }
+
+    private async Task<List<EmailRecipient>> GetRecipientsAsync(
+        EmailDraft draft, PickupDaySnapshot? pickupDay, string origin, CancellationToken cancellationToken) =>
+        draft.IsForPaidCustomers
+            ? (await GetPaidCustomersAsync([pickupDay!.PickupDay.Date], cancellationToken))
+                .Select(c => new EmailRecipient(c.Email, origin + c.OrderPath, null, $"order {c.OrderId}"))
+                .ToList()
+            : await GetSubscriberRecipientsAsync(origin, pickupDay, cancellationToken);
+
+    /// <summary>Sends in batches and notes who was reached after each, so stopping halfway loses nothing.</summary>
+    private async Task DeliverAsync(
+        EmailCampaign campaign, EmailDraft draft, PickupDaySnapshot? pickupDay, string origin, List<EmailRecipient> recipients, CancellationToken cancellationToken)
+    {
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
+        EmailDeliveryException? problem = null;
+        foreach (EmailRecipient[] batch in recipients.Chunk(ResendEmailDelivery.MaxBatchSize))
+        {
+            IReadOnlyList<EmailDeliveryException?> failures = await emailDelivery.SendAllAsync(
+                batch.Select(r => Compose(draft, campaign.Subject, pickupDay, origin, r, look)).ToList(), cancellationToken);
+            foreach ((EmailRecipient recipient, EmailDeliveryException? failure) in batch.Zip(failures))
             {
+                if (failure is null)
+                {
+                    campaign.Deliveries.Add(new EmailCampaignDelivery { Email = recipient.Email });
+                    continue;
+                }
+
+                problem ??= failure;
                 logger.LogError(failure, "Campaign {CampaignId} failed for {Recipient}", campaign.Id, recipient.Source);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            if (failures.All(f => f is not null))
+            {
+                break; // The limit is used up or the service is down, so the next batch would fail too.
             }
         }
 
-        int failed = failures.Count(f => f is not null);
-        int sent = recipients.Count - failed;
-
+        int sent = campaign.Deliveries.Count;
+        int failed = campaign.RecipientCount - sent;
         campaign.SentCount = sent;
         campaign.FailedCount = failed;
         campaign.SentAt = clock.GetUtcNow();
-        campaign.ErrorSummary = failures.FirstOrDefault(f => f is not null)?.Message;
+        campaign.ErrorSummary = problem?.Message;
         campaign.Status = failed == 0
             ? CampaignStatuses.Sent
             : sent > 0
@@ -290,7 +409,6 @@ public class PickupBroadcastService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return new CampaignSendResult(campaign, true);
     }
 
     /// <summary>How many people a paid-customer email would reach for each date.</summary>
@@ -502,8 +620,6 @@ public class PickupBroadcastService(
 
         return string.Join("\n", lines);
     }
-
-    private static string Encode(string value) => WebUtility.HtmlEncode(value);
 
     private static string GenerateToken() =>
         Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();

@@ -34,7 +34,7 @@
         if (past && !pickup) return;
         const [year, month, day] = iso.split("-").map(Number);
         const title = new Date(year, month - 1, day).toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"});
-        const toggle = (label, primary) => ({label, primary, run: () => save(toggleUrl, {date: iso})});
+        const toggle = (label, primary) => ({label, primary, run: () => save(toggleUrl, {date: iso, closed: !closed.has(iso)})});
         if (pickup) {
             const actions = [{label: "See orders", href: pickup.url, primary: true}];
             if (pickup.editUrl && !past) actions.push({label: "Edit pickup date", href: pickup.editUrl});

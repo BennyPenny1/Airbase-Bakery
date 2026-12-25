@@ -93,6 +93,12 @@ public class ProductsModel(StoreDbContext db, ImageUploads images) : PageModel
             return NotFound();
         }
 
+        if (await db.CustomRequestItems.AnyAsync(i => i.ProductId == id))
+        {
+            TempData.Error($"{product.Name} is part of a custom request, so it can't be deleted. Put it away instead, and customers won't see it.");
+            return RedirectToPage();
+        }
+
         db.Products.Remove(product);
         await db.SaveChangesAsync();
         // Past orders keep their own copy of the name and price, so deleting a listing never changes order history.

@@ -25,7 +25,6 @@ public sealed class PickupDateStatus
         _ when daysOff.Contains(day.PickupDay.Date) => ("Day off", "status-SoldOut"),
         { IsOrderCutoffPassed: true } => ("Orders closed", "status-Collected"),
         { IsSoldOut: true } => ("Sold out", "status-SoldOut"),
-        { IsAtOrderCapacity: true } => ("Full", "status-SoldOut"),
         _ when ordersPaused => ("Orders are paused", "status-SoldOut"),
         _ => ("Taking orders", "status-Published")
     };

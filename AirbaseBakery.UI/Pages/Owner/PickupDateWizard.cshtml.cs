@@ -370,6 +370,14 @@ public class PickupDateWizardModel(
             Input.FreeRefundDeadlineDate = null;
         }
 
+        bool filledCutoff = Input.OrderCutoffDate is null && Input.Date.HasValue;
+        if (filledCutoff)
+        {
+            // Without one, people could order until midnight on the pickup day itself.
+            DateOnly usual = Input.Date!.Value.AddDays(-DefaultCutoffGap);
+            Input.OrderCutoffDate = usual >= Today ? usual : Input.Date.Value < Today ? Input.Date.Value : Today;
+        }
+
         bool filledRefundDeadline = Input.AllowFreeRefunds && Input.FreeRefundDeadlineDate is null && Input.Date.HasValue;
         if (filledRefundDeadline)
         {
@@ -394,7 +402,7 @@ public class PickupDateWizardModel(
                 ModelState.AddModelError("Input.Date", "You already have a pickup on that day. Edit that one instead.");
             }
 
-            if (!IsEditing && DaysOff.Contains(Input.Date.Value))
+            if (Input.Date != SavedDate && DaysOff.Contains(Input.Date.Value))
             {
                 ModelState.AddModelError("Input.Date", $"{Format.LongDate(Input.Date.Value)} is a day off. Pick another day, or reopen it on the calendar first.");
             }
@@ -416,6 +424,10 @@ public class PickupDateWizardModel(
                     ModelState.AddModelError(
                         "Input.Date",
                         $"{paid} paid order{(paid == 1 ? " is" : "s are")} already booked for {Format.LongDate(oldDate.Value)}, so the day can't move. Everything else can change.");
+                }
+                else if (oldDate != Input.Date && await PickupDatesModel.WhyBusyAsync(db, oldDate.Value) is { } busy)
+                {
+                    ModelState.AddModelError("Input.Date", busy);
                 }
             }
 
@@ -478,6 +490,11 @@ public class PickupDateWizardModel(
             if (sel.MaxPerOrder is < 1)
             {
                 ModelState.AddModelError(string.Empty, $"{product.Name}: the most one customer can buy must be at least 1, or blank for no limit.");
+            }
+
+            if (product.MinimumQuantity > 1 && (sel.MaxPerOrder is > 0 and var perCustomer && perCustomer < product.MinimumQuantity || sel.StockLimit is > 0 and var canMake && canMake < product.MinimumQuantity))
+            {
+                ModelState.AddModelError(string.Empty, $"{product.Name}: the smallest order is {product.MinimumQuantity} rolls, so nobody could buy it with that limit.");
             }
 
             int effectivePriceCents = product.PriceCents;
@@ -565,12 +582,25 @@ public class PickupDateWizardModel(
 
             var before = (pickupDay.PickupWindow, pickupDay.Location, pickupDay.Instructions);
             Apply(pickupDay, Input.Date!.Value, selectedItems, catalogById);
+            if (before.PickupWindow != pickupDay.PickupWindow && before.PickupWindow is not null)
+            {
+                // Custom orders for the day that had the day's hours move with it.
+                await db.CustomRequests
+                    .Where(r => r.ApprovedPickupDate == pickupDay.Date && r.ApprovedPickupWindow == before.PickupWindow && r.ApprovedPickupLocation == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(r => r.ApprovedPickupWindow, pickupDay.PickupWindow));
+            }
+
             detailsChanged = before != (pickupDay.PickupWindow, pickupDay.Location, pickupDay.Instructions);
             successMsg = $"Saved {Format.LongDate(pickupDay.Date)}.";
         }
         else
         {
             (pickupDay, successMsg) = AddDates(selectedItems, catalogById);
+        }
+
+        if (filledCutoff)
+        {
+            successMsg += $" The last day to order is {Format.ShortDate(pickupDay.OrderCutoffDate!.Value)}.";
         }
 
         if (filledRefundDeadline)
@@ -688,6 +718,11 @@ public class PickupDateWizardModel(
         day.PickupWindow = FormatWindow(Input.StartTime, Input.EndTime, Input.PickupWindow);
         day.OrderCutoffDate = Input.OrderCutoffDate?.AddDays(shift);
         day.FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate?.AddDays(shift);
+        if (day.OrderCutoffDate >= Today && !day.OrdersClosedManually)
+        {
+            day.CutoffNotificationSentAt = null; // People can order again, so the final count comes again too.
+        }
+
         day.MaxTotalRolls = Input.MaxTotalRolls;
         day.Location = Input.Location!.Trim();
         day.Instructions = Input.Instructions!.Trim();

@@ -15,6 +15,9 @@ public class PlannerModel(
     PickupScheduleService schedule,
     OrderNotifications notifications) : PageModel
 {
+    /// <summary>Customers on the payment page, whose rolls may still be added.</summary>
+    public int StillPaying { get; private set; }
+
     public enum OrderingStatusState
     {
         Open,
@@ -145,7 +148,8 @@ public class PlannerModel(
         TotalPaidOrderCount = paidOrders.Count;
         RegularPaidOrderCount = paidOrders.Count(o => !o.IsCustomOrder);
         CustomPaidOrderCount = paidOrders.Count(o => o.IsCustomOrder);
-        TotalPaidRevenueCents = paidOrders.Sum(o => o.TotalCents);
+        StillPaying = await notifications.CountStillPayingAsync(Selected.PickupDay.Date);
+        TotalPaidRevenueCents = paidOrders.Sum(o => o.KeptCents);
 
         Dictionary<int, (int Regular, int Custom)> rollsByProductId = new();
         Dictionary<string, (string DisplayName, int Regular, int Custom)> unlinkedByName = new(StringComparer.OrdinalIgnoreCase);
@@ -262,7 +266,7 @@ public class PlannerModel(
         BuildShoppingList(rows, productsById);
     }
 
-    public async Task<IActionResult> OnPostToggleOrdersClosedAsync(int pickupDayId)
+    public async Task<IActionResult> OnPostToggleOrdersClosedAsync(int pickupDayId, bool? closed = null)
     {
         PickupDay? day = await db.PickupDays.FindAsync(pickupDayId);
         if (day is null)
@@ -270,7 +274,7 @@ public class PlannerModel(
             return NotFound();
         }
 
-        await PickupDatesModel.ToggleOrdersAsync(this, day, db, calendar, notifications);
+        await PickupDatesModel.ToggleOrdersAsync(this, day, closed, db, calendar, notifications);
         return RedirectToPage(new { pickupDayId = day.Id });
     }
 

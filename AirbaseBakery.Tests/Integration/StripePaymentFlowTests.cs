@@ -81,7 +81,7 @@ public class StripePaymentFlowTests
 
         Dictionary<int, string> statuses = await factory.QueryDbAsync(db => db.Orders.ToDictionaryAsync(o => o.Id, o => o.PaymentStatus));
         statuses[abandoned].Should().Be(PaymentStatuses.Expired);
-        statuses[paidAtStripe].Should().Be(PaymentStatuses.Pending, "the webhook will mark it paid");
+        statuses[paidAtStripe].Should().Be(PaymentStatuses.Pending, "letting go of rolls never decides that something is paid");
         statuses[recent].Should().Be(PaymentStatuses.Pending);
     }
 

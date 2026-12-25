@@ -160,8 +160,12 @@ public class PickupDropsEmailsAndContactTests
         PickupSubscriber sub = await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync());
         sub.IsSubscribed.Should().BeTrue();
 
-        string unsubPage = await customer.GetStringAsync($"/Unsubscribe?token={sub.UnsubscribeToken}");
-        unsubPage.Should().Contain("You've been unsubscribed");
+        string link = $"/Unsubscribe?token={sub.UnsubscribeToken}";
+        (await customer.GetStringAsync(link)).Should().Contain("Stop getting my emails?");
+        (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync())).IsSubscribed.Should().BeTrue("mail programs open links to check them");
+
+        using HttpResponseMessage pressed = await customer.PostFormAsync(link, new Dictionary<string, string> { ["Token"] = sub.UnsubscribeToken });
+        (await pressed.Content.ReadAsStringAsync()).Should().Contain("You've been unsubscribed");
 
         (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync())).IsSubscribed.Should().BeFalse();
 

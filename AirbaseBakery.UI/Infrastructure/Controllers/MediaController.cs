@@ -22,8 +22,7 @@ public class MediaController(StoreDbContext db, ImageUploads images) : Controlle
             return NotFound();
         }
 
-        bool isPublic = await db.GalleryImages.AnyAsync(x => x.ImagePath == name, cancellationToken) ||
-                        await db.Products.AnyAsync(x => (x.ImagePath == name || x.TopDownImagePath == name) && x.IsAvailable, cancellationToken) ||
+        bool isPublic = await db.Products.AnyAsync(x => (x.ImagePath == name || x.TopDownImagePath == name) && x.IsAvailable, cancellationToken) ||
                         await db.ProductImages.AnyAsync(
                             x => x.ImagePath == name && x.Product.IsAvailable,
                             cancellationToken) ||

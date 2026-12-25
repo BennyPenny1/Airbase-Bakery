@@ -96,9 +96,6 @@ public class Product
 
     public int? DisplayOrder { get; set; }
 
-    /// <summary>Days of notice this bake needs. Null uses the store default.</summary>
-    public int? NoticeDaysOverride { get; set; }
-
     [MaxLength(200)]
     public string? ServingSize { get; set; }
 
@@ -169,7 +166,8 @@ public class StoreSettings
 {
     public int Id { get; set; }
     public int MinimumNoticeDays { get; set; } = 3;
-    public string TimeZoneId { get; set; } = "Europe/London";
+    /// <summary>Blank until the owner saves one in Settings: the configured zone is used.</summary>
+    public string TimeZoneId { get; set; } = string.Empty;
 
     /// <summary>Secret token in the owner's calendar subscription URL (.ics). Regenerate to revoke.</summary>
     [MaxLength(64)]
@@ -290,7 +288,6 @@ public static class PaymentStatuses
 {
     public const string Pending = "Pending";
     public const string Paid = "Paid";
-    public const string Failed = "Failed";
     public const string Expired = "Expired";
     public const string Refunding = "Refunding";
     public const string Refunded = "Refunded";
@@ -335,7 +332,15 @@ public class Order
 
     public int? CustomRequestId { get; set; }
 
+    /// <summary>When the money came in. A custom order can be paid days after it was priced.</summary>
+    public DateTimeOffset? PaidAt { get; set; }
+
+    /// <summary>When a refund was asked for, so one that was cut off halfway can be finished.</summary>
+    public DateTimeOffset? RefundStartedAt { get; set; }
+
     public DateTimeOffset? RefundedAt { get; set; }
+
+    /// <summary>What went back to the customer. Less than the total on a paid order that was partly refunded in Stripe.</summary>
     public long RefundedCents { get; set; }
 
     [MaxLength(120)]
@@ -365,6 +370,13 @@ public class Order
 
     public long SubtotalCents => Items.Sum(x => x.GetLineTotalCents());
     public long TotalCents => Math.Max(0, SubtotalCents - DiscountCents);
+
+    /// <summary>What the bakery still has of a paid order.</summary>
+    public long KeptCents => Math.Max(0, TotalCents - RefundedCents);
+
+    /// <summary>The moment the sale counts from.</summary>
+    [NotMapped]
+    public DateTimeOffset SoldAt => PaidAt ?? CreatedAt;
 }
 
 public class PromoCode
@@ -582,7 +594,7 @@ public class NextOrderRequest
     public int? TargetPickupDayId { get; set; }
     public PickupDay? TargetPickupDay { get; set; }
 
-    [MaxLength(2000)]
+    [MaxLength(5000)]
     public string? CustomBakeNotes { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -610,25 +622,6 @@ public class CustomRequestImage
     [Required]
     [MaxLength(64)]
     public string ImagePath { get; set; } = string.Empty;
-}
-
-/// <summary>Photo in the owner-managed homepage slideshow (independent of product listings).</summary>
-public class GalleryImage
-{
-    public int Id { get; set; }
-
-    [Required]
-    [MaxLength(64)]
-    public string ImagePath { get; set; } = string.Empty;
-
-    [Required]
-    [MaxLength(300)]
-    public string AltText { get; set; } = string.Empty;
-
-    [MaxLength(300)]
-    public string? Caption { get; set; }
-
-    public int SortOrder { get; set; }
 }
 
 /// <summary>
@@ -877,6 +870,20 @@ public class EmailCampaign
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? SentAt { get; set; }
+
+    /// <summary>Who already got it, so the rest can be emailed later without anyone getting it twice.</summary>
+    public List<EmailCampaignDelivery> Deliveries { get; set; } = [];
+}
+
+/// <summary>One address an <see cref="EmailCampaign"/> reached.</summary>
+public class EmailCampaignDelivery
+{
+    public int Id { get; set; }
+    public int EmailCampaignId { get; set; }
+
+    [Required]
+    [MaxLength(254)]
+    public string Email { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -929,6 +936,9 @@ public class ConversationMessage
     public string Body { get; set; } = string.Empty;
 
     public DateTimeOffset SentAt { get; set; }
+
+    /// <summary>The email about it didn't go out, so sending the same words again must try once more.</summary>
+    public bool EmailFailed { get; set; }
 }
 
 /// <summary>

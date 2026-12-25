@@ -247,6 +247,16 @@ public class CustomRequestsModel(
             }
         }
 
+        if (place?.Length > 200)
+        {
+            ModelState.AddModelError("QuoteInput.Location", "Keep the place under 200 characters.");
+        }
+
+        if (instructions?.Length > 1000)
+        {
+            ModelState.AddModelError("QuoteInput.Instructions", "Keep the instructions under 1,000 characters.");
+        }
+
         // Every quote needs a cutoff, otherwise an unpaid request would never cancel itself.
         if (QuoteInput.PaymentCutoffDate is null && QuoteInput.ApprovedPickupDate is { } approvedDate)
         {
@@ -490,6 +500,16 @@ public class CustomRequestsModel(
             return NotFound();
         }
 
+        if (CanPriceAgain(req.Status))
+        {
+            req.Status = CustomRequestStatuses.New;
+            req.OrderId = null;
+            req.QuoteToken = null;
+            req.HandledAt = null;
+            await db.SaveChangesAsync(cancellationToken);
+            return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
+        }
+
         if (req.Status != CustomRequestStatuses.Quoted)
         {
             return RedirectToPage(new { tab = TabForStatus(req.Status), reviewId = req.Id }); // a second click, or they just answered
@@ -509,6 +529,10 @@ public class CustomRequestsModel(
         await db.SaveChangesAsync(cancellationToken);
         return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
     }
+
+    /// <summary>Closed without being paid, so it can start over if the customer changes their mind.</summary>
+    public static bool CanPriceAgain(string status) =>
+        status is CustomRequestStatuses.Expired or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer;
 
     private void TellAboutQuote(bool emailed, CustomRequest req, Order order)
     {
@@ -746,7 +770,7 @@ public class CustomRequestsModel(
         PadQuoteLines();
     }
 
-    /// <summary>After "Change the price", the form starts from what was sent before.</summary>
+    /// <summary>After "Change the price", the form starts from what was sent before. Otherwise from the day's own hours.</summary>
     private async Task ReusePreviousPriceAsync(CustomRequest req, CancellationToken cancellationToken)
     {
         Order? previous = await db.Orders.AsNoTracking().Include(o => o.Items)
@@ -755,6 +779,13 @@ public class CustomRequestsModel(
             .FirstOrDefaultAsync(cancellationToken);
         if (previous is null)
         {
+            // On one of the bakery's own dates, start from that day's hours.
+            string? hours = await db.PickupDays.Where(d => d.Date == QuoteInput.ApprovedPickupDate).Select(d => d.PickupWindow).FirstOrDefaultAsync(cancellationToken);
+            if (hours is not null)
+            {
+                (QuoteInput.StartTime, QuoteInput.EndTime) = PickupDateWizardModel.ParseWindow(hours);
+            }
+
             return;
         }
 

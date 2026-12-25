@@ -47,7 +47,9 @@ public class StripeWebhookTests
                 new EmailBrand(store.Db, MsOptions.Create(new StripeOptions())),
                 TestPlaces.For(store.Db),
                 NullLogger<OrderNotifications>.Instance),
-            confirmations);
+            confirmations,
+            FakeStripe.Payments(),
+            NullLogger<StripeWebhook>.Instance);
     }
 
     private async Task<Order> AddOrderAsync(string? intentId = null, int quantity = 2, bool isCustomOrder = false)
