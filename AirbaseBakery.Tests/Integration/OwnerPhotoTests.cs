@@ -42,7 +42,7 @@ public partial class OwnerPhotoTests
         PendingPhoto().Matches(html).Select(m => m.Groups[1].Value).ToArray();
 
     [Test]
-    public async Task OwnerUploadsTopDownPhotoAndHomepageFallsBackToPreviousRoll()
+    public async Task APhotoFromAboveIsOnlyShownForItsOwnRoll()
     {
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
@@ -85,8 +85,8 @@ public partial class OwnerPhotoTests
 
         string homeHtml = await factory.CreateBrowser().GetStringAsync("/");
         homeHtml.Should().Contain(topDownUrl);
-        Regex.Matches(homeHtml, Regex.Escape($"src=\"{topDownUrl}?w=")).Count.Should().BeGreaterThanOrEqualTo(2,
-            "the second roll without a top-down photo should reuse the previous roll's top-down photo");
+        Regex.Matches(homeHtml, Regex.Escape($"src=\"{topDownUrl}?w=")).Count.Should().Be(1,
+            "another roll's photo would show the wrong flavor");
 
         // Remove the top-down photo from the first bake
         string editPath = $"{editor}/{products[0].Id}";

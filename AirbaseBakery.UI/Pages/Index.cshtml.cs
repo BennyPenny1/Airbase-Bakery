@@ -40,6 +40,12 @@ public class IndexModel(
     public ResolvedStoreConfig StoreConfig { get; private set; } = null!;
     public List<Testimonial> Testimonials { get; private set; } = [];
 
+    /// <summary>The bake's photo from above, or else its first photo. Never another bake's: that would show the wrong flavor.</summary>
+    private static string? OwnPhoto(Product product) =>
+        !string.IsNullOrWhiteSpace(product.TopDownImagePath)
+            ? product.TopDownImagePath
+            : product.Images.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => i.ImagePath).FirstOrDefault() ?? product.ImagePath;
+
     public async Task OnGetAsync()
     {
         schedule.CurrentCustomerId = guest.CustomerId;
@@ -80,30 +86,9 @@ public class IndexModel(
         if (NextPickup is { Items.Count: > 0 })
         {
             string pickupIso = Format.Iso(NextPickup.PickupDay.Date);
-            string? firstTopDown = NextPickup.Items
-                .Select(i => i.Product.TopDownImagePath)
-                .FirstOrDefault(p => !string.IsNullOrWhiteSpace(p));
-            string? lastTopDown = null;
-
             TrayRolls = NextPickup.Items.Select(item =>
             {
-                string? cover = item.Product.Images
-                    .OrderBy(i => i.SortOrder)
-                    .ThenBy(i => i.Id)
-                    .Select(i => i.ImagePath)
-                    .FirstOrDefault() ?? item.Product.ImagePath;
-
-                string? photo;
-                if (!string.IsNullOrWhiteSpace(item.Product.TopDownImagePath))
-                {
-                    lastTopDown = item.Product.TopDownImagePath;
-                    photo = lastTopDown;
-                }
-                else
-                {
-                    // Reuse the previous roll's top-down photo if this roll doesn't have one yet.
-                    photo = lastTopDown ?? firstTopDown ?? cover;
-                }
+                string? photo = OwnPhoto(item.Product);
 
                 var kickerParts = new List<string>();
                 if (item.IsOnSale) kickerParts.Add("Sale");
@@ -134,29 +119,9 @@ public class IndexModel(
         }
         else
         {
-            string? firstTopDown = Featured
-                .Select(p => p.TopDownImagePath)
-                .FirstOrDefault(p => !string.IsNullOrWhiteSpace(p));
-            string? lastTopDown = null;
-
             TrayRolls = Featured.Select(product =>
             {
-                string? cover = product.Images
-                    .OrderBy(i => i.SortOrder)
-                    .ThenBy(i => i.Id)
-                    .Select(i => i.ImagePath)
-                    .FirstOrDefault() ?? product.ImagePath;
-
-                string? photo;
-                if (!string.IsNullOrWhiteSpace(product.TopDownImagePath))
-                {
-                    lastTopDown = product.TopDownImagePath;
-                    photo = lastTopDown;
-                }
-                else
-                {
-                    photo = lastTopDown ?? firstTopDown ?? cover;
-                }
+                string? photo = OwnPhoto(product);
 
                 bool onSale = product.IsSaleActive(today);
                 var kickerParts = new List<string>();
