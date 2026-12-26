@@ -37,6 +37,7 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<PickupDayItem> PickupDayItems => Set<PickupDayItem>();
     public DbSet<PickupSubscriber> PickupSubscribers => Set<PickupSubscriber>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+    public DbSet<SeasonMessage> SeasonMessages => Set<SeasonMessage>();
     public DbSet<EmailCampaign> EmailCampaigns => Set<EmailCampaign>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();

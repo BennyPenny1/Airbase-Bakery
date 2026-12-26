@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace AirbaseBakery.UI.Controllers;
 
 /// <summary>The logo as a plain picture, the home screen details, and the owner's "try it on the site".</summary>
-public sealed class BrandController(SiteThemeReader themes, ImageUploads images) : Controller
+public sealed class BrandController(SiteThemeReader themes, ImageUploads images, IWebHostEnvironment host) : Controller
 {
     [HttpGet("/brand/icon.svg")]
     public async Task<IActionResult> Icon(CancellationToken cancellationToken)
@@ -32,6 +32,21 @@ public sealed class BrandController(SiteThemeReader themes, ImageUploads images)
     [HttpGet("/brand/logo.png")]
     public Task<IActionResult> Logo(CancellationToken cancellationToken) =>
         PngAsync(208, theme => theme.LogoPicture, false, false, cancellationToken);
+
+    /// <summary>A season's border, for the top of its email.</summary>
+    [HttpGet("/brand/season/{key}.png")]
+    public async Task<IActionResult> Season(string key, CancellationToken cancellationToken)
+    {
+        if (Seasons.Find(key) is not { } season)
+        {
+            return NotFound();
+        }
+
+        SitePalette palette = (await themes.GetSavedAsync(cancellationToken)).Palette;
+        CacheFor(BrandArt.SeasonVersion(palette));
+        using var drawing = new StreamReader(host.WebRootFileProvider.GetFileInfo($"img/seasons/{season.Key}.svg").CreateReadStream());
+        return File(BrandArt.Season(await drawing.ReadToEndAsync(cancellationToken), palette), "image/png");
+    }
 
     [HttpGet("/brand/app-{size:int}.png")]
     public Task<IActionResult> AppIcon(int size, CancellationToken cancellationToken) =>

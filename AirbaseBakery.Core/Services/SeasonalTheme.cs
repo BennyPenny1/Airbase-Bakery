@@ -50,10 +50,15 @@ public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar, PickupSche
         return (settings.SeasonalThemeEnabled, settings.DisabledSeasonKeys);
     }
 
-    public async Task SaveSwitchesAsync(
-        bool enabled,
-        IReadOnlyCollection<string> enabledSeasonKeys,
-        CancellationToken cancellationToken = default)
+    /// <summary>Turns the look of every season on or off.</summary>
+    public Task SetEnabledAsync(bool enabled, CancellationToken cancellationToken = default) =>
+        SaveAsync(settings => settings.SeasonalThemeEnabled = enabled, cancellationToken);
+
+    /// <summary>Turns the look of one season on or off.</summary>
+    public Task SetSeasonAsync(string seasonKey, bool enabled, CancellationToken cancellationToken = default) =>
+        SaveAsync(settings => settings.DisabledSeasonKeys = [.. settings.DisabledSeasonKeys.Where(k => k != seasonKey), .. enabled ? [] : new[] { seasonKey }], cancellationToken);
+
+    private async Task SaveAsync(Action<StoreSettings> change, CancellationToken cancellationToken)
     {
         StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
@@ -61,8 +66,7 @@ public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar, PickupSche
             db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = StoreCalendar.DefaultNoticeDays, });
         }
 
-        settings.SeasonalThemeEnabled = enabled;
-        settings.DisabledSeasonKeys = Seasons.All.Select(s => s.Key).Except(enabledSeasonKeys).ToList();
+        change(settings);
         await db.SaveChangesAsync(cancellationToken);
     }
 

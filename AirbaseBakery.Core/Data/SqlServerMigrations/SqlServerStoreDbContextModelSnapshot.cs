@@ -453,8 +453,16 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<int?>("PickupDayId")
                         .HasColumnType("int");
 
+                    b.Property<string>("PromoCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<int>("RecipientCount")
                         .HasColumnType("int");
+
+                    b.Property<string>("SeasonKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("datetimeoffset");
@@ -1562,6 +1570,31 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.HasIndex("Name");
 
                     b.ToTable("SavedThemePalettes");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.SeasonMessage", b =>
+                {
+                    b.Property<string>("SeasonKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<bool>("IsOn")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly?>("SentForRun")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("SeasonKey");
+
+                    b.ToTable("SeasonMessages");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.SiteCopy", b =>

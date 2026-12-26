@@ -1,0 +1,198 @@
+using System.Net;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
+using AirbaseBakery.Tests.TestSupport;
+using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AirbaseBakery.Tests.Integration;
+
+/// <summary>One season's page, and the message that goes out when the season starts.</summary>
+[Category("Integration")]
+public class SeasonMessageTests
+{
+    private const string Page = "/Owner/Season?key=christmas";
+    private static readonly DateTimeOffset FirstMorning = new(2026, 11, 27, 18, 0, 0, TimeSpan.Zero);
+
+    private readonly FakeEmail email = new();
+    private TestClock clock = null!;
+    private StoreFactory shop = null!;
+    private HttpClient owner = null!;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        clock = new TestClock(new DateTimeOffset(2026, 11, 20, 18, 0, 0, TimeSpan.Zero));
+        shop = new StoreFactory(FakeStripe.Settings(), emailDelivery: email, clock: clock);
+        await shop.CreateBrowser().RegisterAsync("kim@example.com");
+        owner = await shop.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+    }
+
+    [TearDown]
+    public void TearDown() => shop.Dispose();
+
+    private static string Text(string html) => WebUtility.HtmlDecode(html);
+
+    private static Dictionary<string, string> Form(bool message = true, bool discount = true)
+    {
+        var form = new Dictionary<string, string> { ["Input.LookOn"] = "true", ["Input.Subject"] = "Merry Christmas from Airbase Bakery", ["Input.Body"] = "Merry Christmas, everyone!" };
+        if (message)
+        {
+            form["Input.MessageOn"] = "true";
+        }
+
+        if (discount)
+        {
+            form["Input.HasDiscount"] = "true";
+            form["Input.DiscountType"] = "percent";
+            form["Input.Value"] = "15";
+            form["Input.Code"] = "christmas15";
+        }
+
+        return form;
+    }
+
+    private async Task<string> PostAsync(Dictionary<string, string> form, string handler = "Save") =>
+        Text(await (await owner.PostFormAsync(Page, form, Page + "&handler=" + handler)).Content.ReadAsStringAsync());
+
+    private Task OpenADateAsync() => shop.WithDbAsync(async db =>
+    {
+        var bake = new Product { Name = "Classic Roll", PriceCents = 500, IsAvailable = true };
+        db.PickupDays.Add(new PickupDay { Date = new DateOnly(2026, 12, 12), IsPublished = true, Items = [new PickupDayItem { Product = bake }] });
+        await db.SaveChangesAsync();
+    });
+
+    private async Task TimerAsync()
+    {
+        using IServiceScope scope = shop.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<SeasonMessages>().SendDueAsync("https://shop.example");
+    }
+
+    private IEnumerable<string> Subjects => email.Sent.Where(m => m.To == "kim@example.com").Select(m => m.Subject);
+
+    [Test]
+    public async Task EveryMessageStartsOff()
+    {
+        await OpenADateAsync();
+        clock.Now = FirstMorning;
+        await TimerAsync();
+        email.Sent.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task GoesOutOnceOnTheFirstMorningWithTheCode()
+    {
+        await OpenADateAsync();
+        await PostAsync(Form());
+        (await shop.QueryDbAsync(db => db.PromoCodes.SingleAsync())).Should().Match<PromoCode>(p =>
+            p.Code == "CHRISTMAS15" && p.IsAnnounced && p.StartsOn == new DateOnly(2026, 11, 27) && p.ExpiresOn == new DateOnly(2026, 12, 26));
+        Text(await owner.GetStringAsync("/Owner/Seasons")).Should().Contain("CHRISTMAS15").And.Contain("Goes out");
+        await TimerAsync();
+        clock.Now = new DateTimeOffset(2026, 11, 27, 6, 0, 0, TimeSpan.Zero);
+        await TimerAsync();
+        email.Sent.Should().BeEmpty("it isn't morning yet");
+
+        clock.Now = FirstMorning;
+        await TimerAsync();
+        await TimerAsync();
+        Subjects.Should().Equal("Merry Christmas from Airbase Bakery");
+        email.Sent.First(m => m.To == "kim@example.com").Html.Should().Contain("CHRISTMAS15").And.Contain("/Unsubscribe?token=");
+        (await shop.QueryDbAsync(db => db.EmailCampaigns.SingleAsync())).Should().Match<EmailCampaign>(c => c.SeasonKey == "christmas" && c.Audience == CampaignAudiences.Everyone);
+    }
+
+    [Test]
+    public async Task WaitsForAPickupDateAndThenGoes()
+    {
+        await PostAsync(Form(discount: false));
+        clock.Now = FirstMorning;
+        await TimerAsync();
+        email.Sent.Should().BeEmpty("nothing can be ordered");
+        owner = await shop.CreateOwnerBrowserAsync(); // signed out by now
+        email.Sent.Clear();
+        Text(await owner.GetStringAsync("/Owner/Seasons")).Should().Contain("Waiting for a pickup date");
+
+        await OpenADateAsync();
+        clock.Now = FirstMorning.AddDays(3);
+        await TimerAsync();
+        Subjects.Should().ContainSingle();
+    }
+
+    [Test]
+    public async Task NeverGoesOnceTheSeasonIsOver()
+    {
+        await PostAsync(Form());
+        clock.Now = new DateTimeOffset(2026, 12, 28, 18, 0, 0, TimeSpan.Zero);
+        await OpenADateAsync();
+        await TimerAsync();
+        email.Sent.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task SendAnywayLeavesOutTheCodeAndLinksToCustomOrders()
+    {
+        clock.Now = FirstMorning;
+        owner = await shop.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+        await PostAsync(Form(), "SendAnyway");
+        email.Sent.Where(m => m.To == "kim@example.com").Should().ContainSingle().Which.Html.Should()
+            .Contain("Merry Christmas, everyone!").And.Contain("/CustomRequest").And.NotContain("CHRISTMAS15");
+    }
+
+    [Test]
+    public async Task UnsubscribedPeopleGetNothing()
+    {
+        await OpenADateAsync();
+        await shop.WithDbAsync(async db =>
+        {
+            PickupSubscriber kim = await db.PickupSubscribers.SingleAsync(s => s.Email == "kim@example.com");
+            (kim.IsSubscribed, kim.UnsubscribedAt) = (false, clock.Now);
+            await db.SaveChangesAsync();
+        });
+        await PostAsync(Form());
+        clock.Now = FirstMorning;
+        await TimerAsync();
+        Subjects.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task PreviewShowsWhatIsTypedWithoutSavingIt()
+    {
+        string shown = await PostAsync(Form(), "Preview");
+        shown.Should().Contain("CHRISTMAS15").And.Contain("Merry Christmas, everyone!").And.Contain("/brand/season/christmas.png");
+        (await shop.QueryDbAsync(db => db.PromoCodes.AnyAsync())).Should().BeFalse();
+        (await shop.QueryDbAsync(db => db.SeasonMessages.AnyAsync())).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task EverySeasonHasAPictureForItsEmailAndAPage()
+    {
+        foreach (Season season in Seasons.All)
+        {
+            HttpResponseMessage picture = await shop.CreateBrowser().GetAsync($"/brand/season/{season.Key}.png");
+            picture.Content.Headers.ContentType!.MediaType.Should().Be("image/png", season.Key);
+            (await picture.Content.ReadAsByteArrayAsync()).Length.Should().BeGreaterThan(5000, season.Key);
+            (await owner.GetAsync("/Owner/Season?key=" + season.Key)).StatusCode.Should().Be(HttpStatusCode.OK, season.Key);
+        }
+
+        (await owner.GetAsync("/Owner/Season?key=nope")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [TestCase("memorial-day")]
+    [TestCase("veterans-day")]
+    public void SolemnDaysAreNotHappy(string key) =>
+        (Seasons.Find(key)!.Subject + Seasons.Find(key)!.Message).Should().NotContainEquivalentOf("happy");
+
+    [Test]
+    public async Task ACodeThatIsAnotherPromosIsRefused()
+    {
+        await shop.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "CHRISTMAS15", PercentOff = 5, IsActive = true, CreatedAt = clock.Now });
+            await db.SaveChangesAsync();
+        });
+        (await PostAsync(Form())).Should().Contain("CHRISTMAS15 is already another promo's code.");
+        (await shop.QueryDbAsync(db => db.SeasonMessages.AnyAsync())).Should().BeFalse("nothing is saved when something is wrong");
+    }
+}

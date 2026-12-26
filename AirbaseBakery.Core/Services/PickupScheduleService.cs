@@ -137,6 +137,11 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
     /// </summary>
     public string? CurrentCustomerId { get; set; }
 
+    /// <summary>Whether anything can be ordered right now. If not, nobody is sent to the shop or told about a code.</summary>
+    public async Task<bool> IsTakingOrdersAsync(CancellationToken cancellationToken = default) =>
+        !(await calendar.GetOrderPauseAsync(cancellationToken)).IsPaused &&
+        (await GetUpcomingPickupDaysAsync(cancellationToken: cancellationToken)).Any(d => d.IsOrderable && d.Items.Any(i => !i.IsSoldOut));
+
     public async Task<List<PickupDaySnapshot>> GetUpcomingPickupDaysAsync(
         bool includeUnpublished = false,
         CancellationToken cancellationToken = default)

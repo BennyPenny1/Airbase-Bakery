@@ -32,6 +32,16 @@
     }
     bool Hidden(params string[] kinds) => !kinds.Contains(input.DiscountType);
 }
+<div class="mb-3">
+    <label class="form-label" for="@(p)_DiscountType">What they get</label>
+    <select class="form-select" id="@(p)_DiscountType" name="@(p).DiscountType">
+        @foreach (var (kind, name) in new[] { (PromoKinds.Percent, "Percent off"), (PromoKinds.Amount, "Dollars off when they spend enough"), (PromoKinds.BuyGet, "Buy some, get the cheapest free"), (PromoKinds.Gift, "A free gift") })
+        {
+            <option value="@kind" selected="@(kind == input.DiscountType)">@name</option>
+        }
+    </select>
+    <span class="text-danger small">@Problem("DiscountType")</span>
+</div>
 <div class="row g-3 mb-3" data-offer-kinds="percent amount" hidden="@Hidden(PromoKinds.Percent, PromoKinds.Amount)">
     <div class="col-6">
         <label class="form-label" for="@(p)_Value">Take off</label>

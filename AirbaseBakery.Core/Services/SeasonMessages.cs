@@ -1,0 +1,139 @@
+using AirbaseBakery.Core.Data;
+using AirbaseBakery.Core.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace AirbaseBakery.Core.Services;
+
+public enum SeasonMessageState
+{
+    Off,
+
+    /// <summary>Its season hasn't started.</summary>
+    Planned,
+
+    /// <summary>It goes out this morning, or within minutes.</summary>
+    Next,
+
+    /// <summary>The season is on, but nothing can be ordered.</summary>
+    WaitingForPickup,
+
+    /// <summary>The season is on, but the shop is closed or paused.</summary>
+    WaitingForShop,
+    Sent
+}
+
+/// <summary>The greeting customers get when a season starts, with the season's code when there is one.</summary>
+public sealed class SeasonMessages(
+    StoreDbContext db,
+    PickupBroadcastService broadcast,
+    PickupScheduleService schedule,
+    StoreCalendar calendar,
+    StoreConfigReader config,
+    TimeProvider clock)
+{
+    /// <summary>As the owner set it up, or off with the built-in words.</summary>
+    public async Task<SeasonMessage> GetAsync(string seasonKey, CancellationToken cancellationToken = default) =>
+        await db.SeasonMessages.AsNoTracking().SingleOrDefaultAsync(m => m.SeasonKey == seasonKey, cancellationToken) ?? new SeasonMessage { SeasonKey = seasonKey };
+
+    /// <summary>Saves the switch and the words. Built-in words stay built in, so they can still be improved.</summary>
+    public async Task SaveAsync(Season season, bool isOn, string? subject, string? body, CancellationToken cancellationToken = default)
+    {
+        static string? Own(string? text, string builtIn) =>
+            string.IsNullOrWhiteSpace(text) || text.ReplaceLineEndings("\n").Trim() == builtIn ? null : text.Trim();
+        SeasonMessage? message = await db.SeasonMessages.SingleOrDefaultAsync(m => m.SeasonKey == season.Key, cancellationToken);
+        if (message is null)
+        {
+            db.SeasonMessages.Add(message = new SeasonMessage { SeasonKey = season.Key });
+        }
+
+        message.IsOn = isOn;
+        message.Subject = Own(subject, season.Subject);
+        message.Body = Own(body, season.Message);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The message as it would go out.</summary>
+    /// <param name="promo">The season's code, or null to leave it out.</param>
+    /// <param name="canOrder">Whether the button can go to the shop. Otherwise it goes to custom orders.</param>
+    public static EmailDraft Draft(Season season, string? subject, string? body, PromoCode? promo, IReadOnlyList<Product> bakes, bool canOrder = true) => new(
+        string.IsNullOrWhiteSpace(subject) ? season.Subject : subject.Trim(),
+        season.Greeting,
+        string.IsNullOrWhiteSpace(body) ? season.Message : body.Trim(),
+        CtaLabel: canOrder ? null : EmailDraft.CustomOrderLabel,
+        IncludeMenu: false,
+        IncludePickupInfo: false,
+        Audience: CampaignAudiences.Everyone,
+        SeasonKey: season.Key,
+        Promo: promo,
+        PromoBakes: bakes);
+
+    /// <summary>Where each season's message stands.</summary>
+    public async Task<Dictionary<string, SeasonMessageState>> StatesAsync(CancellationToken cancellationToken = default)
+    {
+        Dictionary<string, SeasonMessage> saved = await db.SeasonMessages.AsNoTracking().ToDictionaryAsync(m => m.SeasonKey, cancellationToken);
+        var states = new Dictionary<string, SeasonMessageState>();
+        foreach (Season season in Seasons.All)
+        {
+            SeasonDates run = season.CurrentOrNext(calendar.Today);
+            SeasonMessage? message = saved.GetValueOrDefault(season.Key);
+            states[season.Key] = message?.SentForRun == run.Start ? SeasonMessageState.Sent
+                : message is not { IsOn: true } ? SeasonMessageState.Off
+                : !run.Contains(calendar.Today) ? SeasonMessageState.Planned
+                : await IsShopClosedAsync(cancellationToken) ? SeasonMessageState.WaitingForShop
+                : await schedule.IsTakingOrdersAsync(cancellationToken) ? SeasonMessageState.Next
+                : SeasonMessageState.WaitingForPickup;
+        }
+
+        return states;
+    }
+
+    /// <summary>Whether turning the message on would send it right away.</summary>
+    public async Task<bool> WouldSendAsync(Season season, CancellationToken cancellationToken = default) =>
+        season.CurrentOrNext(calendar.Today) is var run && run.Contains(calendar.Today) &&
+        (await GetAsync(season.Key, cancellationToken)).SentForRun != run.Start &&
+        !await IsShopClosedAsync(cancellationToken) && await schedule.IsTakingOrdersAsync(cancellationToken);
+
+    /// <summary>Sends today's season's message once in each run, from its first morning and as soon as something can be ordered.</summary>
+    /// <param name="isMorning">Send it whatever the time is, because the owner is right there.</param>
+    /// <returns>What was sent, or null when it wasn't its turn.</returns>
+    public async Task<CampaignSendResult?> SendDueAsync(string? siteOrigin, bool isMorning = false, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(siteOrigin) || Seasons.On(calendar.Today) is not { } season ||
+            !isMorning && calendar.Local(clock.GetUtcNow()).Hour < PromoMailing.Hour ||
+            !await db.SeasonMessages.AnyAsync(m => m.SeasonKey == season.Key && m.IsOn, cancellationToken) ||
+            await IsShopClosedAsync(cancellationToken) || !await schedule.IsTakingOrdersAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        return await SendAsync(season, siteOrigin, true, cancellationToken);
+    }
+
+    /// <summary>Sends the greeting although nothing can be ordered: without the code, and with a button to custom orders.</summary>
+    public async Task<CampaignSendResult?> SendAnywayAsync(Season season, string siteOrigin, CancellationToken cancellationToken = default) =>
+        !season.CurrentOrNext(calendar.Today).Contains(calendar.Today) || await IsShopClosedAsync(cancellationToken)
+            ? null
+            : await SendAsync(season, siteOrigin, await schedule.IsTakingOrdersAsync(cancellationToken), cancellationToken);
+
+    private async Task<CampaignSendResult?> SendAsync(Season season, string siteOrigin, bool canOrder, CancellationToken cancellationToken)
+    {
+        // Marked first, so nobody gets it twice. "Send to the rest" is there for whoever it doesn't reach.
+        DateOnly run = season.CurrentOrNext(calendar.Today).Start;
+        if (await db.SeasonMessages.Where(m => m.SeasonKey == season.Key && m.IsOn && (m.SentForRun == null || m.SentForRun != run))
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.SentForRun, run), cancellationToken) == 0)
+        {
+            return null;
+        }
+
+        SeasonMessage message = await GetAsync(season.Key, cancellationToken);
+        string? code = canOrder
+            ? await db.PromoCodes.Where(p => p.SeasonKey == season.Key && p.IsActive && p.StartsOn <= calendar.Today).OrderByDescending(p => p.Id).Select(p => p.Code).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        (PromoCode? promo, List<Product> bakes) = await broadcast.SeasonPromoAsync(code, cancellationToken);
+        // Everyone gets it even if the page that started it is closed.
+        return await broadcast.SendCampaignAsync(Draft(season, message.Subject, message.Body, promo, bakes, canOrder), siteOrigin, CancellationToken.None);
+    }
+
+    private async Task<bool> IsShopClosedAsync(CancellationToken cancellationToken) =>
+        (await calendar.GetOrderPauseAsync(cancellationToken)).IsPaused || (await config.GetAsync(cancellationToken)).MaintenanceEnabled;
+}

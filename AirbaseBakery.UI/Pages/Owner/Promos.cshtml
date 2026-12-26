@@ -17,16 +17,6 @@
             <h2 class="h4 mb-3">@(editing ? "Change this promo" : "Create a promo")</h2>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
-            <div class="mb-3">
-                <label class="form-label" asp-for="Input.DiscountType">What they get</label>
-                <select class="form-select" asp-for="Input.DiscountType">
-                    <option value="@PromoKinds.Percent">Percent off</option>
-                    <option value="@PromoKinds.Amount">Dollars off when they spend enough</option>
-                    <option value="@PromoKinds.BuyGet">Buy some, get the cheapest free</option>
-                    <option value="@PromoKinds.Gift">A free gift</option>
-                </select>
-            </div>
-
             <partial name="_OfferFields" model="@(new OfferFields("Input", Model.Bakes, Model.Input))"/>
 
             <div class="mb-3">
@@ -41,14 +31,9 @@
                     <select class="form-select" asp-for="Input.When" aria-label="When it works">
                         <option value="">Any time</option>
                         <option value="@PromosModel.OwnDates">Between two dates</option>
-                        <optgroup label="During a season">
-                            @foreach (var (season, dates) in Seasons.All.Select(s => (s, s.CurrentOrNext(Model.Today))).OrderBy(s => s.Item2.Start))
-                            {
-                                <option value="@season.Key" data-name="@season.Name" data-start="@Format.Iso(dates.Start)" data-days="@Format.DateRange(dates)">@season.Name, @Format.DateRange(dates)</option>
-                            }
-                        </optgroup>
                     </select>
                     <span asp-validation-for="Input.When" class="text-danger small"></span>
+                    <p class="form-text mb-0">For a holiday, use <a asp-page="/Owner/Seasons">Seasons</a>.</p>
                     <div class="row g-3 pt-3" id="promo-dates" hidden="@(Model.Input.When != PromosModel.OwnDates)">
                         <div class="col-sm-6">
                             <label class="form-label" asp-for="Input.StartsOn">First day</label>
@@ -235,7 +220,6 @@
         everyone = new { subject = PromosModel.DefaultEveryoneSubject, body = PromosModel.DefaultEveryoneBody },
         individual = new { subject = PromosModel.DefaultIndividualSubject, body = PromosModel.DefaultIndividualBody },
         offer = new { subject = PromosModel.DefaultEveryoneSubject, body = PromosModel.OfferEveryoneBody },
-        season = new { subject = PromosModel.SeasonSubject, body = PromosModel.SeasonBody },
         today = Format.Iso(Model.Today),
         saveText,
         editing,

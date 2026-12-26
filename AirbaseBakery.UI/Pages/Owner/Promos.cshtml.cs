@@ -50,18 +50,7 @@ public class PromosModel(
         Carmen
         """;
 
-    // The season's name goes in here, and not its greeting: some days are for remembering, not for a sale.
-    public const string SeasonSubject = "{0} at Airbase Bakery: {{Discount}} with code {{Code}}";
-    public const string SeasonBody = """
-        Hi {{Name}},
-
-        {{Discount}} for {0}! Use code {{Code}} in your cart through {{Expiry}}.
-
-        Warmly,
-        Carmen
-        """;
-
-    /// <summary>The choice for a first and last day of their own. Otherwise it is a season's key, or blank for any time.</summary>
+    /// <summary>The choice for a first and last day of its own. Blank is any time.</summary>
     public const string OwnDates = "dates";
 
     public List<PromoCode> Promos { get; private set; } = [];
@@ -116,7 +105,7 @@ public class PromosModel(
 
     public class PromoInput : OfferInput
     {
-        /// <summary>The main promo, shown in the banner. A season's promo always is.</summary>
+        /// <summary>The main promo, shown in the banner.</summary>
         public bool IsAnnounced { get; set; }
 
         [StringLength(40, ErrorMessage = "Code must be 40 characters or fewer.")]
@@ -125,7 +114,7 @@ public class PromosModel(
 
         public bool OncePerCustomer { get; set; }
 
-        /// <summary>Blank for any time, <see cref="OwnDates"/>, or a season's key.</summary>
+        /// <summary>Blank for any time, or <see cref="OwnDates"/>.</summary>
         public string? When { get; set; }
 
         public DateOnly? StartsOn { get; set; }
@@ -144,18 +133,17 @@ public class PromosModel(
         public string? EmailBody { get; set; }
     }
 
-    public async Task OnGetAsync(string? forSeason = null)
+    public async Task<IActionResult> OnGetAsync()
     {
-        if (Seasons.Find(forSeason) is { } season)
-        {
-            Input = new PromoInput { When = season.Key, SendEmail = true };
-        }
-
         if (Edit is { } id)
         {
             if (await db.PromoCodes.AsNoTracking().Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == id) is not { } promo)
             {
                 Edit = null;
+            }
+            else if (promo.Season is { } season)
+            {
+                return RedirectToPage("/Owner/Season", new { key = season.Key });
             }
             else
             {
@@ -164,6 +152,7 @@ public class PromosModel(
         }
 
         await LoadAsync();
+        return Page();
     }
 
     public async Task<IActionResult> OnGetSearchUsersAsync(string? q, CancellationToken cancellationToken)
@@ -200,7 +189,7 @@ public class PromosModel(
             IsAnnounced = promo.IsAnnounced,
             Code = promo.Code,
             OncePerCustomer = promo.OncePerCustomer,
-            When = promo.Season?.Key ?? (promo.StartsOn ?? promo.ExpiresOn) switch { null => null, _ => OwnDates },
+            When = (promo.StartsOn ?? promo.ExpiresOn) is null ? null : OwnDates,
             StartsOn = promo.StartsOn,
             ExpiresOn = promo.ExpiresOn,
             SendEmail = promo.EmailOn is not null,
@@ -216,7 +205,7 @@ public class PromosModel(
         PromoCode? existing = Edit is null
             ? null
             : await db.PromoCodes.Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == Edit, cancellationToken);
-        if (Edit is not null && existing is null)
+        if (Edit is not null && existing is null or { Season: not null })
         {
             return NotFound();
         }
@@ -241,10 +230,6 @@ public class PromosModel(
         if (existing is { IsRestrictedToRecipients: true } && selectedIds.Count == 0)
         {
             ModelState.AddModelError("Input.RecipientUserIds", "This code is only for certain customers. Choose at least one, or make a new code for everyone.");
-        }
-        else if (selectedIds.Count > 0 && Seasons.Find(Input.When) is not null)
-        {
-            ModelState.AddModelError("Input.RecipientUserIds", "A season's promo is in the banner, so it's for everyone. Take the customers off, or choose dates of your own.");
         }
 
         if (!ModelState.IsValid)
@@ -430,20 +415,18 @@ public class PromosModel(
 
         Need(existing is null && string.IsNullOrWhiteSpace(Input.Code), nameof(Input.Code), "Enter a promo code.");
         await Input.CheckAsync(ModelState, "Input", db);
-        Season? season = Seasons.Find(Input.When);
         if (Input.When != OwnDates)
         {
-            // A season has its own days, and any time has none. What was typed in the hidden boxes doesn't count.
-            SeasonDates? run = season?.CurrentOrNext(Today);
-            (Input.StartsOn, Input.ExpiresOn) = (run?.Start, run?.End);
+            // What was typed in the hidden boxes doesn't count.
+            (Input.StartsOn, Input.ExpiresOn) = (null, null);
             ModelState.Remove("Input.StartsOn");
             ModelState.Remove("Input.ExpiresOn");
-            Need(season is null && !string.IsNullOrEmpty(Input.When), nameof(Input.When), "Choose when it works from the list.");
+            Need(!string.IsNullOrEmpty(Input.When), nameof(Input.When), "Choose when it works from the list.");
         }
 
         Need(Input.ExpiresOn < calendar.Today && Input.ExpiresOn != existing?.ExpiresOn, nameof(Input.ExpiresOn), "That day has passed. Choose today or later, or leave it blank.");
         Need(Input.ExpiresOn < Input.StartsOn, nameof(Input.ExpiresOn), "The last day is before the first day.");
-        Input.IsAnnounced = season is not null || Input.IsAnnounced && Input.RecipientUserIds.Count == 0;
+        Input.IsAnnounced = Input.IsAnnounced && Input.RecipientUserIds.Count == 0;
         if (Input.IsAnnounced && existing?.IsActive != false && !HasError(nameof(Input.StartsOn), nameof(Input.ExpiresOn)) &&
             await new Promotions(db, calendar).InTheWayAsync(existing?.Id ?? 0, Input.StartsOn, Input.ExpiresOn) is { } other)
         {
@@ -451,7 +434,8 @@ public class PromosModel(
         }
     }
 
-    private static string InTheWay(PromoCode other) =>
+    /// <summary>Why a promo can't be the main one on its days.</summary>
+    public static string InTheWay(PromoCode other) =>
         $"{other.Code} is already the main promo{(other.StartsOn is null && other.ExpiresOn is null ? ", with no last day" : $" ({Days(other)})")}. " +
         $"There can only be one at a time. Give one of them other dates, or pause {other.Code}.";
 
@@ -460,7 +444,6 @@ public class PromosModel(
     {
         await Input.CopyToAsync(promo, db);
         promo.IsAnnounced = Input.IsAnnounced;
-        promo.SeasonKey = Seasons.Find(Input.When)?.Key;
         promo.OncePerCustomer = Input.OncePerCustomer;
         promo.StartsOn = Input.StartsOn;
         promo.ExpiresOn = Input.ExpiresOn;
@@ -469,16 +452,14 @@ public class PromosModel(
 
     private (string Subject, string Body) EmailText(PromoCode promo) => (
         string.IsNullOrWhiteSpace(Input.EmailSubject)
-            ? promo.Season is { } season ? SeasonSubject.Replace("{0}", season.Name)
-            : promo.IsRestrictedToRecipients ? DefaultIndividualSubject : DefaultEveryoneSubject
+            ? promo.IsRestrictedToRecipients ? DefaultIndividualSubject : DefaultEveryoneSubject
             : Input.EmailSubject.Trim(),
         string.IsNullOrWhiteSpace(Input.EmailBody)
             ? DefaultBody(promo)
             : Input.EmailBody.Trim());
 
     private static string DefaultBody(PromoCode promo) =>
-        promo.Season is { } season ? SeasonBody.Replace("{0}", season.Name)
-        : promo.Kind != PromoKinds.Percent || promo.BakeIds.Count > 0 ? OfferEveryoneBody
+        promo.Kind != PromoKinds.Percent || promo.BakeIds.Count > 0 ? OfferEveryoneBody
         : promo.IsRestrictedToRecipients ? DefaultIndividualBody : DefaultEveryoneBody;
 
     public async Task<IActionResult> OnPostToggleAsync(int id)

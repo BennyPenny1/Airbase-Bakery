@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Xml.Linq;
 using AirbaseBakery.Core.Models;
 using SkiaSharp;
 
@@ -113,6 +115,98 @@ public static class BrandArt
         surface.Canvas.DrawPath(roll, fill);
         return Encode(surface);
     }
+
+    /// <summary>
+    /// A season's border as a picture, twice side by side, for emails: mail apps don't show the drawing itself. It reads the
+    /// circles, ellipses and paths those drawings are made of.
+    /// </summary>
+    public static byte[] Season(string svg, SitePalette colors)
+    {
+        const int width = 1200, margin = 14;
+        XElement tile = XDocument.Parse(svg).Descendants().First(e => e.Name.LocalName == "symbol");
+        float[] box = Numbers(tile.Attribute("viewBox")!.Value);
+        float scale = width / 2f / box[2];
+        using var surface = SKSurface.Create(new SKImageInfo(width, (int)(box[3] * scale) + 2 * margin, SKColorType.Rgba8888, SKAlphaType.Premul));
+        SKCanvas canvas = surface.Canvas;
+        canvas.Clear(SKColor.Parse(colors.Surface));
+        for (int i = 0; i < 2; i++)
+        {
+            canvas.Save();
+            canvas.Translate(i * width / 2f, margin);
+            canvas.Scale(scale);
+            foreach (XElement shape in tile.Elements())
+            {
+                DrawShape(canvas, shape, colors);
+            }
+
+            canvas.Restore();
+        }
+
+        return Encode(surface);
+    }
+
+    private static void DrawShape(SKCanvas canvas, XElement shape, SitePalette colors)
+    {
+        canvas.Save();
+        if (shape.Attribute("transform")?.Value is { } turn)
+        {
+            float[] rotate = Numbers(turn["rotate(".Length..^1]);
+            canvas.RotateDegrees(rotate[0], rotate[1], rotate[2]);
+        }
+
+        float Number(string name) => float.Parse(shape.Attribute(name)?.Value ?? "0", CultureInfo.InvariantCulture);
+        SKColor? ColorOf(string name) => shape.Attribute(name)?.Value switch
+        {
+            "var(--color-primary)" => SKColor.Parse(colors.Primary),
+            "var(--color-secondary)" => SKColor.Parse(colors.Accent),
+            "var(--color-surface)" => SKColor.Parse(colors.Surface),
+            _ => null
+        };
+        if (ColorOf("fill") is { } fill)
+        {
+            using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill, Color = fill };
+            Draw(paint);
+        }
+
+        if (ColorOf("stroke") is { } stroke)
+        {
+            bool isRound = shape.Attribute("stroke-linecap") is not null;
+            using var paint = new SKPaint
+            {
+                IsAntialias = true, Style = SKPaintStyle.Stroke, Color = stroke, StrokeWidth = Number("stroke-width"),
+                StrokeCap = isRound ? SKStrokeCap.Round : SKStrokeCap.Butt, StrokeJoin = isRound ? SKStrokeJoin.Round : SKStrokeJoin.Miter
+            };
+            Draw(paint);
+        }
+
+        canvas.Restore();
+
+        void Draw(SKPaint paint)
+        {
+            switch (shape.Name.LocalName)
+            {
+                case "circle":
+                    canvas.DrawCircle(Number("cx"), Number("cy"), Number("r"), paint);
+                    break;
+                case "ellipse":
+                    canvas.DrawOval(Number("cx"), Number("cy"), Number("rx"), Number("ry"), paint);
+                    break;
+                default:
+                    using (SKPath path = SKPath.ParseSvgPathData(shape.Attribute("d")!.Value))
+                    {
+                        canvas.DrawPath(path, paint);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    private static float[] Numbers(string text) =>
+        text.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Select(n => float.Parse(n, CultureInfo.InvariantCulture)).ToArray();
+
+    /// <summary>Changes with the colors, like <see cref="Version"/>.</summary>
+    public static string SeasonVersion(SitePalette colors) => Version(colors) + SitePalette.Canonical(colors.Accent).TrimStart('#');
 
     private static byte[] Encode(SKSurface surface)
     {

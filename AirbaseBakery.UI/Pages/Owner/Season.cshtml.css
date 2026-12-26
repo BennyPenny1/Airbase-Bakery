@@ -1,0 +1,19 @@
+.season-preview__email {
+    display: block;
+    width: 100%;
+    height: 40rem;
+    margin: 0 auto;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
+}
+
+.season-preview__email.is-phone {
+    max-width: 375px;
+}
+
+@media (min-width: 992px) {
+    .season-preview {
+        position: sticky;
+        top: 84px;
+    }
+}

@@ -70,6 +70,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<EmailSamples>();
         services.AddScoped<OrderNotifications>();
         services.AddScoped<PromoMailing>();
+        services.AddScoped<SeasonMessages>();
         services.AddScoped<OrderProgress>();
         services.AddScoped<StripeRefunds>();
         services.AddScoped<StripeWebhook>();

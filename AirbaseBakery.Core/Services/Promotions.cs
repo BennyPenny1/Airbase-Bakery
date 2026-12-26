@@ -161,6 +161,11 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         (await MainPromosAsync(cancellationToken)).FirstOrDefault(p =>
             p.Id != id && !(p.StartsOn > last) && !(p.ExpiresOn < (first ?? calendar.Today)));
 
+    /// <summary>The same for a season, whose own earlier promo makes room for the new one.</summary>
+    public async Task<PromoCode?> InTheWayAsync(string seasonKey, DateOnly first, DateOnly last, CancellationToken cancellationToken = default) =>
+        (await MainPromosAsync(cancellationToken)).FirstOrDefault(p =>
+            p.SeasonKey != seasonKey && !(p.StartsOn > last) && !(p.ExpiresOn < first));
+
     /// <summary>Every main promo that is on or still to come, soonest first.</summary>
     private async Task<List<PromoCode>> MainPromosAsync(CancellationToken cancellationToken)
     {

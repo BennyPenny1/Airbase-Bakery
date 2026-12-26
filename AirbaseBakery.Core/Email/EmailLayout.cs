@@ -1,10 +1,18 @@
 using System.Net;
+using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 
 namespace AirbaseBakery.Core.Email;
 
 /// <summary>What makes an email look like the site: its logo (null shows only the name), its colors and its tagline.</summary>
-public sealed record EmailLook(string? LogoUrl, SitePalette Colors, string Tagline);
+public sealed record EmailLook(string? LogoUrl, SitePalette Colors, string Tagline)
+{
+    /// <summary>A season's drawing, from the same place as the logo. Null when mail apps couldn't load it.</summary>
+    public string? SeasonArt(string? seasonKey) =>
+        seasonKey is null || LogoUrl is null ? null
+        : $"{LogoUrl[..LogoUrl.IndexOf(EmailBrand.LogoPath, StringComparison.Ordinal)]}/brand/season/{seasonKey}.png?v={BrandArt.SeasonVersion(Colors)}";
+}
 
 /// <summary>
 /// The one frame every customer email shares: logo, bakery name, message, footer. Mail apps ignore stylesheets,
@@ -27,13 +35,15 @@ public static class EmailLayout
     /// <param name="heading">Plain text; encoded here.</param>
     /// <param name="bodyHtml">Finished HTML, built from the helpers below.</param>
     /// <param name="footerHtml">Finished HTML for the small print, or null for none.</param>
+    /// <param name="artUrl">Optional season's drawing right under the logo.</param>
     /// <param name="photoUrl">Optional photo above the message, shown whole: mail apps disagree on how to crop.</param>
     public static string Render(
         EmailLook look,
         string heading,
         string bodyHtml,
         string? footerHtml = null,
-        string? photoUrl = null)
+        string? photoUrl = null,
+        string? artUrl = null)
     {
         // The name sits beside the logo, so an empty alt keeps mail apps that block images tidy.
         string logo = look.LogoUrl is null
@@ -42,6 +52,9 @@ public static class EmailLayout
         string photo = photoUrl is null
             ? string.Empty
             : $"""<tr><td style="padding:0;"><img src="{Encode(photoUrl)}" alt="" width="600" style="display:block;width:100%;height:auto;border:0;"/></td></tr>""";
+        string art = artUrl is null
+            ? string.Empty
+            : $"""<tr><td style="padding:0;border-bottom:1.5px solid {Ink};"><img src="{Encode(artUrl)}" alt="" width="600" style="display:block;width:100%;height:auto;border:0;"/></td></tr>""";
         string footer = string.IsNullOrEmpty(footerHtml)
             ? string.Empty
             : $"""<tr><td style="padding:16px 28px;border-top:1px solid {Rule};font-size:12px;line-height:1.5;color:{Muted};">{footerHtml}</td></tr>""";
@@ -63,6 +76,7 @@ public static class EmailLayout
                       </td>
                     </tr></table>
                   </td></tr>
+                  {art}
                   {photo}
                   <tr><td style="padding:28px;font-size:15px;line-height:1.55;">
                     <h1 style="margin:0 0 14px;font-family:{HeadingFont};font-size:26px;line-height:1.2;">{Encode(heading)}</h1>

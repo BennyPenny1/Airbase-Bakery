@@ -39,7 +39,7 @@ public class SecurityHardeningTests
         [
             "/", "/Catalog", "/Cart", "/Contact", "/About", "/CustomRequest", "/Orders", "/Owner", "/Owner/Orders", "/Owner/Calendar",
             "/Owner/PickupDates", "/Owner/PickupDateWizard", "/Owner/Planner", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Promos",
-            "/Owner/CustomRequests", "/Owner/Emails", "/Owner/Financials", "/Owner/Theme", "/Owner/SiteContent", "/Owner/Settings",
+            "/Owner/CustomRequests", "/Owner/Emails", "/Owner/Financials", "/Owner/Theme", "/Owner/Seasons", "/Owner/Season?key=christmas", "/Owner/SiteContent", "/Owner/Settings",
             "/Identity/Account/Manage", "/Identity/Account/Manage/TwoStep"
         ];
         foreach (string page in pages)

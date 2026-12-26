@@ -30,6 +30,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
         new("custom-approved", "Custom request approved", "When you approve a request and set its price"),
         new("custom-declined", "Custom request declined", "When you decline a request"),
         new("promo", "Promo code", "When you create a promo code and choose to email it"),
+        new("season", "Season message", "On a season's first morning, if you turned its message on"),
         new("password-reset", "Password reset", "When a customer forgets their password")
     ];
 
@@ -135,6 +136,12 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                     "Hi {{Name}},\n\nUse code {{Code}} at checkout for {{Discount}} your next pickup order.",
                     origin,
                     look);
+            case "season":
+                Season season = Seasons.All.OrderBy(s => s.CurrentOrNext(calendar.Today).Start).First();
+                EmailDraft greeting = SeasonMessages.Draft(
+                    season, null, null, new PromoCode { Code = "SAMPLE10", PercentOff = 10, ExpiresOn = season.CurrentOrNext(calendar.Today).End }, []);
+                return PickupBroadcastService.Compose(
+                    greeting, greeting.Subject, null, origin, new EmailRecipient(to, origin + "/Catalog", $"{origin}/Unsubscribe?token=preview", "sample"), look);
             case "password-reset":
                 return CustomerEmails.Account(
                     to,

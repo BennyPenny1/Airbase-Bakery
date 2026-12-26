@@ -1,0 +1,56 @@
+@page
+@using AirbaseBakery.Core.Models
+@model AirbaseBakery.UI.Pages.Owner.SeasonsModel
+@{
+    ViewData["Title"] = "Seasons";
+    ViewData["OwnerSubtitle"] = "The look, the message and the discount for each holiday.";
+}
+<partial name="_OwnerNav"/>
+
+<section class="panel">
+    <form method="post" class="form-check form-switch mb-3" data-keep-place>
+        <input class="form-check-input" type="checkbox" role="switch" id="seasons-enabled" name="enabled" value="true" checked="@Model.LooksOn" data-submit-on-change/>
+        <label class="form-check-label fw-semibold" for="seasons-enabled">Dress up the site for seasons</label>
+        <noscript><button type="submit" class="btn btn-outline-primary btn-sm ms-2">Save</button></noscript>
+    </form>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0 stack-table">
+            <thead>
+            <tr>
+                <th scope="col">Season</th>
+                <th scope="col">Dates</th>
+                <th scope="col">Look</th>
+                <th scope="col">Message</th>
+                <th scope="col">Discount</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (SeasonsModel.Row row in Model.Rows)
+            {
+                <tr>
+                    <td><a class="m-link fw-bold" asp-page="/Owner/Season" asp-route-key="@row.Season.Key">@row.Season.Name</a></td>
+                    <td class="tabular-nums">
+                        @Format.DateRange(row.Dates)
+                        @if (row.Dates.Contains(Model.Today))
+                        {
+                            <span class="m-badge m-badge--accent ms-1">Now</span>
+                        }
+                    </td>
+                    <td><span class="d-md-none text-muted">Look: </span>@(row.LookOn ? "On" : "Off")</td>
+                    <td><span class="d-md-none text-muted">Message: </span>@SeasonsModel.Say(row.Message, row.Dates)</td>
+                    <td><span class="d-md-none text-muted">Discount: </span>
+                        @if (row.Promo is { } promo)
+                        {
+                            <strong class="text-break">@promo.Code</strong> <span class="text-muted">@promo.Offer</span>
+                        }
+                        else
+                        {
+                            @:None
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

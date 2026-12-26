@@ -14,7 +14,6 @@ public class ThemeModel(
     StoreDbContext db,
     SiteThemeReader themeReader,
     ImageUploads images,
-    SeasonalTheme seasonalTheme,
     StoreCalendar calendar,
     TimeProvider clock) : PageModel
 {
@@ -25,11 +24,6 @@ public class ThemeModel(
     public IReadOnlyList<SitePalette> Palettes { get; private set; } = [];
     public string PhotoSizeLimit => images.SizeLimit;
     public DateOnly Today => calendar.Today;
-    public bool SeasonalThemeEnabled { get; private set; }
-    /// <summary>The promo made for each season's next run, by season.</summary>
-    public Dictionary<string, PromoCode> SeasonPromos { get; private set; } = [];
-    public IReadOnlyList<string> DisabledSeasonKeys { get; private set; } = [];
-
     public bool IsInUse(SitePalette palette) => palette.LooksLike(CurrentTheme.Palette);
 
     /// <summary>The owner's own palettes can be deleted; the built-in ones can't.</summary>
@@ -175,13 +169,6 @@ public class ThemeModel(
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostSeasonsAsync(bool enabled, List<string> seasonKeys)
-    {
-        await seasonalTheme.SaveSwitchesAsync(enabled, seasonKeys);
-        TempData.Success("Seasonal theme saved.");
-        return RedirectToPage(null, null, null, "seasons");
-    }
-
     public async Task<IActionResult> OnPostResetAsync()
     {
         if (await db.SiteThemes.FindAsync(SiteTheme.SettingsId) is { } theme)
@@ -208,10 +195,6 @@ public class ThemeModel(
     {
         CurrentTheme = await themeReader.GetSavedAsync();
         Palettes = await themeReader.GetPalettesAsync();
-        DateOnly today = Today;
-        SeasonPromos = (await db.PromoCodes.AsNoTracking().Where(p => p.SeasonKey != null && p.ExpiresOn >= today).ToListAsync())
-            .OrderByDescending(p => p.IsActive).DistinctBy(p => p.SeasonKey).ToDictionary(p => p.SeasonKey!);
-        (SeasonalThemeEnabled, DisabledSeasonKeys) = await seasonalTheme.GetSwitchesAsync();
     }
 
     private async Task<SiteTheme> GetOrCreateThemeAsync()

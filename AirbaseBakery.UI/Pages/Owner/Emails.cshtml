@@ -292,7 +292,7 @@
     </div>
 
     <div class="col-xl-7">
-        <section class="panel h-100">
+        <section class="panel h-100" id="sent">
             <h2 class="h5 mb-1">What you've sent</h2>
             @if (Model.Campaigns.Count == 0)
             {
@@ -307,7 +307,7 @@
                             <div class="studio-row-text">
                                 <div class="fw-semibold small">@c.Subject</div>
                                 <div class="small text-muted tabular-nums">
-                                    @(c.Audience == CampaignAudiences.PaidCustomers ? "Paid customers" : "People who signed up")@(c.PickupDay is not null ? $" · {Format.Date(c.PickupDay.Date)}" : null)
+                                    @(c.Audience switch { CampaignAudiences.PaidCustomers => "Paid customers", CampaignAudiences.Everyone => "Everyone", _ => "People who signed up" })@(c.PickupDay is not null ? $" · {Format.Date(c.PickupDay.Date)}" : null)
                                 </div>
                                 <div class="small text-muted tabular-nums">@Format.Timestamp(Clock.Local(c.SentAt ?? c.CreatedAt)) · emailed @c.SentCount of @c.RecipientCount@(c.PhoneCount > 0 ? $" · {Format.Count(c.PhoneCount.Value, "phone")}" : null)</div>
                                 @if (!string.IsNullOrWhiteSpace(c.ErrorSummary))

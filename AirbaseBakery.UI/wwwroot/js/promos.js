@@ -13,13 +13,11 @@
     const saveButtons = document.querySelectorAll('[data-promo-save]');
     const typeSelect = document.getElementById('Input_DiscountType');
     const mainBox = document.getElementById('promo-main');
-    const mainSwitch = document.getElementById('Input_IsAnnounced');
     const when = document.getElementById('Input_When');
     const dates = document.getElementById('promo-dates');
     const first = document.getElementById('Input_StartsOn');
     const last = document.getElementById('Input_ExpiresOn');
     const once = document.getElementById('Input_OncePerCustomer');
-    const code = document.getElementById('Input_Code');
 
     const data = JSON.parse(document.getElementById('promo-data').textContent);
 
@@ -54,19 +52,13 @@
     }
 
     const day = iso => new Date(iso + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    let wantsMain = mainSwitch.checked;
-    let choseEmail = data.editing || data.keepEmail;
-    let suggested = '';
 
     function sync() {
-        const season = when.selectedOptions[0]?.dataset;
-        const isSeason = !!season?.name;
         const ownDates = when.value === 'dates';
         dates.hidden = !ownDates;
         first.disabled = last.disabled = !ownDates;
-        const start = isSeason ? season.start : ownDates ? first.value : '';
-        document.getElementById('promo-when-now').textContent = isSeason ? `${season.name}, ${season.days}`
-            : !ownDates || !(first.value || last.value) ? 'Any time'
+        const start = ownDates ? first.value : '';
+        document.getElementById('promo-when-now').textContent = !ownDates || !(first.value || last.value) ? 'Any time'
             : !last.value ? `From ${day(first.value)}`
             : first.value ? `${day(first.value)} \u2013 ${day(last.value)}` : `Until ${day(last.value)}`;
 
@@ -74,29 +66,18 @@
         document.getElementById('promo-who-now').textContent =
             (people ? `${people} customer${people === 1 ? '' : 's'}` : 'Everyone') + (once.checked ? ', once each' : '');
 
-        // A season's promo is always the main one, and one for a few customers never is.
-        mainBox.hidden = people > 0 && !isSeason;
-        mainSwitch.checked = isSeason || wantsMain;
-        mainSwitch.disabled = isSeason;
-
-        if (!data.editing && (!code.value || code.value === suggested)) {
-            const value = document.getElementById('Input_Value');
-            const steps = [...typeSelect.form.querySelectorAll('[data-steps] [name$=".Off"]')].map(s => Number(s.value));
-            const off = value.disabled ? '' : Math.max(Number(value.value), ...steps) || '';
-            suggested = isSeason ? (season.name + off).toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
-            code.value = suggested;
-        }
+        // One for a few customers isn't for the banner.
+        mainBox.hidden = people > 0;
 
         if (!emailToggle) return;
-        if (isSeason && !choseEmail) emailToggle.checked = true;
         const later = start > data.today;
         emailHint.textContent = `Goes ${later ? `out the morning of ${day(start)} ` : ''}` +
             (people ? 'only to the customers you chose.' : 'to everyone who signed up for emails or has an account.');
         if (!userEditedEmail) {
             const plain = typeSelect.value === 'percent' && !typeSelect.form.querySelector('input[name$=".BakeIds"]:checked');
-            const tpl = isSeason ? data.season : !plain ? data.offer : people ? data.individual : data.everyone;
-            subjInput.value = tpl.subject.replace('{0}', season?.name);
-            bodyInput.value = tpl.body.replace('{0}', season?.name);
+            const tpl = !plain ? data.offer : people ? data.individual : data.everyone;
+            subjInput.value = tpl.subject;
+            bodyInput.value = tpl.body;
         }
         emailFields.hidden = !emailToggle.checked;
         const now = emailToggle.checked && !later;
@@ -107,9 +88,6 @@
         });
     }
 
-    mainSwitch.addEventListener('change', () => wantsMain = mainSwitch.checked);
-    emailToggle?.addEventListener('change', () => choseEmail = true);
-    code.addEventListener('input', () => suggested = null);
     typeSelect.form.addEventListener('change', sync);
     // Enter would otherwise create the code while the owner is still choosing people.
     searchInput?.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });

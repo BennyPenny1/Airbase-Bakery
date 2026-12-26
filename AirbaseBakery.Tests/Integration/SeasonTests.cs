@@ -11,7 +11,6 @@ namespace AirbaseBakery.Tests;
 public class SeasonTests
 {
     private const string OwnerBanner = "Homemade cinnamon rolls made to order";
-    private const string ThemePage = "/Owner/Theme";
     private static readonly DateOnly InHalloween = new(2027, 10, 16);
     private static readonly DateOnly AfterHalloween = new(2027, 11, 1);
 
@@ -100,7 +99,7 @@ public class SeasonTests
             (await visitor.GetStringAsync(page)).Should().Contain(border).And.NotContain(scene);
         }
 
-        (await owner.GetStringAsync(ThemePage)).Should().NotContain(border).And.NotContain("Happy Halloween");
+        (await owner.GetStringAsync("/Owner/Seasons")).Should().NotContain(border).And.NotContain("Happy Halloween");
     }
 
     [Test]
@@ -146,7 +145,7 @@ public class SeasonTests
             .Contain(bar)
             .And.Contain("href=\"/About?season=thanksgiving\"")
             .And.Contain("href=\"/About?season=new-years\"", "the list starts over after the last season")
-            .And.Contain("href=\"/Owner/Theme#seasons\"");
+            .And.Contain("href=\"/Owner/Season?key=christmas\"");
         (await owner.GetStringAsync("/About")).Should().NotContain(bar);
         (await factory.CreateBrowser().GetStringAsync("/About?season=christmas")).Should().NotContain(bar);
     }
@@ -156,22 +155,16 @@ public class SeasonTests
     {
         using StoreFactory factory = On(2027, 10, 8);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        WebUtility.HtmlDecode(await owner.GetStringAsync(ThemePage)).Should().Contain("Oct 1 – Oct 31, 2027");
+        WebUtility.HtmlDecode(await owner.GetStringAsync("/Owner/Seasons")).Should().Contain("Oct 1 – Oct 31, 2027");
 
-        await SaveAsync("true", "christmas");
+        await owner.PostFormAsync("/Owner/Season?key=halloween", new Dictionary<string, string>(), "/Owner/Season?key=halloween&handler=Save");
         (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain(OwnerBanner);
 
-        await SaveAsync("true", "halloween");
+        await owner.PostFormAsync("/Owner/Season?key=halloween", new Dictionary<string, string> { ["Input.LookOn"] = "true" }, "/Owner/Season?key=halloween&handler=Save");
         (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Happy Halloween");
 
-        await SaveAsync("false", "halloween");
+        await owner.PostFormAsync("/Owner/Seasons", new Dictionary<string, string> { ["enabled"] = "false" });
         (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain(OwnerBanner).And.NotContain("id=\"season-scene\"");
-
-        async Task SaveAsync(string enabled, string seasonKey) =>
-            (await owner.PostFormAsync(
-                ThemePage,
-                new Dictionary<string, string> { ["enabled"] = enabled, ["seasonKeys"] = seasonKey, },
-                ThemePage + "?handler=Seasons")).StatusCode.Should().Be(HttpStatusCode.Redirect);
     }
 
     [Test]

@@ -970,6 +970,11 @@ public static class CampaignAudiences
 {
     public const string Subscribers = "Subscribers";
     public const string PaidCustomers = "PaidCustomers";
+
+    /// <summary>Everyone who signed up or has an account, except people who unsubscribed. For season messages.</summary>
+    public const string Everyone = "Everyone";
+
+    /// <summary>The ones the owner can write to from the studio.</summary>
     public static readonly IReadOnlyList<string> All = [Subscribers, PaidCustomers,];
 }
 public class EmailCampaign
@@ -992,6 +997,14 @@ public class EmailCampaign
     [Required]
     [MaxLength(32)]
     public string Audience { get; set; } = CampaignAudiences.Subscribers;
+
+    /// <summary>The <see cref="Seasons"/> key of a season's message, whose drawing is across the top.</summary>
+    [MaxLength(40)]
+    public string? SeasonKey { get; set; }
+
+    /// <summary>The code in it, if any.</summary>
+    [MaxLength(40)]
+    public string? PromoCode { get; set; }
 
     [MaxLength(64)]
     public string? HeroImagePath { get; set; }
@@ -1020,6 +1033,27 @@ public class EmailCampaign
 
     /// <summary>Who already got it, so the rest can be emailed later without anyone getting it twice.</summary>
     public List<EmailCampaignDelivery> Deliveries { get; set; } = [];
+}
+
+/// <summary>The message customers get when a season starts, as the owner set it up.</summary>
+public class SeasonMessage
+{
+    /// <summary>One of the <see cref="Seasons"/>.</summary>
+    [Key]
+    [MaxLength(40)]
+    public string SeasonKey { get; set; } = string.Empty;
+
+    public bool IsOn { get; set; }
+
+    /// <summary>Null while it is the built-in one.</summary>
+    [MaxLength(200)]
+    public string? Subject { get; set; }
+
+    [MaxLength(4000)]
+    public string? Body { get; set; }
+
+    /// <summary>The first day of the run it last went out for, so each run gets it once.</summary>
+    public DateOnly? SentForRun { get; set; }
 }
 
 /// <summary>One address an <see cref="EmailCampaign"/> reached.</summary>

@@ -20,8 +20,14 @@ public sealed record EmailDraft(
     bool IncludeMenu = true,
     bool IncludePickupInfo = true,
     string Audience = CampaignAudiences.Subscribers,
-    bool AlsoPhones = true)
+    bool AlsoPhones = true,
+    string? SeasonKey = null,
+    PromoCode? Promo = null,
+    IReadOnlyList<Product>? PromoBakes = null)
 {
+    /// <summary>The button when nothing can be ordered from the shop. It goes to the custom order form instead.</summary>
+    public const string CustomOrderLabel = "Ask about a custom order";
+
     public bool IsForPaidCustomers => Audience == CampaignAudiences.PaidCustomers;
 
     /// <summary>People who already paid get news about their order, not the lineup to buy from.</summary>
@@ -48,6 +54,7 @@ public class PickupBroadcastService(
     PickupScheduleService schedule,
     EmailBrand brand,
     PhoneNotices phones,
+    StoreCalendar calendar,
     TimeProvider clock,
     ILogger<PickupBroadcastService> logger)
 {
@@ -229,7 +236,7 @@ public class PickupBroadcastService(
         string cleanOrigin = origin.TrimEnd('/');
         var recipient = new EmailRecipient(
             recipientEmail.Trim(),
-            draft.IsForPaidCustomers ? $"{cleanOrigin}/Orders" : CatalogUrl(cleanOrigin, pickupDay),
+            draft.IsForPaidCustomers ? $"{cleanOrigin}/Orders" : ShopUrl(cleanOrigin, draft, pickupDay),
             draft.IsForPaidCustomers ? null : $"{cleanOrigin}/Unsubscribe?token=preview",
             "test");
 
@@ -245,6 +252,15 @@ public class PickupBroadcastService(
             logger.LogError(ex, "Failed to send test campaign email to {Recipient}", recipientEmail);
             return (false, "Could not send the test email. " + EmailDeliveryException.From(ex).Message);
         }
+    }
+
+    /// <summary>The finished email, for the owner to look at. Its pictures come from the site it is shown on.</summary>
+    public async Task<string> PreviewAsync(EmailDraft draft, string origin, CancellationToken cancellationToken = default)
+    {
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
+        return Compose(
+            draft, draft.Subject, null, origin.TrimEnd('/'), new EmailRecipient(string.Empty, "#", "#", "preview"),
+            look with { LogoUrl = EmailBrand.LogoPath }).Html!;
     }
 
     public async Task<CampaignSendResult> SendCampaignAsync(
@@ -283,6 +299,8 @@ public class PickupBroadcastService(
             CtaLabel = draft.ActionLabel,
             IncludeMenu = draft.ShowMenu,
             IncludePickupInfo = draft.IncludePickupInfo,
+            SeasonKey = draft.SeasonKey,
+            PromoCode = draft.Promo?.Code,
             RecipientCount = recipients.Count,
             CreatedAt = clock.GetUtcNow(),
             Status = CampaignStatuses.Draft
@@ -324,7 +342,11 @@ public class PickupBroadcastService(
     private Task<int> SendToPhonesAsync(EmailDraft draft, PickupDaySnapshot? pickupDay) =>
         draft.IsForPaidCustomers
             ? phones.ToPaidCustomersAsync(pickupDay!.PickupDay.Date, new PhoneNotice(draft.Subject, draft.MessageBody, "/Orders"))
-            : phones.ToCustomersAsync(new PhoneNotice(draft.Subject, draft.MessageBody, CatalogUrl(string.Empty, pickupDay)));
+            : phones.ToCustomersAsync(new PhoneNotice(draft.Subject, PhoneText(draft), ShopUrl(string.Empty, draft, pickupDay)));
+
+    /// <summary>A code matters more than the greeting where only a line or two fits.</summary>
+    public static string PhoneText(EmailDraft draft) =>
+        draft.Promo is { } promo ? CustomerEmails.PromoSummary(promo, draft.PromoBakes ?? []) : draft.MessageBody;
 
     private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(5);
 
@@ -352,7 +374,18 @@ public class PickupBroadcastService(
 
         var draft = new EmailDraft(
             campaign.Subject, campaign.Headline ?? campaign.Subject, campaign.MessageBody, campaign.PickupDayId, campaign.HeroImagePath,
-            campaign.CtaLabel, campaign.IncludeMenu, campaign.IncludePickupInfo, campaign.Audience);
+            campaign.CtaLabel, campaign.IncludeMenu, campaign.IncludePickupInfo, campaign.Audience, SeasonKey: campaign.SeasonKey);
+        if (campaign.SeasonKey is not null)
+        {
+            if (Seasons.On(calendar.Today)?.Key != campaign.SeasonKey)
+            {
+                return null; // Nobody wants a Christmas greeting in January.
+            }
+
+            (PromoCode? promo, List<Product> bakes) = await SeasonPromoAsync(campaign.PromoCode, cancellationToken);
+            draft = draft with { Promo = promo, PromoBakes = bakes };
+        }
+
         PickupDaySnapshot? pickupDay = draft.PickupDayId is { } dayId ? await schedule.GetPickupDayByIdAsync(dayId, cancellationToken) : null;
         if (draft.IsForPaidCustomers ? pickupDay is null : pickupDay is { IsOrderable: false })
         {
@@ -387,7 +420,7 @@ public class PickupBroadcastService(
             ? (await GetPaidCustomersAsync([pickupDay!.PickupDay.Date], cancellationToken))
                 .Select(c => new EmailRecipient(c.Email, origin + c.OrderPath, null, $"order {c.OrderId}"))
                 .ToList()
-            : await GetSubscriberRecipientsAsync(origin, pickupDay, cancellationToken);
+            : await GetSubscriberRecipientsAsync(origin, draft, pickupDay, cancellationToken);
 
     /// <summary>Sends in batches and notes who was reached after each, so stopping halfway loses nothing.</summary>
     private async Task DeliverAsync(
@@ -491,20 +524,39 @@ public class PickupBroadcastService(
 
     private async Task<List<EmailRecipient>> GetSubscriberRecipientsAsync(
         string origin,
+        EmailDraft draft,
         PickupDaySnapshot? pickupDay,
         CancellationToken cancellationToken)
     {
+        bool everyone = draft.Audience == CampaignAudiences.Everyone;
+        if (everyone)
+        {
+            await AddMissingAccountsAsync(cancellationToken);
+        }
+
         List<PickupSubscriber> subscribers = await db.PickupSubscribers.AsNoTracking()
-            .Where(s => s.IsSubscribed)
+            .Where(s => everyone ? s.UnsubscribedAt == null : s.IsSubscribed)
             .OrderBy(s => s.Id)
             .ToListAsync(cancellationToken);
         return subscribers
             .Select(s => new EmailRecipient(
                 s.Email,
-                CatalogUrl(origin, pickupDay),
+                ShopUrl(origin, draft, pickupDay),
                 $"{origin}/Unsubscribe?token={Uri.EscapeDataString(s.UnsubscribeToken)}",
                 $"subscriber {s.Id}"))
             .ToList();
+    }
+
+    private static string ShopUrl(string origin, EmailDraft draft, PickupDaySnapshot? pickupDay) =>
+        draft.CtaLabel == EmailDraft.CustomOrderLabel ? $"{origin}/CustomRequest?reason=date" : CatalogUrl(origin, pickupDay);
+
+    /// <summary>A season's code with the bakes it is for, or null once it stopped working.</summary>
+    internal async Task<(PromoCode? Promo, List<Product> Bakes)> SeasonPromoAsync(string? code, CancellationToken cancellationToken)
+    {
+        DateOnly today = calendar.Today;
+        PromoCode? promo = await db.PromoCodes.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Code == code && p.IsActive && (p.ExpiresOn == null || p.ExpiresOn >= today), cancellationToken);
+        return (promo, promo is null || promo.BakeIds.Count == 0 ? [] : await db.Products.AsNoTracking().Where(p => promo.BakeIds.Contains(p.Id)).ToListAsync(cancellationToken));
     }
 
     private static string CatalogUrl(string origin, PickupDaySnapshot? pickupDay) =>
@@ -560,6 +612,11 @@ public class PickupBroadcastService(
             body.Append(EmailLayout.Paragraph(draft.MessageBody));
         }
 
+        if (draft.Promo is { } promo)
+        {
+            body.Append(EmailLayout.Code($"Promo code · {promo.OfferFor(draft.PromoBakes ?? [])}", promo.Code, CustomerEmails.PromoRules(promo)));
+        }
+
         if (pickupDay is not null && draft.ShowMenu && pickupDay.Items.Count > 0)
         {
             body.Append("<p style=\"margin:0 0 4px;font-weight:700;\">On the lineup for this pickup</p>");
@@ -569,15 +626,18 @@ public class PickupBroadcastService(
         body.Append(EmailLayout.Button(recipient.ActionUrl, draft.ActionLabel));
 
         string? footer = recipient.UnsubscribeUrl is not null
-            ? "You're receiving this email because you signed up for Airbase Bakery pickup date alerts.<br/>" +
-              EmailLayout.Link(recipient.UnsubscribeUrl, "Unsubscribe from pickup alerts")
+            ? (draft.Audience == CampaignAudiences.Everyone
+                  ? "You're receiving this email because you signed up for emails or have an account at Airbase Bakery.<br/>"
+                  : "You're receiving this email because you signed up for Airbase Bakery pickup date alerts.<br/>") +
+              EmailLayout.Link(recipient.UnsubscribeUrl, UnsubscribeLabel(draft))
             : pickupDay is null ? null : EmailLayout.Encode(PaidOrderNote(pickupDay));
         return EmailLayout.Render(
             look,
             string.IsNullOrWhiteSpace(draft.Headline) ? draft.Subject : draft.Headline,
             body.ToString(),
             footer,
-            string.IsNullOrWhiteSpace(draft.HeroImagePath) ? null : $"{origin}/media/{Uri.EscapeDataString(draft.HeroImagePath)}");
+            string.IsNullOrWhiteSpace(draft.HeroImagePath) ? null : $"{origin}/media/{Uri.EscapeDataString(draft.HeroImagePath)}",
+            look.SeasonArt(draft.SeasonKey));
     }
 
     private static (string Label, string Value) MenuRow(PickupDayItemSnapshot item)
@@ -627,6 +687,12 @@ public class PickupBroadcastService(
             lines.Add(string.Empty);
         }
 
+        if (draft.Promo is { } promo)
+        {
+            lines.Add($"{promo.OfferFor(draft.PromoBakes ?? [])} with code {promo.Code}. {CustomerEmails.PromoRules(promo)}");
+            lines.Add(string.Empty);
+        }
+
         if (pickupDay is not null && draft.ShowMenu && pickupDay.Items.Count > 0)
         {
             lines.Add("On the lineup:");
@@ -646,7 +712,7 @@ public class PickupBroadcastService(
         lines.Add(string.Empty);
         if (recipient.UnsubscribeUrl is not null)
         {
-            lines.Add($"Unsubscribe from pickup alerts: {recipient.UnsubscribeUrl}");
+            lines.Add($"{UnsubscribeLabel(draft)}: {recipient.UnsubscribeUrl}");
         }
         else if (pickupDay is not null)
         {
@@ -655,6 +721,9 @@ public class PickupBroadcastService(
 
         return string.Join("\n", lines);
     }
+
+    private static string UnsubscribeLabel(EmailDraft draft) =>
+        draft.Audience == CampaignAudiences.Everyone ? "Unsubscribe" : "Unsubscribe from pickup alerts";
 
     private static string GenerateToken() =>
         Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();

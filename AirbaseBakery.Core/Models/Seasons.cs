@@ -17,6 +17,12 @@ public sealed record Season(
     string Greeting,
     Func<int, SeasonDates> DatesFrom)
 {
+    /// <summary>The subject of its message, until the owner writes another.</summary>
+    public string Subject { get; init; } = $"{Greeting} from Airbase Bakery";
+
+    /// <summary>What its message says, until the owner writes something else. The code and the button go under it.</summary>
+    public string Message { get; init; } = "I hope your days are full of family, good company and something warm from the oven.\n\nWarmly,\nCarmen";
+
     /// <summary>The run on now, or else the next one.</summary>
     public SeasonDates CurrentOrNext(DateOnly today) =>
         // Last year's run may still be going, such as New Year's on January 1.
@@ -43,7 +49,11 @@ public static class Seasons
         new("mothers-day", "Mother's Day", "Happy Mother's Day",
             year => new(Nth(2, DayOfWeek.Sunday, year, 5).AddDays(-10), Nth(2, DayOfWeek.Sunday, year, 5))),
         new("memorial-day", "Memorial Day", "Remembering those who gave their lives in service",
-            year => new(Last(DayOfWeek.Monday, year, 5).AddDays(-7), Last(DayOfWeek.Monday, year, 5))),
+            year => new(Last(DayOfWeek.Monday, year, 5).AddDays(-7), Last(DayOfWeek.Monday, year, 5)))
+        {
+            Subject = "Remembering this Memorial Day",
+            Message = "This Memorial Day, we remember the men and women who gave their lives in service, and the families who miss them.\n\nWarmly,\nCarmen"
+        },
         new("independence-day", "Fourth of July", "Happy Fourth of July",
             year => new(new(year, 6, 25), new(year, 7, 4))),
         new("labor-day", "Labor Day", "Happy Labor Day",
@@ -51,7 +61,11 @@ public static class Seasons
         new("halloween", "Halloween", "Happy Halloween",
             year => new(new(year, 10, 1), new(year, 10, 31))),
         new("veterans-day", "Veterans Day", "Thank you, veterans",
-            year => new(new(year, 11, 4), new(year, 11, 11))),
+            year => new(new(year, 11, 4), new(year, 11, 11)))
+        {
+            Subject = "Thank you, veterans, from Airbase Bakery",
+            Message = "Thank you to everyone who has served, and to the families who served beside you.\n\nWarmly,\nCarmen"
+        },
         new("thanksgiving", "Thanksgiving", "Happy Thanksgiving",
             year => new(new(year, 11, 12), Nth(4, DayOfWeek.Thursday, year, 11))),
         new("christmas", "Christmas", "Merry Christmas",

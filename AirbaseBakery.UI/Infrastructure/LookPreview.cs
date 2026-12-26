@@ -36,7 +36,7 @@ public sealed record LookPreview(
         if (seasons.Preview is { } season)
         {
             return new LookPreview(
-                "season", "season", path, null, "/Owner/Theme#seasons", season.Key,
+                "season", "season", path, null, "/Owner/Season?key=" + season.Key, season.Key,
                 Seasons.All.Select(s => (s.Key, s.Name)).ToList());
         }
 
