@@ -57,7 +57,21 @@
 }
 
 .recipe-paste__status:not(:empty) {
-    margin-top: var(--sp-2);
+    margin-top: var(--sp-3);
+    padding: var(--sp-3);
+    background: var(--color-surface-brass);
+    border: var(--hairline) solid var(--color-secondary);
+}
+
+.recipe-paste__status ::deep p {
+    margin: var(--sp-1) 0 0;
+    font-style: italic;
+    overflow-wrap: anywhere;
+}
+
+.recipe-paste__status ::deep ul {
+    margin: var(--sp-2) 0 0;
+    padding-left: 1.1rem;
 }
 
 .recipe-parts {

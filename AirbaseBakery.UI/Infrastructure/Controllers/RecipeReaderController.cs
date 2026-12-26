@@ -34,7 +34,7 @@ public sealed class RecipeReaderController(RecipeReader reader, ImageUploads ima
         {
             RecipeRead read = await reader.ReadRecipeAsync(
                 message, photo is null ? null : await OpenAsync(photo, cancellationToken), withParts, cancellationToken);
-            return Ok(new { rolls = read.Rolls, parts = read.Parts, lines = read.Lines, skipped = read.Skipped, problem = read.Problem });
+            return Ok(new { rolls = read.Rolls, parts = read.Parts, lines = read.Lines, skipped = read.Skipped, problem = read.Problem, note = read.Note });
         }
         catch (Exception exception) when (exception is RecipeReaderException or AiException or InvalidDataException)
         {

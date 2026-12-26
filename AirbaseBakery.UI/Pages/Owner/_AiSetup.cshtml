@@ -10,13 +10,15 @@
     <section class="ai-bar mb-4 d-print-none" aria-label="AI helper">
         <p class="mb-0">AI helper is on &middot; <strong>@AiProviders.Find(Model.SavedProvider)?.Name</strong></p>
         <details open="@(Model.Error is not null)">
-            <summary class="fw-semibold">Change</summary>
+            <summary><span class="ai-bar__change">Change</span></summary>
             <partial name="_AiSetupForm" model="form"/>
         </details>
-        <form method="post" asp-page="/Owner/AiSetup" asp-page-handler="TurnOff">
-            <input type="hidden" name="returnUrl" value="@returnUrl"/>
-            <button type="submit" class="btn btn-link text-danger p-0" data-confirm="Turn off the AI helper? Your key is deleted.">Turn off</button>
-        </form>
+        <div class="ai-bar__off">
+            <form method="post" asp-page="/Owner/AiSetup" asp-page-handler="TurnOff">
+                <input type="hidden" name="returnUrl" value="@returnUrl"/>
+                <button type="submit" class="btn btn-link text-danger p-0" data-confirm="Turn off the AI helper? Your key is deleted.">Turn off</button>
+            </form>
+        </div>
     </section>
 }
 else

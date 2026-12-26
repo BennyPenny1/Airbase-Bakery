@@ -201,17 +201,36 @@
             window.markUnsaved(form);
         }
 
-        function describeResult(answer, hadOwn) {
+        /* What the AI says, then what the site found in its answer. */
+        function showResult(answer, hadOwn, alsoAllergens) {
             var added = answer.parts.filter(function (part) { return !part.sameAs; });
             var count = added.reduce(function (sum, part) { return sum + part.lines.length; }, answer.lines.length);
             var linked = answer.parts.length - added.length;
-            var message = count > 0 ? "Added " + count + (count === 1 ? " ingredient." : " ingredients.") : "";
-            if (linked > 0) message += " Found " + linked + (linked === 1 ? " part" : " parts") + " you already have.";
-            return message.trim() + " Check everything, then save." +
-                (answer.skipped.length > 0 ? " Not added, no clear amount: " + answer.skipped.join("; ") + "." : "") +
-                (answer.rolls || count === 0 ? "" : " The recipe doesn't say how many it makes, so check Makes.") +
-                (hadOwn && answer.parts.length > 0 ? " This bake already had ingredients under Only in this bake. Remove any that are now in twice." : "") +
-                (answer.problem ? " Read without AI: " + answer.problem : "");
+            var usedAi = photo && !answer.problem;
+            var title = document.createElement("strong");
+            title.textContent = usedAi ? "Note from AI" : "Read without AI";
+            var list = document.createElement("ul");
+            [
+                answer.problem,
+                count > 0 && "Added " + count + (count === 1 ? " ingredient." : " ingredients."),
+                linked > 0 && "Found " + linked + (linked === 1 ? " part" : " parts") + " you already have.",
+                alsoAllergens && "The allergens and ingredients list are being filled in too.",
+                answer.skipped.length > 0 && "Not added, no clear amount: " + answer.skipped.join("; ") + ".",
+                !answer.rolls && count > 0 && "The recipe doesn't say how many it makes, so check Makes.",
+                hadOwn && answer.parts.length > 0 && "This bake already had ingredients under Only in this bake. Remove any that are now in twice.",
+                "Check everything, then save."
+            ].filter(Boolean).forEach(function (line) {
+                var item = document.createElement("li");
+                item.textContent = line;
+                list.append(item);
+            });
+            status.replaceChildren(title);
+            if (usedAi && answer.note) {
+                var said = document.createElement("p");
+                said.textContent = "“" + answer.note + "”";
+                status.append(said);
+            }
+            status.append(list);
         }
 
         /* The photo waits here until it is sent with the message. */
@@ -246,7 +265,7 @@
                     text.value = "";
                     attach(null);
                     var alsoAllergens = !answer.problem && fillAllergens();
-                    status.textContent = describeResult(answer, hadOwn) + (alsoAllergens ? " The allergens and ingredients list are being filled in too." : "");
+                    showResult(answer, hadOwn, alsoAllergens);
                 } else {
                     status.textContent = answer.error || "That didn't work. Try again.";
                 }

@@ -2,13 +2,50 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 20px;
+    gap: 8px;
     padding: 10px 16px;
     border: var(--hairline) solid var(--color-primary);
 }
 
 .ai-bar summary {
+    display: inline;
+    padding: 0;
     cursor: pointer;
+}
+
+/* A dot like the one before the service, in place of the usual plus. */
+.ai-bar summary::before,
+.ai-bar__off::before {
+    content: "\00b7" / "";
+    position: static;
+    margin-right: 8px;
+    color: var(--color-primary);
+    font-weight: 400;
+}
+
+.ai-bar__change {
+    text-decoration: underline;
+}
+
+.ai-bar__off {
+    display: flex;
+    align-items: center;
+}
+
+/* Not at the start of a line. */
+.ai-bar details[open] summary::before {
+    content: none;
+}
+
+@media (max-width: 575.98px) {
+    .ai-bar p {
+        flex-basis: 100%;
+    }
+
+    .ai-bar summary::before,
+    .ai-bar details[open] ~ .ai-bar__off::before {
+        content: none;
+    }
 }
 
 /* The open form gets a row of its own, under the line. */

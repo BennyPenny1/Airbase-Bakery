@@ -28,13 +28,14 @@ public class RecipeReaderTests
               {"name":"Salt","quantity":0,"unit":"tsp","category":"Baking"},
               {"name":"Sugar","quantity":1,"unit":"handfuls","category":"Baking"},
               {"name":"Yeast","quantity":1,"unit":"tsp","category":"Somewhere"}]}],
-             "skipped":["pinch of nutmeg"]}
+             "skipped":["pinch of nutmeg"],"note":" Only the dough, as you asked. "}
             """;
 
         RecipeRead read = await reader.ReadRecipeAsync("Only the dough", Photo, false, CancellationToken.None);
 
         fake.Body.Should().Contain("Only the dough");
         read.Rolls.Should().Be(12);
+        read.Note.Should().Be("Only the dough, as you asked.");
         read.Lines.Should().Equal(
             new RecipeReadLine("Bread Flour", 4.5m, "cups", IngredientCategories.Baking),
             new RecipeReadLine("Eggs", 2m, "each", IngredientCategories.Dairy),
@@ -190,7 +191,7 @@ public class RecipeReaderTests
         string token = await owner.TokenAsync("/Owner/SiteContent");
         HttpResponseMessage read = await PostAsync(owner, "2 cups flour", token);
         read.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await read.Content.ReadAsStringAsync()).Should().Be("""{"rolls":null,"parts":[],"lines":[{"name":"flour","quantity":2,"unit":"cups","category":"Baking"}],"skipped":[],"problem":null}""");
+        (await read.Content.ReadAsStringAsync()).Should().Be("""{"rolls":null,"parts":[],"lines":[{"name":"flour","quantity":2,"unit":"cups","category":"Baking"}],"skipped":[],"problem":null,"note":null}""");
 
         HttpResponseMessage nothing = await PostAsync(owner, "hello", token);
         nothing.StatusCode.Should().Be(HttpStatusCode.BadRequest);
