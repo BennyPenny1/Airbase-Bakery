@@ -29,11 +29,33 @@
             box.addEventListener("change", function () {
                 if (box.checked) ticked.add(name);
                 else ticked.delete(name);
-                try {
-                    localStorage.setItem(key, JSON.stringify(Array.from(ticked)));
-                } catch (_) { /* private mode: only until the page closes */ }
+                save();
             });
         });
+
+        // Making the same thing again starts with nothing ticked.
+        root.querySelectorAll("[data-kitchen-ticket]").forEach(function (ticket) {
+            var button = ticket.querySelector("[data-kitchen-uncheck]");
+            var boxes = Array.from(ticket.querySelectorAll("[data-kitchen-check]"));
+            function update() { button.hidden = !boxes.some(function (box) { return box.checked; }); }
+            ticket.addEventListener("change", update);
+            button.addEventListener("click", function () {
+                boxes.forEach(function (box) {
+                    box.checked = false;
+                    ticked.delete(box.dataset.kitchenCheck);
+                });
+                save();
+                update();
+                ticket.querySelector("h2").focus({ preventScroll: true });
+            });
+            update();
+        });
+
+        function save() {
+            try {
+                localStorage.setItem(key, JSON.stringify(Array.from(ticked)));
+            } catch (_) { /* private mode: only until the page closes */ }
+        }
     }
 
     function showOneAtATime(root) {

@@ -46,7 +46,7 @@ public class OrdersModel(
     public long PaymentsAllTimeCents { get; private set; }
 
     /// <summary>
-    /// Which list is showing; null means "To prepare". Nullable on purpose: a non-nullable bound property is
+    /// Which list is showing; null means "To make". Nullable on purpose: a non-nullable bound property is
     /// implicitly required, which rejected forms that don't send it (e.g. the dashboard's payment form).
     /// </summary>
     [BindProperty(SupportsGet = true)]

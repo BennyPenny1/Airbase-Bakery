@@ -25,7 +25,7 @@ public class PickupReminderChoice
     };
 
     /// <summary>The hours to choose from. On the day itself it has to come before the pickup.</summary>
-    public static IEnumerable<int> Hours(int daysBefore) => daysBefore == 0 ? Enumerable.Range(5, 5) : Enumerable.Range(7, 15);
+    public static IEnumerable<int> Hours(int daysBefore) => daysBefore == 0 ? Enumerable.Range(5, 4) : Enumerable.Range(7, 15);
 
     public bool IsValid => Enumerable.Range(0, MostDaysBefore + 1).All(days => HourFor(days) is not { } hour || Hours(days).Contains(hour));
 }

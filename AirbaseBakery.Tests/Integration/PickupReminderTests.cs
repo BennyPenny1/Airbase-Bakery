@@ -52,17 +52,17 @@ public class PickupReminderTests
     {
         HttpClient jane = await JaneAsync();
         await OrderAsync(await IdOfAsync(Jane));
-        (await jane.GetStringAsync("/Orders")).Should().Contain("remind you the day before at 6 PM.");
+        (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: the day before at 6 PM.");
 
         await ChooseAsync(jane, "9", "", "7");
-        (await jane.GetStringAsync("/Orders")).Should().Contain("remind you 2 days before at 9 AM and that morning at 7 AM.");
+        (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: 2 days before at 9 AM and that morning at 7 AM.");
         await RunAtAsync(2, 9);
         await RunAtAsync(1, 18);
         await RunAtAsync(0, 7);
         email.Sent.Select(m => m.Subject).Should().Equal("Your pickup is on Thursday", "Your pickup is today");
 
         await ChooseAsync(jane, "", "", "");
-        (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders are off.");
+        (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: off.");
         await OrderAsync(await IdOfAsync(Jane));
         await RunAtAsync(1, 18);
         email.Sent.Should().HaveCount(2);

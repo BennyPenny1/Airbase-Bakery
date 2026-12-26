@@ -16,7 +16,7 @@
 @if (Model.HasPickup)
 {
     <p class="mb-4">
-        @(Model.ReminderTimes is { } times ? $"I'll remind you {times}." : "Pickup reminders are off.")
+        Pickup reminders: @(Model.ReminderTimes ?? "off").
         <a asp-area="Identity" asp-page="/Account/Manage/Notifications" asp-fragment="reminders">Change</a>
     </p>
 }

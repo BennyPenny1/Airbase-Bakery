@@ -416,7 +416,7 @@ public class Order
     /// <summary>Timestamp when the customer's order confirmation email was sent.</summary>
     public DateTimeOffset? CustomerConfirmationSentAt { get; set; }
 
-    /// <summary>When the customer was told it's ready. Null while they haven't been.</summary>
+    /// <summary>No longer set. Kept for what older orders have.</summary>
     public DateTimeOffset? ReadyEmailSentAt { get; set; }
 
     /// <summary>What goes in each box, for the labels. Empty when it all goes in one.</summary>

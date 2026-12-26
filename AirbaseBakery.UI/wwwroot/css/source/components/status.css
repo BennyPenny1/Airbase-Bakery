@@ -29,7 +29,6 @@
 }
 
 .status-Paid,
-.status-Ready,
 .status-Visible,
 .status-Sent,
 .status-Published,
@@ -41,6 +40,7 @@
 }
 
 .status-Pending,
+.status-Ready,
 .status-New,
 .status-PartialFailure,
 .status-LowStock,

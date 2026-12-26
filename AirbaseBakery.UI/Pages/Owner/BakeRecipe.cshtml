@@ -2,8 +2,8 @@
 @model BakeRecipeModel
 @{
     ViewData["Title"] = Model.Name + " recipe";
-    ViewData["OwnerBackUrl"] = Url.Page("/Owner/Cookbook");
-    ViewData["OwnerBackText"] = "Back to cookbook";
+    ViewData["OwnerBackUrl"] = Model.BackUrl;
+    ViewData["OwnerBackText"] = Url.IsLocalUrl(Model.ReturnUrl) ? "Back" : "Back to cookbook";
 }
 <partial name="_OwnerNav"/>
 <p class="d-flex flex-wrap gap-4 mb-3">

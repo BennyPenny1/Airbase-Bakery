@@ -1065,7 +1065,7 @@ public class PickupDropsEmailsAndContactTests
         HttpClient bob = factory.CreateBrowser();
         await bob.RegisterAsync("bob@example.com");
 
-        int readyOrderId = 0;
+        int collectedOrderId = 0;
         int customOrderId = 0;
         int pendingOrderId = 0;
         await factory.WithDbAsync(async db =>
@@ -1078,10 +1078,10 @@ public class PickupDropsEmailsAndContactTests
                 CreatedAt = DateTimeOffset.UtcNow,
                 Items = [new PickupDayItem { ProductId = rollId, StockLimit = 20 }]
             });
-            var ready = new Order
+            var collected = new Order
             {
                 CustomerId = aliceId, PickupDate = dropDate, PaymentStatus = PaymentStatuses.Paid,
-                FulfillmentStatus = FulfillmentStatuses.Ready, StripePaymentIntentId = "pi_ready",
+                FulfillmentStatus = FulfillmentStatuses.Collected, StripePaymentIntentId = "pi_collected",
                 CreatedAt = DateTimeOffset.UtcNow,
                 Items = [new OrderItem { ProductId = rollId, ProductName = "Classic Roll", Quantity = 1, UnitPriceCents = 500 }]
             };
@@ -1098,9 +1098,9 @@ public class PickupDropsEmailsAndContactTests
                 StripePaymentIntentId = "pi_ok", CreatedAt = DateTimeOffset.UtcNow,
                 Items = [new OrderItem { ProductId = rollId, ProductName = "Classic Roll", Quantity = 1, UnitPriceCents = 500 }]
             };
-            db.Orders.AddRange(ready, custom, ok);
+            db.Orders.AddRange(collected, custom, ok);
             await db.SaveChangesAsync();
-            readyOrderId = ready.Id;
+            collectedOrderId = collected.Id;
             customOrderId = custom.Id;
             pendingOrderId = ok.Id;
         });
@@ -1109,10 +1109,10 @@ public class PickupDropsEmailsAndContactTests
         using HttpResponseMessage bobAttempt = await bob.PostFormAsync("/Orders", new Dictionary<string, string>(), $"/Orders?handler=SelfRefund&id={pendingOrderId}");
         bobAttempt.StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        // Alice cannot self-refund a Ready or Custom order
-        await alice.PostFormAsync("/Orders", new Dictionary<string, string>(), $"/Orders?handler=SelfRefund&id={readyOrderId}");
+        // Alice cannot self-refund a picked up or custom order
+        await alice.PostFormAsync("/Orders", new Dictionary<string, string>(), $"/Orders?handler=SelfRefund&id={collectedOrderId}");
         await alice.PostFormAsync("/Orders", new Dictionary<string, string>(), $"/Orders?handler=SelfRefund&id={customOrderId}");
-        (await factory.QueryDbAsync(db => db.Orders.SingleAsync(o => o.Id == readyOrderId))).PaymentStatus.Should().Be(PaymentStatuses.Paid);
+        (await factory.QueryDbAsync(db => db.Orders.SingleAsync(o => o.Id == collectedOrderId))).PaymentStatus.Should().Be(PaymentStatuses.Paid);
         (await factory.QueryDbAsync(db => db.Orders.SingleAsync(o => o.Id == customOrderId))).PaymentStatus.Should().Be(PaymentStatuses.Paid);
         stripe.RefundIds.Should().BeEmpty();
     }

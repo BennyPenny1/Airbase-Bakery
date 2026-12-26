@@ -4,8 +4,8 @@
 @{
     string kind = RecipePartKinds.All.Contains(Model.Input.Kind ?? string.Empty) ? Model.Input.Kind!.ToLowerInvariant() : "recipe";
     ViewData["Title"] = Model.Id is null ? $"Add {(kind == "icing" ? "an" : "a")} {kind}" : "Edit " + Model.SavedName;
-    ViewData["OwnerBackUrl"] = Url.Page("/Owner/Cookbook");
-    ViewData["OwnerBackText"] = "Back to cookbook";
+    ViewData["OwnerBackUrl"] = Model.BackUrl;
+    ViewData["OwnerBackText"] = Url.IsLocalUrl(Model.ReturnUrl) ? "Back" : "Back to cookbook";
 }
 <partial name="_OwnerNav"/>
 

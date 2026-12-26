@@ -35,7 +35,7 @@ public sealed class StripeRefunds(
 
     /// <summary>
     /// Returns true if a customer is allowed to self-refund this order without owner approval:
-    /// order is Paid, not a custom order, still Pending fulfillment (not Ready or Collected),
+    /// order is Paid, not a custom order, not picked up yet,
     /// was paid through Stripe or free, and today is on or before the pickup day's FreeRefundDeadlineDate.
     /// </summary>
     public async Task<(bool Allowed, DateOnly? Deadline)> GetSelfRefundEligibilityAsync(
@@ -45,7 +45,7 @@ public sealed class StripeRefunds(
     {
         if (order.PaymentStatus != PaymentStatuses.Paid ||
             order.IsCustomOrder ||
-            order.FulfillmentStatus != FulfillmentStatuses.Pending ||
+            !FulfillmentStatuses.Open.Contains(order.FulfillmentStatus) ||
             order.IsMoneyGone ||
             (order.TotalCents > 0 && string.IsNullOrWhiteSpace(order.StripePaymentIntentId)))
         {

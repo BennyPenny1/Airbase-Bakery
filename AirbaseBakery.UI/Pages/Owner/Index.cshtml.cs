@@ -76,8 +76,8 @@ public class IndexModel(
         int ideas = await db.NextOrderRequests.CountAsync(r => r.ArchivedAt == null);
         NeedsYou[] all =
         [
-            ToMake(today, "today"),
-            ToMake(tomorrow, "tomorrow"),
+            On(today, "order to hand over today", "orders to hand over today"),
+            On(tomorrow, "order to make for tomorrow", "orders to make for tomorrow"),
             new(counts.Messages, "customer is waiting for a reply", "customers are waiting for a reply", "Reply", "/Owner/Messages"),
             new(counts.Requests, "custom request needs a price", "custom requests need a price", "Set a price", "/Owner/CustomRequests"),
             new(counts.FailedEmails, "customer didn't get their order email", "customers didn't get their order email", "Send it", "/Owner/Orders?tab=email"),
@@ -86,8 +86,8 @@ public class IndexModel(
         ];
         return all.Where(n => n.Count > 0).ToList();
 
-        NeedsYou ToMake(DateOnly day, string dayName) =>
-            new(soon.Count(d => d == day), $"order to make for {dayName}", $"orders to make for {dayName}", "See orders", $"/Owner/Orders?pickupDate={Format.Iso(day)}");
+        NeedsYou On(DateOnly day, string one, string many) =>
+            new(soon.Count(d => d == day), one, many, "See orders", $"/Owner/Orders?pickupDate={Format.Iso(day)}");
     }
 
     /// <summary>What customers actually paid, after discounts, so it agrees with Financials.</summary>

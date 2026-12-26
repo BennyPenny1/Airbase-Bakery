@@ -11,8 +11,9 @@
     {
         cartCount = isAdmin ? 0 : (await LiveCart.GetAsync()).ItemCount;
         waiting = AdminModeMiddleware.IsEditing(Context) ? waiting : await Attention.GetAsync();
-        // The messages page already shows which ones are new.
-        reply = isAdmin || waiting.Messages == 0 || Context.Request.Path.StartsWithSegments("/Messages") ? null : await Attention.UnreadReplyAsync();
+        // The messages page already shows which ones are new, and on a phone it would cover the settings someone came for.
+        bool isInTheWay = Context.Request.Path.StartsWithSegments("/Messages") || Context.Request.Path.StartsWithSegments("/Identity/Account/Manage");
+        reply = isAdmin || waiting.Messages == 0 || isInTheWay ? null : await Attention.UnreadReplyAsync();
     }
     catch
     {

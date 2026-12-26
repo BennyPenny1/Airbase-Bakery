@@ -3,15 +3,15 @@
 @using AirbaseBakery.Core.Services
 @model RecipeSplitModel
 @{
-    ViewData["Title"] = "Split recipes into parts";
+    ViewData["Title"] = "Split with AI";
     ViewData["OwnerBackUrl"] = Url.Page("/Owner/Cookbook");
     ViewData["OwnerBackText"] = "Cookbook";
     static string Text(RecipeLine line) => $"{Measures.ToMeasure(line.Quantity, line.Unit)} {line.Name}";
 }
 <header class="owner-page-header">
     <div>
-        <h1 class="owner-page-title">Split recipes into parts</h1>
-        <p class="owner-page-subtitle">Suggested by AI, so check that each ingredient is in the right part. The amounts stay as they are. Untick what you don't want, and change any name.</p>
+        <h1 class="owner-page-title">Split with AI</h1>
+        <p class="owner-page-subtitle">Check that each ingredient is in the right part. The amounts stay as they are. Untick what you don't want, and change any name.</p>
     </div>
 </header>
 

@@ -45,7 +45,7 @@ else
                         <p class="kitchen__kind mb-1">@(ticket.Kind ?? (ticket.IsWhole ? "Whole recipe" : "Put together and bake"))</p>
                         <h2 class="kitchen__name" id="@anchor-name" tabindex="-1">@ticket.Name</h2>
                         <p class="kitchen__amount tabular-nums mb-0">For @ticket.Count</p>
-                        @if (ticket.For.Count > 1)
+                        @if (ticket.Kind is not null && ticket.For.Count > 0)
                         {
                             <p class="small tabular-nums mb-0">@string.Join(", ", ticket.For.Select(f => $"{f.Rolls} {f.Bake}"))</p>
                         }
@@ -114,7 +114,7 @@ else
                         <button type="submit" class="btn btn-outline-primary">Add note</button>
                     </div>
                 </form>
-                <p class="small mt-3 mb-0">
+                <p class="small d-flex flex-wrap align-items-center gap-4 mt-3 mb-0">
                     @if (ticket.Kind is null)
                     {
                         <a class="m-link" asp-page="/Owner/BakeRecipe" asp-route-id="@ticket.SourceId" asp-route-returnUrl="@here">@(steps.Count == 0 ? "Add steps" : "Edit recipe")</a>
@@ -123,6 +123,7 @@ else
                     {
                         <a class="m-link" asp-page="/Owner/RecipePart" asp-route-id="@ticket.SourceId" asp-route-returnUrl="@here">@(steps.Count == 0 ? "Add steps" : "Edit recipe")</a>
                     }
+                    <button type="button" class="m-link link-button" data-kitchen-uncheck hidden>Uncheck all</button>
                 </p>
             </article>
         }

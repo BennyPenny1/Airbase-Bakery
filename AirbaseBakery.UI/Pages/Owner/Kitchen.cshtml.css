@@ -79,7 +79,7 @@
 
 .kitchen__list label {
     display: grid;
-    grid-template-columns: auto minmax(5.5rem, auto) minmax(0, 1fr);
+    grid-template-columns: auto 7.5rem minmax(0, 1fr);
     align-items: center;
     gap: var(--sp-3);
     min-height: 3.5rem;

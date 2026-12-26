@@ -36,7 +36,7 @@
             <span class="cookbook-tidy__title">Split with AI</span>
             <span class="text-muted">@(!Model.HasAi ? "The AI helper is off" : Model.LongRecipes == 0 ? "No long recipes" : Format.Count(Model.LongRecipes, "long recipe"))</span>
         </summary>
-        <p>Looks for bakes with everything in one long list, and suggests which ingredients are the dough, filling, icing or topping. Then other bakes can use those parts too. It doesn't change any amounts, and you check it before anything is saved.</p>
+        <p>Suggests which ingredients in a long recipe are the dough, filling, icing or topping, so other bakes can use them too. You check it before anything is saved.</p>
         @if (!Model.HasAi)
         {
             <p class="mb-0"><a asp-page="/Owner/AiSetup">Turn on the AI helper</a> first.</p>

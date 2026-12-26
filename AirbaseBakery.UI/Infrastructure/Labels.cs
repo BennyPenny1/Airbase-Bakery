@@ -15,7 +15,7 @@ public static class Labels
 
     public static string Progress(string status) => status switch
     {
-        FulfillmentStatuses.Pending => "To make",
+        FulfillmentStatuses.Pending or FulfillmentStatuses.Ready => "To make",
         FulfillmentStatuses.Collected => "Picked up",
         FulfillmentStatuses.NoShow => "Didn't show up",
         _ => status

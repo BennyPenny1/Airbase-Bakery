@@ -116,4 +116,16 @@ public class KitchenTests
         bake.Parts.Single().Steps.Should().Be("Knead");
         bake.Parts.Single().Notes.Should().BeNull();
     }
+
+    [Test]
+    public async Task ANewLineCountsAsOneCharacterLikeInTheBrowser()
+    {
+        using StoreFactory factory = await WithOrderAsync();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        string steps = string.Join("\r\n", Enumerable.Repeat(new string('a', 99), 40)); // 3,999 as the browser counts it, 4,038 as sent
+
+        await owner.PostFormAsync("/Owner/BakeRecipe/1", new() { ["Input.PartIds"] = "1", ["Text.Steps"] = steps });
+
+        (await factory.QueryDbAsync(db => db.Products.Select(p => p.RecipeSteps).FirstAsync())).Should().HaveLength(3999);
+    }
 }
