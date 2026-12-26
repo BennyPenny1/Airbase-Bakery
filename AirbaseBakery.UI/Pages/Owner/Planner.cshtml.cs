@@ -13,6 +13,8 @@ public class PlannerModel(
     StoreDbContext db,
     StoreCalendar calendar,
     PickupScheduleService schedule,
+    Pantry pantry,
+    AiHelper ai,
     OrderNotifications notifications) : PageModel
 {
     /// <summary>Customers on the payment page, whose rolls may still be added.</summary>
@@ -37,25 +39,16 @@ public class PlannerModel(
         bool IsOnMenu,
         bool HasRecipe);
 
-    public sealed record GroceryBreakdownPart(string ProductName, decimal Quantity);
-
-    public sealed record GroceryItem(
-        string Key,
-        string Name,
-        decimal TotalQuantity,
-        string Unit,
-        string Category,
-        IReadOnlyList<GroceryBreakdownPart> Breakdown);
-
-    public sealed record GroceryCategoryGroup(
-        string Category,
-        IReadOnlyList<GroceryItem> Items);
-
     [BindProperty(SupportsGet = true)]
     public int? PickupDayId { get; set; }
 
     [BindProperty(SupportsGet = true)]
     public DateOnly? Date { get; set; }
+
+    public AiSetupView Ai { get; private set; } = null!;
+
+    /// <summary>How much of each dough, filling and icing the orders need.</summary>
+    public IReadOnlyList<BakeTicket> Tickets { get; private set; } = [];
 
     public DateOnly Today { get; private set; }
     public List<PickupDaySnapshot> UpcomingPickupDays { get; private set; } = [];
@@ -73,15 +66,23 @@ public class PlannerModel(
     public long TotalPaidRevenueCents { get; private set; }
 
     public List<BakeBreakdownRow> BakingBreakdown { get; private set; } = [];
-    public List<GroceryCategoryGroup> ShoppingList { get; private set; } = [];
+    public ShoppingList Shopping { get; private set; } = ShoppingList.Empty;
 
-    public int TotalShoppingItems => ShoppingList.Sum(g => g.Items.Count);
     public int ProductsMissingRecipeCount => BakingBreakdown.Count(r => r.TotalRolls > 0 && r.ProductId.HasValue && !r.HasRecipe);
     public int CustomUnlinkedItemsCount => BakingBreakdown.Count(r => r.TotalRolls > 0 && !r.ProductId.HasValue);
 
-    /// <summary>Spoons and cups are rounded up to the next quarter, because nobody can measure 25.42 cups.</summary>
+    /// <summary>
+    /// Spoons and cups are rounded up to the next quarter, because nobody can measure 25.42 cups. Grams, millilitres
+    /// and single things such as eggs are rounded up to whole ones.
+    /// </summary>
     public static string FormatToBuy(decimal value, string unit)
     {
+        unit = Measures.Tidy(unit);
+        if (value > 0m && unit is ("g" or "ml" or "each"))
+        {
+            return Math.Max(1m, Math.Ceiling(Math.Round(value, 2))).ToString("0", CultureInfo.InvariantCulture);
+        }
+
         if (value <= 0m || unit is not ("cups" or "tbsp" or "tsp"))
         {
             return FormatQuantity(value);
@@ -92,6 +93,9 @@ public class PlannerModel(
         string part = (int)(quarters % 4m) switch { 1 => "¼", 2 => "½", 3 => "¾", _ => string.Empty };
         return whole == 0m ? part : $"{whole:0} {part}".TrimEnd();
     }
+
+    /// <summary>The amount with its unit, as it's said: "1 cup", "2 ½ cups", and just "3" for eggs.</summary>
+    public static string AmountToBuy(decimal value, string unit) => $"{FormatToBuy(value, unit)} {Measures.UnitFor(value, unit)}".TrimEnd();
 
     public static string FormatQuantity(decimal value)
     {
@@ -118,6 +122,7 @@ public class PlannerModel(
 
     public async Task OnGetAsync()
     {
+        Ai = await AiSetupModel.LoadAsync(ai, HttpContext.RequestAborted);
         Today = calendar.Today;
         List<PickupDaySnapshot> all = await schedule.GetAllPickupDaysAsync();
         // A custom order can be for a day that was never opened to everyone. It still has to be baked.
@@ -205,6 +210,8 @@ public class PlannerModel(
             ? new Dictionary<int, Product>()
             : await db.Products.AsNoTracking()
                 .Include(p => p.RecipeIngredients)
+                .Include(p => p.Parts).ThenInclude(part => part.Lines)
+                .AsSplitQuery()
                 .Where(p => productIds.Contains(p.Id))
                 .ToDictionaryAsync(p => p.Id);
 
@@ -216,7 +223,7 @@ public class PlannerModel(
             int pidMenu = menuItem.Product.Id;
             handledProductIds.Add(pidMenu);
             (int reg, int cust) = rollsByProductId.GetValueOrDefault(pidMenu);
-            int ingCount = productsById.TryGetValue(pidMenu, out Product? prod) ? prod.RecipeIngredients.Count : 0;
+            productsById.TryGetValue(pidMenu, out Product? prod);
 
             rows.Add(new BakeBreakdownRow(
                 ProductId: pidMenu,
@@ -228,7 +235,7 @@ public class PlannerModel(
                 StockLimit: menuItem.Item.StockLimit,
                 RemainingStock: menuItem.RemainingStock,
                 IsOnMenu: true,
-                HasRecipe: ingCount > 0));
+                HasRecipe: HasRecipe(prod)));
         }
 
         foreach ((int pidExtra, (int reg, int cust)) in rollsByProductId.OrderByDescending(kv => kv.Value.Regular + kv.Value.Custom))
@@ -242,7 +249,6 @@ public class PlannerModel(
             string fallbackName = paidOrders
                 .SelectMany(o => o.Bakes)
                 .FirstOrDefault(i => i.ProductId == pidExtra)?.ProductName ?? $"Product #{pidExtra}";
-            int ingCount = prod?.RecipeIngredients.Count ?? 0;
 
             rows.Add(new BakeBreakdownRow(
                 ProductId: prod is not null ? pidExtra : null,
@@ -254,7 +260,7 @@ public class PlannerModel(
                 StockLimit: null,
                 RemainingStock: null,
                 IsOnMenu: false,
-                HasRecipe: ingCount > 0));
+                HasRecipe: HasRecipe(prod)));
         }
 
         foreach ((string displayName, int reg, int cust) in unlinkedByName.Values.OrderByDescending(v => v.Regular + v.Custom))
@@ -277,7 +283,34 @@ public class PlannerModel(
         CustomRollsToBake = rows.Sum(r => r.CustomRolls);
         TotalRollsToBake = rows.Sum(r => r.TotalRolls);
 
-        BuildShoppingList(rows, productsById);
+        List<(Product, int)> bakes = rows
+            .Where(r => r.TotalRolls > 0 && r.ProductId is int id && productsById.ContainsKey(id))
+            .Select(r => (productsById[r.ProductId!.Value], r.TotalRolls))
+            .ToList();
+        Tickets = BakeTickets.Build(bakes);
+        Shopping = ShoppingLists.Build(bakes, await pantry.GetAsync());
+    }
+
+    private static bool HasRecipe(Product? product) =>
+        product is not null && RecipeCosts.LinesOf(product).Any();
+
+    /// <summary>Takes an ingredient off the list because there is some at home, or puts it back.</summary>
+    public async Task<IActionResult> OnPostHaveItAsync(string? name, bool haveIt, DateOnly date)
+    {
+        PantryItem? item = (await pantry.ListAsync())
+            .Find(x => string.Equals(x.Name.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (item is not null)
+        {
+            item.HaveIt = haveIt;
+            if (item.Id == 0)
+            {
+                db.PantryItems.Add(item);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        return RedirectToPage(new { date = Format.Iso(date) });
     }
 
     public async Task<IActionResult> OnPostToggleOrdersClosedAsync(int pickupDayId, bool? closed = null)
@@ -290,102 +323,5 @@ public class PlannerModel(
 
         await PickupDatesModel.ToggleOrdersAsync(this, day, closed, db, calendar, notifications);
         return RedirectToPage(new { pickupDayId = day.Id });
-    }
-
-    private void BuildShoppingList(List<BakeBreakdownRow> rows, Dictionary<int, Product> productsById)
-    {
-        var aggregated = new Dictionary<(string NameKey, string UnitKey, string Category), AggregatedIngredient>();
-
-        foreach (BakeBreakdownRow row in rows)
-        {
-            if (row.TotalRolls <= 0 || row.ProductId is not int productId)
-            {
-                continue;
-            }
-
-            if (!productsById.TryGetValue(productId, out Product? product) || product.RecipeIngredients.Count == 0)
-            {
-                continue;
-            }
-
-            foreach (ProductIngredient ing in product.RecipeIngredients.OrderBy(i => i.SortOrder).ThenBy(i => i.Id))
-            {
-                decimal needed = (row.TotalRolls / (decimal)Math.Max(1, ing.PerRolls)) * ing.Quantity;
-                if (needed <= 0m)
-                {
-                    continue;
-                }
-
-                string name = ing.Name.Trim();
-                string unit = ing.Unit.Trim();
-                string category = IngredientCategories.All.Contains(ing.Category)
-                    ? ing.Category
-                    : IngredientCategories.Other;
-
-                var key = (name.ToLowerInvariant(), unit.ToLowerInvariant(), category);
-                if (!aggregated.TryGetValue(key, out AggregatedIngredient? entry))
-                {
-                    entry = new AggregatedIngredient(
-                        Key: $"{category}|{key.Item1}|{key.Item2}",
-                        DisplayName: name,
-                        DisplayUnit: unit,
-                        Category: category);
-                    aggregated[key] = entry;
-                }
-
-                entry.Add(row.ProductName, needed);
-            }
-        }
-
-        var groups = new List<GroceryCategoryGroup>();
-        foreach (string category in IngredientCategories.All)
-        {
-            List<GroceryItem> items = aggregated.Values
-                .Where(x => x.Category == category)
-                .OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
-                .Select(x => x.ToGroceryItem())
-                .ToList();
-
-            if (items.Count > 0)
-            {
-                groups.Add(new GroceryCategoryGroup(category, items));
-            }
-        }
-
-        ShoppingList = groups;
-    }
-
-    private sealed class AggregatedIngredient(string Key, string DisplayName, string DisplayUnit, string Category)
-    {
-        private readonly Dictionary<string, decimal> _byProduct = new(StringComparer.OrdinalIgnoreCase);
-        private readonly List<string> _productOrder = [];
-
-        public string Key { get; } = Key;
-        public string DisplayName { get; } = DisplayName;
-        public string DisplayUnit { get; } = DisplayUnit;
-        public string Category { get; } = Category;
-        public decimal Total { get; private set; }
-
-        public void Add(string productName, decimal amount)
-        {
-            Total += amount;
-            if (_byProduct.TryGetValue(productName, out decimal existing))
-            {
-                _byProduct[productName] = existing + amount;
-            }
-            else
-            {
-                _productOrder.Add(productName);
-                _byProduct[productName] = amount;
-            }
-        }
-
-        public GroceryItem ToGroceryItem()
-        {
-            List<GroceryBreakdownPart> parts = _productOrder
-                .Select(p => new GroceryBreakdownPart(p, _byProduct[p]))
-                .ToList();
-            return new GroceryItem(Key, DisplayName, Total, DisplayUnit, Category, parts);
-        }
     }
 }

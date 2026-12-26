@@ -1,0 +1,80 @@
+@using System.Globalization
+@using AirbaseBakery.Core.Models
+@model RecipeRowsModel
+@* How many rolls one recipe makes, and its ingredients. product-ingredients.js adds, removes and numbers the rows. *@
+@{
+    string prefix = Model.Prefix;
+    string idPrefix = prefix.Replace('.', '-').Replace('[', '-').Replace("]", string.Empty);
+    string? At(int? row, string field) => row is null ? null : $"{prefix}.RecipeIngredients[{row}].{field}";
+    string? Id(int? row, string field) => row is null ? null : $"{idPrefix}-{field}-{row}";
+
+    async Task Row(int? i, RecipeIngredientInput line)
+    {
+        <div class="recipe-row" data-ingredient-row>
+            <div class="ri-name">
+                <label class="form-label small mb-1" for="@Id(i, "name")" data-ri-label="Name">Ingredient</label>
+                <input class="form-control form-control-sm" id="@Id(i, "name")" name="@At(i, "Name")" value="@line.Name"
+                       maxlength="160" list="known-ingredients" autocomplete="off" data-ri-field="Name"/>
+                @if (i is not null)
+                {
+                    @Html.ValidationMessage(At(i, "Name")!, new { @class = "text-danger small" })
+                }
+            </div>
+            <div class="ri-qty">
+                <label class="form-label small mb-1" for="@Id(i, "quantity")" data-ri-label="Quantity">Amount</label>
+                <input class="form-control form-control-sm tabular-nums" id="@Id(i, "quantity")" name="@At(i, "Quantity")"
+                       value="@(line.Quantity?.ToString("0.###", CultureInfo.InvariantCulture))"
+                       type="number" step="any" min="0.001" max="100000" inputmode="decimal" data-ri-field="Quantity"/>
+                @if (i is not null)
+                {
+                    @Html.ValidationMessage(At(i, "Quantity")!, new { @class = "text-danger small" })
+                }
+            </div>
+            <div class="ri-unit">
+                <label class="form-label small mb-1" for="@Id(i, "unit")" data-ri-label="Unit">Unit</label>
+                <input class="form-control form-control-sm" id="@Id(i, "unit")" name="@At(i, "Unit")" value="@line.Unit"
+                       maxlength="40" list="ingredient-units" autocomplete="off" data-ri-field="Unit"/>
+                @if (i is not null)
+                {
+                    @Html.ValidationMessage(At(i, "Unit")!, new { @class = "text-danger small" })
+                    @Html.ValidationMessage(At(i, "PerRolls")!, new { @class = "text-danger small" })
+                }
+            </div>
+            <div class="ri-aisle">
+                <label class="form-label small mb-1" for="@Id(i, "category")" data-ri-label="Category">Aisle</label>
+                <select class="form-select form-select-sm" id="@Id(i, "category")" name="@At(i, "Category")" data-ri-field="Category">
+                    @foreach (string aisle in IngredientCategories.All)
+                    {
+                        <option value="@aisle" selected="@(aisle == line.Category)">@aisle</option>
+                    }
+                </select>
+            </div>
+            <div class="ri-remove">
+                <button type="button" class="btn btn-outline-danger btn-sm" data-ingredient-remove aria-label="Remove ingredient" title="Remove">
+                    <icon name="trash" size="15"/>
+                </button>
+            </div>
+        </div>
+    }
+}
+<div class="d-flex flex-wrap align-items-center gap-2">
+    <label class="form-label mb-0" for="@(idPrefix)-makes" data-recipe-makes-label>Makes</label>
+    <input class="form-control form-control-sm tabular-nums recipe-makes" id="@(idPrefix)-makes" name="@(prefix).RecipeMakes"
+           value="@(Model.Makes?.ToString(CultureInfo.InvariantCulture))"
+           type="number" min="1" max="1000" inputmode="numeric" data-recipe-makes/>
+    <span>rolls</span>
+    @Html.ValidationMessage(prefix + ".RecipeMakes", new { @class = "text-danger small" })
+</div>
+<div class="recipe-rows" data-ingredient-list>
+    @for (int i = 0; i < Model.Lines.Count; i++)
+    {
+        await Row(i, Model.Lines[i]);
+    }
+</div>
+<button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1 mt-3" data-ingredient-add>
+    <icon name="plus" size="15"/>
+    <span>Add ingredient</span>
+</button>
+<template data-ingredient-template>
+    @{ await Row(null, new RecipeIngredientInput()); }
+</template>

@@ -621,7 +621,7 @@ public class PickupDropsEmailsAndContactTests
             .Contain("Bread Flour")
             .And.Contain("6 cups")
             .And.Contain("Maple Syrup")
-            .And.Contain("&#xBD; cups")
+            .And.Contain("&#xBD; cup")
             .And.Contain("Numbers may change");
 
         // Stop orders manually -> sends ONE closing summary email to owner

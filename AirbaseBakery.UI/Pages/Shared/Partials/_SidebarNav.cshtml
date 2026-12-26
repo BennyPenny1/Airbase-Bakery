@@ -76,6 +76,7 @@
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" aria-current="@orders"><span>Orders</span>@if (toPrepare > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@toPrepare<span class="visually-hidden"> to make</span></span>}</a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/PickupDates" aria-current="@(isPickupDates ? "page" : null)"><span>Pickup dates</span></a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Planner" aria-current="@planner"><span>Bake planner</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Recipes" aria-current="@(CurrentExact("/Owner/Recipes", "/Owner/RecipePart"))"><span>Recipes &amp; prices</span></a></li>
                 </ul>
             </div>
 

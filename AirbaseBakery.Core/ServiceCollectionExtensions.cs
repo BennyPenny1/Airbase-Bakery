@@ -79,6 +79,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<StripeClients>();
         services.AddHttpClient(AddressSearch.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<AddressSearch>();
+        services.AddHttpClient(AiHelper.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(90))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddScoped<AiHelper>();
+        services.AddScoped<RecipeReader>();
+        services.AddScoped<Pantry>();
         services.AddHttpClient(PhoneNotices.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddScoped<PhoneNotices>();

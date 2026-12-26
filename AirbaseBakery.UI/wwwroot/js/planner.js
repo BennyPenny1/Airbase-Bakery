@@ -1,16 +1,20 @@
-// Bake planner: grocery checklist, remembered on this device.
+// Bake planner: the tickets and the shopping list can be ticked off. This device remembers it for each pickup date.
 (function () {
     "use strict";
 
     function initPlannerChecklist() {
-        var root = document.querySelector("[data-planner-shopping]");
+        bind(document.querySelector("[data-planner-tickets]"), "airbase-planner-made-", "made");
+        bind(document.querySelector("[data-planner-shopping]"), "airbase-planner-checked-", "checked");
+    }
+
+    function bind(root, storagePrefix, word) {
         if (!root || root.dataset.plannerBound) return;
         root.dataset.plannerBound = "true";
 
         var pickupDate = root.getAttribute("data-pickup-date");
         if (!pickupDate) return;
 
-        var storageKey = "airbase-planner-checked-" + pickupDate;
+        var storageKey = storagePrefix + pickupDate;
         var checkboxes = Array.prototype.slice.call(root.querySelectorAll("[data-grocery-check]"));
         var progressEl = root.querySelector("[data-grocery-progress]");
         var resetBtn = root.querySelector("[data-grocery-reset]");
@@ -50,7 +54,7 @@
             });
 
             if (progressEl) {
-                progressEl.textContent = checkedCount + " of " + checkboxes.length + " checked";
+                progressEl.textContent = checkedCount + " of " + checkboxes.length + " " + word;
             }
             if (resetBtn) {
                 resetBtn.hidden = checkedCount === 0;

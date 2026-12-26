@@ -21,6 +21,9 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
 
     /// <summary>The full photo behind a framed one is kept larger, so zooming in later stays sharp.</summary>
     public const int MaxFullDimension = 2400;
+
+    /// <summary>Large enough to read small print on a photographed recipe or receipt.</summary>
+    private const int MaxReadDimension = 2000;
     private const int WebpQuality = 85;
     private const int VariantQuality = 78;
 
@@ -45,6 +48,10 @@ public sealed partial class ImageUploads(IImageStore store, IOptions<ImageStorag
         byte[] photo = await ProcessAsync(upload, length, MaxFullDimension, cancellationToken);
         await store.SaveAsync(FullName(name), new MemoryStream(photo), cancellationToken);
     }
+
+    /// <summary>Validates and shrinks a photo that is only read, not kept. Returns it as WebP.</summary>
+    public Task<byte[]> ReadAsync(Stream upload, long length, CancellationToken cancellationToken = default) =>
+        ProcessAsync(upload, length, MaxReadDimension, cancellationToken);
 
     /// <summary>Opens the whole photo behind a framed one, or the framed one itself when nothing more was kept.</summary>
     public async Task<Stream?> OpenFullAsync(string? name, CancellationToken cancellationToken = default) =>

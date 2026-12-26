@@ -1,0 +1,28 @@
+.recipe-paste {
+    padding: var(--sp-4);
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.recipe-paste__status:not(:empty) {
+    margin-top: var(--sp-2);
+}
+
+.recipe-parts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-2) var(--sp-4);
+    padding: var(--sp-2) 0;
+    border-bottom: var(--hairline) solid var(--color-border-soft);
+}
+
+.recipe-parts legend {
+    float: left;
+    width: 4.5rem;
+    margin: 0;
+}
+
+.recipe-links:not(:empty) {
+    margin-top: var(--sp-3);
+}

@@ -1,0 +1,12 @@
+@page
+@model AiSetupModel
+@{
+    ViewData["Title"] = "AI helper";
+}
+<partial name="_OwnerNav"/>
+
+<partial name="_AiSetup" model="Model.Setup"/>
+
+@section Scripts {
+    <script src="~/js/ai-setup.js" asp-append-version="true" defer></script>
+}

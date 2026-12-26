@@ -45,7 +45,7 @@ Global CSS lives in `AirbaseBakery.UI/wwwroot/css/source`. Each build joins it w
 - **Dashboard** lists what needs the owner under "Needs you", then the next bake, upcoming pickup dates and first-time setup steps.
 - **Orders** moves paid orders from to make, to ready, to picked up. Marking one ready emails its customer; **All … are ready: tell everyone** does that for a whole day. It also has the calendar with a private `.ics` subscription, recorded payments, box labels, and a check for pickup codes.
 - **Pickup dates** and **Add a pickup date**: a new date starts as a copy of the last one, a week later, so usually only the day needs checking. It can repeat weekly and email subscribers.
-- **Bake planner** shows what to bake for a date and the shopping list from each bake's recipe.
+- **Bake planner** shows, for a date, what to bake, a ticket for every dough, filling and icing those orders need (`Core/Services/BakeTickets.cs`), and the shopping list. **Recipes & prices** holds what each bake is made of and what ingredients cost. Bakes can share a dough, filling or icing, and `Core/Services/RecipeLinks.cs` recognizes one the owner already has when a recipe is read.
 - **Custom requests** are priced or declined here; the customer gets a link to pay. Requests for the next order are counted here too.
 - **Messages** holds every conversation, longest wait first.
 - **Notifications** sends announcements by email and to phones that added the site, with a test email first, and is where the owner chooses what they hear about. **Promos** makes offers: a percentage off, dollars off when they spend enough (with optional bigger steps, and an order gets the highest it reaches), buy some and get the cheapest free, or a free gift, always by a code. The main promo is in the banner, and two can never share a day. A new one's email can wait for its first morning (`Core/Services/PromoMailing.cs`). An order takes one code, worked out in `Core/Services/Promotions.cs`. An order that ends up free skips Stripe. **Loyalty rewards** is the points program (`Core/Services/Loyalty.cs`): paid orders earn, refunds take back, and a reward someone gets becomes a promo code only they can use, once. The reward is a free roll, and `RewardMath` works out the example the owner sees next to its price. Both show as costs of their own in Financials.
@@ -113,6 +113,10 @@ When hosted, put the key in Key Vault as `resender-key`, and set `Email__Provide
 Customers' replies go to the `Email:From` address, so it must be a real inbox or forward to one. The app does not start when the provider is set but the key, sender, or owner address is missing. Mailings are sent in batches of up to 100 and slow down when Resend asks. Each recipient counts toward the Resend plan's sending limits.
 
 The round sender picture in an inbox is not part of an email. `/brand/sender.svg` is the small built-in roll in the site's colors, whatever logo the emails use. To offer it to mail services, add a DNS TXT record named `default._bimi` with `v=BIMI1; l=https://<site address>/brand/sender.svg;`. Yahoo may show it like that; Gmail also needs a paid certificate.
+
+## AI helper
+
+The owner sets it up on the site, at the top of the **Bake planner**: choose Claude, ChatGPT, Gemini or another service that works like OpenAI's, and paste a key. The key is tried first, then stored in the database encrypted with Data Protection, so keep the Data Protection keys when moving the site or the owner has to paste it again. Without it, pasted recipes are still read using simple rules.
 
 ## Stripe Payment Element checkout
 

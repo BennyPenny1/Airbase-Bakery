@@ -1,0 +1,52 @@
+@page "{id:int?}"
+@using AirbaseBakery.Core.Models
+@model RecipePartModel
+@{
+    ViewData["Title"] = Model.Id is null ? "Add a dough, filling or icing" : "Edit " + Model.SavedName;
+}
+<partial name="_OwnerNav"/>
+<p class="mb-3"><a class="m-link" asp-page="/Owner/Recipes">Recipes &amp; prices</a></p>
+
+<form method="post" asp-page="/Owner/RecipePart" asp-route-id="@Model.Id" data-warn-unsaved>
+    @* Enter in a text box presses the first button in the form, so that is the main save. *@
+    <button type="submit" hidden></button>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-danger mb-4" role="alert">Not saved yet. Fix the parts marked in red, then save again.</div>
+    }
+    <section class="panel mb-4">
+        <div class="mb-3">
+            <label class="form-label" asp-for="Input.Kind">What it is</label>
+            <select class="form-select" asp-for="Input.Kind">
+                @foreach (string kind in RecipePartKinds.All)
+                {
+                    <option value="@kind">@kind</option>
+                }
+            </select>
+        </div>
+        <div class="mb-4">
+            <label class="form-label" asp-for="Input.Name">Name</label>
+            <input class="form-control" asp-for="Input.Name" maxlength="@RecipePart.NameLimit"/>
+            <span asp-validation-for="Input.Name" class="text-danger small"></span>
+            @if (Model.UsedIn.Count > 0)
+            {
+                <p class="small text-muted mt-2 mb-0">Used in: @string.Join(", ", Model.UsedIn)</p>
+            }
+        </div>
+        <partial name="_RecipeEditor" model="Model.Recipe"/>
+    </section>
+
+    @if (Model.Id is not null)
+    {
+        <button type="submit" class="btn btn-link text-danger px-0 mb-3" asp-page-handler="Delete" asp-route-id="@Model.Id" formnovalidate
+                data-confirm="@Model.DeleteQuestion">Delete</button>
+    }
+    <div class="save-bar">
+        <a class="btn btn-outline-primary" asp-page="/Owner/Recipes">Cancel</a>
+        <button class="btn btn-primary" type="submit">Save</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/product-ingredients.js" asp-append-version="true" defer></script>
+}

@@ -1,0 +1,50 @@
+.recipe-makes {
+    width: 5rem;
+}
+
+.recipe-rows {
+    container-type: inline-size;
+}
+
+.recipe-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+    gap: var(--sp-2);
+    align-items: end;
+    padding: var(--sp-3) 0;
+    border-bottom: var(--hairline) solid var(--color-border-soft);
+}
+
+.ri-name {
+    grid-column: 1 / -1;
+}
+
+/* An error under one box must not push the others down. */
+.recipe-row:has(.field-validation-error) {
+    align-items: start;
+}
+
+.recipe-row:has(.field-validation-error) .ri-remove {
+    align-self: end;
+}
+
+/* Room for one line: the first row's labels are the headings. */
+@container (min-width: 28rem) {
+    .recipe-row {
+        grid-template-columns: minmax(0, 1fr) 5rem 5rem 7.5rem auto;
+        padding: var(--sp-2) 0;
+    }
+
+    .ri-name {
+        grid-column: auto;
+    }
+
+    .recipe-row:not(:first-child) .form-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}

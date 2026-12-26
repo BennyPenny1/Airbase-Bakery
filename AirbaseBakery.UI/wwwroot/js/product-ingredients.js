@@ -1,64 +1,347 @@
+// The recipe editor (_RecipeEditor): ingredient rows, new doughs and icings, filling them in from pasted text or a photo, and the cost box that
+// goes with it on a bake's page, and filling in its allergens.
 (function () {
     "use strict";
 
     function initRecipeIngredients() {
         var root = document.querySelector("[data-recipe-ingredients]");
-        if (!root || root.dataset.ingredientsBound) return;
-        root.dataset.ingredientsBound = "true";
+        // A property, so a page brought back from history starts again.
+        if (!root || root._recipeBound) return;
+        root._recipeBound = true;
 
-        var list = root.querySelector("[data-ingredient-list]");
-        var countPill = root.querySelector("[data-ingredient-count]");
-        var addBtn = root.querySelector("[data-ingredient-add]");
-        var template = document.getElementById("recipe-ingredient-row-template");
+        var form = root.closest("form");
+        var own = root.querySelector("[data-recipe-own]");
+        var newParts = root.querySelector("[data-new-parts]");
+        var links = root.querySelector("[data-recipe-links]");
 
-        if (!list || !addBtn || !template) return;
-
-        function reindex() {
-            var rows = list.querySelectorAll("[data-ingredient-row]");
-            rows.forEach(function (row, idx) {
-                row.querySelectorAll("[data-ri-field]").forEach(function (input) {
-                    var field = input.getAttribute("data-ri-field");
-                    var id = "ri-" + field.toLowerCase() + "-" + idx;
-                    var label = input.labels && input.labels[0];
-                    input.id = id;
-                    if (label) label.htmlFor = id;
-                    input.name = "Input.RecipeIngredients[" + idx + "]." + field;
-                });
-                row.querySelectorAll("[data-ri-label]").forEach(function (label) {
-                    var field = label.getAttribute("data-ri-label");
-                    label.setAttribute("for", "ri-" + field.toLowerCase() + "-" + idx);
-                });
-            });
-
-            if (countPill) {
-                countPill.textContent = rows.length + " ingredient" + (rows.length === 1 ? "" : "s");
-            }
+        /* A group is one recipe: the bake's own ingredients, or a new dough, filling or icing. */
+        function groups() {
+            return [own].concat(newParts ? Array.from(newParts.children) : []);
         }
 
-        addBtn.addEventListener("click", function () {
-            var fragment = template.content.cloneNode(true);
-            list.appendChild(fragment);
+        function rows(group) {
+            return Array.from(group.querySelectorAll("[data-ingredient-row]"));
+        }
+
+        function allRows() {
+            return groups().flatMap(rows);
+        }
+
+        function makesOf(group) {
+            return group.querySelector("[data-recipe-makes]");
+        }
+
+        function box(row, field) {
+            return row.querySelector('[data-ri-field="' + field + '"]');
+        }
+
+        function isEmpty(row) {
+            return !box(row, "Name").value.trim() && !box(row, "Quantity").value;
+        }
+
+        function label(input, labelElement, name) {
+            input.name = name;
+            input.id = name.replace(/[^\w]+/g, "-");
+            if (labelElement) labelElement.htmlFor = input.id;
+        }
+
+        function reindex() {
+            groups().forEach(function (group, index) {
+                var prefix = group === own ? "Input" : "Input.NewParts[" + (index - 1) + "]";
+                label(makesOf(group), group.querySelector("[data-recipe-makes-label]"), prefix + ".RecipeMakes");
+                group.querySelectorAll("[data-new-part-field]").forEach(function (input) {
+                    var field = input.getAttribute("data-new-part-field");
+                    label(input, group.querySelector('[data-new-part-label="' + field + '"]'), prefix + "." + field);
+                });
+                rows(group).forEach(function (row, number) {
+                    row.querySelectorAll("[data-ri-field]").forEach(function (input) {
+                        var field = input.getAttribute("data-ri-field");
+                        label(input, row.querySelector('[data-ri-label="' + field + '"]'), prefix + ".RecipeIngredients[" + number + "]." + field);
+                    });
+                });
+            });
+        }
+
+        function addRow(group) {
+            var list = group.querySelector("[data-ingredient-list]");
+            list.appendChild(group.querySelector("[data-ingredient-template]").content.cloneNode(true));
             reindex();
+            return rows(group).pop();
+        }
 
-            var rows = list.querySelectorAll("[data-ingredient-row]");
-            var lastRow = rows[rows.length - 1];
-            var nameInput = lastRow && lastRow.querySelector('[data-ri-field="Name"]');
-            if (nameInput) {
-                nameInput.focus();
-            }
+        function addPart(kind, name) {
+            newParts.appendChild(root.querySelector("[data-new-part-template]").content.cloneNode(true));
+            var part = newParts.lastElementChild;
+            part.querySelector('[data-new-part-field="Kind"]').value = kind;
+            part.querySelector('[data-new-part-field="Name"]').value = name;
+            reindex();
+            return part;
+        }
+
+        /* A known ingredient brings its unit and aisle, unless they were already chosen. */
+        var known = new Map();
+        root.querySelectorAll("#known-ingredients option").forEach(function (option) {
+            known.set(option.value.toLowerCase(), option.dataset);
         });
 
-        list.addEventListener("click", function (e) {
-            var removeBtn = e.target.closest("[data-ingredient-remove]");
-            if (!removeBtn) return;
-            var row = removeBtn.closest("[data-ingredient-row]");
-            if (row) {
-                row.remove();
-                reindex();
+        function setAisle(row, aisle) {
+            var select = box(row, "Category");
+            if (Array.from(select.options).some(function (option) { return option.value === aisle; })) select.value = aisle;
+        }
+
+        function keepChoices(row) {
+            row._chosen = {Unit: true, Category: true};
+        }
+
+        allRows().forEach(function (row) {
+            if (!isEmpty(row)) keepChoices(row);
+        });
+        root.addEventListener("input", function (event) {
+            var row = event.target.closest("[data-ingredient-row]");
+            var field = event.target.getAttribute("data-ri-field");
+            if (!row || !field) return;
+            row._chosen = row._chosen || {};
+            if (field !== "Name") {
+                row._chosen[field] = true;
+                return;
             }
+            var item = known.get(event.target.value.trim().toLowerCase());
+            if (!item) return;
+            if (!row._chosen.Unit) box(row, "Unit").value = item.unit;
+            if (!row._chosen.Category) setAisle(row, item.aisle);
         });
 
+        root.addEventListener("click", function (event) {
+            if (event.target.closest("[data-ingredient-add]")) {
+                box(addRow(event.target.closest("[data-new-part], [data-recipe-own]")), "Name").focus();
+                return;
+            }
+            if (event.target.closest("[data-new-part-add]")) {
+                var part = addPart("Dough", "");
+                addRow(part);
+                part.querySelector('[data-new-part-field="Kind"]').focus();
+                return;
+            }
+            var remove = event.target.closest("[data-ingredient-remove], [data-new-part-remove]");
+            if (!remove) return;
+            remove.closest(remove.hasAttribute("data-new-part-remove") ? "[data-new-part]" : "[data-ingredient-row]").remove();
+            reindex();
+            window.markUnsaved(form);
+        });
+
+        /* Fill in from a recipe */
+        var text = root.querySelector("[data-recipe-text]");
+        var readButton = root.querySelector("[data-recipe-read]");
+        var photoButton = root.querySelector("[data-recipe-photo-button]");
+        var photo = root.querySelector("[data-recipe-photo]");
+        var note = root.querySelector("[data-recipe-note]");
+        var status = root.querySelector("[data-recipe-status]");
+        var reading = false;
+
+        function fillRows(group, lines, rolls) {
+            var scale = 1;
+            if (rolls > 0) {
+                if (rows(group).every(isEmpty)) {
+                    makesOf(group).value = rolls;
+                } else {
+                    scale = (Number(makesOf(group).value) || 12) / rolls;
+                }
+            }
+            var empty = rows(group).filter(isEmpty);
+            lines.forEach(function (line) {
+                var row = empty.shift() || addRow(group);
+                box(row, "Name").value = line.name;
+                box(row, "Quantity").value = line.quantity > 0 ? Math.max(0.001, Math.round(line.quantity * scale * 1000) / 1000) : "";
+                box(row, "Unit").value = line.unit || "";
+                setAisle(row, line.category);
+                keepChoices(row);
+            });
+        }
+
+        function fillNewPart(part, rolls, name) {
+            var bake = (form.querySelector("[name='Input.Name']") || {}).value || "";
+            fillRows(addPart(part.kind, name || (bake.trim() ? bake.trim() + " " + part.kind.toLowerCase() : part.kind)), part.lines, part.rolls || rolls);
+        }
+
+        /* A part she already has is ticked instead of typed in again, and she can still say it's a different one. */
+        function link(part, rolls) {
+            var box = document.getElementById("part-" + part.sameAs.id);
+            if (!box) {
+                fillNewPart(part, rolls, "");
+                return;
+            }
+            box.checked = true;
+            var item = document.createElement("li");
+            item.append(part.kind + ": " + (part.differs
+                ? "looks like your " + part.sameAs.name + ", but the amounts are different. Your saved one is ticked. "
+                : "it's your " + part.sameAs.name + ", so that's ticked. "));
+            if (part.lines.length > 0) {
+                var button = document.createElement("button");
+                button.type = "button";
+                button.className = "btn btn-link btn-sm p-0 align-baseline";
+                button.textContent = "Make a new one instead";
+                button.addEventListener("click", function () {
+                    box.checked = false;
+                    item.remove();
+                    fillNewPart(part, rolls, "");
+                });
+                item.append(button);
+            }
+            links.append(item);
+        }
+
+        function fill(recipe) {
+            if (links) links.replaceChildren();
+            recipe.parts.forEach(function (part) {
+                if (part.sameAs) link(part, recipe.rolls);
+                else fillNewPart(part, recipe.rolls, part.name);
+            });
+            if (recipe.lines.length > 0) fillRows(own, recipe.lines, recipe.rolls);
+            window.markUnsaved(form);
+        }
+
+        function describeResult(answer, hadOwn) {
+            var added = answer.parts.filter(function (part) { return !part.sameAs; });
+            var count = added.reduce(function (sum, part) { return sum + part.lines.length; }, answer.lines.length);
+            var linked = answer.parts.length - added.length;
+            var message = count > 0 ? "Added " + count + (count === 1 ? " ingredient." : " ingredients.") : "";
+            if (linked > 0) message += " Found " + linked + (linked === 1 ? " part" : " parts") + " you already have.";
+            return message.trim() + " Check everything, then save." +
+                (answer.skipped.length > 0 ? " Not added, no clear amount: " + answer.skipped.join("; ") + "." : "") +
+                (answer.rolls || count === 0 ? "" : " The recipe doesn't say how many rolls it makes, so check Makes.") +
+                (hadOwn && answer.parts.length > 0 ? " This bake already had ingredients under Only in this bake. Remove any that are now in twice." : "") +
+                (answer.problem ? " Read without AI: " + answer.problem : "");
+        }
+
+        async function read(file) {
+            if (reading) return;
+            if (!file && !text.value.trim()) {
+                status.textContent = "Paste a recipe first.";
+                text.focus();
+                return;
+            }
+            reading = true;
+            readButton.disabled = true;
+            if (photoButton) photoButton.disabled = true;
+            status.textContent = "Reading…";
+            var body = new FormData();
+            body.append("__RequestVerificationToken", form.querySelector("[name=__RequestVerificationToken]").value);
+            body.append("note", note.value);
+            body.append("withParts", newParts ? "true" : "false");
+            if (file) {
+                body.append("photo", file);
+            } else {
+                body.append("text", text.value);
+            }
+            try {
+                var response = await fetch("/owner/read-recipe", {method: "POST", body: body});
+                var answer = await response.json();
+                if (response.ok) {
+                    var hadOwn = rows(own).some(function (row) { return !isEmpty(row); });
+                    fill(answer);
+                    if (!file) text.value = "";
+                    note.value = "";
+                    if (!answer.problem) fillAllergens();
+                    status.textContent = describeResult(answer, hadOwn);
+                } else {
+                    status.textContent = answer.error || "That didn't work. Try again.";
+                }
+            } catch {
+                status.textContent = "That didn't work. Check your connection, then try again.";
+            }
+            reading = false;
+            readButton.disabled = false;
+            if (photoButton) photoButton.disabled = false;
+        }
+
+        readButton.addEventListener("click", function () { read(); });
+        if (photo) {
+            photoButton.addEventListener("click", function () { photo.click(); });
+            photo.addEventListener("change", function () {
+                var file = photo.files[0];
+                if (file) read(file);
+                photo.value = "";
+            });
+        }
+
+        /* "Work it out from the recipe" takes the place of a typed cost */
+        var fromRecipe = form.querySelector("input[type=checkbox][name='Input.CostFromRecipe']");
+        var cost = form.querySelector("[name='Input.UnitCost']");
+        if (fromRecipe && cost) {
+            fromRecipe.addEventListener("change", function () { cost.disabled = fromRecipe.checked; });
+        }
+
+        var fillAllergens = listenForDescribe(form, allRows, box);
         reindex();
+    }
+
+    /* "Fill in from the recipe" next to the allergens. Only fills the boxes; the owner checks and saves. Returns a function
+       that does it for a recipe that was just read, unless something is written there already. */
+    function listenForDescribe(form, allRows, box) {
+        var button = form.querySelector("[data-recipe-describe]");
+        if (!button) return function () {};
+        var status = form.querySelector("[data-recipe-describe-status]");
+        var allergens = form.querySelector("[name='Input.Allergens']");
+        var ingredients = form.querySelector("[name='Input.Ingredients']");
+
+        async function describe(body) {
+            button.disabled = allergens.readOnly = ingredients.readOnly = true;
+            status.textContent = "Reading…";
+            try {
+                var response = await fetch("/owner/describe-recipe", {method: "POST", body: body});
+                var answer = await response.json();
+                if (response.ok) {
+                    allergens.value = answer.allergens;
+                    ingredients.value = answer.ingredients;
+                    window.markUnsaved(form);
+                    status.textContent = "Check this yourself before you save: customers with allergies rely on it." +
+                        (answer.check.length > 0 ? " Check the label of: " + answer.check.join(", ") + "." : "");
+                } else {
+                    status.textContent = answer.error || "That didn't work. Try again.";
+                }
+            } catch {
+                status.textContent = "That didn't work. Check your connection, then try again.";
+            }
+            button.disabled = allergens.readOnly = ingredients.readOnly = false;
+        }
+
+        function askAbout() {
+            var body = new FormData();
+            body.append("__RequestVerificationToken", form.querySelector("[name=__RequestVerificationToken]").value);
+            allRows().forEach(function (row) {
+                var name = box(row, "Name").value.trim();
+                if (name) body.append("names", name);
+            });
+            form.querySelectorAll("[name='Input.PartIds']:checked").forEach(function (part) {
+                body.append("partIds", part.value);
+            });
+            return body;
+        }
+
+        function isBlank() {
+            return !allergens.value.trim() && !ingredients.value.trim();
+        }
+
+        button.addEventListener("click", function () {
+            var body = askAbout();
+            if (!body.has("names") && !body.has("partIds")) {
+                status.textContent = "Add the recipe's ingredients first.";
+                return;
+            }
+            if (isBlank()) {
+                describe(body);
+                return;
+            }
+            window.askBakery({
+                title: "Replace what's there?",
+                text: "The allergens and the ingredients list are filled in again from the recipe.",
+                actions: [{label: "Replace", primary: true, run: function () { describe(body); }}]
+            });
+        });
+
+        return function () {
+            if (isBlank() && !button.disabled) describe(askAbout());
+        };
     }
 
     if (document.readyState === "loading") {

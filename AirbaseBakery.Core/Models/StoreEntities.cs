@@ -117,6 +117,12 @@ public class Product
 
     public List<ProductImage> Images { get; set; } = [];
     public List<ProductIngredient> RecipeIngredients { get; set; } = [];
+
+    /// <summary>The doughs, fillings and icings it is made of, on top of its own ingredients.</summary>
+    public List<RecipePart> Parts { get; set; } = [];
+
+    /// <summary>Keeps <see cref="UnitCostCents"/> equal to what the recipe costs. It is null while a price is missing.</summary>
+    public bool CostFromRecipe { get; set; }
 }
 
 public static class IngredientCategories
@@ -130,32 +136,6 @@ public static class IngredientCategories
 
     public static readonly IReadOnlyList<string> All =
         [Baking, Dairy, Produce, Flavorings, Packaging, Other];
-}
-
-/// <summary>One recipe ingredient line for a product, used by the owner's Bake Planner to compute grocery lists.</summary>
-public class ProductIngredient
-{
-    public int Id { get; set; }
-    public int ProductId { get; set; }
-    public Product Product { get; set; } = null!;
-
-    [Required]
-    [MaxLength(160)]
-    public string Name { get; set; } = string.Empty;
-
-    public decimal Quantity { get; set; }
-
-    [Required]
-    [MaxLength(40)]
-    public string Unit { get; set; } = "cups";
-
-    /// <summary>Number of rolls this ingredient quantity covers (e.g. 12 for a dozen-roll batch, or 1 per roll).</summary>
-    public int PerRolls { get; set; } = 12;
-
-    [MaxLength(60)]
-    public string Category { get; set; } = IngredientCategories.Baking;
-
-    public int SortOrder { get; set; }
 }
 
 /// <summary>One photo in a product's slideshow. Lowest <see cref="SortOrder"/> is the cover.</summary>

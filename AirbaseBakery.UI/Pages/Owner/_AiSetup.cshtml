@@ -1,0 +1,29 @@
+@using AirbaseBakery.Core.Models
+@model AiSetupView
+@* The page showing this also needs js/ai-setup.js. *@
+@{
+    string returnUrl = Model.ReturnUrl ?? Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString;
+    var form = Model with { ReturnUrl = returnUrl };
+}
+@if (Model.IsOn)
+{
+    <section class="ai-bar mb-4 d-print-none" aria-label="AI helper">
+        <p class="mb-0">AI helper is on &middot; <strong>@AiProviders.Find(Model.SavedProvider)?.Name</strong></p>
+        <details open="@(Model.Error is not null)">
+            <summary class="fw-semibold">Change</summary>
+            <partial name="_AiSetupForm" model="form"/>
+        </details>
+        <form method="post" asp-page="/Owner/AiSetup" asp-page-handler="TurnOff">
+            <input type="hidden" name="returnUrl" value="@returnUrl"/>
+            <button type="submit" class="btn btn-link text-danger p-0" data-confirm="Turn off the AI helper? Your key is deleted.">Turn off</button>
+        </form>
+    </section>
+}
+else
+{
+    <section class="panel mb-4 d-print-none" aria-labelledby="ai-heading">
+        <h2 id="ai-heading" class="h5 mb-1">Let AI do the typing</h2>
+        <p class="text-muted mb-0">Paste a recipe or take a photo, and it fills in the ingredients, how many it makes, and the allergens. It reads prices off a receipt too.</p>
+        <partial name="_AiSetupForm" model="form"/>
+    </section>
+}

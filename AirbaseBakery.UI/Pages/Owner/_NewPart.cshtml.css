@@ -1,0 +1,17 @@
+.new-part {
+    margin-top: var(--sp-3);
+    padding: var(--sp-4);
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.new-part__top {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-3);
+}
+
+.new-part__top > button {
+    margin-top: 1.6rem;
+}

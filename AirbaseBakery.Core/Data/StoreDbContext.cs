@@ -44,6 +44,9 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<SiteTheme> SiteThemes => Set<SiteTheme>();
     public DbSet<SavedThemePalette> SavedThemePalettes => Set<SavedThemePalette>();
     public DbSet<ProductIngredient> ProductIngredients => Set<ProductIngredient>();
+    public DbSet<RecipePart> RecipeParts => Set<RecipePart>();
+    public DbSet<PantryItem> PantryItems => Set<PantryItem>();
+    public DbSet<AiSettings> AiSettings => Set<AiSettings>();
     public DbSet<ContactChannelConfig> ContactChannels => Set<ContactChannelConfig>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -146,6 +149,14 @@ public class StoreDbContext : IdentityDbContext
             .OnDelete(DeleteBehavior.Cascade);
         builder.Entity<ProductIngredient>().Property(x => x.Quantity).HasPrecision(10, 3);
         builder.Entity<ProductIngredient>().HasIndex(x => x.ProductId);
+
+        builder.Entity<RecipePart>().HasMany(x => x.Lines).WithOne(x => x.Part).HasForeignKey(x => x.PartId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<RecipePart>().HasMany(x => x.Products).WithMany(x => x.Parts).UsingEntity(join => join.ToTable("ProductRecipeParts"));
+        builder.Entity<RecipePartIngredient>().Property(x => x.Quantity).HasPrecision(10, 3);
+        builder.Entity<PantryItem>().HasIndex(x => x.Name).IsUnique();
+        builder.Entity<PantryItem>().Property(x => x.PackageAmount).HasPrecision(10, 3);
+
+        builder.Entity<AiSettings>().Property(x => x.Id).ValueGeneratedNever();
 
         builder.Entity<ContactChannelConfig>().HasIndex(x => x.SortOrder);
         builder.Entity<SavedThemePalette>().HasIndex(x => x.Name);

@@ -1,9 +1,12 @@
 @page
+@using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
 @model AirbaseBakery.UI.Pages.Owner.PlannerModel
 @{
     ViewData["Title"] = "Bake planner";
     var selected = Model.Selected;
+    ShoppingList shopping = Model.Shopping;
+    static string HaveItId(GroceryItem item) => "have-" + $"{item.Name} {item.Unit}".ToLowerInvariant().Replace(' ', '-');
 }
 
 <header class="owner-page-header d-print-none">
@@ -15,7 +18,7 @@
         <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" data-print>
                 <icon name="clipboard-list" size="15"/>
-                <span>Print shopping list</span>
+                <span>Print</span>
             </button>
             <a class="btn btn-outline-primary btn-sm"
                asp-page="/Owner/Labels"
@@ -27,6 +30,7 @@
                asp-route-pickupDate="@Format.Iso(selected.PickupDay.Date)">
                 Orders
             </a>
+            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Recipes">Recipes &amp; prices</a>
             @if (!selected.IsPrivate)
             {
                 <a class="btn btn-outline-primary btn-sm"
@@ -38,6 +42,8 @@
         </div>
     }
 </header>
+
+<partial name="_AiSetup" model="Model.Ai"/>
 
 @if (selected is null)
 {
@@ -255,10 +261,10 @@
             <strong class="planner-kpi-value">@(selected.TotalRemaining is int rem ? rem.ToString() : "No limit")</strong>
             <span class="planner-kpi-sub">@(selected.TotalRemaining.HasValue ? "rolls left" : "keep selling")</span>
         </div>
-        <div class="planner-kpi">
+        <div class="planner-kpi" id="planner-to-buy">
             <span class="planner-kpi-label">Things to buy</span>
-            <strong class="planner-kpi-value">@Model.TotalShoppingItems</strong>
-            <span class="planner-kpi-sub">@(Model.ShoppingList.Count == 0 ? "add recipes to see these" : $"in {Model.ShoppingList.Count} aisle{(Model.ShoppingList.Count == 1 ? "" : "s")}")</span>
+            <strong class="planner-kpi-value">@shopping.Count</strong>
+            <span class="planner-kpi-sub">@(shopping.Groups.Count > 0 ? $"in {Format.Count(shopping.Groups.Count, "aisle")}" : shopping.AtHome.Count > 0 ? "you have everything" : "add recipes to see these")</span>
         </div>
     </div>
 
@@ -379,23 +385,83 @@
     }
 </section>
 
-<!-- 2. Aggregated Shopping / Grocery List -->
-<section class="panel" aria-labelledby="shopping-list-heading" data-planner-shopping data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
+
+<!-- 2. What to make: one ticket for each dough, filling and icing -->
+@if (Model.Tickets.Count > 0)
+{
+    <section class="panel mb-4" id="tickets" aria-labelledby="tickets-heading" data-planner-tickets data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+                <h2 id="tickets-heading" class="h5 mb-1">What to make</h2>
+                <p class="small text-muted mb-0">Every dough, filling and icing these orders need.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2 d-print-none">
+                <span class="status-pill status-Collected tabular-nums" data-grocery-progress>0 of @Model.Tickets.Count made</span>
+                <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none p-0" data-grocery-reset hidden>Uncheck all</button>
+            </div>
+        </div>
+        <div class="ticket-grid">
+            @foreach (BakeTicket ticket in Model.Tickets)
+            {
+                <article class="ticket" data-grocery-item="@ticket.Key">
+                    <label class="ticket-top">
+                        <input type="checkbox" class="form-check-input grocery-checkbox" data-grocery-check="@ticket.Key"/>
+                        <span class="min-w-0">
+                            <span class="ticket-kind">@(ticket.Kind ?? (ticket.IsWhole ? "Whole recipe" : "Only in this bake"))</span>
+                            <strong class="ticket-name">@ticket.Name</strong>
+                        </span>
+                        <span class="ticket-rolls tabular-nums"><strong>@ticket.Rolls</strong> roll@(ticket.Rolls == 1 ? "" : "s")</span>
+                    </label>
+                    @if (ticket.Lines.Count == 0)
+                    {
+                        <p class="small text-muted ticket-for">No ingredients yet.</p>
+                    }
+                    else
+                    {
+                        <ul class="ticket-lines list-unstyled mb-0">
+                            @foreach (var (name, amount, unit) in ticket.Lines)
+                            {
+                                <li><span>@name</span> <strong class="tabular-nums">@Measures.ToMeasure(amount, unit)</strong></li>
+                            }
+                        </ul>
+                    }
+                    @if (ticket.Kind is not null)
+                    {
+                        <p class="ticket-for tabular-nums">For @string.Join(", ", ticket.For.Select(f => $"{f.Rolls} {f.Bake}"))</p>
+                    }
+                </article>
+            }
+        </div>
+    </section>
+}
+
+<!-- 3. Aggregated Shopping / Grocery List -->
+<section class="panel" id="shopping-list" aria-labelledby="shopping-list-heading" data-planner-shopping data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
         <div>
             <h2 id="shopping-list-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
                 <icon name="clipboard-list" size="18"/>
                 <span>Shopping list</span>
             </h2>
+            @if (shopping.CostCents > 0)
+            {
+                <p class="mb-1 tabular-nums">
+                    <strong>About @Format.Money(shopping.CostCents)</strong>
+                    @if (shopping.WithoutPrice > 0)
+                    {
+                        <span class="small text-muted">· @Format.Count(shopping.WithoutPrice, "item") without a price</span>
+                    }
+                </p>
+            }
             <p class="small text-muted mb-0">
                 Everything you need for these orders. Tap things off as you shop; this device remembers.
             </p>
         </div>
-        @if (Model.TotalShoppingItems > 0)
+        @if (shopping.Count > 0)
         {
             <div class="d-flex align-items-center gap-2 d-print-none">
                 <span class="status-pill status-Collected tabular-nums" data-grocery-progress>
-                    0 of @Model.TotalShoppingItems checked
+                    0 of @shopping.Count checked
                 </span>
                 <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none p-0" data-grocery-reset hidden>
                     Uncheck all
@@ -428,7 +494,7 @@
             <p class="small text-muted mb-0">Your shopping list fills in as orders come in.</p>
         </div>
     }
-    else if (Model.ShoppingList.Count == 0)
+    else if (shopping.Count == 0 && shopping.AtHome.Count == 0)
     {
         <div class="planner-empty-grocery">
             <p class="fw-semibold mb-1">These bakes have no recipes yet</p>
@@ -438,7 +504,7 @@
     else
     {
         <div class="grocery-category-grid">
-            @foreach (var group in Model.ShoppingList)
+            @foreach (GroceryCategoryGroup group in shopping.Groups)
             {
                 <div class="grocery-category-card">
                     <div class="grocery-category-header">
@@ -451,7 +517,8 @@
                             string breakdownText = string.Join(
                                 " · ",
                                 item.Breakdown.Select(b => $"{b.ProductName}: {PlannerModel.FormatQuantity(b.Quantity)}"));
-                            <li>
+                            string needed = PlannerModel.AmountToBuy(item.TotalQuantity, item.Unit);
+                            <li class="grocery-row">
                                 <label class="grocery-item" data-grocery-item="@item.Key">
                                     <input type="checkbox"
                                            class="form-check-input grocery-checkbox"
@@ -459,10 +526,29 @@
                                     <span class="grocery-item-body">
                                         <span class="grocery-item-main">
                                             <span class="grocery-item-name">@item.Name</span>
-                                            <strong class="grocery-item-qty tabular-nums">@PlannerModel.FormatToBuy(item.TotalQuantity, item.Unit) @item.Unit</strong>
+                                            @if (item.Packages is { } packages)
+                                            {
+                                                <strong class="grocery-item-qty tabular-nums">@packages × @PlannerModel.FormatQuantity(item.PackageAmount!.Value) @item.PackageUnit</strong>
+                                            }
+                                            else
+                                            {
+                                                <strong class="grocery-item-qty tabular-nums">@needed</strong>
+                                            }
                                         </span>
+                                        @if (item.Packages is not null)
+                                        {
+                                            <span class="grocery-item-needed tabular-nums">@needed needed</span>
+                                        }
                                     </span>
                                 </label>
+                                <form method="post" class="d-print-none" asp-page-handler="HaveIt"
+                                      hx-post="@Url.Page("/Owner/Planner", "HaveIt")" hx-target="#shopping-list" hx-select="#shopping-list"
+                                      hx-swap="outerHTML" hx-select-oob="#planner-to-buy">
+                                    <input type="hidden" name="name" value="@item.Name"/>
+                                    <input type="hidden" name="haveIt" value="true"/>
+                                    <input type="hidden" name="date" value="@Format.Iso(selected.PickupDay.Date)"/>
+                                    <button type="submit" class="btn btn-link btn-sm grocery-have" id="@HaveItId(item)" aria-label="Have it: @item.Name">Have it</button>
+                                </form>
                                 @if (item.Breakdown.Count > 1)
                                 {
                                     <details class="grocery-item-breakdown d-print-none">
@@ -476,9 +562,35 @@
                 </div>
             }
         </div>
+        @if (shopping.AtHome.Count > 0)
+        {
+            <div class="grocery-at-home d-print-none">
+                <h3 class="h6 mb-0">Already have</h3>
+                <ul class="grocery-item-list list-unstyled mb-0">
+                    @foreach (GroceryItem item in shopping.AtHome)
+                    {
+                        <li class="grocery-row">
+                            <span class="grocery-home-item">
+                                <span class="grocery-item-name">@item.Name</span>
+                                <span class="grocery-item-needed tabular-nums">@PlannerModel.AmountToBuy(item.TotalQuantity, item.Unit) needed</span>
+                            </span>
+                            <form method="post" asp-page-handler="HaveIt"
+                                  hx-post="@Url.Page("/Owner/Planner", "HaveIt")" hx-target="#shopping-list" hx-select="#shopping-list"
+                                  hx-swap="outerHTML" hx-select-oob="#planner-to-buy">
+                                <input type="hidden" name="name" value="@item.Name"/>
+                                <input type="hidden" name="haveIt" value="false"/>
+                                <input type="hidden" name="date" value="@Format.Iso(selected.PickupDay.Date)"/>
+                                <button type="submit" class="btn btn-link btn-sm grocery-have" id="@HaveItId(item)" aria-label="Put back: @item.Name">Put back</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
     }
 </section>
 
 @section Scripts {
+    <script src="~/js/ai-setup.js" asp-append-version="true" defer></script>
     <script src="~/js/planner.js" asp-append-version="true" defer></script>
 }

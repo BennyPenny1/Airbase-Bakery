@@ -17,6 +17,35 @@ namespace AirbaseBakery.Core.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.AiSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedKey")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AiSettings");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.BlockedDate", b =>
                 {
                     b.Property<int>("Id")
@@ -912,6 +941,49 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.ToTable("OrderItems");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PantryItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("HaveIt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("PackageAmount")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PackagePriceCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PackageUnit")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("PantryItems");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.PickupDay", b =>
                 {
                     b.Property<int>("Id")
@@ -1069,6 +1141,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<string>("Allergens")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("CostFromRecipe")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -1464,6 +1539,68 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("PushDevices");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.RecipePart", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RecipeParts");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.RecipePartIngredient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PartId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PerRolls")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PartId");
+
+                    b.ToTable("RecipePartIngredient");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.SavedThemePalette", b =>
@@ -2138,6 +2275,21 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ProductRecipePart", b =>
+                {
+                    b.Property<int>("PartsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ProductsId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("PartsId", "ProductsId");
+
+                    b.HasIndex("ProductsId");
+
+                    b.ToTable("ProductRecipeParts", (string)null);
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.Conversation", b =>
                 {
                     b.HasOne("AirbaseBakery.Core.Models.CustomRequest", "CustomRequest")
@@ -2332,6 +2484,17 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.RecipePartIngredient", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.RecipePart", "Part")
+                        .WithMany("Lines")
+                        .HasForeignKey("PartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Part");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -2383,6 +2546,21 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ProductRecipePart", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.RecipePart", null)
+                        .WithMany()
+                        .HasForeignKey("PartsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AirbaseBakery.Core.Models.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.Conversation", b =>
                 {
                     b.Navigation("Messages");
@@ -2427,6 +2605,11 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Navigation("EmailDeliveries");
 
                     b.Navigation("Recipients");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.RecipePart", b =>
+                {
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

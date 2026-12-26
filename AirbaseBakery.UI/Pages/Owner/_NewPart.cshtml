@@ -1,0 +1,30 @@
+@using AirbaseBakery.Core.Models
+@model (string Index, NewPartInput Part)
+@* A new dough, filling, icing or topping, saved together with the bake. *@
+@{
+    string prefix = $"Input.NewParts[{Model.Index}]";
+}
+<fieldset class="new-part" data-new-part>
+    <legend class="visually-hidden">New part</legend>
+    <div class="new-part__top">
+        <div>
+            <label class="form-label small mb-1" for="new-kind-@Model.Index" data-new-part-label="Kind">New</label>
+            <select class="form-select form-select-sm" id="new-kind-@Model.Index" name="@(prefix).Kind" data-new-part-field="Kind">
+                @foreach (string kind in RecipePartKinds.All)
+                {
+                    <option value="@kind" selected="@(kind == Model.Part.Kind)">@kind</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label small mb-1" for="new-name-@Model.Index" data-new-part-label="Name">Name</label>
+            <input class="form-control form-control-sm" id="new-name-@Model.Index" name="@(prefix).Name" value="@Model.Part.Name"
+                   maxlength="@RecipePart.NameLimit" autocomplete="off" data-new-part-field="Name"/>
+            @Html.ValidationMessage(prefix + ".Name", new { @class = "text-danger small" })
+        </div>
+        <button type="button" class="btn btn-outline-danger btn-sm" data-new-part-remove aria-label="Remove this part" title="Remove">
+            <icon name="trash" size="15"/>
+        </button>
+    </div>
+    <partial name="_RecipeRows" model="new RecipeRowsModel(prefix, Model.Part.RecipeIngredients, Model.Part.RecipeMakes)"/>
+</fieldset>

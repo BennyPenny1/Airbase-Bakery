@@ -1,0 +1,53 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@model AiSetupView
+@{
+    AiProvider? chosen = AiProviders.Find(Model.Provider);
+    bool isOther = Model.Provider == AiProviders.Other;
+    bool hasKey = Model.IsOn && Model.SavedProvider == Model.Provider;
+}
+<form method="post" asp-page="/Owner/AiSetup" class="mt-3" data-ai-setup data-saved-provider="@Model.SavedProvider">
+    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl"/>
+    @if (Model.Error is not null)
+    {
+        <div class="alert alert-danger" role="alert">@Model.Error</div>
+    }
+    <div class="row g-3">
+        <div class="col-md-5">
+            <label class="form-label" for="ai-provider">AI service</label>
+            <select class="form-select" id="ai-provider" name="provider" data-ai-provider>
+                @foreach (AiProvider provider in AiProviders.All)
+                {
+                    <option value="@provider.Key" selected="@(provider.Key == Model.Provider)" data-key-page="@provider.KeyPage" data-model="@provider.Model">@provider.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-7">
+            <label class="form-label" for="ai-key">Key</label>
+            <input class="form-control" id="ai-key" name="key" type="password" autocomplete="off" maxlength="@AiHelper.MaxKey" required="@(!hasKey)" data-ai-key/>
+            <div class="form-text">
+                <span data-ai-key-saved hidden="@(!hasKey)">Key saved. Leave this blank to keep it.</span>
+                <a class="m-link" href="@chosen?.KeyPage" target="_blank" rel="noopener" hidden="@(chosen?.KeyPage is null)" data-ai-key-page>Get a key</a>
+            </div>
+        </div>
+    </div>
+    <details class="mt-3" open="@(isOther || Model.Error is not null)" data-ai-more>
+        <summary class="fw-semibold">More</summary>
+        <div class="row g-3 mt-0">
+            <div class="col-md-7" hidden="@(!isOther)" data-ai-address>
+                <label class="form-label" for="ai-address">Address</label>
+                <input class="form-control" id="ai-address" name="address" type="url" maxlength="@AiHelper.MaxAddress" value="@Model.Address"
+                       placeholder="https://api.example.com/v1" required="@isOther" disabled="@(!isOther)"/>
+                <div class="form-text">Any service that works like OpenAI's.</div>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label" for="ai-model">Model</label>
+                <input class="form-control" id="ai-model" name="model" maxlength="@AiHelper.MaxModel" value="@Model.Model" autocomplete="off"
+                       placeholder="@chosen?.Model" required="@isOther" data-ai-model/>
+                <div class="form-text" hidden="@isOther" data-ai-model-help>Leave blank for the usual one.</div>
+            </div>
+        </div>
+    </details>
+    <button type="submit" class="btn btn-primary mt-3">@(Model.IsOn ? "Save" : "Turn on")</button>
+    <p class="small text-muted mt-3 mb-0">Only recipes, ingredient names and the photos you choose are sent to the company you choose.</p>
+</form>

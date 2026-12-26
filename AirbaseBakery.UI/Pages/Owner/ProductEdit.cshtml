@@ -1,5 +1,4 @@
 @page "{id:int?}"
-@using System.Globalization
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Controllers
 @model ProductEditModel
@@ -97,8 +96,21 @@
                                    asp-for="Input.UnitCost"
                                    asp-format="{0:0.00}"
                                    hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#cost-error"
+                                   disabled="@Model.Input.CostFromRecipe"
                                    type="number" step="0.01" min="0" max="100000"/>
                         </div>
+                        <div class="form-check mt-2 mb-0">
+                            <input class="form-check-input" asp-for="Input.CostFromRecipe"/>
+                            <label class="form-check-label small" asp-for="Input.CostFromRecipe"></label>
+                        </div>
+                        @if (Model.SavedCost?.Cents is { } cents)
+                        {
+                            <div class="small tabular-nums">About @Format.Money((long)Math.Round(cents, MidpointRounding.AwayFromZero)) a roll</div>
+                        }
+                        else if (Model.SavedCost is { MissingPrices.Count: > 0 } cost)
+                        {
+                            <a class="small d-block" asp-page="/Owner/Recipes">Add a price for @string.Join(", ", cost.MissingPrices)</a>
+                        }
                         <div class="form-text">Optional. To make one roll, so you see your profit.</div>
                         <div class="small text-danger" id="cost-warning" role="status" hidden>That's more than your price, so you lose money on every roll.</div>
                         <span id="cost-error" asp-validation-for="Input.UnitCost" class="text-danger small" aria-live="polite"></span>
@@ -231,180 +243,29 @@
                 }
             </section>
 
-            <!-- 3. Recipe ingredients (for the Bake Planner) -->
-            <section class="panel" aria-labelledby="cat-recipe-heading" data-recipe-ingredients>
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                    <div>
-                        <h2 id="cat-recipe-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
-                            <icon name="clipboard-list" size="18"/>
-                            <span>Recipe ingredients <span class="text-muted fw-normal small">(optional)</span></span>
-                        </h2>
-                        <p class="small text-muted mb-0">
-                            Only you see this. The <a asp-page="/Owner/Planner">Bake Planner</a> turns it into a grocery list for each pickup date.
-                        </p>
-                    </div>
-                    <span class="status-pill status-Collected tabular-nums" data-ingredient-count>
-                        @Model.Input.RecipeIngredients.Count ingredient@(Model.Input.RecipeIngredients.Count == 1 ? "" : "s")
-                    </span>
-                </div>
+            <!-- 3. Recipe (for the Bake Planner) -->
+            <section class="panel" aria-labelledby="cat-recipe-heading">
+                <h2 id="cat-recipe-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
+                    <icon name="clipboard-list" size="18"/>
+                    <span>Recipe <span class="text-muted fw-normal small">(optional)</span></span>
+                </h2>
+                <p class="small text-muted mb-3">
+                    Only you see this. The <a asp-page="/Owner/Planner">Bake planner</a> turns it into tickets and a shopping list for each pickup date.
+                </p>
 
-                <datalist id="ingredient-unit-suggestions">
-                    @foreach (string unit in ProductEditModel.CommonUnits)
-                    {
-                        <option value="@unit"></option>
-                    }
-                </datalist>
-
-                <div class="recipe-ingredients-list" data-ingredient-list>
-                    @for (int i = 0; i < Model.Input.RecipeIngredients.Count; i++)
-                    {
-                        ProductEditModel.RecipeIngredientInput ing = Model.Input.RecipeIngredients[i];
-                        <div class="recipe-ingredient-row" data-ingredient-row>
-                            <div class="ri-field ri-name">
-                                <label class="form-label small mb-1" for="ri-name-@i">Ingredient</label>
-                                <input class="form-control form-control-sm"
-                                       id="ri-name-@i"
-                                       name="Input.RecipeIngredients[@i].Name"
-                                       value="@ing.Name"
-                                       maxlength="160"
-                                       placeholder="e.g. Bread flour"
-                                       data-ri-field="Name"/>
-                                <span asp-validation-for="Input.RecipeIngredients[i].Name" class="text-danger small"></span>
-                            </div>
-                            <div class="ri-field ri-qty">
-                                <label class="form-label small mb-1" for="ri-qty-@i">Amount</label>
-                                <input class="form-control form-control-sm tabular-nums"
-                                       id="ri-qty-@i"
-                                       name="Input.RecipeIngredients[@i].Quantity"
-                                       value="@(ing.Quantity?.ToString("0.###", CultureInfo.InvariantCulture))"
-                                       type="number"
-                                       step="any"
-                                       min="0.001"
-                                       max="100000"
-                                       inputmode="decimal"
-                                       data-ri-field="Quantity"/>
-                                <span asp-validation-for="Input.RecipeIngredients[i].Quantity" class="text-danger small"></span>
-                            </div>
-                            <div class="ri-field ri-unit">
-                                <label class="form-label small mb-1" for="ri-unit-@i">Unit</label>
-                                <input class="form-control form-control-sm"
-                                       id="ri-unit-@i"
-                                       name="Input.RecipeIngredients[@i].Unit"
-                                       value="@(string.IsNullOrWhiteSpace(ing.Unit) ? "cups" : ing.Unit)"
-                                       list="ingredient-unit-suggestions"
-                                       maxlength="40"
-                                       data-ri-field="Unit"/>
-                                <span asp-validation-for="Input.RecipeIngredients[i].Unit" class="text-danger small"></span>
-                            </div>
-                            <div class="ri-field ri-per">
-                                <label class="form-label small mb-1" for="ri-per-@i">Per rolls</label>
-                                <input class="form-control form-control-sm tabular-nums"
-                                           id="ri-per-@i"
-                                           name="Input.RecipeIngredients[@i].PerRolls"
-                                           value="@(ing.PerRolls ?? 12)"
-                                           type="number"
-                                           min="1"
-                                           max="1000"
-                                           inputmode="numeric"
-                                           data-ri-field="PerRolls"/>
-                                <span asp-validation-for="Input.RecipeIngredients[i].PerRolls" class="text-danger small"></span>
-                            </div>
-                            <div class="ri-field ri-cat">
-                                <label class="form-label small mb-1" for="ri-cat-@i">Aisle / group</label>
-                                <select class="form-select form-select-sm"
-                                        id="ri-cat-@i"
-                                        name="Input.RecipeIngredients[@i].Category"
-                                        data-ri-field="Category">
-                                    @foreach (string cat in IngredientCategories.All)
-                                    {
-                                        <option value="@cat" selected="@(string.Equals(ing.Category, cat, StringComparison.Ordinal))">@cat</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="ri-field ri-actions">
-                                <button type="button"
-                                        class="btn btn-outline-danger btn-sm ri-remove-btn"
-                                        data-ingredient-remove
-                                        aria-label="Remove ingredient">
-                                    Remove
-                                </button>
-                            </div>
-                        </div>
-                    }
-                </div>
-
-                <div class="mt-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <button type="button"
-                            class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
-                            data-ingredient-add>
-                        <icon name="plus" size="15"/>
-                        <span>Add ingredient</span>
-                    </button>
-                    <span class="small text-muted">Use the same names and units in every bake so they add up.</span>
-                </div>
-
-                <template id="recipe-ingredient-row-template">
-                    <div class="recipe-ingredient-row" data-ingredient-row>
-                        <div class="ri-field ri-name">
-                            <label class="form-label small mb-1" data-ri-label="Name">Ingredient</label>
-                            <input class="form-control form-control-sm"
-                                   maxlength="160"
-                                   placeholder="e.g. Bread flour"
-                                   data-ri-field="Name"/>
-                        </div>
-                        <div class="ri-field ri-qty">
-                            <label class="form-label small mb-1" data-ri-label="Quantity">Amount</label>
-                            <input class="form-control form-control-sm tabular-nums"
-                                   type="number"
-                                   step="any"
-                                   min="0.001"
-                                   max="100000"
-                                   inputmode="decimal"
-                                   data-ri-field="Quantity"/>
-                        </div>
-                        <div class="ri-field ri-unit">
-                            <label class="form-label small mb-1" data-ri-label="Unit">Unit</label>
-                            <input class="form-control form-control-sm"
-                                   value="cups"
-                                   list="ingredient-unit-suggestions"
-                                   maxlength="40"
-                                   data-ri-field="Unit"/>
-                        </div>
-                        <div class="ri-field ri-per">
-                            <label class="form-label small mb-1" data-ri-label="PerRolls">Per rolls</label>
-                            <input class="form-control form-control-sm tabular-nums"
-                                       value="12"
-                                       type="number"
-                                       min="1"
-                                       max="1000"
-                                       inputmode="numeric"
-                                       data-ri-field="PerRolls"/>
-                        </div>
-                        <div class="ri-field ri-cat">
-                            <label class="form-label small mb-1" data-ri-label="Category">Aisle / group</label>
-                            <select class="form-select form-select-sm" data-ri-field="Category">
-                                @foreach (string cat in IngredientCategories.All)
-                                {
-                                    <option value="@cat">@cat</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="ri-field ri-actions">
-                            <button type="button"
-                                    class="btn btn-outline-danger btn-sm ri-remove-btn"
-                                    data-ingredient-remove
-                                    aria-label="Remove ingredient">
-                                Remove
-                            </button>
-                        </div>
-                    </div>
-                </template>
+                <partial name="_RecipeEditor" model="Model.Recipe"/>
             </section>
 
             <!-- 4. Allergens & details (always visible, no dropdown) -->
             <section class="panel" aria-labelledby="cat-allergens-heading">
                 <h2 id="cat-allergens-heading" class="h5 mb-1">Allergens &amp; details</h2>
                 <p class="small text-muted mb-3">Customers see these on the order page.</p>
+
+                @if (Model.CanDescribe)
+                {
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-recipe-describe>Fill in from the recipe</button>
+                    <p class="small mt-2 mb-3" role="status" data-recipe-describe-status></p>
+                }
 
                 <div class="mb-3">
                     <label class="form-label" asp-for="Input.Allergens">Allergens</label>
