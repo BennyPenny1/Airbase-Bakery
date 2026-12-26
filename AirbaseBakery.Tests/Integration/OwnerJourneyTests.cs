@@ -114,6 +114,43 @@ public class OwnerJourneyTests
         (await owner.GetStringAsync($"{Requests}?reviewId=1&added={lavender}")).Should().MatchRegex($"value=\"{lavender}\"[^>]*selected");
     }
 
+    [Test]
+    public async Task OnlySomethingMarkedNotABakeCanSkipTheCatalog()
+    {
+        var email = new FakeEmail();
+        using StoreFactory factory = Create(email);
+        await factory.SeedProductAsync("Cinnamon");
+        await factory.WithDbAsync(async db =>
+        {
+            db.CustomRequests.Add(new CustomRequest { Name = "Gail", Email = "gail@example.com", Description = "Lavender rolls and candles" });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync(Requests + "?reviewId=1")).Should().MatchRegex("<details[^>]* open[^>]*>\\s*<summary[^>]*>New bake\\? Add it");
+
+        string refused = await (await SendAsync("")).Content.ReadAsStringAsync();
+        refused.Should().Contain("Add a new one to your catalog first");
+        (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(0);
+
+        await SendAsync("Birthday candles");
+        Order order = await factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync());
+        OrderItem candles = order.Items.Single();
+        (candles.ProductId, candles.ProductName, candles.IsFee, order.TotalCents).Should().Be((null, "Birthday candles", true, 800));
+        order.Bakes.Should().BeEmpty("it isn't baked, so it isn't counted or planned as a bake");
+        (await factory.QueryDbAsync(db => db.Products.CountAsync())).Should().Be(1, "a one-time item stays out of the catalog");
+        string token = await factory.QueryDbAsync(db => db.CustomRequests.Select(r => r.QuoteToken!).SingleAsync());
+        (await factory.CreateBrowser().GetStringAsync("/CustomOrder/" + token)).Should().Contain("Birthday candles").And.MatchRegex("<span[^>]*>Pickup</span>");
+
+        await factory.WithDbAsync(db => db.CustomRequests.ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, CustomRequestStatuses.New)));
+        (await owner.GetStringAsync(Requests + "?reviewId=1")).Should().Contain("value=\"Birthday candles\"", "changing the price starts from what was sent");
+
+        Task<HttpResponseMessage> SendAsync(string what) => owner.PostFormAsync(Requests + "?reviewId=1", new Dictionary<string, string>
+        {
+            ["QuoteInput.RequestId"] = "1", ["QuoteInput.ApprovedPickupDate"] = "2099-01-01", ["QuoteInput.Location"] = "Gate", ["QuoteInput.Instructions"] = "Text me",
+            ["QuoteInput.Lines[0].NotABake"] = what, ["QuoteInput.Lines[0].Quantity"] = "2", ["QuoteInput.Lines[0].UnitPrice"] = "4.00"
+        }, Requests + "?handler=ApproveQuote");
+    }
+
     [TestCase("TRACE")]
     [TestCase("OPTIONS")]
     [TestCase("PUT")]

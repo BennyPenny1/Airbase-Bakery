@@ -545,8 +545,10 @@ public class OrderItem
 
     public int? UnitCostCents { get; set; }
 
-    /// <summary>A charge, such as a service fee, rather than something to bake.</summary>
+    /// <summary>A charge, such as a service fee or a one-time item on a custom order, rather than something to bake.</summary>
     public bool IsFee { get; set; }
+
+    public const string ServiceFeeName = "Private pickup service fee";
 
     public long GetLineTotalCents() => LineTotalCents ?? (long)UnitPriceCents * Quantity;
 }

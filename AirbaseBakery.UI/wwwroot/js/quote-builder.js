@@ -14,6 +14,18 @@
             addBtn.hidden = !anyHidden;
         }
 
+        // A bake comes from the list. Anything else is described in words, only after "Not a bake" is pressed.
+        const other = row => row.querySelector('[data-quote-other]');
+        function setNotABake(row, on) {
+            const select = row.querySelector('[data-quote-product]');
+            select.hidden = on;
+            other(row).hidden = !on;
+            other(row).required = on;
+            if (on) select.value = '';
+            else other(row).value = '';
+            row.querySelector('[data-quote-not-a-bake]').textContent = on ? 'Choose a bake instead' : 'Not a bake';
+        }
+
         function recalc() {
             let grandCents = 0;
             rows.forEach(row => {
@@ -23,7 +35,7 @@
                 const lineEl = row.querySelector('[data-quote-line-total]');
                 if (!prodSelect || !qtyInput || !priceInput || !lineEl) return;
 
-                const hasProduct = Boolean(prodSelect.value);
+                const hasProduct = Boolean(prodSelect.value || other(row).value.trim());
                 const qty = parseInt(qtyInput.value, 10);
                 const price = parseFloat(priceInput.value);
 
@@ -69,6 +81,16 @@
                 });
             }
             if (qtyInput) qtyInput.addEventListener('input', recalc);
+            other(row).addEventListener('input', recalc);
+            row.querySelector('[data-quote-not-a-bake]').addEventListener('click', () => {
+                const on = other(row).hidden;
+                setNotABake(row, on);
+                priceInput.value = '';
+                if (on && !qtyInput.value) qtyInput.value = '1';
+                (on ? other(row) : prodSelect).focus();
+                window.markUnsaved(form);
+                recalc();
+            });
             if (priceInput) priceInput.addEventListener('input', recalc);
         });
 
@@ -88,6 +110,7 @@
             const row = event.target.closest('[data-quote-remove]') && event.target.closest('[data-quote-row]');
             if (!row) return;
             row.querySelectorAll('select, input').forEach(field => { field.value = ''; });
+            setNotABake(row, false);
             row.hidden = rows.some(r => r !== row && !r.hidden);
             window.markUnsaved(form);
             syncAddButton();
@@ -105,19 +128,21 @@
                 const field = form.elements[name];
                 if (field) field.value = value;
             });
+            rows.forEach(row => setNotABake(row, Boolean(other(row).value)));
             const added = form.dataset.added;
-            const empty = added && products().every(p => p.value !== added) && products().find(p => !p.value);
+            const empty = added && products().every(p => p.value !== added) && products().find(p => !p.value && !p.hidden);
             if (empty) {
                 empty.value = added;
                 empty.dispatchEvent(new Event('change', {bubbles: true}));
             }
-            rows.forEach(row => { row.hidden = row.hidden && !row.querySelector('[data-quote-product]').value; });
+            rows.forEach(row => { row.hidden = row.hidden && !row.querySelector('[data-quote-product]').value && !other(row).value; });
             window.markUnsaved(form);
         }
         document.querySelector('form[data-carries-quote]')?.addEventListener('submit', () => {
             sessionStorage.setItem(key, JSON.stringify([...new FormData(form)].filter(([name]) => name.startsWith('QuoteInput.'))));
         });
 
+        rows.forEach(row => setNotABake(row, !other(row).hidden));
         syncAddButton();
         recalc();
     });

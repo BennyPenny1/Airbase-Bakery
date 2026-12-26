@@ -38,7 +38,7 @@ public class CustomRequestsModel(
     public const int MaxQuoteLines = 50;
 
     /// <summary>Always leaves spare rows, however many flavors the customer asked for.</summary>
-    public int QuoteRowCount => Math.Max(MaxQuoteRows, QuoteInput.Lines.Count(l => l.ProductId.HasValue) + 2);
+    public int QuoteRowCount => Math.Max(MaxQuoteRows, QuoteInput.Lines.Count(l => l.ProductId.HasValue || !string.IsNullOrWhiteSpace(l.NotABake)) + 2);
 
     [BindProperty(SupportsGet = true)]
     public string? Tab { get; set; }
@@ -101,6 +101,9 @@ public class CustomRequestsModel(
     public class QuoteLineInput
     {
         public int? ProductId { get; set; }
+
+        /// <summary>What it is, when it's a one-time item that isn't a bake. A bake always comes from the catalog.</summary>
+        public string? NotABake { get; set; }
         public int? Quantity { get; set; }
         public decimal? UnitPrice { get; set; }
     }
@@ -292,7 +295,7 @@ public class CustomRequestsModel(
 
         List<QuoteLineInput> rawLines = (QuoteInput.Lines ?? [])
             .Take(MaxQuoteLines)
-            .Where(l => l.ProductId.HasValue || l.Quantity.HasValue || l.UnitPrice.HasValue)
+            .Where(l => l.ProductId.HasValue || l.NotABake.TrimToNull() is not null || l.Quantity.HasValue || l.UnitPrice.HasValue)
             .ToList();
 
         if (rawLines.Count == 0)
@@ -316,22 +319,32 @@ public class CustomRequestsModel(
             QuoteLineInput line = rawLines[idx];
             int rowNum = idx + 1;
 
-            if (!line.ProductId.HasValue || !catalogLookup.TryGetValue(line.ProductId.Value, out Product? product))
+            string? notABake = line.ProductId.HasValue ? null : line.NotABake.TrimToNull();
+            Product? product = line.ProductId is { } productId ? catalogLookup.GetValueOrDefault(productId) : null;
+            if (product is null && notABake is null)
             {
-                ModelState.AddModelError("QuoteInput.Lines", $"Item {rowNum}: choose a bake.");
+                ModelState.AddModelError("QuoteInput.Lines", $"Item {rowNum}: choose a bake. Add a new one to your catalog first, or press \"Not a bake\" and say what it is.");
                 continue;
             }
+
+            if (notABake?.Length > 200)
+            {
+                ModelState.AddModelError("QuoteInput.Lines", $"Item {rowNum}: keep what it is to 200 characters or fewer.");
+                continue;
+            }
+
+            string itemName = product?.Name ?? notABake!;
 
             if (line.Quantity is null or < 1 or > 500)
             {
-                ModelState.AddModelError("QuoteInput.Lines", $"{product.Name}: enter how many, from 1 to 500.");
+                ModelState.AddModelError("QuoteInput.Lines", $"{itemName}: enter how many, from 1 to 500.");
                 continue;
             }
 
-            decimal effectivePrice = line.UnitPrice ?? (product.PriceCents / 100m);
+            decimal effectivePrice = line.UnitPrice ?? (product?.PriceCents ?? 0) / 100m;
             if (effectivePrice < 0.50m || effectivePrice > 100000m)
             {
-                ModelState.AddModelError("QuoteInput.Lines", $"{product.Name}: enter a price between $0.50 and $100,000.");
+                ModelState.AddModelError("QuoteInput.Lines", $"{itemName}: enter a price between $0.50 and $100,000.");
                 continue;
             }
 
@@ -339,12 +352,13 @@ public class CustomRequestsModel(
             int qty = line.Quantity.Value;
             orderItems.Add(new OrderItem
             {
-                ProductId = product.Id,
-                ProductName = product.Name,
+                ProductId = product?.Id,
+                ProductName = itemName,
                 Quantity = qty,
                 UnitPriceCents = unitPriceCents,
                 LineTotalCents = (long)unitPriceCents * qty,
-                UnitCostCents = product.UnitCostCents
+                UnitCostCents = product?.UnitCostCents,
+                IsFee = product is null
             });
         }
 
@@ -361,7 +375,7 @@ public class CustomRequestsModel(
                 orderItems.Add(new OrderItem
                 {
                     ProductId = null,
-                    ProductName = "Private pickup service fee",
+                    ProductName = OrderItem.ServiceFeeName,
                     Quantity = 1,
                     UnitPriceCents = serviceFeeCents.Value,
                     LineTotalCents = serviceFeeCents.Value,
@@ -539,6 +553,11 @@ public class CustomRequestsModel(
         await db.SaveChangesAsync(cancellationToken);
         return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
     }
+
+    /// <summary>They asked for a bake that may not be in the catalog, and none was added for them yet.</summary>
+    public static bool MayNeedNewBake(CustomRequest req) => req.CatalogProductId is null &&
+        (req.RequestType == CustomRequestTypes.CustomBake || req.RequestedItems.Count == 0 ||
+         req.Description?.Contains(CustomRequestModel.CustomBakeLine) == true);
 
     /// <summary>Closed without being paid, so it can start over if the customer changes their mind.</summary>
     public static bool CanPriceAgain(string status) =>
@@ -798,9 +817,9 @@ public class CustomRequestsModel(
         QuoteInput.OwnerResponse = req.OwnerResponse;
         QuoteInput.ServiceFee = req.ServiceFeeCents is > 0 and var fee ? fee / 100m : null;
         QuoteInput.PaymentCutoffDate = req.PaymentCutoffDate >= calendar.Today ? req.PaymentCutoffDate : DefaultPaymentCutoff(previous.PickupDate);
-        QuoteInput.Lines = previous.Bakes
-            .Where(i => i.ProductId is { } id && ProductsById.ContainsKey(id))
-            .Select(i => new QuoteLineInput { ProductId = i.ProductId, Quantity = i.Quantity, UnitPrice = i.UnitPriceCents / 100m })
+        QuoteInput.Lines = previous.Items
+            .Where(i => i.ProductId is { } id ? ProductsById.ContainsKey(id) : i.IsFee && i.ProductName != OrderItem.ServiceFeeName)
+            .Select(i => new QuoteLineInput { ProductId = i.ProductId, NotABake = i.ProductId is null ? i.ProductName : null, Quantity = i.Quantity, UnitPrice = i.UnitPriceCents / 100m })
             .ToList();
         // An older one may have been left out of that price on purpose.
         if (req.CatalogProductId == Added)

@@ -392,8 +392,8 @@ else
                 {
                     <div class="quote-builder-shell mt-4">
                         @* A bake that is only for this customer *@
-                        <details class="quote-step-card mb-3" open="@(Model.ActiveValidationForm == "catalog" || Model.AllProducts.Count == 0)">
-                            <summary class="fw-semibold">Not a bake you have yet? Add it first</summary>
+                        <details class="quote-step-card mb-3" open="@(Model.ActiveValidationForm == "catalog" || Model.AllProducts.Count == 0 || CustomRequestsModel.MayNeedNewBake(req))">
+                            <summary class="fw-semibold">New bake? Add it to your catalog first</summary>
                             <p class="small text-muted mt-2 mb-3">It goes in your catalog as put away, so other customers can't see or order it. You don't need a photo.</p>
 
                             @if (Model.ActiveValidationForm == "catalog" && !ViewData.ModelState.IsValid)
@@ -487,13 +487,14 @@ else
                                             CustomRequestsModel.QuoteLineInput line = i < Model.QuoteInput.Lines.Count
                                                 ? Model.QuoteInput.Lines[i]
                                                 : new CustomRequestsModel.QuoteLineInput();
-                                            bool hasRowData = i == 0 || line.ProductId.HasValue || line.Quantity.HasValue || line.UnitPrice.HasValue;
+                                            bool hasRowData = i == 0 || line.ProductId.HasValue || !string.IsNullOrWhiteSpace(line.NotABake) || line.Quantity.HasValue || line.UnitPrice.HasValue;
                                             <div class="quote-line-row" data-quote-row="@i" hidden="@(!hasRowData)">
                                                 <div>
                                                     <label class="visually-hidden" for="q-prod-@req.Id-@i">Item @(i + 1) product</label>
                                                     <select class="form-select form-select-sm"
                                                             id="q-prod-@req.Id-@i"
                                                             name="QuoteInput.Lines[@i].ProductId"
+                                                            hidden="@(!string.IsNullOrWhiteSpace(line.NotABake) && line.ProductId is null)"
                                                             data-quote-product>
                                                         <option value="">Select a bake…</option>
                                                         @foreach (Product product in Model.AllProducts)
@@ -506,6 +507,15 @@ else
                                                             </option>
                                                         }
                                                     </select>
+                                                    <input class="form-control form-control-sm"
+                                                           name="QuoteInput.Lines[@i].NotABake"
+                                                           value="@line.NotABake"
+                                                           maxlength="200"
+                                                           placeholder="What is it?"
+                                                           aria-label="Item @(i + 1), what it is"
+                                                           hidden="@(string.IsNullOrWhiteSpace(line.NotABake) || line.ProductId.HasValue)"
+                                                           data-quote-other/>
+                                                    <button type="button" class="btn btn-link btn-sm p-0" data-quote-not-a-bake>Not a bake</button>
                                                 </div>
                                                 <div>
                                                     <label class="visually-hidden" for="q-qty-@req.Id-@i">Item @(i + 1) quantity</label>

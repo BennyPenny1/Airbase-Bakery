@@ -742,7 +742,7 @@ public class PickupDropsEmailsAndContactTests
         (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(0, "nothing is an order until the owner prices it");
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         const string review = "/Owner/CustomRequests?reviewId=1";
-        (await owner.GetStringAsync(review)).Should().Contain("Not a bake you have yet? Add it first");
+        (await owner.GetStringAsync(review)).Should().Contain("New bake? Add it to your catalog first");
 
         await QuoteAsync(null);
         (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(0, "a price can only be for a bake in the catalog");

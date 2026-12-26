@@ -84,7 +84,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 112px 130px 90px;
     gap: var(--sp-3);
-    align-items: center;
+    align-items: start;
 }
 
 .quote-line-head {

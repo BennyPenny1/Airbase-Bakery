@@ -26,6 +26,9 @@ public class CustomRequestModel(
     IOptions<StripeOptions> site,
     TimeProvider clock) : PageModel
 {
+    /// <summary>In the request when the customer wants so many of a bake that is only in their note.</summary>
+    public const string CustomBakeLine = "custom bake (see notes)";
+
     public const int MaxPhotos = 4;
     private const string ChooseAgain = "Please choose your photos again.";
     private const string NothingAsked = "Pick at least one flavor, or describe your idea.";
@@ -317,7 +320,7 @@ public class CustomRequestModel(
             List<string> asked = pickedItems.Select(x => $"- {x.Qty} x {x.Product.Name}").ToList();
             if (customQuantity > 0)
             {
-                asked.Add($"- {customQuantity} x custom bake (see notes)");
+                asked.Add($"- {customQuantity} x {CustomBakeLine}");
             }
 
             string summaryBlock = "Requested flavors:\n" + string.Join("\n", asked);
