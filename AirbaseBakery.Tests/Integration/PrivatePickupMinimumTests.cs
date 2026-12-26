@@ -88,6 +88,27 @@ public class PrivatePickupMinimumTests
         (await factory.QueryDbAsync(db => db.NextOrderRequests.CountAsync())).Should().Be(1);
     }
 
+    [TestCase(CustomRequestTypes.CustomDate)]
+    [TestCase(CustomRequestTypes.CatalogRequest)]
+    public async Task BakesPickedOnARequestFollowTheirSets(string type)
+    {
+        using var factory = new StoreFactory(emailDelivery: new FakeEmail());
+        int pairs = await factory.SeedProductAsync("Twin roll", 300, minimumQuantity: 2, quantityStep: 2);
+        (await factory.CreateBrowser().GetStringAsync(Form)).Should().Contain("sets of 2").And.MatchRegex("max=\"500\"\\s+step=\"2\"");
+
+        using HttpResponseMessage three = await AskAsync(factory, type, pairs, 3, null, "");
+        WebUtility.HtmlDecode(await three.Content.ReadAsStringAsync()).Should().Contain("Twin roll is sold in sets of 2, so 3 doesn't work.");
+        (await SentAsync()).Should().Be(0);
+
+        using HttpResponseMessage four = await AskAsync(factory, type, pairs, 4, null, "");
+        four.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        using HttpResponseMessage note = await AskAsync(factory, type, pairs, 0, null, "Just 3 twin rolls, please");
+        note.StatusCode.Should().Be(HttpStatusCode.Redirect, "an odd amount can be asked for in words");
+        (await SentAsync()).Should().Be(2);
+
+        Task<int> SentAsync() => factory.QueryDbAsync(async db => await db.CustomRequests.CountAsync() + await db.NextOrderRequests.CountAsync());
+    }
+
     private static Task<HttpResponseMessage> SetAsync(HttpClient owner, string minimum) =>
         owner.PostFormAsync("/Owner/Calendar", new Dictionary<string, string> { ["PrivateMinimum"] = minimum }, "/Owner/Calendar?handler=PrivateMinimum");
 

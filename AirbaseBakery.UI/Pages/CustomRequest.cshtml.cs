@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Claims;
+using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
@@ -134,6 +135,11 @@ public class CustomRequestModel(
             .Where(i => i.Quantity > 0 && catalogById.ContainsKey(i.ProductId))
             .Select(i => (catalogById[i.ProductId], i.Quantity))
             .ToList();
+
+        foreach ((Product product, int quantity) in pickedItems.Where(i => CartLimits.RoundDown(i.Qty, i.Product.QuantityStep) != i.Qty))
+        {
+            ModelState.AddModelError("Input.RequestedItems", $"{product.Name} is sold in sets of {product.QuantityStep}, so {quantity} doesn't work. For another amount, ask in the note instead.");
+        }
 
         string trimmedDescription = Input.Description?.Trim() ?? string.Empty;
 

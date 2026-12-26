@@ -1,4 +1,5 @@
 @page
+@using AirbaseBakery.Core.Cart
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
@@ -163,6 +164,7 @@
                             Product prod = Model.CatalogProducts[i];
                             int existingQty = i < Model.Input.RequestedItems.Count ? Model.Input.RequestedItems[i].Quantity : 0;
                             string? cover = prod.Images.OrderBy(img => img.SortOrder).ThenBy(img => img.Id).Select(img => img.ImagePath).FirstOrDefault() ?? prod.ImagePath;
+                            int step = Math.Max(1, prod.QuantityStep);
                             <div class="catalog-req-row">
                                 <input type="hidden" name="Input.RequestedItems[@i].ProductId" value="@prod.Id"/>
                                 <div class="d-flex align-items-center gap-3 min-w-0">
@@ -177,19 +179,20 @@
                                     <div class="min-w-0">
                                         <div class="fw-bold text-break">@prod.Name</div>
                                         <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="prod.SeasonOn(Model.Today)"/>
-                                        <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents) each</div>
+                                        <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents) each@(step > 1 ? $" · sets of {step}" : null)</div>
                                     </div>
                                 </div>
                                 <div class="qty flex-shrink-0" data-qty>
-                                    <button type="button" data-step="-1" aria-label="Fewer @prod.Name">&minus;</button>
+                                    <button type="button" data-step="-@step" aria-label="Fewer @prod.Name">&minus;</button>
                                     <input type="number"
                                            name="Input.RequestedItems[@i].Quantity"
                                            value="@existingQty"
                                            min="0"
-                                           max="500"
+                                           max="@CartLimits.RoundDown(500, step)"
+                                           step="@step"
                                            inputmode="numeric"
                                            aria-label="Requested quantity of @prod.Name"/>
-                                    <button type="button" data-step="1" aria-label="More @prod.Name">+</button>
+                                    <button type="button" data-step="@step" aria-label="More @prod.Name">+</button>
                                 </div>
                             </div>
                         }
@@ -234,7 +237,7 @@
                               rows="4"
                               maxlength="5000"
                               placeholder="@(isDate ? "A custom flavor or decoration, your preferred time, or event details" : "Want a custom flavor or twist on the lineup? Share your idea here.")"></textarea>
-                    <div class="form-text">Pick a flavor above, describe your idea here, or both.</div>
+                    <div class="form-text">Pick a flavor above, describe your idea here, or both.@(Model.CatalogProducts.Any(p => p.QuantityStep > 1) ? " Want an amount that isn't a full set? Ask for it here." : null)</div>
                 </div>
                 @if (Model.PrivateMinimum > 1)
                 {
