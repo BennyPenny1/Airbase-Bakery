@@ -65,11 +65,17 @@
     padding: var(--sp-3) var(--sp-4);
     background: var(--color-surface-tint);
     border-bottom: var(--hairline) solid var(--color-primary);
+}
+
+.recipe-card__top h3,
+.recipe-card__top h4 {
+    min-width: 0;
     overflow-wrap: anywhere;
 }
 
 .recipe-card__top a {
     flex: none;
+    white-space: nowrap;
 }
 
 .recipe-card__note,
