@@ -6,6 +6,7 @@ namespace AirbaseBakery.Core.Services;
 /// <param name="Key">The same ticket for the same number of rolls, so a tick is forgotten when orders change it.</param>
 /// <param name="Kind">One of <see cref="RecipePartKinds.All"/>, or null for what only one bake needs.</param>
 /// <param name="IsWhole">The bake isn't split into parts, so this is all of it.</param>
+/// <param name="Count">How many it is for, such as "38 rolls".</param>
 /// <param name="For">The bakes it is for, and how many rolls of each.</param>
 public sealed record BakeTicket(
     string Key,
@@ -13,6 +14,7 @@ public sealed record BakeTicket(
     string Name,
     bool IsWhole,
     int Rolls,
+    string Count,
     IReadOnlyList<(string Bake, int Rolls)> For,
     IReadOnlyList<(string Name, decimal Amount, string Unit)> Lines);
 
@@ -28,21 +30,23 @@ public static class BakeTickets
             // Each bake can bring its own copy of the same part.
             .GroupBy(x => x.Part.Id)
             .Select(g => Ticket($"part-{g.Key}", g.First().Part.Kind, g.First().Part.Name, false,
-                g.Select(x => (x.Product.Name, x.Rolls)), g.First().Part.Lines))
+                g.Select(x => (x.Product, x.Rolls)), g.First().Part.Lines))
             .OrderBy(t => RecipePartKinds.OrderOf(t.Kind));
         IEnumerable<BakeTicket> own = ordered
             .Where(b => b.Product.RecipeIngredients.Count > 0)
             .Select(b => Ticket($"bake-{b.Product.Id}", null, b.Product.Name, b.Product.Parts.Count == 0,
-                [(b.Product.Name, b.Rolls)], b.Product.RecipeIngredients));
+                [(b.Product, b.Rolls)], b.Product.RecipeIngredients));
         return parts.Concat(own).ToList();
     }
 
     private static BakeTicket Ticket(
-        string key, string? kind, string name, bool isWhole, IEnumerable<(string Bake, int Rolls)> bakes, IEnumerable<RecipeLine> lines)
+        string key, string? kind, string name, bool isWhole, IEnumerable<(Product Bake, int Rolls)> bakes, IEnumerable<RecipeLine> lines)
     {
-        List<(string Bake, int Rolls)> with = bakes.OrderByDescending(b => b.Rolls).ToList();
+        List<(Product Bake, int Rolls)> with = bakes.OrderByDescending(b => b.Rolls).ToList();
         int rolls = with.Sum(b => b.Rolls);
-        return new BakeTicket($"{key} {rolls}", kind, name, isWhole, rolls, with,
+        return new BakeTicket($"{key} {rolls}", kind, name, isWhole, rolls,
+            BakeCount.OfAll(with.Select(b => ((ProductType?)b.Bake.Type, b.Rolls))),
+            with.Select(b => (b.Bake.Name, b.Rolls)).ToList(),
             lines.OrderBy(l => l.SortOrder).ThenBy(l => l.Id)
                 .Select(l => (l.Name, l.Quantity * rolls / Math.Max(1, l.PerRolls), l.Unit))
                 .ToList());

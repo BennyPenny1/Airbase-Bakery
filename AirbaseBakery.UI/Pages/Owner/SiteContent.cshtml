@@ -52,7 +52,7 @@
             <h2 class="h4 mb-1">Photos</h2>
             <p class="small text-muted mb-0">
                 An empty spot shows your logo.
-                To change a roll's own photo, open it in your <a asp-page="/Owner/Products">Catalog</a>.
+                To change a bake's own photo, open it in your <a asp-page="/Owner/Products">Catalog</a>.
             </p>
         </div>
         <div class="page-card__links" hx-boost="false">
@@ -91,7 +91,7 @@
 
                     @if (Model.CatalogPhotoChoices.Count > 0)
                     {
-                        <label class="form-label small mb-1" for="pick-@slot.Key">Or use a roll photo</label>
+                        <label class="form-label small mb-1" for="pick-@slot.Key">Or use a bake photo</label>
                         <select class="form-select form-select-sm mb-2" id="pick-@slot.Key" name="Photos.@(slot.Field)Pick" data-frame-into="#upload-@slot.Key">
                             <option value="">No change</option>
                             @foreach (var choice in Model.CatalogPhotoChoices)
@@ -270,7 +270,7 @@
         <div class="page-card__head">
             <div>
                 <h2 id="copy-order-heading" class="h4 mb-1">Order page</h2>
-                <p class="small text-muted mb-0">Where customers pick a date and rolls.</p>
+                <p class="small text-muted mb-0">Where customers pick a date and bakes.</p>
             </div>
             <div class="page-card__links" hx-boost="false">
                 <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/Catalog">View Order page</a>

@@ -163,11 +163,11 @@ public class DynamicPricingTests
 
         catalog.Should()
             .Contain("4 rolls for $20.00")
-            .And.Contain("$3.50/roll")
+            .And.Contain("$3.50 each")
             .And.Contain("data-rolling-pricing")
             .And.Contain("Add 1 more for $3.50 (save $1.50)")
-            .And.Contain("First 4 at $5.00/roll")
-            .And.Contain("Add 3 more for $3.50/roll extras");
+            .And.Contain("First 4 at $5.00 each")
+            .And.Contain("Add 3 more to get extras at $3.50 each");
     }
 
     [Test]
@@ -181,7 +181,7 @@ public class DynamicPricingTests
         string atThreshold = WebUtility.HtmlDecode(await client.GetStringAsync("/Cart"));
         atThreshold.Should()
             .Contain("$20.00")
-            .And.Contain("Add 1 more roll for just")
+            .And.Contain("Add 1 more for just")
             .And.Contain("+1 for $3.50")
             .And.NotContain("You save");
 
@@ -243,7 +243,7 @@ public class DynamicPricingTests
         string checkoutHtml = WebUtility.HtmlDecode(await customer.GetStringAsync($"/Checkout?orderId={orderId}"));
         checkoutHtml.Should()
             .Contain("$30.50")
-            .And.Contain("7 rolls")
+            .And.Contain("7 for $")
             .And.NotContain("7 × $5.00");
 
         // Mark order paid via verified Stripe webhook for exact 3050 cents

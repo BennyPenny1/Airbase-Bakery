@@ -112,7 +112,7 @@ public class RecipeEditorTests
         Product bake = await BakeAsync(factory);
         bake.Parts.Should().ContainSingle().Which.Name.Should().Be("Dough");
         bake.UnitCostCents.Should().Be(40, "an ounce of sugar and half an egg are 20 cents each");
-        (await owner.GetStringAsync(editor)).Should().Contain("About $0.40 a roll");
+        (await owner.GetStringAsync(editor)).Should().Contain("About $0.40 each");
         (await owner.GetStringAsync($"{Part}/{partId}")).Should().Contain("Used in: Classic");
 
         AddRows(dough, ("Eggs", "12", "each"));

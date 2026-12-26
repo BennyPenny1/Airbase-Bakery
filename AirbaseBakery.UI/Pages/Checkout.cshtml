@@ -9,7 +9,7 @@
 <nav class="checkout-steps" aria-label="Checkout progress">
     <a class="checkout-step is-done text-decoration-none" asp-page="/Catalog">
         <span class="checkout-step-num"><icon name="check" size="12"/></span>
-        <span>Pick date &amp; rolls</span>
+        <span>Pick date &amp; bakes</span>
     </a>
     <icon name="chevron-right" size="14"/>
     <a class="checkout-step is-done text-decoration-none" asp-page="/Cart">
@@ -37,7 +37,7 @@
 }
 else
 {
-    <p class="checkout-lead mb-4">Your rolls are held until @CheckoutHolds.HeldUntil(Model.Order, Clock) while you pay.</p>
+    <p class="checkout-lead mb-4">Your bakes are held until @CheckoutHolds.HeldUntil(Model.Order, Clock) while you pay.</p>
     <div class="row g-4 align-items-start">
         <div class="col-lg-7">
             <section class="panel" aria-labelledby="order-summary-heading">
@@ -68,7 +68,7 @@ else
                             <div class="text-muted small tabular-nums">
                                 @if (hasVolumeDiscount)
                                 {
-                                    <text>@item.Quantity rolls</text>
+                                    <text>@item.Quantity for @Format.Money(lineTotal)</text>
                                 }
                                 else
                                 {

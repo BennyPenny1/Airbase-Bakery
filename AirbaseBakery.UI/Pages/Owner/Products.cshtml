@@ -135,7 +135,7 @@ else
                         </div>
                     </td>
                     <td class="tabular-nums text-nowrap">
-                        <div class="fw-semibold">@Format.Money(product.PriceCents)<span class="text-muted fw-normal small">/roll</span></div>
+                        <div class="fw-semibold">@Format.Money(product.PriceCents)<span class="text-muted fw-normal small"> each</span></div>
                         @if (product.RollingPriceStartQuantity is >= 1 &&
                              product.RollingAdditionalPriceCents is > 0 &&
                              product.RollingAdditionalPriceCents < product.PriceCents)

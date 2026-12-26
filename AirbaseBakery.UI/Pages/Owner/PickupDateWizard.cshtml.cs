@@ -129,7 +129,7 @@ public class PickupDateWizardModel(
 
         public DateOnly? FreeRefundDeadlineDate { get; set; }
 
-        [Range(1, 5000, ErrorMessage = "Rolls you can make must be between 1 and 5000, or blank for no limit.")]
+        [Range(1, 5000, ErrorMessage = "How many you can make must be between 1 and 5000, or blank for no limit.")]
         public int? MaxTotalRolls { get; set; }
 
         /// <summary>How many more weeks to open the same day, with the same setup.</summary>
@@ -169,7 +169,7 @@ public class PickupDateWizardModel(
         public IFormFile? UploadedHeroImage { get; set; }
 
         [StringLength(100)]
-        public string? EmailCtaLabel { get; set; } = "Reserve your rolls";
+        public string? EmailCtaLabel { get; set; } = "Reserve yours";
 
         public bool EmailIncludeMenu { get; set; } = true;
         public bool EmailIncludePickupInfo { get; set; } = true;
@@ -247,7 +247,7 @@ public class PickupDateWizardModel(
             string dayStr = $"{Format.Weekday(d)}, {Format.MonthDay(d)}";
             Input.EmailSubject = $"Fresh cinnamon rolls open for pickup — {dayStr}!";
             Input.EmailHeadline = $"{dayStr} Bake Is Open";
-            Input.EmailBody = "I'm warming up the oven for our next pickup! Quantities are limited for each flavor, so reserve your box early while rolls last.";
+            Input.EmailBody = "I'm warming up the oven for our next pickup! Quantities are limited for each flavor, so reserve your box early.";
         }
 
         return Page();
@@ -472,7 +472,7 @@ public class PickupDateWizardModel(
 
             if (sel.StockLimit is <= 0)
             {
-                ModelState.AddModelError(string.Empty, $"{product.Name}: rolls you can make must be at least 1, or blank for no limit.");
+                ModelState.AddModelError(string.Empty, $"{product.Name}: how many you can make must be at least 1, or blank for no limit.");
             }
             else if (Input.MaxTotalRolls is > 0 && sel.StockLimit > Input.MaxTotalRolls)
             {
@@ -487,7 +487,7 @@ public class PickupDateWizardModel(
 
             if (product.MinimumQuantity > 1 && (sel.MaxPerOrder is > 0 and var perCustomer && perCustomer < product.MinimumQuantity || sel.StockLimit is > 0 and var canMake && canMake < product.MinimumQuantity))
             {
-                ModelState.AddModelError(string.Empty, $"{product.Name}: the smallest order is {product.MinimumQuantity} rolls, so nobody could buy it with that limit.");
+                ModelState.AddModelError(string.Empty, $"{product.Name}: the smallest order is {BakeCount.Of(product.MinimumQuantity, product.Type)}, so nobody could buy it with that limit.");
             }
 
             int effectivePriceCents = product.PriceCents;
@@ -611,7 +611,7 @@ public class PickupDateWizardModel(
         if (IsEditing && pickupDay.MaxTotalRolls is { } most &&
             (await new PickupScheduleService(db, calendar).GetPickupDayAsync(pickupDay.Date, includeUnpublished: true))?.TotalReserved is { } sold && sold > most)
         {
-            successMsg += $" {sold} rolls are already sold, so nobody else can order.";
+            successMsg += $" {sold} are already sold, so nobody else can order.";
         }
 
         if (detailsChanged && Input.TellCustomers && PaidOrders > 0)
@@ -649,7 +649,7 @@ public class PickupDateWizardModel(
                 MessageBody: Input.EmailBody ?? string.Empty,
                 PickupDayId: pickupDay.Id,
                 HeroImagePath: heroPath,
-                CtaLabel: Input.EmailCtaLabel.TrimToNull() ?? "Reserve your rolls",
+                CtaLabel: Input.EmailCtaLabel.TrimToNull() ?? "Reserve yours",
                 IncludeMenu: Input.EmailIncludeMenu,
                 IncludePickupInfo: Input.EmailIncludePickupInfo);
 

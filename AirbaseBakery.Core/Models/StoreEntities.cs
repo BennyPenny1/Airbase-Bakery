@@ -108,6 +108,7 @@ public class Product
 
     public int? DisplayOrder { get; set; }
 
+    /// <summary>No longer shown or asked for. Kept so what was typed before isn't erased.</summary>
     [MaxLength(200)]
     public string? ServingSize { get; set; }
 

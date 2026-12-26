@@ -35,7 +35,7 @@ public sealed record EmailDraft(
 
     public string ActionLabel => !string.IsNullOrWhiteSpace(CtaLabel)
         ? CtaLabel.Trim()
-        : IsForPaidCustomers ? "View my order" : "Reserve your rolls";
+        : IsForPaidCustomers ? "View my order" : "Reserve yours";
 }
 
 /// <summary>One address and the links that are personal to it. <c>Source</c> identifies it in logs.</summary>
@@ -614,7 +614,7 @@ public class PickupBroadcastService(
             };
             if (!draft.IsForPaidCustomers && day.OrderCutoffDate is { } cutoff)
             {
-                details.Add($"Orders close {cutoff.ToString("dddd, MMMM d", Us)} (or while rolls last)");
+                details.Add($"Orders close {cutoff.ToString("dddd, MMMM d", Us)} (or when they sell out)");
             }
 
             details.AddRange(new[] { day.Location, day.Instructions }.Where(line => !string.IsNullOrWhiteSpace(line)));
@@ -657,9 +657,9 @@ public class PickupBroadcastService(
 
     private static (string Label, string Value) MenuRow(PickupDayItemSnapshot item)
     {
-        string stock = item.IsSoldOut ? "Sold out" : item.RemainingStock is int left ? $"{left} rolls available" : "Available";
+        string stock = item.IsSoldOut ? "Sold out" : item.RemainingStock is int left ? $"{left} available" : "Available";
         string limit = !item.IsSoldOut && item.Item.MaxPerOrder is > 0 ? $" · max {item.Item.MaxPerOrder}/order" : string.Empty;
-        string price = $"{(item.EffectiveUnitPriceCents / 100m).ToString("C", Us)}/roll";
+        string price = $"{(item.EffectiveUnitPriceCents / 100m).ToString("C", Us)} each";
         return ($"{item.Product.Name}\n{stock}{limit}",
             item.IsOnSale ? $"Sale {price} (was {(item.Product.PriceCents / 100m).ToString("C", Us)})" : price);
     }
@@ -717,7 +717,7 @@ public class PickupBroadcastService(
                     ? $" (SALE! Was {(item.Product.PriceCents / 100m).ToString("C", usd)})"
                     : string.Empty;
                 string availText = item.IsSoldOut ? "sold out" : item.RemainingStock is int rem ? $"{rem} available" : "available";
-                lines.Add($"- {item.Product.Name}: {(item.EffectiveUnitPriceCents / 100m).ToString("C", usd)}/roll{saleNote} — {availText}");
+                lines.Add($"- {item.Product.Name}: {(item.EffectiveUnitPriceCents / 100m).ToString("C", usd)} each{saleNote} — {availText}");
             }
 
             lines.Add(string.Empty);

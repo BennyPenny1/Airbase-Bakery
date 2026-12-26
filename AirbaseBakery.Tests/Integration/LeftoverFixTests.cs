@@ -79,7 +79,7 @@ public class LeftoverFixTests
         await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(o => o.SetProperty(x => x.PaymentStatus, PaymentStatuses.Paid)));
 
         Text(await customer.GetStringAsync($"/CheckoutResult?orderId={order.Id}")).Should()
-            .Contain("Chapel car park").And.Contain("By the oak tree.").And.Contain("You still have rolls in your cart for Thu, Jan 1, 2099");
+            .Contain("Chapel car park").And.Contain("By the oak tree.").And.Contain("You still have bakes in your cart for Thu, Jan 1, 2099");
         Text(await customer.GetStringAsync("/Cart")).Should().Contain("Front gate").And.NotContain("Chapel car park");
     }
 

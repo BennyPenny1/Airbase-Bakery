@@ -156,7 +156,7 @@ public static partial class PlainRecipe
         : DairyPattern().IsMatch(name) && !NotDairyPattern().IsMatch(name) ? IngredientCategories.Dairy
         : IngredientCategories.Baking;
 
-    [GeneratedRegex(@"\b(?:makes|yields?|serves|servings?)\b\D{0,20}?(?:\d{1,4}\s*(?:-|–|to)\s*)?(?<count>\d{1,4})(?<dozen>\s*dozen)?|^(?<count>\d{1,4})\s+(?:servings?\b|(?:rolls?|buns?)\W*$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:makes|yields?|serves|servings?)\b\D{0,20}?(?:\d{1,4}\s*(?:-|–|to)\s*)?(?<count>\d{1,4})(?<dozen>\s*dozen)?|^(?<count>\d{1,4})\s+(?:servings?\b|(?:rolls?|buns?|cookies|biscuits|pieces)\W*$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RollsPattern();
 
     [GeneratedRegex(@"\([^)]*\)?|\[[^\]]*\]?")]

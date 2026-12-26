@@ -107,7 +107,7 @@
                         {
                             @if (nextDrop.TotalRemaining is int rem)
                             {
-                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · @Format.Count(rem, "roll") left</text>
+                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · @rem left</text>
                             }
                             else
                             {
@@ -168,7 +168,7 @@
             @if (showRequestMode)
             {
                 <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-                    <span class="m-btn__label">Request rolls for next order</span>
+                    <span class="m-btn__label">Request bakes for next order</span>
                 </a>
             }
             else if (nextDrop is not null)

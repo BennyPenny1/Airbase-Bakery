@@ -38,7 +38,7 @@
         if (heading) heading.textContent = isDate ? 'Request a custom pickup date' : 'Next order request';
         if (introLead) {
             introLead.textContent = isDate
-                ? "Need cinnamon rolls on a date that isn't on the pickup schedule? Let me know the day you're hoping for and what you'd like."
+                ? "Need something baked for a date that isn't on the pickup schedule? Let me know the day you're hoping for and what you'd like."
                 : "Tell me which flavors and quantities you'd love to see on the next pickup date — plus any custom bake idea.";
         }
         if (introBody) {

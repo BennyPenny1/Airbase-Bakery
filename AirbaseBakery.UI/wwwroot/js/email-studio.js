@@ -107,7 +107,7 @@
                         var meta = document.createElement("div");
                         meta.className = "text-muted";
                         meta.style.fontSize = "12px";
-                        meta.textContent = (item.soldOut ? "Sold out" : item.remaining === null ? "Available" : item.remaining + " rolls available") +
+                        meta.textContent = (item.soldOut ? "Sold out" : item.remaining === null ? "Available" : item.remaining + " available") +
                             (item.maxPerOrder && !item.soldOut ? " · max " + item.maxPerOrder + "/order" : "");
                         left.appendChild(name);
                         left.appendChild(meta);
@@ -125,7 +125,7 @@
                             right.appendChild(del);
                         }
                         var pr = document.createElement("strong");
-                        pr.textContent = usd.format(item.effectiveCents / 100) + "/roll";
+                        pr.textContent = usd.format(item.effectiveCents / 100) + " each";
                         right.appendChild(pr);
 
                         row.appendChild(left);

@@ -83,7 +83,7 @@
 
                 <div class="row g-3 mb-3">
                     <div class="col-sm-4">
-                        <label class="form-label" asp-for="Input.Price">Price per roll</label>
+                        <label class="form-label" asp-for="Input.Price">Price each</label>
                         <div class="input-group">
                             <span class="input-group-text">$</span>
                             <input class="form-control tabular-nums"
@@ -111,14 +111,14 @@
                         </div>
                         @if (Model.SavedCost?.Cents is { } cents)
                         {
-                            <div class="small tabular-nums">About @Format.Money((long)Math.Round(cents, MidpointRounding.AwayFromZero)) a roll</div>
+                            <div class="small tabular-nums">About @Format.Money((long)Math.Round(cents, MidpointRounding.AwayFromZero)) each</div>
                         }
                         else if (Model.SavedCost is { MissingPrices.Count: > 0 } cost)
                         {
                             <a class="small d-block" asp-page="/Owner/IngredientPrices">Add a price for @string.Join(", ", cost.MissingPrices)</a>
                         }
-                        <div class="form-text">Optional. To make one roll, so you see your profit.</div>
-                        <div class="small text-danger" id="cost-warning" role="status" hidden>That's more than your price, so you lose money on every roll.</div>
+                        <div class="form-text">Optional. To make one, so you see your profit.</div>
+                        <div class="small text-danger" id="cost-warning" role="status" hidden>That's more than your price, so you lose money on every one.</div>
                         <span id="cost-error" asp-validation-for="Input.UnitCost" class="text-danger small" aria-live="polite"></span>
                     </div>
                     <div class="col-sm-4">
@@ -128,7 +128,6 @@
                                    asp-for="Input.MinimumQuantity"
                                    hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#minimum-error"
                                    type="number" min="1" max="100" inputmode="numeric"/>
-                            <span class="input-group-text">rolls</span>
                         </div>
                         <span id="minimum-error" asp-validation-for="Input.MinimumQuantity" class="text-danger small" aria-live="polite"></span>
                     </div>
@@ -139,7 +138,7 @@
                     <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
                         <div>
                             <label class="fw-semibold d-block mb-0" asp-for="Input.RollingPricingEnabled">Cheaper when they buy more</label>
-                            <span class="small text-muted">Charge less for each extra roll after the first few.</span>
+                            <span class="small text-muted">Charge less for each extra one after the first few.</span>
                         </div>
                         <div class="form-check form-switch fs-5 mb-0">
                             <input class="form-check-input" asp-for="Input.RollingPricingEnabled" role="switch"/>
@@ -154,12 +153,11 @@
                                     <input class="form-control tabular-nums"
                                            asp-for="Input.RollingPriceStartQuantity"
                                            type="number" min="1" max="99" inputmode="numeric"/>
-                                    <span class="input-group-text">rolls</span>
                                 </div>
                                 <span asp-validation-for="Input.RollingPriceStartQuantity" class="text-danger small"></span>
                             </div>
                             <div class="col-sm-6">
-                                <label class="form-label small" asp-for="Input.RollingAdditionalPrice">Each extra roll after that</label>
+                                <label class="form-label small" asp-for="Input.RollingAdditionalPrice">Each extra one after that</label>
                                 <div class="input-group input-group-sm">
                                     <span class="input-group-text">$</span>
                                     <input class="form-control tabular-nums"
@@ -269,8 +267,8 @@
 
                 @if (Model.CanDescribe)
                 {
-                    <button type="button" class="btn btn-outline-primary btn-sm" data-recipe-describe>Fill in from the recipe</button>
-                    <p class="small mt-2 mb-3" role="status" data-recipe-describe-status></p>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-recipe-describe>Fill in with AI</button>
+                    <p class="small mt-2 mb-3" role="status" data-recipe-describe-status>AI reads the recipe on this page. Each time counts toward what your AI service charges.</p>
                 }
 
                 <div class="mb-3">
@@ -280,11 +278,6 @@
                 </div>
 
                 <div class="row g-3">
-                    <div class="col-sm-6">
-                        <label class="form-label" asp-for="Input.ServingSize">Serving size <span class="text-muted fw-normal">(optional)</span></label>
-                        <input class="form-control" asp-for="Input.ServingSize" maxlength="200" placeholder="e.g. 1 large roll (~140g)"/>
-                        <span asp-validation-for="Input.ServingSize" class="text-danger small"></span>
-                    </div>
                     <div class="col-12">
                         <label class="form-label" asp-for="Input.Ingredients">Ingredients list <span class="text-muted fw-normal">(optional)</span></label>
                         <textarea class="form-control" asp-for="Input.Ingredients" rows="2" maxlength="2000"
@@ -365,7 +358,7 @@
             <section class="panel" aria-labelledby="cat-topdown-heading">
                 <h2 id="cat-topdown-heading" class="h5 mb-1">Photo from above</h2>
                 <p class="small text-muted mb-3">
-                    Shown in the circle on the homepage. Take it looking straight down at the roll. A bake needs this and a normal photo before it can go on a pickup date.
+                    Shown in the circle on the homepage. Take it looking straight down at the bake. A bake needs this and a normal photo before it can go on a pickup date.
                 </p>
 
                 <div class="d-flex align-items-center gap-3 mb-3">

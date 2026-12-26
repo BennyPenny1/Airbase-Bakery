@@ -108,7 +108,7 @@
                 {
                     <strong>@Format.Money(unitPriceCents)</strong>
                 }
-                <small class="per">/roll</small>
+                <small class="per">each</small>
             </span>
         </div>
 
@@ -147,7 +147,7 @@
 
         @if (minimum > 1)
         {
-            <p class="small fw-bold mb-0 pickup-min-note">Minimum order: @minimum rolls</p>
+            <p class="small fw-bold mb-0 pickup-min-note">Minimum order: @BakeCount.Of(minimum, product.Type)</p>
         }
 
         @if (hasRolling && (maxOrderable > rollingThreshold || minimum == rollingThreshold))
@@ -155,15 +155,15 @@
             <div class="rolling-offer" aria-label="Volume pricing offer">
                 @if (minimum == rollingThreshold)
                 {
-                    <span><strong>@rollingThreshold @(rollingThreshold == 1 ? "roll" : "rolls") for @Format.Money(item.CalculateLineTotalCents(rollingThreshold))</strong> · extras <strong>@Format.Money(rollingExtraCents)/roll</strong></span>
+                    <span><strong>@BakeCount.Of(rollingThreshold, product.Type) for @Format.Money(item.CalculateLineTotalCents(rollingThreshold))</strong> · extras <strong>@Format.Money(rollingExtraCents) each</strong></span>
                 }
                 else if (rollingThreshold == 1)
                 {
-                    <span>First roll @Format.Money(unitPriceCents) · extras <strong>@Format.Money(rollingExtraCents)/roll</strong></span>
+                    <span>First one @Format.Money(unitPriceCents) · extras <strong>@Format.Money(rollingExtraCents) each</strong></span>
                 }
                 else
                 {
-                    <span>First @rollingThreshold at @Format.Money(unitPriceCents)/roll · extras <strong>@Format.Money(rollingExtraCents)/roll</strong></span>
+                    <span>First @rollingThreshold at @Format.Money(unitPriceCents) each · extras <strong>@Format.Money(rollingExtraCents) each</strong></span>
                 }
             </div>
         }
@@ -176,10 +176,6 @@
         <details class="small text-muted bake-details">
             <summary class="fw-bold">Details &amp; allergens</summary>
             <div class="mt-1 d-flex flex-column gap-1">
-                @if (!string.IsNullOrWhiteSpace(product.ServingSize))
-                {
-                    <div><strong>Serving:</strong> @product.ServingSize</div>
-                }
                 @if (!string.IsNullOrWhiteSpace(product.Allergens))
                 {
                     <div><strong>Contains:</strong> @product.Allergens</div>
@@ -242,7 +238,7 @@
                          aria-live="polite">
                         @if (initialSavingsCents > 0)
                         {
-                            <span>Total @Format.Money(initialTotalCents) · Saving @Format.Money(initialSavingsCents) (@Format.Money(initialAvgCents)/roll avg)</span>
+                            <span>Total @Format.Money(initialTotalCents) · Saving @Format.Money(initialSavingsCents) (@Format.Money(initialAvgCents) each)</span>
                         }
                         else if (initialQty == rollingThreshold)
                         {
@@ -251,7 +247,7 @@
                         else
                         {
                             int toUnlock = rollingThreshold - initialQty + 1;
-                            <span>Total @Format.Money(initialTotalCents) · Add @toUnlock more for @Format.Money(rollingExtraCents)/roll extras</span>
+                            <span>Total @Format.Money(initialTotalCents) · Add @toUnlock more to get extras at @Format.Money(rollingExtraCents) each</span>
                         }
                     </div>
                 }

@@ -14,7 +14,7 @@
     @if (Model.CanRetry)
     {
         <h1 class="checkout-result-title mb-2">Your payment didn't go through</h1>
-        <p class="checkout-result-sub mb-4">You haven't been charged. Your rolls are still held for a few minutes.</p>
+        <p class="checkout-result-sub mb-4">You haven't been charged. Your bakes are still held for a few minutes.</p>
         <a class="m-btn" asp-page="/Checkout" asp-route-orderId="@Model.Order.Id">
             <span class="m-btn__label">Try again</span>
         </a>
@@ -101,7 +101,7 @@
         @if (Model.StillInCart.Count > 0)
         {
             <div class="alert alert-warning mt-4 mb-0">
-                <p class="mb-2"><strong>You still have rolls in your cart for @string.Join(" and ", Model.StillInCart.Select(Format.Date)).</strong> They aren't ordered until you check out for that date too.</p>
+                <p class="mb-2"><strong>You still have bakes in your cart for @string.Join(" and ", Model.StillInCart.Select(Format.Date)).</strong> They aren't ordered until you check out for that date too.</p>
                 <a class="m-link fw-bold" asp-page="/Cart">Finish that order</a>
             </div>
         }

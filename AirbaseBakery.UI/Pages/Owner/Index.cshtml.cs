@@ -28,13 +28,13 @@ public class IndexModel(
     public sealed record NextBakeSummary(
         PickupDaySnapshot Day,
         int DaysAway,
+        string ToBake,
         IReadOnlyList<(string Name, int Rolls)> Flavors,
         int OrderCount,
         int ReadyCount,
         int CollectedCount,
         int NoteCount)
     {
-        public int Rolls => Flavors.Sum(f => f.Rolls);
         public string When => DaysAway switch { 0 => "Today", 1 => "Tomorrow", _ => $"In {DaysAway} days" };
     }
 
@@ -142,9 +142,11 @@ public class IndexModel(
             .Select(g => (g.First().ProductName, g.Sum(i => i.Quantity)))
             .OrderByDescending(f => f.Item2)
             .ToList();
+        Dictionary<int, ProductType> types = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Type);
         return new NextBakeSummary(
             day,
             day.PickupDay.Date.DayNumber - calendar.Today.DayNumber,
+            BakeCount.OfOrdered(orders.SelectMany(o => o.Bakes), types),
             flavors,
             orders.Count,
             orders.Count(o => o.FulfillmentStatus == FulfillmentStatuses.Ready),

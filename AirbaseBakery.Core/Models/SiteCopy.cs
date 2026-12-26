@@ -131,7 +131,7 @@ public sealed class SiteCopy
     [StringLength(600)]
     [Display(Name = "Next pickup lineup intro")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("Every roll is homemade from scratch. Reserve from the active pickup lineup or browse our full catalog.")]
+    [DefaultText("Every bake is homemade from scratch. Reserve from the active pickup lineup or browse our full catalog.")]
     public string? MenuIntro { get; set; }
 
     [StringLength(120)]
@@ -142,12 +142,12 @@ public sealed class SiteCopy
     [StringLength(600)]
     [Display(Name = "Ordering section intro")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("Reserve your homemade rolls from an open pickup date before the cutoff, save your confirmation, and collect during your pickup window.")]
+    [DefaultText("Reserve your homemade bakes from an open pickup date before the cutoff, save your confirmation, and collect during your pickup window.")]
     public string? OrderingIntro { get; set; }
 
     [StringLength(120)]
     [Display(Name = "Step 1 title")]
-    [DefaultText("Pick your date and rolls")]
+    [DefaultText("Pick your date and bakes")]
     public string? Step1Title { get; set; }
 
     [StringLength(400)]
@@ -168,7 +168,7 @@ public sealed class SiteCopy
 
     [StringLength(30)]
     [Display(Name = "Step 1 stamp bottom")]
-    [DefaultText("choose your rolls")]
+    [DefaultText("choose your bakes")]
     public string? Step1StampBottom { get; set; }
 
     [StringLength(120)]
@@ -179,7 +179,7 @@ public sealed class SiteCopy
     [StringLength(400)]
     [Display(Name = "Step 2 description")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("Check out securely online to reserve your rolls for that date.")]
+    [DefaultText("Check out securely online to reserve your bakes for that date.")]
     public string? Step2Body { get; set; }
 
     [StringLength(12)]

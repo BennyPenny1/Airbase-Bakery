@@ -72,7 +72,7 @@ public sealed class LiveCartService(
             if (day is null)
             {
                 cart.Replace(date, new Dictionary<int, int>());
-                cart.AddNotice($"Ordering closed for {Format.Date(date)}, so those rolls were taken out of your cart.");
+                cart.AddNotice($"Ordering closed for {Format.Date(date)}, so those bakes were taken out of your cart.");
                 changed = true;
                 continue;
             }
@@ -82,7 +82,7 @@ public sealed class LiveCartService(
             if (summary.IsEmpty)
             {
                 cart.Replace(date, new Dictionary<int, int>());
-                cart.AddNotice($"Sorry, the rolls you picked are gone for {Format.Date(now)}.");
+                cart.AddNotice($"Sorry, the bakes you picked are gone for {Format.Date(now)}.");
                 changed = true;
                 continue;
             }
@@ -92,7 +92,7 @@ public sealed class LiveCartService(
             if (now != date)
             {
                 cart.Move(date, now, offered);
-                cart.AddNotice($"Ordering closed for {Format.Date(date)}, so those rolls moved to {Format.Date(now)}. Check that the day and place work for you.");
+                cart.AddNotice($"Ordering closed for {Format.Date(date)}, so those bakes moved to {Format.Date(now)}. Check that the day and place work for you.");
                 changed = true;
             }
             else if (amountsChanged)
@@ -106,8 +106,8 @@ public sealed class LiveCartService(
                 bool soldOut = summary.UnavailableProductIds.Count > 0 ||
                                summary.Lines.Any(l => l.RemainingStock < wanted.GetValueOrDefault(l.ProductId));
                 cart.AddNotice(soldOut
-                    ? $"Some rolls sold out for {Format.Date(now)}, so there are fewer than you picked."
-                    : $"An amount for {Format.Date(now)} changed to fit the limit for that roll.");
+                    ? $"Some bakes sold out for {Format.Date(now)}, so there are fewer than you picked."
+                    : $"An amount for {Format.Date(now)} changed to fit the limit for that bake.");
             }
 
             pickups.Add(new CartPickup(day, summary));

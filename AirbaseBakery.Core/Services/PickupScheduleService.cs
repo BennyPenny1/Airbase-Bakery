@@ -263,7 +263,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             {
                 return dayRemaining == 0
                     ? $"Pickup for {pickupDate:dddd, MMMM d} is sold out. Please choose another pickup date."
-                    : $"Only {dayRemaining} total {(dayRemaining == 1 ? "roll" : "rolls")} left for {pickupDate:MMMM d}.";
+                    : $"Only {dayRemaining} left in total for {pickupDate:MMMM d}.";
             }
         }
 
@@ -278,7 +278,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             int minimum = Math.Clamp(item.Product.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
             if (qty < minimum)
             {
-                return $"{item.Product.Name} requires a minimum order of {minimum} rolls.";
+                return $"{item.Product.Name} requires a minimum order of {BakeCount.Of(minimum, item.Product.Type)}.";
             }
 
             if (item.IsSoldOut)
@@ -288,12 +288,12 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
             if (item.Item.MaxPerOrder is > 0 && qty > item.Item.MaxPerOrder.Value)
             {
-                return $"{item.Product.Name} is limited to {item.Item.MaxPerOrder.Value} rolls per order on {pickupDate:MMMM d}.";
+                return $"{item.Product.Name} is limited to {BakeCount.Of(item.Item.MaxPerOrder.Value, item.Product.Type)} per order on {pickupDate:MMMM d}.";
             }
 
             if (item.RemainingStock is int rem && qty > rem)
             {
-                return $"Only {rem} {(rem == 1 ? "roll" : "rolls")} of {item.Product.Name} left for {pickupDate:MMMM d}.";
+                return $"Only {BakeCount.Of(rem, item.Product.Type)} of {item.Product.Name} left for {pickupDate:MMMM d}.";
             }
         }
 

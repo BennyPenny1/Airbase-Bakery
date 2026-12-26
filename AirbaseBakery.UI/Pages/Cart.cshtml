@@ -11,7 +11,7 @@
     <nav class="checkout-steps" aria-label="Checkout progress">
         <a class="checkout-step is-done text-decoration-none" asp-page="/Catalog">
             <span class="checkout-step-num"><icon name="check" size="12"/></span>
-            <span>Pick date &amp; rolls</span>
+            <span>Pick date &amp; bakes</span>
         </a>
         <icon name="chevron-right" size="14"/>
         <span class="checkout-step is-active" aria-current="step">
@@ -45,7 +45,7 @@
     <div class="panel cart-empty-panel text-center py-4">
         <icon name="brand-wings" class="mb-3" size="150"/>
         <h2 class="h3 mb-2">Your cart is empty</h2>
-        <p class="text-muted mb-4">Browse upcoming pickup dates and add your favorite cinnamon rolls.</p>
+        <p class="text-muted mb-4">Browse upcoming pickup dates and add your favorites.</p>
         <a class="m-btn" asp-page="/Catalog">
             <span class="m-btn__label">See the lineup</span>
         </a>
@@ -149,7 +149,7 @@ else
                                     {
                                         <del class="me-1">@Format.Money(reg)</del>
                                     }
-                                    @Format.Money(line.UnitPriceCents) per roll@(line.MinimumQuantity > 1 ? $" · minimum {line.MinimumQuantity}" : string.Empty)@(line.MaxPerOrder is > 0 ? $" · max {line.MaxPerOrder}/order" : string.Empty)
+                                    @Format.Money(line.UnitPriceCents) each@(line.MinimumQuantity > 1 ? $" · minimum {line.MinimumQuantity}" : string.Empty)@(line.MaxPerOrder is > 0 ? $" · max {line.MaxPerOrder}/order" : string.Empty)
                                 </div>
                             }
                             <div class="cart-line-actions d-flex align-items-center gap-2 mt-2 flex-wrap">
@@ -190,7 +190,7 @@ else
                                 if (line.Quantity == threshold && line.Quantity < maxQty)
                                 {
                                     <div class="cart-rolling-nudge mt-2">
-                                        <span>Add 1 more roll for just <strong>@Format.Money(extraCents)</strong> (save @Format.Money(extraSavings))</span>
+                                        <span>Add 1 more for just <strong>@Format.Money(extraCents)</strong> (save @Format.Money(extraSavings))</span>
                                         <form method="post" asp-page-handler="Update" class="d-inline" data-keep-place>
                                             <input type="hidden" name="pickupDate" value="@iso"/>
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
@@ -202,7 +202,7 @@ else
                                 else if (line.Quantity < threshold && maxQty > threshold)
                                 {
                                     <div class="cart-rolling-tip mt-2">
-                                        Order more than @threshold @(threshold == 1 ? "roll" : "rolls") to get extras at just @Format.Money(extraCents)/roll.
+                                        Order more than @threshold to get extras at just @Format.Money(extraCents) each.
                                     </div>
                                 }
                             }

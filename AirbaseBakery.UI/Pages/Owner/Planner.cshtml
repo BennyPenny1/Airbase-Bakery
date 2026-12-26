@@ -115,7 +115,7 @@
             </div>
         </div>
         <div class="text-end small tabular-nums">
-            <strong>@Model.TotalRollsToBake roll@(Model.TotalRollsToBake == 1 ? "" : "s")</strong> · @Model.TotalPaidOrderCount paid order@(Model.TotalPaidOrderCount == 1 ? "" : "s")
+            <strong>@Model.ToBake</strong> · @Model.TotalPaidOrderCount paid order@(Model.TotalPaidOrderCount == 1 ? "" : "s")
             <div>
                 @(Model.OrderingStatus switch
                 {
@@ -163,7 +163,7 @@
                 {
                     <span class="status-pill status-Draft">Hidden</span>
                 }
-                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? (selected.IsSoldOut ? "If someone cancels, those rolls go back on sale." : "Numbers can still change.") : Model.StillPaying > 0 ? $"{Format.Count(Model.StillPaying, "customer")} still paying, so these can go up a little." : "These are your final numbers.")</span>
+                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? (selected.IsSoldOut ? "If someone cancels, those go back on sale." : "Numbers can still change.") : Model.StillPaying > 0 ? $"{Format.Count(Model.StillPaying, "customer")} still paying, so these can go up a little." : "These are your final numbers.")</span>
             </div>
 
             <h2 id="planner-status-heading" class="h4 mb-1">
@@ -233,7 +233,7 @@
 
     <div class="planner-kpi-strip tabular-nums">
         <div class="planner-kpi">
-            <span class="planner-kpi-label">Rolls to bake</span>
+            <span class="planner-kpi-label">To bake</span>
             <strong class="planner-kpi-value">@Model.TotalRollsToBake</strong>
             @if (Model.CustomRollsToBake > 0)
             {
@@ -259,7 +259,7 @@
         <div class="planner-kpi">
             <span class="planner-kpi-label">Still for sale</span>
             <strong class="planner-kpi-value">@(selected.TotalRemaining is int rem ? rem.ToString() : "No limit")</strong>
-            <span class="planner-kpi-sub">@(selected.TotalRemaining.HasValue ? "rolls left" : "keep selling")</span>
+            <span class="planner-kpi-sub">@(selected.TotalRemaining.HasValue ? "left" : "keep selling")</span>
         </div>
         <div class="planner-kpi" id="planner-to-buy">
             <span class="planner-kpi-label">Things to buy</span>
@@ -278,7 +278,7 @@
             <p class="small text-muted mb-0">Everything people have paid for, custom orders included.</p>
         </div>
         <span class="small text-muted tabular-nums">
-            <strong class="text-body">@Model.TotalRollsToBake</strong> total roll@(Model.TotalRollsToBake == 1 ? "" : "s")
+            <strong class="text-body">@Model.ToBake</strong> in total
         </span>
     </div>
 
@@ -293,7 +293,7 @@
                 <thead>
                 <tr>
                     <th scope="col">Flavor</th>
-                    <th scope="col" class="text-end text-nowrap">Rolls to bake</th>
+                    <th scope="col" class="text-end text-nowrap">To bake</th>
                     <th scope="col" class="text-end text-nowrap">Still for sale</th>
                     <th scope="col" class="text-end d-print-none">Recipe</th>
                 </tr>
@@ -320,7 +320,7 @@
                                     }
                                     else if (row.CustomRolls > 0)
                                     {
-                                        <span class="small text-muted tabular-nums">incl. @row.CustomRolls custom roll@(row.CustomRolls == 1 ? "" : "s")</span>
+                                        <span class="small text-muted tabular-nums">incl. @row.CustomRolls custom</span>
                                     }
                                 </div>
                             </div>
@@ -410,7 +410,7 @@
                             <span class="ticket-kind">@(ticket.Kind ?? (ticket.IsWhole ? "Whole recipe" : "Only in this bake"))</span>
                             <strong class="ticket-name">@ticket.Name</strong>
                         </span>
-                        <span class="ticket-rolls tabular-nums"><strong>@ticket.Rolls</strong> roll@(ticket.Rolls == 1 ? "" : "s")</span>
+                        <span class="ticket-rolls tabular-nums"><strong>@ticket.Count</strong></span>
                     </label>
                     @if (ticket.Lines.Count == 0)
                     {

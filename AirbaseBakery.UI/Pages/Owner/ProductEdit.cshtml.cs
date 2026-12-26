@@ -57,7 +57,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
         [Required(ErrorMessage = "Enter a price.")]
         [Range(typeof(decimal), "0.50", "100000", ErrorMessage = "Enter a price between $0.50 and $100,000.")]
-        [Display(Name = "Price per roll (USD)")]
+        [Display(Name = "Price each (USD)")]
         public decimal? Price { get; set; }
 
         [Display(Name = "Enable rolling / volume pricing")]
@@ -66,13 +66,13 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Standard price for first")]
         public int? RollingPriceStartQuantity { get; set; }
 
-        [Display(Name = "Each additional roll after that (USD)")]
+        [Display(Name = "Each extra one after that (USD)")]
         public decimal? RollingAdditionalPrice { get; set; }
 
         [Display(Name = "Schedule a sale")]
         public bool SaleEnabled { get; set; }
 
-        [Display(Name = "Sale price per roll (USD)")]
+        [Display(Name = "Sale price each (USD)")]
         public decimal? SalePrice { get; set; }
 
         [Display(Name = "Sale starts")]
@@ -82,14 +82,14 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         public DateOnly? SaleEndDate { get; set; }
 
         [Range(typeof(decimal), "0", "100000")]
-        [Display(Name = "Cost to make one roll (USD, optional)")]
+        [Display(Name = "Cost to make one (USD, optional)")]
         public decimal? UnitCost { get; set; }
 
         [Display(Name = "Work it out from the recipe")]
         public bool CostFromRecipe { get; set; }
 
         [Required(ErrorMessage = "Enter a minimum order.")]
-        [Range(1, CartLimits.MaxQuantityPerProduct, ErrorMessage = "Minimum order must be between 1 and 100 rolls.")]
+        [Range(1, CartLimits.MaxQuantityPerProduct, ErrorMessage = "Minimum order must be between 1 and 100.")]
         [Display(Name = "Minimum order")]
         public int? MinimumQuantity { get; set; } = 1;
 
@@ -106,10 +106,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         public IFormFile? TopDownPhoto { get; set; }
 
         public bool RemoveTopDownPhoto { get; set; }
-
-        [StringLength(200)]
-        [Display(Name = "Serving size (optional)")]
-        public string? ServingSize { get; set; }
 
         [Display(Name = "Add photos")]
         public List<IFormFile> NewMedia { get; set; } = [];
@@ -156,8 +152,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             SaleEndDate = product.SaleEndDate,
             MinimumQuantity = product.MinimumQuantity, IsAvailable = product.IsAvailable,
             SeasonKeys = product.SeasonKeys,
-            IsFavorite = product.IsFavorite,
-            ServingSize = product.ServingSize
+            IsFavorite = product.IsFavorite
         };
         BakeRecipes.Fill(Input, product);
         ExistingTopDownImagePath = product.TopDownImagePath;
@@ -246,7 +241,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             {
                 ModelState.AddModelError(
                     "Input.RollingPriceStartQuantity",
-                    $"Enter between 1 and {CartLimits.MaxQuantityPerProduct - 1} rolls for the standard-price tier.");
+                    $"Enter between 1 and {CartLimits.MaxQuantityPerProduct - 1} at the full price.");
             }
 
             if (!Input.RollingAdditionalPrice.HasValue ||
@@ -370,7 +365,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.IsAvailable = Input.IsAvailable;
         product.SeasonKeys = Seasons.All.Select(s => s.Key).Intersect(Input.SeasonKeys).ToList();
         product.IsFavorite = Input.IsFavorite;
-        product.ServingSize = string.IsNullOrWhiteSpace(Input.ServingSize) ? null : Input.ServingSize.Trim();
 
         if (newTopDownPath is not null || Input.RemoveTopDownPhoto)
         {

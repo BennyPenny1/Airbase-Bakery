@@ -443,14 +443,14 @@
         if (savingsCents > 0) {
             var avgCents = Math.round(totalCents / qty);
             nudge.classList.add("is-saving");
-            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Saving " + formatUsd(savingsCents) + " (" + formatUsd(avgCents) + "/roll avg)";
+            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Saving " + formatUsd(savingsCents) + " (" + formatUsd(avgCents) + " each)";
         } else if (qty === threshold) {
             nudge.classList.remove("is-saving");
             nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add 1 more for just " + formatUsd(extraCents) + " (save " + formatUsd(baseCents - extraCents) + ")";
         } else {
             var toUnlock = threshold - qty + 1;
             nudge.classList.remove("is-saving");
-            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add " + toUnlock + " more to get " + formatUsd(extraCents) + "/roll on extras";
+            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add " + toUnlock + " more to get extras at " + formatUsd(extraCents) + " each";
         }
     }
 

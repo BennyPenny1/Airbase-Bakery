@@ -276,6 +276,8 @@ public class OrderNotifications(
             .Where(o => o.PickupDate == day.Date && o.PaymentStatus == PaymentStatuses.Paid)
             .ToListAsync(cancellationToken);
 
+        Dictionary<int, ProductType> types = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Type, cancellationToken);
+        string toBake = BakeCount.OfOrdered(paidOrders.SelectMany(o => o.Bakes), types);
         var totals = paidOrders
             .SelectMany(o => o.Bakes)
             .GroupBy(i => i.ProductName)
@@ -289,11 +291,11 @@ public class OrderNotifications(
         {
             $"Ordering is now closed for {day.Date:dddd, MMMM d, yyyy}" +
             (!string.IsNullOrWhiteSpace(day.Title) ? $" ({day.Title})" : string.Empty) + ".",
-            $"Final count: {paidOrders.Count} paid order{(paidOrders.Count == 1 ? "" : "s")} · {totals.Sum(t => t.Qty)} total rolls · {(totalRevenue / 100m).ToString("C", usd)}"
+            $"Final count: {paidOrders.Count} paid order{(paidOrders.Count == 1 ? "" : "s")} · {toBake} · {(totalRevenue / 100m).ToString("C", usd)}"
         };
         if (totals.Count > 0)
         {
-            parts.Add("Rolls to bake:\n" + string.Join("\n", totals.Select(t => $"- {t.Qty} x {t.Name}")));
+            parts.Add("To bake:\n" + string.Join("\n", totals.Select(t => $"- {t.Qty} x {t.Name}")));
         }
 
         List<string> gifts = paidOrders.Where(o => o.GiftName is not null).GroupBy(o => o.GiftName!).Select(g => $"- {g.Count()} x {g.Key}").ToList();
@@ -318,10 +320,10 @@ public class OrderNotifications(
 
             day.CutoffNotificationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
-            int rolls = totals.Sum(t => t.Qty); // Only now, or an email that keeps failing would ring the phone each time it is tried again.
+            // Only now, or an email that keeps failing would ring the phone each time it is tried again.
             await phones.ToOwnerAsync(OwnerNotices.Closed, new PhoneNotice(
                 $"Orders closed for {ShortDay(day.Date)}",
-                paidOrders.Count == 0 ? "Nobody ordered, so there's nothing to bake." : $"{paidOrders.Count} {(paidOrders.Count == 1 ? "order" : "orders")}, {rolls} {(rolls == 1 ? "roll" : "rolls")} to bake.",
+                paidOrders.Count == 0 ? "Nobody ordered, so there's nothing to bake." : $"{paidOrders.Count} {(paidOrders.Count == 1 ? "order" : "orders")}, {toBake} to bake.",
                 $"/Owner/Planner?pickupDayId={day.Id}"));
             return true;
         }

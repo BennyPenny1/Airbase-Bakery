@@ -142,7 +142,7 @@
                         <span class="m-badge m-badge--dark">Next scheduled pickup</span>
                         @if (nextDrop.TotalRemaining is int left)
                         {
-                            <span class="m-badge tabular-nums">@left roll@(left == 1 ? "" : "s") left</span>
+                            <span class="m-badge tabular-nums">@left left</span>
                         }
                     </div>
                     <div class="fw-bold fs-5 mt-1">@Format.LongDate(nextDrop.PickupDay.Date)</div>

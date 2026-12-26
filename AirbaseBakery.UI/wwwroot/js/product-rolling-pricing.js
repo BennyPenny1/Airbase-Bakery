@@ -49,14 +49,13 @@
         tiersList.replaceChildren();
 
         if (extraCents >= baseCents) {
-            summary.textContent = "Set the additional roll price lower than the regular price (" + money(baseCents) + ") to offer a volume discount.";
+            summary.textContent = "Set the extra price lower than the regular price (" + money(baseCents) + ") to offer a volume discount.";
             return;
         }
 
         var basePackTotal = baseCents * startQty;
-        var rollWord = startQty === 1 ? "roll" : "rolls";
-        summary.textContent = "First " + startQty + " " + rollWord + ": " + money(basePackTotal) +
-            " (" + money(baseCents) + "/roll), then " + money(extraCents) + " for each additional roll.";
+        summary.textContent = "First " + startQty + ": " + money(basePackTotal) +
+            " (" + money(baseCents) + " each), then " + money(extraCents) + " for each extra one.";
 
         var sampleSet = [];
         function addSample(q) {
@@ -76,14 +75,14 @@
             var li = document.createElement("li");
 
             var label = document.createElement("span");
-            label.textContent = qty + (qty === 1 ? " roll" : " rolls");
+            label.textContent = String(qty);
 
             var value = document.createElement("span");
             var strong = document.createElement("strong");
             strong.textContent = money(total);
             var avgSpan = document.createElement("span");
             avgSpan.className = "tier-avg";
-            avgSpan.textContent = " (" + usd.format(avg / 100) + "/roll)";
+            avgSpan.textContent = " (" + usd.format(avg / 100) + " each)";
 
             value.appendChild(strong);
             value.appendChild(avgSpan);

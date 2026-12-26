@@ -470,12 +470,12 @@ public class EmailsModel(
                 "Fresh cinnamon rolls from Airbase Bakery",
                 "Something warm is coming out of the oven",
                 "Thank you for being part of our Airbase Bakery family! Here's what's baking next.",
-                "Reserve your rolls")
+                "Reserve yours")
             : new SuggestedText(
                 $"Fresh cinnamon rolls open for pickup — {day}!",
                 string.IsNullOrWhiteSpace(pickup!.PickupDay.Title) ? $"{day} Bake Is Open" : pickup.PickupDay.Title,
                 $"Orders are now open for pickup on {day}! Quantities are limited for each flavor, so grab your box before they sell out.",
-                "Reserve your rolls");
+                "Reserve yours");
     }
 
     private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";

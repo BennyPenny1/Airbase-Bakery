@@ -170,7 +170,7 @@ public class CartModel(
         }
         else
         {
-            TempData.Error($"Those rolls can't all move to {Format.Date(newDate)}, so the date wasn't changed.");
+            TempData.Error($"Those bakes can't all move to {Format.Date(newDate)}, so the date wasn't changed.");
         }
 
         return RedirectToPage();

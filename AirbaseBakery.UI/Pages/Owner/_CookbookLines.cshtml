@@ -4,7 +4,7 @@
 @{
     (List<RecipeIngredientInput> rows, int makes) = RecipeForm.Rows(Model);
 }
-<p class="recipe-card__makes tabular-nums">Makes @Format.Count(makes, "roll")</p>
+<p class="recipe-card__makes tabular-nums">Makes @makes</p>
 <ul class="recipe-card__lines list-unstyled mb-0">
     @foreach (RecipeIngredientInput row in rows)
     {

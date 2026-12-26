@@ -176,7 +176,7 @@
                     words(iso, {weekday: "short", month: "short", day: "numeric"}) + (weeks > 1 ? ` and the ${plural(weeks - 1, "week")} after` : ""),
                     hours,
                     plural(lineup.length, "bake"),
-                    total ? `up to ${total} rolls` : "no roll limit",
+                    total ? `up to ${total}` : "no limit",
                     shown ? emailing && "email goes out now" : "hidden from customers"
                 ].filter(Boolean).join(" · ");
             byId("wiz-submit-label").textContent = shown || editing ? buttonText : "Save for later";
@@ -190,7 +190,7 @@
             byId("preview-subject").textContent = byId("wiz-email-subject").value || "(No subject)";
             byId("preview-headline").textContent = byId("wiz-email-headline").value || byId("wiz-email-subject").value;
             byId("preview-body").textContent = byId("wiz-email-body").value;
-            byId("preview-cta").textContent = byId("wiz-email-cta").value || "Reserve your rolls";
+            byId("preview-cta").textContent = byId("wiz-email-cta").value || "Reserve yours";
             byId("preview-pickup-box").hidden = !byId("wiz-inc-info").checked;
             byId("preview-date-line").textContent = byId("wiz-selected-date-label").textContent;
             byId("preview-window-line").textContent = hours;

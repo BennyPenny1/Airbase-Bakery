@@ -57,7 +57,7 @@
                     @foreach (PickupDaySnapshot drop in Model.UpcomingPickups)
                     {
                         <option value="@drop.PickupDay.Id">
-                            @Format.LongDate(drop.PickupDay.Date)@(drop.TotalRemaining is { } left ? $" ({Format.Count(left, "roll")} left)" : null)
+                            @Format.LongDate(drop.PickupDay.Date)@(drop.TotalRemaining is { } left ? $" ({left} left)" : null)
                         </option>
                     }
                 </select>

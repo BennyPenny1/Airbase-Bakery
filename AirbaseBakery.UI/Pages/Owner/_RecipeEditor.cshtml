@@ -5,20 +5,25 @@
 @* The recipe of a bake, or of one part such as a dough. wwwroot/js/product-ingredients.js runs it. *@
 <div data-recipe-ingredients data-with-parts="@(Model.Bake is null ? null : "true")">
     <div class="recipe-paste mb-4">
-        <label class="form-label fw-semibold" for="recipe-text">@(Model.CanReadPhotos ? "Paste a recipe, or take a photo of one" : "Paste a recipe")</label>
+        <h3 class="recipe-paste__title h5">AI helper @if (!Model.CanReadPhotos) {<span class="m-badge">Off</span>}</h3>
+        @if (Model.CanReadPhotos)
+        {
+            <p class="small mb-3">@(Model.Bake is null ? "Fills in the recipe for you." : "Fills in the recipe, allergens and ingredients list for you.") AI can get things wrong, so check it before you save.</p>
+        }
+        else
+        {
+            <p class="small mb-3"><a asp-page="/Owner/AiSetup" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Turn it on</a> to @(Model.Bake is null ? "use photos" : "use photos and fill in allergens"). You can still paste a recipe without it.</p>
+        }
+        <label class="form-label fw-semibold" for="recipe-text">@(Model.CanReadPhotos ? "Paste a recipe, or use a photo of one" : "Paste a recipe")</label>
         <textarea class="form-control mb-2" id="recipe-text" rows="4" data-recipe-text></textarea>
         <label class="form-label small mb-1" for="recipe-note">Anything to add? (optional)</label>
-        <input class="form-control mb-3" id="recipe-note" maxlength="@RecipeReaderController.MaxNote" autocomplete="off" placeholder="e.g. This makes 24 rolls" data-recipe-note/>
+        <input class="form-control mb-3" id="recipe-note" maxlength="@RecipeReaderController.MaxNote" autocomplete="off" placeholder="e.g. This makes 24" data-recipe-note/>
         <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-primary" data-recipe-read>Fill in the ingredients</button>
+            <button type="button" class="btn btn-primary" data-recipe-read>@(Model.CanReadPhotos ? "Fill in with AI" : "Fill in the recipe")</button>
             @if (Model.CanReadPhotos)
             {
                 <button type="button" class="btn btn-outline-primary" data-recipe-photo-button>Use a photo</button>
                 <input type="file" accept="image/jpeg,image/png" aria-label="Photo of a recipe" hidden data-recipe-photo/>
-            }
-            else
-            {
-                <a class="m-link align-self-center" asp-page="/Owner/AiSetup" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Turn on AI to use photos</a>
             }
         </div>
         <p class="small fw-semibold mb-0 recipe-paste__status" role="status" data-recipe-status></p>

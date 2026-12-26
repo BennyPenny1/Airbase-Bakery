@@ -36,7 +36,7 @@
         <p class="mb-4">Once you place an order, you can track its status and view your receipt here.</p>
         <div class="d-flex flex-wrap justify-content-center gap-3">
             <a class="m-btn" asp-page="/Catalog">
-                <span class="m-btn__label">Order cinnamon rolls</span>
+                <span class="m-btn__label">Order now</span>
             </a>
             <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request for next order</a>
         </div>
@@ -188,7 +188,7 @@ else
                             }
                             else if (!order.IsCustomOrder)
                             {
-                                <p class="small mb-2">Not paid yet. Your rolls are held until @(CheckoutHolds.HeldUntil(order, Clock)).</p>
+                                <p class="small mb-2">Not paid yet. Your bakes are held until @(CheckoutHolds.HeldUntil(order, Clock)).</p>
                                 <a class="m-btn m-btn--block" asp-page="/Checkout" asp-route-orderId="@order.Id"><span class="m-btn__label">Finish paying</span></a>
                             }
                         </div>

@@ -21,8 +21,12 @@
             <h2 id="prices-heading" class="h5 mb-0">What you pay</h2>
             @if (Model.CanReadPhotos)
             {
-                <button type="button" class="btn btn-outline-primary" data-receipt-pick>Fill in from a receipt photo</button>
+                <button type="button" class="btn btn-outline-primary" data-receipt-pick>Fill in from a receipt with AI</button>
                 <input type="file" accept="image/jpeg,image/png" aria-label="Receipt photo" data-receipt-photo hidden/>
+            }
+            else
+            {
+                <a class="m-link" asp-page="/Owner/AiSetup" asp-route-returnUrl="@Url.Page("/Owner/IngredientPrices")">Turn on AI to scan receipts</a>
             }
         </div>
         <p class="receipt-status mb-3" role="status" data-receipt-status></p>

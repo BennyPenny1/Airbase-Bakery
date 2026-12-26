@@ -107,7 +107,7 @@ else
                 <div>
                     <p class="mb-2 tabular-nums">
                         <strong>@Format.Count(drop.AllPaidOrders, "order")</strong>,
-                        @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} rolls sold" : $"roll{(drop.TotalReserved == 1 ? "" : "s")} sold")@(drop.CustomRolls > 0 ? $", plus {drop.CustomRolls} in custom orders" : string.Empty)
+                        @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} sold" : "sold")@(drop.CustomRolls > 0 ? $", plus {drop.CustomRolls} in custom orders" : string.Empty)
                     </p>
                     @if (!day.IsPublished && Model.PaidDates.Contains(day.Date))
                     {
@@ -115,7 +115,7 @@ else
                     }
                     @if (drop.TotalStockLimit is > 0 and { } most)
                     {
-                        <progress class="sold-meter" max="@most" value="@Math.Min(drop.TotalReserved, most)" aria-label="Rolls sold"></progress>
+                        <progress class="sold-meter" max="@most" value="@Math.Min(drop.TotalReserved, most)" aria-label="Sold"></progress>
                     }
                 </div>
 
@@ -194,7 +194,7 @@ else
                 <div class="owner-lineup__row">
                     <div>
                         <strong>@Format.Date(drop.PickupDay.Date)</strong>
-                        <div class="small text-muted">@Format.Count(drop.AllPaidOrders, "order"), @Format.Count(drop.TotalReserved + drop.CustomRolls, "roll") sold</div>
+                        <div class="small text-muted">@Format.Count(drop.AllPaidOrders, "order"), @(drop.TotalReserved + drop.CustomRolls) sold</div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">See orders</a>

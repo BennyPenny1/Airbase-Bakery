@@ -37,7 +37,8 @@ public class PlannerModel(
         int? StockLimit,
         int? RemainingStock,
         bool IsOnMenu,
-        bool HasRecipe);
+        bool HasRecipe,
+        ProductType? Type = null);
 
     [BindProperty(SupportsGet = true)]
     public int? PickupDayId { get; set; }
@@ -63,6 +64,9 @@ public class PlannerModel(
     public int RegularRollsToBake { get; private set; }
     public int CustomRollsToBake { get; private set; }
     public int TotalRollsToBake { get; private set; }
+
+    /// <summary>"30 rolls and 12 cookies".</summary>
+    public string ToBake => BakeCount.OfAll(BakingBreakdown.Select(r => (r.Type, r.TotalRolls)));
     public long TotalPaidRevenueCents { get; private set; }
 
     public List<BakeBreakdownRow> BakingBreakdown { get; private set; } = [];
@@ -235,7 +239,8 @@ public class PlannerModel(
                 StockLimit: menuItem.Item.StockLimit,
                 RemainingStock: menuItem.RemainingStock,
                 IsOnMenu: true,
-                HasRecipe: HasRecipe(prod)));
+                HasRecipe: HasRecipe(prod),
+                Type: prod?.Type));
         }
 
         foreach ((int pidExtra, (int reg, int cust)) in rollsByProductId.OrderByDescending(kv => kv.Value.Regular + kv.Value.Custom))
@@ -260,7 +265,8 @@ public class PlannerModel(
                 StockLimit: null,
                 RemainingStock: null,
                 IsOnMenu: false,
-                HasRecipe: HasRecipe(prod)));
+                HasRecipe: HasRecipe(prod),
+                Type: prod?.Type));
         }
 
         foreach ((string displayName, int reg, int cust) in unlinkedByName.Values.OrderByDescending(v => v.Regular + v.Custom))

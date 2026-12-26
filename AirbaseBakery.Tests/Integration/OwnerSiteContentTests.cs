@@ -72,7 +72,7 @@ public class OwnerSiteContentTests
         (await factory.CreateBrowser().GetStringAsync("/")).Should()
             .Contain("<span class=\"m-stamp__word\">Plan</span>")
             .And.Contain("<tspan>Pick a day</tspan>")
-            .And.Contain("<tspan>choose your rolls</tspan>", "a blank saying shows the built-in one");
+            .And.Contain("<tspan>choose your bakes</tspan>", "a blank saying shows the built-in one");
     }
 
     [Test]

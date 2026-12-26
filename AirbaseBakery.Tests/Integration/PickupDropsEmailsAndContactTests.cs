@@ -1149,7 +1149,7 @@ public class PickupDropsEmailsAndContactTests
             .And.Contain("lemon glaze");
         (await owner.GetStringAsync("/Owner/PickupDateWizard")).Should()
             .Contain("Next-order requests")
-            .And.Contain("6 rolls")
+            .And.Contain("Classic Roll (6)")
             .And.Contain("6 requested");
 
 

@@ -56,7 +56,7 @@ public static class RecipeForm
         bool makesValid = makes is null or (>= 1 and <= MaxMakes);
         if (!makesValid)
         {
-            state.AddModelError($"{input}.RecipeMakes", "Enter between 1 and 1,000 rolls.");
+            state.AddModelError($"{input}.RecipeMakes", "Enter between 1 and 1,000.");
         }
 
         for (int i = 0; i < rows.Count; i++)
@@ -102,7 +102,7 @@ public static class RecipeForm
 
             if (row.PerRolls is < 1 or > MaxMakes)
             {
-                state.AddModelError($"{prefix}.PerRolls", "Batch size must be between 1 and 1,000 rolls.");
+                state.AddModelError($"{prefix}.PerRolls", "Batch size must be between 1 and 1,000.");
                 rowValid = false;
             }
 

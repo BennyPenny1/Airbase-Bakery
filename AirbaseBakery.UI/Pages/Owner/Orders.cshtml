@@ -120,7 +120,7 @@
 {
     <h2 class="h5 mb-1">Orders missing what they cost to make</h2>
     <p class="text-muted small mb-3">
-        Fill in what one roll cost you. To have it filled in for new orders, add the cost to the bake in your <a asp-page="/Owner/Products">catalog</a>.
+        Fill in what each one cost you. To have it filled in for new orders, add the cost to the bake in your <a asp-page="/Owner/Products">catalog</a>.
         @(Model.HasOlder ? $"Showing the latest {OrdersModel.HistoryLimit}. The rest show up as you fix these." : null)
     </p>
 }
@@ -426,7 +426,7 @@
                                            placeholder="e.g. The oven broke. So sorry!"/>
                                     <button type="submit"
                                             class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
-                                            data-confirm="@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)} for order #{order.Id}? The money goes back to their card{(order.IsCustomOrder || order.PickupDate < Model.Today ? null : ", and the rolls can be sold again")}." : $"Cancel order #{order.Id}? {(order.IsMoneyGone ? "They already have their money back" : "It was free")}, so there's nothing to pay back.{(order.IsCustomOrder || order.PickupDate < Model.Today ? null : " The rolls can be sold again.")}")">
+                                            data-confirm="@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)} for order #{order.Id}? The money goes back to their card{(order.IsCustomOrder || order.PickupDate < Model.Today ? null : ", and the bakes can be sold again")}." : $"Cancel order #{order.Id}? {(order.IsMoneyGone ? "They already have their money back" : "It was free")}, so there's nothing to pay back.{(order.IsCustomOrder || order.PickupDate < Model.Today ? null : " The rolls can be sold again.")}")">
                                         <icon name="refund" size="14"/>
                                         <span>@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)}" : "Cancel order")</span>
                                     </button>

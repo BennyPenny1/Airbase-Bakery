@@ -57,7 +57,7 @@
             else
             {
                 <p class="fw-semibold mb-2">
-                    @bake.Rolls roll@(bake.Rolls == 1 ? "" : "s") to bake for @bake.OrderCount order@(bake.OrderCount == 1 ? "" : "s")
+                    @bake.ToBake to bake for @bake.OrderCount order@(bake.OrderCount == 1 ? "" : "s")
                 </p>
                 <ul class="next-bake__flavors">
                     @foreach ((string name, int rolls) in bake.Flavors)
@@ -154,7 +154,7 @@
     {
         <div class="owner-empty-pickups">
             <p class="fw-semibold mb-1">No upcoming pickup dates scheduled</p>
-            <p class="text-muted small mb-3">Pick a date, choose which rolls you're baking and how many, and optionally email your subscriber list.</p>
+            <p class="text-muted small mb-3">Pick a date, choose what you're baking and how many, and optionally email your subscriber list.</p>
             <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard">Add a pickup date</a>
         </div>
     }
@@ -191,15 +191,15 @@
                     <div class="owner-pickup-progress">
                         @if (drop.TotalRemaining is int rem && drop.TotalStockLimit is int lim)
                         {
-                            <div class="small fw-semibold">@drop.TotalReserved of @lim rolls sold</div>
+                            <div class="small fw-semibold">@drop.TotalReserved of @lim sold</div>
                             <div class="owner-pickup-track">
                                 <div class="owner-pickup-fill" style="width: @pctSold%;"></div>
                             </div>
                         }
                         else
                         {
-                            <div class="small fw-semibold">@Format.Count(drop.TotalReserved, "roll") ordered</div>
-                            <div class="small text-muted">No roll cap</div>
+                            <div class="small fw-semibold">@drop.TotalReserved ordered</div>
+                            <div class="small text-muted">No limit</div>
                         }
                     </div>
                 </a>

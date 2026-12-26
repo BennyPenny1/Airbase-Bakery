@@ -4,6 +4,13 @@
     border: var(--hairline) solid var(--color-primary);
 }
 
+.recipe-paste__title {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-1);
+}
+
 .recipe-paste__status:not(:empty) {
     margin-top: var(--sp-2);
 }

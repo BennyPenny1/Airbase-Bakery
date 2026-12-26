@@ -71,7 +71,7 @@ public class OrderCreationTests
             .Awaiting(() => orders.CreateAsync("someone-else", OpenDate, new Dictionary<int, int> { [roll.Id] = 3, }))
             .Should()
             .ThrowAsync<ArgumentException>()
-            .WithMessage("Only 2 total rolls left*");
+            .WithMessage("Only 2 left in total*");
 
         var schedule = new PickupScheduleService(store.Db, new StoreCalendar(store.Db, clock)) { CurrentCustomerId = "customer", };
         (await schedule.GetPickupDayAsync(OpenDate))!.TotalRemaining.Should().Be(10);
@@ -93,7 +93,7 @@ public class OrderCreationTests
             .Awaiting(() => orders.CreateAsync("someone-else", OpenDate, new Dictionary<int, int> { [roll.Id] = 2, }))
             .Should()
             .ThrowAsync<ArgumentException>()
-            .WithMessage("Only 1 total roll left*");
+            .WithMessage("Only 1 left in total*");
     }
 
     [Test]

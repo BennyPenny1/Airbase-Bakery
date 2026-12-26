@@ -48,7 +48,7 @@ public sealed class RecipeReader(AiHelper ai, StoreDbContext db)
 
     private static readonly string RecipeRules = $"""
         You copy the ingredients of a bake into a form. They can come from a recipe, a card, or a handwritten or typed list.
-        - Give the amounts for the whole batch, never for one roll.
+        - Give the amounts for the whole batch, never for just one.
         - One line per ingredient, in the recipe's order, with the amount and unit as written. Don't convert or add up anything.
         - quantity is a number: write fractions as decimals, and for a range such as 2-3 use the higher number.
         - unit is exactly one of: {string.Join(", ", Measures.Units)}. Use "each" when there is no unit.
@@ -56,7 +56,7 @@ public sealed class RecipeReader(AiHelper ai, StoreDbContext db)
         - Include water. Leave out steps and tools.
         - An ingredient that is hard to read, or has no clear amount (a pinch, to taste), goes in skipped as written, not in lines. Never guess an amount.
         - Names are short, without preparation notes. When an ingredient is one of the known names, use that name exactly.
-        - rolls is how many rolls or servings the recipe says it makes, or null when neither it nor the baker's note says.
+        - rolls is how many rolls, cookies or servings the recipe says it makes, or null when neither it nor the baker's note says.
         """;
 
     /// <summary>For a whole bake, which can be made of parts that other bakes use too.</summary>
@@ -65,9 +65,9 @@ public sealed class RecipeReader(AiHelper ai, StoreDbContext db)
         - Make a separate part for each dough, filling, icing and topping when the recipe separates them, or when it is clear which part every ingredient belongs to. Never split one amount over two parts, and never list an ingredient twice.
         - When it can't be separated, answer with one part of kind {WholeKind} that has everything.
         - name is short and says what makes the part different, such as "Cookies & cream dough" or "Maple icing". Don't use the name of a known part for a different one. It is null for {WholeKind}.
-        - The known parts are recipes the baker already has. sameAs is the exact name of the known part that this part is: when the recipe or the baker's note refers to it, or when it has the same ingredients in nearly the same amounts for each roll. Anything extra in it, such as crushed cookies in the dough, makes it a new part. Otherwise sameAs is null.
+        - The known parts are recipes the baker already has. sameAs is the exact name of the known part that this part is: when the recipe or the baker's note refers to it, or when it has the same ingredients in nearly the same amounts for each one it makes. Anything extra in it, such as crushed cookies in the dough, makes it a new part. Otherwise sameAs is null.
         - When the recipe only refers to a known part without listing its ingredients, still add the part, with sameAs and no lines.
-        - A part's rolls is null unless that part is for a different number of rolls than the whole recipe.
+        - A part's rolls is null unless that part is for a different number than the whole recipe.
         """;
 
     private const string OnePartRules =

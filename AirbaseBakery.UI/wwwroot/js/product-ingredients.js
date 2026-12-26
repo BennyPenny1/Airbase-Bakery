@@ -208,7 +208,7 @@
             if (linked > 0) message += " Found " + linked + (linked === 1 ? " part" : " parts") + " you already have.";
             return message.trim() + " Check everything, then save." +
                 (answer.skipped.length > 0 ? " Not added, no clear amount: " + answer.skipped.join("; ") + "." : "") +
-                (answer.rolls || count === 0 ? "" : " The recipe doesn't say how many rolls it makes, so check Makes.") +
+                (answer.rolls || count === 0 ? "" : " The recipe doesn't say how many it makes, so check Makes.") +
                 (hadOwn && answer.parts.length > 0 ? " This bake already had ingredients under Only in this bake. Remove any that are now in twice." : "") +
                 (answer.problem ? " Read without AI: " + answer.problem : "");
         }
@@ -241,8 +241,8 @@
                     fill(answer);
                     if (!file) text.value = "";
                     note.value = "";
-                    if (!answer.problem) fillAllergens();
-                    status.textContent = describeResult(answer, hadOwn);
+                    var alsoAllergens = !answer.problem && fillAllergens();
+                    status.textContent = describeResult(answer, hadOwn) + (alsoAllergens ? " The allergens and ingredients list are being filled in too." : "");
                 } else {
                     status.textContent = answer.error || "That didn't work. Try again.";
                 }
@@ -279,12 +279,30 @@
        that does it for a recipe that was just read, unless something is written there already. */
     function listenForDescribe(form, allRows, box) {
         var button = form.querySelector("[data-recipe-describe]");
-        if (!button) return function () {};
+        if (!button) return function () { return false; };
         var status = form.querySelector("[data-recipe-describe-status]");
         var allergens = form.querySelector("[name='Input.Allergens']");
         var ingredients = form.querySelector("[name='Input.Ingredients']");
 
+        var label = button.textContent;
+        var filledFrom = null;
+        var asking = false;
+
+        function recipeNow() {
+            return JSON.stringify(Array.from(askAbout().entries()).slice(1));
+        }
+
+        // Nothing to ask again until the recipe changes or the boxes are emptied.
+        function refresh() {
+            if (asking) return;
+            var isDone = filledFrom !== null && filledFrom === recipeNow() && !isBlank();
+            button.disabled = isDone;
+            button.textContent = isDone ? "Filled in by AI" : label;
+        }
+
         async function describe(body) {
+            var asked = recipeNow();
+            asking = true;
             button.disabled = allergens.readOnly = ingredients.readOnly = true;
             status.textContent = "Reading…";
             try {
@@ -293,6 +311,7 @@
                 if (response.ok) {
                     allergens.value = answer.allergens;
                     ingredients.value = answer.ingredients;
+                    filledFrom = asked;
                     window.markUnsaved(form);
                     status.textContent = "Check this yourself before you save: customers with allergies rely on it." +
                         (answer.check.length > 0 ? " Check the label of: " + answer.check.join(", ") + "." : "");
@@ -302,7 +321,9 @@
             } catch {
                 status.textContent = "That didn't work. Check your connection, then try again.";
             }
-            button.disabled = allergens.readOnly = ingredients.readOnly = false;
+            allergens.readOnly = ingredients.readOnly = false;
+            asking = false;
+            refresh();
         }
 
         function askAbout() {
@@ -322,6 +343,10 @@
             return !allergens.value.trim() && !ingredients.value.trim();
         }
 
+        form.addEventListener("input", refresh);
+        form.addEventListener("change", refresh);
+        form.addEventListener("click", function () { setTimeout(refresh); }); // a row can be removed
+
         button.addEventListener("click", function () {
             var body = askAbout();
             if (!body.has("names") && !body.has("partIds")) {
@@ -340,7 +365,10 @@
         });
 
         return function () {
-            if (isBlank() && !button.disabled) describe(askAbout());
+            var isNeeded = isBlank() && !asking;
+            if (isNeeded) describe(askAbout());
+            else refresh();
+            return isNeeded;
         };
     }
 

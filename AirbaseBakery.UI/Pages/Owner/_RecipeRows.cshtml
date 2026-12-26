@@ -62,7 +62,6 @@
     <input class="form-control form-control-sm tabular-nums recipe-makes" id="@(idPrefix)-makes" name="@(prefix).RecipeMakes"
            value="@(Model.Makes?.ToString(CultureInfo.InvariantCulture))"
            type="number" min="1" max="1000" inputmode="numeric" data-recipe-makes/>
-    <span>rolls</span>
     @Html.ValidationMessage(prefix + ".RecipeMakes", new { @class = "text-danger small" })
 </div>
 <div class="recipe-rows" data-ingredient-list>

@@ -112,8 +112,8 @@ public class OrderJourneyTests
             .ExecuteUpdateAsync(d => d.SetProperty(x => x.OrdersClosedManually, true)));
 
         await guest.GetStringAsync("/About");
-        Text(await guest.GetStringAsync("/Cart")).Should().Contain("those rolls moved to");
-        Text(await guest.GetStringAsync("/Cart")).Should().NotContain("those rolls moved to", "it is said once");
+        Text(await guest.GetStringAsync("/Cart")).Should().Contain("those bakes moved to");
+        Text(await guest.GetStringAsync("/Cart")).Should().NotContain("those bakes moved to", "it is said once");
     }
 
     [Test]

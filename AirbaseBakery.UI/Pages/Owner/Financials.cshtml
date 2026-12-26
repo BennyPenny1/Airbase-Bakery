@@ -75,7 +75,7 @@
         <strong class="lifetime-value tabular-nums @(Model.LifetimeNet < 0 ? "text-danger" : string.Empty)">@Format.Money(Model.LifetimeNet)</strong>
     </div>
     <div class="lifetime-strip-item">
-        <span class="lifetime-label">Rolls sold</span>
+        <span class="lifetime-label">Bakes sold</span>
         <strong class="lifetime-value tabular-nums">@Model.LifetimeRollsSold.ToString("N0")</strong>
     </div>
     <div class="lifetime-strip-item">
@@ -196,7 +196,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
                 <h2 id="popular-heading" class="h5 mb-0">Most popular bakes</h2>
-                <p class="small text-muted mb-0">@Model.ActiveRangeLabel, by rolls sold. Change the dates above to compare.</p>
+                <p class="small text-muted mb-0">@Model.ActiveRangeLabel, by how many sold. Change the dates above to compare.</p>
             </div>
             @if (popular.Count > FinancialsModel.PopularShown)
             {
@@ -215,7 +215,7 @@
             {
                 <li hidden="@(place >= FinancialsModel.PopularShown)">
                     <span class="popular-bakes__name">@bake.Name</span>
-                    <span class="popular-bakes__count tabular-nums"><strong>@Format.Count(bake.Units, "roll")</strong> · @Format.Money(bake.RevenueCents)</span>
+                    <span class="popular-bakes__count tabular-nums"><strong>@bake.Units sold</strong> · @Format.Money(bake.RevenueCents)</span>
                     <span class="popular-bakes__bar" style="width: @((bake.Units * 100m / popular[0].Units).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
                 </li>
             }
@@ -278,7 +278,7 @@
                         <tr>
                             <th scope="col">Month</th>
                             <th scope="col" class="text-end">Sales</th>
-                            <th scope="col" class="text-end">Rolls</th>
+                            <th scope="col" class="text-end">Sold</th>
                             <th scope="col" class="text-end">Online</th>
                             <th scope="col" class="text-end">Outside</th>
                             <th scope="col" class="text-end">Promos &amp; rewards</th>
