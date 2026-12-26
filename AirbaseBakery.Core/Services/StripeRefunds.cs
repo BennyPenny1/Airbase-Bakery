@@ -27,6 +27,9 @@ public sealed class StripeRefunds(
 
     public const string ByCustomer = "Customer";
     public const string ByOwner = "Owner";
+
+    /// <summary>The customer's bank took the money back after a dispute.</summary>
+    public const string ByBank = "Bank";
     private const int MaxReasonLength = 500;
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
@@ -43,6 +46,7 @@ public sealed class StripeRefunds(
         if (order.PaymentStatus != PaymentStatuses.Paid ||
             order.IsCustomOrder ||
             order.FulfillmentStatus != FulfillmentStatuses.Pending ||
+            order.IsMoneyGone ||
             (order.TotalCents > 0 && string.IsNullOrWhiteSpace(order.StripePaymentIntentId)))
         {
             return (false, null);
@@ -145,8 +149,8 @@ public sealed class StripeRefunds(
         int orderId = order.Id;
         bool isCustomer = string.Equals(refundedBy, ByCustomer, StringComparison.OrdinalIgnoreCase);
         string? stripeRefundId = null;
-        long sentBack = order.TotalCents;
-        if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
+        long sentBack = order.IsMoneyGone ? 0 : order.TotalCents;
+        if (!order.IsMoneyGone && !string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
         {
             if (!stripeOptions.Value.IsConfigured)
             {
@@ -243,7 +247,8 @@ public sealed class StripeRefunds(
 
         return new RefundResult(
             true,
-            (order.TotalCents == 0 ? $"Order #{order.Id} is cancelled. It was free, so nothing was paid back." : $"Order #{order.Id} has been refunded ({(sentBack / 100m).ToString("C", Us)}).") +
+            (order.IsMoneyGone ? $"Order #{order.Id} is cancelled. The customer already has their money back." :
+                order.TotalCents == 0 ? $"Order #{order.Id} is cancelled. It was free, so nothing was paid back." : $"Order #{order.Id} has been refunded ({(sentBack / 100m).ToString("C", Us)}).") +
             (emailed || isCustomer ? string.Empty : " The refund email didn't send, so please let them know yourself."),
             stripeRefundId,
             emailed);

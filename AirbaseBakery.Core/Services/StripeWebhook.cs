@@ -1,3 +1,4 @@
+using System.Globalization;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
@@ -27,6 +28,7 @@ public class StripeWebhook(
         EventTypes.PaymentIntentCanceled,
         EventTypes.ChargeRefunded,
         EventTypes.ChargeDisputeCreated,
+        EventTypes.ChargeDisputeClosed,
         EventTypes.RefundFailed
     ];
 
@@ -64,6 +66,11 @@ public class StripeWebhook(
 
         if (stripeEvent.Data.Object is Dispute or Refund)
         {
+            if (stripeEvent is { Type: EventTypes.ChargeDisputeClosed, Data.Object: Dispute { Status: "lost" } lost })
+            {
+                await RecordLostDisputeAsync(lost, cancellationToken);
+            }
+
             await WarnOwnerAsync(stripeEvent, cancellationToken);
             return;
         }
@@ -171,7 +178,51 @@ public class StripeWebhook(
         }
     }
 
-    /// <summary>A customer's bank taking the money back, or a refund that bounced, needs the owner to act in Stripe.</summary>
+    /// <summary>
+    /// The bank gave the customer their money back, so the sale and its points go. The order stays a paid one, because
+    /// what they ordered was made, and a reward they used on it stays used.
+    /// </summary>
+    private async Task RecordLostDisputeAsync(Dispute dispute, CancellationToken cancellationToken)
+    {
+        string key = $"lost-{dispute.Id}";
+        int attempts = 0;
+        await db.Database.CreateExecutionStrategy()
+            .ExecuteAsync(async () =>
+            {
+                StartOver(ref attempts);
+                await using IDbContextTransaction tx = await db.Database.BeginTransactionAsync(cancellationToken);
+                if (string.IsNullOrWhiteSpace(dispute.PaymentIntentId) || await db.StripeEvents.AnyAsync(x => x.Id == key, cancellationToken))
+                {
+                    return;
+                }
+
+                Order? order = await db.Orders.Include(o => o.Items)
+                    .FirstOrDefaultAsync(o => o.StripePaymentIntentId == dispute.PaymentIntentId, cancellationToken);
+                if (order is null)
+                {
+                    return;
+                }
+
+                if (order.PaymentStatus is not (PaymentStatuses.Paid or PaymentStatuses.Refunded))
+                {
+                    // Stripe sends it again later, by which time the payment or refund has settled.
+                    throw new InvalidOperationException($"Order {order.Id} was not settled when its dispute was lost.");
+                }
+
+                if (order.PaymentStatus == PaymentStatuses.Paid)
+                {
+                    order.RefundedCents = Math.Min(order.TotalCents, order.RefundedCents + dispute.Amount);
+                    order.RefundedBy = StripeRefunds.ByBank;
+                }
+
+                db.StripeEvents.Add(new StripeEvent { Id = key });
+                await db.SaveChangesAsync(cancellationToken);
+                await Loyalty.SyncOrderAsync(db, order.Id, clock.GetUtcNow(), cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+            });
+    }
+
+    /// <summary>Tells the owner about a dispute, how it ended, or a refund that bounced.</summary>
     private async Task WarnOwnerAsync(Event stripeEvent, CancellationToken cancellationToken)
     {
         string? paymentId = stripeEvent.Data.Object is Dispute dispute ? dispute.PaymentIntentId : ((Refund)stripeEvent.Data.Object).PaymentIntentId;
@@ -182,7 +233,9 @@ public class StripeWebhook(
             return;
         }
 
-        bool told = stripeEvent.Type == EventTypes.ChargeDisputeCreated
+        bool told = stripeEvent is { Type: EventTypes.ChargeDisputeClosed, Data.Object: Dispute closed }
+            ? await TellDisputeEndedAsync(closed, orderId.Value, cancellationToken)
+            : stripeEvent.Type == EventTypes.ChargeDisputeCreated
             ? await notifications.TellOwnerAsync(
                 OwnerNotices.Payment,
                 "/Owner/Orders",
@@ -203,6 +256,22 @@ public class StripeWebhook(
 
         db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private Task<bool> TellDisputeEndedAsync(Dispute dispute, int orderId, CancellationToken cancellationToken)
+    {
+        string amount = (dispute.Amount / 100m).ToString("C", CultureInfo.GetCultureInfo("en-US"));
+        (string subject, string message) = dispute.Status switch
+        {
+            "won" => ($"You won the dispute for order #{orderId}",
+                $"The bank agreed with you about order #{orderId}, so the {amount} is yours. Nothing changes on the site."),
+            "lost" => ($"You lost the dispute for order #{orderId}",
+                $"The bank gave the customer {amount} back for order #{orderId}. Don't refund them as well.\n\n" +
+                "It no longer counts as money you earned, and any points it gave are taken back. If they haven't picked it up yet, you can cancel it on the Orders page."),
+            _ => ($"The bank closed its question about order #{orderId}",
+                $"The bank asked about the payment for order #{orderId} and has now closed it without taking any money.")
+        };
+        return notifications.TellOwnerAsync(OwnerNotices.Payment, "/Owner/Orders", subject, message, cancellationToken);
     }
 
     /// <summary>Confirms an order a promo made completely free. Stripe can't charge nothing, so it never hears of it.</summary>

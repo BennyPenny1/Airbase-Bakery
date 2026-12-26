@@ -325,7 +325,7 @@
                         <div class="mb-3">Total: <strong>@Format.Money(order.TotalCents)</strong>
                             @if (order.PaymentStatus == PaymentStatuses.Paid && order.RefundedCents > 0)
                             {
-                                <span class="small">(@Format.Money(order.RefundedCents) of it refunded in Stripe)</span>
+                                <span class="small">(@Format.Money(order.RefundedCents) of it @(order.RefundedBy == StripeRefunds.ByBank ? "taken back by their bank" : "refunded in Stripe"))</span>
                             }
 
                             <span class="text-muted small">· placed @Format.Timestamp(Clock.Local(order.CreatedAt))</span></div>
@@ -426,7 +426,7 @@
                                            placeholder="e.g. The oven broke. So sorry!"/>
                                     <button type="submit"
                                             class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
-                                            data-confirm="@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)} for order #{order.Id}? The money goes back to their card, and the rolls go back on sale." : $"Cancel order #{order.Id}? It was free, so there's nothing to pay back. The rolls go back on sale.")">
+                                            data-confirm="@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)} for order #{order.Id}? The money goes back to their card, and the rolls go back on sale." : $"Cancel order #{order.Id}? {(order.IsMoneyGone ? "They already have their money back" : "It was free")}, so there's nothing to pay back. The rolls go back on sale.")">
                                         <icon name="refund" size="14"/>
                                         <span>@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)}" : "Cancel order")</span>
                                     </button>

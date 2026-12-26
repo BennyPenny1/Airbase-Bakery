@@ -117,9 +117,10 @@ public static partial class CustomerEmails
 
     public static EmailMessage Refunded(Order order, long sentBack, string to, EmailLook look)
     {
-        if (order.TotalCents == 0)
+        if (sentBack == 0)
         {
-            string cancelled = $"Your Airbase Bakery order #{order.Id} for {LongDate(order.PickupDate)} is cancelled. It was free, so there is nothing to pay back.";
+            string why = order.TotalCents == 0 ? "It was free, so there is nothing to pay back." : "Your bank already gave you the money back.";
+            string cancelled = $"Your Airbase Bakery order #{order.Id} for {LongDate(order.PickupDate)} is cancelled. {why}";
             return Message(to, $"Airbase Bakery order #{order.Id} is cancelled", [cancelled], "Your order is cancelled", EmailLayout.Paragraph(cancelled), look);
         }
 

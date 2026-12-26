@@ -122,6 +122,72 @@ public class LaunchAuditTests
         email.Sent.Should().ContainSingle(m => m.Subject.Contains("disputed"));
     }
 
+    [TestCase("won", 1000, 0, 100, "You won")]
+    [TestCase("warning_closed", 1000, 0, 100, "closed its question")]
+    [TestCase("lost", 1000, 1000, 0, "You lost")]
+    [TestCase("lost", 400, 400, 60, "You lost")]
+    public async Task ADisputeOnlyTakesTheSaleAndPointsWhenTheBankTakesTheMoney(string status, int amount, int gone, int points, string subject)
+    {
+        (StoreFactory factory, _, FakeEmail email) = Shop();
+        using StoreFactory running = factory;
+        await factory.CreateBrowser().RegisterAsync("sam@example.com");
+        Order order = NewOrder(intent: "pi_1");
+        order.CustomerId = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "sam@example.com").Select(u => u.Id).SingleAsync());
+        order.PaidAt = DateTimeOffset.UtcNow;
+        int id = await AddAsync(factory, order);
+        await factory.WithDbAsync(async db =>
+        {
+            db.LoyaltyEntries.Add(new LoyaltyEntry { UserId = order.CustomerId, OrderId = id, Key = $"order:{id}", Points = 100, Rate = 10, Note = "Order", At = DateTimeOffset.UtcNow, SpendableOn = Day });
+            await db.SaveChangesAsync();
+        });
+        Task<int> PointsAsync() => factory.QueryDbAsync(db => db.LoyaltyEntries.Where(e => e.OrderId == id).Select(e => e.Points).SingleAsync());
+        Task Deliver(string eventId, string type, string state) =>
+            RunAsync<StripeWebhook>(factory, w => w.HandleAsync(StripePayloads.Parse(StripePayloads.DisputeEvent(eventId, type, "pi_1", amount, state))));
+
+        await Deliver("evt_open", "charge.dispute.created", "needs_response");
+        (await PointsAsync()).Should().Be(100, "nobody has decided yet");
+        (await OrderAsync(factory, id)).KeptCents.Should().Be(1000);
+
+        email.Fail = true;
+        await FluentActions.Awaiting(() => Deliver("evt_end", "charge.dispute.closed", status)).Should().ThrowAsync<InvalidOperationException>();
+        email.Fail = false;
+        await Deliver("evt_end", "charge.dispute.closed", status);
+        await Deliver("evt_end", "charge.dispute.closed", status);
+
+        Order after = await OrderAsync(factory, id);
+        after.PaymentStatus.Should().Be(PaymentStatuses.Paid);
+        after.RefundedCents.Should().Be(gone, "Stripe repeating itself must not take it twice");
+        (await PointsAsync()).Should().Be(points);
+        email.Sent.Should().ContainSingle(m => m.Subject.Contains(subject));
+    }
+
+    /// <summary>The owner calls off an order whose money the bank already took. Stripe has nothing left to send.</summary>
+    [Test]
+    public async Task AnOrderLostToADisputeCanStillBeCancelledWithoutPayingTwice()
+    {
+        (StoreFactory factory, FakeStripe stripe, FakeEmail email) = Shop();
+        using StoreFactory running = factory;
+        AddIntent(stripe, "pi_1", 1000);
+        await factory.CreateBrowser().RegisterAsync("sam@example.com");
+        Order order = NewOrder(intent: "pi_1");
+        order.CustomerId = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "sam@example.com").Select(u => u.Id).SingleAsync());
+        int id = await AddAsync(factory, order);
+        await RunAsync<StripeWebhook>(factory, w => w.HandleAsync(StripePayloads.Parse(StripePayloads.DisputeEvent("evt_1", "charge.dispute.closed", "pi_1", 1000, "lost"))));
+        (await (await factory.CreateOwnerBrowserAsync()).GetStringAsync("/Owner/Orders?q=" + id)).Should().Contain("taken back by their bank");
+
+        await RunAsync<StripeRefunds>(factory, async refunds =>
+        {
+            (await refunds.RefundOrderAsync(id, StripeRefunds.ByCustomer, requestingCustomerId: order.CustomerId)).Succeeded.Should().BeFalse();
+            RefundResult result = await refunds.RefundOrderAsync(id, StripeRefunds.ByOwner);
+            result.Succeeded.Should().BeTrue();
+            result.Message.Should().Contain("already has their money back");
+        });
+
+        (await OrderAsync(factory, id)).PaymentStatus.Should().Be(PaymentStatuses.Refunded);
+        stripe.Refunded.Should().BeEmpty();
+        email.Sent.Should().ContainSingle(m => m.To == "sam@example.com").Which.PlainText.Should().Contain("Your bank already gave you the money back");
+    }
+
     [TestCase("requires_payment_method", true)]
     [TestCase("succeeded", false)]
     public async Task DeletingAnAccountClosesItsOpenCheckoutFirst(string payment, bool deleted)

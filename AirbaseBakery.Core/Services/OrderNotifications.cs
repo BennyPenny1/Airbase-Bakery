@@ -429,8 +429,9 @@ public class OrderNotifications(
                 CustomerEmails.Refunded(order, sentBack, customerEmail, await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"refund-{order.Id}" },
                 cancellationToken);
             await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
-                order.TotalCents == 0 ? "Your order is cancelled" : "Your refund is on its way",
-                order.TotalCents == 0 ? $"Order #{order.Id} was free, so there's nothing to pay back." : $"{(sentBack / 100m).ToString("C", CultureInfo.GetCultureInfo("en-US"))} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
+                sentBack == 0 ? "Your order is cancelled" : "Your refund is on its way",
+                order.TotalCents == 0 ? $"Order #{order.Id} was free, so there's nothing to pay back." :
+                sentBack == 0 ? $"Your bank already gave you the money back for order #{order.Id}." : $"{(sentBack / 100m).ToString("C", CultureInfo.GetCultureInfo("en-US"))} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
             return true;
         }
         catch (Exception ex)

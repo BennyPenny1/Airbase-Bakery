@@ -403,7 +403,7 @@ public class Order
 
     public DateTimeOffset? RefundedAt { get; set; }
 
-    /// <summary>What went back to the customer. Less than the total on a paid order that was partly refunded in Stripe.</summary>
+    /// <summary>What went back to the customer. A paid order has some here after a part refund in Stripe or a lost dispute.</summary>
     public long RefundedCents { get; set; }
 
     [MaxLength(120)]
@@ -439,6 +439,10 @@ public class Order
 
     /// <summary>What the bakery still has of a paid order.</summary>
     public long KeptCents => Math.Max(0, TotalCents - RefundedCents);
+
+    /// <summary>A paid order whose money all went back, because the customer's bank took it.</summary>
+    [NotMapped]
+    public bool IsMoneyGone => TotalCents > 0 && KeptCents == 0;
 
     /// <summary>The moment the sale counts from.</summary>
     [NotMapped]
