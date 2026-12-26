@@ -130,7 +130,7 @@ public class PhoneNotificationTests
 
         FakePhones.Shown shown = phone.Shown.Should().ContainSingle().Subject;
         shown.Title.Should().Be("Orders closed for Thursday, January 1");
-        shown.Body.Should().Be("1 order, 6 rolls to bake.");
+        shown.Body.Should().Be("1 order, 6 items to bake.", "this order isn't tied to a bake, so it has no type");
         (await owner.GetAsync(shown.Url)).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 

@@ -74,7 +74,7 @@ public class OwnerFinanceTests
     }
 
     [Test]
-    public async Task PopularBakesAreRankedByRollsSoldNotByMoney()
+    public async Task PopularBakesAreRankedByHowManySoldNotByMoney()
     {
         using var factory = new StoreFactory();
         DateOnly day = DateOnly.Parse(Yesterday);
@@ -92,7 +92,7 @@ public class OwnerFinanceTests
 
         string ranking = page[page.IndexOf("class=\"popular-bakes\"", StringComparison.Ordinal)..];
         ranking = ranking[..ranking.IndexOf("</ol>", StringComparison.Ordinal)];
-        ranking.Should().MatchRegex("(?s)Classic Roll.*9 rolls.*Fancy Roll.*2 rolls");
+        ranking.Should().MatchRegex("(?s)Classic Roll.*9 sold.*Fancy Roll.*2 sold");
     }
 
     [Test]
