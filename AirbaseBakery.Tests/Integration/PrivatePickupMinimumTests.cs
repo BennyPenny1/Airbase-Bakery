@@ -109,6 +109,22 @@ public class PrivatePickupMinimumTests
         Task<int> SentAsync() => factory.QueryDbAsync(async db => await db.CustomRequests.CountAsync() + await db.NextOrderRequests.CountAsync());
     }
 
+    [Test]
+    public async Task APrivateDateFollowsEachBakesSmallestOrder()
+    {
+        using var factory = new StoreFactory(emailDelivery: new FakeEmail());
+        int tray = await factory.SeedProductAsync("Tray roll", 300, minimumQuantity: 4, quantityStep: 2);
+        (await factory.CreateBrowser().GetStringAsync(Form)).Should().Contain("smallest order 4").And.Contain("data-smallest=\"4\"");
+
+        using HttpResponseMessage two = await AskAsync(factory, CustomRequestTypes.CustomDate, tray, 2, null, "");
+        WebUtility.HtmlDecode(await two.Content.ReadAsStringAsync()).Should().Contain("The smallest order of Tray roll is 4, so 2 doesn't work.");
+        (await factory.QueryDbAsync(db => db.CustomRequests.CountAsync())).Should().Be(0);
+
+        (await AskAsync(factory, CustomRequestTypes.CustomDate, tray, 4, null, "")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await AskAsync(factory, CustomRequestTypes.CustomDate, tray, 0, null, "Could I have just 2 tray rolls?")).StatusCode.Should().Be(HttpStatusCode.Redirect, "fewer can be asked for in words");
+        (await AskAsync(factory, CustomRequestTypes.CatalogRequest, tray, 2, null, "")).StatusCode.Should().Be(HttpStatusCode.Redirect, "a next order request only counts what people want");
+    }
+
     private static Task<HttpResponseMessage> SetAsync(HttpClient owner, string minimum) =>
         owner.PostFormAsync("/Owner/Calendar", new Dictionary<string, string> { ["PrivateMinimum"] = minimum }, "/Owner/Calendar?handler=PrivateMinimum");
 

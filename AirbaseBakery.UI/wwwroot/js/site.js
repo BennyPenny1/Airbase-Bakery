@@ -116,6 +116,9 @@
         var step = Number(button.dataset.step), size = Math.abs(step), now = (Number(input.value) || 0) / size;
         // From a typed amount that isn't a full set, goes to the nearest one that is.
         var next = Math.min(max, Math.max(min, (step > 0 ? Math.floor(now) : Math.ceil(now)) * size + step));
+        // data-smallest: none at all, or at least this many.
+        var smallest = Number(input.dataset.smallest || 0);
+        if (next > 0 && next < smallest) next = step > 0 ? smallest : 0;
         input.value = next;
         input.dispatchEvent(new Event("change", {bubbles: true}));
     });

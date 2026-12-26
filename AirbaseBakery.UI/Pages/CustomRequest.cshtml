@@ -179,7 +179,8 @@
                                     <div class="min-w-0">
                                         <div class="fw-bold text-break">@prod.Name</div>
                                         <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="prod.SeasonOn(Model.Today)"/>
-                                        <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents) each@(step > 1 ? $" · sets of {step}" : null)</div>
+                                        <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents) each@(step > 1 ? $" · sets of {step}" : null)@if (prod.MinimumQuantity > step)
+                                            {<span data-date-only hidden="@(!isDate)"> · smallest order @prod.MinimumQuantity</span>}</div>
                                     </div>
                                 </div>
                                 <div class="qty flex-shrink-0" data-qty>
@@ -190,6 +191,8 @@
                                            min="0"
                                            max="@CartLimits.RoundDown(500, step)"
                                            step="@step"
+                                           data-date-smallest="@prod.MinimumQuantity"
+                                           data-smallest="@(isDate ? prod.MinimumQuantity : 0)"
                                            inputmode="numeric"
                                            aria-label="Requested quantity of @prod.Name"/>
                                     <button type="button" data-step="@step" aria-label="More @prod.Name">+</button>
@@ -237,7 +240,8 @@
                               rows="4"
                               maxlength="5000"
                               placeholder="@(isDate ? "A custom flavor or decoration, your preferred time, or event details" : "Want a custom flavor or twist on the lineup? Share your idea here.")"></textarea>
-                    <div class="form-text">Pick a flavor above, describe your idea here, or both.@(Model.CatalogProducts.Any(p => p.QuantityStep > 1) ? " Want an amount that isn't a full set? Ask for it here." : null)</div>
+                    <div class="form-text">Pick a flavor above, describe your idea here, or both.@(Model.CatalogProducts.Any(p => p.QuantityStep > 1) ? " Want an amount that isn't a full set? Ask for it here." : null)@if (Model.CatalogProducts.Any(p => p.MinimumQuantity > 1))
+                    {<span data-date-only hidden="@(!isDate)"> Want fewer than the smallest order? Ask for it here.</span>}</div>
                 </div>
                 @if (Model.PrivateMinimum > 1)
                 {

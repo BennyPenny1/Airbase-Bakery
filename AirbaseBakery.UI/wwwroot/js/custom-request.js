@@ -37,6 +37,8 @@
             // Or a photo that can't be used would stop the form from where nobody sees it.
             photosWrap.querySelectorAll('input').forEach(input => { input.disabled = !isDate; });
         }
+        document.querySelectorAll('[data-date-only]').forEach(el => { el.hidden = !isDate; });
+        document.querySelectorAll('[data-date-smallest]').forEach(input => { input.dataset.smallest = isDate ? input.dataset.dateSmallest : 0; });
         if (heading) heading.textContent = isDate ? 'Request a custom pickup date' : 'Next order request';
         if (introLead) {
             introLead.textContent = isDate

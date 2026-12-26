@@ -139,11 +139,6 @@ public class CustomRequestModel(
             .Select(i => (catalogById[i.ProductId], i.Quantity))
             .ToList();
 
-        foreach ((Product product, int quantity) in pickedItems.Where(i => CartLimits.RoundDown(i.Qty, i.Product.QuantityStep) != i.Qty))
-        {
-            ModelState.AddModelError("Input.RequestedItems", $"{product.Name} is sold in sets of {product.QuantityStep}, so {quantity} doesn't work. For another amount, ask in the note instead.");
-        }
-
         string trimmedDescription = Input.Description?.Trim() ?? string.Empty;
 
         bool explicitLegacyCustomBake =
@@ -160,6 +155,19 @@ public class CustomRequestModel(
                 ? CustomRequestTypes.CustomBake
                 : CustomRequestTypes.CatalogRequest;
         Input.RequestType = resolvedType;
+
+        // A private pickup date follows the same rules as any order. Less than that is something to ask for in words.
+        foreach ((Product product, int quantity) in pickedItems)
+        {
+            if (resolvedType == CustomRequestTypes.CustomDate && quantity < product.MinimumQuantity)
+            {
+                ModelState.AddModelError("Input.RequestedItems", $"The smallest order of {product.Name} is {product.MinimumQuantity}, so {quantity} doesn't work. For fewer, ask in the note instead.");
+            }
+            else if (CartLimits.RoundDown(quantity, product.QuantityStep) != quantity)
+            {
+                ModelState.AddModelError("Input.RequestedItems", $"{product.Name} is sold in sets of {product.QuantityStep}, so {quantity} doesn't work. For another amount, ask in the note instead.");
+            }
+        }
 
         if (resolvedType == CustomRequestTypes.CatalogRequest)
         {
