@@ -19,34 +19,36 @@
     <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/IngredientPrices">Ingredient prices</a>
 </header>
 
-<div class="cookbook-cleanup">
-    @if (Model.Cleanups > 0)
-    {
-        <a asp-page="/Owner/RecipeCleanup">@Format.Count(Model.Cleanups, "suggestion") to clean up your recipes</a>
-    }
-    else
-    {
-        <span class="text-muted">No doubles or mix-ups in your recipes.</span>
-    }
-    <details>
-        <summary>Split long recipes with AI</summary>
+<section class="cookbook-tidy" aria-label="Tidy up your recipes">
+    <div class="cookbook-tidy__side">
+        <h2 class="cookbook-tidy__title">Clean up</h2>
+        @if (Model.Cleanups > 0)
+        {
+            <p class="mb-0"><a asp-page="/Owner/RecipeCleanup">See @Format.Count(Model.Cleanups, "suggestion")</a></p>
+        }
+        else
+        {
+            <p class="text-muted mb-0">No doubles or mix-ups</p>
+        }
+    </div>
+    <details class="cookbook-tidy__side">
+        <summary>
+            <span class="cookbook-tidy__title">Split with AI</span>
+            <span class="text-muted">@(!Model.HasAi ? "The AI helper is off" : Model.LongRecipes == 0 ? "No long recipes" : Format.Count(Model.LongRecipes, "long recipe"))</span>
+        </summary>
         <p>Looks for bakes with everything in one long list, and suggests which ingredients are the dough, filling, icing or topping. Then other bakes can use those parts too. It doesn't change any amounts, and you check it before anything is saved.</p>
         @if (!Model.HasAi)
         {
             <p class="mb-0"><a asp-page="/Owner/AiSetup">Turn on the AI helper</a> first.</p>
         }
-        else if (Model.LongRecipes == 0)
-        {
-            <p class="mb-0">There are no long lists right now.</p>
-        }
-        else
+        else if (Model.LongRecipes > 0)
         {
             <form method="post" asp-page="/Owner/RecipeSplit" asp-page-handler="Look">
                 <button type="submit" class="btn btn-outline-primary btn-sm">Look at @Format.Count(Model.LongRecipes, "recipe")</button>
             </form>
         }
     </details>
-</div>
+</section>
 
 <div class="cookbook-bar">
     <input class="form-control" type="search" placeholder="Find a recipe or an ingredient" aria-label="Find a recipe or an ingredient" autocomplete="off" data-cookbook-search/>

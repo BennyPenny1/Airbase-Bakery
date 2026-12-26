@@ -116,7 +116,7 @@ public class RecipeSplitterTests
         using StoreFactory factory = await WithBakesAsync();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         const string page = "/Owner/RecipeSplit";
-        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("Split long recipes with AI").And.Contain("Turn on the AI helper");
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("Split with AI").And.Contain("Turn on the AI helper");
         (await owner.GetAsync(page)).Location().Should().Be("/Owner/Cookbook", "opening it never asks the AI");
         var fields = new Dictionary<string, string>
         {
