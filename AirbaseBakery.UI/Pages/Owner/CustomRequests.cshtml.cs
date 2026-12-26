@@ -178,6 +178,7 @@ public class CustomRequestsModel(
             UnitCostCents = CatalogInput.BakeCost is { } cost
                 ? (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero)
                 : null,
+            CostFromRecipe = CatalogInput.BakeCost is null,
             MinimumQuantity = 1,
             IsAvailable = false,
             IsFavorite = false

@@ -121,6 +121,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     {
         if (id is null)
         {
+            Input.CostFromRecipe = true;
             return await ShowAsync();
         }
 

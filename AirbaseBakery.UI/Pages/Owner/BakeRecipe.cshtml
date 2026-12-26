@@ -25,8 +25,7 @@
         <p class="small text-muted mb-3">Keep these right when the recipe changes.</p>
         @if (Model.CanDescribe)
         {
-            <button type="button" class="btn btn-outline-primary btn-sm" data-recipe-describe>Fill in with AI</button>
-            <p class="small mt-2 mb-3" role="status" data-recipe-describe-status>AI reads the recipe on this page. Each time counts toward what your AI service charges.</p>
+            <partial name="_AllergenHelper"/>
         }
         <div class="mb-3">
             <label class="form-label" asp-for="Input.Allergens">Allergens</label>

@@ -159,6 +159,18 @@ public class RecipeEditorTests
     }
 
     [Test]
+    public async Task ANewBakesCostComesFromItsRecipeUnlessTurnedOff()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        int id = await factory.SeedProductAsync("Classic", 500);
+        const string ticked = "<input[^>]*checked=\"checked\"[^>]*name=\"Input.CostFromRecipe\"";
+
+        (await owner.GetStringAsync("/Owner/ProductEdit")).Should().MatchRegex(ticked).And.Contain("Shows up once the bake has a recipe.");
+        (await owner.GetStringAsync($"/Owner/ProductEdit/{id}")).Should().NotMatchRegex(ticked, "a saved bake keeps its choice");
+    }
+
+    [Test]
     public async Task ABakesTypeIsSavedAndStaysOffTheShop()
     {
         using var factory = new StoreFactory();

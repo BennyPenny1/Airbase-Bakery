@@ -1,0 +1,7 @@
+@* Fills in the allergens and the ingredients list with AI. wwwroot/js/product-ingredients.js runs it. *@
+<button type="button" class="btn btn-outline-primary btn-sm" data-recipe-describe>Fill in with AI</button>
+<p class="small mt-2 mb-3" role="status" data-recipe-describe-status>AI reads the recipe on this page. Each time counts toward what your AI service charges.</p>
+<div class="alert alert-warning mb-3" role="status" data-recipe-flagged hidden>
+    <strong class="d-block">AI isn't sure about: <span data-recipe-flagged-names></span></strong>
+    Some brands have other allergens in them. Read the label on yours, and add anything you find to Allergens below.
+</div>

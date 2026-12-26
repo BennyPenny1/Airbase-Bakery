@@ -281,6 +281,7 @@
         var button = form.querySelector("[data-recipe-describe]");
         if (!button) return function () { return false; };
         var status = form.querySelector("[data-recipe-describe-status]");
+        var flagged = form.querySelector("[data-recipe-flagged]");
         var allergens = form.querySelector("[name='Input.Allergens']");
         var ingredients = form.querySelector("[name='Input.Ingredients']");
 
@@ -303,6 +304,7 @@
         async function describe(body) {
             var asked = recipeNow();
             asking = true;
+            flagged.hidden = true;
             button.disabled = allergens.readOnly = ingredients.readOnly = true;
             status.textContent = "Reading…";
             try {
@@ -313,8 +315,9 @@
                     ingredients.value = answer.ingredients;
                     filledFrom = asked;
                     window.markUnsaved(form);
-                    status.textContent = "Check this yourself before you save: customers with allergies rely on it." +
-                        (answer.check.length > 0 ? " Check the label of: " + answer.check.join(", ") + "." : "");
+                    status.textContent = "Check this yourself before you save: customers with allergies rely on it.";
+                    flagged.querySelector("[data-recipe-flagged-names]").textContent = answer.check.join(", ");
+                    flagged.hidden = answer.check.length === 0;
                 } else {
                     status.textContent = answer.error || "That didn't work. Try again.";
                 }

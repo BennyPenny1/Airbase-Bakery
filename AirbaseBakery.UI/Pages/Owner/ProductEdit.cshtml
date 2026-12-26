@@ -117,6 +117,10 @@
                         {
                             <a class="small d-block" asp-page="/Owner/IngredientPrices">Add a price for @string.Join(", ", cost.MissingPrices)</a>
                         }
+                        else if (Model.Input.CostFromRecipe)
+                        {
+                            <div class="small">Shows up once the bake has a recipe.</div>
+                        }
                         <div class="form-text">Optional. To make one, so you see your profit.</div>
                         <div class="small text-danger" id="cost-warning" role="status" hidden>That's more than your price, so you lose money on every one.</div>
                         <span id="cost-error" asp-validation-for="Input.UnitCost" class="text-danger small" aria-live="polite"></span>
@@ -267,8 +271,7 @@
 
                 @if (Model.CanDescribe)
                 {
-                    <button type="button" class="btn btn-outline-primary btn-sm" data-recipe-describe>Fill in with AI</button>
-                    <p class="small mt-2 mb-3" role="status" data-recipe-describe-status>AI reads the recipe on this page. Each time counts toward what your AI service charges.</p>
+                    <partial name="_AllergenHelper"/>
                 }
 
                 <div class="mb-3">
