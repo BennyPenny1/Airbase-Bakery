@@ -86,6 +86,22 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Fewest bakes in all for a private pickup date. 1 when the owner hasn't set one.</summary>
+    public async Task<int> GetPrivateMinimumAsync(CancellationToken cancellationToken = default) =>
+        Math.Max(1, await db.StoreSettings.AsNoTracking().OrderBy(x => x.Id).Select(x => x.PrivatePickupMinimum).FirstOrDefaultAsync(cancellationToken) ?? 1);
+
+    public async Task SetPrivateMinimumAsync(int? minimum, CancellationToken cancellationToken = default)
+    {
+        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
+        if (settings is null)
+        {
+            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = DefaultNoticeDays, });
+        }
+
+        settings.PrivatePickupMinimum = minimum > 1 ? minimum : null;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>Returns the calendar feed token, creating one on first use.</summary>
     public async Task<string> GetOrCreateFeedTokenAsync(
         bool regenerate = false,

@@ -1,0 +1,104 @@
+using System.Net;
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Tests.TestSupport;
+using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+
+namespace AirbaseBakery.Tests.Integration;
+
+/// <summary>The smallest order the owner takes for a pickup date outside the schedule.</summary>
+public class PrivatePickupMinimumTests
+{
+    private const string Form = "/CustomRequest?reason=date";
+
+    [Test]
+    public async Task OwnerSetsAndClearsTheSmallestOrder()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        await SetAsync(owner, "12");
+        (await SavedAsync(factory)).Should().Be(12);
+        (await owner.GetStringAsync("/Owner/Calendar")).Should().MatchRegex("name=\"PrivateMinimum\"[^>]*value=\"12\"|value=\"12\"[^>]*name=\"PrivateMinimum\"");
+        (await factory.CreateBrowser().GetStringAsync(Form)).Should().Contain("Smallest order: 12 bakes");
+
+        (await (await SetAsync(owner, "501")).Content.ReadAsStringAsync()).Should().Contain("from 1 to 500");
+        (await SavedAsync(factory)).Should().Be(12);
+
+        await SetAsync(owner, "");
+        (await SavedAsync(factory)).Should().BeNull();
+        (await factory.CreateBrowser().GetStringAsync(Form)).Should().NotContain("Smallest order");
+    }
+
+    [Test]
+    public async Task PausingOrdersLeavesTheSmallestOrderAlone()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await SetAsync(owner, "12");
+
+        await owner.PostFormAsync("/Owner/Calendar", new Dictionary<string, string> { ["OrdersPaused"] = "true" }, "/Owner/Calendar?handler=Pause");
+
+        (await SavedAsync(factory)).Should().Be(12);
+        (await factory.QueryDbAsync(db => db.StoreSettings.Select(s => s.OrdersPaused).SingleAsync())).Should().BeTrue();
+    }
+
+    [TestCase(11, null, "", "You have 11")]
+    [TestCase(0, null, "A braided wreath", "You have 0. If you")]
+    [TestCase(4, 7, "A braided wreath", "You have 11")]
+    [TestCase(4, 8, "", "Describe the custom bake")]
+    [TestCase(12, null, "", null)]
+    [TestCase(4, 8, "A braided wreath", null)]
+    [TestCase(0, 12, "A braided wreath", null)]
+    public async Task AskingForAPrivateDateNeedsTheSmallestOrder(int rolls, int? custom, string idea, string? problem)
+    {
+        using var factory = new StoreFactory(emailDelivery: new FakeEmail());
+        int roll = await factory.SeedProductAsync();
+        await SetAsync(await factory.CreateOwnerBrowserAsync(), "12");
+
+        using HttpResponseMessage answer = await AskAsync(factory, CustomRequestTypes.CustomDate, roll, rolls, custom, idea);
+
+        List<string> saved = await factory.QueryDbAsync(db => db.CustomRequests.Select(r => r.Description).ToListAsync());
+        if (problem is null)
+        {
+            answer.StatusCode.Should().Be(HttpStatusCode.Redirect);
+            string request = saved.Should().ContainSingle().Subject;
+            if (custom is not null)
+            {
+                request.Should().Contain($"- {custom} x custom bake");
+            }
+        }
+        else
+        {
+            WebUtility.HtmlDecode(await answer.Content.ReadAsStringAsync()).Should().Contain(problem);
+            saved.Should().BeEmpty();
+        }
+    }
+
+    [Test]
+    public async Task AskingForTheNextOrderHasNoSmallestOrder()
+    {
+        using var factory = new StoreFactory(emailDelivery: new FakeEmail());
+        int roll = await factory.SeedProductAsync();
+        await SetAsync(await factory.CreateOwnerBrowserAsync(), "12");
+
+        using HttpResponseMessage answer = await AskAsync(factory, CustomRequestTypes.CatalogRequest, roll, 1, null, "");
+
+        answer.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.NextOrderRequests.CountAsync())).Should().Be(1);
+    }
+
+    private static Task<HttpResponseMessage> SetAsync(HttpClient owner, string minimum) =>
+        owner.PostFormAsync("/Owner/Calendar", new Dictionary<string, string> { ["PrivateMinimum"] = minimum }, "/Owner/Calendar?handler=PrivateMinimum");
+
+    private static Task<int?> SavedAsync(StoreFactory factory) =>
+        factory.QueryDbAsync(db => db.StoreSettings.Select(s => s.PrivatePickupMinimum).SingleAsync());
+
+    private static Task<HttpResponseMessage> AskAsync(StoreFactory factory, string type, int product, int rolls, int? custom, string idea) =>
+        factory.CreateBrowser().PostFormAsync(Form, new Dictionary<string, string>
+        {
+            ["Input.RequestType"] = type, ["Input.Name"] = "Morgan", ["Input.Email"] = "morgan@example.com",
+            ["Input.ApproximateDate"] = "2099-02-03", ["Input.Description"] = idea, ["Input.CustomQuantity"] = custom?.ToString() ?? "",
+            ["Input.RequestedItems[0].ProductId"] = product.ToString(), ["Input.RequestedItems[0].Quantity"] = rolls.ToString()
+        }, Form);
+}

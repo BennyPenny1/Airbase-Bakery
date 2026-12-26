@@ -187,6 +187,9 @@ public class StoreSettings
     [MaxLength(400)]
     public string? OrdersPausedMessage { get; set; }
 
+    /// <summary>Fewest bakes, all kinds together, someone can ask for on a private pickup date. Null when any amount is fine.</summary>
+    public int? PrivatePickupMinimum { get; set; }
+
     /// <summary>Whether the storefront shows seasonal banners and effects at all.</summary>
     public bool SeasonalThemeEnabled { get; set; } = true;
 

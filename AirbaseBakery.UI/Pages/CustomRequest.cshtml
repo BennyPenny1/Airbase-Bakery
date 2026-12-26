@@ -130,6 +130,10 @@
 
                 <div id="custom-date-disclaimer" class="request-type-note request-type-note--fee mt-3" hidden="@(!isDate)">
                     <strong>How custom pickup dates work:</strong> This isn't a confirmed order until I approve it and you pay. Private dates may include an <strong>extra service fee</strong>, always shown in your quote. Unpaid quotes cancel automatically after the <strong>payment cutoff date</strong>.
+                    @if (Model.PrivateMinimum > 1)
+                    {
+                        <p class="mt-2 mb-0"><strong>Smallest order: @Model.PrivateMinimum bakes</strong> in all. You can mix flavors.</p>
+                    }
                 </div>
             </fieldset>
 
@@ -232,6 +236,13 @@
                               placeholder="@(isDate ? "A custom flavor or decoration, your preferred time, or event details" : "Want a custom flavor or twist on the lineup? Share your idea here.")"></textarea>
                     <div class="form-text">Pick a flavor above, describe your idea here, or both.</div>
                 </div>
+                @if (Model.PrivateMinimum > 1)
+                {
+                    <div class="col-md-6" id="req-custom-count-wrap" hidden="@(!isDate)">
+                        <label class="form-label" asp-for="Input.CustomQuantity">How many of your custom bake? <span class="fw-normal">(if you want one)</span></label>
+                        <input class="form-control tabular-nums" asp-for="Input.CustomQuantity" type="number" min="0" max="500" inputmode="numeric"/>
+                    </div>
+                }
                 <div class="col-12" id="req-photos-wrap" hidden="@(!isDate)">
                     <label class="form-label" asp-for="Input.Photos">
                         Inspiration photos <span class="fw-normal">(optional)</span></label>

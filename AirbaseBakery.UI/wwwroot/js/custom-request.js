@@ -15,6 +15,7 @@
     const heading = document.getElementById('custom-request-heading');
     const introLead = document.getElementById('intro-copy-lead');
     const introBody = document.getElementById('intro-copy-body');
+    const countWrap = document.getElementById('req-custom-count-wrap');
     const emailWrap = document.getElementById('req-email-wrap');
     const submitLabel = document.getElementById('req-submit-label');
 
@@ -29,6 +30,7 @@
         if (targetWrap) targetWrap.hidden = isDate;
         if (dateWrap) dateWrap.hidden = !isDate;
         if (dateInput) dateInput.required = isDate;
+        if (countWrap) countWrap.hidden = !isDate;
         if (emailWrap) emailWrap.hidden = isDate;
         if (photosWrap) {
             photosWrap.hidden = !isDate;

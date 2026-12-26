@@ -39,6 +39,9 @@ public class CustomRequestModel(
     public int? ProductId { get; set; }
 
     public DateOnly Today => calendar.Today;
+
+    /// <summary>Fewest bakes in all for a private pickup date; 1 when any amount is fine.</summary>
+    public int PrivateMinimum { get; private set; } = 1;
     public List<Product> CatalogProducts { get; private set; } = [];
     public List<PickupDaySnapshot> OpenUpcomingPickups { get; private set; } = [];
 
@@ -111,6 +114,10 @@ public class CustomRequestModel(
 
         [StringLength(5000)]
         public string? Description { get; set; }
+
+        /// <summary>How many of the bake they describe. Only asked when a private pickup date has a smallest order.</summary>
+        [Range(0, 500, ErrorMessage = "Enter a number from 0 to 500.")]
+        public int? CustomQuantity { get; set; }
 
         public List<RequestedItemInput> RequestedItems { get; set; } = [];
 
@@ -229,6 +236,8 @@ public class CustomRequestModel(
             return RedirectToPage("/CustomRequestSent", new { mode = "tally" });
         }
 
+        int customQuantity = PrivateMinimum > 1 && resolvedType == CustomRequestTypes.CustomDate ? Math.Max(0, Input.CustomQuantity ?? 0) : 0;
+
         // CustomDate (free-flowing private pickup date with optional service fee) OR backwards-compatible CustomBake POST
         if (pickedItems.Count == 0 && string.IsNullOrWhiteSpace(trimmedDescription))
         {
@@ -244,6 +253,19 @@ public class CustomRequestModel(
             else if (Input.ApproximateDate < calendar.Today)
             {
                 ModelState.AddModelError("Input.ApproximateDate", "Choose a pickup date that hasn't passed.");
+            }
+
+            int total = pickedItems.Sum(i => i.Qty) + customQuantity;
+            if (customQuantity > 0 && trimmedDescription.Length == 0)
+            {
+                ModelState.AddModelError("Input.Description", "Describe the custom bake you'd like.");
+            }
+            else if (PrivateMinimum > 1 && total < PrivateMinimum && (total > 0 || trimmedDescription.Length > 0))
+            {
+                ModelState.AddModelError(
+                    "Input.CustomQuantity",
+                    $"A private pickup date needs at least {PrivateMinimum} bakes in all. You have {total}." +
+                    (trimmedDescription.Length > 0 && customQuantity == 0 ? " If you'd like a custom bake, say how many." : string.Empty));
             }
         }
 
@@ -284,10 +306,15 @@ public class CustomRequestModel(
         }
 
         string finalDescription = trimmedDescription;
-        if (pickedItems.Count > 0)
+        if (pickedItems.Count > 0 || customQuantity > 0)
         {
-            string summaryBlock = "Requested flavors:\n" +
-                                  string.Join("\n", pickedItems.Select(x => $"- {x.Qty} x {x.Product.Name}"));
+            List<string> asked = pickedItems.Select(x => $"- {x.Qty} x {x.Product.Name}").ToList();
+            if (customQuantity > 0)
+            {
+                asked.Add($"- {customQuantity} x custom bake (see notes)");
+            }
+
+            string summaryBlock = "Requested flavors:\n" + string.Join("\n", asked);
             finalDescription = string.IsNullOrWhiteSpace(trimmedDescription)
                 ? summaryBlock
                 : $"{summaryBlock}\n\nNotes:\n{trimmedDescription}";
@@ -331,6 +358,7 @@ public class CustomRequestModel(
     private async Task LoadContextAsync()
     {
         DateOnly today = calendar.Today;
+        PrivateMinimum = await calendar.GetPrivateMinimumAsync();
         CatalogProducts = (await db.Products.AsNoTracking()
                 .Include(p => p.Images)
                 .Where(p => p.IsAvailable && p.PriceCents > 0)

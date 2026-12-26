@@ -2130,6 +2130,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<DateOnly?>("PrivacyLastUpdated")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("PrivatePickupMinimum")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("SeasonalThemeEnabled")
                         .HasColumnType("INTEGER");
 

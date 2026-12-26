@@ -2212,6 +2212,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<DateOnly?>("PrivacyLastUpdated")
                         .HasColumnType("date");
 
+                    b.Property<int?>("PrivatePickupMinimum")
+                        .HasColumnType("int");
+
                     b.Property<bool>("SeasonalThemeEnabled")
                         .HasColumnType("bit");
 

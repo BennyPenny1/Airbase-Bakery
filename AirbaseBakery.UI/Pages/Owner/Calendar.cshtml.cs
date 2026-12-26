@@ -21,6 +21,13 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
     [StringLength(400, ErrorMessage = "Pause message must be 400 characters or fewer.")]
     public string? OrdersPausedMessage { get; set; }
 
+    public const int MaxPrivateMinimum = 500;
+
+    /// <summary>Only posted by its own form.</summary>
+    [BindProperty]
+    [Range(1, MaxPrivateMinimum, ErrorMessage = "Enter a number from 1 to 500, or leave it blank for no minimum.")]
+    public int? PrivateMinimum { get; set; }
+
     [BindProperty]
     public DateOnly? From { get; set; }
 
@@ -161,6 +168,22 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         return RedirectToPage();
     }
 
+    public async Task<IActionResult> OnPostPrivateMinimumAsync()
+    {
+        if (!ModelState.IsValid)
+        {
+            (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
+            await LoadAsync();
+            return Page();
+        }
+
+        await calendar.SetPrivateMinimumAsync(PrivateMinimum);
+        TempData.Success(PrivateMinimum > 1
+            ? $"Saved. A private pickup date now needs at least {PrivateMinimum} bakes."
+            : "Saved. Private pickup dates have no smallest order.");
+        return RedirectToPage(null, null, null, "private-minimum");
+    }
+
     /// <summary>Form fallback for closing a range without JavaScript.</summary>
     public async Task<IActionResult> OnPostBlockAsync()
     {
@@ -253,6 +276,11 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
             {
                 TimeOff.Add(new DaysOffRange(day.Date, day.Date, [day.Id]));
             }
+        }
+
+        if (!ModelState.ContainsKey(nameof(PrivateMinimum)) && await calendar.GetPrivateMinimumAsync() is > 1 and var minimum)
+        {
+            PrivateMinimum = minimum;
         }
 
         FeedUrl = CalendarFeedController.FeedUrl(Request, await calendar.GetOrCreateFeedTokenAsync());
