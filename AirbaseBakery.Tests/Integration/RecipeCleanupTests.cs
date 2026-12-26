@@ -61,7 +61,7 @@ public class RecipeCleanupTests
         link.Rows.Where(r => r.Differs).Select(r => r.Name).Should().Equal("Flour", "Warm water");
         link.Stays.Should().Equal("Butter", "Bacon");
         (link.CostBefore, link.CostAfter).Should().Be((60, 55), "it takes a little less flour now");
-        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("See 1 suggestion");
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("1 suggestion to clean up");
         (await owner.GetStringAsync(Cleanup)).Should().Contain("Maple Bacon has the same dough as your Plain dough").And.Contain("Stays only in this bake");
 
         (await PostAsync(owner, "Accept", link.Key)).Location().Should().Be(Cleanup);
@@ -71,7 +71,7 @@ public class RecipeCleanupTests
         bake.RecipeIngredients.Select(l => (l.Name, l.Quantity)).Should().BeEquivalentTo([("Butter", 2m), ("Bacon", 1m)]);
         bake.UnitCostCents.Should().Be(55);
         (await FindAsync(factory)).Should().BeEmpty();
-        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("All tidy");
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("No doubles or mix-ups");
     }
 
     [Test]

@@ -47,7 +47,7 @@
     bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase) ||
                          path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
     string? planner = CurrentExact("/Owner/Planner", "/Owner/Labels", "/Owner/AiSetup");
-    string? cookbook = new[] { "/Owner/Cookbook", "/Owner/RecipePart", "/Owner/BakeRecipe", "/Owner/IngredientPrices", "/Owner/RecipeCleanup" }.Select(Current).FirstOrDefault(c => c is not null);
+    string? cookbook = new[] { "/Owner/Cookbook", "/Owner/RecipePart", "/Owner/BakeRecipe", "/Owner/IngredientPrices", "/Owner/RecipeCleanup", "/Owner/RecipeSplit" }.Select(Current).FirstOrDefault(c => c is not null);
     string? orders = CurrentExact("/Owner/Orders", "/Owner/VerifyOrder");
     bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase);
     bool isMessages = path.StartsWith("/Owner/Messages", StringComparison.OrdinalIgnoreCase);

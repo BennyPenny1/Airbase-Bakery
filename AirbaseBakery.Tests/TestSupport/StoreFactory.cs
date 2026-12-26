@@ -32,6 +32,7 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
     private readonly IEmailDelivery? emailDelivery;
     private readonly TimeProvider? clock;
     private readonly FakePhones? phones;
+    private readonly FakeAi? ai;
 
     /// <param name="settings">Configuration overrides; a null value clears the setting.</param>
     /// <param name="databasePath">A SQLite file to use instead of the default in-memory database.</param>
@@ -39,14 +40,17 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
     /// <param name="emailDelivery">Replaces the app's email sender, e.g. <see cref="FakeEmail"/>.</param>
     /// <param name="clock">Replaces the app's clock, e.g. <see cref="TestClock"/>.</param>
     /// <param name="phones">Receives notifications in place of the browsers' own services. Needs its settings too.</param>
+    /// <param name="ai">Answers in place of the AI services. Turn it on with <see cref="FakeAi.TurnedOnAsync"/>.</param>
     public StoreFactory(
         Dictionary<string, string?>? settings = null,
         string? databasePath = null,
         HttpMessageHandler? stripeHandler = null,
         IEmailDelivery? emailDelivery = null,
         TimeProvider? clock = null,
-        FakePhones? phones = null)
+        FakePhones? phones = null,
+        FakeAi? ai = null)
     {
+        this.ai = ai;
         this.phones = phones;
         this.clock = clock;
         this.stripeHandler = stripeHandler;
@@ -123,6 +127,11 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             if (phones is not null)
             {
                 services.AddHttpClient(PhoneNotices.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => phones);
+            }
+
+            if (ai is not null)
+            {
+                services.AddHttpClient(AiHelper.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => ai);
             }
 
             if (stripeHandler is not null)

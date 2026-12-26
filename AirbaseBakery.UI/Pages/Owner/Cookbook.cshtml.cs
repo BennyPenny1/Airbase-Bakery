@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.UI.Pages.Owner;
 
 /// <summary>Every recipe in one place: the bakes, and the doughs, fillings and icings they are made of.</summary>
-public class CookbookModel(StoreDbContext db, RecipeCleanup cleanup) : PageModel
+public class CookbookModel(StoreDbContext db, RecipeCleanup cleanup, RecipeSplitter splitter, AiHelper ai) : PageModel
 {
     /// <summary>Bakes by type. A type without any isn't there.</summary>
     public IReadOnlyList<IGrouping<ProductType, Product>> Bakes { get; private set; } = [];
@@ -16,6 +16,11 @@ public class CookbookModel(StoreDbContext db, RecipeCleanup cleanup) : PageModel
 
     /// <summary>How many suggestions there are to tidy up the recipes.</summary>
     public int Cleanups { get; private set; }
+
+    /// <summary>How many bakes have a list long enough to split.</summary>
+    public int LongRecipes { get; private set; }
+
+    public bool HasAi { get; private set; }
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
@@ -34,5 +39,7 @@ public class CookbookModel(StoreDbContext db, RecipeCleanup cleanup) : PageModel
                 .ToListAsync(cancellationToken))
             .ToLookup(p => p.Kind);
         Cleanups = (await cleanup.FindAsync(cancellationToken)).Count;
+        HasAi = await ai.IsOnAsync(cancellationToken);
+        LongRecipes = (await splitter.LongAsync(cancellationToken)).Count;
     }
 }

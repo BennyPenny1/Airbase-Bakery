@@ -19,20 +19,34 @@
     <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/IngredientPrices">Ingredient prices</a>
 </header>
 
-<section class="cookbook-cleanup" aria-labelledby="cleanup-heading">
-    <div>
-        <h2 id="cleanup-heading" class="h6 mb-1">Clean up recipes</h2>
-        <p class="small mb-0">Finds recipes that can share a dough, filling, icing or topping you've saved, doubles to merge, and ingredients written two ways. You choose what changes.</p>
-    </div>
+<div class="cookbook-cleanup">
     @if (Model.Cleanups > 0)
     {
-        <a class="btn btn-primary btn-sm" asp-page="/Owner/RecipeCleanup">See @Format.Count(Model.Cleanups, "suggestion")</a>
+        <a asp-page="/Owner/RecipeCleanup">@Format.Count(Model.Cleanups, "suggestion") to clean up your recipes</a>
     }
     else
     {
-        <span class="small text-muted">All tidy</span>
+        <span class="text-muted">No doubles or mix-ups in your recipes.</span>
     }
-</section>
+    <details>
+        <summary>Split long recipes with AI</summary>
+        <p>Looks for bakes with everything in one long list, and suggests which ingredients are the dough, filling, icing or topping. Then other bakes can use those parts too. It doesn't change any amounts, and you check it before anything is saved.</p>
+        @if (!Model.HasAi)
+        {
+            <p class="mb-0"><a asp-page="/Owner/AiSetup">Turn on the AI helper</a> first.</p>
+        }
+        else if (Model.LongRecipes == 0)
+        {
+            <p class="mb-0">There are no long lists right now.</p>
+        }
+        else
+        {
+            <form method="post" asp-page="/Owner/RecipeSplit" asp-page-handler="Look">
+                <button type="submit" class="btn btn-outline-primary btn-sm">Look at @Format.Count(Model.LongRecipes, "recipe")</button>
+            </form>
+        }
+    </details>
+</div>
 
 <div class="cookbook-bar">
     <input class="form-control" type="search" placeholder="Find a recipe or an ingredient" aria-label="Find a recipe or an ingredient" autocomplete="off" data-cookbook-search/>

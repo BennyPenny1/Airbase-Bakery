@@ -1,0 +1,44 @@
+.splits {
+    display: grid;
+    gap: var(--sp-5);
+    max-width: 56rem;
+}
+
+.split {
+    display: grid;
+    gap: var(--sp-4);
+    padding: var(--sp-4);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    overflow-wrap: anywhere;
+}
+
+.split__bake {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-3);
+    cursor: pointer;
+}
+
+.split__bake input {
+    flex: none;
+    margin: 0;
+}
+
+.split__bake span {
+    min-width: 0;
+}
+
+.split__parts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--sp-4);
+}
+
+.split__lines {
+    padding-top: var(--sp-2);
+}
+
+.split__lines li {
+    padding: 2px 0;
+}

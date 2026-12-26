@@ -1,0 +1,60 @@
+@page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@model RecipeSplitModel
+@{
+    ViewData["Title"] = "Split recipes into parts";
+    ViewData["OwnerBackUrl"] = Url.Page("/Owner/Cookbook");
+    ViewData["OwnerBackText"] = "Cookbook";
+    static string Text(RecipeLine line) => $"{Measures.ToMeasure(line.Quantity, line.Unit)} {line.Name}";
+}
+<header class="owner-page-header">
+    <div>
+        <h1 class="owner-page-title">Split recipes into parts</h1>
+        <p class="owner-page-subtitle">Suggested by AI, so check that each ingredient is in the right part. The amounts stay as they are. Untick what you don't want, and change any name.</p>
+    </div>
+</header>
+
+<form method="post" asp-page-handler="">
+    <div class="splits">
+        @for (int i = 0; i < Model.Suggestions.Count; i++)
+        {
+            RecipeSplit split = Model.Suggestions[i];
+            Product bake = Model.Bakes[split.BakeId];
+            List<ProductIngredient> stays = bake.RecipeIngredients.Where(l => !split.Parts.Any(p => p.LineIds.Contains(l.Id))).OrderBy(l => l.SortOrder).ToList();
+            <section class="split" aria-labelledby="split-@bake.Id">
+                <input type="hidden" name="Splits[@i].BakeId" value="@bake.Id"/>
+                <label class="split__bake">
+                    <input type="checkbox" class="form-check-input" name="Splits[@i].Use" value="true" checked/>
+                    <span class="h5 mb-0" id="split-@bake.Id">@bake.Name</span>
+                </label>
+                <div class="split__parts">
+                    @for (int j = 0; j < split.Parts.Count; j++)
+                    {
+                        SplitPart part = split.Parts[j];
+                        string prefix = $"Splits[{i}].Parts[{j}]";
+                        <div>
+                            <input type="hidden" name="@(prefix).Kind" value="@part.Kind"/>
+                            <label class="form-label" for="name-@i-@j">@part.Kind</label>
+                            <input class="form-control" id="name-@i-@j" name="@(prefix).Name" value="@part.Name" maxlength="@RecipePart.NameLimit" autocomplete="off"/>
+                            <ul class="split__lines list-unstyled mb-0">
+                                @foreach (ProductIngredient line in bake.RecipeIngredients.Where(l => part.LineIds.Contains(l.Id)).OrderBy(l => l.SortOrder))
+                                {
+                                    <li><input type="hidden" name="@(prefix).LineIds" value="@line.Id"/>@Text(line)</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </div>
+                @if (stays.Count > 0)
+                {
+                    <p class="small mb-0"><strong>Stays only in this bake:</strong> @string.Join(", ", stays.Select(Text))</p>
+                }
+            </section>
+        }
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        <button type="submit" class="btn btn-primary">Split the ticked ones</button>
+        <a class="btn btn-outline-primary" asp-page="/Owner/Cookbook">Cancel</a>
+    </div>
+</form>
