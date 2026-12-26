@@ -615,34 +615,6 @@
     margin: 0;
 }
 
-::deep .refills__form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-    width: 100%;
-    max-width: 440px;
-}
-
-.refills__input {
-    flex: 1 1 210px;
-    height: 2.75rem;
-    min-height: 2.75rem;
-    padding: 0.55rem 0.85rem;
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: 0px;
-    background: var(--color-surface);
-    color: var(--color-primary);
-    font-family: var(--font-2);
-    font-size: 1rem;
-    box-sizing: border-box;
-}
-
-::deep .refills__form .m-btn {
-    height: 2.75rem;
-    min-height: 2.75rem;
-    box-sizing: border-box;
-}
-
 .refills__tin-wrap {
     display: flex;
     flex-direction: column;
@@ -654,11 +626,6 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-}
-
-.refills__input:focus {
-    outline: 2px solid var(--color-secondary);
-    outline-offset: 2px;
 }
 
 .refills__terms {

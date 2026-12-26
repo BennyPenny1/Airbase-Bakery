@@ -322,25 +322,6 @@ public class SecurityHardeningTests
     }
 
     [Test]
-    public async Task EmailListSignupOnTheOrderPageIsLimited()
-    {
-        using var factory = new StoreFactory();
-        HttpClient client = factory.CreateBrowser();
-        var statuses = new List<HttpStatusCode>();
-        for (int i = 0; i < 11; i++)
-        {
-            using HttpResponseMessage response = await client.PostFormAsync(
-                "/Contact",
-                new Dictionary<string, string> { ["NotifyEmail"] = $"fan{i}@example.com" },
-                "/Catalog?handler=Subscribe");
-            statuses.Add(response.StatusCode);
-        }
-
-        statuses.Take(10).Should().OnlyContain(s => s == HttpStatusCode.Redirect);
-        statuses[10].Should().Be(HttpStatusCode.TooManyRequests);
-    }
-
-    [Test]
     public async Task PagesAreCompressed()
     {
         using var factory = new StoreFactory();

@@ -257,7 +257,7 @@ public sealed class SiteCopy
     [StringLength(600)]
     [Display(Name = "Pickup alerts body")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("Leave your email and I'll let you know when I'm baking next.")]
+    [DefaultText("I'll let you know when I'm baking next.")]
     public string? DropAlertsBody { get; set; }
 
     [StringLength(12)]

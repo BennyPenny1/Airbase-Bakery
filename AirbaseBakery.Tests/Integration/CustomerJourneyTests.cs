@@ -130,19 +130,6 @@ public class CustomerJourneyTests
         }
     }
 
-    [TestCase("x@y")]
-    [TestCase("zed@example")]
-    public async Task AlertsNeedAnAddressMailCanReach(string address)
-    {
-        using var factory = new StoreFactory();
-        HttpClient guest = factory.CreateBrowser();
-
-        using HttpResponseMessage page = await guest.PostFormAsync(
-            "/Catalog", new Dictionary<string, string> { ["NotifyEmail"] = address }, "/Catalog?handler=Subscribe");
-
-        Text(await page.Content.ReadAsStringAsync()).Should().Contain("Enter a full email address");
-    }
-
     [Test]
     public async Task RollsHeldByTheirOwnCheckoutCanStillBeAddedTo()
     {

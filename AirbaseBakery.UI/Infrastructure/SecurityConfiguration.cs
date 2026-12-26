@@ -124,19 +124,6 @@ internal static class SecurityConfiguration
                 }
 
                 string? handler = context.Request.Query["handler"].FirstOrDefault(); // the one the page uses
-                if (string.Equals(handler, "SubscribeAlerts", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(handler, "Subscribe", StringComparison.OrdinalIgnoreCase))
-                {
-                    return RateLimitPartition.GetFixedWindowLimiter(
-                        $"alerts:{ip}",
-                        _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = 10,
-                            Window = TimeSpan.FromMinutes(10),
-                            QueueLimit = 0
-                        });
-                }
-
                 // Every guest checkout holds rolls for a while, so one person can't be allowed to hold them all.
                 if (string.Equals(handler, "Checkout", StringComparison.OrdinalIgnoreCase))
                 {

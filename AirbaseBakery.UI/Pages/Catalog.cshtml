@@ -4,9 +4,11 @@
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
 @model CatalogModel
+@inject AirbaseBakery.UI.Infrastructure.AlertsPrompt Alerts
 @{
     ViewData["OrdersPaused"] = Model.OrdersPaused;
     ViewData["Title"] = "Order";
+    bool askForAlerts = await Alerts.IsNeededAsync(User);
     ViewData["Description"] = "See the lineup for each pickup date and reserve homemade cinnamon rolls from Airbase Bakery.";
 }
 
@@ -17,12 +19,15 @@
             <h1 id="catalog-heading" class="catalog-hero__title" site-text-for="Copy.CatalogHeading"></h1>
             <p class="catalog-hero__lead mb-0" site-text-for="Copy.CatalogSubtitle"></p>
         </div>
-        <div class="catalog-hero__actions">
-            <a class="m-btn-outline" href="#drop-alerts">
-                <icon name="bell" size="16"/>
-                <span>Get pickup alerts</span>
-            </a>
-        </div>
+        @if (askForAlerts)
+        {
+            <div class="catalog-hero__actions">
+                <a class="m-btn-outline" href="#drop-alerts">
+                    <icon name="bell" size="16"/>
+                    <span>Get pickup alerts</span>
+                </a>
+            </div>
+        }
     </div>
 </section>
 
@@ -269,33 +274,16 @@ else
     </section>
 }
 
-<!-- Pickup Date Notification Signup Card -->
-<section id="drop-alerts" class="drop-alert-band mb-4" aria-labelledby="drop-alerts-heading">
-    <div class="row align-items-center g-4">
-        <div class="col-lg-7">
-            <h2 id="drop-alerts-heading" class="drop-alert-band__title mb-2">Get emailed about new pickup dates and offers</h2>
-            <p class="drop-alert-band__copy mb-0">Unsubscribe in one click anytime.</p>
+@if (askForAlerts)
+{
+    <section id="drop-alerts" class="drop-alert-band mb-4" aria-labelledby="drop-alerts-heading">
+        <div>
+            <h2 id="drop-alerts-heading" class="drop-alert-band__title mb-2">Hear about new pickup dates and offers</h2>
+            <p class="drop-alert-band__copy mb-0">Get a notification on your phone. Turn it off anytime.</p>
         </div>
-        <div class="col-lg-5">
-            <form method="post" asp-page-handler="Subscribe" class="drop-alert-form">
-                @if (Model.SelectedPickup is not null)
-                {
-                    <input type="hidden" name="date" value="@Format.Iso(Model.SelectedPickup.PickupDay.Date)"/>
-                }
-                <label class="visually-hidden" asp-for="NotifyEmail">Email address</label>
-                <input class="m-field flex-grow-1"
-                       asp-for="NotifyEmail"
-                       type="email"
-                       placeholder="you@example.com"
-                       required/>
-                <button type="submit" class="m-btn flex-shrink-0">
-                    <span class="m-btn__label">Notify me</span>
-                </button>
-            </form>
-            <span asp-validation-for="NotifyEmail" class="text-danger fw-bold small d-block mt-2"></span>
-        </div>
-    </div>
-</section>
+        <partial name="/Pages/Shared/Partials/_AlertsPrompt.cshtml"/>
+    </section>
+}
 
 <!-- Sticky Order Bag Bar when user has items -->
 @if (Model.Cart.ItemCount > 0 && !Model.OrdersPaused)

@@ -106,6 +106,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CartCookie>();
 builder.Services.AddScoped<AirbaseBakery.UI.Pages.Owner.BakeRecipes>();
 builder.Services.AddScoped<AlertSignups>();
+builder.Services.AddScoped<AlertsPrompt>();
 builder.Services.AddScoped<GuestCustomer>();
 builder.Services.AddScoped<LiveCartService>();
 builder.Services.AddScoped<Attention>();

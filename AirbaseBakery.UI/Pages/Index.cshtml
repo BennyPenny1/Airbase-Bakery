@@ -4,6 +4,7 @@
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
 @model IndexModel
+@inject AirbaseBakery.UI.Infrastructure.AlertsPrompt Alerts
 @{
     ViewData["Title"] = "Homemade cinnamon rolls";
     ViewData["FullWidth"] = true;
@@ -11,6 +12,7 @@
     string? nextDateIso = nextDrop is not null ? Format.Iso(nextDrop.PickupDay.Date) : null;
     bool isEditing = AdminModeMiddleware.IsEditing(HttpContext);
     bool showRequestMode = nextDrop is null;
+    bool askForAlerts = isEditing || await Alerts.IsNeededAsync(User);
 }
 
 <!-- Band 1: Hero (Primary Navy Ground). Heading, photo, and pickup ticket. -->
@@ -279,7 +281,7 @@
     else
     {
         <div class="beans__empty">
-            <p class="m-text mb-3">Our next pickup lineup is being prepared. Request your favorite flavors for the next order or sign up for alerts below.</p>
+            <p class="m-text mb-3">Our next pickup lineup is being prepared. Request your favorite flavors for the next order@(askForAlerts ? " or sign up for alerts below" : string.Empty).</p>
             <div class="d-flex flex-wrap gap-3">
                 <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
                     <span class="m-btn__label">Request for next order</span>
@@ -365,7 +367,11 @@
 </section>
 
 <!-- Band 4: Drop Alerts / Next Bake Updates (Surface Parchment Ground) -->
-<section id="refills" class="refills" aria-labelledby="alerts-heading">
+@if (askForAlerts || Model.Testimonials.Count > 0)
+{
+<section id="refills" class="refills" aria-label="@(askForAlerts ? "Pickup alerts" : "Reviews")">
+    @if (askForAlerts)
+    {
     <div class="refills__top">
         <div class="refills__copy">
             <h2 id="alerts-heading" class="lockup lockup--left" data-8b-motion="lockup">
@@ -374,19 +380,7 @@
                 <span class="m-text-3">Pickup alerts</span>
             </h2>
             <p class="m-text" site-text-for="Copy.DropAlertsBody"></p>
-            <form class="refills__form" method="post" asp-page="/Catalog" asp-page-handler="Subscribe" asp-route-returnUrl="/#refills">
-                <label class="visually-hidden" for="home-notify-email">Email address</label>
-                <input class="refills__input"
-                       id="home-notify-email"
-                       name="NotifyEmail"
-                       type="email"
-                       autocomplete="email"
-                       placeholder="you@example.com"
-                       required/>
-                <button class="m-btn" type="submit">
-                    <span class="m-btn__label">Notify me</span>
-                </button>
-            </form>
+            <partial name="/Pages/Shared/Partials/_AlertsPrompt.cshtml"/>
         </div>
 
         <dl class="refills__terms" aria-label="How pickup alerts work">
@@ -400,7 +394,7 @@
             </div>
             <div>
                 <dt class="m-text-4">Zero spam</dt>
-                <dd>Unsubscribe in one click anytime</dd>
+                <dd>Turn it off anytime</dd>
             </div>
         </dl>
     </div>
@@ -437,6 +431,7 @@
             <stamp word-for="Copy.DropAlertsStampWord" top-for="Copy.DropAlertsStampTop" bottom-for="Copy.DropAlertsStampBottom"/>
         </div>
     </div>
+    }
 
     @if (Model.Testimonials.Count > 0)
     {
@@ -457,6 +452,7 @@
         </div>
     }
 </section>
+}
 
 <!-- Band 5: Contact & Pickup (Primary Navy Ground) -->
 <section id="visit" class="visit" aria-labelledby="visit-heading">

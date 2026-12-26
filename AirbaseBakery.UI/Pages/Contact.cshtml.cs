@@ -14,7 +14,6 @@ namespace AirbaseBakery.UI.Pages;
 
 public class ContactModel(
     StoreDbContext db,
-    AlertSignups signups,
     PickupScheduleService schedule,
     SiteCopyReader siteCopyReader,
     StoreConfigReader storeConfigReader,
@@ -33,9 +32,6 @@ public class ContactModel(
 
     [BindProperty]
     public ContactInput Input { get; set; } = new();
-
-    [BindProperty]
-    public AlertSignupInput AlertSignup { get; set; } = new();
 
     public ResolvedStoreConfig Store { get; private set; } = null!;
     public SiteCopy Copy { get; private set; } = new();
@@ -63,14 +59,6 @@ public class ContactModel(
         [Required(ErrorMessage = "Write your message.")]
         [StringLength(4000)]
         public string Message { get; set; } = string.Empty;
-    }
-
-    public class AlertSignupInput
-    {
-        [Required(ErrorMessage = "Enter your email address.")]
-        [FullEmail]
-        [StringLength(254)]
-        public string Email { get; set; } = string.Empty;
     }
 
     public async Task OnGetAsync()
@@ -106,23 +94,6 @@ public class ContactModel(
         await conversations.FromCustomerAsync(
             conversation, Input.Message, Url.EmailedLink("/Owner/Messages/Thread", new { id = conversation.Id }, site.Value));
         return RedirectToPage("/Messages/Thread", new { token = conversation.Token });
-    }
-
-    public async Task<IActionResult> OnPostSubscribeAlertsAsync()
-    {
-        ModelState.Clear();
-        TryValidateModel(AlertSignup, nameof(AlertSignup));
-        if (!ModelState.IsValid)
-        {
-            await LoadAsync();
-            return Page();
-        }
-
-        string? userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
-        TempData.Success(await signups.AddAsync(AlertSignup.Email, userId, Url)
-            ? "You're subscribed! I'll email you about new pickup dates and offers."
-            : AlertSignups.CheckEmail);
-        return RedirectToPage();
     }
 
     private async Task LoadAsync()

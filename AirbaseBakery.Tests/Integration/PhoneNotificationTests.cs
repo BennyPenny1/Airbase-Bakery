@@ -52,6 +52,31 @@ public class PhoneNotificationTests
     }
 
     [Test]
+    public async Task CustomersAreAskedToGetAlertsUntilTheyDo()
+    {
+        string[] pages = ["/", "/Catalog", "/Contact"];
+        using HttpClient visitor = shop.CreateBrowser();
+        foreach (string page in pages)
+        {
+            (await visitor.GetStringAsync(page)).Should().Contain("/Identity/Account/Register?returnUrl=%2FIdentity%2FAccount%2FManage%2FNotifications")
+                .And.NotContain("Turn on notifications").And.NotContain("you@example.com\"", "the site no longer asks for only an email");
+        }
+
+        using HttpClient jane = shop.CreateBrowser();
+        await jane.RegisterAsync(Jane, StoreFactory.CustomerPassword);
+        foreach (string page in pages)
+        {
+            (await jane.GetStringAsync(page)).Should().Contain("Turn on notifications").And.NotContain("Create an account");
+        }
+
+        await phones.TurnOnAsync(jane, Mine);
+        foreach (string page in pages)
+        {
+            (await jane.GetStringAsync(page)).Should().NotContain("Turn on notifications").And.NotContain("#drop-alerts").And.NotContain("alerts below");
+        }
+    }
+
+    [Test]
     public async Task TheOwnerChoosesWhatComesByEmailAndWhatComesByPhone()
     {
         using HttpClient owner = await shop.CreateOwnerBrowserAsync();

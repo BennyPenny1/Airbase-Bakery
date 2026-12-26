@@ -83,6 +83,11 @@
 }
 
 .drop-alert-band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4) var(--sp-5);
     background: var(--color-surface-brass);
     color: var(--color-primary);
     border: var(--hairline) solid var(--color-primary);
@@ -104,26 +109,6 @@
     font-size: var(--text-body);
     color: var(--color-primary);
     max-width: 52ch;
-}
-
-::deep .drop-alert-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-}
-
-::deep .drop-alert-form .m-field,
-::deep .drop-alert-form .m-btn {
-    height: 2.75rem;
-    min-height: 2.75rem;
-    box-sizing: border-box;
-}
-
-@media (min-width: 576px) {
-    ::deep .drop-alert-form {
-        flex-direction: row;
-        align-items: center;
-    }
 }
 
 .sticky-bag-bar {

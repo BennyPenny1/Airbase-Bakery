@@ -15,7 +15,6 @@ public class CatalogModel(
     StoreDbContext db,
     StoreCalendar calendar,
     PickupScheduleService schedule,
-    AlertSignups signups,
     LiveCartService liveCart,
     CartCookie cartCookie,
     GuestCustomer guest,
@@ -42,35 +41,9 @@ public class CatalogModel(
     public List<DateOnly> OtherCartDates { get; private set; } = [];
     public SiteCopy Copy { get; private set; } = new();
 
-    [BindProperty]
-    [Required(ErrorMessage = "Enter your email address.")]
-    [FullEmail]
-    [StringLength(254)]
-    public string? NotifyEmail { get; set; }
-
     public async Task OnGetAsync(DateOnly? date = null)
     {
         await LoadAsync(date);
-    }
-
-    public async Task<IActionResult> OnPostSubscribeAsync(DateOnly? date = null, string? returnUrl = null)
-    {
-        if (!ModelState.IsValid)
-        {
-            await LoadAsync(date);
-            return Page();
-        }
-
-        string? userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
-        TempData.Success(await signups.AddAsync(NotifyEmail!, userId, Url)
-            ? "You're on the list! I'll email you about new pickup dates and offers."
-            : AlertSignups.CheckEmail);
-        if (Url.IsLocalUrl(returnUrl))
-        {
-            return LocalRedirect(returnUrl);
-        }
-
-        return RedirectToPage(new { date = date is { } d ? Format.Iso(d) : null });
     }
 
     private async Task LoadAsync(DateOnly? requestedDate)

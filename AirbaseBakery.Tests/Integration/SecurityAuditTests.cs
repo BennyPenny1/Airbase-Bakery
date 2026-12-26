@@ -52,7 +52,10 @@ public class SecurityAuditTests
         });
         HttpClient browser = factory.CreateBrowser();
 
-        await browser.PostFormAsync("/Catalog", new Dictionary<string, string> { ["NotifyEmail"] = "kim@example.com" }, "/Catalog?handler=Subscribe");
+        await browser.PostFormAsync("/CustomRequest?reason=catalog", new Dictionary<string, string>
+        {
+            ["Input.Reason"] = "catalog", ["Input.Name"] = "Kim", ["Input.Email"] = "kim@example.com", ["Input.Description"] = "Pecan rolls", ["Input.EmailWhenOpen"] = "true"
+        });
         (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync())).IsSubscribed.Should().BeFalse();
         email.Sent.Should().ContainSingle(m => m.To == "kim@example.com" && m.Html!.Contains("kims-link"));
 
