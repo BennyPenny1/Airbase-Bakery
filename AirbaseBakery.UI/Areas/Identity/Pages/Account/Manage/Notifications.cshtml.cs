@@ -12,7 +12,8 @@ namespace AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage;
 public class NotificationsModel(
     UserManager<IdentityUser> userManager,
     PickupBroadcastService broadcast,
-    PhoneNotices phones) : PageModel
+    PhoneNotices phones,
+    PickupReminders reminders) : PageModel
 {
     [BindProperty]
     public bool NotifyNewPickupDates { get; set; }
@@ -20,6 +21,22 @@ public class NotificationsModel(
     /// <summary>New pickup dates and offers on their phone too, not only their own orders.</summary>
     [BindProperty]
     public bool PhoneNews { get; set; }
+
+    [BindProperty]
+    public int? TwoDaysBeforeHour { get; set; }
+
+    [BindProperty]
+    public int? DayBeforeHour { get; set; }
+
+    [BindProperty]
+    public int? SameDayHour { get; set; }
+
+    public IEnumerable<(string Field, string Label, int Days, int? Chosen)> ReminderRows =>
+    [
+        (nameof(TwoDaysBeforeHour), "2 days before", 2, TwoDaysBeforeHour),
+        (nameof(DayBeforeHour), "The day before", 1, DayBeforeHour),
+        (nameof(SameDayHour), "That morning", 0, SameDayHour)
+    ];
 
     public bool PhonesConfigured => phones.IsConfigured;
     public IReadOnlyList<PushDevice> Devices { get; private set; } = [];
@@ -38,6 +55,8 @@ public class NotificationsModel(
         Devices = await phones.DevicesAsync(user.Id);
         PhoneNews = Devices.Any(d => d.WantsNews);
         NotifyNewPickupDates = await broadcast.IsSubscribedAsync(user.Email);
+        PickupReminderChoice choice = await reminders.ChoiceAsync(user.Id);
+        (TwoDaysBeforeHour, DayBeforeHour, SameDayHour) = (choice.TwoDaysBeforeHour, choice.DayBeforeHour, choice.SameDayHour);
         return Page();
     }
 
@@ -49,6 +68,16 @@ public class NotificationsModel(
             return NotFound();
         }
 
+        var choice = new PickupReminderChoice
+        {
+            UserId = user.Id, TwoDaysBeforeHour = TwoDaysBeforeHour, DayBeforeHour = DayBeforeHour, SameDayHour = SameDayHour
+        };
+        if (!ModelState.IsValid || !choice.IsValid)
+        {
+            return BadRequest();
+        }
+
+        await reminders.SaveAsync(choice);
         await broadcast.SetUserSubscriptionAsync(user.Id, user.Email, NotifyNewPickupDates);
         await phones.SetNewsAsync(user.Id, PhoneNews);
         TempData.Success("Saved.");

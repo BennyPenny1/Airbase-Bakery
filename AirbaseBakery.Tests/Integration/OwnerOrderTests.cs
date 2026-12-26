@@ -41,7 +41,11 @@ public class OwnerOrderTests
         (await client.GetStringAsync("/Owner/Orders")).Should()
             .Contain($"Order #{orderId}")
             .And.Contain("$8.50")
-            .And.Contain("id=" + orderId + "&amp;status=Ready", "one click moves it on");
+            .And.NotContain("&amp;status=", "nobody can pick it up yet");
+
+        await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.PickupDate, new DateOnly(2020, 1, 1))));
+        (await client.GetStringAsync("/Owner/Orders")).Should()
+            .Contain("id=" + orderId + "&amp;status=Collected").And.Contain("id=" + orderId + "&amp;status=NoShow");
     }
 
     [Test]
@@ -89,15 +93,14 @@ public class OwnerOrderTests
     }
 
     [Test]
-    public async Task OwnerMovesAnOrderToReadyThenCollected()
+    public async Task OwnerMarksAnOrderPickedUp()
     {
         using var factory = new StoreFactory();
         (int orderId, _) = await SeedPaidOrderAsync(factory);
         HttpClient client = await factory.CreateOwnerBrowserAsync();
 
-        await SetStatusAsync(client, orderId, "Ready");
-        (await factory.QueryDbAsync(db => db.Orders.SingleAsync())).FulfillmentStatus.Should()
-            .Be(FulfillmentStatuses.Ready);
+        (await client.GetStringAsync("/Owner/Orders")).Should().NotContain("tell the customer").And.NotContain(">Picked up<", "the pickup date hasn't come yet");
+        (await SetStatusAsync(client, orderId, "Ready")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "orders aren't marked ready any more");
 
         await SetStatusAsync(client, orderId, "Collected");
         (await client.GetStringAsync("/Owner/Orders")).Should().Contain("Nothing here right now");

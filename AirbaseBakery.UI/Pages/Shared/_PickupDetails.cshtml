@@ -13,7 +13,7 @@
     }
     else if (Model.PaymentStatus == PaymentStatuses.Paid)
     {
-        <span>I'll email you when it's ready.</span>
+        <span>I'll message you with the time.</span>
     }
     @if (place.Where is not null)
     {
@@ -25,7 +25,7 @@
         <span class="pickup-details__how preserve-linebreaks">@place.Instructions</span>
     }
     @if (place.CancelRule is not null && (Model.PaymentStatus == PaymentStatuses.Pending ||
-                                          Model.PaymentStatus == PaymentStatuses.Paid && Model.FulfillmentStatus == FulfillmentStatuses.Pending))
+                                          Model.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(Model.FulfillmentStatus)))
     {
         <span class="pickup-details__how">@place.CancelRule</span>
     }

@@ -211,10 +211,6 @@ public class GuestCheckoutTests
             Text(await owner.GetStringAsync(page)).Should().MatchRegex("(?i)gail", page);
         }
 
-        email.Sent.Clear();
-        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Status&id=1&status=Ready");
-        email.Sent.Should().Contain(m => m.To == Address);
-
         string link = await LinkAsync();
         HttpResponseMessage ask = await factory.CreateBrowser().PostEmptyFormAsync(link, link.Replace("?", "?handler=Ask&"));
         ask.Location().Should().StartWith("/Messages/");

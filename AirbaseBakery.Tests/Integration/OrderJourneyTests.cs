@@ -10,23 +10,20 @@ namespace AirbaseBakery.Tests.Integration;
 public class OrderJourneyTests
 {
     [Test]
-    public async Task OneClickMarksTheDayReadyAndNamesAnyoneWhoCouldNotBeTold()
+    public async Task AnOrderMarkedReadyBeforeStillCountsAsOneToMake()
     {
         var email = new FakeEmail();
         using var factory = new StoreFactory(emailDelivery: email);
         await SeedAsync(factory, "a@example.com", "b@example.com");
+        await factory.WithDbAsync(db => db.Orders.Where(o => o.Id == 1).ExecuteUpdateAsync(s => s.SetProperty(o => o.FulfillmentStatus, FulfillmentStatuses.Ready)));
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        Text(await owner.GetStringAsync("/Owner/Orders")).Should().Contain("All 2 are ready");
 
-        email.Fail = true;
-        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=DayReady&day=2099-01-01");
-        Text(await owner.GetStringAsync("/Owner/Orders?tab=ready")).Should().Contain("2 emails didn't send").And.Contain("doesn't know it's ready yet");
-        Text(await owner.GetStringAsync("/Owner")).Should().Contain("customers didn't get their order email");
+        string page = Text(await owner.GetStringAsync("/Owner/Orders"));
 
-        email.Fail = false;
-        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Tell&id=1");
-        email.Sent.Should().ContainSingle().Which.To.Should().Be("a@example.com");
-        (await factory.QueryDbAsync(db => db.Orders.CountAsync(o => o.ReadyEmailSentAt != null))).Should().Be(1);
+        page.Should().Contain("To make (2)").And.Contain("Order #1").And.Contain("Order #2").And.NotContain("Waiting for pickup").And.NotContain("tell everyone");
+        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=DayCollected&day=2099-01-01");
+        (await factory.QueryDbAsync(db => db.Orders.CountAsync(o => o.FulfillmentStatus == FulfillmentStatuses.Collected))).Should().Be(2);
+        email.Sent.Should().BeEmpty();
     }
 
     [Test]
@@ -47,7 +44,7 @@ public class OrderJourneyTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Status&id=1&status=Collected");
         (await RequestStatusAsync(factory)).Should().Be(CustomRequestStatuses.Completed);
-        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Status&id=1&status=Ready");
+        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Status&id=1&status=Pending");
         (await RequestStatusAsync(factory)).Should().Be(CustomRequestStatuses.Paid);
     }
 

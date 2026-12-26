@@ -37,6 +37,8 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<PickupDayItem> PickupDayItems => Set<PickupDayItem>();
     public DbSet<PickupSubscriber> PickupSubscribers => Set<PickupSubscriber>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+    public DbSet<PickupReminderChoice> PickupReminderChoices => Set<PickupReminderChoice>();
+    public DbSet<SentReminder> SentReminders => Set<SentReminder>();
     public DbSet<SeasonMessage> SeasonMessages => Set<SeasonMessage>();
     public DbSet<EmailCampaign> EmailCampaigns => Set<EmailCampaign>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
@@ -122,6 +124,14 @@ public class StoreDbContext : IdentityDbContext
             .WithMany()
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<PickupReminderChoice>()
+            .HasOne<Microsoft.AspNetCore.Identity.IdentityUser>()
+            .WithOne()
+            .HasForeignKey<PickupReminderChoice>(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<SentReminder>().HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<SentReminder>().HasIndex(x => new { x.OrderId, x.PickupDate, x.DaysBefore }).IsUnique();
 
         builder.Entity<EmailCampaign>()
             .HasOne(x => x.PickupDay)

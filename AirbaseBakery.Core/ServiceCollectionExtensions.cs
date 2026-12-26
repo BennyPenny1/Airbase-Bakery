@@ -71,6 +71,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<OrderNotifications>();
         services.AddScoped<PromoMailing>();
         services.AddScoped<SeasonMessages>();
+        services.AddScoped<PickupReminders>();
         services.AddScoped<OrderProgress>();
         services.AddScoped<StripeRefunds>();
         services.AddScoped<StripeWebhook>();

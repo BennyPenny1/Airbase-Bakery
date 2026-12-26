@@ -166,12 +166,11 @@ public class PhoneNotificationTests
         FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine), theirs = await phones.TurnOnAsync(sam, Mine);
         int id = await AddOrderAsync(await IdOfAsync(Jane));
 
-        await UseAsync<OrderNotifications>(n => n.SendReadyForPickupAsync(id));
         await UseAsync<OrderNotifications>(n => n.SendPickupChangedAsync(StoreFactory.OpenPickupDate));
         await UseAsync<OrderNotifications>(n => n.SendRefundConfirmationAsync(id, 1250));
 
-        hers.Shown.Select(s => s.Title).Should().Equal("Your order is ready for pickup", "Your pickup details changed", "Your refund is on its way");
-        hers.Shown[2].Body.Should().Contain("$12.50");
+        hers.Shown.Select(s => s.Title).Should().Equal("Your pickup details changed", "Your refund is on its way");
+        hers.Shown[1].Body.Should().Contain("$12.50");
         (await jane.GetAsync(hers.Shown[0].Url)).StatusCode.Should().Be(HttpStatusCode.OK);
         theirs.Shown.Should().BeEmpty();
     }

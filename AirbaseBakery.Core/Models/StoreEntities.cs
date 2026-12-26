@@ -304,10 +304,13 @@ public static class PaymentStatuses
 public static class FulfillmentStatuses
 {
     public const string Pending = "Pending";
+
+    /// <summary>No longer set. Older orders that have it still count as <see cref="Pending"/>.</summary>
     public const string Ready = "Ready";
+
     public const string Collected = "Collected";
     public const string NoShow = "NoShow";
-    public static readonly IReadOnlyList<string> All = [Pending, Ready, Collected, NoShow];
+    public static readonly IReadOnlyList<string> All = [Pending, Collected, NoShow];
 
     /// <summary>Still to be handed over.</summary>
     public static readonly IReadOnlyList<string> Open = [Pending, Ready];

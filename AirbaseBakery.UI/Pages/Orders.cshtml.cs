@@ -20,7 +20,8 @@ public class OrdersModel(
     StripePaymentIntents stripe,
     OrderConfirmationService confirmations,
     PickupScheduleService schedule,
-    CartCookie cart) : PageModel
+    CartCookie cart,
+    PickupReminders reminders) : PageModel
 {
     public List<Order> Orders { get; private set; } = [];
     public Dictionary<int, (bool CanSelfRefund, DateOnly? Deadline)> RefundEligibility { get; private set; } = [];
@@ -31,6 +32,12 @@ public class OrdersModel(
     /// <summary>Custom requests still waiting for a price.</summary>
     public List<CustomRequest> OpenRequests { get; private set; } = [];
     public bool HasOpenPickupDate { get; private set; }
+
+    /// <summary>When reminders come for their next pickup. Null when they're off.</summary>
+    public string? ReminderTimes { get; private set; }
+
+    /// <summary>They have a paid order still to pick up.</summary>
+    public bool HasPickup { get; private set; }
 
     private static bool Upcoming(Order order) =>
         order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Pending && FulfillmentStatuses.Open.Contains(order.FulfillmentStatus);
@@ -80,6 +87,8 @@ public class OrdersModel(
             .OrderBy(r => r.Id)
             .ToListAsync(cancellationToken);
 
+        HasPickup = Orders.Any(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) && o.PickupDate >= calendar.Today);
+        ReminderTimes = HasPickup ? PickupReminders.Describe(await reminders.ChoiceAsync(customerId, cancellationToken)) : null;
         HasOpenPickupDate = Orders.Count > 0 && await NextOpenDateAsync(cancellationToken) is not null;
     }
 

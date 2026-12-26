@@ -140,7 +140,7 @@ public class OwnerJourneyTests
     }
 
     [Test]
-    public async Task AMissingConfirmationIsSentEvenAfterTheOrderIsReady()
+    public async Task AMissingConfirmationIsSentOnce()
     {
         var email = new FakeEmail();
         using StoreFactory factory = Create(email);
@@ -148,8 +148,6 @@ public class OwnerJourneyTests
         await factory.WithDbAsync(async db =>
         {
             Order order = Paid(await db.Users.Where(u => u.Email == "mine@example.com").Select(u => u.Id).SingleAsync(), StoreFactory.OpenPickupDate);
-            order.FulfillmentStatus = FulfillmentStatuses.Ready;
-            order.ReadyEmailSentAt = DateTimeOffset.UtcNow;
             db.Orders.Add(order);
             await db.SaveChangesAsync();
         });
@@ -162,7 +160,7 @@ public class OwnerJourneyTests
     }
 
     [Test]
-    public async Task ADayThatHasPassedIsClosedInOneClickWithoutTellingAnyoneItIsReady()
+    public async Task ADayThatHasPassedIsClosedInOneClickWithoutEmailingAnyone()
     {
         var email = new FakeEmail();
         using StoreFactory factory = Create(email);
@@ -173,7 +171,7 @@ public class OwnerJourneyTests
         });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         string late = Text(await owner.GetStringAsync(Orders + "?tab=late"));
-        late.Should().Contain("Everyone picked up").And.NotContain("tell everyone").And.NotContain("Ready: tell the customer");
+        late.Should().Contain("Everyone picked up");
 
         await owner.PostEmptyFormAsync(Orders + "?tab=late", Orders + "?handler=DayCollected&day=2020-01-01&tab=late");
 
@@ -182,7 +180,7 @@ public class OwnerJourneyTests
     }
 
     [Test]
-    public async Task UndoingAPickupGoesBackToWhereTheOrderWas()
+    public async Task UndoingAPickupPutsTheOrderBackOnTheListToMake()
     {
         using StoreFactory factory = Create(new FakeEmail());
         await factory.WithDbAsync(async db =>
@@ -195,7 +193,7 @@ public class OwnerJourneyTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
         Text(await owner.GetStringAsync(Orders + "?tab=all")).Should()
-            .Contain("id=1&status=Pending", "they were never told it was ready, so undoing must not tell them");
+            .Contain("id=1&status=Pending");
     }
 
     [Test]

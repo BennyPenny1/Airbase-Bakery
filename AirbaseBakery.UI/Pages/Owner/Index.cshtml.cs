@@ -31,7 +31,6 @@ public class IndexModel(
         string ToBake,
         IReadOnlyList<(string Name, int Rolls)> Flavors,
         int OrderCount,
-        int ReadyCount,
         int CollectedCount,
         int NoteCount)
     {
@@ -53,7 +52,7 @@ public class IndexModel(
     {
         Status = await PickupDateStatus.LoadAsync(calendar);
         OrdersToPrepare = await db.Orders.CountAsync(o =>
-            o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending);
+            o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
         SubscriberCount = await db.PickupSubscribers.CountAsync(s => s.IsSubscribed);
         Waiting = await GetWaitingAsync();
         Revenue30Days = await GetRecentSalesAsync();
@@ -70,7 +69,7 @@ public class IndexModel(
             o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) && o.PickupDate < today);
         DateOnly tomorrow = today.AddDays(1);
         List<DateOnly> soon = await db.Orders
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.FulfillmentStatus == FulfillmentStatuses.Pending &&
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) &&
                         (o.PickupDate == today || o.PickupDate == tomorrow))
             .Select(o => o.PickupDate)
             .ToListAsync();
@@ -149,7 +148,6 @@ public class IndexModel(
             BakeCount.OfOrdered(orders.SelectMany(o => o.Bakes), types),
             flavors,
             orders.Count,
-            orders.Count(o => o.FulfillmentStatus == FulfillmentStatuses.Ready),
             orders.Count(o => o.FulfillmentStatus == FulfillmentStatuses.Collected),
             orders.Count(o => !string.IsNullOrWhiteSpace(o.CustomerNotes)));
     }

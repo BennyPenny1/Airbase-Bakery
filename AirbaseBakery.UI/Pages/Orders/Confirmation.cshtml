@@ -5,7 +5,6 @@
     ViewData["Title"] = $"Order #{Model.Order.Id} confirmation";
     string fulfillmentLabel = Model.Order.FulfillmentStatus switch
     {
-        FulfillmentStatuses.Ready => "Ready for pickup",
         FulfillmentStatuses.Collected => "Picked up",
         FulfillmentStatuses.NoShow => "Not picked up",
         _ => "Confirmed"

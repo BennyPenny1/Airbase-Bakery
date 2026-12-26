@@ -65,13 +65,12 @@
                         <li><strong>@rolls</strong><span>@name</span></li>
                     }
                 </ul>
-                @if (bake.NoteCount + bake.ReadyCount + bake.CollectedCount > 0)
+                @if (bake.NoteCount + bake.CollectedCount > 0)
                 {
                     <p class="small mb-0 mt-2">
                         @string.Join(" · ", new[]
                         {
                             bake.NoteCount > 0 ? $"{bake.NoteCount} with a customer note" : null,
-                            bake.ReadyCount > 0 ? $"{bake.ReadyCount} ready" : null,
                             bake.CollectedCount > 0 ? $"{bake.CollectedCount} picked up" : null
                         }.OfType<string>())
                     </p>

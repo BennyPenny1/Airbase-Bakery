@@ -26,7 +26,6 @@ public class OrdersModel(
     IOptions<StripeOptions> site) : PageModel
 {
     public const string ToPrepare = "prepare";
-    public const string Waiting = "ready";
     public const string Untold = "email";
     public const string Late = "late";
     public const string All = "all";
@@ -77,7 +76,6 @@ public class OrdersModel(
 
     /// <summary>Counts shown on the filter tabs.</summary>
     public int ToPrepareCount { get; private set; }
-    public int WaitingCount { get; private set; }
     public HashSet<int> UntoldIds { get; private set; } = [];
     public DateOnly Today => calendar.Today;
 
@@ -86,9 +84,7 @@ public class OrdersModel(
     public async Task<IActionResult> OnGetAsync()
     {
         ToPrepareCount = await db.Orders.CountAsync(x =>
-            x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus == FulfillmentStatuses.Pending);
-        WaitingCount = await db.Orders.CountAsync(x =>
-            x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus == FulfillmentStatuses.Ready);
+            x.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(x.FulfillmentStatus));
         UntoldIds = [.. await progress.UntoldAsync()];
 
         if (Tab == Payments)
@@ -107,7 +103,6 @@ public class OrdersModel(
         }
         else
         {
-            string stage = Tab == Waiting ? FulfillmentStatuses.Ready : FulfillmentStatuses.Pending;
             query = Tab switch
             {
                 All => Matching(query).OrderByDescending(x => x.Id),
@@ -117,7 +112,7 @@ public class OrdersModel(
                 NoCost => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && x.Items.Any(i => !i.IsFee && i.UnitCostCents == null))
                     .OrderByDescending(x => x.Id),
                 Untold => query.Where(x => UntoldIds.Contains(x.Id)).OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
-                _ => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && x.FulfillmentStatus == stage)
+                _ => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(x.FulfillmentStatus))
                     .OrderBy(x => x.PickupDate)
                     .ThenBy(x => x.Id)
             };
@@ -132,7 +127,7 @@ public class OrdersModel(
             Orders.RemoveAt(HistoryLimit);
         }
 
-        if (PickupDate is not null || Tab is not (All or NoCost or Waiting or Untold or Late))
+        if (PickupDate is not null || Tab is not (All or NoCost or Untold or Late))
         {
             Dictionary<int, ProductType> types = await db.Products.ToDictionaryAsync(p => p.Id, p => p.Type);
             ToBake = BakeCount.OfOrdered(Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid).SelectMany(o => o.Bakes), types);
@@ -183,52 +178,21 @@ public class OrdersModel(
             return NotFound();
         }
 
-        OrderProgress.Result result = await progress.SetAsync(id, status);
-        if (result.NotTold.Count > 0)
+        await progress.SetAsync(id, status);
+        TempData.Success(status switch
         {
-            TempData.Error($"Order #{id} is ready, but the email to the customer didn't send. Try \"Tell them it's ready\" or message them.");
-        }
-        else
-        {
-            TempData.Success(status switch
-            {
-                FulfillmentStatuses.Ready => $"Order #{id} is ready, and the customer knows.",
-                FulfillmentStatuses.Collected => $"Order #{id} is picked up. All done!",
-                FulfillmentStatuses.NoShow => $"Order #{id} is marked as not picked up. You can still refund it if you like.",
-                _ => $"Order #{id} is back on the list to make."
-            });
-        }
+            FulfillmentStatuses.Collected => $"Order #{id} is picked up. All done!",
+            FulfillmentStatuses.NoShow => $"Order #{id} is marked as not picked up. You can still refund it if you like.",
+            _ => $"Order #{id} is back on the list to make."
+        });
 
         return BackToList();
     }
 
-    /// <summary>Marks a whole day's bake as ready in one go.</summary>
-    public async Task<IActionResult> OnPostDayReadyAsync(DateOnly day)
-    {
-        OrderProgress.Result result = await progress.SetDayReadyAsync(day);
-        if (result.Changed == 0)
-        {
-            return BackToList(); // a second click: the first one did it
-        }
-
-        string orders = result.Changed == 1 ? "1 order is" : $"{result.Changed} orders are";
-        if (result.NotTold.Count > 0)
-        {
-            TempData.Error($"{orders} ready, but {result.NotTold.Count} email{(result.NotTold.Count == 1 ? "" : "s")} didn't send: {string.Join(", ", result.NotTold.Select(n => "#" + n))}.");
-        }
-        else
-        {
-            TempData.Success($"{orders} ready, and every customer knows.");
-        }
-
-        return BackToList();
-    }
-
-    /// <summary>Clears a day that has passed in one go.</summary>
+    /// <summary>Clears a whole day in one go.</summary>
     public async Task<IActionResult> OnPostDayCollectedAsync(DateOnly day)
     {
-        OrderProgress.Result result = await progress.SetDayCollectedAsync(day);
-        if (result.Changed > 0)
+        if (await progress.SetDayCollectedAsync(day) > 0)
         {
             TempData.Success($"{Format.MonthDay(day)} is all done.");
         }
@@ -236,7 +200,7 @@ public class OrdersModel(
         return BackToList();
     }
 
-    /// <summary>Sends whichever customer email is missing.</summary>
+    /// <summary>Sends the confirmation the customer never got.</summary>
     public async Task<IActionResult> OnPostTellAsync(int id)
     {
         Order? order = await db.Orders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.PaymentStatus == PaymentStatuses.Paid);
@@ -245,17 +209,13 @@ public class OrdersModel(
             return NotFound();
         }
 
-        bool readyMissing = order is { FulfillmentStatus: FulfillmentStatuses.Ready, ReadyEmailSentAt: null };
-        if (!readyMissing && order.CustomerConfirmationSentAt is not null)
+        if (order.CustomerConfirmationSentAt is not null)
         {
             TempData.Success($"The customer for order #{id} already knows.");
             return BackToList();
         }
 
-        bool sent = readyMissing
-            ? await notifications.SendReadyForPickupAsync(id)
-            : await notifications.SendCustomerOrderConfirmationAsync(id, site.Value.PublicOrigin);
-        if (sent)
+        if (await notifications.SendCustomerOrderConfirmationAsync(id, site.Value.PublicOrigin))
         {
             TempData.Success($"Sent. The customer for order #{id} knows now.");
         }

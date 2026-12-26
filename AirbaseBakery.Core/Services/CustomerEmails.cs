@@ -75,24 +75,6 @@ public static partial class CustomerEmails
         return Message(to, $"Order #{order.Id} confirmed — code {code}", text, $"Order #{order.Id} is confirmed", html, look);
     }
 
-    public static EmailMessage ReadyForPickup(Order order, string to, PickupPlace place, EmailLook look)
-    {
-        var text = new List<string>
-        {
-            $"Good news! Your Airbase Bakery order #{order.Id} is ready for pickup.",
-            $"Pickup: {When(order, place)}",
-            "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {x.Quantity} x {x.ProductName}"))
-        };
-        string html = EmailLayout.Paragraph($"Good news! Your order #{order.Id} is ready for pickup.") +
-                      EmailLayout.Note("Pickup", When(order, place)) +
-                      EmailLayout.Table(order.Items.Select(x => (x.ProductName, $"× {x.Quantity}")));
-        AddDirections(text, ref html, place);
-        const string thanks = "Thank you for ordering from Airbase Bakery!";
-        text.Add(thanks);
-        html += EmailLayout.Paragraph(thanks);
-        return Message(to, $"Your Airbase Bakery order #{order.Id} is ready for pickup!", text, "Your order is ready", html, look);
-    }
-
     public static EmailMessage MessageForCustomer(Conversation conversation, string body, string url, EmailLook look)
     {
         const string how = "Use the button to answer, so everything stays in one place.";
@@ -337,6 +319,45 @@ public static partial class CustomerEmails
         text.Add(help);
         html += EmailLayout.Paragraph(help);
         return Message(to, $"New pickup details for {LongDate(order.PickupDate)}", text, "Your pickup details have changed", html, look);
+    }
+
+    /// <summary>Where a customer changes when reminders come.</summary>
+    public const string ReminderSettingsPath = "/Identity/Account/Manage/Notifications";
+
+    public static string ReminderTitle(Order order, int daysBefore) => daysBefore switch
+    {
+        0 => "Your pickup is today",
+        1 => "Your pickup is tomorrow",
+        _ => $"Your pickup is on {order.PickupDate.ToString("dddd", CultureInfo.GetCultureInfo("en-US"))}"
+    };
+
+    public static EmailMessage PickupReminder(Order order, string to, int daysBefore, string? orderUrl, string? settingsUrl, PickupPlace place, EmailLook look)
+    {
+        string title = ReminderTitle(order, daysBefore);
+        string intro = $"Just a reminder about order #{order.Id}. {title}.";
+        var text = new List<string>
+        {
+            intro,
+            $"Pickup: {When(order, place)}",
+            "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {x.Quantity} x {x.ProductName}"))
+        };
+        string html = EmailLayout.Paragraph(intro) +
+                      EmailLayout.Note("Pickup", When(order, place)) +
+                      EmailLayout.Table(order.Items.Select(x => (x.ProductName, $"× {x.Quantity}")));
+        AddDirections(text, ref html, place);
+        if (orderUrl is not null)
+        {
+            text.Add($"Your pickup code:\n{orderUrl}");
+            html += EmailLayout.Button(orderUrl, "Show my pickup code");
+        }
+
+        if (settingsUrl is not null)
+        {
+            text.Add($"Change when I remind you: {settingsUrl}");
+            html += $"""<p style="margin:22px 0 0;font-size:13px;">{EmailLayout.Link(settingsUrl, "Change when I remind you")}</p>""";
+        }
+
+        return Message(to, title, text, title, html, look);
     }
 
     private static string When(Order order, PickupPlace place) =>

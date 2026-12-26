@@ -1163,6 +1163,26 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.ToTable("PickupDayItems");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PickupReminderChoice", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("DayBeforeHour")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SameDayHour")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TwoDaysBeforeHour")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("PickupReminderChoices");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.PickupSubscriber", b =>
                 {
                     b.Property<int>("Id")
@@ -1784,6 +1804,34 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.HasKey("SeasonKey");
 
                     b.ToTable("SeasonMessages");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.SentReminder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DaysBefore")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("PickupDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "PickupDate", "DaysBefore")
+                        .IsUnique();
+
+                    b.ToTable("SentReminders");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.SiteCopy", b =>
@@ -2565,6 +2613,15 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PickupReminderChoice", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithOne()
+                        .HasForeignKey("AirbaseBakery.Core.Models.PickupReminderChoice", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.ProductImage", b =>
                 {
                     b.HasOne("AirbaseBakery.Core.Models.Product", "Product")
@@ -2625,6 +2682,15 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .IsRequired();
 
                     b.Navigation("Part");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.SentReminder", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

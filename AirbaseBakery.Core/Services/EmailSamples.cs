@@ -24,7 +24,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
         new("paid-customers", "Update for paid customers", "You send it for one pickup date from this page"),
         new("order-confirmed", "Order confirmed", "Right after a customer pays"),
         new("request-received", "Request received", "Right after someone sends a custom request"),
-        new("ready", "Ready for pickup", "When you mark an order ready"),
+        new("reminder", "Pickup reminder", "The day before pickup at 6 PM, or when the customer chose"),
         new("message", "Message from you", "When you write to a customer"),
         new("refund", "Refund", "When an order is cancelled or refunded"),
         new("custom-approved", "Custom request approved", "When you approve a request and set its price"),
@@ -70,7 +70,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
     private EmailMessage Write(string key, string to, string origin, EmailLook look)
     {
         const string name = "Alex";
-        DateOnly pickup = calendar.Today.AddDays(7);
+        DateOnly pickup = calendar.Today.AddDays(key == "reminder" ? 1 : 7);
         var order = new Order
         {
             Id = 1024,
@@ -110,8 +110,8 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                 return CustomerEmails.OrderConfirmed(order, to, name, "SAMPLE-1024", origin + SamplePath, SamplePlace, look);
             case "request-received":
                 return CustomerEmails.RequestReceived(to, origin + SamplePath, look);
-            case "ready":
-                return CustomerEmails.ReadyForPickup(order, to, SamplePlace, look);
+            case "reminder":
+                return CustomerEmails.PickupReminder(order, to, 1, origin + SamplePath, origin + CustomerEmails.ReminderSettingsPath, SamplePlace, look);
             case "message":
                 return CustomerEmails.MessageForCustomer(
                     new Conversation { Name = name, Email = to, Topic = $"Order #{order.Id}" },

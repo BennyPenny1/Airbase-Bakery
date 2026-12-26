@@ -61,12 +61,12 @@ Each order, custom request and flavor request has one conversation; the contact 
 
 - A customer's message emails `Email:Owner` once, then stays quiet until the owner answers or marks it done.
 - The owner's reply is emailed to the customer.
-- Customers are also emailed when they order, when a custom request arrives, is priced or is declined, when an order is ready, and when it is refunded here (not in Stripe's dashboard).
+- Customers are also emailed when they order, before their pickup (`PickupReminders`: the evening before, or the times they chose under Notifications), when a custom request arrives, is priced or is declined, and when an order is refunded here (not in Stripe's dashboard).
 - The owner is also emailed about new custom requests, paid custom orders, and once when ordering for a pickup date closes.
 
-`Attention` counts what is waiting, for the menu, header and dashboard alike. Orders whose confirmation or ready email never went out are counted there, with a button to send it.
+`Attention` counts what is waiting, for the menu, header and dashboard alike. Orders whose confirmation email never went out are counted there, with a button to send it.
 
-The code is in `Conversations`, `OrderProgress`, `OrderNotifications` and `CustomerEmails` in `AirbaseBakery.Core/Services`, and `Attention` in `AirbaseBakery.UI/Infrastructure`. Change an order's progress only through `OrderProgress`, so the customer is always told.
+The code is in `Conversations`, `OrderProgress`, `OrderNotifications` and `CustomerEmails` in `AirbaseBakery.Core/Services`, and `Attention` in `AirbaseBakery.UI/Infrastructure`. Change an order's progress only through `OrderProgress`, so a custom order's request stays in step.
 
 ## Accounts
 

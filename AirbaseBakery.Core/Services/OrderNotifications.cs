@@ -16,7 +16,7 @@ public sealed record PromoEmailResult(int Sent, int Failed, string? Error, IRead
 /// Sends targeted bakery notifications:
 /// - Owner: new custom bake / custom date requests, paid custom orders, and pickup-window closed baking summaries
 ///   (never spams the owner for every individual regular pickup order).
-/// - Customers: ready-for-pickup notices, custom order quote approvals/declines, and refund confirmations.
+/// - Customers: pickup reminders, custom order quote approvals/declines, and refund confirmations.
 /// </summary>
 public class OrderNotifications(
     StoreDbContext db,
@@ -449,41 +449,6 @@ public class OrderNotifications(
         }
     }
 
-    /// <summary>Emails the customer when their order is marked ready for pickup. Returns true if sent.</summary>
-    public async Task<bool> SendReadyForPickupAsync(int orderId, CancellationToken cancellationToken = default)
-    {
-        Order? order = await db.Orders
-            .Include(x => x.Items)
-            .FirstOrDefaultAsync(x => x.Id == orderId && x.PaymentStatus == PaymentStatuses.Paid, cancellationToken);
-        if (order is null)
-        {
-            return false;
-        }
-
-        (string? customerEmail, _, _) = await ResolveCustomerAsync(order, cancellationToken);
-        if (string.IsNullOrWhiteSpace(customerEmail))
-        {
-            return false;
-        }
-
-        await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
-            "Your order is ready for pickup", $"Order #{order.Id}. Tap to see where and when.", Order.PassPath(order.Id, null), $"ready-{order.Id}"));
-        try
-        {
-            await email.SendAsync(
-                CustomerEmails.ReadyForPickup(order, customerEmail, await places.FindAsync(order, cancellationToken), await brand.GetLookAsync(cancellationToken)),
-                cancellationToken);
-            order.ReadyEmailSentAt = clock.GetUtcNow();
-            await db.SaveChangesAsync(cancellationToken);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Ready-for-pickup email failed for order {OrderId}", order.Id);
-            return false;
-        }
-    }
-
     /// <summary>Emails everyone still to collect on a day whose hours, place or instructions changed.</summary>
     /// <returns>How many were told, out of how many.</returns>
     public async Task<(int Told, int Orders)> SendPickupChangedAsync(DateOnly date, CancellationToken cancellationToken = default)
@@ -519,6 +484,53 @@ public class OrderNotifications(
         }
 
         return (failures.Count(f => f is null), orders.Count);
+    }
+
+    /// <summary>Reminds a customer that their pickup is coming up. Returns true if the email went out.</summary>
+    public async Task<bool> SendPickupReminderAsync(int orderId, int daysBefore, string? origin, CancellationToken cancellationToken = default)
+    {
+        if (email is UnconfiguredEmailDelivery)
+        {
+            return false;
+        }
+
+        Order? order = await db.Orders.AsNoTracking()
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid, cancellationToken);
+        if (order is null)
+        {
+            return false;
+        }
+
+        (string? customerEmail, _, string? guestPath) = await ResolveCustomerAsync(order, cancellationToken);
+        if (string.IsNullOrWhiteSpace(customerEmail))
+        {
+            return false;
+        }
+
+        string? site = string.IsNullOrWhiteSpace(origin) ? null : origin.TrimEnd('/');
+        try
+        {
+            await email.SendAsync(
+                CustomerEmails.PickupReminder(
+                    order,
+                    customerEmail,
+                    daysBefore,
+                    site is null ? null : site + (guestPath ?? Order.PassPath(order.Id, null)),
+                    site is null || guestPath is not null ? null : site + CustomerEmails.ReminderSettingsPath,
+                    await places.FindAsync(order, cancellationToken),
+                    await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"reminder-{order.Id}-{order.PickupDate:yyyyMMdd}-{daysBefore}" },
+                cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Failed to send the pickup reminder for order {OrderId}", order.Id);
+            return false;
+        }
+
+        await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
+            CustomerEmails.ReminderTitle(order, daysBefore), $"Order #{order.Id}. Tap to see where and when.", Order.PassPath(order.Id, null), $"reminder-{order.Id}"));
+        return true;
     }
 
     /// <summary>Emails the customer their official, tamper-proof order confirmation with verification code.</summary>

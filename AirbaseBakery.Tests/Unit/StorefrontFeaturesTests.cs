@@ -153,48 +153,6 @@ public class StorefrontFeaturesTests
             .WithMessage("*usage limit*");
     }
 
-    [Test]
-    public async Task ReadyForPickupSendsEmailWithPickupInstructions()
-    {
-        (SqliteConnection connection, StoreDbContext db) = CreateDb();
-        await using var _ = connection;
-        await using var __ = db;
-
-        db.Users.Add(new IdentityUser { Id = "cust-1", UserName = "jane@example.com", Email = "jane@example.com" });
-        db.PickupDays.Add(new PickupDay { Date = new DateOnly(2026, 12, 20), Location = "Elm Road", Instructions = "Porch pickup at 123 Main St." });
-        var order = new Order
-        {
-            CustomerId = "cust-1",
-            PickupDate = new DateOnly(2026, 12, 20),
-            PaymentStatus = PaymentStatuses.Paid,
-            CreatedAt = DateTimeOffset.UtcNow,
-            Items = [new OrderItem { ProductName = "Classic Roll", Quantity = 6, UnitPriceCents = 500 }]
-        };
-        db.Orders.Add(order);
-        await db.SaveChangesAsync();
-
-        var sent = new List<EmailMessage>();
-        var delivery = new RecordingEmailDelivery(sent);
-        var notifications = new OrderNotifications(
-            db,
-            delivery,
-            Options.Create(new EmailOptions { Owner = "owner@example.com" }),
-            TimeProvider.System,
-            new OrderConfirmationService(db),
-            new EmailBrand(db, Options.Create(new StripeOptions())),
-            TestPlaces.For(db), FakePhones.Off(db),
-            NullLogger<OrderNotifications>.Instance);
-
-        bool result = await notifications.SendReadyForPickupAsync(order.Id);
-
-        result.Should().BeTrue();
-        sent.Should().ContainSingle();
-        sent[0].To.Should().Be("jane@example.com");
-        sent[0].Subject.Should().Contain($"#{order.Id}");
-        sent[0].PlainText.Should().Contain("Porch pickup at 123 Main St.");
-        sent[0].PlainText.Should().Contain("6 x Classic Roll");
-    }
-
     private sealed class RecordingEmailDelivery(List<EmailMessage> sent) : IEmailDelivery
     {
         public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)

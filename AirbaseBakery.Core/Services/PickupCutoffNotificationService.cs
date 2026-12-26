@@ -8,7 +8,8 @@ using Microsoft.Extensions.Hosting;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>
-/// Periodically checks for published pickup dates whose ordering window has closed and sends the owner
+/// Runs everything that happens by itself, every 15 minutes: retries, promo and season emails, and pickup reminders.
+/// It also checks for published pickup dates whose ordering window has closed and sends the owner
 /// a single final baking-summary notification (idempotent via PickupDay.CutoffNotificationSentAt).
 /// </summary>
 public sealed class PickupCutoffNotificationService(
@@ -76,6 +77,8 @@ public sealed class PickupCutoffNotificationService(
         await TryAsync("send promo emails", () => scope.ServiceProvider.GetRequiredService<PromoMailing>().SendDueAsync(publicOrigin, cancellationToken));
 
         await TryAsync("send season message", () => scope.ServiceProvider.GetRequiredService<SeasonMessages>().SendDueAsync(publicOrigin, cancellationToken: cancellationToken));
+
+        await TryAsync("send pickup reminders", () => scope.ServiceProvider.GetRequiredService<PickupReminders>().SendDueAsync(publicOrigin, cancellationToken));
 
         // A hidden day still has to be baked for if people paid.
         List<int> closedIds = await db.PickupDays.AsNoTracking()
