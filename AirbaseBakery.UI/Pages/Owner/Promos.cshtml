@@ -5,7 +5,7 @@
     bool editing = Model.Edit is not null;
     string saveText = editing ? "Save changes" : "Create promo";
     ViewData["Title"] = "Promos";
-    ViewData["OwnerSubtitle"] = "Money off, free gifts and buy-some-get-one-free. An order gets one promo, whichever is worth more.";
+    ViewData["OwnerSubtitle"] = "Money off, free gifts and buy-some-get-one-free. Customers type the code in their cart, and an order takes one.";
 }
 <partial name="_OwnerNav"/>
 
@@ -21,29 +21,16 @@
                 <label class="form-label" asp-for="Input.DiscountType">What they get</label>
                 <select class="form-select" asp-for="Input.DiscountType">
                     <option value="@PromoKinds.Percent">Percent off</option>
-                    <option value="@PromoKinds.Amount">Dollars off</option>
+                    <option value="@PromoKinds.Amount">Dollars off when they spend enough</option>
                     <option value="@PromoKinds.BuyGet">Buy some, get the cheapest free</option>
-                    <option value="@PromoKinds.FreeBake">Cheapest bake in the cart free</option>
                     <option value="@PromoKinds.Gift">A free gift</option>
                 </select>
             </div>
 
             <partial name="_OfferFields" model="@(new OfferFields("Input", Model.Bakes, Model.Input))"/>
 
-            <fieldset class="mb-3" disabled="@editing">
-                <legend class="form-label fs-6 mb-1">How they get it</legend>
-                <div class="form-check">
-                    <input class="form-check-input" type="radio" asp-for="Input.IsAutomatic" value="false" id="promo-by-code"/>
-                    <label class="form-check-label" for="promo-by-code">They type a code</label>
-                </div>
-                <div class="form-check">
-                    <input class="form-check-input" type="radio" asp-for="Input.IsAutomatic" value="true" id="promo-automatic"/>
-                    <label class="form-check-label" for="promo-automatic">It comes off by itself, and the shop page announces it</label>
-                </div>
-            </fieldset>
-
             <div class="row g-3 mb-3">
-                <div class="col-sm-6" data-by-code hidden="@Model.Input.IsAutomatic">
+                <div class="col-sm-6">
                     <label class="form-label" asp-for="Input.Code">Code</label>
                     <input class="form-control text-uppercase" asp-for="Input.Code" maxlength="40" readonly="@editing"/>
                     <span asp-validation-for="Input.Code" class="text-danger small"></span>
@@ -68,7 +55,7 @@
                         <input class="form-control" asp-for="Input.ExpiresOn" type="date"/>
                         <span asp-validation-for="Input.ExpiresOn" class="text-danger small"></span>
                     </div>
-                    <div class="col-sm-6">
+                    <div class="col-sm-6" data-offer-kinds="percent buyget gift" hidden="@(Model.Input.DiscountType == PromoKinds.Amount)">
                         <label class="form-label" asp-for="Input.Minimum">Smallest order <span class="text-muted fw-normal">(optional)</span></label>
                         <div class="input-group">
                             <span class="input-group-text">$</span>
@@ -93,6 +80,18 @@
                     </div>
                 </div>
             </details>
+
+            <div class="p-3 border mb-3 surface-tint" id="promo-announce" hidden="@Model.Input.RestrictToRecipients">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <div>
+                        <label class="fw-bold small mb-0" asp-for="Input.IsAnnounced">Announce it on the shop page</label>
+                        <div class="small text-muted text-break">Only one promo can be announced at a time.@(Model.Announced is { } other ? $" Turning this on takes {other.Code} down." : null)</div>
+                    </div>
+                    <div class="form-check form-switch fs-5 mb-0">
+                        <input class="form-check-input" asp-for="Input.IsAnnounced" role="switch"/>
+                    </div>
+                </div>
+            </div>
 
             <div class="p-3 border mb-3 surface-tint">
                 <div class="d-flex align-items-center justify-content-between gap-2">
@@ -176,18 +175,14 @@
                             string? finished = Model.Finished(promo);
                             <tr>
                                 <td>
-                                    @if (promo.IsAutomatic)
+                                    <code class="fw-bold fs-6 text-break">@promo.Code</code>
+                                    @if (promo.Title is not null)
                                     {
-                                        <strong class="text-break">@promo.DisplayName</strong>
-                                        <span class="small text-muted">comes off by itself</span>
+                                        <strong class="text-break">@promo.Title</strong>
                                     }
-                                    else
+                                    @if (promo.IsAnnounced && promo.IsActive && finished is null)
                                     {
-                                        <code class="fw-bold fs-6 text-break">@promo.Code</code>
-                                        if (promo.Title is not null)
-                                        {
-                                            <strong class="text-break">@promo.Title</strong>
-                                        }
+                                        <strong class="small text-accent d-block">On the shop page</strong>
                                     }
                                     <div class="tabular-nums">
                                         @promo.Offer
@@ -215,7 +210,7 @@
                                     @if (finished is null && promo.EmailsUnsent > 0)
                                     {
                                         <form method="post" asp-page-handler="SendRest" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
-                                            <button class="btn btn-outline-primary btn-sm" type="submit" data-confirm="Email @PromosModel.Name(promo) to the @(promo.EmailsUnsent == 1 ? "1 person" : $"{promo.EmailsUnsent} people") it didn't reach? Nobody gets it twice.">Send to the rest</button>
+                                            <button class="btn btn-outline-primary btn-sm" type="submit" data-confirm="Email @promo.Code to the @(promo.EmailsUnsent == 1 ? "1 person" : $"{promo.EmailsUnsent} people") it didn't reach? Nobody gets it twice.">Send to the rest</button>
                                         </form>
                                     }
                                     @if (finished is null)
@@ -227,7 +222,7 @@
                                     <a class="btn btn-outline-secondary btn-sm" asp-page="/Owner/Promos" asp-route-edit="@promo.Id">Edit</a>
                                     <form method="post" asp-page-handler="Delete" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
                                         <button class="btn btn-link btn-sm text-danger"
-                                                data-confirm="Delete @PromosModel.Name(promo)? Orders that used it keep their price.">Delete</button>
+                                                data-confirm="Delete @promo.Code? Orders that used it keep their price.">Delete</button>
                                     </form>
                                     </div>
                                 </td>
@@ -247,7 +242,6 @@
         everyone = new { subject = PromosModel.DefaultEveryoneSubject, body = PromosModel.DefaultEveryoneBody },
         individual = new { subject = PromosModel.DefaultIndividualSubject, body = PromosModel.DefaultIndividualBody },
         offer = new { subject = PromosModel.DefaultEveryoneSubject, body = PromosModel.OfferEveryoneBody },
-        automatic = new { subject = PromosModel.DefaultEveryoneSubject, body = PromosModel.AutomaticBody },
         saveText,
         keepEmail = Model.KeepEmailText || !ViewData.ModelState.IsValid,
         recipients = Model.SelectedRecipients

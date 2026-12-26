@@ -35,16 +35,13 @@
     </div>
 }
 
-@if (Model.Offers.Count > 0 && !Model.OrdersPaused && Model.UpcomingPickups.Count > 0)
+@if (Model.Offer is { } offer && !Model.OrdersPaused && Model.UpcomingPickups.Count > 0)
 {
-    <section class="shop-offers mb-4" aria-label="Offers">
-        @foreach (PromoCode offer in Model.Offers)
-        {
-            <p class="mb-0">
-                <strong>@offer.DisplayName</strong>
-                <span>@OfferText.Terms(offer, Model.Products, Model.Today)</span>
-            </p>
-        }
+    <section class="shop-offer mb-4" aria-label="Promo">
+        <p class="mb-0">
+            <strong>@(offer.Title is null && offer.MoreSteps.Count > 0 ? $"Get {offer.Offer.ToLowerInvariant()}" : offer.DisplayName)</strong>
+            <span>Use code <b class="shop-offer__code">@offer.Code</b> in your cart. @OfferText.Terms(offer, Model.Products, Model.Today)</span>
+        </p>
     </section>
 }
 

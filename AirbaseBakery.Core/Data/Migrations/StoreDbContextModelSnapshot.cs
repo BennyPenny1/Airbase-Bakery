@@ -1256,7 +1256,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
-                    b.Property<bool>("IsAutomatic")
+                    b.Property<bool>("IsAnnounced")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsRestrictedToRecipients")
@@ -1270,6 +1270,10 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<int?>("MinimumCents")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("MoreSteps")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("OncePerCustomer")
                         .HasColumnType("INTEGER");

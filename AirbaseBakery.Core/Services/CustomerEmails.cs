@@ -232,7 +232,7 @@ public static partial class CustomerEmails
 
     /// <summary>The offer in a few words, for a notification.</summary>
     public static string PromoSummary(PromoCode promo) =>
-        promo.Offer + (promo.IsAutomatic ? string.Empty : $" with code {promo.Code}") + (promo.ExpiresOn is { } date ? $", until {date.ToString("MMMM d", Us)}." : ".");
+        $"{promo.OfferInFull} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {date.ToString("MMMM d", Us)}." : ".");
 
     /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own subject and message.</summary>
     public static EmailMessage Promo(
@@ -243,7 +243,8 @@ public static partial class CustomerEmails
         string origin,
         EmailLook look)
     {
-        string discount = promo.Offer;
+        string discount = promo.OfferInFull;
+        string steps = promo.MoreSteps.Count == 0 ? string.Empty : string.Join(" ", promo.Steps.Select(s => s.InWords)) + " ";
         string expiry = promo.ExpiresOn is { } date ? date.ToString("MMMM d, yyyy", Us) : "no expiration date";
         string name = string.IsNullOrWhiteSpace(recipient.Name) ? "friend" : recipient.Name.Trim();
         string Fill(string template) => template
@@ -259,14 +260,12 @@ public static partial class CustomerEmails
         string shopUrl = $"{origin}/Catalog";
         string message = Fill(body);
         string html = EmailLayout.Paragraph(message) +
-                      (promo.IsAutomatic
-                          ? EmailLayout.Note(discount, $"No code needed. Valid through: {expiry}")
-                          : EmailLayout.Code($"Promo code · {discount}", promo.Code, $"Valid through: {expiry}")) +
+                      EmailLayout.Code($"Promo code · {discount}", promo.Code, $"{steps}Valid through: {expiry}") +
                       EmailLayout.Button(shopUrl, "Shop the pickup lineup");
         return new EmailMessage(
             recipient.Email,
             Fill(subject),
-            $"{message}\n\n{(promo.IsAutomatic ? $"{discount}, no code needed" : $"Code: {promo.Code}")}\nShop: {shopUrl}\n\n" +
+            $"{message}\n\n{steps}Code: {promo.Code}\nShop: {shopUrl}\n\n" +
             (unsubscribeUrl is null ? replyToStop : $"Unsubscribe: {unsubscribeUrl}"),
             EmailLayout.Render(
                 look,

@@ -104,11 +104,11 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
 
         var promotions = new Promotions(db, calendar);
         PromoOffer? offer = string.IsNullOrWhiteSpace(promoCode)
-            ? await promotions.BestAutomaticAsync(customerId, guest?.Email, cart, cancellationToken)
+            ? null
             : await promotions.CheckCodeAsync(customerId, guest?.Email, promoCode, cart, cancellationToken);
         if (offer is { Applies: false })
         {
-            offer = string.IsNullOrWhiteSpace(promoCode) ? null : throw new ArgumentException(offer.Hint);
+            throw new ArgumentException(offer.Hint);
         }
 
         if (offer is not null && await promotions.IsInAnotherCheckoutAsync(offer.Promo, customerId, cancellationToken))
@@ -175,7 +175,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
 
     /// <summary>A plain code is only known by its code.</summary>
     public static string? NameOnOrder(PromoCode promo) =>
-        promo.IsAutomatic || promo.RewardId is not null ? promo.DisplayName
+        promo.RewardId is not null ? promo.DisplayName
         : promo.Title is null && promo.Kind is PromoKinds.Percent or PromoKinds.Amount ? null
         : $"{promo.DisplayName} ({promo.Code})";
 

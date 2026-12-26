@@ -43,7 +43,7 @@ public static class OfferText
         }
         else if (withOffer && promo.Title is not null)
         {
-            parts.Add($"{promo.Offer}.");
+            parts.Add($"{promo.OfferInFull}.");
         }
 
         List<string> only = bakes.Where(b => promo.BakeIds.Contains(b.Id)).Select(b => b.Name).ToList();
@@ -52,9 +52,17 @@ public static class OfferText
             parts.Add($"On {string.Join(", ", only)}.");
         }
 
-        if (promo.MinimumCents is { } minimum)
+        if (promo is PromoCode { MoreSteps.Count: > 0 } stepped)
         {
-            parts.Add($"Spend {Format.Money(minimum)} or more.");
+            // Customers see "up to" its biggest step, and the cart says how far the next one is.
+            parts.AddRange(withOffer ? [] : stepped.Steps.Select(s => s.InWords));
+            return parts;
+        }
+
+        bool isSaid = promo.Kind == PromoKinds.Amount && withOffer && promo.Title is not null;
+        if (promo.MinimumCents is { } minimum && !isSaid)
+        {
+            parts.Add($"{(promo.Kind == PromoKinds.Amount ? "When you spend" : "Spend")} {OfferRules.Dollars(minimum)} or more.");
         }
 
         if (promo.MaxFree is { } most)

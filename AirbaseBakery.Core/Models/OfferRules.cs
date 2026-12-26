@@ -66,17 +66,31 @@ public abstract class OfferRules
 
     /// <summary>The offer in a few words, such as "Buy 3, get 1 free".</summary>
     [NotMapped]
-    public string Offer => Kind switch
+    public virtual string Offer => Kind switch
     {
         PromoKinds.BuyGet => $"Buy {BuyQuantity}, get {FreeQuantity} free",
         PromoKinds.FreeBake => FreeQuantity == 1 ? "1 bake free" : $"{FreeQuantity} bakes free",
         PromoKinds.Gift => $"Free {GiftName}",
         PromoKinds.Percent => $"{PercentOff}% off",
-        _ => $"{((AmountOffCents ?? 0) / 100m).ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-US"))} off"
+        _ => $"{Dollars(AmountOffCents ?? 0)} off"
     };
+
+    /// <summary>Dollars off always goes with what they have to spend, such as "$5 off when you spend $30".</summary>
+    [NotMapped]
+    public virtual string OfferInFull => Kind == PromoKinds.Amount && MinimumCents is { } spend ? $"{Offer} when you spend {Dollars(spend)}" : Offer;
+
+    /// <summary>"$5" or "$2.50", for an offer in words.</summary>
+    public static string Dollars(long cents) =>
+        (cents / 100m).ToString(cents % 100 == 0 ? "C0" : "C2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
 
     [NotMapped]
     public string DisplayName => string.IsNullOrWhiteSpace(Title) ? Offer : Title;
+}
+
+/// <summary>Spend this much, get this much off.</summary>
+public sealed record PromoStep(int SpendCents, int OffCents)
+{
+    public string InWords => $"Spend {OfferRules.Dollars(SpendCents)}, get {OfferRules.Dollars(OffCents)} off.";
 }
 
 public static class PromoKinds
@@ -85,7 +99,7 @@ public static class PromoKinds
     public const string Amount = "amount";
     public const string BuyGet = "buyget";
 
-    /// <summary>The cheapest bake in the cart, with nothing extra to buy.</summary>
+    /// <summary>The cheapest bake in the cart, with nothing extra to buy. Only for the loyalty reward.</summary>
     public const string FreeBake = "freebake";
     public const string Gift = "gift";
 }

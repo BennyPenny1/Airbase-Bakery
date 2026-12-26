@@ -32,7 +32,20 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             return PriceGift(promo, cart);
         }
 
-        if (MissingToMinimum(promo, cart.TotalCents) is { } missing)
+        PromoStep? reached = null;
+        string? hint = null;
+        if (promo.Kind == PromoKinds.Amount)
+        {
+            // Only the highest step counts, and it never repeats.
+            reached = promo.Steps.LastOrDefault(s => s.SpendCents <= cart.TotalCents);
+            PromoStep? next = promo.Steps.FirstOrDefault(s => s.SpendCents > cart.TotalCents);
+            hint = next is null ? null : $"Add {((next.SpendCents - cart.TotalCents) / 100m).ToString("C", Us)} more to get {OfferRules.Dollars(next.OffCents)} off.";
+            if (reached is null)
+            {
+                return new PromoOffer(promo, Hint: hint);
+            }
+        }
+        else if (MissingToMinimum(promo, cart.TotalCents) is { } missing)
         {
             return new PromoOffer(promo, Hint: $"Add {missing} more to get {InSentence(promo)}.");
         }
@@ -50,8 +63,8 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         long eligible = lines.Sum(l => l.LineTotalCents);
         long discount = promo.PercentOff is { } percent
             ? (long)Math.Round(eligible * Math.Min(percent, 100) / 100m, MidpointRounding.AwayFromZero)
-            : promo.AmountOffCents ?? 0;
-        return Off(promo, cart, Math.Min(discount, eligible));
+            : reached?.OffCents ?? 0;
+        return Off(promo, cart, Math.Min(discount, eligible)) with { Hint = hint };
     }
 
     /// <summary>Every full set makes the cheapest ones in the whole cart free.</summary>
@@ -107,7 +120,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         string normalized = code.Trim().ToUpperInvariant();
         PromoCode? promo = await db.PromoCodes.AsNoTracking().Include(x => x.Recipients)
             .FirstOrDefaultAsync(x => x.Code == normalized, cancellationToken);
-        if (promo is null || !promo.IsActive || promo.IsAutomatic)
+        if (promo is null || !promo.IsActive)
         {
             throw new ArgumentException("That promo code is not valid.");
         }
@@ -117,57 +130,28 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             throw new ArgumentException(refusal);
         }
 
-        PromoOffer offer = Price(promo, cart);
-        if (offer.Applies && await BestAutomaticAsync(customerId, email, cart, cancellationToken) is { Applies: true } own && own.ValueCents > offer.ValueCents)
-        {
-            throw new ArgumentException($"{own.Promo.DisplayName} already saves you more than that code, and an order gets one offer.");
-        }
-
-        return offer;
+        return Price(promo, cart);
     }
 
-    /// <summary>The offer that comes off by itself: the one worth most, or else the one they could still get.</summary>
-    public async Task<PromoOffer?> BestAutomaticAsync(
-        string? customerId, string? email, CartSummary cart, CancellationToken cancellationToken = default)
-    {
-        List<PromoCode> automatic = await db.PromoCodes.AsNoTracking().Include(x => x.Recipients)
-            .Where(x => x.IsAutomatic && x.IsActive).OrderBy(x => x.Id).ToListAsync(cancellationToken);
-        var offers = new List<PromoOffer>();
-        foreach (PromoCode promo in automatic)
-        {
-            if (await RefusalAsync(promo, customerId, email, cancellationToken) is null)
-            {
-                offers.Add(Price(promo, cart));
-            }
-        }
-
-        return offers.OrderByDescending(o => o.Applies).ThenByDescending(o => o.ValueCents).FirstOrDefault();
-    }
-
-    /// <summary>The offer a cart has now: its code when that works, or else the best one that needs no code.</summary>
+    /// <summary>What the code in a cart gives, or null without one that works. The cart page says why it doesn't.</summary>
     public async Task<PromoOffer?> ForCartAsync(string? customerId, string? code, CartSummary cart, CancellationToken cancellationToken = default)
     {
         try
         {
-            if (code is not null)
-            {
-                return await CheckCodeAsync(customerId, null, code, cart, cancellationToken);
-            }
+            return code is null ? null : await CheckCodeAsync(customerId, null, code, cart, cancellationToken);
         }
         catch (ArgumentException)
         {
-            // The cart page says why.
+            return null;
         }
-
-        return await BestAutomaticAsync(customerId, null, cart, cancellationToken);
     }
 
-    /// <summary>Offers to announce in the shop: running now and for anyone.</summary>
-    public async Task<List<PromoCode>> AnnouncedAsync(CancellationToken cancellationToken = default)
+    /// <summary>The promo to show in the shop, if it is running now.</summary>
+    public async Task<PromoCode?> AnnouncedAsync(CancellationToken cancellationToken = default)
     {
-        List<PromoCode> automatic = await db.PromoCodes.AsNoTracking()
-            .Where(x => x.IsAutomatic && x.IsActive && !x.IsRestrictedToRecipients).OrderBy(x => x.Id).ToListAsync(cancellationToken);
-        return automatic.Where(p => !(p.StartsOn > calendar.Today) && !(p.ExpiresOn < calendar.Today) && !(p.TimesUsed >= p.MaxUses)).ToList();
+        PromoCode? promo = await db.PromoCodes.AsNoTracking()
+            .Where(x => x.IsAnnounced && x.IsActive && !x.IsRestrictedToRecipients).OrderByDescending(x => x.Id).FirstOrDefaultAsync(cancellationToken);
+        return promo is null || promo.StartsOn > calendar.Today || promo.ExpiresOn < calendar.Today || promo.TimesUsed >= promo.MaxUses ? null : promo;
     }
 
     /// <summary>

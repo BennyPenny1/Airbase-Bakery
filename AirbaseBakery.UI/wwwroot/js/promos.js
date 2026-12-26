@@ -15,7 +15,7 @@
 
     const saveButtons = document.querySelectorAll('[data-promo-save]');
     const typeSelect = document.getElementById('Input_DiscountType');
-    const automatic = document.getElementById('promo-automatic');
+    const announce = document.getElementById('promo-announce');
 
     const data = JSON.parse(document.getElementById('promo-data').textContent);
     const tplEveryone = data.everyone;
@@ -61,12 +61,12 @@
             ? 'Goes only to the customers you choose.'
             : 'Goes to everyone who signed up for emails or has an account.';
         if (!userEditedEmail && subjInput && bodyInput) {
-            const plain = ['percent', 'amount'].includes(typeSelect.value);
-            const tpl = automatic.checked ? data.automatic : !plain ? data.offer : restricted ? tplIndividual : tplEveryone;
+            const plain = typeSelect.value === 'percent';
+            const tpl = !plain ? data.offer : restricted ? tplIndividual : tplEveryone;
             subjInput.value = tpl.subject;
             bodyInput.value = tpl.body;
         }
-        document.querySelector('[data-by-code]').hidden = automatic.checked;
+        announce.hidden = restricted; // the shop page is for everyone
         const emailing = !!emailToggle?.checked;
         if (emailFields) emailFields.hidden = !emailing;
         saveButtons.forEach(button => {
@@ -79,7 +79,6 @@
     restrictToggle?.addEventListener('change', syncToggles);
     emailToggle?.addEventListener('change', syncToggles);
     typeSelect.addEventListener('change', syncToggles);
-    document.querySelectorAll('[name="Input.IsAutomatic"]').forEach(choice => choice.addEventListener('change', syncToggles));
     // Enter would otherwise create the code while the owner is still choosing people.
     searchInput?.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
 

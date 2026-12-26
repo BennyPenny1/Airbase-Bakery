@@ -50,16 +50,10 @@ public class PromosModel(
         Carmen
         """;
 
-    public const string AutomaticBody = """
-        Hi {{Name}},
-
-        There's a new offer at Airbase Bakery: {{Discount}}! You don't need a code. It comes off in your cart by itself.
-
-        Warmly,
-        Carmen
-        """;
-
     public List<PromoCode> Promos { get; private set; } = [];
+
+    /// <summary>The other promo that is on the shop page now.</summary>
+    public PromoCode? Announced => Promos.FirstOrDefault(p => p.IsAnnounced && p.IsActive && p.Id != Edit && Finished(p) is null);
 
     /// <summary>The menu, for choosing the free bake and what an offer counts for.</summary>
     public List<Product> Bakes { get; private set; } = [];
@@ -75,7 +69,7 @@ public class PromosModel(
 
     public DateOnly Today => calendar.Today;
 
-    public bool HasLimits => Input is { StartsOn: not null } or { ExpiresOn: not null } or { Minimum: not null } or { MaxUses: not null } or { OncePerCustomer: true } or { Description: not null };
+    public bool HasLimits => Input is { StartsOn: not null } or { ExpiresOn: not null } or { Minimum: not null, DiscountType: not PromoKinds.Amount } or { MaxUses: not null } or { OncePerCustomer: true } or { Description: not null };
 
     /// <summary>"Ended" or "Used up" when customers can no longer use the code, otherwise null.</summary>
     public string? Finished(PromoCode promo) =>
@@ -94,8 +88,8 @@ public class PromosModel(
 
     public class PromoInput : OfferInput
     {
-        /// <summary>Customers type the code, or the offer comes off by itself.</summary>
-        public bool IsAutomatic { get; set; }
+        /// <summary>Show it on the shop page, in place of the one that is there now.</summary>
+        public bool IsAnnounced { get; set; }
 
         [StringLength(40, ErrorMessage = "Code must be 40 characters or fewer.")]
         [RegularExpression(@"^[A-Za-z0-9_-]+$", ErrorMessage = "Use only letters, numbers, hyphens, or underscores.")]
@@ -177,7 +171,7 @@ public class PromosModel(
     {
         Input = new PromoInput
         {
-            IsAutomatic = promo.IsAutomatic,
+            IsAnnounced = promo.IsAnnounced,
             Code = promo.Code,
             OncePerCustomer = promo.OncePerCustomer,
             StartsOn = promo.StartsOn,
@@ -201,8 +195,7 @@ public class PromosModel(
         }
 
         // Orders, carts and emails know a promo by its code, so that stays the same.
-        string normalized = existing?.Code ??
-                            (Input.IsAutomatic ? $"AUTO-{Guid.NewGuid():N}"[..13].ToUpperInvariant() : (Input.Code ?? string.Empty).Trim().ToUpperInvariant());
+        string normalized = existing?.Code ?? (Input.Code ?? string.Empty).Trim().ToUpperInvariant();
         if (existing is not null)
         {
             ModelState.Remove("Input.Code");
@@ -212,7 +205,6 @@ public class PromosModel(
             ModelState.AddModelError("Input.Code", $"Promo code '{normalized}' already exists.");
         }
 
-        Input.IsAutomatic = existing?.IsAutomatic ?? Input.IsAutomatic;
         await CheckOfferAsync(existing);
 
         List<string> selectedIds = (Input.RecipientUserIds ?? [])
@@ -263,17 +255,25 @@ public class PromosModel(
         PromoCode promo = existing ?? new PromoCode { Code = normalized, IsActive = true, CreatedAt = clock.GetUtcNow() };
         await SetOfferAsync(promo);
         promo.Recipients = recipientRows;
+        if (promo.IsAnnounced)
+        {
+            foreach (PromoCode other in await db.PromoCodes.Where(p => p.IsAnnounced && p.Id != promo.Id).ToListAsync(cancellationToken))
+            {
+                other.IsAnnounced = false;
+            }
+        }
+
         if (existing is not null)
         {
             await db.SaveChangesAsync(cancellationToken);
-            TempData.Success($"{Name(promo)} saved.");
+            TempData.Success($"{promo.Code} saved.");
             return RedirectToPage(new { edit = (int?)null });
         }
 
         db.PromoCodes.Add(promo);
         await db.SaveChangesAsync(cancellationToken);
 
-        string message = promo.IsAutomatic ? $"{promo.DisplayName} is on." : $"Promo code {promo.Code} created.";
+        string message = $"Promo code {promo.Code} created.";
         bool emailProblem = false;
         if (Input.SendEmail)
         {
@@ -416,7 +416,7 @@ public class PromosModel(
         }
         else
         {
-            TempData.Success($"Done. {Name(promo)} has now reached everyone.");
+            TempData.Success($"Done. {promo.Code} has now reached everyone.");
         }
 
         return RedirectToPage();
@@ -454,9 +454,6 @@ public class PromosModel(
         return Page();
     }
 
-    /// <summary>What the owner knows it by.</summary>
-    public static string Name(PromoCode promo) => promo.IsAutomatic ? promo.DisplayName : promo.Code;
-
     private async Task CheckOfferAsync(PromoCode? existing)
     {
         void Need(bool isMissing, string field, string message)
@@ -467,7 +464,7 @@ public class PromosModel(
             }
         }
 
-        Need(existing is null && !Input.IsAutomatic && string.IsNullOrWhiteSpace(Input.Code), nameof(Input.Code), "Enter a promo code.");
+        Need(existing is null && string.IsNullOrWhiteSpace(Input.Code), nameof(Input.Code), "Enter a promo code.");
         await Input.CheckAsync(ModelState, "Input", db);
         Need(Input.ExpiresOn < calendar.Today && Input.ExpiresOn != existing?.ExpiresOn, nameof(Input.ExpiresOn), "That day has passed. Choose today or later, or leave it blank.");
         Need(Input.ExpiresOn < Input.StartsOn, nameof(Input.ExpiresOn), "The last day is before the first day.");
@@ -478,7 +475,7 @@ public class PromosModel(
     {
         await Input.CopyToAsync(promo, db);
         promo.Description = Input.Description.TrimToNull();
-        promo.IsAutomatic = promo.Id == 0 ? Input.IsAutomatic : promo.IsAutomatic;
+        promo.IsAnnounced = Input.IsAnnounced && !Input.RestrictToRecipients; // one for certain customers isn't for everyone to see
         promo.OncePerCustomer = Input.OncePerCustomer;
         promo.StartsOn = Input.StartsOn;
         promo.ExpiresOn = Input.ExpiresOn;
@@ -495,8 +492,7 @@ public class PromosModel(
             : Input.EmailBody.Trim());
 
     private static string DefaultBody(PromoCode promo) =>
-        promo.IsAutomatic ? AutomaticBody
-        : promo.Kind is PromoKinds.BuyGet or PromoKinds.Gift or PromoKinds.FreeBake ? OfferEveryoneBody
+        promo.Kind != PromoKinds.Percent ? OfferEveryoneBody
         : promo.IsRestrictedToRecipients ? DefaultIndividualBody : DefaultEveryoneBody;
 
     public async Task<IActionResult> OnPostToggleAsync(int id)
@@ -510,8 +506,8 @@ public class PromosModel(
         promo.IsActive = !promo.IsActive;
         await db.SaveChangesAsync();
         TempData.Success(promo.IsActive
-            ? $"{Name(promo)} is now active."
-            : $"{Name(promo)} is now paused.");
+            ? $"{promo.Code} is now active."
+            : $"{promo.Code} is now paused.");
         return RedirectToPage();
     }
 
@@ -525,7 +521,7 @@ public class PromosModel(
 
         db.PromoCodes.Remove(promo);
         await db.SaveChangesAsync();
-        TempData.Success($"{Name(promo)} deleted.");
+        TempData.Success($"{promo.Code} deleted.");
         return RedirectToPage();
     }
 

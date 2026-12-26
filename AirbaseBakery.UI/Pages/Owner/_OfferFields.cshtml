@@ -9,19 +9,61 @@
         ViewData.ModelState.TryGetValue($"{p}.{field}", out var entry) && entry.AttemptedValue is { } typed ? typed : value is decimal d ? d.ToString("0.##") : value?.ToString();
     string? Problem(string field) =>
         ViewData.ModelState.TryGetValue($"{p}.{field}", out var entry) ? entry.Errors.FirstOrDefault()?.ErrorMessage : null;
+    // One more "take off this when they spend that". The number only keeps its two boxes together.
+    async Task Step(string number, OfferInput.StepInput step)
+    {
+        <div class="row g-3 mb-3" data-step-row>
+            <input type="hidden" name="@(p).Steps.Index" value="@number"/>
+            <div class="col-6">
+                <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <input class="form-control tabular-nums" name="@(p).Steps[@number].Off" type="number" step="0.01" min="0.01" aria-label="Take off" value="@step.Off?.ToString("0.##")"/>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <input class="form-control tabular-nums" name="@(p).Steps[@number].Spend" type="number" step="0.01" min="0.01" aria-label="When they spend" value="@step.Spend?.ToString("0.##")"/>
+                    <button class="btn btn-outline-secondary px-2" type="button" data-remove-step aria-label="Remove this step">&times;</button>
+                </div>
+            </div>
+        </div>
+        await Task.CompletedTask;
+    }
     bool Hidden(params string[] kinds) => !kinds.Contains(input.DiscountType);
 }
-<div class="mb-3" data-offer-kinds="percent amount" hidden="@Hidden(PromoKinds.Percent, PromoKinds.Amount)">
-    <label class="form-label" for="@(p)_Value">How much off</label>
-    <div class="input-group">
-        <span class="input-group-text" data-offer-kinds="amount" hidden="@Hidden(PromoKinds.Amount)">$</span>
-        <input class="form-control tabular-nums" id="@(p)_Value" name="@(p).Value" type="number" step="0.01" min="0.01" value="@Typed("Value", input.Value)"/>
-        <span class="input-group-text" data-offer-kinds="percent" hidden="@Hidden(PromoKinds.Percent)">%</span>
+<div class="row g-3 mb-3" data-offer-kinds="percent amount" hidden="@Hidden(PromoKinds.Percent, PromoKinds.Amount)">
+    <div class="col-6">
+        <label class="form-label" for="@(p)_Value">Take off</label>
+        <div class="input-group">
+            <span class="input-group-text" data-offer-kinds="amount" hidden="@Hidden(PromoKinds.Amount)">$</span>
+            <input class="form-control tabular-nums" id="@(p)_Value" name="@(p).Value" type="number" step="0.01" min="0.01" value="@Typed("Value", input.Value)"/>
+            <span class="input-group-text" data-offer-kinds="percent" hidden="@Hidden(PromoKinds.Percent)">%</span>
+        </div>
+        <span class="text-danger small">@Problem("Value")</span>
     </div>
-    <span class="text-danger small">@Problem("Value")</span>
+    <div class="col-6" data-offer-kinds="amount" hidden="@Hidden(PromoKinds.Amount)">
+        <label class="form-label" for="@(p)_Spend">When they spend</label>
+        <div class="input-group">
+            <span class="input-group-text">$</span>
+            <input class="form-control tabular-nums" id="@(p)_Spend" name="@(p).Minimum" type="number" step="0.01" min="0.01" value="@Typed("Minimum", input.Minimum)"/>
+        </div>
+        <span class="text-danger small">@Problem("Minimum")</span>
+    </div>
 </div>
-<div class="row g-3 mb-3" data-offer-kinds="buyget freebake" hidden="@Hidden(PromoKinds.BuyGet, PromoKinds.FreeBake)">
-    <div class="col-4" data-offer-kinds="buyget" hidden="@Hidden(PromoKinds.BuyGet)">
+<div class="mb-3" data-offer-kinds="amount" hidden="@Hidden(PromoKinds.Amount)">
+    <div data-steps="@OfferInput.MostSteps">
+        @for (int i = 0; i < input.Steps.Count; i++)
+        {
+            await Step(i.ToString(), input.Steps[i]);
+        }
+    </div>
+    <template data-step>@{ await Step("NEW", new OfferInput.StepInput()); }</template>
+    <span class="text-danger small d-block">@(ViewData.ModelState.Where(e => e.Key.StartsWith($"{p}.Steps")).SelectMany(e => e.Value!.Errors).FirstOrDefault()?.ErrorMessage)</span>
+    <button class="btn btn-outline-primary btn-sm" type="button" data-add-step>Add a step</button>
+</div>
+<div class="row g-3 mb-3" data-offer-kinds="buyget" hidden="@Hidden(PromoKinds.BuyGet)">
+    <div class="col-4">
         <label class="form-label" for="@(p)_BuyQuantity">Buy</label>
         <input class="form-control tabular-nums" id="@(p)_BuyQuantity" name="@(p).BuyQuantity" type="number" min="1" max="100" value="@Typed("BuyQuantity", input.BuyQuantity)"/>
         <span class="text-danger small">@Problem("BuyQuantity")</span>
@@ -31,12 +73,12 @@
         <input class="form-control tabular-nums" id="@(p)_FreeQuantity" name="@(p).FreeQuantity" type="number" min="1" max="100" value="@Typed("FreeQuantity", input.FreeQuantity)"/>
         <span class="text-danger small">@Problem("FreeQuantity")</span>
     </div>
-    <div class="col-4" data-offer-kinds="buyget" hidden="@Hidden(PromoKinds.BuyGet)">
+    <div class="col-4">
         <label class="form-label" for="@(p)_MaxFree">Most free</label>
         <input class="form-control tabular-nums" id="@(p)_MaxFree" name="@(p).MaxFree" type="number" min="1" placeholder="No limit" value="@Typed("MaxFree", input.MaxFree)"/>
         <span class="text-danger small">@Problem("MaxFree")</span>
     </div>
-    <p class="form-text mt-1 mb-0" data-offer-kinds="buyget" hidden="@Hidden(PromoKinds.BuyGet)">For "buy 3, get the 4th free", enter 3 and 1. The cheapest in the cart are the free ones, and it repeats for every full set.</p>
+    <p class="form-text mt-1 mb-0">For "buy 3, get the 4th free", enter 3 and 1. The cheapest in the cart are the free ones, and it repeats for every full set.</p>
 </div>
 <div class="mb-3" data-offer-kinds="gift" hidden="@Hidden(PromoKinds.Gift)">
     <label class="form-label" for="@(p)_GiftProductId">The gift</label>
@@ -67,7 +109,7 @@
 </div>
 @if (Model.Bakes.Count > 0)
 {
-    <details class="mb-3" data-offer-kinds="percent amount buyget freebake" hidden="@Hidden(PromoKinds.Percent, PromoKinds.Amount, PromoKinds.BuyGet, PromoKinds.FreeBake)" open="@(input.BakeIds.Count > 0)">
+    <details class="mb-3" data-offer-kinds="percent amount buyget" hidden="@Hidden(PromoKinds.Percent, PromoKinds.Amount, PromoKinds.BuyGet)" open="@(input.BakeIds.Count > 0)">
         <summary class="fw-bold">Only for certain bakes</summary>
         <p class="form-text mt-2 mb-1">Leave them all unticked for every bake.</p>
         <div class="offer-bakes">

@@ -73,7 +73,7 @@ public class CartModel(
     public List<LoyaltyReward> CanGet { get; private set; } = [];
     public bool SignedIn => guest.AccountId is not null;
 
-    /// <param name="Code">What they typed. Null when the offer came by itself.</param>
+    /// <param name="Code">What they typed, or null when they typed nothing.</param>
     /// <param name="AddProductId">The free bake to put in the cart to get the offer, when this date has it.</param>
     public sealed record AppliedPromo(
         string? Code, long DiscountCents, string? Problem = null, string? Label = null, string? Gift = null, string? Hint = null, int? AddProductId = null);
@@ -190,7 +190,7 @@ public class CartModel(
         {
             bool had = cart.PromoFor(pickup.Date) is not null;
             cart.SetPromo(pickup.Date, null);
-            await ApplyAutomaticAsync(pickup, had ? null : "Enter a code first.");
+            Promos[pickup.Date] = new AppliedPromo(null, 0, had ? null : "Enter a code first.");
         }
         else if (ModelState.IsValid)
         {
@@ -271,7 +271,7 @@ public class CartModel(
         if (string.IsNullOrWhiteSpace(PromoCode))
         {
             cart.SetPromo(pickup.Date, null);
-            await ApplyAutomaticAsync(pickup, email: details?.Email);
+            Promos[pickup.Date] = new AppliedPromo(null, 0);
         }
         else if (!await ApplyPromoAsync(pickup, PromoCode, details?.Email) || Promos[pickup.Date] is { DiscountCents: 0, Gift: null })
         {
@@ -382,7 +382,7 @@ public class CartModel(
             }
             else
             {
-                await ApplyAutomaticAsync(pickup);
+                Promos[pickup.Date] = new AppliedPromo(null, 0);
             }
         }
     }
@@ -405,11 +405,8 @@ public class CartModel(
         var trial = new PromoCode();
         trial.CopyOffer(reward);
         PromoOffer offer = Promotions.Price(trial, pickup.Summary);
-        PromoOffer? own = await new Promotions(db, calendar).BestAutomaticAsync(account, null, pickup.Summary);
         // Nor on two free rolls when the cart has one.
-        string? problem = !offer.Applies || reward.Kind == PromoKinds.FreeBake && offer.Hint is not null ? offer.Hint
-            : own is { Applies: true } && own.ValueCents > offer.ValueCents ? $"{own.Promo.DisplayName} already saves you more, and an order gets one offer."
-            : null;
+        string? problem = !offer.Applies || reward.Kind == PromoKinds.FreeBake && offer.Hint is not null ? offer.Hint : null;
         try
         {
             if (problem is null)
@@ -463,30 +460,17 @@ public class CartModel(
         catch (ArgumentException ex)
         {
             cart.SetPromo(pickup.Date, null);
-            await ApplyAutomaticAsync(pickup, ex.Message, email);
-            Promos[pickup.Date] = Promos[pickup.Date] with { Code = code };
+            Promos[pickup.Date] = new AppliedPromo(code, 0, ex.Message);
             return false;
         }
     }
 
-    /// <summary>The best offer that needs no code, which also stands in for a code that didn't work.</summary>
-    private async Task ApplyAutomaticAsync(CartPickup pickup, string? problem = null, string? email = null)
-    {
-        Promos[pickup.Date] = new AppliedPromo(null, 0);
-        if (await new Promotions(db, calendar).BestAutomaticAsync(guest.CustomerId, email, pickup.Summary) is { } offer)
-        {
-            Show(pickup, offer, null);
-        }
-
-        Promos[pickup.Date] = Promos[pickup.Date] with { Problem = problem };
-    }
-
-    private void Show(CartPickup pickup, PromoOffer offer, string? code)
+    private void Show(CartPickup pickup, PromoOffer offer, string code)
     {
         int? gift = offer.Applies || pickup.Summary.Lines.Any(l => l.ProductId == offer.Promo.GiftProductId) ? null : offer.Promo.GiftProductId;
         bool canAdd = gift is not null && pickup.Day.Items.Any(i => i.Product.Id == gift && i.MaxOrderableQuantity > 0 && !i.IsSoldOut);
         string? hint = gift is not null && !canAdd
-            ? code is null ? null : $"{offer.Promo.GiftName} isn't available for this pickup date."
+            ? $"{offer.Promo.GiftName} isn't available for this pickup date."
             : offer.Hint;
         Promos[pickup.Date] = new AppliedPromo(
             code, offer.DiscountCents, null, PickupOrders.NameOnOrder(offer.Promo) ?? $"Promo ({offer.Promo.Code})", offer.Gift, hint, canAdd ? gift : null);

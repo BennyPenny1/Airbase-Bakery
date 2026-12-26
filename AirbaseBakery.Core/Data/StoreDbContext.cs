@@ -1,6 +1,8 @@
+using System.Text.Json;
 using AirbaseBakery.Core.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace AirbaseBakery.Core.Data;
 
@@ -58,6 +60,10 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<Order>().Ignore(x => x.SubtotalCents);
         builder.Entity<Order>().Ignore(x => x.TotalCents);
         builder.Entity<PromoCode>().HasIndex(x => x.Code).IsUnique();
+        builder.Entity<PromoCode>().Property(x => x.MoreSteps).HasConversion(
+            steps => JsonSerializer.Serialize(steps, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<List<PromoStep>>(json, JsonSerializerOptions.Default)!,
+            new ValueComparer<List<PromoStep>>((a, b) => a!.SequenceEqual(b!), l => l.Aggregate(0, (h, s) => HashCode.Combine(h, s)), l => l.ToList()));
         builder.Entity<LoyaltyEntry>().HasIndex(x => x.Key).IsUnique();
         builder.Entity<LoyaltyEntry>().HasIndex(x => x.UserId);
         builder.Entity<OrderItem>()

@@ -1316,7 +1316,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("IsAutomatic")
+                    b.Property<bool>("IsAnnounced")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsRestrictedToRecipients")
@@ -1330,6 +1330,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.Property<int?>("MinimumCents")
                         .HasColumnType("int");
+
+                    b.Property<string>("MoreSteps")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("OncePerCustomer")
                         .HasColumnType("bit");

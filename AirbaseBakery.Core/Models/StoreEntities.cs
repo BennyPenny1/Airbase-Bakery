@@ -453,6 +453,19 @@ public class PromoCode : OfferRules
 {
     public int Id { get; set; }
 
+    /// <summary>Optional bigger steps for dollars off. An order gets the highest one it reaches, and never more than one.</summary>
+    public List<PromoStep> MoreSteps { get; set; } = [];
+
+    /// <summary>Every step of dollars off, smallest first.</summary>
+    [NotMapped]
+    public IEnumerable<PromoStep> Steps => MoreSteps.Prepend(new PromoStep(MinimumCents ?? 0, AmountOffCents ?? 0)).OrderBy(s => s.SpendCents);
+
+    [NotMapped]
+    public override string Offer => MoreSteps.Count > 0 ? $"Up to {Dollars(Steps.Max(s => s.OffCents))} off" : base.Offer;
+
+    [NotMapped]
+    public override string OfferInFull => MoreSteps.Count > 0 ? Offer : base.OfferInFull;
+
     [Required]
     [MaxLength(40)]
     public string Code { get; set; } = string.Empty;
@@ -487,8 +500,8 @@ public class PromoCode : OfferRules
     /// <summary>The first day it works. Null means right away.</summary>
     public DateOnly? StartsOn { get; set; }
 
-    /// <summary>Comes off in the cart by itself. The code still exists, but only to tell orders apart.</summary>
-    public bool IsAutomatic { get; set; }
+    /// <summary>The shop page shows it with its code. One at a time.</summary>
+    public bool IsAnnounced { get; set; }
 
     public bool OncePerCustomer { get; set; }
 

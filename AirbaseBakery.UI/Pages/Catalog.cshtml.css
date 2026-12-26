@@ -298,15 +298,18 @@
     scroll-margin-top: calc(var(--bar-height) + 1rem);
 }
 
-.shop-offers {
-    display: grid;
-    gap: var(--sp-2);
+.shop-offer {
     padding: var(--sp-4) var(--sp-5);
     background: var(--color-primary);
     color: var(--color-surface);
 }
 
-.shop-offers strong {
+.shop-offer__code {
+    letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
+}
+
+.shop-offer strong {
     display: block;
     font-family: var(--font-1);
     font-size: 1.35rem;
