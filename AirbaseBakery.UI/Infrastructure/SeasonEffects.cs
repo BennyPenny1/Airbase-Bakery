@@ -38,8 +38,8 @@ public static class SeasonEffects
         ["st-patricks"] = new("clovers", "tumble", Shapes: Clover),
         ["easter"] = new("petals", "tumble", 1.2, 0.9, Petal),
         ["mothers-day"] = new("petals", "tumble", 1.2, 0.8, Petal, Heart),
-        // A few poppy petals, falling slowly, as at a remembrance service.
-        ["memorial-day"] = new("poppy petals", "tumble", 0.45, 0.6, "M0 10C-12 8-13-6-5-9C-2-10 2-10 5-9C13-6 12 8 0 10Z") { OneColor = true },
+        // A few petals, falling slowly, as at a remembrance service.
+        ["memorial-day"] = new("petals", "tumble", 0.45, 0.6, "M0 10C-12 8-13-6-5-9C-2-10 2-10 5-9C13-6 12 8 0 10Z") { OneColor = true },
         ["independence-day"] = new("fireworks", "fireworks"),
         ["labor-day"] = new("gears", "gears"),
         ["halloween"] = new("bats", "flight"),
