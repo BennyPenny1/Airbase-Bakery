@@ -26,7 +26,7 @@ public class AiHelperTests
         AiSettings saved = await app.QueryDbAsync(db => db.AiSettings.SingleAsync());
         saved.ProtectedKey.Should().NotBeEmpty().And.NotContain(FakeAi.Key);
         using HttpClient owner = await app.CreateOwnerBrowserAsync();
-        foreach (string page in new[] { Setup, "/Owner/Planner", "/Owner/Recipes" })
+        foreach (string page in new[] { Setup, "/Owner/Planner", "/Owner/Cookbook", "/Owner/IngredientPrices" })
         {
             (await owner.GetStringAsync(page)).Should().NotContain(FakeAi.Key).And.NotContain(saved.ProtectedKey);
         }

@@ -96,7 +96,7 @@ public class RecipeEditorTests
 
         using HttpResponseMessage added = await owner.PostFormAsync(Part, dough);
 
-        added.Location().Should().Be("/Owner/Recipes");
+        added.Location().Should().StartWith("/Owner/Cookbook");
         int partId = (await factory.QueryDbAsync(db => db.RecipeParts.SingleAsync())).Id;
         using HttpResponseMessage twice = await owner.PostFormAsync(Part, new Dictionary<string, string> { ["Input.Name"] = "dough" });
         (await twice.Content.ReadAsStringAsync()).Should().Contain("You already have dough");
@@ -117,12 +117,67 @@ public class RecipeEditorTests
 
         AddRows(dough, ("Eggs", "12", "each"));
         await owner.PostFormAsync($"{Part}/{partId}", dough);
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().NotContain("check the allergens", "it is still only eggs");
         (await BakeAsync(factory)).UnitCostCents.Should().Be(60, "changing the dough changes the bake");
 
         await owner.PostEmptyFormAsync($"{Part}/{partId}", $"{Part}/{partId}?handler=Delete");
         bake = await BakeAsync(factory);
         bake.Parts.Should().BeEmpty();
         bake.UnitCostCents.Should().Be(20);
+    }
+
+    [Test]
+    public async Task TheCookbookEditsARecipeWithoutTouchingTheProduct()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        int id = await factory.SeedProductAsync("Classic", 500);
+        await factory.WithDbAsync(async db =>
+        {
+            db.RecipeParts.Add(new RecipePart { Name = "Plain dough", Lines = [new RecipePartIngredient { Name = "Flour", Quantity = 4 }] });
+            await db.SaveChangesAsync();
+        });
+        int partId = (await factory.QueryDbAsync(db => db.RecipeParts.SingleAsync())).Id;
+        var fields = new Dictionary<string, string> { ["Input.PartIds"] = partId.ToString(), ["Input.Allergens"] = "Wheat" };
+        AddRows(fields, ("Sugar", "2", "cups"));
+
+        using HttpResponseMessage saved = await owner.PostFormAsync($"/Owner/BakeRecipe/{id}", fields);
+
+        saved.Location().Should().StartWith("/Owner/Cookbook");
+        Product bake = await BakeAsync(factory);
+        (bake.Name, bake.PriceCents, bake.Allergens, bake.Parts.Single().Name, bake.RecipeIngredients.Single().Name)
+            .Should().Be(("Classic", 500, "Wheat", "Plain dough", "Sugar"));
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("Used in Classic");
+        (await owner.GetStringAsync($"{Part}?copy={partId}")).Should().Contain("Plain dough copy").And.Contain("value=\"Flour\"");
+
+        var dough = new Dictionary<string, string> { ["Input.Name"] = "Plain dough" };
+        AddRows(dough, ("Flour", "4", "cups"), ("Walnuts", "1", "cups"));
+        await owner.PostFormAsync($"{Part}/{partId}", dough);
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("check the allergens of Classic");
+        using HttpResponseMessage gone = await owner.GetAsync("/Owner/BakeRecipe/999");
+        gone.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task ABakesTypeIsSavedAndStaysOffTheShop()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        int id = await factory.SeedProductAsync("Classic", 500);
+        string editor = $"/Owner/ProductEdit/{id}";
+        (await BakeAsync(factory)).Type.Should().Be(ProductType.CinnamonRoll);
+        Dictionary<string, string> fields = Bake(id);
+
+        fields["Input.Type"] = "99";
+        using HttpResponseMessage unknown = await owner.PostFormAsync(editor, fields);
+        (await unknown.Content.ReadAsStringAsync()).Should().Contain("is invalid.");
+
+        fields["Input.Type"] = ((int)ProductType.DinnerRoll).ToString();
+        await owner.PostFormAsync(editor, fields);
+
+        (await BakeAsync(factory)).Type.Should().Be(ProductType.DinnerRoll);
+        (await owner.GetStringAsync(editor)).Should().MatchRegex("selected=\"selected\" value=\"1\">Dinner roll");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("Dinner roll");
     }
 
     [Test]
@@ -153,7 +208,7 @@ public class RecipeEditorTests
         (icing.Name, icing.Kind, icing.Products.Single().Id, icing.Lines.Single().PerRolls).Should().Be(("Vanilla icing", RecipePartKinds.Icing, id, 24));
         using HttpResponseMessage again = await owner.PostFormAsync(editor, fields);
         (await again.Content.ReadAsStringAsync()).Should().Contain("You already have Vanilla icing.");
-        (await owner.GetStringAsync("/Owner/Recipes")).Should().Contain("Vanilla icing");
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("Vanilla icing");
     }
 
     [Test]

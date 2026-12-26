@@ -30,7 +30,7 @@
                asp-route-pickupDate="@Format.Iso(selected.PickupDay.Date)">
                 Orders
             </a>
-            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Recipes">Recipes &amp; prices</a>
+            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Cookbook">Cookbook</a>
             @if (!selected.IsPrivate)
             {
                 <a class="btn btn-outline-primary btn-sm"
@@ -359,16 +359,16 @@
                                 {
                                     <div class="d-inline-flex align-items-center gap-2">
                                         <a class="btn btn-outline-primary btn-sm"
-                                           asp-page="/Owner/ProductEdit"
-                                           asp-route-id="@prodId">Edit recipe</a>
+                                           asp-page="/Owner/BakeRecipe"
+                                           asp-route-id="@prodId" asp-route-returnUrl="@(Model.HttpContext.Request.Path + Model.HttpContext.Request.QueryString)">Edit recipe</a>
                                     </div>
                                 }
                                 else
                                 {
                                     <div class="d-inline-flex align-items-center gap-2">
                                         <a class="btn btn-outline-primary btn-sm"
-                                           asp-page="/Owner/ProductEdit"
-                                           asp-route-id="@prodId">Add recipe</a>
+                                           asp-page="/Owner/BakeRecipe"
+                                           asp-route-id="@prodId" asp-route-returnUrl="@(Model.HttpContext.Request.Path + Model.HttpContext.Request.QueryString)">Add recipe</a>
                                     </div>
                                 }
                             }

@@ -87,6 +87,8 @@ public class Product
         : !string.IsNullOrWhiteSpace(TopDownImagePath) ? "a photo"
         : "a photo and a photo from above";
 
+    public ProductType Type { get; set; }
+
     /// <summary>Keys of the <see cref="Seasons"/> this bake is for; empty means all year. Out of season it only sells on the pickup dates the owner puts it on.</summary>
     public List<string> SeasonKeys { get; set; } = [];
 

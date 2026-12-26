@@ -1,70 +1,19 @@
 @page
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
-@model AirbaseBakery.UI.Pages.Owner.RecipesModel
+@model AirbaseBakery.UI.Pages.Owner.IngredientPricesModel
 @{
-    ViewData["Title"] = "Recipes & prices";
+    ViewData["Title"] = "Ingredient prices";
 }
 <partial name="_OwnerNav"/>
-
-<section class="panel mb-4" aria-labelledby="bakes-heading">
-    <h2 id="bakes-heading" class="h5 mb-3">Bakes</h2>
-    @if (Model.Bakes.Count == 0)
-    {
-        <p class="text-muted mb-0">Your bakes and what they're made of show up here.</p>
-    }
-    else
-    {
-        <ul class="part-list list-unstyled mb-0">
-            @foreach (Product bake in Model.Bakes)
-            {
-                <li>
-                    <div class="min-w-0">
-                        <strong class="text-break">@bake.Name</strong>
-                        <div class="small text-muted text-break">@RecipesModel.Describe(bake)</div>
-                    </div>
-                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/ProductEdit" asp-route-id="@bake.Id" asp-fragment="cat-recipe-heading"
-                       aria-label="Recipe of @bake.Name">@(RecipeCosts.LinesOf(bake).Any() ? "Edit recipe" : "Add recipe")</a>
-                </li>
-            }
-        </ul>
-    }
-</section>
-
-<section class="panel mb-4" aria-labelledby="parts-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-        <div>
-            <h2 id="parts-heading" class="h5 mb-1">Doughs, fillings &amp; icings</h2>
-            <p class="small text-muted mb-0">What your bakes are made of. Several bakes can use the same one.</p>
-        </div>
-        <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/RecipePart">
-            <icon name="plus" size="15"/>
-            <span>Add one</span>
-        </a>
-    </div>
-    @if (Model.Parts.Count > 0)
-    {
-        <ul class="part-list list-unstyled mb-0">
-            @foreach (RecipePart part in Model.Parts.OrderBy(p => RecipePartKinds.OrderOf(p.Kind)))
-            {
-                <li>
-                    <div class="min-w-0">
-                        <strong class="text-break">@part.Name</strong>
-                        <div class="small text-muted text-break tabular-nums">@part.Kind &middot; @RecipesModel.Describe(part)</div>
-                    </div>
-                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/RecipePart" asp-route-id="@part.Id" aria-label="Edit @part.Name">Edit</a>
-                </li>
-            }
-        </ul>
-    }
-</section>
+<p class="mb-3"><a class="m-link" asp-page="/Owner/Cookbook">Cookbook</a></p>
 
 <section class="panel" aria-labelledby="prices-heading">
     @if (Model.Prices.Count == 0)
     {
         <h2 id="prices-heading" class="h5 mb-1">What you pay</h2>
-        <p class="text-muted mb-3">Add a recipe to a bake and its ingredients show up here.</p>
-        <a class="btn btn-primary btn-sm" asp-page="/Owner/Products">Go to the catalog</a>
+        <p class="text-muted mb-3">Add a recipe and its ingredients show up here.</p>
+        <a class="btn btn-primary btn-sm" asp-page="/Owner/Cookbook">Go to the cookbook</a>
     }
     else
     {
@@ -88,7 +37,7 @@
             </div>
             @for (int i = 0; i < Model.Prices.Count; i++)
             {
-                RecipesModel.PriceInput row = Model.Prices[i];
+                IngredientPricesModel.PriceInput row = Model.Prices[i];
                 <div class="price-row" role="group" aria-label="@row.Name" data-price-row="@row.Name">
                     <div class="price-name">
                         <strong class="text-break">@row.Name</strong>
@@ -110,7 +59,7 @@
                     <div>
                         <label class="price-label" for="amount-@i">Package</label>
                         <input class="form-control form-control-sm tabular-nums" id="amount-@i" name="Prices[@i].Amount" type="number" step="any" min="0.001" max="100000"
-                               inputmode="decimal" value="@RecipesModel.Number(row.Amount, "0.###")" data-price-field="amount"/>
+                               inputmode="decimal" value="@IngredientPricesModel.Number(row.Amount, "0.###")" data-price-field="amount"/>
                         <span asp-validation-for="Prices[i].Amount" class="text-danger small"></span>
                     </div>
                     <div>
@@ -129,7 +78,7 @@
                         <div class="input-group input-group-sm">
                             <span class="input-group-text">$</span>
                             <input class="form-control tabular-nums" id="price-@i" name="Prices[@i].Price" type="number" step="0.01" min="0" max="1000"
-                                   inputmode="decimal" value="@RecipesModel.Number(row.Price, "0.00")" data-price-field="price"/>
+                                   inputmode="decimal" value="@IngredientPricesModel.Number(row.Price, "0.00")" data-price-field="price"/>
                         </div>
                         <span asp-validation-for="Prices[i].Price" class="text-danger small"></span>
                     </div>
@@ -141,5 +90,5 @@
 </section>
 
 @section Scripts {
-    <script src="~/js/recipe-prices.js" asp-append-version="true" defer></script>
+    <script src="~/js/ingredient-prices.js" asp-append-version="true" defer></script>
 }

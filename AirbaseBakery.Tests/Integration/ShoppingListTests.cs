@@ -91,16 +91,16 @@ public class ShoppingListTests
         using var factory = new StoreFactory();
         int id = await SeedAsync(factory);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        (await owner.GetStringAsync("/Owner/Recipes")).Should().Contain("Sweet dough").And.Contain("used in Classic Roll");
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("Sweet dough").And.Contain("Used in Classic Roll");
 
-        using HttpResponseMessage saved = await owner.PostFormAsync("/Owner/Recipes", Prices(butterPrice: "4.00"));
+        using HttpResponseMessage saved = await owner.PostFormAsync("/Owner/IngredientPrices", Prices(butterPrice: "4.00"));
 
         saved.StatusCode.Should().Be(HttpStatusCode.Redirect);
         // 40 g of a 5 lb bag for $5.00 is 8.8 cents, and a sixth of a stick at $4.00 a pound is 16.7.
         (await factory.QueryDbAsync(db => db.Products.SingleAsync(x => x.Id == id))).UnitCostCents.Should().Be(25);
         (await factory.QueryDbAsync(db => db.ProductIngredients.SingleAsync())).Category.Should().Be(IngredientCategories.Other, "its aisle was changed");
 
-        using HttpResponseMessage removed = await owner.PostFormAsync("/Owner/Recipes", Prices(butterPrice: "", butterAmount: ""));
+        using HttpResponseMessage removed = await owner.PostFormAsync("/Owner/IngredientPrices", Prices(butterPrice: "", butterAmount: ""));
 
         removed.StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await factory.QueryDbAsync(db => db.Products.SingleAsync(x => x.Id == id))).UnitCostCents.Should().BeNull();
@@ -113,7 +113,7 @@ public class ShoppingListTests
         await SeedAsync(factory);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        using HttpResponseMessage response = await owner.PostFormAsync("/Owner/Recipes", Prices(butterPrice: ""));
+        using HttpResponseMessage response = await owner.PostFormAsync("/Owner/IngredientPrices", Prices(butterPrice: ""));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync()).Should().Contain("Add the price.");

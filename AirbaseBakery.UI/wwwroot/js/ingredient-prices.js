@@ -1,4 +1,4 @@
-// Recipes & prices: fills in what the owner paid from a photo of the receipt. Nothing is saved until they press Save.
+// Ingredient prices: fills in what the owner paid from a photo of the receipt. Nothing is saved until they press Save.
 (function () {
     "use strict";
 

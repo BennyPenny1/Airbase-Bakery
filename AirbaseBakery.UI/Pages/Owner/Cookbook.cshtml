@@ -1,0 +1,124 @@
+@page
+@using AirbaseBakery.Core.Models
+@model CookbookModel
+@{
+    ViewData["Title"] = "Cookbook";
+    static string PluralOf(string kind) => kind + "s";
+    static string TypeName(ProductType type) => type switch
+    {
+        ProductType.CinnamonRoll => "Cinnamon rolls",
+        ProductType.DinnerRoll => "Dinner rolls",
+        ProductType.Cookie => "Cookies",
+        _ => "Other bakes"
+    };
+}
+<header class="owner-page-header">
+    <div>
+        <h1 class="owner-page-title">Cookbook</h1>
+    </div>
+    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/IngredientPrices">Ingredient prices</a>
+</header>
+
+<div class="cookbook-bar">
+    <input class="form-control" type="search" placeholder="Find a recipe or an ingredient" aria-label="Find a recipe or an ingredient" autocomplete="off" data-cookbook-search/>
+    <nav aria-label="Kinds of recipes">
+        @foreach (string kind in RecipePartKinds.All)
+        {
+            <a class="m-link" href="#kind-@kind">@PluralOf(kind)</a>
+        }
+        <a class="m-link" href="#kind-Bakes">Bakes</a>
+    </nav>
+</div>
+<p class="text-muted" role="status" data-cookbook-none></p>
+
+@foreach (string kind in RecipePartKinds.All)
+{
+    <section class="cookbook-section" id="kind-@kind" aria-labelledby="heading-@kind" data-cookbook-section>
+        <div class="cookbook-section__top">
+            <h2 id="heading-@kind" class="h4 mb-0">@PluralOf(kind)</h2>
+            <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/RecipePart" asp-route-kind="@kind">
+                <icon name="plus" size="15"/>
+                <span>Add @(kind == RecipePartKinds.Icing ? "an" : "a") @kind.ToLowerInvariant()</span>
+            </a>
+        </div>
+        @if (!Model.Parts[kind].Any())
+        {
+            <p class="text-muted mb-0">None yet.</p>
+        }
+        <div class="cookbook-grid">
+            @foreach (RecipePart part in Model.Parts[kind])
+            {
+                <article class="recipe-card" id="recipe-@part.Id" data-cookbook-card>
+                    <div class="recipe-card__top">
+                        <h3 class="h6 mb-0">@part.Name</h3>
+                        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/RecipePart" asp-route-id="@part.Id" aria-label="Edit @part.Name">Edit</a>
+                    </div>
+                    @if (part.Lines.Count == 0)
+                    {
+                        <p class="recipe-card__note">No ingredients yet.</p>
+                    }
+                    else
+                    {
+                        <partial name="_CookbookLines" model="part.Lines"/>
+                    }
+                    <p class="recipe-card__used">
+                        @(part.Products.Count == 0 ? "Not used yet" : "Used in " + string.Join(", ", part.Products.Select(p => p.Name).Order()))
+                    </p>
+                </article>
+            }
+        </div>
+    </section>
+}
+
+<section class="cookbook-section" id="kind-Bakes" aria-labelledby="heading-Bakes" data-cookbook-section>
+    <div class="cookbook-section__top">
+        <h2 id="heading-Bakes" class="h4 mb-0">Bakes</h2>
+    </div>
+    @if (Model.Bakes.Count == 0)
+    {
+        <p class="text-muted mb-0">Bakes from your <a asp-page="/Owner/Products">catalog</a> show up here.</p>
+    }
+    @foreach (IGrouping<ProductType, Product> type in Model.Bakes)
+    {
+        <div data-cookbook-section>
+            <h3 class="cookbook-type">@TypeName(type.Key)</h3>
+            <div class="cookbook-grid">
+                @foreach (Product bake in type)
+                {
+                    bool hasRecipe = bake.Parts.Count > 0 || bake.RecipeIngredients.Count > 0;
+                    <article class="recipe-card" id="bake-@bake.Id" data-cookbook-card>
+                        <div class="recipe-card__top">
+                            <h4 class="h6 mb-0">@bake.Name</h4>
+                            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/BakeRecipe" asp-route-id="@bake.Id" aria-label="@(hasRecipe ? "Edit" : "Add") the recipe of @bake.Name">@(hasRecipe ? "Edit" : "Add recipe")</a>
+                        </div>
+                        @if (!hasRecipe)
+                        {
+                            <p class="recipe-card__note">No recipe yet.</p>
+                        }
+                        @if (bake.Parts.Count > 0)
+                        {
+                            <ul class="recipe-card__parts list-unstyled mb-0">
+                                @foreach (RecipePart part in bake.Parts.OrderBy(p => RecipePartKinds.OrderOf(p.Kind)).ThenBy(p => p.Name))
+                                {
+                                    <li><span>@part.Kind</span> <a href="#recipe-@part.Id">@part.Name</a></li>
+                                }
+                            </ul>
+                        }
+                        @if (bake.RecipeIngredients.Count > 0)
+                        {
+                            if (bake.Parts.Count > 0)
+                            {
+                                <p class="recipe-card__own">Only in this bake</p>
+                            }
+                            <partial name="_CookbookLines" model="bake.RecipeIngredients"/>
+                        }
+                    </article>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script src="~/js/cookbook.js" asp-append-version="true" defer></script>
+}

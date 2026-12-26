@@ -47,6 +47,12 @@
                 </div>
 
                 <div class="mb-3">
+                    <label class="form-label" asp-for="Input.Type">Type</label>
+                    <select class="form-select" asp-for="Input.Type" asp-items="Html.GetEnumSelectList<ProductType>()"></select>
+                    <span asp-validation-for="Input.Type" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
                     <label class="form-label" asp-for="Input.Description">Description <span class="text-muted fw-normal">(optional)</span></label>
                     <textarea class="form-control"
                               asp-for="Input.Description"
@@ -109,7 +115,7 @@
                         }
                         else if (Model.SavedCost is { MissingPrices.Count: > 0 } cost)
                         {
-                            <a class="small d-block" asp-page="/Owner/Recipes">Add a price for @string.Join(", ", cost.MissingPrices)</a>
+                            <a class="small d-block" asp-page="/Owner/IngredientPrices">Add a price for @string.Join(", ", cost.MissingPrices)</a>
                         }
                         <div class="form-text">Optional. To make one roll, so you see your profit.</div>
                         <div class="small text-danger" id="cost-warning" role="status" hidden>That's more than your price, so you lose money on every roll.</div>
@@ -250,7 +256,7 @@
                     <span>Recipe <span class="text-muted fw-normal small">(optional)</span></span>
                 </h2>
                 <p class="small text-muted mb-3">
-                    Only you see this. The <a asp-page="/Owner/Planner">Bake planner</a> turns it into tickets and a shopping list for each pickup date.
+                    Only you see this. The <a asp-page="/Owner/Planner">Bake planner</a> turns it into tickets and a shopping list for each pickup date. It is in your <a asp-page="/Owner/Cookbook">cookbook</a> too.
                 </p>
 
                 <partial name="_RecipeEditor" model="Model.Recipe"/>

@@ -5,7 +5,7 @@
     ViewData["Title"] = Model.Id is null ? "Add a dough, filling or icing" : "Edit " + Model.SavedName;
 }
 <partial name="_OwnerNav"/>
-<p class="mb-3"><a class="m-link" asp-page="/Owner/Recipes">Recipes &amp; prices</a></p>
+<p class="mb-3"><a class="m-link" asp-page="/Owner/Cookbook">Cookbook</a></p>
 
 <form method="post" asp-page="/Owner/RecipePart" asp-route-id="@Model.Id" data-warn-unsaved>
     @* Enter in a text box presses the first button in the form, so that is the main save. *@
@@ -30,7 +30,7 @@
             <span asp-validation-for="Input.Name" class="text-danger small"></span>
             @if (Model.UsedIn.Count > 0)
             {
-                <p class="small text-muted mt-2 mb-0">Used in: @string.Join(", ", Model.UsedIn)</p>
+                <p class="small mt-2 mb-0"><strong>Used in: @string.Join(", ", Model.UsedIn).</strong> Your changes go to @(Model.UsedIn.Count == 1 ? "that bake" : "all of them").</p>
             }
         </div>
         <partial name="_RecipeEditor" model="Model.Recipe"/>
@@ -38,11 +38,12 @@
 
     @if (Model.Id is not null)
     {
+        <a class="btn btn-link px-0 mb-3 me-4" asp-page="/Owner/RecipePart" asp-route-id="" asp-route-copy="@Model.Id">Make a copy</a>
         <button type="submit" class="btn btn-link text-danger px-0 mb-3" asp-page-handler="Delete" asp-route-id="@Model.Id" formnovalidate
                 data-confirm="@Model.DeleteQuestion">Delete</button>
     }
     <div class="save-bar">
-        <a class="btn btn-outline-primary" asp-page="/Owner/Recipes">Cancel</a>
+        <a class="btn btn-outline-primary" asp-page="/Owner/Cookbook">Cancel</a>
         <button class="btn btn-primary" type="submit">Save</button>
     </div>
 </form>

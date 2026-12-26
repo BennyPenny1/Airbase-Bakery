@@ -64,6 +64,7 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<Order>().Ignore(x => x.SubtotalCents);
         builder.Entity<Order>().Ignore(x => x.TotalCents);
         builder.Entity<PromoCode>().HasIndex(x => x.Code).IsUnique();
+        builder.Entity<Product>().Property(x => x.Type).HasConversion<string>().HasMaxLength(30);
         builder.Entity<PromoCode>().Property(x => x.MoreSteps).HasConversion(
             steps => JsonSerializer.Serialize(steps, JsonSerializerOptions.Default),
             json => JsonSerializer.Deserialize<List<PromoStep>>(json, JsonSerializerOptions.Default)!,

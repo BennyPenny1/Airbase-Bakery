@@ -12,7 +12,7 @@ public class OwnerAccessTests
         "/Owner/Labels?date=2099-01-01",
         "/Owner", "/Owner/Orders", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Calendar",
         "/Owner/Financials", "/Owner/SiteContent", "/Owner/Theme", "/Owner/Seasons", "/Owner/Season?key=christmas",
-        "/Owner/Settings", "/Owner/Planner", "/Owner/Recipes", "/Owner/RecipePart", "/Owner/AiSetup", "/Owner/CustomRequests",
+        "/Owner/Settings", "/Owner/Planner", "/Owner/Cookbook", "/Owner/IngredientPrices", "/Owner/RecipePart", "/Owner/BakeRecipe/1", "/Owner/AiSetup", "/Owner/CustomRequests",
         "/Owner/PickupDates", "/Owner/PickupDateWizard", "/Owner/Emails", "/Owner/Notifications", "/Owner/VerifyOrder"
     ];
 

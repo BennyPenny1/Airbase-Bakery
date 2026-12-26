@@ -1,0 +1,109 @@
+.cookbook-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3) var(--sp-5);
+    margin-bottom: var(--sp-5);
+}
+
+.cookbook-bar input {
+    flex: 1 1 16rem;
+    max-width: 24rem;
+}
+
+.cookbook-bar nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-4);
+}
+
+.cookbook-section {
+    margin-bottom: var(--sp-6);
+    scroll-margin-top: 90px;
+}
+
+.cookbook-section__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-4);
+    padding-bottom: var(--sp-2);
+    border-bottom: var(--hairline) solid var(--color-primary);
+}
+
+.cookbook-type {
+    margin: var(--sp-4) 0 var(--sp-3);
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+}
+
+.cookbook-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    align-items: start;
+    gap: var(--sp-4);
+}
+
+.recipe-card {
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
+    scroll-margin-top: 90px;
+}
+
+/* The one a link just led to. */
+.recipe-card:target {
+    outline: 2px solid var(--color-secondary);
+}
+
+.recipe-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+    background: var(--color-surface-tint);
+    border-bottom: var(--hairline) solid var(--color-primary);
+    overflow-wrap: anywhere;
+}
+
+.recipe-card__top a {
+    flex: none;
+}
+
+.recipe-card__note,
+.recipe-card__own,
+.recipe-card__used {
+    margin: 0;
+    padding: var(--sp-2) var(--sp-4);
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+}
+
+.recipe-card__used {
+    border-top: 1px solid var(--color-border-soft);
+}
+
+.recipe-card__own {
+    border-top: 1px solid var(--color-border-soft);
+    padding-bottom: 0;
+    font-weight: 600;
+}
+
+.recipe-card__parts {
+    padding: var(--sp-2) var(--sp-4);
+}
+
+.recipe-card__parts li {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    gap: var(--sp-2);
+    align-items: baseline;
+    padding: var(--sp-1) 0;
+}
+
+.recipe-card__parts span {
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+}

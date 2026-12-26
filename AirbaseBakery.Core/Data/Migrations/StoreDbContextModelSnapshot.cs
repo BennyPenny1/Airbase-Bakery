@@ -1203,6 +1203,11 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("UnitCostCents")
                         .HasColumnType("INTEGER");
 

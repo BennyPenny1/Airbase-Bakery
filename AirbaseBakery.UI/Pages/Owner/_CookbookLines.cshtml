@@ -1,0 +1,13 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@model IEnumerable<RecipeLine>
+@{
+    (List<RecipeIngredientInput> rows, int makes) = RecipeForm.Rows(Model);
+}
+<p class="recipe-card__makes tabular-nums">Makes @Format.Count(makes, "roll")</p>
+<ul class="recipe-card__lines list-unstyled mb-0">
+    @foreach (RecipeIngredientInput row in rows)
+    {
+        <li><span>@row.Name</span> <strong class="tabular-nums">@Measures.ToMeasure(row.Quantity ?? 0m, row.Unit ?? string.Empty)</strong></li>
+    }
+</ul>

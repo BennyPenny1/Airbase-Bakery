@@ -37,7 +37,10 @@ public class RecipePartModel(StoreDbContext db, Pantry pantry, RecipeReader read
         public List<RecipeIngredientInput> RecipeIngredients { get; set; } = [];
     }
 
-    public async Task<IActionResult> OnGetAsync(int? id)
+    /// <param name="id">The one to edit, or null for a new one.</param>
+    /// <param name="kind">What a new one is.</param>
+    /// <param name="copy">The one a new one starts as.</param>
+    public async Task<IActionResult> OnGetAsync(int? id, string? kind, int? copy)
     {
         if (await FindAsync(id) is not { } part)
         {
@@ -46,6 +49,19 @@ public class RecipePartModel(StoreDbContext db, Pantry pantry, RecipeReader read
 
         (List<RecipeIngredientInput> rows, int makes) = RecipeForm.Rows(part.Lines);
         Input = new PartInput { Kind = part.Kind, Name = part.Name, RecipeIngredients = rows, RecipeMakes = makes };
+        if (id is null && RecipePartKinds.All.Contains(kind ?? string.Empty))
+        {
+            Input.Kind = kind;
+        }
+
+        if (id is null && copy is not null &&
+            await db.RecipeParts.AsNoTracking().Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == copy) is { } original)
+        {
+            (rows, makes) = RecipeForm.Rows(original.Lines);
+            string name = original.Name[..Math.Min(original.Name.Length, RecipePart.NameLimit - 5)];
+            Input = new PartInput { Kind = original.Kind, Name = $"{name} copy", RecipeIngredients = rows, RecipeMakes = makes };
+        }
+
         return await ShowAsync();
     }
 
@@ -71,6 +87,7 @@ public class RecipePartModel(StoreDbContext db, Pantry pantry, RecipeReader read
 
         part.Name = name;
         part.Kind = RecipePartKinds.All.Contains(Input.Kind ?? string.Empty) ? Input.Kind! : RecipePartKinds.Dough;
+        bool hasNewIngredients = !lines.Select(l => l.Name).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(part.Lines.Select(l => l.Name));
         db.RemoveRange(part.Lines);
         part.Lines.Clear();
         part.Lines.AddRange(lines);
@@ -82,8 +99,11 @@ public class RecipePartModel(StoreDbContext db, Pantry pantry, RecipeReader read
         await db.SaveChangesAsync();
         await pantry.RememberAsync(lines);
         await pantry.UpdateCostsAsync();
-        TempData.Success($"{name} was saved.");
-        return RedirectToPage("/Owner/Recipes");
+        // Customers with allergies rely on what each bake says.
+        TempData.Success(hasNewIngredients && UsedIn.Count > 0
+            ? $"{name} was saved. Its ingredients changed, so check the allergens of {string.Join(", ", UsedIn)}."
+            : $"{name} was saved.");
+        return RedirectToPage("/Owner/Cookbook", null, null, $"recipe-{part.Id}");
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(int? id)
@@ -98,7 +118,7 @@ public class RecipePartModel(StoreDbContext db, Pantry pantry, RecipeReader read
         await db.SaveChangesAsync();
         await pantry.UpdateCostsAsync();
         TempData.Success($"{part.Name} was deleted.");
-        return RedirectToPage("/Owner/Recipes");
+        return RedirectToPage("/Owner/Cookbook");
     }
 
     /// <summary>The saved part, a new one without an id, or null when it is gone.</summary>

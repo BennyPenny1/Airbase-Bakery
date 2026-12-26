@@ -38,7 +38,7 @@ public class SecurityHardeningTests
         string[] pages =
         [
             "/", "/Catalog", "/Cart", "/Contact", "/About", "/CustomRequest", "/Orders", "/Owner", "/Owner/Orders", "/Owner/Calendar",
-            "/Owner/PickupDates", "/Owner/PickupDateWizard", "/Owner/Planner", "/Owner/Recipes", "/Owner/RecipePart", "/Owner/AiSetup", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Promos",
+            "/Owner/PickupDates", "/Owner/PickupDateWizard", "/Owner/Planner", "/Owner/Cookbook", "/Owner/IngredientPrices", "/Owner/RecipePart", "/Owner/AiSetup", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Promos",
             "/Owner/CustomRequests", "/Owner/Emails", "/Owner/Financials", "/Owner/Theme", "/Owner/Seasons", "/Owner/Season?key=christmas", "/Owner/SiteContent", "/Owner/Settings",
             "/Identity/Account/Manage", "/Identity/Account/Manage/TwoStep"
         ];

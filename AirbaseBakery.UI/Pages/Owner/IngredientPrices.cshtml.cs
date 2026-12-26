@@ -10,16 +10,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
-/// <summary>What every bake is made of, the doughs, fillings and icings they share, and what every ingredient costs.</summary>
-public class RecipesModel(StoreDbContext db, Pantry pantry, RecipeReader reader) : PageModel
+/// <summary>What every ingredient costs, for the shopping list and the cost of a roll.</summary>
+public class IngredientPricesModel(StoreDbContext db, Pantry pantry, RecipeReader reader) : PageModel
 {
     private const decimal MaxAmount = 100000m, MaxPrice = 1000m;
 
     [BindProperty]
     public List<PriceInput> Prices { get; set; } = [];
 
-    public List<RecipePart> Parts { get; private set; } = [];
-    public List<Product> Bakes { get; private set; } = [];
     public bool CanReadPhotos { get; private set; }
 
     /// <summary>What one ingredient is bought in, such as 5 lbs for $4.99.</summary>
@@ -38,7 +36,7 @@ public class RecipesModel(StoreDbContext db, Pantry pantry, RecipeReader reader)
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        await LoadPartsAsync(cancellationToken);
+        CanReadPhotos = await reader.IsOnAsync(cancellationToken);
         Prices = (await PricedItemsAsync(cancellationToken))
             .Select(item => new PriceInput
             {
@@ -61,7 +59,7 @@ public class RecipesModel(StoreDbContext db, Pantry pantry, RecipeReader reader)
 
         if (!ModelState.IsValid)
         {
-            await LoadPartsAsync(cancellationToken);
+            CanReadPhotos = await reader.IsOnAsync(cancellationToken);
             return Page();
         }
 
@@ -145,50 +143,9 @@ public class RecipesModel(StoreDbContext db, Pantry pantry, RecipeReader reader)
         }
     }
 
-    private async Task LoadPartsAsync(CancellationToken cancellationToken)
-    {
-        CanReadPhotos = await reader.IsOnAsync(cancellationToken);
-        Bakes = await db.Products.AsNoTracking()
-            .Include(x => x.RecipeIngredients)
-            .Include(x => x.Parts).ThenInclude(x => x.Lines)
-            .AsSplitQuery()
-            .OrderBy(x => x.Name)
-            .ToListAsync(cancellationToken);
-        Parts = await db.RecipeParts.AsNoTracking()
-            .Include(x => x.Lines)
-            .Include(x => x.Products)
-            .AsSplitQuery()
-            .OrderBy(x => x.Name)
-            .ToListAsync(cancellationToken);
-    }
-
     /// <summary>Every ingredient that costs something.</summary>
     private async Task<List<PantryItem>> PricedItemsAsync(CancellationToken cancellationToken) =>
         (await pantry.ListAsync(cancellationToken)).Where(x => !RecipeCosts.IsWater(x.Name)).ToList();
-
-    /// <summary>"Plain dough, Cream cheese icing, 2 ingredients of its own"</summary>
-    public static string Describe(Product bake)
-    {
-        List<string> parts = bake.Parts.OrderBy(x => RecipePartKinds.OrderOf(x.Kind)).Select(x => x.Name).ToList();
-        int own = bake.RecipeIngredients.Count;
-        if (own > 0)
-        {
-            parts.Add(parts.Count == 0 ? Format.Count(own, "ingredient") : $"{Format.Count(own, "ingredient")} of its own");
-        }
-
-        return parts.Count == 0 ? "No recipe yet" : string.Join(", ", parts);
-    }
-
-    /// <summary>"makes 12 rolls · used in Classic, Maple"</summary>
-    public static string Describe(RecipePart part)
-    {
-        string makes = part.Lines.Count == 0
-            ? "no ingredients yet"
-            : $"makes {Format.Count(part.Lines.GroupBy(x => x.PerRolls).OrderByDescending(x => x.Count()).First().Key, "roll")}";
-        return part.Products.Count == 0
-            ? $"{makes} · not used yet"
-            : $"{makes} · used in {string.Join(", ", part.Products.Select(x => x.Name).Order(StringComparer.OrdinalIgnoreCase))}";
-    }
 
     public static string? Number(decimal? value, string format) => value?.ToString(format, CultureInfo.InvariantCulture);
 }

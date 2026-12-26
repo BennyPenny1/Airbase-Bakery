@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
-public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalendar calendar, Pantry pantry, RecipeReader reader, AiHelper ai) : PageModel
+public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalendar calendar, Pantry pantry, BakeRecipes recipes, AiHelper ai) : PageModel
 {
     public const int MaxPhotos = 12;
 
@@ -42,13 +42,15 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     /// <summary>What the saved recipe costs for one roll. Null when it has no ingredients yet.</summary>
     public RecipeCost? SavedCost { get; private set; }
 
-    public class ProductInput
+    public class ProductInput : BakeRecipeInput
     {
         public int? Id { get; set; }
 
         [Required(ErrorMessage = "Give your bake a name.")]
         [StringLength(200)]
         public string Name { get; set; } = string.Empty;
+
+        public ProductType Type { get; set; }
 
         [StringLength(4000)]
         public string? Description { get; set; }
@@ -109,23 +111,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Serving size (optional)")]
         public string? ServingSize { get; set; }
 
-        [StringLength(500)]
-        [Display(Name = "Allergens")]
-        public string? Allergens { get; set; }
-
-        [StringLength(2000)]
-        [Display(Name = "Ingredients (optional)")]
-        public string? Ingredients { get; set; }
-
-        public int? RecipeMakes { get; set; } = RecipeForm.DefaultMakes;
-        public List<RecipeIngredientInput> RecipeIngredients { get; set; } = [];
-
-        /// <summary>Doughs, fillings and icings ticked.</summary>
-        public List<int> PartIds { get; set; } = [];
-
-        /// <summary>Those written on this page, saved with the bake.</summary>
-        public List<NewPartInput> NewParts { get; set; } = [];
-
         [Display(Name = "Add photos")]
         public List<IFormFile> NewMedia { get; set; } = [];
 
@@ -154,10 +139,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             return NotFound();
         }
 
-        (List<RecipeIngredientInput> rows, int makes) = RecipeForm.Rows(product.RecipeIngredients);
         Input = new ProductInput
         {
-            Id = product.Id, Name = product.Name, Description = product.Description, Price = product.PriceCents / 100m,
+            Id = product.Id, Name = product.Name, Type = product.Type, Description = product.Description, Price = product.PriceCents / 100m,
             UnitCost = product.UnitCostCents / 100m,
             CostFromRecipe = product.CostFromRecipe,
             RollingPricingEnabled = product.RollingPriceStartQuantity.HasValue ||
@@ -173,13 +157,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             MinimumQuantity = product.MinimumQuantity, IsAvailable = product.IsAvailable,
             SeasonKeys = product.SeasonKeys,
             IsFavorite = product.IsFavorite,
-            ServingSize = product.ServingSize,
-            Allergens = product.Allergens,
-            Ingredients = product.Ingredients,
-            RecipeIngredients = rows,
-            RecipeMakes = makes,
-            PartIds = product.Parts.Select(p => p.Id).ToList()
+            ServingSize = product.ServingSize
         };
+        BakeRecipes.Fill(Input, product);
         ExistingTopDownImagePath = product.TopDownImagePath;
         Media = product.Images.OrderBy(i => i.SortOrder)
             .ThenBy(i => i.Id)
@@ -332,8 +312,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             ModelState.Remove("Input.UnitCost");
         }
 
-        List<ProductIngredient> parsedIngredients = RecipeForm.Check<ProductIngredient>(Input.RecipeIngredients, Input.RecipeMakes, ModelState);
-        List<RecipePart> newParts = await CheckNewPartsAsync();
+        BakeRecipe recipe = await recipes.CheckAsync(Input, ModelState);
 
         string? newTopDownPath = null;
         if (Input.TopDownPhoto is { Length: > 0 } topDownUpload)
@@ -365,6 +344,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         }
 
         product.Name = Input.Name.Trim();
+        product.Type = Input.Type;
         product.Description = Input.Description?.Trim() ?? string.Empty;
         product.PriceCents = (int)Math.Round(Input.Price!.Value * 100m, MidpointRounding.AwayFromZero);
         product.RollingPriceStartQuantity = Input.RollingPricingEnabled
@@ -391,29 +371,13 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.SeasonKeys = Seasons.All.Select(s => s.Key).Intersect(Input.SeasonKeys).ToList();
         product.IsFavorite = Input.IsFavorite;
         product.ServingSize = string.IsNullOrWhiteSpace(Input.ServingSize) ? null : Input.ServingSize.Trim();
-        product.Allergens = string.IsNullOrWhiteSpace(Input.Allergens) ? null : Input.Allergens.Trim();
-        product.Ingredients = string.IsNullOrWhiteSpace(Input.Ingredients) ? null : Input.Ingredients.Trim();
 
         if (newTopDownPath is not null || Input.RemoveTopDownPhoto)
         {
             product.TopDownImagePath = newTopDownPath;
         }
 
-        if (product.RecipeIngredients.Count > 0)
-        {
-            db.ProductIngredients.RemoveRange(product.RecipeIngredients);
-            product.RecipeIngredients.Clear();
-        }
-
-        foreach (ProductIngredient ingredient in parsedIngredients)
-        {
-            product.RecipeIngredients.Add(ingredient);
-        }
-
-        List<RecipePart> parts = await db.RecipeParts.Where(p => Input.PartIds.Contains(p.Id)).ToListAsync();
-        product.Parts.RemoveAll(p => !parts.Contains(p));
-        product.Parts.AddRange(parts.Except(product.Parts).ToList());
-        product.Parts.AddRange(newParts);
+        recipes.Apply(product, recipe);
 
         // Ticked tiles go; everything else takes the arranged order.
         var removedSaved = product.Images.Where(i => IsRemoved(KeyOf(i))).ToList();
@@ -455,11 +419,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             return await ShowAsync();
         }
 
-        await pantry.RememberAsync([.. parsedIngredients, .. newParts.SelectMany(p => p.Lines)]);
-        if (product.CostFromRecipe)
-        {
-            await pantry.UpdateCostsAsync();
-        }
+        await recipes.LearnAsync(recipe);
 
         // The photo from above is only deleted if it was replaced or removed; this keeps files still in use.
         await images.DeleteUnusedAsync(
@@ -484,10 +444,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     /// <summary>The page, with what the recipe section needs.</summary>
     private async Task<IActionResult> ShowAsync()
     {
-        List<RecipePart> parts = await db.RecipeParts.AsNoTracking().OrderBy(p => p.Name).ToListAsync();
-        Recipe = new RecipeEditorModel(
-            Input.RecipeIngredients, Input.RecipeMakes, await pantry.ListAsync(), await reader.IsOnAsync(),
-            new BakePartsModel(parts, Input.PartIds, Input.NewParts));
+        Recipe = await recipes.EditorAsync(Input);
         CanDescribe = await ai.IsOnAsync();
         Product? saved = Input.Id is null
             ? null
@@ -506,46 +463,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         }
 
         return Page();
-    }
-
-    /// <summary>The new doughs, fillings and icings, ready to save. Says what is wrong with them otherwise.</summary>
-    private async Task<List<RecipePart>> CheckNewPartsAsync()
-    {
-        var parts = new List<RecipePart>();
-        if (Input.NewParts.All(p => p.IsEmpty))
-        {
-            return parts;
-        }
-
-        var taken = (await db.RecipeParts.Select(p => p.Name).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < Input.NewParts.Count; i++)
-        {
-            NewPartInput input = Input.NewParts[i];
-            if (input.IsEmpty)
-            {
-                continue;
-            }
-
-            string prefix = $"Input.NewParts[{i}]";
-            string name = input.Name.TrimToNull() ?? string.Empty;
-            string? problem = name.Length == 0 ? "Give it a name."
-                : name.Length > RecipePart.NameLimit ? $"Name must be {RecipePart.NameLimit} characters or fewer."
-                : !taken.Add(name) ? $"You already have {name}. Tick it above, or use a different name."
-                : null;
-            if (problem is not null)
-            {
-                ModelState.AddModelError($"{prefix}.Name", problem);
-            }
-
-            parts.Add(new RecipePart
-            {
-                Name = name,
-                Kind = RecipePartKinds.All.Contains(input.Kind ?? string.Empty) ? input.Kind! : RecipePartKinds.Dough,
-                Lines = RecipeForm.Check<RecipePartIngredient>(input.RecipeIngredients, input.RecipeMakes, ModelState, prefix)
-            });
-        }
-
-        return parts;
     }
 
     private async Task<Product?> LoadProductAsync()

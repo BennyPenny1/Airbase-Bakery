@@ -1,0 +1,26 @@
+.recipe-card__makes {
+    margin: 0;
+    padding: var(--sp-2) var(--sp-4) 0;
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+}
+
+.recipe-card__lines {
+    padding: 0 var(--sp-4) var(--sp-2);
+}
+
+.recipe-card__lines li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: var(--sp-2) 0;
+    border-bottom: 1px solid var(--color-border-soft);
+}
+
+.recipe-card__lines li:last-child {
+    border-bottom: 0;
+}
+
+.recipe-card__lines strong {
+    white-space: nowrap;
+}

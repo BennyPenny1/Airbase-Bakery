@@ -47,6 +47,7 @@
     bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase) ||
                          path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
     string? planner = CurrentExact("/Owner/Planner", "/Owner/Labels");
+    string? cookbook = new[] { "/Owner/Cookbook", "/Owner/RecipePart", "/Owner/BakeRecipe", "/Owner/IngredientPrices" }.Select(Current).FirstOrDefault(c => c is not null);
     string? orders = CurrentExact("/Owner/Orders", "/Owner/VerifyOrder");
     bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase);
     bool isMessages = path.StartsWith("/Owner/Messages", StringComparison.OrdinalIgnoreCase);
@@ -76,7 +77,7 @@
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Orders" aria-current="@orders"><span>Orders</span>@if (toPrepare > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@toPrepare<span class="visually-hidden"> to make</span></span>}</a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/PickupDates" aria-current="@(isPickupDates ? "page" : null)"><span>Pickup dates</span></a></li>
                     <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Planner" aria-current="@planner"><span>Bake planner</span></a></li>
-                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Recipes" aria-current="@(CurrentExact("/Owner/Recipes", "/Owner/RecipePart"))"><span>Recipes &amp; prices</span></a></li>
+                    <li><a class="m-link m-text-4" asp-area="" asp-page="/Owner/Cookbook" aria-current="@(cookbook)">Cookbook</a></li>
                 </ul>
             </div>
 

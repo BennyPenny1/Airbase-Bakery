@@ -1,0 +1,50 @@
+@page "{id:int}"
+@model BakeRecipeModel
+@{
+    ViewData["Title"] = Model.Name;
+}
+<partial name="_OwnerNav"/>
+<p class="mb-3 d-flex flex-wrap gap-4">
+    <a class="m-link" asp-page="/Owner/Cookbook">Cookbook</a>
+    <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@Model.Id">Price, photos and the rest</a>
+</p>
+
+<form method="post" asp-page="/Owner/BakeRecipe" asp-route-id="@Model.Id" data-warn-unsaved data-bake-name="@Model.Name">
+    @* Enter in a text box presses the first button in the form, so that is the main save. *@
+    <button type="submit" hidden></button>
+    <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl"/>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-danger mb-4" role="alert">Not saved yet. Fix the parts marked in red, then save again.</div>
+    }
+    <section class="panel mb-4" aria-label="Recipe">
+        <partial name="_RecipeEditor" model="Model.Recipe"/>
+    </section>
+    <section class="panel mb-4" aria-labelledby="allergens-heading">
+        <h2 id="allergens-heading" class="h5 mb-1">What customers see</h2>
+        <p class="small text-muted mb-3">Keep these right when the recipe changes.</p>
+        @if (Model.CanDescribe)
+        {
+            <button type="button" class="btn btn-outline-primary btn-sm" data-recipe-describe>Fill in from the recipe</button>
+            <p class="small mt-2 mb-3" role="status" data-recipe-describe-status></p>
+        }
+        <div class="mb-3">
+            <label class="form-label" asp-for="Input.Allergens">Allergens</label>
+            <input class="form-control" asp-for="Input.Allergens" maxlength="500" placeholder="e.g. Wheat, Milk, Eggs, Tree Nuts (or None)"/>
+            <span asp-validation-for="Input.Allergens" class="text-danger small"></span>
+        </div>
+        <div>
+            <label class="form-label" asp-for="Input.Ingredients">Ingredients list <span class="text-muted fw-normal">(optional)</span></label>
+            <textarea class="form-control" asp-for="Input.Ingredients" rows="2" maxlength="2000"></textarea>
+            <span asp-validation-for="Input.Ingredients" class="text-danger small"></span>
+        </div>
+    </section>
+    <div class="save-bar">
+        <a class="btn btn-outline-primary" href="@Model.BackUrl">Cancel</a>
+        <button class="btn btn-primary" type="submit">Save</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/product-ingredients.js" asp-append-version="true" defer></script>
+}

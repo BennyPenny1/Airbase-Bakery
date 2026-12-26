@@ -159,7 +159,7 @@
         }
 
         function fillNewPart(part, rolls, name) {
-            var bake = (form.querySelector("[name='Input.Name']") || {}).value || "";
+            var bake = (form.querySelector("[name='Input.Name']") || {}).value || form.dataset.bakeName || "";
             fillRows(addPart(part.kind, name || (bake.trim() ? bake.trim() + " " + part.kind.toLowerCase() : part.kind)), part.lines, part.rolls || rolls);
         }
 

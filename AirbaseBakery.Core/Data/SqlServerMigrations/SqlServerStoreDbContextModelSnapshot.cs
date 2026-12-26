@@ -1259,6 +1259,11 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<int?>("UnitCostCents")
                         .HasColumnType("int");
 
