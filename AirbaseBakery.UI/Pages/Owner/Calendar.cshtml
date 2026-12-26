@@ -44,7 +44,7 @@
             }
             else
             {
-                <label class="form-label" asp-for="OrdersPausedMessage">Tell customers why (optional)</label>
+                <label class="form-label" asp-for="OrdersPausedMessage">Tell customers why <span class="text-muted fw-normal">(optional)</span></label>
                 <textarea class="form-control mb-3" asp-for="OrdersPausedMessage" rows="2" maxlength="400"
                           placeholder="e.g. Away this week. Back Monday!"></textarea>
                 <span asp-validation-for="OrdersPausedMessage" class="text-danger small"></span>

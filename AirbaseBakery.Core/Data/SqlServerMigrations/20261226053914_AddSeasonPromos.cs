@@ -11,10 +11,8 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "Description",
-                table: "PromoCodes");
-
+            // PromoCodes.Description is no longer used, but the version before this one still reads it while this one is
+            // being deployed. Drop it in a later release.
             migrationBuilder.AddColumn<DateOnly>(
                 name: "EmailOn",
                 table: "PromoCodes",
@@ -39,13 +37,6 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
             migrationBuilder.DropColumn(
                 name: "SeasonKey",
                 table: "PromoCodes");
-
-            migrationBuilder.AddColumn<string>(
-                name: "Description",
-                table: "PromoCodes",
-                type: "nvarchar(200)",
-                maxLength: 200,
-                nullable: true);
         }
     }
 }

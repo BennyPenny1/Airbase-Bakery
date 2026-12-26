@@ -167,11 +167,11 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         public string Category { get; set; } = PurchaseCategories.Other;
 
         [StringLength(200)]
-        [Display(Name = "Vendor / store (optional)")]
+        [Display(Name = "Vendor / store")]
         public string? Vendor { get; set; }
 
         [StringLength(500)]
-        [Display(Name = "Note (optional)")]
+        [Display(Name = "Note")]
         public string? Note { get; set; }
 
         [Display(Name = "Already included in bake costs")]
@@ -200,7 +200,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         public string PaymentMethod { get; set; } = PaymentMethods.Venmo;
 
         [StringLength(200)]
-        [Display(Name = "Customer (optional)")]
+        [Display(Name = "Customer")]
         public string? Customer { get; set; }
 
         [StringLength(500)]

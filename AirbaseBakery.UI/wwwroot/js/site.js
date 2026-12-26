@@ -610,4 +610,19 @@
     document.addEventListener("load", function (event) {
         if (event.target.tagName === "SCRIPT" && window.Sortable) initializeSortable();
     }, true);
+
+    /* The owner menu is taller than most screens, so it starts where the current page is. */
+    function showCurrentPage() {
+        var groups = document.querySelector("#nav .nav__groups");
+        var current = groups && groups.querySelector("[aria-current]:not([aria-current='false'])");
+        if (!current) return;
+        var box = groups.getBoundingClientRect();
+        var link = current.getBoundingClientRect();
+        if (link.top < box.top || link.bottom > box.bottom) groups.scrollTop += link.top - box.top - box.height / 2;
+    }
+
+    showCurrentPage();
+    document.addEventListener("htmx:afterSettle", function (event) {
+        if (event.detail.elt.id === "page-shell") showCurrentPage();
+    });
 })();

@@ -468,9 +468,11 @@ public class CartModel(
     private async Task ShowAsync(CartPickup pickup, PromoOffer offer, string code)
     {
         int? gift = offer.Applies || pickup.Summary.Lines.Any(l => l.ProductId == offer.Promo.GiftProductId) ? null : offer.Promo.GiftProductId;
-        bool canAdd = gift is not null && pickup.Day.Items.Any(i => i.Product.Id == gift && i.MaxOrderableQuantity > 0 && !i.IsSoldOut);
+        Product? toAdd = pickup.Day.Items.FirstOrDefault(i => i.Product.Id == gift && i.MaxOrderableQuantity > 0 && !i.IsSoldOut)?.Product;
+        bool canAdd = toAdd is not null;
         string? hint = gift is not null && !canAdd
             ? $"{offer.Promo.GiftName} isn't available for this pickup date."
+            : toAdd?.MinimumQuantity > 1 && offer.Hint is not null ? $"{offer.Hint} The smallest order is {toAdd.MinimumQuantity}, so you pay for {toAdd.MinimumQuantity - 1}."
             : offer.Hint;
         Promos[pickup.Date] = new AppliedPromo(
             code, offer.DiscountCents, null, PickupOrders.NameOnOrder(offer.Promo) ?? $"Promo ({offer.Promo.Code})", offer.Gift, hint, canAdd ? gift : null,

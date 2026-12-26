@@ -19,7 +19,8 @@ public sealed class MainPromoReader(StoreDbContext db, StoreCalendar calendar, P
     private async Task<MainPromo?> ReadAsync()
     {
         string? preview = seasons.Preview?.Key;
-        if (await new Promotions(db, calendar).MainAsync(preview) is not { } main || preview is null && !await schedule.IsTakingOrdersAsync())
+        if (await new Promotions(db, calendar).MainAsync(preview) is not { } main || 
+            preview is null && !(await schedule.IsTakingOrdersAsync() && await schedule.CanUseAsync(main)))
         {
             return null;
         }

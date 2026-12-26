@@ -219,7 +219,7 @@
                 answer.problem,
                 count > 0 && "Added " + count + (count === 1 ? " ingredient." : " ingredients."),
                 linked > 0 && "Found " + linked + (linked === 1 ? " part" : " parts") + " you already have.",
-                alsoAllergens && "The allergens and ingredients list are being filled in too.",
+                alsoAllergens && "The allergens and ingredients list get filled in too.",
                 !alsoAllergens && hasAllergens() && "The allergens were not changed, so check that they still fit.",
                 answer.skipped.length > 0 && "Not added, no clear amount: " + answer.skipped.join("; ") + ".",
                 !answer.rolls && count > 0 && "The recipe doesn't say how many it makes, so check Makes.",
@@ -242,6 +242,7 @@
         /* The photo waits here until it is sent with the message. */
         function attach(chosen) {
             file = chosen || null;
+            if (file) status.replaceChildren();
             attached.hidden = !file;
             attached.querySelector("[data-recipe-attached-name]").textContent = file ? file.name : "";
         }

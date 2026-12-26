@@ -571,6 +571,11 @@ public class PickupBroadcastService(
         DateOnly today = calendar.Today;
         PromoCode? promo = await db.PromoCodes.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Code == code && p.IsActive && (p.ExpiresOn == null || p.ExpiresOn >= today), cancellationToken);
+        if (promo is not null && !await schedule.CanUseAsync(promo, cancellationToken))
+        {
+            promo = null;
+        }
+
         return (promo, promo is null || promo.BakeIds.Count == 0 ? [] : await db.Products.AsNoTracking().Where(p => promo.BakeIds.Contains(p.Id)).ToListAsync(cancellationToken));
     }
 

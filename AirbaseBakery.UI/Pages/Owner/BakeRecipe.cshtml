@@ -1,11 +1,12 @@
 @page "{id:int}"
 @model BakeRecipeModel
 @{
-    ViewData["Title"] = Model.Name;
+    ViewData["Title"] = Model.Name + " recipe";
+    ViewData["OwnerBackUrl"] = Url.Page("/Owner/Cookbook");
+    ViewData["OwnerBackText"] = "Back to cookbook";
 }
 <partial name="_OwnerNav"/>
-<p class="mb-3 d-flex flex-wrap gap-4">
-    <a class="m-link" asp-page="/Owner/Cookbook">Cookbook</a>
+<p class="mb-3">
     <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@Model.Id">Price, photos and the rest</a>
 </p>
 
@@ -21,8 +22,8 @@
         <partial name="_RecipeEditor" model="Model.Recipe"/>
     </section>
     <section class="panel mb-4" aria-labelledby="allergens-heading">
-        <h2 id="allergens-heading" class="h5 mb-1">What customers see</h2>
-        <p class="small text-muted mb-3">Keep these right when the recipe changes.</p>
+        <h2 id="allergens-heading" class="h5 mb-1">Allergens &amp; details</h2>
+        <p class="small text-muted mb-3">Customers see these. Keep them right when the recipe changes.</p>
         @if (Model.CanDescribe)
         {
             <partial name="_AllergenHelper"/>

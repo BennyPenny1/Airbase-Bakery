@@ -398,11 +398,11 @@
                     <span class="text-danger small" asp-validation-for="Input.Amount"></span>
                 </div>
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.Vendor"></label>
+                    <label class="form-label" asp-for="Input.Vendor">Vendor / store <span class="text-muted fw-normal">(optional)</span></label>
                     <input class="form-control" asp-for="Input.Vendor" placeholder="e.g. Costco"/>
                 </div>
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="Input.Note"></label>
+                    <label class="form-label" asp-for="Input.Note">Note <span class="text-muted fw-normal">(optional)</span></label>
                     <input class="form-control" asp-for="Input.Note" placeholder="Receipt # or detail"/>
                 </div>
             </div>
@@ -457,7 +457,7 @@
                     <span class="text-danger small" asp-validation-for="QuickPayment.Amount"></span>
                 </div>
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="QuickPayment.Customer"></label>
+                    <label class="form-label" asp-for="QuickPayment.Customer">Customer <span class="text-muted fw-normal">(optional)</span></label>
                     <input class="form-control" asp-for="QuickPayment.Customer" placeholder="e.g. Sarah M."/>
                 </div>
                 <div class="col-sm-6">

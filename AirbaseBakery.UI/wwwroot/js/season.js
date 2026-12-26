@@ -7,6 +7,7 @@
     const value = document.getElementById('Input_Value');
     const email = document.getElementById('season-email');
     let suggested = '';
+    let isTyping = false; // an emptied box stays empty until they leave it
     let wait = null;
     let latest = 0;
 
@@ -20,7 +21,7 @@
 
         document.getElementById('season-message').hidden = !message.checked;
         document.getElementById('season-preview').hidden = !message.checked;
-        if (!code.value || code.value === suggested) {
+        if (!isTyping && (!code.value || code.value === suggested)) {
             const steps = [...form.querySelectorAll('[data-steps] [name$=".Off"]')].map(s => Number(s.value));
             suggested = form.dataset.code + (value.disabled ? '' : Math.floor(Math.max(Number(value.value), ...steps)) || '');
             code.value = suggested;
@@ -32,6 +33,12 @@
             else delete button.dataset.confirm;
         });
     }
+
+    code.addEventListener('input', () => { isTyping = true; });
+    code.addEventListener('blur', () => {
+        isTyping = false;
+        sync();
+    });
 
     async function preview() {
         if (!message.checked) return;

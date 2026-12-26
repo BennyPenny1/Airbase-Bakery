@@ -146,7 +146,7 @@
 
 .ticket-top {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
+    grid-template-columns: auto minmax(0, 1fr);
     gap: var(--sp-3);
     padding: var(--sp-3) var(--sp-4);
     border-bottom: 2px dashed var(--color-primary);
@@ -165,17 +165,12 @@
     overflow-wrap: anywhere;
 }
 
-.ticket-rolls {
-    font-size: var(--text-xs);
-    color: var(--color-muted);
-    text-align: right;
-}
-
-.ticket-rolls strong {
+.ticket-count {
     display: block;
+    margin-top: var(--sp-1);
     font-family: var(--font-1);
-    font-size: 26px;
-    line-height: 1;
+    font-size: 22px;
+    line-height: 1.1;
     color: var(--color-primary);
 }
 
@@ -400,6 +395,10 @@
         break-inside: avoid;
         background: Canvas;
         border-color: var(--color-border-soft);
+    }
+
+    .shopping-top {
+        break-after: avoid;
     }
 
     .ticket {

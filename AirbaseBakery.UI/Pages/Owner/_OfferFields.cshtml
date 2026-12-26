@@ -96,7 +96,7 @@
         <option value="">Something that isn't on the menu</option>
         @foreach (Product bake in Model.Bakes)
         {
-            <option value="@bake.Id" selected="@(bake.Id == input.GiftProductId)">@bake.Name (@Format.Money(bake.PriceCents))</option>
+            <option value="@bake.Id" selected="@(bake.Id == input.GiftProductId)">@bake.Name (@Format.Money(bake.PriceCents)@(bake.IsAvailable ? "" : ", put away"))</option>
         }
     </select>
     <span class="text-danger small">@Problem("GiftProductId")</span>
@@ -135,7 +135,7 @@
             {
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="@(p)_Bake_@bake.Id" name="@(p).BakeIds" value="@bake.Id" checked="@input.BakeIds.Contains(bake.Id)"/>
-                    <label class="form-check-label" for="@(p)_Bake_@bake.Id">@bake.Name</label>
+                    <label class="form-check-label" for="@(p)_Bake_@bake.Id">@bake.Name@(bake.IsAvailable ? "" : " (put away)")</label>
                 </div>
             }
         </div>

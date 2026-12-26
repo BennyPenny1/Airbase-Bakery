@@ -251,6 +251,29 @@ public class PromoOfferTests
     }
 
     [Test]
+    public async Task TheMainPromoHidesWhileItsBakesCannotBeOrdered()
+    {
+        int away = await factory.QueryDbAsync(async db =>
+        {
+            var bake = new Product { Name = "Put away", PriceCents = 500, IsAvailable = false };
+            db.Products.Add(bake);
+            await db.SaveChangesAsync();
+            return bake.Id;
+        });
+        await CreateAsync(("DiscountType", "percent"), ("Value", "5"), ("IsAnnounced", "true"), ("Code", "FIVE"));
+        HttpClient kim = await CustomerAsync();
+        Text(await kim.GetStringAsync("/")).Should().Contain("with code FIVE");
+
+        await factory.WithDbAsync(async db =>
+        {
+            (await db.PromoCodes.SingleAsync()).BakeIds = [away];
+            await db.SaveChangesAsync();
+        });
+
+        Text(await kim.GetStringAsync("/")).Should().NotContain("with code FIVE");
+    }
+
+    [Test]
     public async Task ThereIsOneMainPromoAtATime()
     {
         await CreateAsync(("DiscountType", "percent"), ("Value", "5"), ("IsAnnounced", "true"), ("Code", "FIVE"));

@@ -271,7 +271,7 @@ public class RecipeEditorTests
         using HttpResponseMessage part = await owner.PostFormAsync(Part, dough);
 
         (await bake.Content.ReadAsStringAsync()).Should().Contain("Enter an ingredient name or remove this row.");
-        (await part.Content.ReadAsStringAsync()).Should().Contain("Enter a quantity greater than 0.");
+        (await part.Content.ReadAsStringAsync()).Should().Contain("Add an amount.");
         (await BakeAsync(factory)).RecipeIngredients.Should().BeEmpty();
         (await factory.QueryDbAsync(db => db.RecipeParts.CountAsync())).Should().Be(0);
         (await factory.QueryDbAsync(db => db.PantryItems.CountAsync())).Should().Be(0);

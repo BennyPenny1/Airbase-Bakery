@@ -292,7 +292,7 @@
             <table class="table align-middle mb-0 planner-breakdown-table">
                 <thead>
                 <tr>
-                    <th scope="col">Flavor</th>
+                    <th scope="col">Bake</th>
                     <th scope="col" class="text-end text-nowrap">To bake</th>
                     <th scope="col" class="text-end text-nowrap">Still for sale</th>
                     <th scope="col" class="text-end d-print-none">Recipe</th>
@@ -409,8 +409,8 @@
                         <span class="min-w-0">
                             <span class="ticket-kind">@(ticket.Kind ?? (ticket.IsWhole ? "Whole recipe" : "Only in this bake"))</span>
                             <strong class="ticket-name">@ticket.Name</strong>
+                            <strong class="ticket-count tabular-nums">@ticket.Count</strong>
                         </span>
-                        <span class="ticket-rolls tabular-nums"><strong>@ticket.Count</strong></span>
                     </label>
                     @if (ticket.Lines.Count == 0)
                     {
@@ -437,7 +437,7 @@
 
 <!-- 3. Aggregated Shopping / Grocery List -->
 <section class="panel" id="shopping-list" aria-labelledby="shopping-list-heading" data-planner-shopping data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3 shopping-top">
         <div>
             <h2 id="shopping-list-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
                 <icon name="clipboard-list" size="18"/>
@@ -454,7 +454,8 @@
                 </p>
             }
             <p class="small text-muted mb-0">
-                Everything you need for these orders. Tap things off as you shop; this device remembers.
+                Everything you need for these orders.
+                <span class="d-print-none">Tap things off as you shop; this device remembers.</span>
             </p>
         </div>
         @if (shopping.Count > 0)
@@ -470,11 +471,11 @@
         }
     </div>
 
-    @if (Model.ProductsMissingRecipeCount > 0)
+    @if (Model.ProductsMissingRecipeCount > 0 && shopping.Count + shopping.AtHome.Count > 0)
     {
         <div class="planner-warning-bar mb-3 d-print-none">
             <span>
-                <strong>@Model.ProductsMissingRecipeCount ordered flavor@(Model.ProductsMissingRecipeCount == 1 ? "" : "s")</strong>
+                <strong>@Model.ProductsMissingRecipeCount ordered bake@(Model.ProductsMissingRecipeCount == 1 ? "" : "s")</strong>
                 @(Model.ProductsMissingRecipeCount == 1 ? "has" : "have") no recipe, so @(Model.ProductsMissingRecipeCount == 1 ? "its" : "their") ingredients aren't on this list. Choose <strong>Add recipe</strong> above to add them.
             </span>
         </div>
@@ -516,7 +517,7 @@
                         {
                             string breakdownText = string.Join(
                                 " · ",
-                                item.Breakdown.Select(b => $"{b.ProductName}: {PlannerModel.FormatQuantity(b.Quantity)}"));
+                                item.Breakdown.Select(b => $"{b.ProductName}: {Measures.ToMeasure(b.Quantity, item.Unit)}"));
                             string needed = PlannerModel.AmountToBuy(item.TotalQuantity, item.Unit);
                             <li class="grocery-row">
                                 <label class="grocery-item" data-grocery-item="@item.Key">

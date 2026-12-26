@@ -184,7 +184,7 @@
                 </h3>
                 <div class="small text-muted">
                     @Model.Orders.Count(o => o.PaymentStatus == PaymentStatuses.Paid) paid order@(Model.Orders.Count(o => o.PaymentStatus == PaymentStatuses.Paid) == 1 ? string.Empty : "s")
-                    &middot; @Model.PrepSummary.Sum(x => x.TotalQuantity) total item@(Model.PrepSummary.Sum(x => x.TotalQuantity) == 1 ? string.Empty : "s")
+                    &middot; @Model.ToBake
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2 d-print-none">
@@ -417,7 +417,7 @@
                                       asp-route-tab="@Model.Tab" asp-route-q="@Model.Search"
                                       asp-route-pickupDate="@pickupDate"
                                       class="order-refund-box">
-                                    <label class="form-label small mb-1" for="refund-reason-@order.Id">Tell the customer why (optional)</label>
+                                    <label class="form-label small mb-1" for="refund-reason-@order.Id">Tell the customer why <span class="text-muted fw-normal">(optional)</span></label>
                                     <input class="form-control form-control-sm mb-2"
                                            id="refund-reason-@order.Id"
                                            name="reason"

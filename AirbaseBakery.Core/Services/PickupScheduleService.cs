@@ -142,6 +142,20 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         !(await calendar.GetOrderPauseAsync(cancellationToken)).IsPaused &&
         (await GetUpcomingPickupDaysAsync(cancellationToken: cancellationToken)).Any(d => d.IsOrderable && d.Items.Any(i => !i.IsSoldOut));
 
+    /// <summary>Whether anything can be ordered that the promo is for.</summary>
+    public async Task<bool> CanUseAsync(PromoCode promo, CancellationToken cancellationToken = default)
+    {
+        if (promo.BakeIds.Count == 0 && promo.GiftProductId is null)
+        {
+            return true;
+        }
+
+        List<Product> open = (await GetUpcomingPickupDaysAsync(cancellationToken: cancellationToken))
+            .Where(d => d.IsOrderable).SelectMany(d => d.Items).Where(i => !i.IsSoldOut).Select(i => i.Product).ToList();
+        return (promo.BakeIds.Count == 0 || open.Exists(p => promo.BakeIds.Contains(p.Id))) &&
+               (promo.GiftProductId is not { } gift || open.Exists(p => p.Id == gift));
+    }
+
     public async Task<List<PickupDaySnapshot>> GetUpcomingPickupDaysAsync(
         bool includeUnpublished = false,
         CancellationToken cancellationToken = default)

@@ -6,9 +6,10 @@
     Season season = Model.Season;
     ViewData["Title"] = season.Name;
     ViewData["OwnerSubtitle"] = Format.DateRange(Model.Dates);
+    ViewData["OwnerBackUrl"] = Url.Page("/Owner/Seasons");
+    ViewData["OwnerBackText"] = "Back to seasons";
 }
 <partial name="_OwnerNav"/>
-<p class="mb-3"><a class="m-link" asp-page="/Owner/Seasons">All seasons</a></p>
 
 <form method="post" asp-page-handler="Save" asp-route-key="@season.Key" id="season-form" data-warn-unsaved
       data-preview="@Url.Page("/Owner/Season", "Preview", new { key = season.Key })" data-code="@Model.CodeStart" class="row g-4 align-items-start">

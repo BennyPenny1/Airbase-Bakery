@@ -156,7 +156,10 @@
 }
 
 .form-control.input-validation-error,
-.form-select.input-validation-error {
+.form-select.input-validation-error,
+.form-control:has(~ .field-validation-error),
+.form-select:has(~ .field-validation-error),
+.input-group:has(~ .field-validation-error) .form-control {
     border-color: var(--color-error);
 }
 

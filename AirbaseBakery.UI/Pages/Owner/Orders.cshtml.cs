@@ -72,6 +72,9 @@ public class OrdersModel(
     public List<Order> Orders { get; private set; } = [];
     public List<(string ProductName, int TotalQuantity)> PrepSummary { get; private set; } = [];
 
+    /// <summary>"30 rolls and 12 cookies".</summary>
+    public string ToBake { get; private set; } = string.Empty;
+
     /// <summary>Counts shown on the filter tabs.</summary>
     public int ToPrepareCount { get; private set; }
     public int WaitingCount { get; private set; }
@@ -131,6 +134,8 @@ public class OrdersModel(
 
         if (PickupDate is not null || Tab is not (All or NoCost or Waiting or Untold or Late))
         {
+            Dictionary<int, ProductType> types = await db.Products.ToDictionaryAsync(p => p.Id, p => p.Type);
+            ToBake = BakeCount.OfOrdered(Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid).SelectMany(o => o.Bakes), types);
             PrepSummary = Orders
                 .Where(o => o.PaymentStatus == PaymentStatuses.Paid)
                 .SelectMany(o => o.Bakes)

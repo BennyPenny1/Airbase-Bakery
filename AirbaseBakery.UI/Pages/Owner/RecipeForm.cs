@@ -84,7 +84,7 @@ public static class RecipeForm
 
             if (!hasQuantity || row.Quantity!.Value <= 0 || row.Quantity.Value > 100000)
             {
-                state.AddModelError($"{prefix}.Quantity", "Enter a quantity greater than 0.");
+                state.AddModelError($"{prefix}.Quantity", "Add an amount.");
                 rowValid = false;
             }
 
@@ -102,7 +102,7 @@ public static class RecipeForm
 
             if (row.PerRolls is < 1 or > MaxMakes)
             {
-                state.AddModelError($"{prefix}.PerRolls", "Batch size must be between 1 and 1,000.");
+                state.AddModelError($"{prefix}.PerRolls", "Makes must be between 1 and 1,000.");
                 rowValid = false;
             }
 

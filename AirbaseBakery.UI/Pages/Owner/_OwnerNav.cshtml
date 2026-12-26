@@ -11,4 +11,8 @@
     {
         <a class="btn btn-primary btn-sm" href="@actionUrl">@actionText</a>
     }
+    @if (ViewData["OwnerBackUrl"] is string backUrl && ViewData["OwnerBackText"] is string backText)
+    {
+        <a class="btn btn-outline-primary btn-sm" href="@backUrl">@backText</a>
+    }
 </header>
