@@ -43,7 +43,7 @@ Global CSS lives in `AirbaseBakery.UI/wwwroot/css/source`. Each build joins it w
 ## Owner tools
 
 - **Dashboard** lists what needs the owner under "Needs you", then the next bake, upcoming pickup dates and first-time setup steps.
-- **Orders** moves paid orders from to make, to ready, to picked up. Marking one ready emails its customer; **All … are ready: tell everyone** does that for a whole day. It also has the calendar with a private `.ics` subscription, recorded payments, box labels, and a check for pickup codes.
+- **Orders** moves paid orders from to make, to ready, to picked up. Marking one ready emails its customer; **All … are ready: tell everyone** does that for a whole day. It also has the calendar with a private `.ics` subscription, recorded payments, labels for the boxes (an order can be split over several), and a check for pickup codes.
 - **Pickup dates** and **Add a pickup date**: a new date starts as a copy of the last one, a week later, so usually only the day needs checking. It can repeat weekly and email subscribers.
 - **Bake planner** shows, for a date, what to bake, a ticket for every dough, filling and icing those orders need (`Core/Services/BakeTickets.cs`), and the shopping list. **Cookbook** has every recipe, and links to what ingredients cost. A recipe is the same one wherever it is edited (`UI/Pages/Owner/BakeRecipes.cs`). Bakes can share a dough, filling or icing, and `Core/Services/RecipeLinks.cs` recognizes one the owner already has when a recipe is read.
 - **Custom requests** are priced or declined here; the customer gets a link to pay. Requests for the next order are counted here too.

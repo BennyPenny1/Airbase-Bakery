@@ -1,3 +1,5 @@
+using System.Net;
+using Microsoft.EntityFrameworkCore;
 using AirbaseBakery.Tests.TestSupport;
 using AirbaseBakery.Core.Models;
 using Microsoft.AspNetCore.Identity;
@@ -70,6 +72,47 @@ public class DashboardAndLabelTests
         System.Text.RegularExpressions.Regex.Count(page, "class=\"box-label\"").Should().Be(2);
         (await owner.GetStringAsync("/Owner/Orders")).Should().Contain("Guest Gail").And.NotContain("Account unavailable");
     }
+
+    [Test]
+    public async Task AnOrderCanBeSplitOverBoxes()
+    {
+        using StoreFactory factory = await WithOrdersAsync();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            Order sams = await db.Orders.Include(o => o.Items).SingleAsync(o => o.CustomerNotes == "Nut allergy");
+            sams.GiftName = "Cocoa mix";
+            sams.Items.Add(new OrderItem { ProductName = "Cookie Monster", Quantity = 1, UnitPriceCents = 300 });
+            await db.SaveChangesAsync();
+        });
+        Order order = await SamsAsync();
+        int roll = order.Items.Single(i => i.ProductName == "Tally Roll").Id, cookie = order.Items.Single(i => i.ProductName == "Cookie Monster").Id;
+
+        // More rolls than were ordered, something from another order, and an empty box.
+        await SplitAsync($$"""[[{"id":{{roll}},"quantity":4},{"id":{{cookie}},"quantity":1}],[],[{"id":{{roll}},"quantity":9},{"id":99999,"quantity":2},{"id":0,"quantity":1}]]""");
+
+        (await SamsAsync()).Boxes.Should().BeEquivalentTo(
+            new[] { new[] { new PackedItem(roll, 4), new PackedItem(cookie, 1) }, [new PackedItem(roll, 2), new PackedItem(0, 1)] }, o => o.WithStrictOrdering());
+        string page = await owner.GetStringAsync(Labels);
+        page.Should().Contain("Box 1 of 2").And.Contain("Box 2 of 2").And.Contain("Gift: Cocoa mix").And.NotContain("Not in a box yet:</strong>");
+        System.Text.RegularExpressions.Regex.Count(page, "class=\"box-label\"").Should().Be(3);
+
+        await SplitAsync($$"""[[{"id":{{roll}},"quantity":5}]]""");
+        WebUtility.HtmlDecode(await owner.GetStringAsync(Labels)).Should().Contain("Not in a box yet:</strong> 1 × Tally Roll, 1 × Cookie Monster, 1 × Gift: Cocoa mix");
+
+        // Everything in one box is the same as not split.
+        await SplitAsync($$"""[[{"id":{{roll}},"quantity":6},{"id":{{cookie}},"quantity":1},{"id":0,"quantity":1}]]""");
+        (await SamsAsync()).Boxes.Should().BeEmpty();
+        (await owner.PostFormAsync(Labels, new Dictionary<string, string> { ["boxes"] = "nonsense" }, $"{Labels}&handler=Boxes&id={order.Id}"))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        Task<Order> SamsAsync() => factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync(o => o.CustomerNotes == "Nut allergy"));
+        async Task SplitAsync(string boxes) =>
+            (await owner.PostFormAsync(Labels, new Dictionary<string, string> { ["boxes"] = boxes }, $"{Labels}&handler=Boxes&id={order.Id}"))
+            .StatusCode.Should().Be(HttpStatusCode.Redirect);
+    }
+
+    private const string Labels = "/Owner/Labels?date=2099-01-01";
 
     [Test]
     public async Task CustomersCannotOpenLabels()

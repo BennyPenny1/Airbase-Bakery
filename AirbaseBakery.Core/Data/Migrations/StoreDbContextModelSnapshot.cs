@@ -781,6 +781,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Boxes")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ConfirmationCode")
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");

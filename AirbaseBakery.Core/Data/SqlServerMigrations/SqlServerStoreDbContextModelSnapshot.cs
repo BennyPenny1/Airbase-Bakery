@@ -824,6 +824,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Boxes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ConfirmationCode")
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");

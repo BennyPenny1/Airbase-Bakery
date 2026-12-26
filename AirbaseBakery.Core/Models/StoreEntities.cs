@@ -408,6 +408,9 @@ public class Order
     /// <summary>When the customer was told it's ready. Null while they haven't been.</summary>
     public DateTimeOffset? ReadyEmailSentAt { get; set; }
 
+    /// <summary>What goes in each box, for the labels. Empty when it all goes in one.</summary>
+    public List<List<PackedItem>> Boxes { get; set; } = [];
+
     public List<OrderItem> Items { get; set; } = [];
 
     /// <summary>The items to bake and box, without charges such as a service fee.</summary>

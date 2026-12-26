@@ -63,6 +63,13 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<Order>().HasIndex(x => x.PickupDate);
         builder.Entity<Order>().Ignore(x => x.SubtotalCents);
         builder.Entity<Order>().Ignore(x => x.TotalCents);
+        builder.Entity<Order>().Property(x => x.Boxes).HasConversion(
+            boxes => JsonSerializer.Serialize(boxes, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<List<List<PackedItem>>>(json, JsonSerializerOptions.Default)!,
+            new ValueComparer<List<List<PackedItem>>>(
+                (a, b) => a!.Count == b!.Count && a.Zip(b).All(p => p.First.SequenceEqual(p.Second)),
+                l => l.SelectMany(b => b).Aggregate(l.Count, (h, i) => HashCode.Combine(h, i)),
+                l => l.Select(b => b.ToList()).ToList()));
         builder.Entity<PromoCode>().HasIndex(x => x.Code).IsUnique();
         builder.Entity<Product>().Property(x => x.Type).HasConversion<string>().HasMaxLength(30);
         builder.Entity<PromoCode>().Property(x => x.MoreSteps).HasConversion(

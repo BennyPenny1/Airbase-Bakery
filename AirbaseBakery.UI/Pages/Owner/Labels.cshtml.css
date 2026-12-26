@@ -1,3 +1,25 @@
+.box-orders {
+    display: grid;
+    gap: var(--sp-6);
+}
+
+.box-order {
+    display: grid;
+    gap: var(--sp-3);
+    scroll-margin-top: 90px;
+}
+
+.box-order__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2) var(--sp-4);
+    padding-bottom: var(--sp-2);
+    border-bottom: var(--hairline) solid var(--color-primary);
+}
+
+/* The labels */
 .box-labels {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
@@ -8,40 +30,95 @@
 }
 
 .box-label {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 10px;
     padding: 16px;
     border: var(--hairline) solid var(--color-primary);
+    outline: 1px solid var(--color-primary);
+    outline-offset: -6px;
     break-inside: avoid;
 }
 
-.box-label__head,
-.box-label__foot {
+.box-label.is-off > :not(.box-label__pick) {
+    opacity: 0.4;
+}
+
+.box-label__pick {
     display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.box-label__pick input {
+    margin: 0;
+}
+
+.box-label__top {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
-    align-items: baseline;
     gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: var(--hairline) solid var(--color-primary);
+}
+
+.box-label__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.box-label__which {
+    flex: none;
+    padding: 3px 8px;
+    border: 2px solid var(--color-secondary);
+    color: var(--color-secondary);
+    font-size: 0.8125rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
 }
 
 .box-label__name {
     min-width: 0;
     overflow-wrap: anywhere;
     font-family: var(--font-1);
-    font-size: 1.4rem;
+    font-size: 1.6rem;
     font-weight: 500;
     line-height: 1.05;
-}
-
-.box-label__order {
-    flex: none;
-    font-weight: 700;
 }
 
 .box-label__items {
     margin: 0;
     padding: 0;
     list-style: none;
+}
+
+.box-label__items li {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: baseline;
+    padding: 4px 0;
+    border-bottom: 1px dotted var(--color-primary);
+    overflow-wrap: anywhere;
+}
+
+.box-label__items li:last-child {
+    border-bottom: 0;
+}
+
+.box-label__items strong {
+    font-family: var(--font-1);
+    font-size: 1.2rem;
+    line-height: 1;
 }
 
 .box-label__note {
@@ -54,22 +131,169 @@
 }
 
 .box-label__foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 12px;
     margin-top: auto;
     padding-top: 8px;
     border-top: var(--hairline) solid var(--color-primary);
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     font-weight: 600;
 }
 
+/* Splitting an order over boxes */
+.box-order ::deep .packer {
+    display: grid;
+    gap: var(--sp-4);
+    padding: var(--sp-4);
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.packer__pile {
+    display: grid;
+    gap: var(--sp-2);
+}
+
+.packer__items {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: var(--sp-2);
+    min-height: 52px;
+}
+
+/* The check mark takes the place of the empty pile. Things can still be dragged back there. */
+.packer__items:empty + p {
+    margin-top: calc(-52px - var(--sp-2));
+    pointer-events: none;
+}
+
+.packer__boxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--sp-3);
+}
+
+.pack-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    padding: var(--sp-3);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.pack-box__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-2);
+}
+
+.pack-box .packer__items {
+    flex: 1;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    min-height: 60px;
+    padding: var(--sp-2);
+    border: 2px dashed var(--color-border-soft);
+}
+
+.pack-box .packer__items:empty::before {
+    content: "Drag bakes here";
+    margin: auto;
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+}
+
+.box-order ::deep .packer.is-dragging .pack-box .packer__items {
+    border-color: var(--color-secondary);
+}
+
+.pack-box__add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-2);
+}
+
+.pack-item {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-height: 40px;
+    padding: 4px 8px 4px 12px;
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    cursor: grab;
+    user-select: none;
+}
+
+.pack-item__name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.pack-item__steps {
+    display: flex;
+    flex: none;
+    gap: 4px;
+}
+
+.pack-item__steps[hidden] {
+    display: none;
+}
+
+.pack-item__step {
+    width: 32px;
+    height: 32px;
+    background: none;
+    border: var(--hairline) solid var(--color-primary);
+    color: var(--color-primary);
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.pack-item__step:disabled {
+    opacity: 0.35;
+}
+
+.packer__actions,
+.packer__save {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+}
+
+@media (pointer: coarse) {
+    .pack-item__step {
+        width: 40px;
+        height: 40px;
+    }
+}
+
 @media print {
-    .box-labels {
+    /* All labels fill one grid, whoever they are for. */
+    .box-orders {
         grid-template-columns: 1fr 1fr;
         gap: 4mm;
     }
 
+    .box-order,
+    .box-labels {
+        display: contents;
+    }
+
     .box-label {
         min-height: 60mm;
-        border-style: dashed;
+    }
+
+    .box-label.is-off {
+        display: none;
     }
 
     .box-label__note {

@@ -1,23 +1,27 @@
 @page
+@using System.Text.Json
 @using AirbaseBakery.Core.Models
 @model AirbaseBakery.UI.Pages.Owner.LabelsModel
-@{ ViewData["Title"] = "Box labels"; }
+@{
+    ViewData["Title"] = "Box labels";
+    int count = Model.Orders.Sum(o => o.Boxes.Count);
+}
 
 <header class="owner-page-header d-print-none">
     <div>
         <h1 class="owner-page-title">Box labels</h1>
-        <p class="owner-page-subtitle">@Format.LongDate(Model.Date!.Value) · one label per order, in order of name.</p>
+        <p class="owner-page-subtitle">@Format.LongDate(Model.Date!.Value) · one label for each box, in order of name.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Planner" asp-route-date="@Format.Iso(Model.Date!.Value)">Back to planner</a>
-        @if (Model.Labels.Count > 0)
+        @if (count > 0)
         {
-            <button type="button" class="btn btn-primary btn-sm" data-print>Print labels</button>
+            <button type="button" class="btn btn-primary btn-sm" data-print data-labels-print>Print @Format.Count(count, "label")</button>
         }
     </div>
 </header>
 
-@if (Model.Labels.Count == 0)
+@if (count == 0)
 {
     <section class="panel text-center py-5">
         <h2 class="h4 mb-2">No boxes to label</h2>
@@ -26,32 +30,124 @@
     return;
 }
 
-<ul class="box-labels">
-    @foreach (LabelsModel.BoxLabel label in Model.Labels)
+<p class="d-print-none">
+    <button type="button" class="btn btn-link btn-sm p-0" data-labels-all>Untick all</button>
+</p>
+
+<div class="box-orders">
+    @foreach (LabelsModel.LabeledOrder order in Model.Orders)
     {
-        <li class="box-label">
-            <div class="box-label__head">
-                <strong class="box-label__name">@label.Customer</strong>
-                <span class="box-label__order">#@label.Order.Id</span>
-            </div>
-            <ul class="box-label__items">
-                @foreach (OrderItem item in label.Order.Bakes)
+        bool isSplit = order.Order.Boxes.Count > 0;
+        string left = string.Join(", ", order.Left.Select(i => $"{i.Quantity} × {i.Name}"));
+        <section class="box-order" id="order-@order.Order.Id" aria-label="Order @order.Order.Id, @order.Customer" data-box-order>
+            <div class="box-order__bar d-print-none">
+                <h2 class="h5 mb-0 text-break">@order.Customer <span class="text-muted">#@order.Order.Id</span></h2>
+                @if (Packing.Contents(order.Order).Sum(i => i.Quantity) > 1)
                 {
-                    <li><strong>@item.Quantity</strong> × @item.ProductName</li>
+                    <button type="button" class="btn btn-outline-primary btn-sm" aria-expanded="false" data-boxes-open>@(isSplit ? "Change boxes" : "Split into boxes")</button>
                 }
-                @if (label.Order.GiftName is { } gift)
+            </div>
+            @if (left.Length > 0)
+            {
+                <p class="small text-danger mb-0 d-print-none"><strong>Not in a box yet:</strong> @left</p>
+            }
+
+            <form method="post" class="packer d-print-none" asp-page-handler="Boxes" asp-route-date="@Format.Iso(Model.Date!.Value)" asp-route-id="@order.Order.Id"
+                  data-packer data-warn-unsaved hidden
+                  data-items="@JsonSerializer.Serialize(Packing.Contents(order.Order).Select(i => new { i.Id, i.Name, i.Quantity }), JsonSerializerOptions.Web)"
+                  data-boxes="@JsonSerializer.Serialize(Packing.Clean(order.Order, order.Order.Boxes), JsonSerializerOptions.Web)">
+                <input type="hidden" name="boxes"/>
+                <div class="packer__pile" data-pile>
+                    <h3 class="h6 mb-0">Not in a box yet</h3>
+                    <ul class="packer__items list-unstyled mb-0" data-drop></ul>
+                    <p class="small mb-0" role="status" data-packer-status></p>
+                </div>
+                <div class="packer__boxes" data-packer-boxes></div>
+                <div class="packer__actions">
+                    <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-box-add>
+                        <icon name="plus" size="15"/>
+                        <span>Add a box</span>
+                    </button>
+                    <span class="packer__save">
+                        @if (isSplit)
+                        {
+                            <button type="button" class="btn btn-link btn-sm" data-boxes-clear>Put it all in one box</button>
+                        }
+                        <button type="button" class="btn btn-outline-primary btn-sm" data-boxes-cancel>Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Save boxes</button>
+                    </span>
+                </div>
+            </form>
+
+            <ul class="box-labels" data-labels>
+                @for (int i = 0; i < order.Boxes.Count; i++)
                 {
-                    <li><strong>Gift:</strong> @gift</li>
+                    LabelsModel.BoxLabel box = order.Boxes[i];
+                    string which = order.Boxes.Count > 1 ? $"Box {i + 1} of {order.Boxes.Count}" : string.Empty;
+                    <li class="box-label">
+                        <label class="box-label__pick d-print-none">
+                            <input type="checkbox" class="form-check-input" checked autocomplete="off" data-label-pick
+                                   aria-label="Print the label of @order.Customer@(which.Length > 0 ? ", " + which.ToLowerInvariant() : "")"/>
+                            <span>Print</span>
+                        </label>
+                        <div class="box-label__top">
+                            <span class="box-label__brand">
+                                <icon name="brand-mark" size="22"/>
+                                <span>Airbase Bakery</span>
+                            </span>
+                            @if (which.Length > 0)
+                            {
+                                <strong class="box-label__which">@which</strong>
+                            }
+                        </div>
+                        <strong class="box-label__name">@order.Customer</strong>
+                        <ul class="box-label__items">
+                            @foreach (ToPack item in box.Items)
+                            {
+                                <li>
+                                    <strong class="tabular-nums">@item.Quantity</strong>
+                                    <span>@item.Name</span>
+                                </li>
+                            }
+                        </ul>
+                        @if (!string.IsNullOrWhiteSpace(order.Order.CustomerNotes))
+                        {
+                            <p class="box-label__note">@order.Order.CustomerNotes</p>
+                        }
+                        <div class="box-label__foot">
+                            <span>@Format.ShortDate(order.Order.PickupDate)</span>
+                            <span>@box.Count</span>
+                            <span>#@order.Order.Id · @order.Code</span>
+                        </div>
+                    </li>
                 }
             </ul>
-            @if (!string.IsNullOrWhiteSpace(label.Order.CustomerNotes))
-            {
-                <p class="box-label__note">@label.Order.CustomerNotes</p>
-            }
-            <div class="box-label__foot">
-                <span>@label.Contents</span>
-                <span>@label.Code</span>
-            </div>
-        </li>
+        </section>
     }
-</ul>
+</div>
+
+<template id="pack-box">
+    <section class="pack-box" data-box>
+        <div class="pack-box__top">
+            <h3 class="h6 mb-0" data-box-name></h3>
+            <button type="button" class="btn btn-link btn-sm text-danger p-0" data-box-remove>Remove</button>
+        </div>
+        <ul class="packer__items list-unstyled mb-0" data-drop></ul>
+        <div class="pack-box__add" data-box-adds></div>
+    </section>
+</template>
+<template id="pack-item">
+    <li class="pack-item" data-item>
+        <span class="pack-item__name" data-item-name></span>
+        <strong class="tabular-nums" data-item-count></strong>
+        <span class="pack-item__steps" data-item-steps>
+            <button type="button" class="pack-item__step" data-less>&minus;</button>
+            <button type="button" class="pack-item__step" data-more>+</button>
+        </span>
+    </li>
+</template>
+
+@section Scripts {
+    <script src="~/lib/sortablejs/Sortable.min.js"></script>
+    <script src="~/js/box-labels.js" asp-append-version="true" defer></script>
+}

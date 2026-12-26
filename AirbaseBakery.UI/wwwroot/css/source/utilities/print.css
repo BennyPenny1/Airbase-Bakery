@@ -6,6 +6,7 @@
     .skip-link,
     .pass-actions,
     .app-bar,
+    .ok-status-alert,
     .ld-inline-bar {
         display: none !important;
     }
