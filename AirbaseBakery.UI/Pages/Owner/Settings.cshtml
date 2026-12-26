@@ -38,13 +38,13 @@
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Location.CommonPickupLocation">Most common pickup spot</label>
                         <input class="form-control" asp-for="Location.CommonPickupLocation" placeholder="e.g. St. Edmund / near main gate" required/>
-                        <div class="form-text">Shown as "Most pickups are at [this spot]; exact details sent when ready."</div>
+                        <div class="form-text">Shown on the Contact page as "Most pickups are at…"</div>
                         <span asp-validation-for="Location.CommonPickupLocation" class="text-danger small"></span>
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Location.LocationAddress">Public address <span class="text-muted fw-normal">(optional)</span></label>
                         <input class="form-control" asp-for="Location.LocationAddress"/>
-                        <div class="form-text">Leave blank to keep your address private.</div>
+                        <div class="form-text">Leave blank to keep it off the Contact page. Customers still see the place of each pickup date.</div>
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Location.LocationMapUrl">Map link <span class="text-muted fw-normal">(optional)</span></label>

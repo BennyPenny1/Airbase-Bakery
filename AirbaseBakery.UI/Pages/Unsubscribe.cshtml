@@ -11,7 +11,7 @@
                          model='new BadgeModel("Alerts updated", Variant: "dark")'/>
             </div>
             <h1 class="h3 mb-3">You've been unsubscribed</h1>
-            <p class="mb-4">You won't receive any more pickup date alert emails from Airbase Bakery. You can always opt back in from the shop or your account settings.</p>
+            <p class="mb-4">You won't get emails about new pickup dates or offers any more. If your phone gets my notifications, turn those off in your account. You can always opt back in from the shop or your account settings.</p>
             <div class="d-flex justify-content-center">
                 <partial name="/Pages/Shared/Partials/_Button.cshtml"
                          model='new ButtonModel("Return to the shop", Variant: "primary", AspPage: "/Catalog")'/>
@@ -20,7 +20,7 @@
         else if (Model.BackOn)
         {
             <h1 class="h3 mb-3">You're back on the list</h1>
-            <p class="mb-4">I'll email you when a new pickup date opens.</p>
+            <p class="mb-4">I'll email you about new pickup dates and offers.</p>
             <a class="btn btn-primary" asp-page="/Catalog">See the lineup</a>
         }
         else if (Model.LinkWorks && Model.Again)
@@ -35,7 +35,7 @@
         else if (Model.LinkWorks)
         {
             <h1 class="h3 mb-3">Stop getting my emails?</h1>
-            <p class="mb-4">You won't hear about new pickup dates or offers any more. Emails about your own orders still come.</p>
+            <p class="mb-4">You won't get emails about new pickup dates or offers any more. Emails about your own orders still come.</p>
             <form method="post" class="d-flex justify-content-center">
                 <input type="hidden" asp-for="Token"/>
                 <button type="submit" class="btn btn-primary">Unsubscribe</button>

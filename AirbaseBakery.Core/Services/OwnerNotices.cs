@@ -9,7 +9,7 @@ public sealed record OwnerNotice(string Key, string When, string What, bool Star
 public static class OwnerNotices
 {
     public static readonly OwnerNotice Message = new("message", "Someone sends you a message", "Once, then no more about that conversation until you reply.");
-    public static readonly OwnerNotice Request = new("request", "Someone asks for something", "Custom bakes, other pickup dates and requests for the next order.");
+    public static readonly OwnerNotice Request = new("request", "Someone asks for something", "Custom bakes and other pickup dates.");
     public static readonly OwnerNotice Order = new("order", "Someone places an order", "Every normal order, as it is paid.", StartsOn: false);
     public static readonly OwnerNotice CustomPaid = new("custom-paid", "A custom order is paid", "What to bake and when they pick it up.");
     public static readonly OwnerNotice CustomLost = new("custom-lost", "A custom order falls through", "They said no to the price, or didn't pay in time.");

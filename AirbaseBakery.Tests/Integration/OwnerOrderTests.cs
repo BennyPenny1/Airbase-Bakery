@@ -100,7 +100,7 @@ public class OwnerOrderTests
             .Be(FulfillmentStatuses.Ready);
 
         await SetStatusAsync(client, orderId, "Collected");
-        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("Nothing to prepare");
+        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("Nothing here right now");
     }
 
     [Test]

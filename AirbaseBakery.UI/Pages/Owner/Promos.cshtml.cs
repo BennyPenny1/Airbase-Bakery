@@ -17,6 +17,7 @@ public class PromosModel(
     StoreDbContext db,
     OrderNotifications notifications,
     PromoMailing mailing,
+    PickupScheduleService schedule,
     IOptions<EmailOptions> emailOptions,
     StoreCalendar calendar,
     TimeProvider clock) : PageModel
@@ -25,7 +26,7 @@ public class PromosModel(
     public const string DefaultEveryoneBody = """
         Hi {{Name}},
 
-        We're sharing a special offer with our Airbase Bakery community! Use code {{Code}} at checkout for {{Discount}} your next pickup order.
+        We're sharing a special offer with our Airbase Bakery community! Use code {{Code}} in your cart for {{Discount}} your next pickup order.
 
         Warmly,
         Carmen
@@ -35,7 +36,7 @@ public class PromosModel(
     public const string DefaultIndividualBody = """
         Hi {{Name}},
 
-        I made a personal promo code just for you as a thank-you! Enter {{Code}} at checkout for {{Discount}} your order.
+        I made a personal promo code just for you as a thank-you! Enter {{Code}} in your cart for {{Discount}} your order.
 
         Thank you for supporting Airbase Bakery,
         Carmen
@@ -44,7 +45,7 @@ public class PromosModel(
     public const string OfferEveryoneBody = """
         Hi {{Name}},
 
-        There's a new offer at Airbase Bakery: {{Discount}}! Use code {{Code}} at checkout on your next pickup order.
+        There's a new offer at Airbase Bakery: {{Discount}}! Use code {{Code}} in your cart on your next pickup order.
 
         Warmly,
         Carmen
@@ -68,6 +69,9 @@ public class PromosModel(
 
     /// <summary>What each promo has done so far, by code.</summary>
     public Dictionary<string, PromoResult> Results { get; private set; } = [];
+
+    /// <summary>Orders that kept it. One with a limit shows the count the limit goes by.</summary>
+    public int Uses(PromoCode promo) => promo.MaxUses is null ? Results.GetValueOrDefault(promo.Code)?.Orders ?? 0 : promo.TimesUsed;
 
     public sealed record PromoResult(int Orders, long GivenCents, long PaidCents);
 
@@ -277,7 +281,8 @@ public class PromosModel(
         {
             bool wanted = Input.SendEmail && !(promo.ExpiresOn < Today);
             (promo.EmailSubject, promo.EmailBody) = wanted ? EmailText(promo) : (null, null);
-            sendNow = wanted && promo.IsActive && !(promo.StartsOn > Today);
+            // Until something can be ordered it waits for the morning one can be, like any other promo email.
+            sendNow = wanted && promo.IsActive && !(promo.StartsOn > Today) && await schedule.IsTakingOrdersAsync(cancellationToken);
             promo.EmailOn = !wanted || sendNow ? null : promo.StartsOn > Today ? promo.StartsOn : Today;
             if (hadEnded)
             {
@@ -296,7 +301,10 @@ public class PromosModel(
         string message = existing is null ? $"Promo code {promo.Code} created." : $"{promo.Code} saved.";
         if (promo.EmailOn is { } day)
         {
-            message += promo.IsActive ? $" Its email goes out the morning of {Format.MonthDay(day)}." : " Its email goes out once you turn it on.";
+            message += promo.IsActive && day <= Today ? " Nothing can be ordered yet, so its email goes out the first morning something can."
+                : promo.IsActive ? $" Its email goes out the morning of {Format.MonthDay(day)}."
+                : day > Today ? $" Its email goes out the morning of {Format.MonthDay(day)}, if it is turned on by then."
+                : " Its email goes out once you turn it on.";
         }
 
         bool emailProblem = false;
@@ -374,7 +382,7 @@ public class PromosModel(
     /// <summary>Emails the owner this promo exactly as customers would see it. Nothing is saved.</summary>
     public async Task<IActionResult> OnPostSendTestAsync(CancellationToken cancellationToken)
     {
-        await CheckOfferAsync(null);
+        await CheckOfferAsync(await db.PromoCodes.AsNoTracking().FirstOrDefaultAsync(p => p.Id == Edit, cancellationToken));
         if (ModelState.IsValid)
         {
             var promo = new PromoCode { Code = (Input.Code ?? string.Empty).Trim().ToUpperInvariant() };
@@ -390,7 +398,7 @@ public class PromosModel(
                 cancellationToken);
             if (result.Sent > 0)
             {
-                TempData.Success($"Test sent to {inbox}. The promo isn't created yet.");
+                TempData.Success($"Test sent to {inbox}. Nothing is saved yet.");
             }
             else
             {
@@ -480,7 +488,7 @@ public class PromosModel(
         promo.IsActive = !promo.IsActive;
         await db.SaveChangesAsync();
         TempData.Success(promo.IsActive
-            ? $"{promo.Code} is now active."
+            ? $"{promo.Code} is on now." + (promo.EmailOn is null || promo.ExpiresOn < Today ? string.Empty : promo.EmailOn > Today ? $" Its email goes out the morning of {Format.MonthDay(promo.EmailOn.Value)}." : " Its email goes out soon.")
             : $"{promo.Code} is now paused.");
         return RedirectToPage();
     }

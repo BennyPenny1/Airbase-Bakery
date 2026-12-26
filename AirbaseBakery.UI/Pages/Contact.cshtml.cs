@@ -42,6 +42,9 @@ public class ContactModel(
     public List<CommonQuestion> Questions { get; private set; } = [];
     public PickupDaySnapshot? NextPickup { get; private set; }
 
+    /// <summary>Whether that date can be ordered for right now.</summary>
+    public bool CanReserve { get; private set; }
+
     public class ContactInput
     {
         [Required(ErrorMessage = "Enter your name.")]
@@ -117,7 +120,7 @@ public class ContactModel(
 
         string? userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
         TempData.Success(await signups.AddAsync(AlertSignup.Email, userId, Url)
-            ? "You're subscribed! I'll email you whenever a new pickup date opens."
+            ? "You're subscribed! I'll email you about new pickup dates and offers."
             : AlertSignups.CheckEmail);
         return RedirectToPage();
     }
@@ -128,6 +131,7 @@ public class ContactModel(
         Copy = await siteCopyReader.GetAsync();
         Questions = await db.CommonQuestions.AsNoTracking().OrderBy(q => q.SortOrder).ThenBy(q => q.Id).ToListAsync();
         List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
+        CanReserve = await schedule.IsTakingOrdersAsync() && upcoming.Any(p => p.IsOrderable);
         NextPickup = upcoming.FirstOrDefault(p => p.IsOrderable) ?? upcoming.FirstOrDefault();
     }
 }

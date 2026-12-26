@@ -71,11 +71,11 @@
         <strong class="lifetime-value tabular-nums">@Format.Money(Model.LifetimeRevenue)</strong>
     </div>
     <div class="lifetime-strip-item">
-        <span class="lifetime-label">All-time profit</span>
+        <span class="lifetime-label">All-time profit, before card fees</span>
         <strong class="lifetime-value tabular-nums @(Model.LifetimeNet < 0 ? "text-danger" : string.Empty)">@Format.Money(Model.LifetimeNet)</strong>
     </div>
     <div class="lifetime-strip-item">
-        <span class="lifetime-label">Total rolls baked</span>
+        <span class="lifetime-label">Rolls sold</span>
         <strong class="lifetime-value tabular-nums">@Model.LifetimeRollsSold.ToString("N0")</strong>
     </div>
     <div class="lifetime-strip-item">
@@ -476,7 +476,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <div>
             <h2 id="ledger-heading" class="h5 mb-0">Every sale and cost · @Model.ActiveRangeLabel</h2>
-            <p class="small text-muted mb-0">Everything is kept. Change the dates at the top to see more or less.</p>
+            <p class="small text-muted mb-0">Change the dates at the top to see more or less.</p>
         </div>
         <div class="d-flex flex-wrap gap-2 flex-grow-1 flex-sm-grow-0">
             <select id="ledger-type-filter" class="form-select form-select-sm" style="width: auto;" aria-label="Show only one type">

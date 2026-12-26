@@ -232,6 +232,7 @@ public class LaunchAuditTests
     {
         var email = new LimitedEmail(130);
         using var factory = new StoreFactory(emailDelivery: email);
+        await factory.SeedProductAsync(); // an offer waits until something can be ordered
         await factory.WithDbAsync(async db =>
         {
             db.PickupSubscribers.AddRange(Enumerable.Range(1, 250).Select(i => new PickupSubscriber { Email = $"p{i}@example.com", UnsubscribeToken = $"t{i}" }));
@@ -404,6 +405,7 @@ public class LaunchAuditTests
     {
         var email = new FakeEmail();
         using var factory = new StoreFactory(emailDelivery: email);
+        await factory.SeedProductAsync(); // an offer waits until something can be ordered
         await factory.CreateBrowser().RegisterAsync("sam@example.com");
         await factory.CreateBrowser().RegisterAsync("kim@example.com");
         await factory.WithDbAsync(async db =>
@@ -829,6 +831,7 @@ public class LaunchAuditTests
     {
         var email = new FakeEmail();
         using var factory = new StoreFactory(emailDelivery: email);
+        await factory.SeedProductAsync(); // an offer waits until something can be ordered
         await factory.CreateBrowser().RegisterAsync("stays@example.com");
         await factory.CreateBrowser().RegisterAsync("gone@example.com");
         await factory.WithDbAsync(db => db.PickupSubscribers.ExecuteDeleteAsync()); // neither one ticked the alerts box

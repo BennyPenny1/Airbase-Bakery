@@ -124,6 +124,8 @@ public sealed class StripeRefunds(
             cleanReason = cleanReason[..MaxReasonLength];
         }
 
+        // A lost dispute already sent the money back, and the customer is told it was their bank.
+        string claimedBy = !isCustomer && order.RefundedBy == ByBank && order.RefundedCents >= order.TotalCents ? ByBank : refundedBy;
         DateTimeOffset startedAt = clock.GetUtcNow();
         // Atomic lock so concurrent requests cannot double-refund the same order.
         int claimed = await db.Orders
@@ -131,7 +133,7 @@ public sealed class StripeRefunds(
             .ExecuteUpdateAsync(
                 s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Refunding)
                     .SetProperty(o => o.RefundStartedAt, startedAt)
-                    .SetProperty(o => o.RefundedBy, refundedBy)
+                    .SetProperty(o => o.RefundedBy, claimedBy)
                     .SetProperty(o => o.RefundReason, cleanReason),
                 cancellationToken);
         if (claimed == 0)

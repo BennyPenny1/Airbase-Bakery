@@ -73,7 +73,8 @@
                     <td>Your account: your name, email address and password (stored only as a one-way hash)</td>
                     <td>
                         Your name is only used so Carmen knows who she is talking to and preparing orders for.
-                        Your email lets you sign in, receive order confirmations, and see your orders.
+                        Your email lets you sign in, receive order confirmations, and see your orders. You also hear about new
+                        pickup dates and offers, unless you say no.
                         Your password is securely hashed, so unfortunately I
                         can't use it to log into your account. Tragic.
                     </td>
@@ -98,8 +99,16 @@
                     </td>
                 </tr>
                 <tr>
+                    <td>Your email address, if you sign up for emails without an account</td>
+                    <td>To tell you about new pickup dates and offers. Every one of those emails has an unsubscribe link.</td>
+                </tr>
+                <tr>
+                    <td>Messages, custom requests and any photos you send with them</td>
+                    <td>So Carmen can answer you and bake the right thing.</td>
+                </tr>
+                <tr>
                     <td>Notifications, only if you turn them on: an address for your phone, made by your browser</td>
-                    <td>So your phone can tell you when your rolls are ready. Turn them off or sign out and it's deleted.</td>
+                    <td>So your phone can tell you when your rolls are ready, when Carmen writes to you, and about new pickup dates and offers. Turn them off or sign out and it's deleted.</td>
                 </tr>
                 <tr>
                     <td>Basic technical logs: pages requested, time and response status</td>
@@ -156,6 +165,7 @@
         <ul>
             <li><strong>Sign-in cookies:</strong> Keep you signed in, for up to 14 days if you ask for that.</li>
             <li><strong>Cart cookie:</strong> Remembers what's in your cart for up to 14 days.</li>
+            <li><strong>Guest cookie:</strong> Lets you check out and see your order without an account.</li>
             <li><strong>Notification cookie:</strong> Remembers that this phone gets notifications, so signing out can stop them.</li>
             <li><strong>Security cookie:</strong> Helps protect forms against malicious requests.</li>
             <li><strong>Message cookie:</strong> Carries a short note, like "Added to your cart", to the next page.</li>
@@ -177,9 +187,8 @@
         </p>
         <ul>
             <li><strong>Stripe:</strong> Handles card payments.</li>
-            <li><strong>Microsoft Azure:</strong> Hosts the website, database and images, and helps deliver order
-                emails.
-            </li>
+            <li><strong>Microsoft Azure:</strong> Hosts the website, database and images.</li>
+            <li><strong>Resend:</strong> Delivers the emails.</li>
             <li><strong>Apple, Google, Microsoft or Mozilla:</strong> Whichever made your browser delivers your notifications, if
                 you turn them on. They're encrypted, so only your phone can read them.
             </li>
@@ -205,6 +214,7 @@
         <ul>
             <li>Order and payment records: 6 years, to meet applicable tax and accounting requirements.</li>
             <li>Custom requests that don't become orders: Up to 12 months.</li>
+            <li>Messages and email sign-ups: Until you delete your account or ask me to remove them.</li>
             <li>Your account: Until you delete it. You can do this through <a asp-area="Identity"
                                                                               asp-page="/Account/Manage/PersonalData">Account
                     settings &rarr; Your data</a>.

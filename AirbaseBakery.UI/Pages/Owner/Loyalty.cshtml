@@ -21,7 +21,7 @@
     <dl class="club-figures mb-4 tabular-nums">
         <div><dt>Customers with @club.PointsName</dt><dd>@Model.Now.Members.ToString("N0")</dd></div>
         <div><dt>@club.PointsName not spent yet</dt><dd>@Model.Now.Points.ToString("N0")</dd></div>
-        <div><dt>Rewards used</dt><dd>@Model.Now.Used.ToString("N0") <small>cost you @Format.Money(Model.Now.CostCents)</small></dd></div>
+        <div><dt>Rewards used</dt><dd>@Model.Now.Used.ToString("N0") <small>took off @Format.Money(Model.Now.CostCents)</small></dd></div>
         <div><dt>Sales that earned @club.PointsName</dt><dd>@Format.Money(Model.Now.SalesCents)</dd></div>
     </dl>
 }
@@ -199,7 +199,7 @@ else
     @if (club.IsOn && Model.PastOrders > 0)
     {
         <form method="post" asp-page-handler="Past" class="panel loyalty-setup mt-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <span>@Model.PastOrders order@(Model.PastOrders == 1 ? "" : "s") from before the program started</span>
+            <span>@Model.PastOrders order@(Model.PastOrders == 1 ? "" : "s") that @(Model.PastOrders == 1 ? "hasn't" : "haven't") earned @club.PointsName</span>
             <button class="btn btn-outline-primary btn-sm" type="submit" data-confirm="Give @club.PointsName for @Model.PastOrders earlier order@(Model.PastOrders == 1 ? "" : "s")? You can't undo this all at once.">Count them too</button>
         </form>
     }

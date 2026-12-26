@@ -25,7 +25,7 @@
         <span class="pickup-details__how preserve-linebreaks">@place.Instructions</span>
     }
     @if (place.CancelRule is not null && (Model.PaymentStatus == PaymentStatuses.Pending ||
-                                          Model.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(Model.FulfillmentStatus)))
+                                          Model.PaymentStatus == PaymentStatuses.Paid && Model.FulfillmentStatus == FulfillmentStatuses.Pending))
     {
         <span class="pickup-details__how">@place.CancelRule</span>
     }

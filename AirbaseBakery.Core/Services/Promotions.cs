@@ -236,13 +236,16 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         if (promo.OncePerCustomer)
         {
             string? lower = string.IsNullOrWhiteSpace(address) ? null : address.ToLowerInvariant();
-            bool used = await db.Orders.AnyAsync(
+            // A promo that is run again starts over.
+            DateTimeOffset since = promo.StartsOn is { } first ? calendar.StartOf(first) : DateTimeOffset.MinValue;
+            List<DateTimeOffset> uses = await db.Orders.Where(
                 o => o.PromoCode == promo.Code && o.PaymentStatus == PaymentStatuses.Paid &&
                      ((customerId != null && o.CustomerId == customerId) ||
                       (lower != null && o.GuestEmail != null && o.GuestEmail.ToLower() == lower) ||
-                      (lower != null && db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower))),
-                cancellationToken);
-            if (used)
+                      (lower != null && db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower))))
+                .Select(o => o.CreatedAt)
+                .ToListAsync(cancellationToken);
+            if (uses.Any(at => at >= since))
             {
                 return "You've already used that offer.";
             }

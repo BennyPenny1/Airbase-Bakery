@@ -20,16 +20,16 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
 
     public static readonly IReadOnlyList<EmailSample> All =
     [
-        new("announcement", "Pickup announcement", "You send it to subscribers from this page"),
+        new("announcement", "Pickup announcement", "You send it from here, or when you add a pickup date"),
         new("paid-customers", "Update for paid customers", "You send it for one pickup date from this page"),
         new("order-confirmed", "Order confirmed", "Right after a customer pays"),
         new("request-received", "Request received", "Right after someone sends a custom request"),
         new("ready", "Ready for pickup", "When you mark an order ready"),
         new("message", "Message from you", "When you write to a customer"),
-        new("refund", "Refund", "When you refund an order"),
+        new("refund", "Refund", "When an order is cancelled or refunded"),
         new("custom-approved", "Custom request approved", "When you approve a request and set its price"),
         new("custom-declined", "Custom request declined", "When you decline a request"),
-        new("promo", "Promo code", "When you create a promo code and choose to email it"),
+        new("promo", "Promo code", "When a promo you chose to email starts"),
         new("season", "Season message", "On a season's first morning, if you turned its message on"),
         new("password-reset", "Password reset", "When a customer forgets their password")
     ];

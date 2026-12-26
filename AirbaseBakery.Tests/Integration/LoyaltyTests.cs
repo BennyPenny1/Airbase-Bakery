@@ -161,7 +161,7 @@ public class LoyaltyTests
         string money = Text(await owner.GetStringAsync("/Owner/Financials"));
         money.Should().Contain("Loyalty rewards").And.Contain("\"rewards\":[5]");
         money.Should().NotContain("\"name\":\"Promos & gifts\"");
-        Text(await owner.GetStringAsync($"{Page}?tab=customers")).Should().Contain("cost you $5.00");
+        Text(await owner.GetStringAsync($"{Page}?tab=customers")).Should().Contain("took off $5.00");
         Text(await owner.GetStringAsync("/Owner/Promos")).Should().NotContain(mine.Code);
     }
 
@@ -366,7 +366,7 @@ public class LoyaltyTests
         await SetUpProgramAsync();
         (await BalanceAsync(id)).Coming.Should().Be(0);
 
-        Text(await owner.GetStringAsync($"{Page}?tab=setup")).Should().Contain("1 order from before the program started");
+        Text(await owner.GetStringAsync($"{Page}?tab=setup")).Should().Contain("1 order that hasn't earned");
         await owner.PostEmptyFormAsync($"{Page}?tab=setup", $"{Page}?handler=Past");
         await owner.PostEmptyFormAsync($"{Page}?tab=setup", $"{Page}?handler=Past");
         (await BalanceAsync(id)).Coming.Should().Be(100);

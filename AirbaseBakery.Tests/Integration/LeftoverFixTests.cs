@@ -29,7 +29,7 @@ public class LeftoverFixTests
 
         await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Status&id=1&status=NoShow");
 
-        Text(await owner.GetStringAsync("/Owner/Orders?tab=late")).Should().Contain("Nothing to prepare");
+        Text(await owner.GetStringAsync("/Owner/Orders?tab=late")).Should().Contain("Nothing here right now");
         Text(await owner.GetStringAsync("/Owner/Orders?tab=all")).Should().Contain("Picked up after all");
     }
 

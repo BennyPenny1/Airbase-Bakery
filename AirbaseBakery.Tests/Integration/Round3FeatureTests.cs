@@ -281,6 +281,7 @@ public class Round3FeatureTests
     {
         var email = new FakeEmail();
         using var factory = new StoreFactory(emailDelivery: email);
+        await factory.SeedProductAsync(); // an offer waits until something can be ordered
         await factory.WithDbAsync(async db =>
         {
             db.PickupSubscribers.Add(new PickupSubscriber { Email = "in@example.com", UnsubscribeToken = "tok-in" });

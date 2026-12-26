@@ -121,7 +121,8 @@ public static partial class CustomerEmails
         {
             string why = order.TotalCents == 0 ? "It was free, so there is nothing to pay back." : "Your bank already gave you the money back.";
             string cancelled = $"Your Airbase Bakery order #{order.Id} for {LongDate(order.PickupDate)} is cancelled. {why}";
-            return Message(to, $"Airbase Bakery order #{order.Id} is cancelled", [cancelled], "Your order is cancelled", EmailLayout.Paragraph(cancelled), look);
+            return Message(to, $"Airbase Bakery order #{order.Id} is cancelled", string.IsNullOrWhiteSpace(order.RefundReason) ? [cancelled] : [cancelled, $"Note: {order.RefundReason}"], "Your order is cancelled",
+                EmailLayout.Paragraph(cancelled) + (string.IsNullOrWhiteSpace(order.RefundReason) ? null : EmailLayout.Note("Note", order.RefundReason)), look);
         }
 
         const string timing = "Funds typically appear back on your original payment method within 5–10 business days.";
@@ -235,12 +236,18 @@ public static partial class CustomerEmails
         $"{promo.OfferFor(bakes)} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {date.ToString("MMMM d", Us)}." : ".");
 
     /// <summary>What goes under a code: its steps, how often and until when.</summary>
-    public static string PromoRules(PromoCode promo) => string.Join(" ",
+    public static string PromoRules(PromoCode promo, IReadOnlyCollection<Product> bakes)
+    {
+        List<string> names = bakes.Where(b => promo.BakeIds.Contains(b.Id)).Select(b => b.Name).ToList();
+        return string.Join(" ",
     [
         .. promo.MoreSteps.Count == 0 ? [] : promo.Steps.Select(s => s.InWords),
+        .. promo.Kind == PromoKinds.BuyGet ? [$"The cheapest {(promo.FreeQuantity is > 1 ? "ones are" : "one is")} free{(promo.MaxFree is { } most ? $", up to {most} per order" : null)}."] : Array.Empty<string>(),
+        .. promo.Kind != PromoKinds.Gift && names.Count > 3 ? [$"Works on {string.Join(", ", names)}."] : Array.Empty<string>(),
         .. promo.OncePerCustomer ? ["Once per customer."] : Array.Empty<string>(),
         promo.ExpiresOn is { } date ? $"Valid through {date.ToString("MMMM d, yyyy", Us)}." : "No expiration date."
     ]);
+    }
 
     /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own subject and message.</summary>
     public static EmailMessage Promo(
@@ -268,12 +275,12 @@ public static partial class CustomerEmails
         string shopUrl = $"{origin}/Catalog";
         string message = Fill(body);
         string html = EmailLayout.Paragraph(message) +
-                      EmailLayout.Code($"Promo code · {discount}", promo.Code, PromoRules(promo)) +
+                      EmailLayout.Code($"Promo code · {discount}", promo.Code, PromoRules(promo, bakes)) +
                       EmailLayout.Button(shopUrl, "Shop the pickup lineup");
         return new EmailMessage(
             recipient.Email,
             Fill(subject),
-            $"{message}\n\nCode: {promo.Code}\n{PromoRules(promo)}\nShop: {shopUrl}\n\n" +
+            $"{message}\n\nCode: {promo.Code}\n{PromoRules(promo, bakes)}\nShop: {shopUrl}\n\n" +
             (unsubscribeUrl is null ? replyToStop : $"Unsubscribe: {unsubscribeUrl}"),
             EmailLayout.Render(
                 look,

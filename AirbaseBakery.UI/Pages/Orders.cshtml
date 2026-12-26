@@ -114,6 +114,10 @@ else
                         <span>Total</span>
                         <span>@Format.Money(order.TotalCents)</span>
                     </div>
+                    @if (order.PaymentStatus == PaymentStatuses.Paid && order.RefundedCents > 0)
+                    {
+                        <div class="d-flex justify-content-between small pt-2 tabular-nums"><span>Refunded</span><span>@Format.Money(order.RefundedCents)</span></div>
+                    }
                     @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
                     {
                         <div class="small text-muted mt-2 pt-2 border-top">

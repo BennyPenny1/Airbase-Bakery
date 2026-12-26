@@ -112,7 +112,7 @@
                     @(Model.IsExpired
                         ? "The payment cutoff date passed before payment was completed, so this request was automatically cancelled. No payment was taken."
                         : Model.IsRefunded
-                            ? "The money goes back to the card you paid with, usually within 5 to 10 days."
+                            ? "The money goes back to the card you paid with, usually within 5 to 10 business days."
                         : "No payment was taken. If you'd like to plan another custom bake or pickup date, you're always welcome to send a new request.")
                 </p>
                 <form method="post" asp-page-handler="Ask" asp-route-token="@Model.Token" class="mt-3">

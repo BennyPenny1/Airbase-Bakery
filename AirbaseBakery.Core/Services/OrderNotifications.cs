@@ -296,6 +296,12 @@ public class OrderNotifications(
             parts.Add("Rolls to bake:\n" + string.Join("\n", totals.Select(t => $"- {t.Qty} x {t.Name}")));
         }
 
+        List<string> gifts = paidOrders.Where(o => o.GiftName is not null).GroupBy(o => o.GiftName!).Select(g => $"- {g.Count()} x {g.Key}").ToList();
+        if (gifts.Count > 0)
+        {
+            parts.Add("Free gifts to pack:\n" + string.Join("\n", gifts));
+        }
+
         if (!string.IsNullOrWhiteSpace(plannerUrl))
         {
             parts.Add($"Open your Bake Planner & shopping list:\n{plannerUrl}");
@@ -482,6 +488,8 @@ public class OrderNotifications(
     {
         List<Order> orders = await db.Orders
             .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
+            // A custom order with its own time and place isn't affected.
+            .Where(o => !db.CustomRequests.Any(r => r.Id == o.CustomRequestId && r.ApprovedPickupWindow != null && r.ApprovedPickupWindow != "" && r.ApprovedPickupLocation != null && r.ApprovedPickupLocation != ""))
             .ToListAsync(cancellationToken);
         EmailLook look = await brand.GetLookAsync(cancellationToken);
         var messages = new List<EmailMessage>();
@@ -494,7 +502,7 @@ public class OrderNotifications(
             }
         }
 
-        await phones.ToPaidCustomersAsync(date, new PhoneNotice(
+        await phones.ToOrdersAsync(orders.Select(o => o.Id).ToList(), new PhoneNotice(
             "Your pickup details changed", $"{ShortDay(date)}. Tap to see the new details.", "/Orders", $"pickup-{date:yyyy-MM-dd}"));
 
         if (messages.Count == 0)

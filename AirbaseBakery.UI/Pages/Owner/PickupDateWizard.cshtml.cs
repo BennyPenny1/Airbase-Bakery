@@ -588,7 +588,7 @@ public class PickupDateWizardModel(
         }
         else
         {
-            (pickupDay, successMsg) = AddDates(selectedItems, catalogById);
+            (pickupDay, successMsg) = AddDates(selectedItems, catalogById, (await calendar.GetOrderPauseAsync()).IsPaused);
         }
 
         List<string> outOfSeason = selectedItems.Select(i => catalogById[i.ProductId]).Where(p => !p.IsInSeason(pickupDay.Date)).Select(p => p.Name).ToList();
@@ -635,7 +635,7 @@ public class PickupDateWizardModel(
         }
 
         if (Input.SendAnnouncement && pickupDay.IsPublished &&
-            await new PickupScheduleService(db, calendar).GetPickupDayAsync(pickupDay.Date) is not { IsOrderable: true })
+            await new PickupScheduleService(db, calendar).GetPickupDayAsync(pickupDay.Date) is not { IsOrderable: true } || Input.SendAnnouncement && pickupDay.IsPublished && (await calendar.GetOrderPauseAsync()).IsPaused)
         {
             TempData.Error(successMsg + " The email wasn't sent, because nobody can order for that date right now.");
         }
@@ -684,7 +684,7 @@ public class PickupDateWizardModel(
     }
 
     /// <summary>Adds the chosen day and any weekly repeats, leaving out weeks that are taken, off, or have nothing to sell. A bake whose season ends drops off; one the owner added out of season stays.</summary>
-    private (PickupDay First, string Message) AddDates(List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
+    private (PickupDay First, string Message) AddDates(List<ProductSelectionInput> items, Dictionary<int, Product> catalog, bool isPaused)
     {
         PickupDay? first = null;
         var opened = new List<DateOnly>();
@@ -708,7 +708,7 @@ public class PickupDateWizardModel(
             opened.Add(date);
         }
 
-        string verb = Input.IsPublished ? "is open for orders" : "is saved but hidden";
+        string verb = Input.IsPublished ? isPaused ? "is saved, and opens once you stop pausing orders" : "is open for orders" : "is saved but hidden";
         string message = opened.Count == 1
             ? $"{Format.LongDate(opened[0])} {verb}."
             : $"{opened.Count} pickup dates added: {string.Join(", ", opened.Select(Format.Day))}.";

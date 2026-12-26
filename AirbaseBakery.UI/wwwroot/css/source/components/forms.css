@@ -683,7 +683,10 @@ textarea::-webkit-resizer {
     outline-offset: 4px;
     cursor: text;
     position: relative;
-    /* The scroll-reveal animation clips the element, which would hide the outline. */
+}
+
+/* The scroll-reveal animation clips a heading, which would hide the outline. The stamps keep theirs. */
+.ld-inline-editing [data-inline-field] {
     animation: none !important;
     clip-path: none !important;
 }

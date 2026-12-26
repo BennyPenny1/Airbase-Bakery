@@ -157,6 +157,21 @@ public class SeasonMessageTests
     }
 
     [Test]
+    public async Task SomeoneWhoSaidNoWhenRegisteringGetsNoOffers()
+    {
+        await OpenADateAsync();
+        await shop.CreateBrowser().PostFormAsync("/Identity/Account/Register", new Dictionary<string, string>
+        {
+            ["Input.FullName"] = "Lee", ["Input.Email"] = "lee@example.com", ["Input.Password"] = "Password123!", ["Input.ConfirmPassword"] = "Password123!", ["Input.NotifyNewPickupDates"] = "false"
+        });
+        (await shop.QueryDbAsync(db => db.Users.AnyAsync(u => u.Email == "lee@example.com"))).Should().BeTrue();
+        await PostAsync(Form());
+        clock.Now = FirstMorning;
+        await TimerAsync();
+        email.Sent.Should().Contain(m => m.To == "kim@example.com").And.NotContain(m => m.To == "lee@example.com" && m.Subject.Contains("Christmas"));
+    }
+
+    [Test]
     public async Task PreviewShowsWhatIsTypedWithoutSavingIt()
     {
         string shown = await PostAsync(Form(), "Preview");

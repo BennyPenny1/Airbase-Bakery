@@ -116,8 +116,18 @@ public class PickupDatesModel(
             bool cutoffAlreadyPassed = day.OrderCutoffDate is { } cutoff && calendar.Today > cutoff;
             page.TempData.Success(cutoffAlreadyPassed
                 ? $"The last day to order for {Format.LongDate(day.Date)} was {Format.ShortDate(day.OrderCutoffDate!.Value)}, so it is still closed. Edit the date and open More options to give people longer."
+                : await StatusNowAsync(db, calendar, day) is { } problem
+                ? $"You started orders for {Format.LongDate(day.Date)} again, but nobody can order for it yet: {problem}."
                 : $"You're taking orders for {Format.LongDate(day.Date)} again.");
         }
+    }
+
+    /// <summary>Why nobody can order for a day right now, or null when they can.</summary>
+    internal static async Task<string?> StatusNowAsync(StoreDbContext db, StoreCalendar calendar, PickupDay day)
+    {
+        PickupDaySnapshot? snapshot = await new PickupScheduleService(db, calendar).GetPickupDayByIdAsync(day.Id);
+        string text = snapshot is null ? "Hidden" : (await PickupDateStatus.LoadAsync(calendar)).Of(snapshot).Text;
+        return text == "Taking orders" ? null : char.ToLowerInvariant(text[0]) + text[1..];
     }
 
     /// <summary>Takes a day off the website and gives everyone who paid for it their money back.</summary>
@@ -236,7 +246,9 @@ public class PickupDatesModel(
         day.IsPublished = show ?? !day.IsPublished;
         await db.SaveChangesAsync();
         TempData.Success(day.IsPublished
-            ? $"{Format.LongDate(day.Date)} is on the website now. No email was sent. To tell people, choose More, then Email everyone about it."
+            ? await StatusNowAsync(db, calendar, day) is { } problem
+                ? $"{Format.LongDate(day.Date)} is no longer hidden, but nobody can order for it yet: {problem}."
+                : $"{Format.LongDate(day.Date)} is on the website now. No email was sent. To tell people, choose More, then Email everyone about it."
             : $"{Format.LongDate(day.Date)} is hidden from the website.");
         return RedirectToPage();
     }

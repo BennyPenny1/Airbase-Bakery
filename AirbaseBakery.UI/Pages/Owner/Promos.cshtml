@@ -161,7 +161,7 @@
                                     <div class="tabular-nums">
                                         @promo.Offer
                                         for @(promo.IsRestrictedToRecipients ? $"{promo.Recipients.Count} {(promo.Recipients.Count == 1 ? "customer" : "customers")}" : "everyone")
-                                        · used @(promo.TimesUsed == 1 ? "once" : $"{promo.TimesUsed} times")@(promo.MaxUses is { } max ? $" of {max}" : string.Empty)
+                                        · used @(Model.Uses(promo) == 1 ? "once" : $"{Model.Uses(promo)} times")@(promo.MaxUses is { } max ? $" of {max}" : string.Empty)
                                     </div>
                                     @if (promo.StartsOn is not null || promo.ExpiresOn is not null)
                                     {
@@ -173,7 +173,7 @@
                                     }
                                     @if (promo.EmailOn is { } emailDay && finished is null)
                                     {
-                                        <div class="small text-muted">Its email goes out @(!promo.IsActive ? "once you turn it on" : emailDay > Model.Today ? $"the morning of {Format.Day(emailDay)}" : "in the morning, once the shop is open")</div>
+                                        <div class="small text-muted">Its email goes out @(emailDay > Model.Today ? $"the morning of {Format.Day(emailDay)}{(promo.IsActive ? null : ", if it is turned on by then")}" : promo.IsActive ? "soon, once customers can order" : "once you turn it on")</div>
                                     }
                                     @if (Model.Results.GetValueOrDefault(promo.Code) is { } result)
                                     {

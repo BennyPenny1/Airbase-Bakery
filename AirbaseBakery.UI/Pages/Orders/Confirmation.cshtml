@@ -126,6 +126,10 @@
             <span>@(paid ? "Total paid" : "Refunded")</span>
             <span>@Format.Money(Model.Order.TotalCents)</span>
         </div>
+        @if (paid && Model.Order.RefundedCents > 0)
+        {
+            <div class="d-flex justify-content-between pt-2 small tabular-nums"><span>Refunded</span><span>@Format.Money(Model.Order.RefundedCents)</span></div>
+        }
 
         @if (!string.IsNullOrWhiteSpace(Model.Order.CustomerNotes))
         {

@@ -129,6 +129,10 @@ public sealed class PhoneNotices(
     public Task<int> ToPaidCustomersAsync(DateOnly pickupDate, PhoneNotice notice) =>
         SafelyAsync(() => SendAsync(ForDate(pickupDate), notice));
 
+    /// <summary>To the customers behind some orders.</summary>
+    public Task<int> ToOrdersAsync(IReadOnlyCollection<int> orderIds, PhoneNotice notice) =>
+        SafelyAsync(() => SendAsync(Devices().Where(d => db.Orders.Any(o => o.CustomerId == d.UserId && orderIds.Contains(o.Id))), notice));
+
     /// <summary>How many people would get a customer notification on their phone.</summary>
     public Task<int> CountNewsAsync(CancellationToken cancellationToken = default) =>
         !IsConfigured ? Task.FromResult(0) : News(null).Select(d => d.UserId).Distinct().CountAsync(cancellationToken);

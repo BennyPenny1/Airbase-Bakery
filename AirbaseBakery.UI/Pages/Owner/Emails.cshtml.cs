@@ -20,6 +20,7 @@ namespace AirbaseBakery.UI.Pages.Owner;
 public class EmailsModel(
     StoreDbContext db,
     PickupScheduleService schedule,
+    StoreCalendar calendar,
     PickupBroadcastService broadcast,
     EmailSamples samples,
     SiteThemeReader theme,
@@ -181,6 +182,10 @@ public class EmailsModel(
             ModelState.AddModelError(
                 "Compose.PickupDayId",
                 $"Nobody can order for {Format.LongDate(closed.PickupDay.Date)} right now, so this email would send everyone to a closed date. Open it first, or choose another date.");
+        }
+        else if (Compose.Audience == CampaignAudiences.Subscribers && Compose.PickupDayId is not null && (await calendar.GetOrderPauseAsync()).IsPaused)
+        {
+            ModelState.AddModelError("Compose.PickupDayId", "Orders are paused, so nobody could order from this email. Start orders again first.");
         }
 
         await SaveHeroUploadAsync();

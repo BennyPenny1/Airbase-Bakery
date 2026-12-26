@@ -16,7 +16,7 @@
             <div class="panel">
                 <h2 class="h4">Record a payment</h2>
                 <p class="text-muted small">
-                    Record a sale paid outside the shop, such as through Venmo or cash.
+                    Record a sale paid outside the shop.
                 </p>
                 <partial name="_PaymentForm" model="Model.Input"/>
             </div>
@@ -215,7 +215,7 @@
 
 @if (Model.Orders.Count == 0)
 {
-    <div class="panel text-center text-muted">@(Model.PickupDate is not null ? "No paid pickups on this day." : Model.Tab == OrdersModel.All ? (string.IsNullOrWhiteSpace(Model.Search) ? "No orders yet." : "No orders match that.") : Model.Tab == OrdersModel.NoCost ? "Every order has its costs. Nothing to fix." : "Nothing to prepare right now. Enjoy the break!")</div>
+    <div class="panel text-center text-muted">@(Model.PickupDate is not null ? "No paid pickups on this day." : Model.Tab == OrdersModel.All ? (string.IsNullOrWhiteSpace(Model.Search) ? "No orders yet." : "No orders match that.") : Model.Tab == OrdersModel.NoCost ? "Every order has its costs. Nothing to fix." : "Nothing here right now.")</div>
 }
 @foreach (IGrouping<DateOnly?, Order> group in Model.Orders.GroupBy(order => Model.Tab is OrdersModel.All or OrdersModel.NoCost || Model.PickupDate is not null ? (DateOnly?)null : order.PickupDate))
 {
@@ -426,7 +426,7 @@
                                            placeholder="e.g. The oven broke. So sorry!"/>
                                     <button type="submit"
                                             class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
-                                            data-confirm="@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)} for order #{order.Id}? The money goes back to their card, and the rolls go back on sale." : $"Cancel order #{order.Id}? {(order.IsMoneyGone ? "They already have their money back" : "It was free")}, so there's nothing to pay back. The rolls go back on sale.")">
+                                            data-confirm="@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)} for order #{order.Id}? The money goes back to their card{(order.IsCustomOrder || order.PickupDate < Model.Today ? null : ", and the rolls can be sold again")}." : $"Cancel order #{order.Id}? {(order.IsMoneyGone ? "They already have their money back" : "It was free")}, so there's nothing to pay back.{(order.IsCustomOrder || order.PickupDate < Model.Today ? null : " The rolls can be sold again.")}")">
                                         <icon name="refund" size="14"/>
                                         <span>@(order.KeptCents > 0 ? $"Refund {Format.Money(order.KeptCents)}" : "Cancel order")</span>
                                     </button>
@@ -436,7 +436,7 @@
                         else if (order.PaymentStatus == PaymentStatuses.Refunded)
                         {
                             <div class="small text-muted mt-2 pt-2 border-top">
-                                <strong class="text-danger">Refunded @Format.Money(order.RefundedCents > 0 ? order.RefundedCents : order.TotalCents)</strong>
+                                <strong class="text-danger">@(order.TotalCents == 0 ? "Cancelled" : $"Refunded {Format.Money(order.RefundedCents > 0 ? order.RefundedCents : order.TotalCents)}")</strong>
                                 @if (!string.IsNullOrWhiteSpace(order.RefundedBy))
                                 {
                                     <text> (@order.RefundedBy)</text>

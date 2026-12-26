@@ -623,7 +623,7 @@ public class CustomRequestsModel(
         CustomRequestStatuses.New => "New",
         CustomRequestStatuses.Quoted => "Waiting for payment",
         CustomRequestStatuses.Paid => "Paid",
-        CustomRequestStatuses.Completed => "Picked up",
+        CustomRequestStatuses.Completed => "Finished",
         CustomRequestStatuses.Declined => "You said no",
         CustomRequestStatuses.RejectedByCustomer => "They said no",
         CustomRequestStatuses.Refunded => "Refunded",

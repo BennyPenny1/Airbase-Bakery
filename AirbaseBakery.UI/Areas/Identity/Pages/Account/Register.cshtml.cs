@@ -52,7 +52,7 @@ public class RegisterModel(
         [Compare("Password", ErrorMessage = "The two passwords don't match.")]
         public string ConfirmPassword { get; set; } = string.Empty;
 
-        [Display(Name = "Email me when new pickup dates open")]
+        [Display(Name = "Email me about new pickup dates and offers")]
         public bool NotifyNewPickupDates { get; set; } = true;
     }
 
@@ -88,9 +88,14 @@ public class RegisterModel(
             });
             await db.SaveChangesAsync();
 
-            if (Input.NotifyNewPickupDates && !string.IsNullOrWhiteSpace(user.Email))
+            if (!string.IsNullOrWhiteSpace(user.Email))
             {
-                await broadcast.SubscribeAsync(user.Email, user.Id);
+                PickupSubscriber signup = await broadcast.SubscribeAsync(user.Email, user.Id);
+                if (!Input.NotifyNewPickupDates)
+                {
+                    // Accounts get offers unless they said no, so a no is written down.
+                    await broadcast.UnsubscribeByTokenAsync(signup.UnsubscribeToken);
+                }
             }
 
             await signInManager.SignInAsync(user, isPersistent: false);

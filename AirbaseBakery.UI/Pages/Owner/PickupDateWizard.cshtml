@@ -215,7 +215,7 @@
                                        min="1" max="5000" placeholder="No limit" value="@pick.StockLimit" data-wiz-stock/>
                             </label>
                             <label>
-                                <span>Most per customer</span>
+                                <span>Most per order</span>
                                 <input class="form-control form-control-sm" name="Input.Products[@i].MaxPerOrder" type="number" inputmode="numeric"
                                        min="1" max="100" placeholder="No limit" value="@pick.MaxPerOrder" data-wiz-max/>
                             </label>
@@ -273,7 +273,7 @@
 
     <section class="panel mb-4" aria-labelledby="total-heading">
         <h2 id="total-heading" class="h4 mb-1">How many rolls can you make that day?</h2>
-        <p class="text-muted mb-3">All flavors together. Orders stop on their own when you reach it.</p>
+        <p class="text-muted mb-3">All flavors together. Orders stop on their own when you reach it. Custom orders are extra.</p>
         <div class="d-flex flex-wrap align-items-center gap-3">
             <div class="total-rolls"><input class="form-control" asp-for="Input.MaxTotalRolls" id="wiz-max-rolls" type="number" inputmode="numeric"
                    min="1" max="5000" placeholder="No limit" aria-labelledby="total-heading"/></div>

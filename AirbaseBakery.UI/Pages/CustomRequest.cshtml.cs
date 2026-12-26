@@ -215,7 +215,10 @@ public class CustomRequestModel(
 
             if (Input.EmailWhenOpen)
             {
-                await signups.AddAsync(tally.Email, customerId, Url);
+                if (!await signups.AddAsync(tally.Email, customerId, Url))
+                {
+                    TempData.Success(AlertSignups.CheckEmail);
+                }
             }
 
             if (linkedCustom is not null)

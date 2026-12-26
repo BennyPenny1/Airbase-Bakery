@@ -19,6 +19,11 @@ public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar, PickupSche
             return null;
         }
 
+        if ((await calendar.GetOrderPauseAsync(cancellationToken)).IsPaused)
+        {
+            return new StorefrontSeason(season, null);
+        }
+
         // Only dates in the season itself, and only while one of its bakes can still be bought.
         DateOnly today = calendar.Today;
         SeasonDates run = season.CurrentOrNext(today);

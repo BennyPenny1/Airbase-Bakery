@@ -12,13 +12,14 @@ public sealed class PromoMailing(
     PickupBroadcastService broadcast,
     StoreCalendar calendar,
     StoreConfigReader config,
+    PickupScheduleService schedule,
     TimeProvider clock)
 {
     /// <summary>The hour at the bakery when a waiting email goes out.</summary>
     public const int Hour = 9;
 
     /// <summary>
-    /// Sends the emails whose day has come. While the shop is closed or paused they wait, as long as the promo still runs.
+    /// Sends the emails whose day has come. While nothing can be ordered they wait, as long as the promo still runs.
     /// </summary>
     public async Task SendDueAsync(string? siteOrigin, CancellationToken cancellationToken = default)
     {
@@ -32,7 +33,7 @@ public sealed class PromoMailing(
             .Where(p => p.EmailOn != null && p.EmailOn <= today && p.IsActive && (p.ExpiresOn == null || p.ExpiresOn >= today))
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
-        if (due.Count == 0 || (await calendar.GetOrderPauseAsync(cancellationToken)).IsPaused || (await config.GetAsync(cancellationToken)).MaintenanceEnabled)
+        if (due.Count == 0 || !await schedule.IsTakingOrdersAsync(cancellationToken) || (await config.GetAsync(cancellationToken)).MaintenanceEnabled)
         {
             return;
         }

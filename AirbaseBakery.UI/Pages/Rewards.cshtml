@@ -5,7 +5,7 @@
 @{
     LoyaltyProgram club = Model.Program;
     ViewData["Title"] = club.Name;
-    ViewData["Description"] = $"Earn {club.PointsName} with every order from Airbase Bakery and trade them for free bakes and money off.";
+    ViewData["Description"] = $"Earn {club.PointsName} with every order from Airbase Bakery and trade them for free rolls.";
     LoyaltyReward? next = Model.Next;
     int toGo = next is null ? 0 : Math.Max(0, next.Points - Model.Balance.Ready);
 }
@@ -52,7 +52,7 @@
                 }
                 @if (Model.Balance.ExpiresOn is { } expires)
                 {
-                    <p class="mb-1">Order again by @Format.LongDate(expires) to keep them.</p>
+                    <p class="mb-1">Pick up another order before @Format.LongDate(expires) to keep them.</p>
                 }
             }
         </div>

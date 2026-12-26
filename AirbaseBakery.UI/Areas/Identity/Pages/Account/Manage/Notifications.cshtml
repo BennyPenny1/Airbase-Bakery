@@ -15,7 +15,7 @@
 {
     <section class="account-pref-card" aria-labelledby="phone-heading">
         <h3 id="phone-heading" class="h6 mb-1">On your phone</h3>
-        <p class="small mb-3">When your order is ready, when I write to you, and when new pickup dates open.</p>
+        <p class="small mb-3">When your order is ready, when I write to you, and about new pickup dates and offers.</p>
         <partial name="/Pages/Shared/Partials/_PhoneNotices.cshtml" model="Model.Devices"/>
     </section>
 }
@@ -25,7 +25,7 @@
         <div class="d-flex align-items-start justify-content-between gap-3">
             <div>
                 <label class="fw-bold d-block mb-1" for="manage-notify-toggle">
-                    Email me when new pickup dates open
+                    Email me about new pickup dates and offers
                 </label>
                 <div class="small">
                     Sent to: <strong>@Model.UserEmail</strong>

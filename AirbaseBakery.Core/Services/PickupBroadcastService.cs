@@ -39,7 +39,11 @@ public sealed record EmailDraft(
 }
 
 /// <summary>One address and the links that are personal to it. <c>Source</c> identifies it in logs.</summary>
-public sealed record EmailRecipient(string Email, string ActionUrl, string? UnsubscribeUrl, string Source);
+public sealed record EmailRecipient(string Email, string ActionUrl, string? UnsubscribeUrl, string Source)
+{
+    /// <summary>A custom order with its own time or place, which the date's would contradict.</summary>
+    public bool HasOwnPickup { get; init; }
+}
 
 /// <param name="AlreadySent">The same email went out moments ago, so nothing was sent this time.</param>
 public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfigured, bool AlreadySent = false);
@@ -415,12 +419,23 @@ public class PickupBroadcastService(
     }
 
     private async Task<List<EmailRecipient>> GetRecipientsAsync(
-        EmailDraft draft, PickupDaySnapshot? pickupDay, string origin, CancellationToken cancellationToken) =>
-        draft.IsForPaidCustomers
-            ? (await GetPaidCustomersAsync([pickupDay!.PickupDay.Date], cancellationToken))
-                .Select(c => new EmailRecipient(c.Email, origin + c.OrderPath, null, $"order {c.OrderId}"))
-                .ToList()
-            : await GetSubscriberRecipientsAsync(origin, draft, pickupDay, cancellationToken);
+        EmailDraft draft, PickupDaySnapshot? pickupDay, string origin, CancellationToken cancellationToken)
+    {
+        if (!draft.IsForPaidCustomers)
+        {
+            return await GetSubscriberRecipientsAsync(origin, draft, pickupDay, cancellationToken);
+        }
+
+        DateOnly date = pickupDay!.PickupDay.Date;
+        List<int> own = await db.Orders
+            .Where(o => o.PickupDate == date && db.CustomRequests.Any(r => r.Id == o.CustomRequestId &&
+                (r.ApprovedPickupWindow != null && r.ApprovedPickupWindow != "" || r.ApprovedPickupLocation != null && r.ApprovedPickupLocation != "")))
+            .Select(o => o.Id)
+            .ToListAsync(cancellationToken);
+        return (await GetPaidCustomersAsync([date], cancellationToken))
+            .Select(c => new EmailRecipient(c.Email, origin + c.OrderPath, null, $"order {c.OrderId}") { HasOwnPickup = own.Contains(c.OrderId) })
+            .ToList();
+    }
 
     /// <summary>Sends in batches and notes who was reached after each, so stopping halfway loses nothing.</summary>
     private async Task DeliverAsync(
@@ -589,7 +604,7 @@ public class PickupBroadcastService(
         EmailLook look)
     {
         var body = new StringBuilder();
-        if (pickupDay is not null && draft.IncludePickupInfo)
+        if (pickupDay is not null && draft.IncludePickupInfo && !recipient.HasOwnPickup)
         {
             PickupDay day = pickupDay.PickupDay;
             var details = new List<string>
@@ -614,7 +629,7 @@ public class PickupBroadcastService(
 
         if (draft.Promo is { } promo)
         {
-            body.Append(EmailLayout.Code($"Promo code · {promo.OfferFor(draft.PromoBakes ?? [])}", promo.Code, CustomerEmails.PromoRules(promo)));
+            body.Append(EmailLayout.Code($"Promo code · {promo.OfferFor(draft.PromoBakes ?? [])}", promo.Code, CustomerEmails.PromoRules(promo, draft.PromoBakes ?? [])));
         }
 
         if (pickupDay is not null && draft.ShowMenu && pickupDay.Items.Count > 0)
@@ -663,7 +678,7 @@ public class PickupBroadcastService(
             string.Empty
         };
 
-        if (pickupDay is not null && draft.IncludePickupInfo)
+        if (pickupDay is not null && draft.IncludePickupInfo && !recipient.HasOwnPickup)
         {
             lines.Add($"Pickup date: {pickupDay.PickupDay.Date.ToString("dddd, MMMM d, yyyy", usd)}");
             if (!string.IsNullOrWhiteSpace(pickupDay.PickupDay.PickupWindow))
@@ -689,7 +704,7 @@ public class PickupBroadcastService(
 
         if (draft.Promo is { } promo)
         {
-            lines.Add($"{promo.OfferFor(draft.PromoBakes ?? [])} with code {promo.Code}. {CustomerEmails.PromoRules(promo)}");
+            lines.Add($"{promo.OfferFor(draft.PromoBakes ?? [])} with code {promo.Code}. {CustomerEmails.PromoRules(promo, draft.PromoBakes ?? [])}");
             lines.Add(string.Empty);
         }
 
@@ -701,7 +716,7 @@ public class PickupBroadcastService(
                 string saleNote = item.IsOnSale
                     ? $" (SALE! Was {(item.Product.PriceCents / 100m).ToString("C", usd)})"
                     : string.Empty;
-                string availText = item.RemainingStock is int rem ? $"{rem} available" : "available";
+                string availText = item.IsSoldOut ? "sold out" : item.RemainingStock is int rem ? $"{rem} available" : "available";
                 lines.Add($"- {item.Product.Name}: {(item.EffectiveUnitPriceCents / 100m).ToString("C", usd)}/roll{saleNote} — {availText}");
             }
 

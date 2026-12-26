@@ -164,7 +164,7 @@ public class CustomerJourneyTests
 
         foreach (string page in new[] { "/Orders", "/Orders/Confirmation/1" })
         {
-            Text(await customer.GetStringAsync(page)).Should().Contain("within 5 to 10 days").And.NotContain("pickup-details");
+            Text(await customer.GetStringAsync(page)).Should().Contain("within 5 to 10 business days").And.NotContain("pickup-details");
         }
     }
 

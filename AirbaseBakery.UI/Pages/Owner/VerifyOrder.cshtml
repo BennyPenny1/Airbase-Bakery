@@ -74,6 +74,20 @@
                         <span class="tabular-nums fw-bold">@Format.Money(item.GetLineTotalCents())</span>
                     </li>
                 }
+                @if (order.DiscountCents > 0)
+                {
+                    <li class="d-flex justify-content-between py-2 border-bottom">
+                        <span>@order.PromoLabel</span>
+                        <span class="tabular-nums fw-bold">&minus;@Format.Money(order.DiscountCents)</span>
+                    </li>
+                }
+                @if (order.GiftName is not null)
+                {
+                    <li class="d-flex justify-content-between py-2 border-bottom">
+                        <strong>@order.GiftName</strong>
+                        <span class="fw-bold">Free gift</span>
+                    </li>
+                }
             </ul>
 
             <div class="d-flex justify-content-between align-items-center pt-2">

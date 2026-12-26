@@ -63,7 +63,7 @@ public class CatalogModel(
 
         string? userId = User.Identity?.IsAuthenticated == true ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
         TempData.Success(await signups.AddAsync(NotifyEmail!, userId, Url)
-            ? "You're on the list! I'll email you as soon as new pickup dates open."
+            ? "You're on the list! I'll email you about new pickup dates and offers."
             : AlertSignups.CheckEmail);
         if (Url.IsLocalUrl(returnUrl))
         {
