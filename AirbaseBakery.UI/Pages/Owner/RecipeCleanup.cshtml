@@ -1,0 +1,87 @@
+@page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@model RecipeCleanupModel
+@{
+    ViewData["Title"] = "Clean up recipes";
+    ViewData["OwnerBackUrl"] = Url.Page("/Owner/Cookbook");
+    ViewData["OwnerBackText"] = "Cookbook";
+    static string UsedIn(RecipePart part) => part.Products.Count == 0 ? "Not used yet" : "Used in " + string.Join(", ", part.Products.Select(p => p.Name).Order());
+    static string PriceOf(IngredientName name) => name.Known is { PackagePriceCents: { } cents, PackageAmount: { } amount, PackageUnit: { } unit }
+        ? $"{Format.Money(cents)} for {Measures.ToMeasure(amount, unit)}"
+        : "no price yet";
+}
+<header class="owner-page-header">
+    <div>
+        <h1 class="owner-page-title">Clean up recipes</h1>
+        <p class="owner-page-subtitle">Links typed-out recipes to the ones you've saved, merges doubles, and gives each ingredient one name. Nothing changes until you accept it.</p>
+    </div>
+</header>
+
+@if (Model.Suggestions.Count == 0)
+{
+    <section class="panel text-center py-5">
+        <h2 class="h4 mb-2">All tidy</h2>
+        <p class="text-muted mb-0">Suggestions show up here as you add recipes.</p>
+    </section>
+}
+<div class="cleanups">
+    @foreach (CleanupSuggestion suggestion in Model.Suggestions)
+    {
+        <form method="post">
+            <div class="cleanup">
+            <input type="hidden" name="key" value="@suggestion.Key"/>
+            @switch (suggestion)
+            {
+                case LinkSuggestion link:
+                    <h2 class="h5 mb-0">@link.Bake.Name has the same @link.Part.Kind.ToLowerInvariant() as your @link.Part.Name</h2>
+                    <p class="mb-0">Link them, and changes to @link.Part.Name reach this bake too.</p>
+                    @await Html.PartialAsync("_CleanupRows", new CleanupRowsModel(link.Bake.Name, link.Part.Name, link.Makes, link.Rows, true))
+                    @if (link.Stays.Count > 0)
+                    {
+                        <p class="small mb-0"><strong>Stays only in this bake:</strong> @string.Join(", ", link.Stays)</p>
+                    }
+                    @if (link is { CostBefore: { } before, CostAfter: { } after } && before != after)
+                    {
+                        <p class="small mb-0"><strong>Cost of one:</strong> @Format.Money(before) &rarr; @Format.Money(after)</p>
+                    }
+                    <div class="cleanup__actions">
+                        <button type="submit" class="btn btn-primary btn-sm" asp-page-handler="Accept">Link them</button>
+                        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/BakeRecipe" asp-route-id="@link.Bake.Id" asp-route-returnUrl="@Url.Page("/Owner/RecipeCleanup")">Edit</a>
+                        <button type="submit" class="btn btn-link btn-sm" asp-page-handler="Dismiss">Not the same</button>
+                    </div>
+                    break;
+                case MergeSuggestion merge:
+                    <h2 class="h5 mb-0">@merge.Keep.Name and @merge.Other.Name are the same @merge.Keep.Kind.ToLowerInvariant()</h2>
+                    <p class="mb-0">Keep one. Its amounts are used in every bake, and the other is deleted.</p>
+                    @await Html.PartialAsync("_CleanupRows", new CleanupRowsModel(merge.Keep.Name, merge.Other.Name, merge.Makes, merge.Rows, false))
+                    <p class="small mb-0">
+                        <strong>@merge.Keep.Name:</strong> @UsedIn(merge.Keep)<br/>
+                        <strong>@merge.Other.Name:</strong> @UsedIn(merge.Other)
+                    </p>
+                    <div class="cleanup__actions">
+                        <button type="submit" class="btn btn-primary btn-sm" asp-page-handler="Accept">Keep @merge.Keep.Name</button>
+                        <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="Accept" asp-route-keepOther="true">Keep @merge.Other.Name</button>
+                        <button type="submit" class="btn btn-link btn-sm" asp-page-handler="Dismiss">Not the same</button>
+                    </div>
+                    break;
+                case NameSuggestion name:
+                    <h2 class="h5 mb-0">@name.Keep.Name and @name.Other.Name look like the same ingredient</h2>
+                    <p class="mb-0">With one name, they share a price and a line on the shopping list.</p>
+                    <ul class="cleanup__names list-unstyled mb-0">
+                        @foreach (IngredientName one in new[] { name.Keep, name.Other })
+                        {
+                            <li><strong>@one.Name</strong> <span>in @Format.Count(one.Recipes, "recipe") · @PriceOf(one)</span></li>
+                        }
+                    </ul>
+                    <div class="cleanup__actions">
+                        <button type="submit" class="btn btn-primary btn-sm" asp-page-handler="Accept">Use @name.Keep.Name</button>
+                        <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="Accept" asp-route-keepOther="true">Use @name.Other.Name</button>
+                        <button type="submit" class="btn btn-link btn-sm" asp-page-handler="Dismiss">Not the same</button>
+                    </div>
+                    break;
+            }
+            </div>
+        </form>
+    }
+</div>

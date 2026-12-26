@@ -73,6 +73,17 @@ public class RecipePartIngredient : RecipeLine
     public RecipePart Part { get; set; } = null!;
 }
 
+/// <summary>A cleanup the owner said no to, so it isn't suggested again.</summary>
+public class DismissedCleanup
+{
+    public int Id { get; set; }
+
+    /// <summary>What it was about, such as "link:12:3" (see RecipeCleanup).</summary>
+    [Required]
+    [MaxLength(400)]
+    public string Key { get; set; } = string.Empty;
+}
+
 /// <summary>What the shop knows about an ingredient, whichever recipe it is in. Recipes find it by name, ignoring case.</summary>
 public class PantryItem
 {

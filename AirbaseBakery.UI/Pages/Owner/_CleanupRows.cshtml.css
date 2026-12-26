@@ -1,0 +1,24 @@
+.cleanup-rows {
+    table-layout: fixed;
+}
+
+.cleanup-rows th,
+.cleanup-rows td {
+    overflow-wrap: anywhere;
+    vertical-align: top;
+}
+
+.cleanup-rows tbody th {
+    font-weight: 400;
+}
+
+.cleanup-rows__differs td {
+    font-weight: 700;
+}
+
+.cleanup-rows__mark {
+    display: block;
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--color-secondary);
+}

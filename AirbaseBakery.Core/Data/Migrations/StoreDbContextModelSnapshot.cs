@@ -406,6 +406,25 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.ToTable("CustomerProfiles");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.DismissedCleanup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("DismissedCleanups");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.EmailCampaign", b =>
                 {
                     b.Property<int>("Id")

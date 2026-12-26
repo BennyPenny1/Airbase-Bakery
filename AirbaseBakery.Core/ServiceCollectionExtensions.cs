@@ -84,6 +84,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<AiHelper>();
         services.AddScoped<RecipeReader>();
         services.AddScoped<Pantry>();
+        services.AddScoped<RecipeCleanup>();
         services.AddHttpClient(PhoneNotices.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddScoped<PhoneNotices>();

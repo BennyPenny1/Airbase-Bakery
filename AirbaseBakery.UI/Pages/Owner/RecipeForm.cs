@@ -41,6 +41,10 @@ public sealed record BakePartsModel(IReadOnlyList<RecipePart> Saved, IReadOnlyCo
 /// <summary>The rows of one recipe (_RecipeRows), whose boxes post under <paramref name="Prefix"/>.</summary>
 public sealed record RecipeRowsModel(string Prefix, IReadOnlyList<RecipeIngredientInput> Lines, int? Makes);
 
+/// <summary>Two recipes side by side (_CleanupRows).</summary>
+/// <param name="IsSecondSaved">Whether the amounts of the second are the rows' own, so it reads from old to new.</param>
+public sealed record CleanupRowsModel(string First, string Second, int Makes, IReadOnlyList<CleanupRow> Rows, bool IsSecondSaved);
+
 /// <summary>Turns posted recipe rows into saved lines, and saved lines back into rows.</summary>
 public static class RecipeForm
 {

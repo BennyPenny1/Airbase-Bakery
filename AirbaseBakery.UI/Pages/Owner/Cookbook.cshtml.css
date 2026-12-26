@@ -1,3 +1,20 @@
+.cookbook-cleanup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3) var(--sp-5);
+    margin-bottom: var(--sp-5);
+    padding: var(--sp-3) var(--sp-4);
+    background: var(--color-surface-tint);
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.cookbook-cleanup > div {
+    flex: 1 1 18rem;
+    max-width: 46rem;
+}
+
 .cookbook-bar {
     display: flex;
     flex-wrap: wrap;

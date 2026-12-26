@@ -1,0 +1,25 @@
+@using AirbaseBakery.Core.Services
+@model CleanupRowsModel
+<div class="table-responsive">
+    <table class="table table-sm mb-0 cleanup-rows">
+        <thead>
+        <tr>
+            <th scope="col">For @Model.Makes</th>
+            <th scope="col">@Model.First</th>
+            <th scope="col">@Model.Second</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (CleanupRow row in Model.Rows)
+        {
+            (string? first, string? second) = Model.IsSecondSaved ? (row.Second, row.First) : (row.First, row.Second);
+            <tr class="@(row.Differs ? "cleanup-rows__differs" : null)">
+                <th scope="row">@row.Name</th>
+                <td>@(first ?? "None")</td>
+                <td>@(second ?? "None")@if (row.Differs)
+                    {<span class="cleanup-rows__mark">different</span>}</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

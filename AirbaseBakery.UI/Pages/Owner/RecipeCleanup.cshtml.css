@@ -1,0 +1,28 @@
+.cleanups {
+    display: grid;
+    gap: var(--sp-5);
+    max-width: 44rem;
+}
+
+.cleanup {
+    display: grid;
+    gap: var(--sp-3);
+    padding: var(--sp-4);
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+    overflow-wrap: anywhere;
+}
+
+.cleanup__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.cleanup__names li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--sp-3);
+    padding: var(--sp-1) 0;
+}

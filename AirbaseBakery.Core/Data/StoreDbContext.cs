@@ -46,6 +46,7 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<ProductIngredient> ProductIngredients => Set<ProductIngredient>();
     public DbSet<RecipePart> RecipeParts => Set<RecipePart>();
     public DbSet<PantryItem> PantryItems => Set<PantryItem>();
+    public DbSet<DismissedCleanup> DismissedCleanups => Set<DismissedCleanup>();
     public DbSet<AiSettings> AiSettings => Set<AiSettings>();
     public DbSet<ContactChannelConfig> ContactChannels => Set<ContactChannelConfig>();
 
@@ -162,6 +163,7 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<RecipePart>().HasMany(x => x.Products).WithMany(x => x.Parts).UsingEntity(join => join.ToTable("ProductRecipeParts"));
         builder.Entity<RecipePartIngredient>().Property(x => x.Quantity).HasPrecision(10, 3);
         builder.Entity<PantryItem>().HasIndex(x => x.Name).IsUnique();
+        builder.Entity<DismissedCleanup>().HasIndex(x => x.Key).IsUnique();
         builder.Entity<PantryItem>().Property(x => x.PackageAmount).HasPrecision(10, 3);
 
         builder.Entity<AiSettings>().Property(x => x.Id).ValueGeneratedNever();

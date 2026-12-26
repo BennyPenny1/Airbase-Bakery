@@ -69,14 +69,19 @@ public static class RecipeLinks
                 continue;
             }
 
-            decimal savedAmount = saved.Quantity / Math.Max(1, saved.PerRolls);
-            if (Measures.Convert(line.Quantity / count, line.Unit, saved.Unit, line.Name) is not { } amount ||
-                Math.Abs(amount - savedAmount) > savedAmount * Close)
+            if (!IsClose(line.Quantity / count, line.Unit, saved))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /// <summary>Whether an amount for one bake is about what the saved line uses for one.</summary>
+    internal static bool IsClose(decimal amountForOne, string unit, RecipeLine saved)
+    {
+        decimal savedAmount = saved.Quantity / Math.Max(1, saved.PerRolls);
+        return Measures.Convert(amountForOne, unit, saved.Unit, saved.Name) is { } amount && Math.Abs(amount - savedAmount) <= savedAmount * Close;
     }
 }
