@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 
 namespace AirbaseBakery.Core.Models;
 
@@ -46,6 +47,30 @@ public static class RecipePartKinds
     public static int OrderOf(string? kind) => All.ToList().IndexOf(kind ?? string.Empty) is >= 0 and var order ? order : All.Count;
 }
 
+/// <summary>The steps and notes of a recipe, with one of them on each line.</summary>
+public static partial class RecipeText
+{
+    public const int StepsLimit = 4000;
+    public const int NotesLimit = 2000;
+
+    /// <summary>The filled in lines, without the numbers someone typed in front of them.</summary>
+    public static IReadOnlyList<string> Lines(string? text) => (text ?? string.Empty)
+        .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+        .Select(l => TypedNumber().Replace(l, string.Empty))
+        .Where(l => l.Length > 0)
+        .ToList();
+
+    /// <summary>Both texts under each other, or null when that is too long.</summary>
+    public static string? Join(string? first, string? second, int limit)
+    {
+        string both = string.Join('\n', new[] { first.TrimToNull(), second.TrimToNull() }.OfType<string>());
+        return both.Length <= limit ? both : null;
+    }
+
+    [GeneratedRegex(@"^\d{1,2}[.)]\s+")]
+    private static partial Regex TypedNumber();
+}
+
 /// <summary>A dough, filling, icing or topping with its own recipe. Bakes are made of them and can share one; changing it changes every bake that uses it.</summary>
 public class RecipePart
 {
@@ -61,6 +86,14 @@ public class RecipePart
     [Required]
     [MaxLength(20)]
     public string Kind { get; set; } = RecipePartKinds.Dough;
+
+    /// <summary>How to make it, one step on each line.</summary>
+    [MaxLength(RecipeText.StepsLimit)]
+    public string? Steps { get; set; }
+
+    /// <summary>What to remember next time, one note on each line.</summary>
+    [MaxLength(RecipeText.NotesLimit)]
+    public string? Notes { get; set; }
 
     public List<RecipePartIngredient> Lines { get; set; } = [];
     public List<Product> Products { get; set; } = [];

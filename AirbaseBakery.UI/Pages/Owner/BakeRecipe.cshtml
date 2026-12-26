@@ -6,7 +6,8 @@
     ViewData["OwnerBackText"] = "Back to cookbook";
 }
 <partial name="_OwnerNav"/>
-<p class="mb-3">
+<p class="d-flex flex-wrap gap-4 mb-3">
+    <a class="m-link" asp-page="/Owner/Kitchen" asp-route-bake="@Model.Id">Kitchen mode</a>
     <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@Model.Id">Price, photos and the rest</a>
 </p>
 
@@ -21,6 +22,7 @@
     <section class="panel mb-4" aria-label="Recipe">
         <partial name="_RecipeEditor" model="Model.Recipe"/>
     </section>
+    <partial name="_RecipeText" model="Model.Text"/>
     <section class="panel mb-4" aria-labelledby="allergens-heading">
         <h2 id="allergens-heading" class="h5 mb-1">Allergens &amp; details</h2>
         <p class="small text-muted mb-3">Customers see these. Keep them right when the recipe changes.</p>

@@ -14,6 +14,9 @@ public class BakeRecipeModel(StoreDbContext db, BakeRecipes recipes, AiHelper ai
     [BindProperty]
     public BakeRecipeInput Input { get; set; } = new();
 
+    [BindProperty]
+    public RecipeTextInput Text { get; set; } = new();
+
     /// <summary>Where the owner came from. The cookbook when it's missing.</summary>
     [BindProperty(SupportsGet = true)]
     public string? ReturnUrl { get; set; }
@@ -33,6 +36,7 @@ public class BakeRecipeModel(StoreDbContext db, BakeRecipes recipes, AiHelper ai
         }
 
         BakeRecipes.Fill(Input, bake);
+        Text = new RecipeTextInput { Steps = bake.RecipeSteps, Notes = bake.RecipeNotes };
         return await ShowAsync();
     }
 
@@ -50,6 +54,7 @@ public class BakeRecipeModel(StoreDbContext db, BakeRecipes recipes, AiHelper ai
         }
 
         bool checkAllergens = recipes.Apply(bake, recipe);
+        (bake.RecipeSteps, bake.RecipeNotes) = (Text.Steps.TrimToNull(), Text.Notes.TrimToNull());
         await db.SaveChangesAsync();
         await recipes.LearnAsync(recipe);
         TempData.Success($"The recipe of {bake.Name} was saved." + (checkAllergens ? " Its ingredients changed, so check its allergens." : string.Empty));

@@ -1,0 +1,119 @@
+.kitchen-count,
+.kitchen__add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+}
+
+.kitchen-count {
+    margin-bottom: var(--sp-5);
+}
+
+.kitchen-count .form-control {
+    width: 6rem;
+}
+
+.kitchen {
+    max-width: 48rem;
+    margin-bottom: var(--sp-6);
+    overflow-wrap: anywhere;
+}
+
+.kitchen__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    margin-bottom: var(--sp-4);
+}
+
+.kitchen__kind {
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+}
+
+.kitchen__name {
+    margin: 0 0 var(--sp-1);
+    outline: 0;
+}
+
+.kitchen__amount {
+    font-size: 1.25rem;
+}
+
+.kitchen__made {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-2);
+    min-height: 2.75rem;
+    padding: 0 var(--sp-3);
+    border: var(--hairline) solid var(--color-primary);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.kitchen__made input,
+.kitchen__list input {
+    flex: none;
+    margin: 0;
+}
+
+.kitchen__notes {
+    margin-bottom: var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface-tint);
+    font-size: 1.125rem;
+}
+
+.kitchen__list {
+    margin-bottom: var(--sp-5);
+    border-top: var(--hairline) solid var(--color-primary);
+}
+
+.kitchen__list li {
+    border-bottom: 1px solid var(--color-border-soft);
+}
+
+.kitchen__list label {
+    display: grid;
+    grid-template-columns: auto minmax(5.5rem, auto) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 3.5rem;
+    padding: var(--sp-2) 0;
+    font-size: 1.375rem;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.kitchen__list--steps label {
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+.kitchen__list input {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.kitchen__list label:has(input:checked) {
+    text-decoration: line-through;
+    opacity: 0.55;
+}
+
+.kitchen__add .form-control {
+    flex: 1 1 14rem;
+    width: auto;
+}
+
+.kitchen-bar {
+    max-width: 48rem;
+    justify-content: space-between;
+}
+
+.kitchen-bar .btn {
+    min-width: 6.5rem;
+    min-height: 3rem;
+}

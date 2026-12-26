@@ -12,6 +12,7 @@
 <form method="post" asp-page="/Owner/RecipePart" asp-route-id="@Model.Id" data-warn-unsaved>
     @* Enter in a text box presses the first button in the form, so that is the main save. *@
     <button type="submit" hidden></button>
+    <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl"/>
     @if (!ViewData.ModelState.IsValid)
     {
         <div class="alert alert-danger mb-4" role="alert">Not saved yet. Fix the parts marked in red, then save again.</div>
@@ -37,6 +38,7 @@
         </div>
         <partial name="_RecipeEditor" model="Model.Recipe"/>
     </section>
+    <partial name="_RecipeText" model="Model.Text"/>
 
     @if (Model.Id is not null)
     {
@@ -45,7 +47,7 @@
                 data-confirm="@Model.DeleteQuestion">Delete</button>
     }
     <div class="save-bar">
-        <a class="btn btn-outline-primary" asp-page="/Owner/Cookbook">Cancel</a>
+        <a class="btn btn-outline-primary" href="@Model.BackUrl">Cancel</a>
         <button class="btn btn-primary" type="submit">Save</button>
     </div>
 </form>

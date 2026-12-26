@@ -1257,6 +1257,14 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<int>("PriceCents")
                         .HasColumnType("int");
 
+                    b.Property<string>("RecipeNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("RecipeSteps")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<int?>("RollingAdditionalPriceCents")
                         .HasColumnType("int");
 
@@ -1658,6 +1666,14 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Steps")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.HasKey("Id");
 

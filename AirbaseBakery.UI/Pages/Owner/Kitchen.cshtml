@@ -1,0 +1,141 @@
+@page
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.Infrastructure
+@model KitchenModel
+@{
+    ViewData["Title"] = "Kitchen mode";
+    ViewData["OwnerSubtitle"] = Model.BakeName ?? $"Pickup {Format.LongDate(Model.Date!.Value)}";
+    ViewData["OwnerBackUrl"] = Model.Bake is null ? Url.Page("/Owner/Planner", new { date = Format.Iso(Model.Date!.Value) }) : Url.Page("/Owner/BakeRecipe", new { id = Model.Bake });
+    ViewData["OwnerBackText"] = Model.Bake is null ? "Back to planner" : "Back to recipe";
+}
+<partial name="_OwnerNav"/>
+
+@if (Model.Bake is not null)
+{
+    <form method="get" asp-page="/Owner/Kitchen">
+        <input type="hidden" name="bake" value="@Model.Bake"/>
+        <div class="kitchen-count">
+            <label class="form-label mb-0" for="rolls">How many to make</label>
+            <input class="form-control" type="number" inputmode="numeric" id="rolls" name="rolls" min="1" max="@KitchenModel.MaxRolls" value="@Model.Rolls" required/>
+            <button type="submit" class="btn btn-outline-primary">Update amounts</button>
+        </div>
+    </form>
+}
+@if (Model.Others.Count > 0)
+{
+    <p class="mb-3"><strong>Not here, because they aren't in the catalog:</strong> @string.Join(", ", Model.Others)</p>
+}
+@if (Model.Tickets.Count == 0)
+{
+    <p>Nothing to bake for this date yet.</p>
+}
+else
+{
+    <div data-planner-tickets data-kitchen data-pickup-date="@Model.TicksKey" data-at="@Model.At">
+        @foreach (BakeTicket ticket in Model.Tickets)
+        {
+            string anchor = KitchenModel.AnchorOf(ticket);
+            string? here = Url.Page("/Owner/Kitchen", new { date = Model.Date is { } day ? Format.Iso(day) : null, bake = Model.Bake, rolls = Model.Rolls, at = anchor });
+            IReadOnlyList<string> steps = RecipeText.Lines(ticket.Steps);
+            IReadOnlyList<string> notes = RecipeText.Lines(ticket.Notes);
+            <article class="kitchen" id="@anchor" data-grocery-item="@ticket.Key" data-kitchen-ticket aria-labelledby="@anchor-name">
+                <header class="kitchen__top">
+                    <div class="min-w-0">
+                        <p class="kitchen__kind mb-1">@(ticket.Kind ?? (ticket.IsWhole ? "Whole recipe" : "Put together and bake"))</p>
+                        <h2 class="kitchen__name" id="@anchor-name" tabindex="-1">@ticket.Name</h2>
+                        <p class="kitchen__amount tabular-nums mb-0">For @ticket.Count</p>
+                        @if (ticket.For.Count > 1)
+                        {
+                            <p class="small tabular-nums mb-0">@string.Join(", ", ticket.For.Select(f => $"{f.Rolls} {f.Bake}"))</p>
+                        }
+                    </div>
+                    <label class="kitchen__made">
+                        <input type="checkbox" class="form-check-input" data-grocery-check="@ticket.Key"/>
+                        <span>Made</span>
+                    </label>
+                </header>
+                @if (notes.Count > 0)
+                {
+                    <div class="kitchen__notes">
+                        <strong>Notes from last time</strong>
+                        <ul class="mb-0">
+                            @foreach (string note in notes)
+                            {
+                                <li>@note</li>
+                            }
+                        </ul>
+                    </div>
+                }
+                @if (ticket.Lines.Count > 0)
+                {
+                    <ul class="kitchen__list list-unstyled" aria-label="Ingredients">
+                        @for (int i = 0; i < ticket.Lines.Count; i++)
+                        {
+                            var (name, amount, unit) = ticket.Lines[i];
+                            <li>
+                                <label>
+                                    <input type="checkbox" class="form-check-input" data-kitchen-check="@($"{ticket.Key} {i} {name}")"/>
+                                    <strong class="tabular-nums">@Measures.ToMeasure(amount, unit)</strong>
+                                    <span>@name</span>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (steps.Count > 0)
+                {
+                    <ol class="kitchen__list kitchen__list--steps list-unstyled" aria-label="Steps">
+                        @for (int i = 0; i < steps.Count; i++)
+                        {
+                            <li>
+                                <label>
+                                    <input type="checkbox" class="form-check-input" data-kitchen-check="@($"{ticket.Key} step {i} {steps[i]}")"/>
+                                    <span>@steps[i]</span>
+                                </label>
+                            </li>
+                        }
+                    </ol>
+                }
+                @if (steps.Count == 0 && ticket.Lines.Count == 0)
+                {
+                    <p>Nothing is written down for this yet.</p>
+                }
+                <form method="post" asp-page="/Owner/Kitchen" asp-page-handler="Note">
+                    <input type="hidden" name="Date" value="@(Model.Date is { } date ? Format.Iso(date) : null)"/>
+                    <input type="hidden" name="Bake" value="@Model.Bake"/>
+                    <input type="hidden" name="Rolls" value="@Model.Rolls"/>
+                    <input type="hidden" name="At" value="@anchor"/>
+                    <input type="hidden" name="isPart" value="@(ticket.Kind is null ? "false" : "true")"/>
+                    <input type="hidden" name="sourceId" value="@ticket.SourceId"/>
+                    <label class="form-label" for="note-@anchor">Note for next time</label>
+                    <div class="kitchen__add">
+                        <input class="form-control" id="note-@anchor" name="note" maxlength="@KitchenModel.NoteLimit" placeholder="e.g. Needed 5 more minutes" autocomplete="off" required/>
+                        <button type="submit" class="btn btn-outline-primary">Add note</button>
+                    </div>
+                </form>
+                <p class="small mt-3 mb-0">
+                    @if (ticket.Kind is null)
+                    {
+                        <a class="m-link" asp-page="/Owner/BakeRecipe" asp-route-id="@ticket.SourceId" asp-route-returnUrl="@here">@(steps.Count == 0 ? "Add steps" : "Edit recipe")</a>
+                    }
+                    else
+                    {
+                        <a class="m-link" asp-page="/Owner/RecipePart" asp-route-id="@ticket.SourceId" asp-route-returnUrl="@here">@(steps.Count == 0 ? "Add steps" : "Edit recipe")</a>
+                    }
+                </p>
+            </article>
+        }
+        <div class="save-bar kitchen-bar" data-kitchen-bar hidden>
+            <button type="button" class="btn btn-outline-primary" data-kitchen-back>Back</button>
+            <span class="tabular-nums" data-kitchen-place role="status"></span>
+            <button type="button" class="btn btn-primary" data-kitchen-next>Next</button>
+        </div>
+    </div>
+    <p class="small text-muted mt-3 mb-0" data-kitchen-awake hidden>Your screen stays on while this page is open.</p>
+}
+
+@section Scripts {
+    <script src="~/js/planner.js" asp-append-version="true" defer></script>
+    <script src="~/js/kitchen.js" asp-append-version="true" defer></script>
+}

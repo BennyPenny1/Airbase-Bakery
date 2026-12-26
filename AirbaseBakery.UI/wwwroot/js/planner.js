@@ -8,8 +8,8 @@
     }
 
     function bind(root, storagePrefix, word) {
-        if (!root || root.dataset.plannerBound) return;
-        root.dataset.plannerBound = "true";
+        if (!root || root._planner) return;
+        root._planner = true;
 
         var pickupDate = root.getAttribute("data-pickup-date");
         if (!pickupDate) return;
@@ -91,4 +91,5 @@
         initPlannerChecklist();
     }
     document.addEventListener("htmx:afterSettle", initPlannerChecklist);
+    document.addEventListener("htmx:historyRestore", initPlannerChecklist);
 })();

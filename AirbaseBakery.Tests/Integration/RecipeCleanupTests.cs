@@ -113,6 +113,22 @@ public class RecipeCleanupTests
         (await factory.QueryDbAsync(db => db.Products.Include(p => p.Parts).SingleAsync())).Parts.Should().ContainSingle(p => p.Name == kept);
     }
 
+    [Test]
+    public async Task MergingKeepsTheStepsAndNotesOfBoth()
+    {
+        RecipePart first = Dough("Sweet dough", ("Flour", 4m, "cups", 12), ("Eggs", 2m, "each", 12));
+        RecipePart second = Dough("Sweet doughs", ("Flour", 4m, "cups", 12), ("Eggs", 2m, "each", 12));
+        (first.Notes, second.Steps, second.Notes) = ("Use warm milk", "Knead", "Rise longer");
+        using StoreFactory factory = await WithAsync([first, second]);
+        CleanupSuggestion merge = (await FindAsync(factory)).OfType<MergeSuggestion>().Single();
+
+        await factory.QueryDbAsync(db => new RecipeCleanup(db, new Pantry(db)).AcceptAsync(merge.Key, false));
+
+        RecipePart kept = await factory.QueryDbAsync(db => db.RecipeParts.SingleAsync());
+        kept.Steps.Should().Be("Knead");
+        kept.Notes!.Split('\n').Should().BeEquivalentTo("Use warm milk", "Rise longer");
+    }
+
     [TestCase(false, "Eggs")]
     [TestCase(true, "Egg")]
     public async Task OneNameKeepsThePrice(bool keepOther, string kept)

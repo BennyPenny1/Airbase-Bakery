@@ -83,6 +83,9 @@ public sealed class RecipeCleanup(StoreDbContext db, Pantry pantry)
                     }
                 }
 
+                // What was written down for the other one isn't lost with it.
+                keep.Steps ??= other.Steps;
+                keep.Notes = RecipeText.Join(keep.Notes, other.Notes, RecipeText.NotesLimit) ?? keep.Notes;
                 db.RecipeParts.Remove(other);
                 break;
             case NameSuggestion name:

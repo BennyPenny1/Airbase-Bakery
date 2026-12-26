@@ -1,0 +1,16 @@
+@using AirbaseBakery.Core.Models
+@model RecipeTextInput
+@* How to make it, and what to remember. Kitchen mode shows both. *@
+<section class="panel mb-4" aria-label="Steps and notes">
+    <div class="mb-3">
+        <label class="form-label" for="recipe-steps">Steps <span class="text-muted fw-normal">(optional)</span></label>
+        <textarea class="form-control" id="recipe-steps" name="Text.Steps" rows="5" maxlength="@RecipeText.StepsLimit" placeholder="One step on each line">@Model.Steps</textarea>
+        <span class="text-danger small">@Html.ValidationMessage("Text.Steps")</span>
+    </div>
+    <div>
+        <label class="form-label" for="recipe-notes">Notes for next time <span class="text-muted fw-normal">(optional)</span></label>
+        <textarea class="form-control" id="recipe-notes" name="Text.Notes" rows="3" maxlength="@RecipeText.NotesLimit" placeholder="e.g. Needed 5 more minutes">@Model.Notes</textarea>
+        <span class="text-danger small">@Html.ValidationMessage("Text.Notes")</span>
+        <p class="small text-muted mt-2 mb-0">Customers never see the steps or notes.</p>
+    </div>
+</section>

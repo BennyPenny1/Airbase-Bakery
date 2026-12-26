@@ -16,6 +16,10 @@
     @if (selected is not null)
     {
         <div class="d-flex flex-wrap gap-2">
+            @if (Model.TotalRollsToBake > 0)
+            {
+                <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Kitchen" asp-route-date="@Format.Iso(selected.PickupDay.Date)">Kitchen mode</a>
+            }
             <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" data-print>
                 <icon name="clipboard-list" size="15"/>
                 <span>Print</span>

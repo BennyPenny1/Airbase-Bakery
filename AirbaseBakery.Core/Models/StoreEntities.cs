@@ -124,6 +124,14 @@ public class Product
     /// <summary>The doughs, fillings and icings it is made of, on top of its own ingredients.</summary>
     public List<RecipePart> Parts { get; set; } = [];
 
+    /// <summary>How to put it together and bake it, one step on each line. Only the owner sees it.</summary>
+    [MaxLength(RecipeText.StepsLimit)]
+    public string? RecipeSteps { get; set; }
+
+    /// <summary>What the owner wants to remember next time, one note on each line.</summary>
+    [MaxLength(RecipeText.NotesLimit)]
+    public string? RecipeNotes { get; set; }
+
     /// <summary>Keeps <see cref="UnitCostCents"/> equal to what the recipe costs. It is null while a price is missing.</summary>
     public bool CostFromRecipe { get; set; }
 }
