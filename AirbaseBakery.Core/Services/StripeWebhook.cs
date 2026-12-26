@@ -162,19 +162,37 @@ public class StripeWebhook(
             .ToListAsync(cancellationToken);
         foreach (var order in waiting.Where(o => o.CreatedAt < longAgo))
         {
-            try
+            await AskStripeAsync(order.Id, order.StripePaymentIntentId!, cancellationToken);
+        }
+    }
+
+    /// <summary>The same for one order, while its customer is waiting and the webhook is late.</summary>
+    public async Task ConfirmMissedPaymentAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        string? paymentId = await db.Orders
+            .Where(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Pending)
+            .Select(o => o.StripePaymentIntentId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (paymentId is not null && options.Value.IsConfigured)
+        {
+            await AskStripeAsync(orderId, paymentId, cancellationToken);
+        }
+    }
+
+    private async Task AskStripeAsync(int orderId, string paymentId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            PaymentIntent intent = await stripe.GetAsync(paymentId, cancellationToken);
+            if (intent.Status == "succeeded")
             {
-                PaymentIntent intent = await stripe.GetAsync(order.StripePaymentIntentId!, cancellationToken);
-                if (intent.Status == "succeeded")
-                {
-                    logger.LogWarning("Order {OrderId} was paid but Stripe's webhook never arrived. Check the webhook in Stripe", order.Id);
-                    await RecordPaymentAsync(intent, EventTypes.PaymentIntentSucceeded, $"confirmed-{intent.Id}", cancellationToken);
-                }
+                logger.LogWarning("Order {OrderId} was paid but Stripe's webhook hasn't arrived. If this keeps happening, check the webhook in Stripe", orderId);
+                await RecordPaymentAsync(intent, EventTypes.PaymentIntentSucceeded, $"confirmed-{intent.Id}", cancellationToken);
             }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-            {
-                logger.LogWarning(ex, "Could not check the payment of order {OrderId}", order.Id);
-            }
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Could not check the payment of order {OrderId}", orderId);
         }
     }
 
@@ -292,11 +310,17 @@ public class StripeWebhook(
 
     private Task RecordPaymentAsync(PaymentIntent intent, string type, string eventId, CancellationToken cancellationToken) =>
         RecordAsync(
-            async () => await FindOrderAsync(intent, cancellationToken) ??
+            async () =>
+            {
+                // Holds on to the order until this is saved. The webhook and the site asking Stripe itself can come at the same time.
+                await db.Orders.Where(o => o.StripePaymentIntentId == intent.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(o => o.StripePaymentIntentId, intent.Id), cancellationToken);
+                return await FindOrderAsync(intent, cancellationToken) ??
                         // Anything else was sold through the same Stripe account, such as a payment link.
                         (intent.Metadata?.ContainsKey("order_id") == true
                             ? throw new InvalidOperationException("Payment intent is not associated with an order.")
-                            : null),
+                            : null);
+            },
             order => Apply(order, type, intent),
             eventId,
             cancellationToken);
@@ -355,7 +379,7 @@ public class StripeWebhook(
 
                 await Loyalty.SyncOrderAsync(db, order.Id, clock.GetUtcNow(), cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
-                return order;
+                return wasPaid ? null : order; // whoever recorded it first also sends the emails
             });
 
         // Tells the owner in the ways they chose. Normal orders start out as nothing at all.

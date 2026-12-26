@@ -10,7 +10,9 @@
         if (!el.isConnected) return; // they moved on to another page
         attempts++;
         try {
-            const res = await fetch(url, { credentials: 'same-origin' });
+            // Stripe normally tells the site within seconds. When it doesn't, the site asks Stripe now and then.
+            const late = attempts % 4 === 0;
+            const res = await fetch(late ? url + (url.includes('?') ? '&' : '?') + 'ask=true' : url, { credentials: 'same-origin' });
             if (res.ok) {
                 const data = await res.json();
                 if (data.paid || (data.status && data.status !== 'Pending')) {

@@ -78,6 +78,43 @@ public class OrderJourneyTests
     }
 
     [Test]
+    public async Task ALateStripeMessageDoesNotKeepTheCustomerWaiting()
+    {
+        const string status = "/CheckoutResult?handler=Status&orderId=1";
+        var stripe = FakeStripe.Accepting();
+        // A real file, so two requests can use it at the same time.
+        string folder = Directory.CreateTempSubdirectory("airbase-late-").FullName;
+        using var cleanup = new Deferred(() => Directory.Delete(folder, true));
+        using var factory = new StoreFactory(FakeStripe.Settings(), Path.Combine(folder, "store.db"), stripe);
+        int roll = await factory.SeedProductAsync("Classic Roll", 400);
+        HttpClient customer = factory.CreateBrowser();
+        await customer.RegisterAsync("mine@example.com");
+        await customer.AddToCartAsync(roll, 2);
+        await customer.CheckoutAsync();
+        var intent = stripe.Intents.Values.Single();
+
+        (await customer.GetStringAsync(status + "&ask=true")).Should().Contain("\"paid\":false", "Stripe says it isn't paid");
+        intent.Status = "succeeded";
+        (await customer.GetStringAsync(status)).Should().Contain("\"paid\":false", "only Stripe's word counts");
+        HttpClient stranger = factory.CreateBrowser();
+        await stranger.RegisterAsync("other@example.com");
+        (await stranger.GetAsync(status + "&ask=true")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // The site asks at the very moment Stripe's own message comes in.
+        string payload = StripePayloads.PaymentIntentEvent("evt_late", "payment_intent.succeeded", intent.Id, intent.Amount);
+        var message = new HttpRequestMessage(HttpMethod.Post, "/api/stripe/webhook") { Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json") };
+        message.Headers.Add("Stripe-Signature", FakeStripe.Sign(payload));
+        Task<HttpResponseMessage> hook = factory.CreateBrowser().SendAsync(message);
+        (await customer.GetStringAsync(status + "&ask=true")).Should().Contain("\"paid\":true");
+        (await hook).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        Text(await customer.GetStringAsync("/CheckoutResult?orderId=1")).Should().Contain("Thank you for your order!");
+        Order order = await factory.QueryDbAsync(db => db.Orders.SingleAsync());
+        order.PaymentStatus.Should().Be(PaymentStatuses.Paid);
+        order.PaidAt.Should().NotBeNull();
+    }
+
+    [Test]
     public async Task CheckingOutAgainWhileAPaymentIsGoingThroughDoesNotMakeASecondOrder()
     {
         var stripe = FakeStripe.Accepting();
@@ -158,4 +195,9 @@ public class OrderJourneyTests
         factory.QueryDbAsync(db => db.CustomRequests.Select(r => r.Status).SingleAsync());
 
     private static string Text(string html) => WebUtility.HtmlDecode(html);
+
+    private sealed class Deferred(Action action) : IDisposable
+    {
+        public void Dispose() => action();
+    }
 }

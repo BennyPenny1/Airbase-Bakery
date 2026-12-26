@@ -15,6 +15,7 @@ public class CheckoutResultModel(
     OrderConfirmationService confirmations,
     StripePaymentIntents stripe,
     GuestCustomer guest,
+    StripeWebhook payments,
     ILogger<CheckoutResultModel> logger) : PageModel
 {
     /// <summary>Other pickup dates they haven't checked out yet.</summary>
@@ -103,7 +104,8 @@ public class CheckoutResultModel(
         }
     }
 
-    public async Task<IActionResult> OnGetStatusAsync(int orderId, CancellationToken cancellationToken = default)
+    /// <param name="ask">Asks Stripe, because its message is taking long.</param>
+    public async Task<IActionResult> OnGetStatusAsync(int orderId, bool ask = false, CancellationToken cancellationToken = default)
     {
         List<string> ids = guest.Ids;
         if (ids.Count == 0)
@@ -118,6 +120,12 @@ public class CheckoutResultModel(
         if (status is null)
         {
             return NotFound();
+        }
+
+        if (ask && status == PaymentStatuses.Pending)
+        {
+            await payments.ConfirmMissedPaymentAsync(orderId, cancellationToken);
+            status = await db.Orders.Where(x => x.Id == orderId).Select(x => x.PaymentStatus).SingleAsync(cancellationToken);
         }
 
         return new JsonResult(new { paid = status == PaymentStatuses.Paid, status, });

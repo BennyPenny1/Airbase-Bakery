@@ -26,6 +26,7 @@ public class CustomOrderModel(
     Conversations conversations,
     TimeProvider clock,
     PickupPlaces places,
+    StripeWebhook payments,
     ILogger<CustomOrderModel> logger) : PageModel
 {
     public string Token { get; private set; } = string.Empty;
@@ -137,11 +138,17 @@ public class CustomOrderModel(
         return Page();
     }
 
-    public async Task<IActionResult> OnGetStatusAsync(string token, CancellationToken cancellationToken = default)
+    /// <param name="ask">Asks Stripe, because its message is taking long.</param>
+    public async Task<IActionResult> OnGetStatusAsync(string token, bool ask = false, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(token))
         {
             return NotFound();
+        }
+
+        if (ask && await db.CustomRequests.Where(r => r.QuoteToken == token).Select(r => r.OrderId).FirstOrDefaultAsync(cancellationToken) is { } orderId)
+        {
+            await payments.ConfirmMissedPaymentAsync(orderId, cancellationToken);
         }
 
         var row = await db.CustomRequests.AsNoTracking()
