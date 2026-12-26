@@ -19,6 +19,12 @@ public class PlainRecipeTests
     [TestCase("3 large eggs", 3, "each", "eggs")]
     [TestCase("1. 2 cups sugar", 2, "cups", "sugar")]
     [TestCase("2 tomatoes", 2, "each", "tomatoes")]
+    [TestCase("1 and 1/2 cups flour", 1.5, "cups", "flour")]
+    [TestCase("1 & ½ cups flour", 1.5, "cups", "flour")]
+    [TestCase("1 cup plus 2 tbsp milk", 1.125, "cups", "milk")]
+    [TestCase("Bread flour: 2 cups", 2, "cups", "Bread flour")]
+    [TestCase("a cup of sugar", 1, "cups", "sugar")]
+    [TestCase("One large egg", 1, "each", "egg")]
     public void ReadsAnIngredient(string line, decimal quantity, string unit, string name)
     {
         RecipeReadLine read = PlainRecipe.Read(line, []).Lines.Should().ContainSingle().Subject;
@@ -31,6 +37,11 @@ public class PlainRecipeTests
     [TestCase("1. Mix the flour and sugar")]
     [TestCase("30 minutes")]
     [TestCase("350°F oven")]
+    [TestCase("350F for 20 minutes")]
+    [TestCase("9x13 pan")]
+    [TestCase("12 cinnamon rolls")]
+    [TestCase("One bowl is enough")]
+    [TestCase("Bake: 20 minutes")]
     [TestCase("1/0 cup sugar")]
     [TestCase("2 bowls are needed because the dough and the filling are mixed apart")]
     [TestCase("")]
@@ -50,6 +61,10 @@ public class PlainRecipeTests
     [TestCase("Yield: 10-12", 12)]
     [TestCase("Serves about 8", 8)]
     [TestCase("Makes 2 dozen", 24)]
+    [TestCase("Makes 1 1/2 dozen", 18)]
+    [TestCase("12 cinnamon rolls", 12)]
+    [TestCase("Makes one 9x13 pan", null)]
+    [TestCase("Makes a 13 x 9 pan", null)]
     [TestCase("12 servings", 12)]
     [TestCase("24 rolls", 24)]
     [TestCase("This makes 24 rolls", 24)]
@@ -61,6 +76,19 @@ public class PlainRecipeTests
         read.Rolls.Should().Be(rolls);
         read.Lines.Should().ContainSingle();
     }
+
+    [Test]
+    public void AHeadingCanHaveANoteInBrackets()
+    {
+        RecipeRead read = PlainRecipe.Read("Filling:\n1 cup sugar\nIcing (optional):\n8 oz cream cheese\nFor the dough (makes 12):\n4 cups flour", [], true);
+
+        read.Lines.Should().BeEmpty();
+        read.Parts.Select(p => (p.Kind, p.Rolls)).Should().Equal((RecipePartKinds.Filling, null), (RecipePartKinds.Icing, null), (RecipePartKinds.Dough, 12));
+    }
+
+    [Test]
+    public void SaysWhenAKnownIngredientHasNoAmount() =>
+        PlainRecipe.Read("Salt", [new() { Name = "salt" }]).Skipped.Should().Equal("Salt");
 
     [Test]
     public void UsesThePantrysSpellingAndAisle()

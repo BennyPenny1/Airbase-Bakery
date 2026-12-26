@@ -61,8 +61,13 @@ public sealed class BakeRecipes(StoreDbContext db, Pantry pantry, RecipeReader r
         form.Ingredients.TrimToNull());
 
     /// <summary>Puts the recipe on the bake, which has its old one loaded. Saving is up to the caller.</summary>
-    public void Apply(Product bake, BakeRecipe recipe)
+    /// <returns>Whether what is in it changed but its allergens didn't, which customers with allergies rely on.</returns>
+    public bool Apply(Product bake, BakeRecipe recipe)
     {
+        bool hasNewIngredients = recipe.Added.Count > 0 ||
+            !bake.Parts.Select(p => p.Id).ToHashSet().SetEquals(recipe.Ticked.Select(p => p.Id)) ||
+            !bake.RecipeIngredients.Select(l => l.Name).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(recipe.Own.Select(l => l.Name));
+        bool isUnchecked = bake.Id != 0 && hasNewIngredients && bake.Allergens == recipe.Allergens;
         db.ProductIngredients.RemoveRange(bake.RecipeIngredients);
         bake.RecipeIngredients.Clear();
         bake.RecipeIngredients.AddRange(recipe.Own);
@@ -71,6 +76,7 @@ public sealed class BakeRecipes(StoreDbContext db, Pantry pantry, RecipeReader r
         bake.Parts.AddRange(recipe.Added);
         bake.Allergens = recipe.Allergens;
         bake.Ingredients = recipe.Ingredients;
+        return isUnchecked;
     }
 
     /// <summary>After saving: remembers the ingredients, and works out the costs that depend on them.</summary>
@@ -100,9 +106,11 @@ public sealed class BakeRecipes(StoreDbContext db, Pantry pantry, RecipeReader r
 
             string prefix = $"Input.NewParts[{i}]";
             string name = input.Name.TrimToNull() ?? string.Empty;
+            bool isOnPage = form.NewParts.Take(i).Any(p => !p.IsEmpty && string.Equals(p.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase));
             string? problem = name.Length == 0 ? "Give it a name."
                 : name.Length > RecipePart.NameLimit ? $"Name must be {RecipePart.NameLimit} characters or fewer."
-                : !taken.Add(name) ? $"You already have {name}. Tick it above, or use a different name."
+                : isOnPage ? $"Two of these are called {name}. Remove one, or give it a different name."
+                : taken.Contains(name) ? $"You already have {name}. Tick it above, or use a different name."
                 : null;
             if (problem is not null)
             {

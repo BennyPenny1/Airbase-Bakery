@@ -354,6 +354,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             : null;
         product.SaleStartDate = Input.SaleEnabled ? Input.SaleStartDate : null;
         product.SaleEndDate = Input.SaleEnabled ? Input.SaleEndDate : null;
+        int? typedCost = product.CostFromRecipe ? null : product.UnitCostCents;
         product.CostFromRecipe = Input.CostFromRecipe;
         if (!Input.CostFromRecipe)
         {
@@ -372,7 +373,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             product.TopDownImagePath = newTopDownPath;
         }
 
-        recipes.Apply(product, recipe);
+        bool checkAllergens = recipes.Apply(product, recipe);
 
         // Ticked tiles go; everything else takes the arranged order.
         var removedSaved = product.Images.Where(i => IsRemoved(KeyOf(i))).ToList();
@@ -415,6 +416,13 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         }
 
         await recipes.LearnAsync(recipe);
+        // A typed cost stays until the recipe can take its place.
+        bool keepsTypedCost = product is { CostFromRecipe: true, UnitCostCents: null } && typedCost is not null;
+        if (keepsTypedCost)
+        {
+            (product.CostFromRecipe, product.UnitCostCents) = (false, typedCost);
+            await db.SaveChangesAsync();
+        }
 
         // The photo from above is only deleted if it was replaced or removed; this keeps files still in use.
         await images.DeleteUnusedAsync(
@@ -429,7 +437,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         }
         else
         {
-            TempData.Success($"{product.Name} was saved.");
+            TempData.Success($"{product.Name} was saved." +
+                (keepsTypedCost ? $" It still costs you {Format.Money(typedCost!.Value)}: the recipe needs all its prices before it can work that out." : string.Empty) +
+                (checkAllergens ? " Its ingredients changed, so check its allergens." : string.Empty));
         }
 
         // Back to the list, where the new or edited bake is visible (redirecting to this page showed a blank form).

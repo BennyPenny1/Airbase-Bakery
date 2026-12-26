@@ -26,31 +26,36 @@ public static partial class PlainRecipe
         foreach (string raw in text.Split('\n'))
         {
             string line = Simplify(raw);
-            if (RollsPattern().Match(line) is { Success: true } makes)
-            {
-                int count = int.Parse(makes.Groups["count"].Value, CultureInfo.InvariantCulture) * (makes.Groups["dozen"].Success ? 12 : 1);
-                if (rolls is null && count is >= 1 and <= RecipeReader.MaxRolls)
-                {
-                    rolls = count;
-                }
-            }
-            else if (withParts && HeadingPattern().Match(line) is { Success: true } heading && heading.Groups["kind"].Success)
+            int? makes = Makes(line);
+            if (withParts && HeadingPattern().Match(NotesPattern().Replace(line, " ").Trim()) is { Success: true } heading && heading.Groups["kind"].Success)
             {
                 current = [];
                 string? name = heading.Groups["name"].Value.TrimToNull();
-                parts.Add(new RecipeReadPart(KindOf(heading.Groups["kind"].Value), name, null, null, false, current));
+                parts.Add(new RecipeReadPart(KindOf(heading.Groups["kind"].Value), name, makes, null, false, current));
+            }
+            else if (makes is not null)
+            {
+                rolls ??= makes;
             }
             else if (ReadLine(line, known) is { } ingredient)
             {
                 current.Add(ingredient);
             }
-            else if (LooksLikeIngredient(line))
+            else if (LooksLikeIngredient(line) || known.Any(k => IsSame(k.Name, line)))
             {
                 skipped.Add(line);
             }
         }
 
         return new RecipeRead(rolls, parts.Where(p => p.Lines.Count > 0).ToList(), lines, skipped);
+    }
+
+    /// <summary>How many a line such as "Makes 2 dozen" says, or null when it says nothing about that.</summary>
+    private static int? Makes(string line)
+    {
+        Match makes = RollsPattern().Match(line);
+        decimal count = makes.Success ? Number(makes.Groups["count"].Value) * (makes.Groups["dozen"].Success ? 12 : 1) : 0;
+        return count is >= 1 and <= RecipeReader.MaxRolls ? (int)count : null;
     }
 
     private static string KindOf(string word) => word.ToLowerInvariant() switch
@@ -87,7 +92,14 @@ public static partial class PlainRecipe
         }
 
         // Bullets go too, but not a leading ".5".
-        return line.Replace('⁄', '/').Trim().TrimStart('-', '*', '•', '·', '–', '—', '□', '☐', '▢').Trim();
+        line = line.Replace('⁄', '/').Trim().TrimStart('-', '*', '•', '·', '–', '—', '□', '☐', '▢').Trim();
+        line = MixedNumberPattern().Replace(line, "$1 $2");
+        // "a cup of sugar", "one egg", but not "one bowl".
+        line = NumberWordPattern().Replace(line, m => NumberWords[m.Groups["number"].Value.ToLowerInvariant()] + " ");
+        // "Flour: 2 cups"
+        return AmountLastPattern().Match(line) is { Success: true } last && Measures.IsKnown(last.Groups["unit"].Value)
+            ? $"{last.Groups["amount"].Value} {last.Groups["unit"].Value} {last.Groups["name"].Value}"
+            : line;
     }
 
     private static RecipeReadLine? ReadLine(string line, IReadOnlyCollection<PantryItem> known)
@@ -106,6 +118,19 @@ public static partial class PlainRecipe
             : words.Length > 0 && Measures.IsKnown(words[0]) ? 1 : 0;
         string unit = unitWords == 0 ? "each" : Measures.Tidy(string.Join(' ', words.Take(unitWords)));
         string name = string.Join(' ', words.Skip(unitWords)).TrimEnd('.', ';', ':');
+        decimal quantity = Amount(match);
+        // "1 cup plus 2 tbsp milk"
+        if (MorePattern().Match(name) is { Success: true } more && Measures.IsKnown(more.Groups["unit"].Value))
+        {
+            name = more.Groups["name"].Value;
+            if (Measures.Convert(Number(more.Groups["amount"].Value), more.Groups["unit"].Value, unit, name) is not { } extra)
+            {
+                return null;
+            }
+
+            quantity = Math.Round(quantity + extra, 3);
+        }
+
         name = EggSizePattern().Replace(OfPattern().Replace(name, string.Empty), string.Empty).Trim();
         if (name.Length is 0 or > RecipeReader.MaxName || !char.IsLetter(name[0]) || name.Split(' ').Length > LongestIngredient ||
             NotFoodPattern().IsMatch(name))
@@ -114,7 +139,7 @@ public static partial class PlainRecipe
         }
 
         PantryItem? item = known.FirstOrDefault(k => IsSame(k.Name, name));
-        return new RecipeReadLine(item?.Name ?? name, Amount(match), unit, item?.Category ?? GuessCategory(name));
+        return new RecipeReadLine(item?.Name ?? name, quantity, unit, item?.Category ?? GuessCategory(name));
     }
 
     /// <summary>The amount, or the higher one of "2-3". Zero when it makes no sense.</summary>
@@ -156,7 +181,7 @@ public static partial class PlainRecipe
         : DairyPattern().IsMatch(name) && !NotDairyPattern().IsMatch(name) ? IngredientCategories.Dairy
         : IngredientCategories.Baking;
 
-    [GeneratedRegex(@"\b(?:makes|yields?|serves|servings?)\b\D{0,20}?(?:\d{1,4}\s*(?:-|–|to)\s*)?(?<count>\d{1,4})(?<dozen>\s*dozen)?|^(?<count>\d{1,4})\s+(?:servings?\b|(?:rolls?|buns?|cookies|biscuits|pieces)\W*$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:makes|yields?|serves|servings?)\b\D{0,20}?(?:\d{1,4}\s*(?:-|–|to)\s*)?(?<count>\d{1,4}(?:\s+\d/\d)?)(?!\d|/|\s*(?:x\s*\d|-?inch))(?<dozen>\s*dozen)?|^(?<count>\d{1,4})\s+(?:servings?\b|(?:(?:cinnamon|dinner)\s+)?(?:rolls?|buns?|cookies|biscuits|pieces)\W*$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RollsPattern();
 
     [GeneratedRegex(@"\([^)]*\)?|\[[^\]]*\]?")]
@@ -173,6 +198,23 @@ public static partial class PlainRecipe
     [GeneratedRegex(@"^(?:an?\s+)?(?:pinch|dash|handful|splash|sprinkle)\b|\b(?:to taste|as needed|for (?:dusting|rolling|greasing|brushing|the pan))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NoAmountPattern();
 
+    private static readonly Dictionary<string, int> NumberWords = new()
+    {
+        ["a"] = 1, ["an"] = 1, ["one"] = 1, ["two"] = 2, ["three"] = 3, ["four"] = 4, ["five"] = 5, ["six"] = 6, ["eight"] = 8, ["ten"] = 10, ["twelve"] = 12
+    };
+
+    [GeneratedRegex(@"^(\d{1,3})\s*(?:and|&|\+)\s*(\d/\d{1,2})(?!\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MixedNumberPattern();
+
+    [GeneratedRegex(@"^(?<number>an?|one|two|three|four|five|six|eight|ten|twelve)\s+(?=(?:cups?|tablespoons?|tbsp|teaspoons?|tsp|ounces?|oz|pounds?|lbs?|sticks?|pints?|quarts?|gallons?|dozen|packs?|packets?|box(?:es)?|(?:extra[\s-]large\s+|large\s+|medium\s+|small\s+)?eggs?)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NumberWordPattern();
+
+    [GeneratedRegex($@"^(?<name>[^\W\d][^\d:]{{0,60}}?)\s*:\s*(?<amount>{NumberText})\s*(?<unit>[a-z]+)\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AmountLastPattern();
+
+    [GeneratedRegex($@"^(?:plus|and|\+)\s+(?<amount>{NumberText})\s*(?<unit>[a-z]+)\.?\s+(?<name>.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MorePattern();
+
     [GeneratedRegex(@"^of\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OfPattern();
 
@@ -184,7 +226,7 @@ public static partial class PlainRecipe
     private static partial Regex HeadingPattern();
 
     /// <summary>Times and sizes from the steps.</summary>
-    [GeneratedRegex(@"^(?:min(?:ute)?s?|hours?|hrs?|days?|degrees?|inch(?:es)?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:min(?:ute)?s?|hours?|hrs?|days?|degrees?|inch(?:es)?|f|x\s*\d+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NotFoodPattern();
 
     [GeneratedRegex(@"\b(?:cinnamon|vanilla|nutmeg|salt|spices?|allspice|cloves?|ginger|cardamom|pepper|extract|flavou?ring|zest)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

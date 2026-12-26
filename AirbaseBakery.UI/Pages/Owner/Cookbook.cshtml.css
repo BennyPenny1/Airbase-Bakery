@@ -11,26 +11,39 @@
     max-width: 24rem;
 }
 
-.cookbook-bar nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-2) var(--sp-4);
-}
-
 .cookbook-section {
-    margin-bottom: var(--sp-6);
+    position: relative;
+    margin-bottom: var(--sp-4);
     scroll-margin-top: 90px;
 }
 
-.cookbook-section__top {
+.cookbook-section summary {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--sp-2);
-    margin-bottom: var(--sp-4);
-    padding-bottom: var(--sp-2);
+    min-height: 3rem;
     border-bottom: var(--hairline) solid var(--color-primary);
+}
+
+.cookbook-section__count {
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+}
+
+/* On the line of the heading, but not inside it: that whole line opens the section. */
+.cookbook-section ::deep .cookbook-section__add {
+    position: absolute;
+    z-index: 1;
+    top: 0.25rem;
+    right: 0;
+}
+
+.cookbook-section details[open] {
+    padding-bottom: var(--sp-4);
+}
+
+.cookbook-section summary + * {
+    margin-top: var(--sp-4);
 }
 
 .cookbook-type {
@@ -73,7 +86,7 @@
     overflow-wrap: anywhere;
 }
 
-.recipe-card__top a {
+.recipe-card__top ::deep a {
     flex: none;
     white-space: nowrap;
 }

@@ -49,10 +49,10 @@ public class BakeRecipeModel(StoreDbContext db, BakeRecipes recipes, AiHelper ai
             return await ShowAsync();
         }
 
-        recipes.Apply(bake, recipe);
+        bool checkAllergens = recipes.Apply(bake, recipe);
         await db.SaveChangesAsync();
         await recipes.LearnAsync(recipe);
-        TempData.Success($"The recipe of {bake.Name} was saved.");
+        TempData.Success($"The recipe of {bake.Name} was saved." + (checkAllergens ? " Its ingredients changed, so check its allergens." : string.Empty));
         return LocalRedirect(BackUrl);
     }
 

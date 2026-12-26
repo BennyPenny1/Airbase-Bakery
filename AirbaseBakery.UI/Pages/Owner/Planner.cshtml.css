@@ -146,7 +146,7 @@
 
 .ticket-top {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
     gap: var(--sp-3);
     padding: var(--sp-3) var(--sp-4);
     border-bottom: 2px dashed var(--color-primary);

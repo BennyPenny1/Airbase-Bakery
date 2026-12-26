@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.UI.Pages.Owner;
 
 /// <summary>What every ingredient costs, for the shopping list and the cost of a roll.</summary>
+[RequestFormLimits(ValueCountLimit = 6000)] // five boxes for each ingredient
 public class IngredientPricesModel(StoreDbContext db, Pantry pantry, RecipeReader reader) : PageModel
 {
     private const decimal MaxAmount = 100000m, MaxPrice = 1000m;

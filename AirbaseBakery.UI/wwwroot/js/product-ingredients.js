@@ -201,6 +201,11 @@
             window.markUnsaved(form);
         }
 
+        function hasAllergens() {
+            var allergens = form.querySelector("[name='Input.Allergens']");
+            return !!allergens && allergens.value.trim() !== "";
+        }
+
         /* What the AI says, then what the site found in its answer. */
         function showResult(answer, hadOwn, alsoAllergens) {
             var added = answer.parts.filter(function (part) { return !part.sameAs; });
@@ -215,6 +220,7 @@
                 count > 0 && "Added " + count + (count === 1 ? " ingredient." : " ingredients."),
                 linked > 0 && "Found " + linked + (linked === 1 ? " part" : " parts") + " you already have.",
                 alsoAllergens && "The allergens and ingredients list are being filled in too.",
+                !alsoAllergens && hasAllergens() && "The allergens were not changed, so check that they still fit.",
                 answer.skipped.length > 0 && "Not added, no clear amount: " + answer.skipped.join("; ") + ".",
                 !answer.rolls && count > 0 && "The recipe doesn't say how many it makes, so check Makes.",
                 hadOwn && answer.parts.length > 0 && "This bake already had ingredients under Only in this bake. Remove any that are now in twice.",
@@ -250,6 +256,7 @@
             reading = true;
             readButton.disabled = true;
             if (photoButton) photoButton.disabled = true;
+            text.readOnly = true;
             status.textContent = "Reading…";
             var body = new FormData();
             body.append("__RequestVerificationToken", form.querySelector("[name=__RequestVerificationToken]").value);
@@ -264,7 +271,7 @@
                     fill(answer);
                     text.value = "";
                     attach(null);
-                    var alsoAllergens = !answer.problem && fillAllergens();
+                    var alsoAllergens = fillAllergens(!answer.problem);
                     showResult(answer, hadOwn, alsoAllergens);
                 } else {
                     status.textContent = answer.error || "That didn't work. Try again.";
@@ -272,7 +279,7 @@
             } catch {
                 status.textContent = "That didn't work. Check your connection, then try again.";
             }
-            reading = false;
+            reading = text.readOnly = false;
             readButton.disabled = false;
             if (photoButton) photoButton.disabled = false;
         }
@@ -400,8 +407,8 @@
             });
         });
 
-        return function () {
-            var isNeeded = isBlank() && !asking;
+        return function (usedAi) {
+            var isNeeded = usedAi && isBlank() && !asking;
             if (isNeeded) describe(askAbout());
             else refresh();
             return isNeeded;

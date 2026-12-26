@@ -241,6 +241,24 @@ public class RecipeEditorTests
     }
 
     [Test]
+    public async Task ATypedCostStaysUntilTheRecipeHasAllItsPrices()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        int id = await factory.SeedProductAsync("Classic", 500);
+        await SeedPricesAsync(factory);
+        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(p => p.SetProperty(x => x.UnitCostCents, 180)));
+        Dictionary<string, string> fields = Bake(id, ("Yeast", "2", "tsp"));
+        fields["Input.CostFromRecipe"] = "true";
+
+        await owner.PostFormAsync($"/Owner/ProductEdit/{id}", fields);
+
+        Product bake = await BakeAsync(factory);
+        (bake.UnitCostCents, bake.CostFromRecipe).Should().Be((180, false));
+        (await owner.GetStringAsync("/Owner/Products")).Should().Contain("It still costs you $1.80").And.Contain("check its allergens");
+    }
+
+    [Test]
     public async Task ABadRowSaysSoAndNothingIsSaved()
     {
         using var factory = new StoreFactory();

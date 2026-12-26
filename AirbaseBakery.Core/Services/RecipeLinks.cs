@@ -60,11 +60,8 @@ public static class RecipeLinks
 
     private static bool HasSameAmounts(RecipeReadPart read, int? rolls, RecipePart part)
     {
-        if (rolls is not { } count)
-        {
-            return false;
-        }
-
+        // Without a number of its own, it can still be the saved one word for word.
+        int count = rolls ?? part.Lines.Select(l => l.PerRolls).DefaultIfEmpty(1).Max();
         foreach (RecipeReadLine line in read.Lines)
         {
             if (part.Lines.Find(l => PlainRecipe.IsSame(l.Name, line.Name)) is not { } saved)
