@@ -727,6 +727,56 @@ public class PickupDropsEmailsAndContactTests
     }
 
     [Test]
+    public async Task ANewBakeForAPrivateDateHasToBeInTheCatalogBeforeItsPriceIsSent()
+    {
+        var sent = new FakeEmail();
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Email:Owner"] = "owner@example.com" }, emailDelivery: sent);
+        await factory.SeedProductAsync("Classic Roll", 500);
+        HttpClient guest = factory.CreateBrowser();
+        await guest.PostFormAsync("/CustomRequest?reason=date", new Dictionary<string, string>
+        {
+            ["Input.RequestType"] = CustomRequestTypes.CustomDate, ["Input.Name"] = "Morgan", ["Input.Email"] = "morgan@example.com",
+            ["Input.ApproximateDate"] = "2099-02-03", ["Input.Description"] = "A dozen lavender rolls"
+        });
+        sent.Sent.Should().Contain(m => m.To == "owner@example.com");
+        (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(0, "nothing is an order until the owner prices it");
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        const string review = "/Owner/CustomRequests?reviewId=1";
+        (await owner.GetStringAsync(review)).Should().Contain("Not a bake you have yet? Add it first");
+
+        await QuoteAsync(null);
+        (await factory.QueryDbAsync(db => db.Orders.CountAsync())).Should().Be(0, "a price can only be for a bake in the catalog");
+
+        await AddAsync();
+        await AddAsync();
+        Product lavender = await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Name == "Lavender Roll"));
+        (lavender.IsAvailable, lavender.ImagePath).Should().Be((false, null));
+        (await QuoteAsync(lavender.Id)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        CustomRequest quoted = await factory.QueryDbAsync(db => db.CustomRequests.Include(r => r.Order!.Items).SingleAsync());
+        quoted.Order!.Items.Single().ProductId.Should().Be(lavender.Id);
+        sent.Sent.Should().Contain(m => m.To == "morgan@example.com" && m.Html!.Contains(quoted.QuoteToken!));
+        (await guest.GetStringAsync($"/CustomOrder/{quoted.QuoteToken}")).Should().Contain("Lavender Roll");
+        HttpClient stranger = factory.CreateBrowser();
+        foreach (string page in new[] { "/", "/Catalog", "/CustomRequest" })
+        {
+            (await stranger.GetStringAsync(page)).Should().NotContain("Lavender Roll");
+        }
+
+        Task<HttpResponseMessage> AddAsync() => owner.PostFormAsync(review, new Dictionary<string, string>
+        {
+            ["CatalogInput.RequestId"] = "1", ["CatalogInput.Name"] = "Lavender Roll", ["CatalogInput.StandardPrice"] = "5.50"
+        }, "/Owner/CustomRequests?handler=AddToCatalog");
+
+        Task<HttpResponseMessage> QuoteAsync(int? bake) => owner.PostFormAsync(review, new Dictionary<string, string>
+        {
+            ["QuoteInput.RequestId"] = "1", ["QuoteInput.ApprovedPickupDate"] = "2099-02-03", ["QuoteInput.StartTime"] = "10:00", ["QuoteInput.EndTime"] = "12:00",
+            ["QuoteInput.Location"] = "Front gate", ["QuoteInput.Instructions"] = "Side door", ["QuoteInput.Lines[0].ProductId"] = bake?.ToString() ?? "",
+            ["QuoteInput.Lines[0].Quantity"] = "12", ["QuoteInput.Lines[0].UnitPrice"] = "5.50"
+        }, "/Owner/CustomRequests?handler=ApproveQuote");
+    }
+
+    [Test]
     public async Task SelfServiceRefundBeforeDeadlineRestoresStockAndAdminCanRefundAfterDeadline()
     {
         var stripe = FakeStripe.Accepting();

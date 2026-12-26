@@ -392,70 +392,67 @@ else
                 {
                     <div class="quote-builder-shell mt-4">
                         @* A bake that is only for this customer *@
-                        @if (!isCustomDate)
-                        {
-                            <details class="quote-step-card mb-3" open="@(Model.ActiveValidationForm == "catalog" || Model.AllProducts.Count == 0)">
-                                <summary class="fw-semibold">Not a bake you have yet? Add it first</summary>
-                                <p class="small text-muted mt-2 mb-3">Customers won't see it in the shop.</p>
+                        <details class="quote-step-card mb-3" open="@(Model.ActiveValidationForm == "catalog" || Model.AllProducts.Count == 0)">
+                            <summary class="fw-semibold">Not a bake you have yet? Add it first</summary>
+                            <p class="small text-muted mt-2 mb-3">It goes in your catalog as put away, so other customers can't see or order it. You don't need a photo.</p>
 
-                                @if (Model.ActiveValidationForm == "catalog" && !ViewData.ModelState.IsValid)
-                                {
-                                    <div asp-validation-summary="All" class="alert alert-danger small py-2" role="alert"></div>
-                                }
+                            @if (Model.ActiveValidationForm == "catalog" && !ViewData.ModelState.IsValid)
+                            {
+                                <div asp-validation-summary="All" class="alert alert-danger small py-2" role="alert"></div>
+                            }
 
-                                <form method="post" asp-page-handler="AddToCatalog" data-carries-quote class="row g-2 align-items-end">
-                                    <input type="hidden" name="CatalogInput.RequestId" value="@req.Id"/>
-                                    <div class="col-md-4">
-                                        <label class="form-label small mb-1" for="cat-name-@req.Id">Bake name</label>
-                                        <input class="form-control form-control-sm"
-                                               id="cat-name-@req.Id"
-                                               name="CatalogInput.Name"
-                                               value="@Model.CatalogInput.Name"
-                                               maxlength="200"
-                                               required
-                                               placeholder="e.g. Raspberry White Chocolate Rolls"/>
-                                    </div>
-                                    <div class="col-6 col-md-2">
-                                        <label class="form-label small mb-1" for="cat-price-@req.Id">Price each ($)</label>
-                                        <input class="form-control form-control-sm tabular-nums"
-                                               id="cat-price-@req.Id"
-                                               name="CatalogInput.StandardPrice"
-                                               type="number"
-                                               step="0.01"
-                                               min="0.50"
-                                               max="100000"
-                                               value="@(Model.CatalogInput.StandardPrice?.ToString("0.00", CultureInfo.InvariantCulture))"
-                                               required/>
-                                    </div>
-                                    <div class="col-6 col-md-2">
-                                        <label class="form-label small mb-1" for="cat-cost-@req.Id">Bake cost <span class="text-muted">(opt.)</span></label>
-                                        <input class="form-control form-control-sm tabular-nums"
-                                               id="cat-cost-@req.Id"
-                                               name="CatalogInput.BakeCost"
-                                               type="number"
-                                               step="0.01"
-                                               min="0"
-                                               max="100000"
-                                               value="@(Model.CatalogInput.BakeCost?.ToString("0.00", CultureInfo.InvariantCulture))"/>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small mb-1" for="cat-desc-@req.Id">Description <span class="text-muted">(opt.)</span></label>
-                                        <input class="form-control form-control-sm"
-                                               id="cat-desc-@req.Id"
-                                               name="CatalogInput.Description"
-                                               value="@Model.CatalogInput.Description"
-                                               maxlength="4000"
-                                               placeholder="Short notes for your recipe record"/>
-                                    </div>
-                                    <div class="col-12 mt-2">
-                                        <button type="submit" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
-                                            <icon name="plus" size="14"/>
-                                            <span>Add it</span>
-                                        </button>
-                                    </div>
-                                </form>
-                            </details>
-                        }
+                            <form method="post" asp-page-handler="AddToCatalog" data-carries-quote class="row g-2 align-items-end">
+                                <input type="hidden" name="CatalogInput.RequestId" value="@req.Id"/>
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1" for="cat-name-@req.Id">Bake name</label>
+                                    <input class="form-control form-control-sm"
+                                           id="cat-name-@req.Id"
+                                           name="CatalogInput.Name"
+                                           value="@Model.CatalogInput.Name"
+                                           maxlength="200"
+                                           required
+                                           placeholder="e.g. Raspberry White Chocolate Rolls"/>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label small mb-1" for="cat-price-@req.Id">Price each ($)</label>
+                                    <input class="form-control form-control-sm tabular-nums"
+                                           id="cat-price-@req.Id"
+                                           name="CatalogInput.StandardPrice"
+                                           type="number"
+                                           step="0.01"
+                                           min="0.50"
+                                           max="100000"
+                                           value="@(Model.CatalogInput.StandardPrice?.ToString("0.00", CultureInfo.InvariantCulture))"
+                                           required/>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label small mb-1" for="cat-cost-@req.Id">Bake cost <span class="text-muted">(opt.)</span></label>
+                                    <input class="form-control form-control-sm tabular-nums"
+                                           id="cat-cost-@req.Id"
+                                           name="CatalogInput.BakeCost"
+                                           type="number"
+                                           step="0.01"
+                                           min="0"
+                                           max="100000"
+                                           value="@(Model.CatalogInput.BakeCost?.ToString("0.00", CultureInfo.InvariantCulture))"/>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1" for="cat-desc-@req.Id">Description <span class="text-muted">(opt.)</span></label>
+                                    <input class="form-control form-control-sm"
+                                           id="cat-desc-@req.Id"
+                                           name="CatalogInput.Description"
+                                           value="@Model.CatalogInput.Description"
+                                           maxlength="4000"
+                                           placeholder="Short notes for your recipe record"/>
+                                </div>
+                                <div class="col-12 mt-2">
+                                    <button type="submit" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
+                                        <icon name="plus" size="14"/>
+                                        <span>Add it</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </details>
 
                         @* The price *@
                         <section class="quote-step-card mb-3" aria-labelledby="step-b-@req.Id">
@@ -505,7 +502,7 @@ else
                                                             <option value="@product.Id"
                                                                     selected="@isSelected"
                                                                     data-unit-price="@((product.PriceCents / 100m).ToString("0.00", CultureInfo.InvariantCulture))">
-                                                                @product.Name — @Format.Money(product.PriceCents)@(!product.IsAvailable ? " (not in the shop)" : string.Empty)
+                                                                @product.Name — @Format.Money(product.PriceCents)@(!product.IsAvailable ? " (put away)" : string.Empty)
                                                             </option>
                                                         }
                                                     </select>

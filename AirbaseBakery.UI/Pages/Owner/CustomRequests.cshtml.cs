@@ -143,6 +143,10 @@ public class CustomRequestsModel(
         {
             ModelState.AddModelError("CatalogInput.Name", "Bake name must be 200 characters or fewer.");
         }
+        else if (name.ToLower() is var lowered && await db.Products.AnyAsync(p => p.Name.ToLower() == lowered, cancellationToken))
+        {
+            ModelState.AddModelError("CatalogInput.Name", $"{name} is already in your catalog. Choose it in the price below, or use a different name.");
+        }
 
         if (CatalogInput.StandardPrice is null or < 0.50m or > 100000m)
         {
