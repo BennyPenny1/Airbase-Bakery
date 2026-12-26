@@ -27,6 +27,9 @@ public class OrdersModel(
     public List<Order> Orders { get; private set; } = [];
     public Dictionary<int, (bool CanSelfRefund, DateOnly? Deadline)> RefundEligibility { get; private set; } = [];
     public Dictionary<int, string> ConfirmationCodes { get; private set; } = [];
+    /// <summary>Orders they already left a review for.</summary>
+    public HashSet<int> Reviewed { get; private set; } = [];
+
     /// <summary>Links to pay, for custom orders with a price.</summary>
     public Dictionary<int, string> QuoteTokens { get; private set; } = [];
 
@@ -80,6 +83,8 @@ public class OrdersModel(
             }
         }
 
+        List<int> ids = Orders.Select(o => o.Id).ToList();
+        Reviewed = (await db.Testimonials.Where(t => t.OrderId != null && ids.Contains(t.OrderId.Value)).Select(t => t.OrderId!.Value).ToListAsync(cancellationToken)).ToHashSet();
         QuoteTokens = await db.CustomRequests.AsNoTracking()
             .Where(r => r.Status == CustomRequestStatuses.Quoted && r.OrderId != null && r.QuoteToken != null && r.Order!.CustomerId == customerId)
             .ToDictionaryAsync(r => r.OrderId!.Value, r => r.QuoteToken!, cancellationToken);

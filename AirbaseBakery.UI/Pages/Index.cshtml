@@ -441,10 +441,10 @@
                 @foreach (Testimonial testimonial in Model.Testimonials)
                 {
                     <li class="ld-reviews__item" data-8b-motion="rule">
-                        <blockquote class="m-text-6 mb-1">&ldquo;@testimonial.Quote&rdquo;</blockquote>
+                        <blockquote class="m-text-6 mb-1 text-break">&ldquo;@testimonial.Quote&rdquo;</blockquote>
                         @if (!string.IsNullOrWhiteSpace(testimonial.Attribution))
                         {
-                            <p class="m-text-3 mb-0">@testimonial.Attribution</p>
+                            <p class="m-text-3 mb-0 text-break">@testimonial.Attribution</p>
                         }
                     </li>
                 }

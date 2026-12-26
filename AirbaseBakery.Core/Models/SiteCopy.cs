@@ -352,4 +352,10 @@ public sealed class Testimonial
 
     [StringLength(120)]
     public string? Attribution { get; set; }
+
+    /// <summary>The picked-up order a customer wrote this about. Null when the owner typed it in.</summary>
+    public int? OrderId { get; set; }
+
+    /// <summary>Only approved ones are on the site. A customer's waits for the owner.</summary>
+    public bool IsApproved { get; set; } = true;
 }

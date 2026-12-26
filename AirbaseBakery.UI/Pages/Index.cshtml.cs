@@ -155,6 +155,6 @@ public class IndexModel(
         Copy = await copy.GetAsync();
 
         StoreConfig = await storeConfig.GetAsync();
-        Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
+        Testimonials = await db.Testimonials.AsNoTracking().Where(t => t.IsApproved).OrderBy(t => t.Id).ToListAsync();
     }
 }

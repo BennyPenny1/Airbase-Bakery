@@ -11,7 +11,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items, string? Notes);
 
-    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, string PickupReminders, IReadOnlyList<string> Notifications, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Requests, IReadOnlyList<string> Messages, IReadOnlyList<string> UnusedRewards, IReadOnlyList<string> RewardPoints);
+    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, string PickupReminders, IReadOnlyList<string> Notifications, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Requests, IReadOnlyList<string> Messages, IReadOnlyList<string> Reviews, IReadOnlyList<string> UnusedRewards, IReadOnlyList<string> RewardPoints);
 
     public async Task<Copy> CopyAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
@@ -51,11 +51,16 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
                 o.CustomerNotes)).ToList(),
             requests,
             messages.Select(m => $"{(m.FromBakery ? "Bakery" : "You")}, {m.SentAt:yyyy-MM-dd}: {m.Body}").ToList(),
+            (await ReviewsBy(user.Id).AsNoTracking().OrderBy(t => t.Id).ToListAsync(cancellationToken))
+                .Select(t => $"Order {t.OrderId}, {(t.IsApproved ? "on the site" : "not on the site")}: {t.Quote} ({t.Attribution ?? "no name"})").ToList(),
             (await db.PromoCodes.AsNoTracking().Where(p => p.RewardId != null && p.TimesUsed == 0 && p.Recipients.Any(r => r.UserId == user.Id)).OrderBy(p => p.Id).ToListAsync(cancellationToken))
                 .Select(p => $"{p.CreatedAt:yyyy-MM-dd}: {p.DisplayName}, not used").ToList(),
             (await db.LoyaltyEntries.AsNoTracking().Where(e => e.UserId == user.Id && e.Points != 0).OrderBy(e => e.Id).ToListAsync(cancellationToken))
                 .Select(e => $"{e.At:yyyy-MM-dd}: {e.Points:+0;-0} {e.Note}").ToList());
     }
+
+    private IQueryable<Testimonial> ReviewsBy(string userId) =>
+        db.Testimonials.Where(t => db.Orders.Any(o => o.Id == t.OrderId && o.CustomerId == userId));
 
     /// <summary>Paid orders the customer hasn't picked up yet, so they aren't surprised after deleting.</summary>
     public Task<int> UpcomingOrdersAsync(IdentityUser user, CancellationToken cancellationToken = default)
@@ -68,7 +73,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
 
     public const string StillPaying = "StillPaying";
 
-    /// <summary>Removes the sign-in, name, messages, pickup alerts and requests that never became an order. Order records stay, because tax rules require them.</summary>
+    /// <summary>Removes the sign-in, name, messages, reviews, pickup alerts and requests that never became an order. Order records stay, because tax rules require them.</summary>
     public async Task<IdentityResult> DeleteAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
         // Nothing may still be payable afterwards, because there would be nobody left to email about it.
@@ -94,6 +99,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         db.PromoCodeRecipients.RemoveRange(await db.PromoCodeRecipients.Where(p => p.UserId == user.Id || p.Email.ToLower() == email).ToListAsync(cancellationToken));
         db.Set<PromoEmailDelivery>().RemoveRange(await db.Set<PromoEmailDelivery>().Where(d => d.Email.ToLower() == email).ToListAsync(cancellationToken));
         db.Set<EmailCampaignDelivery>().RemoveRange(await db.Set<EmailCampaignDelivery>().Where(d => d.Email.ToLower() == email).ToListAsync(cancellationToken));
+        db.Testimonials.RemoveRange(await ReviewsBy(user.Id).ToListAsync(cancellationToken));
         db.CustomerProfiles.RemoveRange(await db.CustomerProfiles.Where(p => p.UserId == user.Id).ToListAsync(cancellationToken));
         db.PickupSubscribers.RemoveRange(await db.PickupSubscribers.Where(s => s.UserId == user.Id || s.Email == email).ToListAsync(cancellationToken));
         db.Conversations.RemoveRange(await db.Conversations.Where(c => c.CustomerId == user.Id).ToListAsync(cancellationToken));

@@ -130,6 +130,8 @@ public class StoreDbContext : IdentityDbContext
             .WithOne()
             .HasForeignKey<PickupReminderChoice>(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<Testimonial>().HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<Testimonial>().HasIndex(x => x.OrderId).IsUnique(); // one review an order
         builder.Entity<SentReminder>().HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<SentReminder>().HasIndex(x => new { x.OrderId, x.PickupDate, x.DaysBefore }).IsUnique();
 

@@ -13,10 +13,10 @@ namespace AirbaseBakery.UI.Infrastructure;
 /// </summary>
 public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpContextAccessor http)
 {
-    public sealed record Counts(int Messages, int Requests, int FailedEmails)
+    public sealed record Counts(int Messages, int Requests, int FailedEmails, int Reviews)
     {
-        public static readonly Counts None = new(0, 0, 0);
-        public int Total => Messages + Requests + FailedEmails;
+        public static readonly Counts None = new(0, 0, 0, 0);
+        public int Total => Messages + Requests + FailedEmails + Reviews;
     }
 
     /// <summary>The newest message from the bakery that a customer hasn't opened.</summary>
@@ -45,8 +45,9 @@ public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpCo
             ? new Counts(
                 await db.Conversations.CountAsync(c => c.NeedsReply),
                 await db.CustomRequests.CountAsync(r => r.Status == CustomRequestStatuses.New),
-                (await progress.UntoldAsync()).Count)
-            : new Counts(await db.Conversations.CountAsync(c => c.CustomerId == userId && c.CustomerUnread), 0, 0);
+                (await progress.UntoldAsync()).Count,
+                await db.Testimonials.CountAsync(t => !t.IsApproved))
+            : new Counts(await db.Conversations.CountAsync(c => c.CustomerId == userId && c.CustomerUnread), 0, 0, 0);
     }
 
     public async Task<Reply?> UnreadReplyAsync() =>

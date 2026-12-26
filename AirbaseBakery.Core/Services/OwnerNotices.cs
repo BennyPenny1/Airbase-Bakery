@@ -10,6 +10,7 @@ public static class OwnerNotices
 {
     public static readonly OwnerNotice Message = new("message", "Someone sends you a message", "Once, then no more about that conversation until you reply.");
     public static readonly OwnerNotice Request = new("request", "Someone asks for something", "Custom bakes and other pickup dates.");
+    public static readonly OwnerNotice Review = new("review", "Someone leaves a review", "It isn't on your site until you approve it.");
     public static readonly OwnerNotice Order = new("order", "Someone places an order", "Every normal order, as it is paid.", StartsOn: false);
     public static readonly OwnerNotice CustomPaid = new("custom-paid", "A custom order is paid", "What to bake and when they pick it up.");
     public static readonly OwnerNotice CustomLost = new("custom-lost", "A custom order falls through", "They said no to the price, or didn't pay in time.");
@@ -17,5 +18,5 @@ public static class OwnerNotices
     public static readonly OwnerNotice Closed = new("closed", "Orders close for a pickup date", "The final count of what to bake.");
     public static readonly OwnerNotice Payment = new("payment", "Something is wrong with a payment", "A refund that failed, or a bank asking for money back.", AlwaysEmailed: true);
 
-    public static readonly IReadOnlyList<OwnerNotice> All = [Message, Request, Order, CustomPaid, CustomLost, Cancelled, Closed, Payment];
+    public static readonly IReadOnlyList<OwnerNotice> All = [Message, Request, Review, Order, CustomPaid, CustomLost, Cancelled, Closed, Payment];
 }

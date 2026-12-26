@@ -140,6 +140,36 @@
     </div>
 </article>
 
+@if (ConfirmationModel.CanReview(Model.Order))
+{
+    <section id="review" class="panel mt-4 pass-review" aria-labelledby="review-heading">
+        @if (Model.Review is { } review)
+        {
+            <h2 id="review-heading" class="m-text-3 mb-2">Thanks for your review!</h2>
+            <p class="mb-1 text-break preserve-linebreaks">&ldquo;@review.Quote&rdquo;</p>
+            <p class="small text-muted mb-0">@(review.IsApproved ? "It's on the homepage." : "I read every one before it goes on the homepage.")</p>
+        }
+        else
+        {
+            <h2 id="review-heading" class="m-text-3 mb-2">How was it?</h2>
+            <p>Leave a review. If I pick it, your words and the name below go on the homepage for everyone to see.</p>
+            <form method="post" asp-page-handler="Review" asp-route-id="@Model.Order.Id" asp-route-key="@Model.Key">
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Input.Words">Your review</label>
+                    <textarea class="form-control" asp-for="Input.Words" rows="4" maxlength="1000" required></textarea>
+                    <span asp-validation-for="Input.Words" class="text-danger small"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Input.Name">Name to show <span class="fw-normal">(optional)</span></label>
+                    <input class="form-control" asp-for="Input.Name" maxlength="120"/>
+                    <span asp-validation-for="Input.Name" class="text-danger small"></span>
+                </div>
+                <button type="submit" class="m-btn"><span class="m-btn__label">Send review</span></button>
+            </form>
+        }
+    </section>
+}
+
 @if (Model.Key is not null)
 {
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">

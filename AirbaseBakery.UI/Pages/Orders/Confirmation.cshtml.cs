@@ -1,15 +1,18 @@
 using AirbaseBakery.UI.Controllers;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Security;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Pages.Orders;
 
@@ -21,7 +24,9 @@ public class ConfirmationModel(
     Conversations conversations,
     StripeRefunds refunds,
     GuestCustomer guest,
-    PickupPlaces places) : PageModel
+    PickupPlaces places,
+    OrderNotifications notifications,
+    IOptions<StripeOptions> site) : PageModel
 {
     public Order Order { get; private set; } = null!;
     public string VerificationCode { get; private set; } = string.Empty;
@@ -32,6 +37,26 @@ public class ConfirmationModel(
     /// <summary>For the links on a guest's page. Null for someone who is seeing their own account's order.</summary>
     public string? Key { get; private set; }
     public bool CanCancel { get; private set; }
+
+    /// <summary>What they wrote about this order, once they have.</summary>
+    public Testimonial? Review { get; private set; }
+
+    /// <summary>Only bakes that were handed over can be reviewed.</summary>
+    public static bool CanReview(Order order) =>
+        order is { PaymentStatus: PaymentStatuses.Paid, FulfillmentStatus: FulfillmentStatuses.Collected };
+
+    [BindProperty]
+    public ReviewInput Input { get; set; } = new();
+
+    public class ReviewInput
+    {
+        [Required(ErrorMessage = "Write a few words first.")]
+        [StringLength(1000, ErrorMessage = "Use up to 1,000 characters.")]
+        public string Words { get; set; } = string.Empty;
+
+        [StringLength(120, ErrorMessage = "Use up to 120 characters.")]
+        public string? Name { get; set; }
+    }
 
     public async Task<IActionResult> OnGetAsync(int id, string? key, CancellationToken cancellationToken)
     {
@@ -51,6 +76,12 @@ public class ConfirmationModel(
         VerificationCode = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
         QrSvg = await confirmations.RenderQrSvgAsync(order, SearchEngineController.Origin(Request), cancellationToken);
         (CustomerName, CustomerEmail) = (await customers.FindAsync([order], cancellationToken))[order.Id];
+        Review = await db.Testimonials.AsNoTracking().FirstOrDefaultAsync(t => t.OrderId == order.Id, cancellationToken);
+        if (HttpMethods.IsGet(Request.Method))
+        {
+            Input.Name = CustomerName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(); // the full name only if they type it
+        }
+
         CanCancel = Key is not null && (await refunds.GetSelfRefundEligibilityAsync(order, cancellationToken)).Allowed;
         return Page();
     }
@@ -74,6 +105,47 @@ public class ConfirmationModel(
             : await conversations.AboutOrderAsync(id, cancellationToken) is { } conversation
                 ? RedirectToPage("/Messages/Thread", new { token = conversation.Token })
                 : NotFound();
+
+    /// <summary>Sends a review to the owner. Nothing shows on the site until they approve it.</summary>
+    public async Task<IActionResult> OnPostReviewAsync(int id, string? key, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(id, key, cancellationToken) is not { } order)
+        {
+            return NoAccess(key);
+        }
+
+        if (!CanReview(order))
+        {
+            return NotFound();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return await OnGetAsync(id, key, cancellationToken);
+        }
+
+        if (!await db.Testimonials.AnyAsync(t => t.OrderId == id, cancellationToken))
+        {
+            db.Testimonials.Add(new Testimonial { Quote = Input.Words.Trim(), Attribution = Input.Name.TrimToNull(), OrderId = id, IsApproved = false });
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException) when (db.Testimonials.AsNoTracking().Any(t => t.OrderId == id))
+            {
+                return RedirectToPage(null, null, new { id, key = Key }, "review"); // sent twice at once: the first one counts
+            }
+
+            await notifications.TellOwnerAsync(
+                OwnerNotices.Review,
+                "/Owner/SiteContent#testimonials",
+                $"New review for order #{id}",
+                $"{Input.Name.TrimToNull() ?? "A customer"} wrote: {Input.Words.Trim()}\n\nIt isn't on your site yet. Approve or delete it:\n{Url.EmailedLink("/Owner/SiteContent", new { }, site.Value)}#testimonials",
+                cancellationToken);
+        }
+
+        return RedirectToPage(null, null, new { id, key = Key }, "review");
+    }
 
     /// <summary>For guests. Everyone else cancels on their orders page.</summary>
     public async Task<IActionResult> OnPostCancelAsync(int id, string? key, CancellationToken cancellationToken)

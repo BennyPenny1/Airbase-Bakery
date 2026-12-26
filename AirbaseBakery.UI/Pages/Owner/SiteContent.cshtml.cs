@@ -185,7 +185,7 @@ public class SiteContentModel(
         else
         {
             Testimonial? existing = await db.Testimonials.FindAsync(id);
-            if (existing is null)
+            if (existing is not { OrderId: null }) // a customer's own words are theirs to write
             {
                 return NotFound();
             }
@@ -196,6 +196,21 @@ public class SiteContentModel(
 
         await db.SaveChangesAsync();
         TempData.Success("Testimonial saved.");
+        return RedirectToTestimonials();
+    }
+
+    /// <summary>Puts a customer's review on the homepage. Removing it takes it off again.</summary>
+    public async Task<IActionResult> OnPostApproveReviewAsync(int id)
+    {
+        Testimonial? review = await db.Testimonials.FindAsync(id);
+        if (review is null)
+        {
+            return NotFound();
+        }
+
+        review.IsApproved = true;
+        await db.SaveChangesAsync();
+        TempData.Success("The review is on your homepage.");
         return RedirectToTestimonials();
     }
 

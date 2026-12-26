@@ -52,7 +52,7 @@ Global CSS lives in `AirbaseBakery.UI/wwwroot/css/source`. Each build joins it w
 - **Catalog** manages bakes: photos, prices, costs, recipes, order and up to five homepage favorites.
 - **Financials** shows sales, costs and estimated net. A sale keeps the bake's cost from when it was made. Mark purchases already included in bake costs so they aren't deducted twice.
 - **Seasons** has a page for each holiday: its look, its discount and its message. A message is off until the owner turns it on. It goes to everyone once, the first morning of the season when something can be ordered, and waits until then (`Core/Services/SeasonMessages.cs`). A season's discount is a promo that runs for the season's dates and is the main one.
-- **Content & photos**, **Theme & logos** and **Store settings** change the site itself. **Content & photos** also opens shop pages for changing words in place.
+- **Content & photos**, **Theme & logos** and **Store settings** change the site itself. Customers can review an order once it is picked up; **Content & photos** is where a review is approved before it shows on the homepage. **Content & photos** also opens shop pages for changing words in place.
 - Signed in as the owner, every page is an admin tool: shop pages lead to their admin version (`AdminModeMiddleware`). **See site as customer** at the bottom of the menu opens the shop exactly as customers get it.
 
 ## Messages and emails

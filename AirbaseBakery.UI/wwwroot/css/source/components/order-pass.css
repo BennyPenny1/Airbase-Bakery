@@ -103,6 +103,11 @@
     font-weight: 500;
 }
 
+.pass-review {
+    max-width: 680px;
+    margin-inline: auto;
+}
+
 .pass-actions {
     max-width: 680px;
     margin-inline: auto;

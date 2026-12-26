@@ -81,6 +81,7 @@ public class IndexModel(
             new(counts.Messages, "customer is waiting for a reply", "customers are waiting for a reply", "Reply", "/Owner/Messages"),
             new(counts.Requests, "custom request needs a price", "custom requests need a price", "Set a price", "/Owner/CustomRequests"),
             new(counts.FailedEmails, "customer didn't get their order email", "customers didn't get their order email", "Send it", "/Owner/Orders?tab=email"),
+            new(counts.Reviews, "review is waiting for you to approve it", "reviews are waiting for you to approve them", "Read it", "/Owner/SiteContent#testimonials"),
             new(overdue, "order from a past day isn't marked picked up", "orders from past days aren't marked picked up", "Check", "/Owner/Orders?tab=late"),
             new(ideas, "person asked for flavors", "people asked for flavors", "See what they want", "/Owner/CustomRequests?tab=tally")
         ];

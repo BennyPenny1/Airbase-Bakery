@@ -388,14 +388,33 @@
     <div class="page-card__head">
         <div>
             <h2 id="testimonials-title" class="h4 mb-1">Homepage: testimonials</h2>
-            <p class="small text-muted mb-0">Kind words from your customers.</p>
+            <p class="small text-muted mb-0">Customers can leave a review once their order is picked up. It shows only after you approve it.</p>
         </div>
         <div class="page-card__links" hx-boost="false">
             <a class="btn btn-outline-primary btn-sm" href="~/edit-site?page=/">View homepage</a>
         </div>
     </div>
+    @foreach (Testimonial review in Model.Testimonials.Where(t => t.OrderId is not null || !t.IsApproved).OrderBy(t => t.IsApproved))
+    {
+        <div class="border p-3 mb-3 @(review.IsApproved ? null : "surface-tint")">
+            <p class="mb-1 text-break preserve-linebreaks">&ldquo;@review.Quote&rdquo;</p>
+            <p class="small text-muted mb-2 text-break">@(review.Attribution ?? "No name")@(review.OrderId is { } order ? $" · order #{order}" : null) · @(review.IsApproved ? "on your homepage" : "waiting for you")</p>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                @if (!review.IsApproved)
+                {
+                    <form method="post" asp-page-handler="ApproveReview" asp-route-id="@review.Id">
+                        <button type="submit" class="btn btn-primary btn-sm">Show on homepage</button>
+                    </form>
+                }
+                <form method="post" asp-page-handler="DeleteTestimonial" asp-route-id="@review.Id">
+                    <button type="submit" class="btn btn-link btn-sm text-danger px-0" data-confirm="Delete this review? This can't be undone.">Delete</button>
+                </form>
+            </div>
+        </div>
+    }
+    <h3 class="h6 mt-4">Add one yourself</h3>
     <partial name="_TestimonialForm" model="new Testimonial()"/>
-    @foreach (Testimonial testimonial in Model.Testimonials)
+    @foreach (Testimonial testimonial in Model.Testimonials.Where(t => t.OrderId is null && t.IsApproved))
     {
         <details class="copy-part">
             <summary>@(string.IsNullOrWhiteSpace(testimonial.Attribution) ? null : testimonial.Attribution + ": ")@(testimonial.Quote.Length > 60 ? testimonial.Quote[..60] + "…" : testimonial.Quote)</summary>

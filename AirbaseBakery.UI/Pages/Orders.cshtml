@@ -170,6 +170,10 @@ else
                                     <a class="m-btn m-btn--block" asp-page="/Orders/Confirmation" asp-route-id="@order.Id"><span class="m-btn__label">View confirmation</span></a>
                                 }
                             }
+                            @if (order.FulfillmentStatus == FulfillmentStatuses.Collected && !Model.Reviewed.Contains(order.Id))
+                            {
+                                <a class="m-link small" asp-page="/Orders/Confirmation" asp-route-id="@order.Id" asp-fragment="review">Leave a review</a>
+                            }
                             @if (canSelfRefund)
                             {
                                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
