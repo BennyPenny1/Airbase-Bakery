@@ -420,7 +420,7 @@ public class LaunchAuditTests
         await owner.PostFormAsync("/Owner/Promos", new Dictionary<string, string>
         {
             ["Input.Code"] = "THANKS10", ["Input.DiscountType"] = "percent", ["Input.Value"] = "10", ["Input.SendEmail"] = "true",
-            ["Input.RestrictToRecipients"] = "true", ["Input.RecipientUserIds[0]"] = ids[0], ["Input.RecipientUserIds[1]"] = ids[1]
+            ["Input.RecipientUserIds[0]"] = ids[0], ["Input.RecipientUserIds[1]"] = ids[1]
         }, "/Owner/Promos?handler=Create");
 
         email.Sent.Should().ContainSingle().Which.To.Should().Be("kim@example.com");

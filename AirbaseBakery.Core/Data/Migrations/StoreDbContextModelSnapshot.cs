@@ -1219,12 +1219,11 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("EmailBody")
                         .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("EmailOn")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset?>("EmailSendingAt")
@@ -1286,6 +1285,10 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<int?>("RewardPoints")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("SeasonKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
 
                     b.Property<DateOnly?>("StartsOn")
                         .HasColumnType("TEXT");

@@ -172,7 +172,7 @@ public class OwnerFormsTests
             new Dictionary<string, string>
             {
                 ["Input.Code"] = "ROLLS", ["Input.DiscountType"] = "percent", ["Input.Value"] = value,
-                ["Input.ExpiresOn"] = expires ?? string.Empty
+                ["Input.When"] = "dates", ["Input.ExpiresOn"] = expires ?? string.Empty
             },
             $"{Promos}?handler=Create"));
 

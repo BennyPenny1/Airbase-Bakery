@@ -16,7 +16,7 @@ namespace AirbaseBakery.UI.Pages.Owner;
 public class PromosModel(
     StoreDbContext db,
     OrderNotifications notifications,
-    PickupBroadcastService broadcast,
+    PromoMailing mailing,
     IOptions<EmailOptions> emailOptions,
     StoreCalendar calendar,
     TimeProvider clock) : PageModel
@@ -50,10 +50,29 @@ public class PromosModel(
         Carmen
         """;
 
+    // The season's name goes in here, and not its greeting: some days are for remembering, not for a sale.
+    public const string SeasonSubject = "{0} at Airbase Bakery: {{Discount}} with code {{Code}}";
+    public const string SeasonBody = """
+        Hi {{Name}},
+
+        {{Discount}} for {0}! Use code {{Code}} in your cart through {{Expiry}}.
+
+        Warmly,
+        Carmen
+        """;
+
+    /// <summary>The choice for a first and last day of their own. Otherwise it is a season's key, or blank for any time.</summary>
+    public const string OwnDates = "dates";
+
     public List<PromoCode> Promos { get; private set; } = [];
 
-    /// <summary>The other promo that is on the shop page now.</summary>
-    public PromoCode? Announced => Promos.FirstOrDefault(p => p.IsAnnounced && p.IsActive && p.Id != Edit && Finished(p) is null);
+    /// <summary>The other main promos that are on or still to come.</summary>
+    public List<PromoCode> OtherMain => Promos.Where(p => p.IsAnnounced && p.IsActive && p.Id != Edit && Finished(p) is null).OrderBy(p => p.StartsOn).ToList();
+
+    /// <summary>False once its email went out, because nobody gets one twice.</summary>
+    public bool CanEmail => Promos.FirstOrDefault(p => p.Id == Edit) is not { } promo || HasEmailLeft(promo);
+
+    private bool HasEmailLeft(PromoCode promo) => promo.EmailSubject is null || promo.EmailOn is not null || promo.ExpiresOn < Today;
 
     /// <summary>The menu, for choosing the free bake and what an offer counts for.</summary>
     public List<Product> Bakes { get; private set; } = [];
@@ -69,7 +88,16 @@ public class PromosModel(
 
     public DateOnly Today => calendar.Today;
 
-    public bool HasLimits => Input is { StartsOn: not null } or { ExpiresOn: not null } or { Minimum: not null, DiscountType: not PromoKinds.Amount } or { MaxUses: not null } or { OncePerCustomer: true } or { Description: not null };
+    public bool HasError(params string[] fields) => fields.Any(f => ModelState.TryGetValue($"Input.{f}", out var entry) && entry.Errors.Count > 0);
+
+    /// <summary>"Nov 27 – Dec 26", or what there is of it.</summary>
+    public static string Days(PromoCode promo) => (promo.StartsOn, promo.ExpiresOn) switch
+    {
+        ({ } first, { } last) => $"{Format.Day(first)} – {Format.Day(last)}",
+        ({ } first, null) => $"from {Format.Day(first)}",
+        (null, { } last) => $"until {Format.Day(last)}",
+        _ => "any time"
+    };
 
     /// <summary>"Ended" or "Used up" when customers can no longer use the code, otherwise null.</summary>
     public string? Finished(PromoCode promo) =>
@@ -88,28 +116,23 @@ public class PromosModel(
 
     public class PromoInput : OfferInput
     {
-        /// <summary>Show it on the shop page, in place of the one that is there now.</summary>
+        /// <summary>The main promo, shown in the banner. A season's promo always is.</summary>
         public bool IsAnnounced { get; set; }
 
         [StringLength(40, ErrorMessage = "Code must be 40 characters or fewer.")]
         [RegularExpression(@"^[A-Za-z0-9_-]+$", ErrorMessage = "Use only letters, numbers, hyphens, or underscores.")]
         public string? Code { get; set; }
 
-        [StringLength(200)]
-        public string? Description { get; set; }
-
-        [Required]
         public bool OncePerCustomer { get; set; }
+
+        /// <summary>Blank for any time, <see cref="OwnDates"/>, or a season's key.</summary>
+        public string? When { get; set; }
 
         public DateOnly? StartsOn { get; set; }
 
         public DateOnly? ExpiresOn { get; set; }
 
-        [Range(1, 100000, ErrorMessage = "Enter 1 or more, or leave it blank for no limit.")]
-        public int? MaxUses { get; set; }
-
-        public bool RestrictToRecipients { get; set; }
-
+        /// <summary>Who it is for. Empty means everyone.</summary>
         public List<string> RecipientUserIds { get; set; } = [];
 
         public bool SendEmail { get; set; }
@@ -121,10 +144,13 @@ public class PromosModel(
         public string? EmailBody { get; set; }
     }
 
-    public async Task OnGetAsync()
+    public async Task OnGetAsync(string? forSeason = null)
     {
-        Input.EmailSubject ??= DefaultEveryoneSubject;
-        Input.EmailBody ??= DefaultEveryoneBody;
+        if (Seasons.Find(forSeason) is { } season)
+        {
+            Input = new PromoInput { When = season.Key, SendEmail = true };
+        }
+
         if (Edit is { } id)
         {
             if (await db.PromoCodes.AsNoTracking().Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == id) is not { } promo)
@@ -174,11 +200,12 @@ public class PromosModel(
             IsAnnounced = promo.IsAnnounced,
             Code = promo.Code,
             OncePerCustomer = promo.OncePerCustomer,
+            When = promo.Season?.Key ?? (promo.StartsOn ?? promo.ExpiresOn) switch { null => null, _ => OwnDates },
             StartsOn = promo.StartsOn,
             ExpiresOn = promo.ExpiresOn,
-            MaxUses = promo.MaxUses,
-            Description = promo.Description,
-            RestrictToRecipients = promo.IsRestrictedToRecipients,
+            SendEmail = promo.EmailOn is not null,
+            EmailSubject = promo.EmailOn is null ? null : promo.EmailSubject,
+            EmailBody = promo.EmailOn is null ? null : promo.EmailBody,
             RecipientUserIds = promo.Recipients.Where(r => r.UserId is not null).Select(r => r.UserId!).ToList()
         };
         Input.Read(promo);
@@ -206,15 +233,18 @@ public class PromosModel(
         }
 
         await CheckOfferAsync(existing);
-
         List<string> selectedIds = (Input.RecipientUserIds ?? [])
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        if (Input.RestrictToRecipients && selectedIds.Count == 0)
+        if (existing is { IsRestrictedToRecipients: true } && selectedIds.Count == 0)
         {
-            ModelState.AddModelError("Input.RecipientUserIds", "Choose at least one customer, or let anyone use it.");
+            ModelState.AddModelError("Input.RecipientUserIds", "This code is only for certain customers. Choose at least one, or make a new code for everyone.");
+        }
+        else if (selectedIds.Count > 0 && Seasons.Find(Input.When) is not null)
+        {
+            ModelState.AddModelError("Input.RecipientUserIds", "A season's promo is in the banner, so it's for everyone. Take the customers off, or choose dates of your own.");
         }
 
         if (!ModelState.IsValid)
@@ -224,7 +254,7 @@ public class PromosModel(
         }
 
         var recipientRows = new List<PromoCodeRecipient>();
-        if (Input.RestrictToRecipients)
+        if (selectedIds.Count > 0)
         {
             var matchedUsers = await db.Users.AsNoTracking()
                 .Where(u => selectedIds.Contains(u.Id) && u.Email != null)
@@ -253,32 +283,41 @@ public class PromosModel(
         }
 
         PromoCode promo = existing ?? new PromoCode { Code = normalized, IsActive = true, CreatedAt = clock.GetUtcNow() };
+        bool hadEnded = promo.ExpiresOn < Today;
+        bool canEmail = existing is null || HasEmailLeft(existing);
         await SetOfferAsync(promo);
         promo.Recipients = recipientRows;
-        if (promo.IsAnnounced)
+        bool sendNow = false;
+        if (canEmail)
         {
-            foreach (PromoCode other in await db.PromoCodes.Where(p => p.IsAnnounced && p.Id != promo.Id).ToListAsync(cancellationToken))
+            bool wanted = Input.SendEmail && !(promo.ExpiresOn < Today);
+            (promo.EmailSubject, promo.EmailBody) = wanted ? EmailText(promo) : (null, null);
+            sendNow = wanted && promo.IsActive && !(promo.StartsOn > Today);
+            promo.EmailOn = !wanted || sendNow ? null : promo.StartsOn > Today ? promo.StartsOn : Today;
+            if (hadEnded)
             {
-                other.IsAnnounced = false;
+                // It runs again, so everyone can hear about it again.
+                promo.EmailsUnsent = 0;
+                await db.PromoCodes.Where(p => p.Id == promo.Id).SelectMany(p => p.EmailDeliveries).ExecuteDeleteAsync(cancellationToken);
             }
         }
 
-        if (existing is not null)
+        if (existing is null)
         {
-            await db.SaveChangesAsync(cancellationToken);
-            TempData.Success($"{promo.Code} saved.");
-            return RedirectToPage(new { edit = (int?)null });
+            db.PromoCodes.Add(promo);
         }
 
-        db.PromoCodes.Add(promo);
         await db.SaveChangesAsync(cancellationToken);
-
-        string message = $"Promo code {promo.Code} created.";
-        bool emailProblem = false;
-        if (Input.SendEmail)
+        string message = existing is null ? $"Promo code {promo.Code} created." : $"{promo.Code} saved.";
+        if (promo.EmailOn is { } day)
         {
-            (promo.EmailSubject, promo.EmailBody) = EmailText(promo);
-            (int sent, int failed, string? error, bool anyone) = await EmailAsync(promo);
+            message += promo.IsActive ? $" Its email goes out the morning of {Format.MonthDay(day)}." : " Its email goes out once you turn it on.";
+        }
+
+        bool emailProblem = false;
+        if (sendNow)
+        {
+            (int sent, int failed, string? error, bool anyone) = await mailing.SendAsync(promo, SearchEngineController.Origin(Request));
             message += sent > 0
                 ? $" Emailed {sent} recipient{(sent == 1 ? "" : "s")}" + (failed > 0 ? $" ({failed} failed)." : ".")
                 : !anyone
@@ -292,7 +331,7 @@ public class PromosModel(
             emailProblem = sent == 0 || failed > 0;
             if (promo.IsRestrictedToRecipients)
             {
-                HashSet<string> open = (await TargetsAsync(promo)).Select(t => t.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                HashSet<string> open = (await mailing.TargetsAsync(promo)).Select(t => t.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 List<string> optedOut = promo.Recipients.Select(r => r.Email).Where(e => !open.Contains(e)).ToList();
                 if (optedOut.Count > 0)
                 {
@@ -310,83 +349,8 @@ public class PromosModel(
             TempData.Success(message);
         }
 
-        return RedirectToPage();
+        return RedirectToPage(new { edit = (int?)null });
     }
-
-    /// <summary>
-    /// Emails the code to everyone it is for and hasn't reached yet, and remembers who got it after each batch. Leaving
-    /// the page doesn't stop it halfway.
-    /// </summary>
-    private async Task<(int Sent, int Failed, string? Error, bool Anyone)> EmailAsync(PromoCode promo)
-    {
-        HashSet<string> reached = (await db.PromoCodes.Where(p => p.Id == promo.Id).SelectMany(p => p.EmailDeliveries).Select(d => d.Email).ToListAsync())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        List<PromoEmailRecipient> waiting = (await TargetsAsync(promo)).Where(t => !reached.Contains(t.Email)).ToList();
-        int sent = 0;
-        string? error = null;
-        promo.EmailsUnsent = waiting.Count;
-        foreach (PromoEmailRecipient[] batch in waiting.Chunk(ResendEmailDelivery.MaxBatchSize))
-        {
-            promo.EmailSendingAt = clock.GetUtcNow();
-            await db.SaveChangesAsync(CancellationToken.None);
-            PromoEmailResult result = await notifications.SendPromoEmailAsync(
-                promo, batch, promo.EmailSubject!, promo.EmailBody!, SearchEngineController.Origin(Request), CancellationToken.None);
-            sent += result.Sent;
-            error ??= result.Error;
-            promo.EmailDeliveries.AddRange(result.Reached.Select(e => new PromoEmailDelivery { Email = e }));
-            promo.EmailsUnsent = waiting.Count - sent;
-            await db.SaveChangesAsync(CancellationToken.None);
-            if (result.Sent == 0)
-            {
-                break; // The limit is used up or the service is down, so the next batch would fail too.
-            }
-        }
-
-        promo.EmailSendingAt = null;
-        await db.SaveChangesAsync(CancellationToken.None);
-        return (sent, waiting.Count - sent, error, waiting.Count > 0);
-    }
-
-    /// <summary>Everyone a code's email is for: the chosen customers, or all accounts and sign-ups except people who unsubscribed.</summary>
-    private async Task<List<PromoEmailRecipient>> TargetsAsync(PromoCode promo)
-    {
-        List<PromoEmailRecipient> targets;
-        // Anyone who unsubscribed stays unsubscribed, even if they have an account or were picked for this code.
-        Dictionary<string, PickupSubscriber> subsByEmail;
-        if (promo.IsRestrictedToRecipients)
-        {
-            subsByEmail = await SubscribersByEmailAsync();
-            targets = promo.Recipients
-                .Select(r => new PromoEmailRecipient(r.Email, r.CustomerName, subsByEmail.GetValueOrDefault(r.Email)?.UnsubscribeToken))
-                .ToList();
-        }
-        else
-        {
-            await broadcast.AddMissingAccountsAsync(CancellationToken.None);
-            Dictionary<string, string> namesByUserId = await db.CustomerProfiles.AsNoTracking()
-                .ToDictionaryAsync(p => p.UserId, p => p.FullName, CancellationToken.None);
-            var userList = await db.Users.AsNoTracking()
-                .Where(u => u.Email != null)
-                .Select(u => new { u.Id, Email = u.Email! })
-                .ToListAsync(CancellationToken.None);
-            subsByEmail = await SubscribersByEmailAsync();
-            targets = userList
-                .Select(u => new PromoEmailRecipient(
-                    u.Email,
-                    namesByUserId.GetValueOrDefault(u.Id),
-                    subsByEmail.GetValueOrDefault(u.Email)?.UnsubscribeToken))
-                .Concat(subsByEmail.Values.Select(s => new PromoEmailRecipient(s.Email, s.Name, s.UnsubscribeToken)))
-                .DistinctBy(x => x.Email, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-
-        return targets.Where(x => subsByEmail.GetValueOrDefault(x.Email)?.UnsubscribedAt is null).ToList();
-    }
-
-    private async Task<Dictionary<string, PickupSubscriber>> SubscribersByEmailAsync() =>
-        (await db.PickupSubscribers.AsNoTracking().ToListAsync(CancellationToken.None))
-        .DistinctBy(s => s.Email, StringComparer.OrdinalIgnoreCase)
-        .ToDictionary(s => s.Email, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Finishes an email that ran into the sending limit.</summary>
     public async Task<IActionResult> OnPostSendRestAsync(int id)
@@ -409,7 +373,7 @@ public class PromosModel(
             return RedirectToPage();
         }
 
-        (int sent, int failed, string? error, _) = await EmailAsync(promo);
+        (int sent, int failed, string? error, _) = await mailing.SendAsync(promo, SearchEngineController.Origin(Request));
         if (failed > 0)
         {
             TempData.Error($"Emailed {sent} more. {failed} still to go. {error}");
@@ -466,33 +430,55 @@ public class PromosModel(
 
         Need(existing is null && string.IsNullOrWhiteSpace(Input.Code), nameof(Input.Code), "Enter a promo code.");
         await Input.CheckAsync(ModelState, "Input", db);
+        Season? season = Seasons.Find(Input.When);
+        if (Input.When != OwnDates)
+        {
+            // A season has its own days, and any time has none. What was typed in the hidden boxes doesn't count.
+            SeasonDates? run = season?.CurrentOrNext(Today);
+            (Input.StartsOn, Input.ExpiresOn) = (run?.Start, run?.End);
+            ModelState.Remove("Input.StartsOn");
+            ModelState.Remove("Input.ExpiresOn");
+            Need(season is null && !string.IsNullOrEmpty(Input.When), nameof(Input.When), "Choose when it works from the list.");
+        }
+
         Need(Input.ExpiresOn < calendar.Today && Input.ExpiresOn != existing?.ExpiresOn, nameof(Input.ExpiresOn), "That day has passed. Choose today or later, or leave it blank.");
         Need(Input.ExpiresOn < Input.StartsOn, nameof(Input.ExpiresOn), "The last day is before the first day.");
+        Input.IsAnnounced = season is not null || Input.IsAnnounced && Input.RecipientUserIds.Count == 0;
+        if (Input.IsAnnounced && existing?.IsActive != false && !HasError(nameof(Input.StartsOn), nameof(Input.ExpiresOn)) &&
+            await new Promotions(db, calendar).InTheWayAsync(existing?.Id ?? 0, Input.StartsOn, Input.ExpiresOn) is { } other)
+        {
+            ModelState.AddModelError("Input.IsAnnounced", InTheWay(other));
+        }
     }
+
+    private static string InTheWay(PromoCode other) =>
+        $"{other.Code} is already the main promo{(other.StartsOn is null && other.ExpiresOn is null ? ", with no last day" : $" ({Days(other)})")}. " +
+        $"There can only be one at a time. Give one of them other dates, or pause {other.Code}.";
 
     /// <summary>Copies the form onto a promo. What belongs to another kind of offer is left empty.</summary>
     private async Task SetOfferAsync(PromoCode promo)
     {
         await Input.CopyToAsync(promo, db);
-        promo.Description = Input.Description.TrimToNull();
-        promo.IsAnnounced = Input.IsAnnounced && !Input.RestrictToRecipients; // one for certain customers isn't for everyone to see
+        promo.IsAnnounced = Input.IsAnnounced;
+        promo.SeasonKey = Seasons.Find(Input.When)?.Key;
         promo.OncePerCustomer = Input.OncePerCustomer;
         promo.StartsOn = Input.StartsOn;
         promo.ExpiresOn = Input.ExpiresOn;
-        promo.MaxUses = Input.MaxUses;
-        promo.IsRestrictedToRecipients = Input.RestrictToRecipients;
+        promo.IsRestrictedToRecipients = Input.RecipientUserIds.Count > 0;
     }
 
     private (string Subject, string Body) EmailText(PromoCode promo) => (
         string.IsNullOrWhiteSpace(Input.EmailSubject)
-            ? promo.IsRestrictedToRecipients ? DefaultIndividualSubject : DefaultEveryoneSubject
+            ? promo.Season is { } season ? SeasonSubject.Replace("{0}", season.Name)
+            : promo.IsRestrictedToRecipients ? DefaultIndividualSubject : DefaultEveryoneSubject
             : Input.EmailSubject.Trim(),
         string.IsNullOrWhiteSpace(Input.EmailBody)
             ? DefaultBody(promo)
             : Input.EmailBody.Trim());
 
     private static string DefaultBody(PromoCode promo) =>
-        promo.Kind != PromoKinds.Percent ? OfferEveryoneBody
+        promo.Season is { } season ? SeasonBody.Replace("{0}", season.Name)
+        : promo.Kind != PromoKinds.Percent || promo.BakeIds.Count > 0 ? OfferEveryoneBody
         : promo.IsRestrictedToRecipients ? DefaultIndividualBody : DefaultEveryoneBody;
 
     public async Task<IActionResult> OnPostToggleAsync(int id)
@@ -501,6 +487,13 @@ public class PromosModel(
         if (promo is null)
         {
             return NotFound();
+        }
+
+        if (promo is { IsActive: false, IsAnnounced: true } &&
+            await new Promotions(db, calendar).InTheWayAsync(promo.Id, promo.StartsOn, promo.ExpiresOn) is { } other)
+        {
+            TempData.Error(InTheWay(other));
+            return RedirectToPage();
         }
 
         promo.IsActive = !promo.IsActive;

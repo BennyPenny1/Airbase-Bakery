@@ -19,14 +19,14 @@ public class CatalogModel(
     LiveCartService liveCart,
     CartCookie cartCookie,
     GuestCustomer guest,
+    MainPromoReader mainPromo,
     SiteCopyReader copyReader) : PageModel
 {
     public List<PickupDaySnapshot> UpcomingPickups { get; private set; } = [];
     public PickupDaySnapshot? SelectedPickup { get; private set; }
     public DateOnly Today => calendar.Today;
 
-    /// <summary>The promo the owner chose to show here.</summary>
-    public PromoCode? Offer { get; private set; }
+    public MainPromo? Offer { get; private set; }
     public List<Product> Products { get; private set; } = [];
 
     /// <summary>The date they came for, when it can't be ordered for any more.</summary>
@@ -75,7 +75,7 @@ public class CatalogModel(
 
     private async Task LoadAsync(DateOnly? requestedDate)
     {
-        Offer = await new Promotions(db, calendar).AnnouncedAsync();
+        Offer = await mainPromo.GetAsync();
         DateOnly today = calendar.Today;
         Copy = await copyReader.GetAsync();
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();

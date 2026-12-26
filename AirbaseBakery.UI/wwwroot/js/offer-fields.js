@@ -39,6 +39,14 @@
             add.focus();
         });
         syncSteps();
+        const bakes = [...form.querySelectorAll('input[name$=".BakeIds"]')];
+        const syncBakes = () => {
+            const picked = bakes.filter(b => b.checked);
+            const now = form.querySelector('[data-bakes-now]');
+            if (now) now.textContent = !picked.length ? 'Every bake' : picked.length === 1 ? picked[0].labels[0].textContent : `${picked.length} bakes`;
+        };
+        bakes.forEach(b => b.addEventListener('change', syncBakes));
+        syncBakes();
         kind.addEventListener('change', sync);
         gift.addEventListener('change', sync);
         sync();

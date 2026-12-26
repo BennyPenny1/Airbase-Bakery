@@ -11,9 +11,6 @@ public abstract class OfferInput
 {
     public const int MostSteps = 9;
 
-    [StringLength(80, ErrorMessage = "Keep the name to 80 characters or fewer.")]
-    public string? Title { get; set; }
-
     [AllowedValues(PromoKinds.Percent, PromoKinds.Amount, PromoKinds.BuyGet, PromoKinds.Gift, ErrorMessage = "Choose a kind of offer.")]
     public string DiscountType { get; set; } = PromoKinds.Percent;
 
@@ -120,14 +117,13 @@ public abstract class OfferInput
             : GiftName!.Trim();
         offer.GiftCostCents = isGift && GiftProductId is null ? Cents(GiftCost) : null;
         offer.BakeIds = isGift ? [] : BakeIds.Distinct().ToList();
-        offer.MinimumCents = Cents(Minimum);
-        offer.Title = Title.TrimToNull();
+        offer.MinimumCents = DiscountType is PromoKinds.Amount or PromoKinds.Gift ? Cents(Minimum) : null;
+        offer.Title = null; // Promos go by their code.
     }
 
     /// <summary>Fills the form from an offer that exists.</summary>
     public void Read(PromoCode offer)
     {
-        Title = offer.Title;
         DiscountType = offer.Kind;
         Value = offer.PercentOff ?? offer.AmountOffCents / 100m;
         Steps = offer.MoreSteps.Select(s => new StepInput { Off = s.OffCents / 100m, Spend = s.SpendCents / 100m }).ToList();

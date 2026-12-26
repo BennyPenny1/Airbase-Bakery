@@ -76,7 +76,7 @@ public class CartModel(
     /// <param name="Code">What they typed, or null when they typed nothing.</param>
     /// <param name="AddProductId">The free bake to put in the cart to get the offer, when this date has it.</param>
     public sealed record AppliedPromo(
-        string? Code, long DiscountCents, string? Problem = null, string? Label = null, string? Gift = null, string? Hint = null, int? AddProductId = null);
+        string? Code, long DiscountCents, string? Problem = null, string? Label = null, string? Gift = null, string? Hint = null, int? AddProductId = null, string? OnlyFor = null);
 
     public long TotalFor(CartPickup pickup) => pickup.Summary.TotalCents - (Promos.GetValueOrDefault(pickup.Date)?.DiscountCents ?? 0);
 
@@ -453,7 +453,7 @@ public class CartModel(
         string code = typed.Trim().ToUpperInvariant();
         try
         {
-            Show(pickup, await new Promotions(db, calendar).CheckCodeAsync(guest.CustomerId, email, code, pickup.Summary), code);
+            await ShowAsync(pickup, await new Promotions(db, calendar).CheckCodeAsync(guest.CustomerId, email, code, pickup.Summary), code);
             cart.SetPromo(pickup.Date, code); // Also when it takes nothing off yet, so it works once they add what's missing.
             return true;
         }
@@ -465,7 +465,7 @@ public class CartModel(
         }
     }
 
-    private void Show(CartPickup pickup, PromoOffer offer, string code)
+    private async Task ShowAsync(CartPickup pickup, PromoOffer offer, string code)
     {
         int? gift = offer.Applies || pickup.Summary.Lines.Any(l => l.ProductId == offer.Promo.GiftProductId) ? null : offer.Promo.GiftProductId;
         bool canAdd = gift is not null && pickup.Day.Items.Any(i => i.Product.Id == gift && i.MaxOrderableQuantity > 0 && !i.IsSoldOut);
@@ -473,7 +473,8 @@ public class CartModel(
             ? $"{offer.Promo.GiftName} isn't available for this pickup date."
             : offer.Hint;
         Promos[pickup.Date] = new AppliedPromo(
-            code, offer.DiscountCents, null, PickupOrders.NameOnOrder(offer.Promo) ?? $"Promo ({offer.Promo.Code})", offer.Gift, hint, canAdd ? gift : null);
+            code, offer.DiscountCents, null, PickupOrders.NameOnOrder(offer.Promo) ?? $"Promo ({offer.Promo.Code})", offer.Gift, hint, canAdd ? gift : null,
+            offer.Promo.OnlyFor(await db.Products.AsNoTracking().Where(p => offer.Promo.BakeIds.Contains(p.Id)).ToListAsync()));
     }
 
     private static bool HasEverything(PickupDaySnapshot day, CartSummary cart) =>

@@ -73,6 +73,8 @@ public sealed class PickupCutoffNotificationService(
         await TryAsync("remove old requests", () => scope.ServiceProvider.GetRequiredService<AccountData>().RemoveOldRequestsAsync(cancellationToken));
         await TryAsync("retry emails", () => notifications.RetryUnsentConfirmationsAsync(today, publicOrigin, cancellationToken));
 
+        await TryAsync("send promo emails", () => scope.ServiceProvider.GetRequiredService<PromoMailing>().SendDueAsync(publicOrigin, cancellationToken));
+
         // A hidden day still has to be baked for if people paid.
         List<int> closedIds = await db.PickupDays.AsNoTracking()
             .Where(d => (d.IsPublished || db.Orders.Any(o => o.PickupDate == d.Date && o.PaymentStatus == PaymentStatuses.Paid)) &&

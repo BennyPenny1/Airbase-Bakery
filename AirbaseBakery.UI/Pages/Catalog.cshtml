@@ -35,12 +35,12 @@
     </div>
 }
 
-@if (Model.Offer is { } offer && !Model.OrdersPaused && Model.UpcomingPickups.Count > 0)
+@if (Model.Offer is { } offer)
 {
     <section class="shop-offer mb-4" aria-label="Promo">
         <p class="mb-0">
-            <strong>@(offer.Title is null && offer.MoreSteps.Count > 0 ? $"Get {offer.Offer.ToLowerInvariant()}" : offer.DisplayName)</strong>
-            <span>Use code <b class="shop-offer__code">@offer.Code</b> in your cart. @OfferText.Terms(offer, Model.Products, Model.Today)</span>
+            <strong>@OfferText.Headline(offer.Promo, offer.Bakes)</strong>
+            <span>Use code <b class="shop-offer__code">@offer.Promo.Code</b> in your cart. @OfferText.FinePrint(offer.Promo, offer.Bakes)</span>
         </p>
     </section>
 }

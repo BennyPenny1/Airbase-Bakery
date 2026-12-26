@@ -26,6 +26,8 @@ public class ThemeModel(
     public string PhotoSizeLimit => images.SizeLimit;
     public DateOnly Today => calendar.Today;
     public bool SeasonalThemeEnabled { get; private set; }
+    /// <summary>The promo made for each season's next run, by season.</summary>
+    public Dictionary<string, PromoCode> SeasonPromos { get; private set; } = [];
     public IReadOnlyList<string> DisabledSeasonKeys { get; private set; } = [];
 
     public bool IsInUse(SitePalette palette) => palette.LooksLike(CurrentTheme.Palette);
@@ -206,6 +208,9 @@ public class ThemeModel(
     {
         CurrentTheme = await themeReader.GetSavedAsync();
         Palettes = await themeReader.GetPalettesAsync();
+        DateOnly today = Today;
+        SeasonPromos = (await db.PromoCodes.AsNoTracking().Where(p => p.SeasonKey != null && p.ExpiresOn >= today).ToListAsync())
+            .OrderByDescending(p => p.IsActive).DistinctBy(p => p.SeasonKey).ToDictionary(p => p.SeasonKey!);
         (SeasonalThemeEnabled, DisabledSeasonKeys) = await seasonalTheme.GetSwitchesAsync();
     }
 

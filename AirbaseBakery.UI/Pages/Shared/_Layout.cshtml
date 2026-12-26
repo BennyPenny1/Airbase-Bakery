@@ -9,6 +9,7 @@
 @inject IAntiforgery Antiforgery
 @inject PhoneNotices Phones
 @inject StorefrontSeasonReader Season
+@inject MainPromoReader MainPromos
 @inject IOptions<AirbaseBakery.Core.Options.StripeOptions> SiteOptions
 @{
     // Real errors use the built-in look, because the database may be what failed. A mistyped address doesn't need that.
@@ -24,6 +25,8 @@
     StorefrontSeason? season = isErrorPage ? null : await Season.GetAsync();
     // Pages where customers pay stay plain.
     bool showSeasonBorder = season is not null && !isOwnerArea && ViewContext.RouteData.Values["page"] is not ("/Checkout" or "/CustomOrder");
+    // The shop page has the promo in full, and past the cart it is too late for it.
+    MainPromo? mainPromo = isErrorPage || isOwnerArea || ViewContext.RouteData.Values["page"] is "/Catalog" or "/Checkout" or "/CustomOrder" ? null : await MainPromos.GetAsync();
     string siteOrigin = AirbaseBakery.UI.Controllers.SearchEngineController.Origin(Context.Request, SiteOptions.Value);
     string? shareImage = string.IsNullOrWhiteSpace(siteCopy.HeroPhotoPath)
         ? null
@@ -121,19 +124,26 @@
     </header>
 
     <main id="main" tabindex="-1" class="page @(isOwnerArea ? "page--owner" : string.Empty) @(ViewData["FullWidth"] is true ? "main-fullwidth" : "main-contained")">
-        @if (!isOwnerArea && (season is not null || !string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar)))
+        @if (!isOwnerArea && (season is not null || mainPromo is not null || !string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar)))
         {
             <div class="announcement" hx-boost="true">
                 @if (season is not null)
                 {
                     <span>@season.Season.Greeting</span>
                 }
-                else
+                else if (!string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar))
                 {
                     <span site-text-for="@siteCopy.AnnouncementBar"></span>
                 }
-                <span class="announcement__dot" aria-hidden="true">·</span>
-                @if (season?.BakesOn is { } bakesOn)
+                @if (season is not null || !string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar))
+                {
+                    <span class="announcement__dot" aria-hidden="true">·</span>
+                }
+                @if (mainPromo is not null)
+                {
+                    <a class="m-link announcement__link" asp-area="" asp-page="/Catalog">@OfferText.Headline(mainPromo.Promo, mainPromo.Bakes, withSeason: season?.Season.Key != mainPromo.Promo.SeasonKey) with code @mainPromo.Promo.Code</a>
+                }
+                else if (season?.BakesOn is { } bakesOn)
                 {
                     <a class="m-link announcement__link" asp-area="" asp-page="/Catalog" asp-route-date="@Format.Iso(bakesOn)">Seasonal bakes available now</a>
                 }

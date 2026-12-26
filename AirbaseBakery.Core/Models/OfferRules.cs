@@ -75,9 +75,30 @@ public abstract class OfferRules
         _ => $"{Dollars(AmountOffCents ?? 0)} off"
     };
 
-    /// <summary>Dollars off always goes with what they have to spend, such as "$5 off when you spend $30".</summary>
+    /// <summary>Dollars off and gifts go with what they have to spend, such as "$5 off when you spend $30".</summary>
     [NotMapped]
-    public virtual string OfferInFull => Kind == PromoKinds.Amount && MinimumCents is { } spend ? $"{Offer} when you spend {Dollars(spend)}" : Offer;
+    public virtual string OfferInFull => Kind is PromoKinds.Amount or PromoKinds.Gift && MinimumCents is { } spend ? $"{Offer} when you spend {Dollars(spend)}" : Offer;
+
+    /// <summary>The bakes it is limited to, such as "Orange Roll and Classic Roll", or null when it is for all of them.</summary>
+    /// <param name="bakes">The menu, or at least the bakes it is for.</param>
+    public string? OnlyFor(IEnumerable<Product> bakes)
+    {
+        if (BakeIds.Count == 0 || Kind == PromoKinds.Gift)
+        {
+            return null;
+        }
+
+        List<string> names = bakes.Where(b => BakeIds.Contains(b.Id)).Select(b => b.Name).ToList();
+        return names.Count is 0 or > 3 ? "certain bakes"
+            : names.Count == 1 ? names[0]
+            : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}";
+    }
+
+    /// <summary>The offer with what it is limited to, such as "15% off Orange Roll" or "Buy 3, get 1 free on Orange Roll".</summary>
+    public string OfferFor(IEnumerable<Product> bakes) =>
+        OnlyFor(bakes) is not { } only ? OfferInFull
+        : Kind is PromoKinds.Percent or PromoKinds.Amount ? $"{Offer} {only}{OfferInFull[Offer.Length..]}"
+        : $"{OfferInFull} on {only}";
 
     /// <summary>"$5" or "$2.50", for an offer in words.</summary>
     public static string Dollars(long cents) =>

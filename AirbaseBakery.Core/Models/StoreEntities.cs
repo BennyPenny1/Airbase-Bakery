@@ -470,9 +470,6 @@ public class PromoCode : OfferRules
     [MaxLength(40)]
     public string Code { get; set; } = string.Empty;
 
-    [MaxLength(200)]
-    public string? Description { get; set; }
-
     public DateOnly? ExpiresOn { get; set; }
     public int? MaxUses { get; set; }
     public int TimesUsed { get; set; }
@@ -500,8 +497,21 @@ public class PromoCode : OfferRules
     /// <summary>The first day it works. Null means right away.</summary>
     public DateOnly? StartsOn { get; set; }
 
-    /// <summary>The shop page shows it with its code. One at a time.</summary>
+    /// <summary>
+    /// Key of the <see cref="Seasons"/> it was made for, or null. Its first and last day are that season's next run, so it
+    /// doesn't come back by itself a year later.
+    /// </summary>
+    [MaxLength(40)]
+    public string? SeasonKey { get; set; }
+
+    [NotMapped]
+    public Season? Season => Seasons.Find(SeasonKey);
+
+    /// <summary>The main promo: the banner shows it with its code. Never two on the same day.</summary>
     public bool IsAnnounced { get; set; }
+
+    /// <summary>The day its email goes out by itself, or null when there is none waiting.</summary>
+    public DateOnly? EmailOn { get; set; }
 
     public bool OncePerCustomer { get; set; }
 

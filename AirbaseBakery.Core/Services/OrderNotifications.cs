@@ -641,10 +641,11 @@ public class OrderNotifications(
     {
         string origin = siteOrigin.TrimEnd('/');
         EmailLook look = await brand.GetLookAsync(cancellationToken);
+        List<Product> bakes = promo.BakeIds.Count == 0 ? [] : await db.Products.AsNoTracking().Where(p => promo.BakeIds.Contains(p.Id)).ToListAsync(cancellationToken);
         List<EmailMessage> messages = recipients
             .Where(r => !string.IsNullOrWhiteSpace(r.Email))
             .DistinctBy(r => r.Email, StringComparer.OrdinalIgnoreCase)
-            .Select(r => CustomerEmails.Promo(promo, r, subject, bodyTemplate, origin, look))
+            .Select(r => CustomerEmails.Promo(promo, bakes, r, subject, bodyTemplate, origin, look))
             .ToList();
 
         IReadOnlyList<EmailDeliveryException?> failures = await email.SendAllAsync(messages, cancellationToken);
@@ -660,7 +661,7 @@ public class OrderNotifications(
         List<EmailMessage> reached = messages.Zip(failures).Where(x => x.Second is null).Select(x => x.First).ToList();
         if (reached.Count > 0)
         {
-            await phones.ToCustomersAsync(new PhoneNotice("A special offer for you", CustomerEmails.PromoSummary(promo), "/Catalog"), reached.Select(m => m.To).ToList());
+            await phones.ToCustomersAsync(new PhoneNotice("A special offer for you", CustomerEmails.PromoSummary(promo, bakes), "/Catalog"), reached.Select(m => m.To).ToList());
         }
 
         return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message, reached.Select(m => m.To).ToList());

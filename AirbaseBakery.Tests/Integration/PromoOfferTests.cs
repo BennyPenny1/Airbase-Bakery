@@ -1,7 +1,9 @@
 using System.Net;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AirbaseBakery.Tests.Integration;
 
@@ -64,25 +66,25 @@ public class PromoOfferTests
     [Test]
     public async Task BuyThreeGetTheFourthFreeIsACostInFinancials()
     {
-        await CreateAsync(("DiscountType", "buyget"), ("BuyQuantity", "3"), ("FreeQuantity", "1"), ("IsAnnounced", "true"), ("Code", "ROLLS"), ("Title", "Roll Deal"));
+        await CreateAsync(("DiscountType", "buyget"), ("BuyQuantity", "3"), ("FreeQuantity", "1"), ("IsAnnounced", "true"), ("Code", "ROLLS"));
         HttpClient kim = await CustomerAsync();
-        Text(await kim.GetStringAsync("/Catalog")).Should().Contain("Roll Deal").And.Contain("Buy 3, get 1 free").And.Contain("ROLLS</b> in your cart");
+        Text(await kim.GetStringAsync("/Catalog")).Should().Contain("Buy 3, get 1 free").And.Contain("ROLLS</b> in your cart");
 
         await kim.AddToCartAsync(roll, 3);
-        Text(await kim.GetStringAsync("/Cart")).Should().NotContain("Roll Deal", "nothing comes off without its code");
+        Text(await kim.GetStringAsync("/Cart")).Should().NotContain("The cheapest", "nothing comes off without its code");
         await UseCodeAsync(kim, "ROLLS");
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("Add 1 more and the cheapest one is free.").And.Contain("$15.00");
         await kim.AddToCartAsync(orange, 1);
-        Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$3.50").And.Contain("Roll Deal");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$3.50").And.Contain("Buy 3, get 1 free (ROLLS)");
 
         (await CheckoutAsync(kim, "ROLLS", 1500)).StatusCode.Should().Be(HttpStatusCode.Redirect);
         Order order = await OrderAsync();
-        order.Should().Match<Order>(o => o.SubtotalCents == 1850 && o.DiscountCents == 350 && o.TotalCents == 1500 && o.PromoName == "Roll Deal (ROLLS)");
+        order.Should().Match<Order>(o => o.SubtotalCents == 1850 && o.DiscountCents == 350 && o.TotalCents == 1500 && o.PromoName == "Buy 3, get 1 free (ROLLS)");
         await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s
             .SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid).SetProperty(o => o.PaidAt, DateTimeOffset.UtcNow)));
 
         string money = Text(await owner.GetStringAsync("/Owner/Financials"));
-        money.Should().Contain("Promos & gifts").And.Contain("$3.50 off in promos and rewards").And.Contain("Roll Deal");
+        money.Should().Contain("Promos & gifts").And.Contain("$3.50 off in promos and rewards").And.Contain("Buy 3, get 1 free (ROLLS)");
         Text(await owner.GetStringAsync("/Owner/Promos")).Should().Contain("Cost you $3.50 · brought in $15.00 from 1 order");
     }
 
@@ -103,7 +105,8 @@ public class PromoOfferTests
     [Test]
     public async Task AFreeOrderNeedsNoCardAndGetsItsCodeAndEmail()
     {
-        await CreateAsync(("DiscountType", "percent"), ("Value", "100"), ("Code", "ONTHEHOUSE"), ("MaxUses", "1"));
+        await CreateAsync(("DiscountType", "percent"), ("Value", "100"), ("Code", "ONTHEHOUSE"));
+        await factory.WithDbAsync(db => db.PromoCodes.ExecuteUpdateAsync(s => s.SetProperty(p => p.MaxUses, 1)));
         HttpClient kim = await CustomerAsync();
         await kim.AddToCartAsync(roll, 1);
 
@@ -149,10 +152,10 @@ public class PromoOfferTests
         HttpClient kim = await CustomerAsync();
         email.Sent.Clear();
         await CreateAsync(
-            ("DiscountType", "amount"), ("Value", "3"), ("Minimum", "15"), ("Title", "Stock up"), ("IsAnnounced", "true"), ("Code", "STOCKUP"),
+            ("DiscountType", "amount"), ("Value", "3"), ("Minimum", "15"), ("IsAnnounced", "true"), ("Code", "STOCKUP"),
             ("SendEmail", "true"), ("EmailSubject", "{{Discount}}"), ("EmailBody", "Hi"));
         email.Sent.Should().Contain(m => m.To == "kim@example.com" && m.Subject == "$3 off when you spend $15");
-        Text(await kim.GetStringAsync("/Catalog")).Should().Contain("$3 off when you spend $15.");
+        Text(await kim.GetStringAsync("/Catalog")).Should().Contain("Get $3 off when you spend $15");
         await kim.AddToCartAsync(roll, 2);
         await UseCodeAsync(kim, "STOCKUP");
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("Add $5.00 more to get $3 off.").And.NotContain("−$3.00");
@@ -214,7 +217,7 @@ public class PromoOfferTests
     [Test]
     public async Task ATypedEmailCantBlockSomeoneElsesOffer()
     {
-        await CreateAsync(("DiscountType", "amount"), ("Value", "2"), ("Minimum", "5"), ("Title", "Welcome"), ("Code", "HELLO"), ("OncePerCustomer", "true"));
+        await CreateAsync(("DiscountType", "amount"), ("Value", "2"), ("Minimum", "5"), ("Code", "HELLO"), ("OncePerCustomer", "true"));
         HttpClient stranger = factory.CreateBrowser();
         await stranger.AddToCartAsync(roll, 2);
         (await stranger.PostFormAsync(
@@ -248,31 +251,134 @@ public class PromoOfferTests
     }
 
     [Test]
-    public async Task OnePromoIsAnnouncedAtATimeAndACartTakesOneCode()
+    public async Task ThereIsOneMainPromoAtATime()
     {
         await CreateAsync(("DiscountType", "percent"), ("Value", "5"), ("IsAnnounced", "true"), ("Code", "FIVE"));
-        Text(await owner.GetStringAsync("/Owner/Promos")).Should().Contain("Only one promo can be announced at a time. Turning this on takes FIVE down.");
-        await CreateAsync(("DiscountType", "percent"), ("Value", "20"), ("IsAnnounced", "true"), ("Code", "TWENTY"), ("Title", "Big"));
-        HttpClient kim = await CustomerAsync();
-        Text(await kim.GetStringAsync("/Catalog")).Should().Contain("TWENTY").And.NotContain("FIVE");
-        (await factory.QueryDbAsync(db => db.PromoCodes.CountAsync(p => p.IsAnnounced))).Should().Be(1);
+        async Task<string> TryAsync(params (string Field, string Value)[] more) => Text(await (await owner.PostFormAsync(
+            "/Owner/Promos",
+            new[] { ("Code", "TWENTY"), ("DiscountType", "percent"), ("Value", "20"), ("IsAnnounced", "true") }.Concat(more).ToDictionary(f => $"Input.{f.Item1}", f => f.Item2),
+            "/Owner/Promos?handler=Create")).Content.ReadAsStringAsync());
+        (await TryAsync()).Should().Contain("FIVE is already the main promo, with no last day. There can only be one at a time.");
+        (await TryAsync(("When", "christmas"))).Should().Contain("FIVE is already the main promo");
 
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await factory.WithDbAsync(db => db.PromoCodes.ExecuteUpdateAsync(s => s.SetProperty(p => p.ExpiresOn, today.AddDays(10))));
+        (await TryAsync(("When", "dates"), ("StartsOn", today.AddDays(10).ToString("yyyy-MM-dd")))).Should().Contain("FIVE is already the main promo (until");
+        await TryAsync(("When", "dates"), ("StartsOn", today.AddDays(11).ToString("yyyy-MM-dd")));
+        (await factory.QueryDbAsync(db => db.PromoCodes.CountAsync(p => p.IsAnnounced))).Should().Be(2, "the next one can wait its turn");
+        HttpClient kim = await CustomerAsync();
+        Text(await kim.GetStringAsync("/Catalog")).Should().Contain("FIVE").And.NotContain("TWENTY");
+        Text(await kim.GetStringAsync("/")).Should().Contain("Get 5% off with code FIVE");
+
+        // Paused, it makes room, and it can't come back while that is taken.
+        int five = await factory.QueryDbAsync(db => db.PromoCodes.Where(p => p.Code == "FIVE").Select(p => p.Id).SingleAsync());
+        await owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler=Toggle&id={five}");
+        Text(await kim.GetStringAsync("/")).Should().NotContain("with code");
+        await CreateAsync(("DiscountType", "percent"), ("Value", "7"), ("IsAnnounced", "true"), ("Code", "SEVEN"), ("When", "dates"), ("ExpiresOn", today.AddDays(5).ToString("yyyy-MM-dd")));
+        await owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler=Toggle&id={five}");
+        Text(await owner.GetStringAsync("/Owner/Promos")).Should().Contain("SEVEN is already the main promo");
+        (await factory.QueryDbAsync(db => db.PromoCodes.SingleAsync(p => p.Id == five))).IsActive.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task ACartTakesOneCodeAndEditingChangesIt()
+    {
+        await CreateAsync(("DiscountType", "percent"), ("Value", "5"), ("Code", "FIVE"));
+        await CreateAsync(("DiscountType", "percent"), ("Value", "20"), ("Code", "TWENTY"));
+        HttpClient kim = await CustomerAsync();
         await kim.AddToCartAsync(roll, 2);
         await UseCodeAsync(kim, "FIVE");
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$0.50");
         await UseCodeAsync(kim, "TWENTY");
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$2.00").And.NotContain("−$0.50");
 
-        int big = await factory.QueryDbAsync(db => db.PromoCodes.Where(p => p.Title == "Big").Select(p => p.Id).SingleAsync());
-        Text(await owner.GetStringAsync($"/Owner/Promos?edit={big}")).Should().Contain("Change this promo").And.Contain("value=\"20\"").And.NotContain("Turning this on");
+        int big = await factory.QueryDbAsync(db => db.PromoCodes.Where(p => p.Code == "TWENTY").Select(p => p.Id).SingleAsync());
+        Text(await owner.GetStringAsync($"/Owner/Promos?edit={big}")).Should().Contain("Change this promo").And.Contain("value=\"20\"");
         await owner.PostFormAsync(
             $"/Owner/Promos?edit={big}",
-            new Dictionary<string, string> { ["Input.DiscountType"] = "buyget", ["Input.BuyQuantity"] = "1", ["Input.FreeQuantity"] = "1", ["Input.Title"] = "Two for one" },
+            new Dictionary<string, string> { ["Input.DiscountType"] = "buyget", ["Input.BuyQuantity"] = "1", ["Input.FreeQuantity"] = "1" },
             $"/Owner/Promos?edit={big}&handler=Create");
-        PromoCode changed = await factory.QueryDbAsync(db => db.PromoCodes.SingleAsync(p => p.Id == big));
-        changed.Should().Match<PromoCode>(p => !p.IsAnnounced && p.PercentOff == null && p.Kind == PromoKinds.BuyGet);
-        Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$5.00").And.Contain("Two for one");
-        Text(await kim.GetStringAsync("/Catalog")).Should().NotContain("Two for one");
+        (await factory.QueryDbAsync(db => db.PromoCodes.SingleAsync(p => p.Id == big))).Should().Match<PromoCode>(p => p.PercentOff == null && p.Kind == PromoKinds.BuyGet);
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$5.00").And.Contain("Buy 1, get 1 free (TWENTY)");
+    }
+
+    [Test]
+    public async Task CustomersAreToldWhichBakesACodeIsFor()
+    {
+        HttpClient kim = await CustomerAsync();
+        email.Sent.Clear();
+        await CreateAsync(("DiscountType", "percent"), ("Value", "10"), ("Code", "ORANGE"), ("IsAnnounced", "true"), ("BakeIds", orange.ToString()), ("SendEmail", "true"));
+        email.Sent.Should().ContainSingle(m => m.To == "kim@example.com" && m.Subject.Contains("10% off Orange Roll"));
+        Text(await kim.GetStringAsync("/")).Should().Contain("Get 10% off Orange Roll with code ORANGE");
+        Text(await kim.GetStringAsync("/Catalog")).Should().Contain("Get 10% off Orange Roll</strong>");
+        await kim.AddToCartAsync(roll, 1);
+        await UseCodeAsync(kim, "ORANGE");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("10% off isn't for the bakes in your cart.").And.Contain("This code is only for Orange Roll.");
+    }
+
+    [Test]
+    public async Task ASeasonsPromoIsTheMainOneAndEmailsEveryoneOnItsFirstMorning()
+    {
+        var clock = new TestClock(new DateTimeOffset(2026, 11, 20, 18, 0, 0, TimeSpan.Zero));
+        Dictionary<string, string?> settings = FakeStripe.Settings();
+        settings["Stripe:PublicOrigin"] = "https://shop.example";
+        using var shop = new StoreFactory(settings, emailDelivery: email, clock: clock);
+        await shop.SeedProductAsync("Classic Roll", 500);
+        await shop.CreateBrowser().RegisterAsync("kim@example.com");
+        HttpClient boss = await shop.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+        Text(await boss.GetStringAsync("/Owner/Theme")).Should().Contain("forSeason=christmas");
+        Text(await boss.GetStringAsync("/Owner/Promos?forSeason=christmas")).Should().MatchRegex("<option[^>]*(selected[^>]*value=\"christmas\"|value=\"christmas\"[^>]*selected)");
+        (await boss.PostFormAsync(
+            "/Owner/Promos",
+            new Dictionary<string, string> { ["Input.Code"] = "CHRISTMAS15", ["Input.DiscountType"] = "percent", ["Input.Value"] = "15", ["Input.When"] = "christmas", ["Input.SendEmail"] = "true" },
+            "/Owner/Promos?handler=Create")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        PromoCode promo = await shop.QueryDbAsync(db => db.PromoCodes.SingleAsync());
+        promo.Should().Match<PromoCode>(p => p.IsAnnounced && p.StartsOn == new DateOnly(2026, 11, 27) && p.ExpiresOn == new DateOnly(2026, 12, 26) && p.EmailOn == p.StartsOn);
+        Text(await boss.GetStringAsync("/Owner/Theme")).Should().Contain(">CHRISTMAS15</a>").And.NotContain("forSeason=christmas");
+        Text(await boss.GetStringAsync("/?season=christmas")).Should().Contain("Get 15% off with code CHRISTMAS15", "the preview shows what is coming");
+
+        async Task TimerAsync()
+        {
+            using IServiceScope scope = shop.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<PromoMailing>().SendDueAsync("https://shop.example");
+        }
+
+        async Task PauseAsync(bool isPaused)
+        {
+            using IServiceScope scope = shop.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<StoreCalendar>().SetOrderPauseAsync(isPaused, null);
+        }
+
+        HttpClient guest = shop.CreateBrowser();
+        await TimerAsync();
+        Text(await guest.GetStringAsync("/")).Should().NotContain("CHRISTMAS15");
+        clock.Now = new DateTimeOffset(2026, 11, 27, 6, 0, 0, TimeSpan.Zero);
+        await TimerAsync();
+        email.Sent.Should().BeEmpty("it isn't morning yet");
+
+        clock.Now = new DateTimeOffset(2026, 11, 27, 18, 0, 0, TimeSpan.Zero);
+        await PauseAsync(true);
+        await TimerAsync();
+        email.Sent.Should().BeEmpty("nobody can order while the shop is paused");
+        await PauseAsync(false);
+        await TimerAsync();
+        await TimerAsync();
+        email.Sent.Should().ContainSingle(m => m.To == "kim@example.com" && m.Subject == "Christmas at Airbase Bakery: 15% off with code CHRISTMAS15");
+        Text(await guest.GetStringAsync("/")).Should().Contain("Merry Christmas").And.Contain("Get 15% off with code CHRISTMAS15");
+        Text(await guest.GetStringAsync("/Catalog")).Should().Contain("Get 15% off for Christmas");
+
+        // It ends with the season, and saving it again sets it up for the next one.
+        clock.Now = new DateTimeOffset(2026, 12, 28, 18, 0, 0, TimeSpan.Zero);
+        Text(await guest.GetStringAsync("/")).Should().NotContain("CHRISTMAS15");
+        boss = await shop.CreateOwnerBrowserAsync(); // signed out by now
+        string edit = $"/Owner/Promos?edit={promo.Id}";
+        await boss.PostFormAsync(
+            edit,
+            new Dictionary<string, string> { ["Input.DiscountType"] = "percent", ["Input.Value"] = "15", ["Input.When"] = "christmas", ["Input.SendEmail"] = "true" },
+            edit + "&handler=Create");
+        (await shop.QueryDbAsync(db => db.PromoCodes.Include(p => p.EmailDeliveries).SingleAsync())).Should()
+            .Match<PromoCode>(p => p.StartsOn == new DateOnly(2027, 11, 26) && p.EmailOn == p.StartsOn && p.EmailDeliveries.Count == 0);
     }
 
     [TestCase("buyget", "Enter how many they buy.")]

@@ -231,19 +231,20 @@ public static partial class CustomerEmails
     }
 
     /// <summary>The offer in a few words, for a notification.</summary>
-    public static string PromoSummary(PromoCode promo) =>
-        $"{promo.OfferInFull} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {date.ToString("MMMM d", Us)}." : ".");
+    public static string PromoSummary(PromoCode promo, IReadOnlyCollection<Product> bakes) =>
+        $"{promo.OfferFor(bakes)} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {date.ToString("MMMM d", Us)}." : ".");
 
     /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own subject and message.</summary>
     public static EmailMessage Promo(
         PromoCode promo,
+        IReadOnlyCollection<Product> bakes,
         PromoEmailRecipient recipient,
         string subject,
         string body,
         string origin,
         EmailLook look)
     {
-        string discount = promo.OfferInFull;
+        string discount = promo.OfferFor(bakes);
         string steps = promo.MoreSteps.Count == 0 ? string.Empty : string.Join(" ", promo.Steps.Select(s => s.InWords)) + " ";
         string expiry = promo.ExpiresOn is { } date ? date.ToString("MMMM d, yyyy", Us) : "no expiration date";
         string name = string.IsNullOrWhiteSpace(recipient.Name) ? "friend" : recipient.Name.Trim();

@@ -124,6 +124,7 @@ builder.Services.AddHealthChecks().AddDbContextCheck<StoreDbContext>();
 builder.Services.AddScoped<SiteCopyReader>();
 builder.Services.AddScoped<SiteThemeReader>();
 builder.Services.AddScoped<StorefrontSeasonReader>();
+builder.Services.AddScoped<MainPromoReader>();
 
 WebApplication app = builder.Build();
 

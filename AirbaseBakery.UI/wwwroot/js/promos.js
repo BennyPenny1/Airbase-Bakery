@@ -1,8 +1,5 @@
-// Promos: recipient picker and email templates.
+// Promos: when it works, who it is for and its email.
 (function () {
-    const restrictToggle = document.getElementById('promo-restrict-toggle');
-    const scopeHint = document.getElementById('promo-scope-hint');
-    const picker = document.getElementById('promo-recipient-picker');
     const searchInput = document.getElementById('promo-user-search');
     const resultsBox = document.getElementById('promo-user-results');
     const chipsBox = document.getElementById('promo-selected-chips');
@@ -15,11 +12,16 @@
 
     const saveButtons = document.querySelectorAll('[data-promo-save]');
     const typeSelect = document.getElementById('Input_DiscountType');
-    const announce = document.getElementById('promo-announce');
+    const mainBox = document.getElementById('promo-main');
+    const mainSwitch = document.getElementById('Input_IsAnnounced');
+    const when = document.getElementById('Input_When');
+    const dates = document.getElementById('promo-dates');
+    const first = document.getElementById('Input_StartsOn');
+    const last = document.getElementById('Input_ExpiresOn');
+    const once = document.getElementById('Input_OncePerCustomer');
+    const code = document.getElementById('Input_Code');
 
     const data = JSON.parse(document.getElementById('promo-data').textContent);
-    const tplEveryone = data.everyone;
-    const tplIndividual = data.individual;
 
     let userEditedEmail = data.keepEmail;
     subjInput?.addEventListener('input', () => userEditedEmail = true);
@@ -39,7 +41,7 @@
             rm.className = 'btn-close btn-close-white ms-1';
             rm.style.fontSize = '0.55rem';
             rm.setAttribute('aria-label', 'Remove ' + user.email);
-            rm.addEventListener('click', () => { selected.delete(id); renderSelected(); });
+            rm.addEventListener('click', () => { selected.delete(id); renderSelected(); sync(); });
             chip.appendChild(rm);
             chipsBox.appendChild(chip);
 
@@ -51,34 +53,64 @@
         });
     }
 
-    function syncToggles() {
-        const restricted = !!restrictToggle?.checked;
-        if (picker) picker.hidden = !restricted;
-        if (scopeHint) scopeHint.textContent = restricted
-            ? 'Only the customers you choose can use it.'
-            : 'Off: anyone can use it.';
-        if (emailHint) emailHint.textContent = restricted
-            ? 'Goes only to the customers you choose.'
-            : 'Goes to everyone who signed up for emails or has an account.';
-        if (!userEditedEmail && subjInput && bodyInput) {
-            const plain = typeSelect.value === 'percent';
-            const tpl = !plain ? data.offer : restricted ? tplIndividual : tplEveryone;
-            subjInput.value = tpl.subject;
-            bodyInput.value = tpl.body;
+    const day = iso => new Date(iso + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    let wantsMain = mainSwitch.checked;
+    let choseEmail = data.editing || data.keepEmail;
+    let suggested = '';
+
+    function sync() {
+        const season = when.selectedOptions[0]?.dataset;
+        const isSeason = !!season?.name;
+        const ownDates = when.value === 'dates';
+        dates.hidden = !ownDates;
+        first.disabled = last.disabled = !ownDates;
+        const start = isSeason ? season.start : ownDates ? first.value : '';
+        document.getElementById('promo-when-now').textContent = isSeason ? `${season.name}, ${season.days}`
+            : !ownDates || !(first.value || last.value) ? 'Any time'
+            : !last.value ? `From ${day(first.value)}`
+            : first.value ? `${day(first.value)} \u2013 ${day(last.value)}` : `Until ${day(last.value)}`;
+
+        const people = selected.size;
+        document.getElementById('promo-who-now').textContent =
+            (people ? `${people} customer${people === 1 ? '' : 's'}` : 'Everyone') + (once.checked ? ', once each' : '');
+
+        // A season's promo is always the main one, and one for a few customers never is.
+        mainBox.hidden = people > 0 && !isSeason;
+        mainSwitch.checked = isSeason || wantsMain;
+        mainSwitch.disabled = isSeason;
+
+        if (!data.editing && (!code.value || code.value === suggested)) {
+            const value = document.getElementById('Input_Value');
+            const steps = [...typeSelect.form.querySelectorAll('[data-steps] [name$=".Off"]')].map(s => Number(s.value));
+            const off = value.disabled ? '' : Math.max(Number(value.value), ...steps) || '';
+            suggested = isSeason ? (season.name + off).toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+            code.value = suggested;
         }
-        announce.hidden = restricted; // the shop page is for everyone
-        const emailing = !!emailToggle?.checked;
-        if (emailFields) emailFields.hidden = !emailing;
+
+        if (!emailToggle) return;
+        if (isSeason && !choseEmail) emailToggle.checked = true;
+        const later = start > data.today;
+        emailHint.textContent = `Goes ${later ? `out the morning of ${day(start)} ` : ''}` +
+            (people ? 'only to the customers you chose.' : 'to everyone who signed up for emails or has an account.');
+        if (!userEditedEmail) {
+            const plain = typeSelect.value === 'percent' && !typeSelect.form.querySelector('input[name$=".BakeIds"]:checked');
+            const tpl = isSeason ? data.season : !plain ? data.offer : people ? data.individual : data.everyone;
+            subjInput.value = tpl.subject.replace('{0}', season?.name);
+            bodyInput.value = tpl.body.replace('{0}', season?.name);
+        }
+        emailFields.hidden = !emailToggle.checked;
+        const now = emailToggle.checked && !later;
         saveButtons.forEach(button => {
-            button.textContent = emailing ? 'Create and email it' : data.saveText;
-            if (emailing) button.dataset.confirm = `Create this promo and email it to ${restricted ? 'the customers you chose' : 'everyone'}?`;
+            button.textContent = !now ? data.saveText : data.editing ? 'Save and email it' : 'Create and email it';
+            if (now) button.dataset.confirm = `Email this promo to ${people ? 'the customers you chose' : 'everyone'} now?`;
             else delete button.dataset.confirm;
         });
     }
 
-    restrictToggle?.addEventListener('change', syncToggles);
-    emailToggle?.addEventListener('change', syncToggles);
-    typeSelect.addEventListener('change', syncToggles);
+    mainSwitch.addEventListener('change', () => wantsMain = mainSwitch.checked);
+    emailToggle?.addEventListener('change', () => choseEmail = true);
+    code.addEventListener('input', () => suggested = null);
+    typeSelect.form.addEventListener('change', sync);
     // Enter would otherwise create the code while the owner is still choosing people.
     searchInput?.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
 
@@ -107,6 +139,7 @@
                         btn.addEventListener('click', () => {
                             selected.set(u.id, u);
                             renderSelected();
+                            sync();
                             resultsBox.hidden = true;
                             searchInput.value = '';
                         });
@@ -120,5 +153,5 @@
 
     data.recipients.forEach(u => selected.set(u.id, u));
     renderSelected();
-    syncToggles();
+    sync();
 })();

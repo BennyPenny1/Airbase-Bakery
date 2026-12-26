@@ -187,6 +187,7 @@
             <tr>
                 <th scope="col">Season</th>
                 <th scope="col">Next dates</th>
+                <th scope="col">Main promo</th>
                 <th scope="col"><span class="visually-hidden">Preview</span></th>
             </tr>
             </thead>
@@ -211,6 +212,16 @@
                         @if (dates.Contains(Model.Today))
                         {
                             <span class="m-badge m-badge--accent ms-1">Now</span>
+                        }
+                    </td>
+                    <td>
+                        @if (Model.SeasonPromos.GetValueOrDefault(season.Key) is { } promo)
+                        {
+                            <a class="small fw-bold text-break" asp-page="/Owner/Promos" asp-route-edit="@promo.Id">@promo.Code</a>@(promo.IsActive ? null : " (paused)")
+                        }
+                        else
+                        {
+                            <a class="small" asp-page="/Owner/Promos" asp-route-forSeason="@season.Key" aria-label="Add a promo for @season.Name">Add a promo</a>
                         }
                     </td>
                     <td class="text-end">

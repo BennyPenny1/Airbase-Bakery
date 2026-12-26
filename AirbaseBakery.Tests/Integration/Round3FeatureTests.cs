@@ -97,7 +97,6 @@ public class Round3FeatureTests
                 ["Input.Code"] = "VIPONLY",
                 ["Input.DiscountType"] = "percent",
                 ["Input.Value"] = "25",
-                ["Input.RestrictToRecipients"] = "true",
                 ["Input.RecipientUserIds"] = vipId
             },
             "/Owner/Promos?handler=Create");

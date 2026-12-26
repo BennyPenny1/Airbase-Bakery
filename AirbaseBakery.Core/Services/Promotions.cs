@@ -32,6 +32,11 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             return PriceGift(promo, cart);
         }
 
+        if (lines.Count == 0)
+        {
+            return new PromoOffer(promo, Hint: $"{promo.Offer} isn't for the bakes in your cart.");
+        }
+
         PromoStep? reached = null;
         string? hint = null;
         if (promo.Kind == PromoKinds.Amount)
@@ -48,11 +53,6 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         else if (MissingToMinimum(promo, cart.TotalCents) is { } missing)
         {
             return new PromoOffer(promo, Hint: $"Add {missing} more to get {InSentence(promo)}.");
-        }
-
-        if (lines.Count == 0)
-        {
-            return new PromoOffer(promo, Hint: $"{promo.Offer} isn't for the bakes in your cart.");
         }
 
         if (promo.Kind is PromoKinds.BuyGet or PromoKinds.FreeBake)
@@ -146,12 +146,30 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         }
     }
 
-    /// <summary>The promo to show in the shop, if it is running now.</summary>
-    public async Task<PromoCode?> AnnouncedAsync(CancellationToken cancellationToken = default)
+    /// <summary>The main promo on a day, or null when there is none.</summary>
+    /// <param name="previewSeason">Shows this season's promo instead, before it starts.</param>
+    public async Task<PromoCode?> MainAsync(string? previewSeason = null, CancellationToken cancellationToken = default)
     {
-        PromoCode? promo = await db.PromoCodes.AsNoTracking()
-            .Where(x => x.IsAnnounced && x.IsActive && !x.IsRestrictedToRecipients).OrderByDescending(x => x.Id).FirstOrDefaultAsync(cancellationToken);
-        return promo is null || promo.StartsOn > calendar.Today || promo.ExpiresOn < calendar.Today || promo.TimesUsed >= promo.MaxUses ? null : promo;
+        DateOnly today = calendar.Today;
+        return (await MainPromosAsync(cancellationToken)).FirstOrDefault(p =>
+            previewSeason is not null ? p.SeasonKey == previewSeason : !(p.StartsOn > today));
+    }
+
+    /// <summary>The main promo that already has one of these days, or null when they are free.</summary>
+    /// <param name="id">The promo the days are for, which can't be in its own way.</param>
+    public async Task<PromoCode?> InTheWayAsync(int id, DateOnly? first, DateOnly? last, CancellationToken cancellationToken = default) =>
+        (await MainPromosAsync(cancellationToken)).FirstOrDefault(p =>
+            p.Id != id && !(p.StartsOn > last) && !(p.ExpiresOn < (first ?? calendar.Today)));
+
+    /// <summary>Every main promo that is on or still to come, soonest first.</summary>
+    private async Task<List<PromoCode>> MainPromosAsync(CancellationToken cancellationToken)
+    {
+        DateOnly today = calendar.Today;
+        return (await db.PromoCodes.AsNoTracking()
+                .Where(p => p.IsAnnounced && p.IsActive && !p.IsRestrictedToRecipients &&
+                            (p.ExpiresOn == null || p.ExpiresOn >= today) && (p.MaxUses == null || p.TimesUsed < p.MaxUses))
+                .ToListAsync(cancellationToken))
+            .OrderBy(p => p.StartsOn ?? DateOnly.MinValue).ThenBy(p => p.Id).ToList();
     }
 
     /// <summary>

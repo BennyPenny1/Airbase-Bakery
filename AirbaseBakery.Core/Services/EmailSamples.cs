@@ -129,6 +129,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
             case "promo":
                 return CustomerEmails.Promo(
                     new PromoCode { Code = "SAMPLE10", PercentOff = 10, ExpiresOn = pickup.AddDays(30) },
+                    [],
                     new PromoEmailRecipient(to, name, "preview"),
                     "A fresh promo from Airbase Bakery — {{Discount}}!",
                     "Hi {{Name}},\n\nUse code {{Code}} at checkout for {{Discount}} your next pickup order.",

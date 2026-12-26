@@ -1279,13 +1279,12 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<string>("EmailBody")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateOnly?>("EmailOn")
+                        .HasColumnType("date");
 
                     b.Property<DateTimeOffset?>("EmailSendingAt")
                         .HasColumnType("datetimeoffset");
@@ -1346,6 +1345,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.Property<int?>("RewardPoints")
                         .HasColumnType("int");
+
+                    b.Property<string>("SeasonKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<DateOnly?>("StartsOn")
                         .HasColumnType("date");

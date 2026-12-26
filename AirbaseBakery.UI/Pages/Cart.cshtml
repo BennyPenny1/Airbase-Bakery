@@ -293,7 +293,11 @@ else
                                 {
                                     <div class="text-danger small mt-1 field-validation-error" role="alert">@problem</div>
                                 }
-                                else if (promo is { Code: not null, DiscountCents: 0, Gift: null })
+                                @if (promo is { Problem: null, OnlyFor: { } only })
+                                {
+                                    <div class="small mt-1">This code is only for @only.</div>
+                                }
+                                @if (promo is { Problem: null, Code: not null, DiscountCents: 0, Gift: null })
                                 {
                                     <div class="small mt-1" role="status">Your code takes nothing off yet. Take it out to order without it.</div>
                                 }
