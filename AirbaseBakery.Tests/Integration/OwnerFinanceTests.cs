@@ -168,9 +168,9 @@ public class OwnerFinanceTests
         string delete = $"/Owner/Orders?handler=DeletePayment&id={id}";
         HttpClient client = factory.CreateBrowser();
 
-        (await client.PostFormAsync("/Catalog", [], delete)).Location().Should().Contain("/Identity/Account/Login");
+        (await client.PostFormAsync("/Contact", [], delete)).Location().Should().Contain("/Identity/Account/Login");
         await client.RegisterAsync("customer@example.com");
-        (await client.PostFormAsync("/Catalog", [], delete)).Location().Should().Contain("AccessDenied");
+        (await client.PostFormAsync("/Contact", [], delete)).Location().Should().Contain("AccessDenied");
 
         (await factory.QueryDbAsync(db => db.ManualPayments.CountAsync())).Should().Be(1);
     }
