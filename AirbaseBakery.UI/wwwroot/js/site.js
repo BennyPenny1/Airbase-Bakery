@@ -17,6 +17,28 @@
         }
     });
 
+    // A new message shows under the header until it's opened, or closed for this visit.
+    (function () {
+        var closed = null;
+        try { closed = sessionStorage.getItem("replyClosed"); } catch (e) { /* shown again on the next page */ }
+
+        function showReply() {
+            var reply = document.querySelector("[data-reply]");
+            if (reply) reply.hidden = reply.dataset.reply === closed;
+        }
+
+        document.addEventListener("click", function (event) {
+            if (!event.target.closest("[data-reply-close]")) return;
+            closed = event.target.closest("[data-reply]").dataset.reply;
+            try { sessionStorage.setItem("replyClosed", closed); } catch (e) { /* only this page */ }
+            showReply();
+        });
+        document.addEventListener("htmx:afterSettle", showReply);
+        document.addEventListener("htmx:historyRestore", showReply);
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showReply);
+        else showReply();
+    })();
+
     // "Go back" buttons ([data-go-back]): go to the last page visited on this site (in this tab) that isn't the
     // current one, or the homepage if there isn't one. Every page records itself; reloads and saves that land on
     // the same URL don't count as a new page.

@@ -19,6 +19,10 @@ public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpCo
         public int Total => Messages + Requests + FailedEmails;
     }
 
+    /// <summary>The newest message from the bakery that a customer hasn't opened.</summary>
+    /// <param name="Id">The message's, so a newer one is shown even when this one was closed.</param>
+    public sealed record Reply(int Id, string Token, string Topic, string Body);
+
     private Counts? cached;
 
     private ClaimsPrincipal? User => http.HttpContext?.User;
@@ -44,4 +48,13 @@ public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpCo
                 (await progress.UntoldAsync()).Count)
             : new Counts(await db.Conversations.CountAsync(c => c.CustomerId == userId && c.CustomerUnread), 0, 0);
     }
+
+    public async Task<Reply?> UnreadReplyAsync() =>
+        IsOwner || User?.FindFirstValue(ClaimTypes.NameIdentifier) is not { } userId
+            ? null
+            : await db.ConversationMessages
+                .Where(m => m.FromBakery && m.Conversation.CustomerId == userId && m.Conversation.CustomerUnread)
+                .OrderByDescending(m => m.Id)
+                .Select(m => new Reply(m.Id, m.Conversation.Token, m.Conversation.Topic, m.Body))
+                .FirstOrDefaultAsync();
 }

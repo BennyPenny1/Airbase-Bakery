@@ -257,6 +257,58 @@
     padding: 0 8px;
 }
 
+/* A new message, right under the bar until it's opened or closed. */
+#nav .nav__reply {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: clamp(16px, 3.4vw, 46px);
+    display: flex;
+    align-items: flex-start;
+    width: min(20rem, calc(100vw - 32px));
+    border: var(--hairline) solid var(--color-primary);
+    outline: 2px solid var(--color-surface);
+    background: var(--color-surface);
+    color: var(--color-primary);
+}
+
+#nav .nav__reply-link {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 0 14px 16px;
+    color: inherit;
+    font-size: 0.9375rem;
+    text-decoration: none;
+}
+
+#nav .nav__reply-link:hover strong {
+    text-decoration: underline;
+}
+
+#nav .nav__reply-topic {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+}
+
+#nav .nav__reply-topic,
+#nav .nav__reply-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#nav .nav__reply-close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
 #nav .nav__alert {
     min-width: 20px;
     padding: 1px 5px;

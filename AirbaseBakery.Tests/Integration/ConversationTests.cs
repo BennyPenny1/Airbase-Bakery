@@ -79,11 +79,31 @@ public class ConversationTests
         string inbox = (await AboutAsync(owner, "/Owner/Orders", $"/Owner/Messages?handler=About&orderId={orderId}")).Location()!;
         await SayAsync(owner, inbox, "Could you come at 10?");
 
-        (await customer.GetStringAsync("/")).Should().Contain("1 message waiting");
+        (await customer.GetStringAsync("/")).Should().Contain("1 message waiting").And.Contain("New message from Airbase Bakery").And.Contain("Could you come at 10?").And.NotContain("@if");
+        (await owner.GetStringAsync("/Owner")).Should().NotContain("New message from Airbase Bakery");
+        (await customer.GetStringAsync("/Messages")).Should().NotContain("New message from Airbase Bakery", "the list already shows it");
         string token = await factory.QueryDbAsync(db => db.Conversations.Select(c => c.Token).SingleAsync());
         (await owner.GetAsync("/Messages/" + token)).Location().Should().Be(inbox, "the owner looking must not count as read");
         Text(await customer.GetStringAsync("/Messages/" + token)).Should().Contain("Could you come at 10?");
         (await customer.GetStringAsync("/")).Should().NotContain("1 message waiting");
+    }
+
+    [Test]
+    public async Task AQuestionFromBeforeTheyHadAnAccountMovesIntoItFromItsLink()
+    {
+        using var factory = new StoreFactory(emailDelivery: new FakeEmail());
+        HttpClient browser = factory.CreateBrowser();
+        string thread = await AskAsync(browser, "Any nuts?");
+
+        HttpClient stranger = factory.CreateBrowser();
+        await stranger.RegisterAsync("other@example.com");
+        await stranger.GetStringAsync(thread);
+        (await stranger.GetStringAsync("/Messages")).Should().Contain("No messages yet", "it isn't their address");
+
+        await browser.RegisterAsync("jamie@example.com");
+        (await browser.GetStringAsync("/Messages")).Should().Contain("No messages yet", "an address alone doesn't prove it's theirs");
+        await browser.GetStringAsync(thread);
+        (await browser.GetStringAsync("/Messages")).Should().Contain("Any nuts?");
     }
 
     [Test]

@@ -6,10 +6,13 @@
     bool isAdmin = AdminModeMiddleware.IsAdminScreen(Context);
     int cartCount = 0;
     Attention.Counts waiting = Attention.Counts.None;
+    Attention.Reply? reply = null;
     try
     {
         cartCount = isAdmin ? 0 : (await LiveCart.GetAsync()).ItemCount;
         waiting = AdminModeMiddleware.IsEditing(Context) ? waiting : await Attention.GetAsync();
+        // The messages page already shows which ones are new.
+        reply = isAdmin || waiting.Messages == 0 || Context.Request.Path.StartsWithSegments("/Messages") ? null : await Attention.UnreadReplyAsync();
     }
     catch
     {
@@ -33,6 +36,18 @@
                 <icon name="message" size="20"/>
                 <span class="nav__alert tabular-nums">@waiting.Messages</span>
             </a>
+            @if (reply is not null)
+            {
+                @* site.js shows it, unless this message was already closed. *@
+                <div class="nav__reply" data-reply="@reply.Id" role="status" hidden>
+                    <a class="nav__reply-link" asp-area="" asp-page="/Messages/Thread" asp-route-token="@reply.Token">
+                        <strong>New message from Airbase Bakery</strong>
+                        <span class="nav__reply-topic">@reply.Topic</span>
+                        <span class="nav__reply-text">@reply.Body</span>
+                    </a>
+                    <button type="button" class="nav__reply-close" data-reply-close aria-label="Close">&times;</button>
+                </div>
+            }
         }
         @if (!isAdmin)
         {

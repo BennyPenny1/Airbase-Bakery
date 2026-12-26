@@ -1,6 +1,7 @@
 @using AirbaseBakery.Core.Security
 @using Microsoft.AspNetCore.Identity
 @inject SignInManager<IdentityUser> SignInManager
+@inject Attention Attention
 @{ string? comeBack = ComeBack.Address(Context); }
 <div class="ld-auth-inline">
     @if (SignInManager.IsSignedIn(User))
@@ -11,8 +12,9 @@
                 <li><span class="dropdown-item-text small text-muted text-truncate d-block ld-dropdown-user">@User.Identity?.Name</span></li>
                 @if (!User.IsInRole(Roles.Owner))
                 {
+                    int unread = (await Attention.GetAsync()).Messages;
                     <li><a class="dropdown-item" asp-area="" asp-page="/Orders">My orders</a></li>
-                    <li><a class="dropdown-item" asp-area="" asp-page="/Messages/Index">Messages</a></li>
+                    <li><a class="dropdown-item" asp-area="" asp-page="/Messages/Index"><span>Messages</span>@if (unread > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@unread<span class="visually-hidden"> new</span></span>}</a></li>
                 }
                 <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Account settings</a></li>
                 <li><hr class="dropdown-divider"/></li>
