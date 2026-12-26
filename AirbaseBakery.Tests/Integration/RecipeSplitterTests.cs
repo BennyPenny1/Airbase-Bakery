@@ -98,7 +98,7 @@ public class RecipeSplitterTests
         HttpResponseMessage answer = await owner.PostFormAsync("/Owner/Cookbook", [], "/Owner/RecipeSplit?handler=Look");
         string page = await answer.Content.ReadAsStringAsync();
 
-        page.Should().Contain("Suggested by AI").And.Contain("Soft &lt;b&gt;dough&lt;/b&gt;").And.Contain("Stays only in this bake:</strong> 6 \u00bd cups Bacon".Replace("\u00bd", "&#xBD;"));
+        page.Should().Contain("Check that each ingredient is in the right part").And.Contain("Soft &lt;b&gt;dough&lt;/b&gt;").And.Contain("Stays only in this bake:</strong> 6 \u00bd cups Bacon".Replace("\u00bd", "&#xBD;"));
         page.Should().Contain("name=\"Splits[0].Parts[1].LineIds\" value=\"5\"");
         if (Environment.GetEnvironmentVariable("SAVE_PAGE") is { } path)
         {
