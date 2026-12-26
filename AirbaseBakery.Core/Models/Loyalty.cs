@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Core.Models;
 
@@ -22,7 +21,7 @@ public class LoyaltyProgram
     [MaxLength(30)]
     public string PointsName { get; set; } = "crumbs";
 
-    public int PointsPerDollar { get; set; } = 10;
+    public int PointsPerDollar { get; set; } = 5;
 
     /// <summary>Extra points with someone's first order. Zero for none.</summary>
     public int FirstOrderPoints { get; set; }
@@ -32,19 +31,17 @@ public class LoyaltyProgram
 
     public bool CountCustomOrders { get; set; } = true;
 
-    /// <summary>How much of what people spend the owner wants to give back, which the reward calculator aims for.</summary>
-    [Precision(5, 2)]
-    public decimal GiveBackPercent { get; set; } = 8;
-
     /// <summary>"1 crumb" or "120 crumbs".</summary>
     public string Points(int count) => $"{count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} {(count == 1 ? PointName : PointsName)}";
 
     public int PointsFor(long cents) => (int)Math.Clamp(cents * PointsPerDollar / 100, 0, int.MaxValue);
 }
 
-/// <summary>Something customers can get for points. Taking one makes a promo code only they can use, once.</summary>
+/// <summary>What customers get for points, a free roll. Taking one makes a promo code only they can use, once.</summary>
 public class LoyaltyReward : OfferRules
 {
+    public const int UsualPoints = 250;
+
     public int Id { get; set; }
     public int Points { get; set; }
     public bool IsActive { get; set; } = true;

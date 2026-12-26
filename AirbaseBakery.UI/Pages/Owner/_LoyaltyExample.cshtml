@@ -1,0 +1,22 @@
+@model LoyaltyExample?
+@* What the numbers above come down to. loyalty.js asks for it again whenever they change. *@
+@if (Model is null)
+{
+    <p class="mb-0">Fill in both numbers to see an example.</p>
+}
+else
+{
+    <p class="loyalty-example__title">Spend @Format.Money(Model.Math.SpendCents), get @Model.Program.Points(Model.Points), get a free roll.</p>
+    @if (Model.Math is { KeptCents: { } kept, CostCents: { } cost, LeftCents: { } left })
+    {
+        <dl class="loyalty-example__sum tabular-nums">
+            <div><dt>You keep after ingredients</dt><dd>@Format.Money(kept)</dd></div>
+            <div><dt>The free roll costs you</dt><dd>−@Format.Money(cost)</dd></div>
+            <div><dt>Left for you</dt><dd>@(left < 0 ? "−" : null)@Format.Money(System.Math.Abs(left))</dd></div>
+        </dl>
+    }
+    else
+    {
+        <p class="mb-0"><a class="m-link" asp-page="/Owner/Products">Fill in what your bakes cost</a> to see what you keep.</p>
+    }
+}

@@ -1,4 +1,4 @@
-// Keeps the reward calculator in step with the form while the owner types.
+// Keeps the example in step with the form while the owner types.
 (function () {
     document.querySelectorAll('[data-live-form]').forEach(form => {
         const box = form.querySelector('[data-live]');
@@ -26,14 +26,6 @@
         form.addEventListener('input', () => {
             clearTimeout(wait);
             wait = setTimeout(refresh, 250);
-        });
-        box.addEventListener('click', e => {
-            const use = e.target.closest('[data-use-points]');
-            if (!use) return;
-            const points = form.querySelector('[data-points]');
-            points.value = use.dataset.usePoints;
-            points.focus();
-            refresh();
         });
         refresh();
     });

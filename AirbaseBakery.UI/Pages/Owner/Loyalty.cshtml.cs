@@ -12,15 +12,11 @@ namespace AirbaseBakery.UI.Pages.Owner;
 /// <summary>Everything about the loyalty program: its rewards, its rules and everyone's points.</summary>
 public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar calendar, TimeProvider clock) : PageModel
 {
-    public const string RewardsTab = "rewards", CustomersTab = "customers", SetupTab = "setup";
+    public const string CustomersTab = "customers", SetupTab = "setup";
     private const int CustomersShown = 50;
 
     [BindProperty(SupportsGet = true)]
     public string? Tab { get; set; }
-
-    /// <summary>The reward being changed, or null when adding one.</summary>
-    [BindProperty(SupportsGet = true)]
-    public int? Edit { get; set; }
 
     [BindProperty(SupportsGet = true)]
     public string? Search { get; set; }
@@ -31,12 +27,9 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
 
     public LoyaltyProgram Program { get; private set; } = new();
     public SetupInput Setup { get; private set; } = new();
-    public RewardInput Reward { get; private set; } = new();
     public PointsInput Give { get; private set; } = new();
 
-    public List<LoyaltyReward> Rewards { get; private set; } = [];
-    public RewardMath Math { get; private set; } = null!;
-    public List<Product> Bakes { get; private set; } = [];
+    public LoyaltyExample? Example { get; private set; }
     public List<Member> Members { get; private set; } = [];
     public int MembersFound { get; private set; }
     public Member? Chosen { get; private set; }
@@ -76,9 +69,9 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         [Range(1, 1000, ErrorMessage = "Enter a number from 1 to 1,000.")]
         public int? PointsPerDollar { get; set; }
 
-        [Required(ErrorMessage = "Enter how much you want to give back.")]
-        [Range(1, 50, ErrorMessage = "Enter a number from 1 to 50.")]
-        public decimal? GiveBackPercent { get; set; }
+        [Required(ErrorMessage = "Enter how many points a free roll takes.")]
+        [Range(1, 1000000, ErrorMessage = "Enter 1 or more.")]
+        public int? RewardPoints { get; set; }
 
         [Range(0, 100000, ErrorMessage = "Enter zero or more.")]
         public int? FirstOrderPoints { get; set; }
@@ -87,19 +80,6 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         public int? ExpireAfterMonths { get; set; }
 
         public bool CountCustomOrders { get; set; }
-    }
-
-    public sealed class RewardInput : OfferInput
-    {
-        [Required(ErrorMessage = "Enter how many points it takes.")]
-        [Range(1, 1000000, ErrorMessage = "Enter 1 or more.")]
-        public int? Points { get; set; }
-
-        [Range(1, 730, ErrorMessage = "Enter 1 to 730 days, or leave it blank.")]
-        public int? GoodForDays { get; set; }
-
-        [Range(1, 1000, ErrorMessage = "Enter 1 or more, or leave it blank.")]
-        public int? MaxPerCustomer { get; set; }
     }
 
     public sealed class PointsInput
@@ -116,56 +96,27 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken);
-        Reward.DiscountType = PromoKinds.FreeBake;
-        if (Edit is { } id && await db.LoyaltyRewards.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, cancellationToken) is { } reward)
-        {
-            Reward.Read(reward);
-            Reward.Points = reward.Points;
-            Reward.GoodForDays = reward.GoodForDays;
-            Reward.MaxPerCustomer = reward.MaxPerCustomer;
-        }
-        else
-        {
-            Edit = null;
-        }
-
         return Page();
     }
 
-    /// <summary>The calculator under the reward form, for what is typed right now.</summary>
-    public async Task<IActionResult> OnGetWorthAsync([Bind(Prefix = "Reward")] RewardInput reward, CancellationToken cancellationToken)
+    /// <summary>The example under the form, for what is typed right now.</summary>
+    public async Task<IActionResult> OnGetExampleAsync([Bind(Prefix = "Setup")] SetupInput setup, CancellationToken cancellationToken)
     {
-        LoyaltyProgram program = await loyalty.ProgramAsync(cancellationToken);
-        RewardMath math = await RewardMath.LoadAsync(db, cancellationToken);
         ModelState.Clear();
-        await reward.CheckAsync(ModelState, "Reward", db);
-        if (!ModelState.IsValid)
+        return Partial("_LoyaltyExample", await ExampleAsync(setup, cancellationToken));
+    }
+
+    /// <summary>Null while the numbers aren't filled in.</summary>
+    private async Task<LoyaltyExample?> ExampleAsync(SetupInput setup, CancellationToken cancellationToken)
+    {
+        if (setup is not { PointsPerDollar: >= 1 and <= 1000, RewardPoints: >= 1 and <= 1000000 })
         {
-            return Partial("_RewardWorth", new RewardWorthView(program, math, null, 0));
+            return null;
         }
 
-        var offer = new LoyaltyReward();
-        await reward.CopyToAsync(offer, db);
-        return Partial("_RewardWorth", new RewardWorthView(program, math, math.Work(offer, Math0(reward.Points), program), Math0(reward.Points), offer.Kind == PromoKinds.Gift));
-
-        static int Math0(int? points) => System.Math.Max(0, points ?? 0);
+        var program = new LoyaltyProgram { PointName = setup.PointName.TrimToNull() ?? "point", PointsName = setup.PointsName.TrimToNull() ?? "points" };
+        return new LoyaltyExample(program, setup.RewardPoints.Value, await RewardMath.LoadAsync(db, setup.RewardPoints.Value, setup.PointsPerDollar.Value, cancellationToken));
     }
-
-    /// <summary>What the rules on the Setup tab come down to, for what is typed right now.</summary>
-    public async Task<IActionResult> OnGetRateAsync([Bind(Prefix = "Setup")] SetupInput setup, CancellationToken cancellationToken)
-    {
-        ModelState.Clear();
-        return Partial("_PointWorth", new PointWorthView(Typed(setup), await RewardMath.LoadAsync(db, cancellationToken)));
-    }
-
-    private static LoyaltyProgram Typed(SetupInput setup) => new()
-    {
-        PointName = setup.PointName.TrimToNull() ?? "point",
-        PointsName = setup.PointsName.TrimToNull() ?? "points",
-        PointsPerDollar = System.Math.Clamp(setup.PointsPerDollar ?? 0, 0, 1000),
-        GiveBackPercent = System.Math.Clamp(setup.GiveBackPercent ?? 0, 0, 50),
-        FirstOrderPoints = System.Math.Clamp(setup.FirstOrderPoints ?? 0, 0, 100000)
-    };
 
     public async Task<IActionResult> OnPostSetupAsync([Bind(Prefix = "Setup")] SetupInput setup, CancellationToken cancellationToken)
     {
@@ -174,6 +125,7 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
             Tab = SetupTab;
             await LoadAsync(cancellationToken);
             Setup = setup;
+            Example = await ExampleAsync(setup, cancellationToken);
             return Page();
         }
 
@@ -190,102 +142,27 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         program.PointName = setup.PointName.Trim();
         program.PointsName = setup.PointsName.Trim();
         program.PointsPerDollar = setup.PointsPerDollar!.Value;
-        program.GiveBackPercent = setup.GiveBackPercent!.Value;
         program.FirstOrderPoints = setup.FirstOrderPoints ?? 0;
         program.ExpireAfterMonths = setup.ExpireAfterMonths;
         program.CountCustomOrders = setup.CountCustomOrders;
+        await SaveRewardAsync(setup.RewardPoints!.Value, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        bool anyRewards = await db.LoyaltyRewards.AnyAsync(r => r.IsActive, cancellationToken);
-        TempData.Success(!turnedOn ? "Saved."
-            : anyRewards ? $"{program.Name} is on. Customers find it in the menu."
-            : $"{program.Name} is on. Add a reward next, so there is something to save up for.");
-        return RedirectToPage(new { tab = turnedOn && !anyRewards ? RewardsTab : SetupTab });
+        TempData.Success(turnedOn ? $"{program.Name} is on. Customers find it in the menu." : "Saved.");
+        return RedirectToPage(new { tab = SetupTab });
     }
 
-    public async Task<IActionResult> OnPostRewardAsync([Bind(Prefix = "Reward")] RewardInput reward, CancellationToken cancellationToken)
+    /// <summary>There is one reward, a free roll. Anyone who already took a different one can still use it.</summary>
+    private async Task SaveRewardAsync(int points, CancellationToken cancellationToken)
     {
-        LoyaltyReward? saved = Edit is { } id ? await db.LoyaltyRewards.SingleOrDefaultAsync(r => r.Id == id, cancellationToken) : new LoyaltyReward();
-        if (saved is null)
+        List<LoyaltyReward> saved = await db.LoyaltyRewards.ToListAsync(cancellationToken);
+        LoyaltyReward? roll = saved.FirstOrDefault(r => r is { Kind: PromoKinds.FreeBake, FreeQuantity: 1, BakeIds.Count: 0, MinimumCents: null, IsActive: true });
+        if (roll is null)
         {
-            return NotFound();
+            db.LoyaltyRewards.Add(roll = new LoyaltyReward { FreeQuantity = 1, Title = "A free roll" });
         }
 
-        await reward.CheckAsync(ModelState, "Reward", db);
-        if (!ModelState.IsValid)
-        {
-            Tab = RewardsTab;
-            await LoadAsync(cancellationToken);
-            Reward = reward;
-            return Page();
-        }
-
-        await reward.CopyToAsync(saved, db);
-        saved.Points = reward.Points!.Value;
-        saved.GoodForDays = reward.GoodForDays;
-        saved.MaxPerCustomer = reward.MaxPerCustomer;
-        if (saved.Id == 0)
-        {
-            db.LoyaltyRewards.Add(saved);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        TempData.Success($"{saved.DisplayName} saved.{(Edit is null ? null : " Customers who already have it keep what they got.")}");
-        return RedirectToPage(new { tab = RewardsTab, edit = (int?)null });
-    }
-
-    /// <summary>A few rewards to start from, priced for what the owner wants to give back.</summary>
-    public async Task<IActionResult> OnPostStarterAsync(CancellationToken cancellationToken)
-    {
-        if (!await db.LoyaltyRewards.AnyAsync(cancellationToken))
-        {
-            LoyaltyProgram program = await loyalty.ProgramAsync(cancellationToken);
-            RewardMath math = await RewardMath.LoadAsync(db, cancellationToken);
-            if (math.Bakes.Count == 0)
-            {
-                TempData.Error("Put a bake with a price on sale first, so I can work out what these should cost.");
-                return RedirectToPage(new { tab = RewardsTab });
-            }
-
-            foreach (LoyaltyReward reward in new[]
-                     {
-                         new LoyaltyReward { PercentOff = 10 },
-                         new LoyaltyReward { FreeQuantity = 1, Title = "A free roll" },
-                         new LoyaltyReward { FreeQuantity = 2, Title = "Two free rolls" }
-                     })
-            {
-                reward.Points = System.Math.Max(1, math.Work(reward, 1, program).SuggestedPoints);
-                db.LoyaltyRewards.Add(reward);
-            }
-
-            await db.SaveChangesAsync(cancellationToken);
-            TempData.Success("Three rewards added. Change or delete any of them.");
-        }
-
-        return RedirectToPage(new { tab = RewardsTab });
-    }
-
-    public async Task<IActionResult> OnPostToggleAsync(int id, CancellationToken cancellationToken)
-    {
-        if (await db.LoyaltyRewards.SingleOrDefaultAsync(r => r.Id == id, cancellationToken) is { } reward)
-        {
-            reward.IsActive = !reward.IsActive;
-            await db.SaveChangesAsync(cancellationToken);
-            TempData.Success(reward.IsActive ? $"{reward.DisplayName} is back." : $"{reward.DisplayName} is hidden. Customers who already have it can still use it.");
-        }
-
-        return RedirectToPage(new { tab = RewardsTab });
-    }
-
-    public async Task<IActionResult> OnPostDeleteAsync(int id, CancellationToken cancellationToken)
-    {
-        if (await db.LoyaltyRewards.SingleOrDefaultAsync(r => r.Id == id, cancellationToken) is { } reward)
-        {
-            db.LoyaltyRewards.Remove(reward);
-            await db.SaveChangesAsync(cancellationToken);
-            TempData.Success($"{reward.DisplayName} deleted. Customers who already have it can still use it.");
-        }
-
-        return RedirectToPage(new { tab = RewardsTab });
+        roll.Points = points;
+        db.LoyaltyRewards.RemoveRange(saved.Where(r => r != roll));
     }
 
     public async Task<IActionResult> OnPostGiveAsync([Bind(Prefix = "Give")] PointsInput give, CancellationToken cancellationToken)
@@ -328,8 +205,9 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
 
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        Tab = Tab is CustomersTab or SetupTab ? Tab : RewardsTab;
+        Tab = Tab == CustomersTab ? Tab : SetupTab;
         Program = await loyalty.ProgramAsync(cancellationToken);
+        LoyaltyReward? reward = await db.LoyaltyRewards.AsNoTracking().OrderBy(r => r.Points).ThenBy(r => r.Id).FirstOrDefaultAsync(cancellationToken);
         Setup = new SetupInput
         {
             IsOn = Program.IsOn,
@@ -337,14 +215,12 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
             PointName = Program.PointName,
             PointsName = Program.PointsName,
             PointsPerDollar = Program.PointsPerDollar,
-            GiveBackPercent = Program.GiveBackPercent,
+            RewardPoints = reward?.Points ?? LoyaltyReward.UsualPoints,
             FirstOrderPoints = Program.FirstOrderPoints == 0 ? null : Program.FirstOrderPoints,
             ExpireAfterMonths = Program.ExpireAfterMonths,
             CountCustomOrders = Program.CountCustomOrders
         };
-        Rewards = await db.LoyaltyRewards.AsNoTracking().OrderBy(r => r.Points).ThenBy(r => r.Id).ToListAsync(cancellationToken);
-        Math = await RewardMath.LoadAsync(db, cancellationToken);
-        Bakes = await db.Products.AsNoTracking().OrderBy(p => p.Name).ToListAsync(cancellationToken);
+        Example = await ExampleAsync(Setup, cancellationToken);
         PastOrders = await loyalty.UncountedOrdersAsync(cancellationToken);
 
         Dictionary<string, LoyaltyBalance> balances = (await db.LoyaltyEntries.AsNoTracking().ToListAsync(cancellationToken))
@@ -392,7 +268,4 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
     }
 }
 
-/// <param name="Worth">Null while the form isn't filled in enough to say.</param>
-public sealed record RewardWorthView(LoyaltyProgram Program, RewardMath Math, RewardWorth? Worth, int Points, bool IsGift = false);
-
-public sealed record PointWorthView(LoyaltyProgram Program, RewardMath Math);
+public sealed record LoyaltyExample(LoyaltyProgram Program, int Points, RewardMath Math);

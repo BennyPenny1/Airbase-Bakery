@@ -536,10 +536,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<int>("FirstOrderPoints")
                         .HasColumnType("INTEGER");
 
-                    b.Property<decimal>("GiveBackPercent")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("TEXT");
-
                     b.Property<bool>("IsOn")
                         .HasColumnType("INTEGER");
 

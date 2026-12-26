@@ -36,101 +36,49 @@
     max-width: 24rem;
 }
 
-.reward-worth {
+.loyalty-setup {
+    max-width: 44rem;
+}
+
+.loyalty-example {
     padding: 14px 18px;
     background: var(--color-surface-tint);
     border-left: 3px solid var(--color-primary);
 }
 
-.reward-worth ::deep .reward-worth__title {
-    margin: 0 0 8px;
-    font-family: var(--font-1);
-    font-size: 1.2rem;
+.loyalty-example ::deep .loyalty-example__title {
+    margin: 0;
     font-weight: 700;
 }
 
-.reward-worth ::deep .reward-worth__title.is-LosesMoney,
-.reward-verdict.is-LosesMoney {
-    color: var(--color-error);
+.loyalty-example ::deep .loyalty-example__sum {
+    margin: 10px 0 0;
 }
 
-.reward-worth ::deep .reward-worth__meter {
-    display: block;
-    width: 100%;
-    height: 10px;
-    margin-bottom: 10px;
+.loyalty-example ::deep .loyalty-example__sum > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 6px 0;
 }
 
-.reward-worth ::deep .reward-worth__track {
-    fill: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface));
+.loyalty-example ::deep .loyalty-example__sum > div:last-child {
+    border-top: 1px solid var(--color-primary);
+    font-weight: 700;
 }
 
-.reward-worth ::deep .reward-worth__bar {
-    fill: var(--color-primary);
+.loyalty-example ::deep dt {
+    font-weight: inherit;
 }
 
-.reward-worth ::deep .reward-worth__bar.is-Generous {
-    fill: var(--color-secondary);
+.loyalty-example ::deep dd {
+    margin: 0;
 }
 
-.reward-worth ::deep .reward-worth__bar.is-LosesMoney {
-    fill: var(--color-error);
-}
-
-.reward-worth ::deep .reward-worth__aim {
-    fill: var(--color-on-surface);
-}
-
-.reward-worth ::deep .reward-worth__facts {
-    margin: 0 0 8px;
-    padding-left: 1.1rem;
-}
-
-.reward-list,
 .club-history {
     margin: 0;
     padding: 0;
     list-style: none;
-}
-
-.reward-list > li {
-    display: grid;
-    grid-template-columns: 5rem minmax(0, 1fr);
-    align-items: start;
-    gap: 8px 18px;
-    padding: 14px 0;
-    border-top: 1px solid var(--color-border-soft);
-}
-
-.reward-list > .is-off .reward-list__points,
-.reward-list > .is-off .reward-list__name {
-    opacity: 0.6;
-}
-
-.reward-list__points strong {
-    display: block;
-    font-family: var(--font-1);
-    font-size: 1.5rem;
-    line-height: 1.1;
-}
-
-.reward-list__points span {
-    font-size: var(--text-xs);
-    overflow-wrap: anywhere;
-}
-
-.reward-list__name {
-    margin: 0 0 2px;
-    font-size: 1.1rem;
-    overflow-wrap: anywhere;
-}
-
-.reward-list__do {
-    grid-column: 2;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
 }
 
 .club-history li {
