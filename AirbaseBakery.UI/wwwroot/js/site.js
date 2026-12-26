@@ -113,7 +113,9 @@
         if (!button) return;
         var input = button.parentElement.querySelector("input[type=number]");
         var min = Number(input.min || 0), max = Number(input.max || 100);
-        var next = Math.min(max, Math.max(min, (Number(input.value) || 0) + Number(button.dataset.step)));
+        var step = Number(button.dataset.step), size = Math.abs(step), now = (Number(input.value) || 0) / size;
+        // From a typed amount that isn't a full set, goes to the nearest one that is.
+        var next = Math.min(max, Math.max(min, (step > 0 ? Math.floor(now) : Math.ceil(now)) * size + step));
         input.value = next;
         input.dispatchEvent(new Event("change", {bubbles: true}));
     });
@@ -457,6 +459,8 @@
         var parsed = parseInt(input.value, 10);
         var qty = Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : min;
 
+        var step = Number(input.step) || 1;
+
         var baseQty = Math.min(qty, threshold);
         var extraQty = Math.max(0, qty - threshold);
         var totalCents = baseQty * baseCents + extraQty * extraCents;
@@ -468,9 +472,9 @@
             nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Saving " + formatUsd(savingsCents) + " (" + formatUsd(avgCents) + " each)";
         } else if (qty === threshold) {
             nudge.classList.remove("is-saving");
-            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add 1 more for just " + formatUsd(extraCents) + " (save " + formatUsd(baseCents - extraCents) + ")";
+            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add " + step + " more for just " + formatUsd(extraCents * step) + " (save " + formatUsd((baseCents - extraCents) * step) + ")";
         } else {
-            var toUnlock = threshold - qty + 1;
+            var toUnlock = Math.ceil((threshold - qty + 1) / step) * step;
             nudge.classList.remove("is-saving");
             nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add " + toUnlock + " more to get extras at " + formatUsd(extraCents) + " each";
         }
@@ -505,7 +509,7 @@
         if (v.rangeUnderflow && field.type === "number") return "The least you can enter is " + field.min + ".";
         if (v.rangeOverflow || v.rangeUnderflow) return "Choose a different date.";
         if (v.patternMismatch && field.title) return field.title;
-        if (v.stepMismatch) return Number(field.step || 1) === 1 ? "Enter a whole number." : "Use at most two decimals.";
+        if (v.stepMismatch) return Number(field.step || 1) === 1 ? "Enter a whole number." : Number(field.step) > 1 ? "This is sold in sets of " + field.step + "." : "Use at most two decimals.";
         if (v.tooShort) return "Use at least " + field.minLength + " characters.";
         return field.validationMessage;
     }

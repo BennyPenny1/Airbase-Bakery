@@ -5,6 +5,7 @@
     var details = document.getElementById("rolling-details");
     var priceInput = document.getElementById("Input_Price");
     var minInput = document.getElementById("Input_MinimumQuantity");
+    var stepInput = document.getElementById("Input_QuantityStep");
     var startQtyInput = document.getElementById("Input_RollingPriceStartQuantity");
     var extraPriceInput = document.getElementById("Input_RollingAdditionalPrice");
     var preview = document.getElementById("rolling-preview");
@@ -58,7 +59,9 @@
             " (" + money(baseCents) + " each), then " + money(extraCents) + " for each extra one.";
 
         var sampleSet = [];
+        var step = Math.max(1, parseInt(stepInput ? stepInput.value : "", 10) || 1);
         function addSample(q) {
+            q = Math.ceil(q / step) * step; // only amounts they can buy
             if (q >= 1 && q <= 100 && sampleSet.indexOf(q) === -1) sampleSet.push(q);
         }
 
@@ -93,7 +96,7 @@
     }
 
     enabled.addEventListener("change", renderPreview);
-    [priceInput, minInput, startQtyInput, extraPriceInput].forEach(function (el) {
+    [priceInput, minInput, stepInput, startQtyInput, extraPriceInput].forEach(function (el) {
         if (!el) return;
         el.addEventListener("input", renderPreview);
         el.addEventListener("change", renderPreview);

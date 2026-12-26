@@ -1,7 +1,9 @@
 using System.Net;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AirbaseBakery.Tests;
 
@@ -82,6 +84,39 @@ public class CartTests
         await client.AddToCartAsync(dozenId, 1);
 
         (await client.GetStringAsync("/Cart")).Should().Contain("value=\"6\"").And.Contain("$18.00").And.Contain("minimum 6");
+    }
+
+    [Test]
+    public async Task ABakeSoldInSetsOnlyGoesInTheCartInFullSets()
+    {
+        using var factory = new StoreFactory();
+        int pairs = await factory.SeedProductAsync("Twin roll", 300, minimumQuantity: 2, quantityStep: 2);
+        await factory.WithDbAsync(db => db.PickupDays.SelectMany(d => d.Items).ExecuteUpdateAsync(s => s.SetProperty(i => i.MaxPerOrder, 7)));
+        HttpClient client = factory.CreateBrowser();
+        (await client.GetStringAsync("/Catalog")).Should().Contain("Sold in sets of 2").And.Contain("Limit 6 per order").And.MatchRegex("max=\"6\"\\s+step=\"2\"");
+        (await client.GetStringAsync("/")).Should().Contain("Sets of 2").And.NotContain("Min 2");
+
+        await client.AddToCartAsync(pairs, 3);
+        (await client.GetStringAsync("/Cart")).Should().Contain("value=\"4\"").And.Contain("$12.00").And.Contain("sets of 2").And.NotContain("minimum 2");
+
+        await PostCartAsync(client, "Update", pairs, 5);
+        (await client.GetStringAsync("/Cart")).Should().Contain("value=\"6\"");
+
+        await PostCartAsync(client, "Update", pairs, 99);
+        (await client.GetStringAsync("/Cart")).Should().Contain("value=\"6\"", "7 is the limit, and it isn't a full set");
+    }
+
+    [Test]
+    public async Task CheckoutRefusesAnAmountThatIsNotAFullSet()
+    {
+        using var factory = new StoreFactory();
+        int pairs = await factory.SeedProductAsync("Twin roll", 300, minimumQuantity: 2, quantityStep: 2);
+        _ = factory.Services;
+        using IServiceScope scope = factory.Services.CreateScope();
+        var schedule = scope.ServiceProvider.GetRequiredService<PickupScheduleService>();
+
+        (await schedule.ValidateOrderForPickupDayAsync(StoreFactory.OpenPickupDate, new Dictionary<int, int> { [pairs] = 3 })).Should().Be("Twin roll is sold in sets of 2.");
+        (await schedule.ValidateOrderForPickupDayAsync(StoreFactory.OpenPickupDate, new Dictionary<int, int> { [pairs] = 4 })).Should().BeNull();
     }
 
     [Test]

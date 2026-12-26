@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
@@ -121,7 +122,7 @@ public class OrdersModel(
         {
             PickupDayItemSnapshot? item = day.Items.FirstOrDefault(i => i.Product.Id == wanted.ProductId);
             int inCart = cart.Read(day.PickupDay.Date).GetValueOrDefault(item?.Product.Id ?? 0);
-            int quantity = item is null || item.IsSoldOut ? 0 : Math.Min(wanted.Quantity, item.MaxOrderableQuantity - inCart);
+            int quantity = item is null || item.IsSoldOut ? 0 : Math.Min(CartLimits.RoundUp(inCart + wanted.Quantity, item.Product.QuantityStep), item.MaxOrderableQuantity) - inCart;
             if (quantity > 0)
             {
                 cart.Set(day.PickupDay.Date, item!.Product.Id, inCart + quantity);

@@ -93,6 +93,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Minimum order")]
         public int? MinimumQuantity { get; set; } = 1;
 
+        [Range(1, CartLimits.MaxQuantityPerProduct, ErrorMessage = "Sets must be between 1 and 100.")]
+        public int? QuantityStep { get; set; } = 1;
+
         [Display(Name = "Ready to sell")]
         public bool IsAvailable { get; set; }
 
@@ -151,7 +154,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             SalePrice = product.SalePriceCents / 100m,
             SaleStartDate = product.SaleStartDate,
             SaleEndDate = product.SaleEndDate,
-            MinimumQuantity = product.MinimumQuantity, IsAvailable = product.IsAvailable,
+            MinimumQuantity = product.MinimumQuantity, QuantityStep = product.QuantityStep, IsAvailable = product.IsAvailable,
             SeasonKeys = product.SeasonKeys,
             IsFavorite = product.IsFavorite
         };
@@ -303,6 +306,14 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             ModelState.Remove("Input.SaleEndDate");
         }
 
+        if (Input is { QuantityStep: > 1 and <= CartLimits.MaxQuantityPerProduct and var step, MinimumQuantity: { } smallest } && smallest > step && smallest % step != 0)
+        {
+            int next = CartLimits.RoundUp(smallest, step);
+            ModelState.AddModelError("Input.MinimumQuantity", next <= CartLimits.MaxQuantityPerProduct
+                ? $"With sets of {step}, use {smallest / step * step} or {next}."
+                : $"With sets of {step}, use {smallest / step * step}.");
+        }
+
         if (Input.CostFromRecipe)
         {
             ModelState.Remove("Input.UnitCost");
@@ -363,7 +374,8 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
                 : null;
         }
 
-        product.MinimumQuantity = Input.MinimumQuantity!.Value;
+        product.QuantityStep = Input.QuantityStep ?? 1;
+        product.MinimumQuantity = Math.Max(Input.MinimumQuantity!.Value, product.QuantityStep); // one set is the least they can buy
         product.IsAvailable = Input.IsAvailable;
         product.SeasonKeys = Seasons.All.Select(s => s.Key).Intersect(Input.SeasonKeys).ToList();
         product.IsFavorite = Input.IsFavorite;

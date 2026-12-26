@@ -149,7 +149,7 @@ else
                                     {
                                         <del class="me-1">@Format.Money(reg)</del>
                                     }
-                                    @Format.Money(line.UnitPriceCents) each@(line.MinimumQuantity > 1 ? $" · minimum {line.MinimumQuantity}" : string.Empty)@(line.MaxPerOrder is > 0 ? $" · max {line.MaxPerOrder}/order" : string.Empty)
+                                    @Format.Money(line.UnitPriceCents) each@(line.QuantityStep > 1 ? $" · sets of {line.QuantityStep}" : string.Empty)@(line.MinimumQuantity > line.QuantityStep ? $" · minimum {line.MinimumQuantity}" : string.Empty)@(line.MaxPerOrder is > 0 ? $" · max {line.MaxPerOrder}/order" : string.Empty)
                                 </div>
                             }
                             <div class="cart-line-actions d-flex align-items-center gap-2 mt-2 flex-wrap">
@@ -161,16 +161,17 @@ else
                                     <input type="hidden" name="pickupDate" value="@iso"/>
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
                                     <div class="qty" data-qty>
-                                        <button type="button" data-step="-1" aria-label="Fewer @line.Name">&minus;</button>
+                                        <button type="button" data-step="-@line.QuantityStep" aria-label="Fewer @line.Name">&minus;</button>
                                         <input type="number"
                                                name="quantity"
                                                value="@line.Quantity"
                                                min="@line.MinimumQuantity"
                                                max="@maxQty"
+                                               step="@line.QuantityStep"
                                                required
                                                inputmode="numeric"
                                                aria-label="Quantity of @line.Name"/>
-                                        <button type="button" data-step="1" aria-label="More @line.Name">+</button>
+                                        <button type="button" data-step="@line.QuantityStep" aria-label="More @line.Name">+</button>
                                     </div>
                                     <noscript>
                                         <button type="submit" class="btn btn-sm btn-outline-primary">Update</button>
@@ -190,12 +191,12 @@ else
                                 if (line.Quantity == threshold && line.Quantity < maxQty)
                                 {
                                     <div class="cart-rolling-nudge mt-2">
-                                        <span>Add 1 more for just <strong>@Format.Money(extraCents)</strong> (save @Format.Money(extraSavings))</span>
+                                        <span>Add @line.QuantityStep more for just <strong>@Format.Money(extraCents * line.QuantityStep)</strong> (save @Format.Money(extraSavings * line.QuantityStep))</span>
                                         <form method="post" asp-page-handler="Update" class="d-inline" data-keep-place>
                                             <input type="hidden" name="pickupDate" value="@iso"/>
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
-                                            <input type="hidden" name="quantity" value="@(line.Quantity + 1)"/>
-                                            <button type="submit" class="cart-quick-add-btn">+1 for @Format.Money(extraCents)</button>
+                                            <input type="hidden" name="quantity" value="@(line.Quantity + line.QuantityStep)"/>
+                                            <button type="submit" class="cart-quick-add-btn">+@line.QuantityStep for @Format.Money(extraCents * line.QuantityStep)</button>
                                         </form>
                                     </div>
                                 }

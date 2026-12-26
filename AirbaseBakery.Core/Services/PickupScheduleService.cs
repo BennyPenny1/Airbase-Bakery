@@ -295,6 +295,11 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 return $"{item.Product.Name} requires a minimum order of {BakeCount.Of(minimum, item.Product.Type)}.";
             }
 
+            if (CartLimits.RoundDown(qty, item.Product.QuantityStep) != qty)
+            {
+                return $"{item.Product.Name} is sold in sets of {item.Product.QuantityStep}.";
+            }
+
             if (item.IsSoldOut)
             {
                 return $"{item.Product.Name} is sold out for {pickupDate:MMMM d}.";
@@ -400,7 +405,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                     int perOrderCap = item.MaxPerOrder is > 0
                         ? Math.Min(item.MaxPerOrder.Value, CartLimits.MaxQuantityPerProduct)
                         : CartLimits.MaxQuantityPerProduct;
-                    int maxOrderable = remaining is int rem ? Math.Min(rem, perOrderCap) : perOrderCap;
+                    int maxOrderable = CartLimits.RoundDown(remaining is int rem ? Math.Min(rem, perOrderCap) : perOrderCap, item.Product.QuantityStep);
                     bool isOnSale = item.IsOnSale(item.Product);
                     int effectivePrice = item.GetEffectiveUnitPriceCents(item.Product);
 

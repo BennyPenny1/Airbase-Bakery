@@ -44,6 +44,33 @@ public class OwnerProductTests
         (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().Contain("Fresh roll").And.Contain("$5.50");
     }
 
+    [TestCase("1", "2", 2, 2)]
+    [TestCase("6", "2", 6, 2)]
+    [TestCase("6", "", 6, 1)]
+    public async Task ABakeCanBeSoldInSets(string smallest, string sets, int savedSmallest, int savedSets)
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        await client.PostFormAsync("/Owner/ProductEdit", new Dictionary<string, string>(SaleFields()) { ["Input.MinimumQuantity"] = smallest, ["Input.QuantityStep"] = sets });
+
+        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        product.MinimumQuantity.Should().Be(savedSmallest);
+        product.QuantityStep.Should().Be(savedSets);
+    }
+
+    [Test]
+    public async Task TheSmallestOrderHasToBeAFullSet()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+
+        HttpResponseMessage answer = await client.PostFormAsync("/Owner/ProductEdit", new Dictionary<string, string>(SaleFields()) { ["Input.MinimumQuantity"] = "6", ["Input.QuantityStep"] = "4" });
+
+        (await answer.Content.ReadAsStringAsync()).Should().Contain("With sets of 4, use 4 or 8.");
+        (await factory.QueryDbAsync(db => db.Products.CountAsync())).Should().Be(0);
+    }
+
     [Test]
     public async Task AddingABakeSaysSoAndTheSameOneCannotBeAddedTwice()
     {

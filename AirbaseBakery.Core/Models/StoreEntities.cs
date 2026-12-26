@@ -68,6 +68,9 @@ public class Product
     /// <summary>Fewest rolls of this flavour a customer can order (at least 1).</summary>
     public int MinimumQuantity { get; set; } = 1;
 
+    /// <summary>Only sold in multiples of this: 2 means 2, 4, 6. <see cref="MinimumQuantity"/> is always one of them.</summary>
+    public int QuantityStep { get; set; } = 1;
+
     public bool IsAvailable { get; set; }
 
     /// <summary>Cover photo: always the first of <see cref="Images"/> (kept in sync when photos change).</summary>

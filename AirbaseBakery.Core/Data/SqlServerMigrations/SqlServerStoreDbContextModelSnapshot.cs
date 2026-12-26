@@ -1277,6 +1277,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<int>("PriceCents")
                         .HasColumnType("int");
 
+                    b.Property<int>("QuantityStep")
+                        .HasColumnType("int");
+
                     b.Property<string>("RecipeNotes")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");

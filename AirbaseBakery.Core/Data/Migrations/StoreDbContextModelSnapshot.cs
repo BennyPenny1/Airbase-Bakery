@@ -1219,6 +1219,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<int>("PriceCents")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("QuantityStep")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("RecipeNotes")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");

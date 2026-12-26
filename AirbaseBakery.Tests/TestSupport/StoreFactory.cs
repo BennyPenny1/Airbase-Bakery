@@ -180,14 +180,15 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
         bool isAvailable = true,
         int minimumQuantity = 1,
         bool schedule = true,
-        bool hasPhotos = true)
+        bool hasPhotos = true,
+        int quantityStep = 1)
     {
         int id = 0;
         await WithDbAsync(async db =>
         {
             var product = new Product
             {
-                Name = name, PriceCents = priceCents, IsAvailable = isAvailable, MinimumQuantity = minimumQuantity,
+                Name = name, PriceCents = priceCents, IsAvailable = isAvailable, MinimumQuantity = minimumQuantity, QuantityStep = quantityStep,
                 ImagePath = hasPhotos ? "roll.png" : null, TopDownImagePath = hasPhotos ? "above.png" : null,
             };
             db.Products.Add(product);

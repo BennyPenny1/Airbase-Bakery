@@ -1,3 +1,4 @@
+@using AirbaseBakery.Core.Cart
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Security
 @using AirbaseBakery.Core.Services
@@ -16,6 +17,7 @@
 
     string carouselId = "pickup-bake-photos-" + day.PickupDay.Id + "-" + product.Id;
     int minimum = Math.Max(1, product.MinimumQuantity);
+    int step = Math.Max(1, product.QuantityStep);
     int maxOrderable = item.MaxOrderableQuantity;
     bool paused = ViewData["OrdersPaused"] is true;
     bool canOrder = !paused && day.IsOrderable && !item.IsSoldOut && maxOrderable >= minimum;
@@ -133,7 +135,7 @@
                 }
                 @if (item.Item.MaxPerOrder is > 0 && !item.IsSoldOut)
                 {
-                    <span class="text-muted">Limit @item.Item.MaxPerOrder per order</span>
+                    <span class="text-muted">Limit @CartLimits.RoundDown(item.Item.MaxPerOrder.Value, step) per order</span>
                 }
             </div>
             @if (item.RemainingStock is not null)
@@ -145,7 +147,11 @@
             }
         </div>
 
-        @if (minimum > 1)
+        @if (step > 1)
+        {
+            <p class="small fw-bold mb-0 pickup-min-note">Sold in sets of @step@(minimum > step ? $" · minimum order: {BakeCount.Of(minimum, product.Type)}" : null)</p>
+        }
+        else if (minimum > 1)
         {
             <p class="small fw-bold mb-0 pickup-min-note">Minimum order: @BakeCount.Of(minimum, product.Type)</p>
         }
@@ -215,15 +221,16 @@
                 <input type="hidden" name="returnUrl" value="@($"/Catalog?date={Format.Iso(day.PickupDay.Date)}")"/>
                 <div class="pickup-card-actions">
                     <div class="qty" data-qty>
-                        <button type="button" data-step="-1" aria-label="Fewer @product.Name">&minus;</button>
+                        <button type="button" data-step="-@step" aria-label="Fewer @product.Name">&minus;</button>
                         <input type="number"
                                name="quantity"
                                value="@initialQty"
                                min="@minimum"
                                max="@maxOrderable"
+                               step="@step"
                                inputmode="numeric"
                                aria-label="Quantity of @product.Name"/>
-                        <button type="button" data-step="1" aria-label="More @product.Name">+</button>
+                        <button type="button" data-step="@step" aria-label="More @product.Name">+</button>
                     </div>
                     <button type="submit" class="m-btn pickup-add-btn">
                         <span class="m-btn__label">Add to cart</span>
@@ -242,11 +249,11 @@
                         }
                         else if (initialQty == rollingThreshold)
                         {
-                            <span>Total @Format.Money(initialTotalCents) · Add 1 more for @Format.Money(rollingExtraCents) (save @Format.Money(perExtraSavingsCents))</span>
+                            <span>Total @Format.Money(initialTotalCents) · Add @step more for @Format.Money(rollingExtraCents * step) (save @Format.Money(perExtraSavingsCents * step))</span>
                         }
                         else
                         {
-                            int toUnlock = rollingThreshold - initialQty + 1;
+                            int toUnlock = CartLimits.RoundUp(rollingThreshold - initialQty + 1, step);
                             <span>Total @Format.Money(initialTotalCents) · Add @toUnlock more to get extras at @Format.Money(rollingExtraCents) each</span>
                         }
                     </div>

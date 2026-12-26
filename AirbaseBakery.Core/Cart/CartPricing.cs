@@ -17,7 +17,8 @@ public sealed record CartLine(
     int? RollingAdditionalPriceCents = null,
     int? RegularUnitPriceCents = null,
     int? RemainingStock = null,
-    int? MaxPerOrder = null)
+    int? MaxPerOrder = null,
+    int QuantityStep = 1)
 {
     public long LineTotalCents => ExplicitLineTotalCents ?? (long)UnitPriceCents * Quantity;
 
@@ -52,7 +53,7 @@ public sealed record CartLine(
                 cap = Math.Min(cap, MaxPerOrder.Value);
             }
 
-            return cap;
+            return CartLimits.RoundDown(cap, QuantityStep);
         }
     }
 
@@ -76,6 +77,12 @@ public static class CartLimits
     public const int MaxQuantityPerProduct = 100;
     public const int MaxDistinctProducts = 50;
     public const long MaxOrderTotalCents = 99_999_999;
+
+    /// <summary>The next amount a bake sold in sets of <paramref name="step"/> can be bought in.</summary>
+    public static int RoundUp(int quantity, int step) => step <= 1 ? quantity : (quantity + step - 1) / step * step;
+
+    /// <summary>The biggest amount up to <paramref name="quantity"/> that a bake sold in sets of <paramref name="step"/> can be bought in.</summary>
+    public static int RoundDown(int quantity, int step) => step <= 1 ? quantity : quantity / step * step;
 
     /// <summary>Returns a copy containing only well-formed lines (positive ids, quantity clamped to 1..100, at most 50 products).</summary>
     public static Dictionary<int, int> Normalize(IReadOnlyDictionary<int, int> quantities) =>
@@ -130,7 +137,7 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
                     }
 
                     int minimum = Math.Clamp(item.Product.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
-                    int qty = Math.Max(wanted[productId], minimum);
+                    int qty = CartLimits.RoundUp(Math.Max(wanted[productId], minimum), item.Product.QuantityStep);
                     if (item.MaxOrderableQuantity > 0)
                     {
                         qty = Math.Min(qty, item.MaxOrderableQuantity);
@@ -149,7 +156,8 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
                         hasRolling ? item.EffectiveRollingAdditionalPriceCents : null,
                         item.IsOnSale ? item.Product.PriceCents : null,
                         item.RemainingStock,
-                        item.Item.MaxPerOrder));
+                        item.Item.MaxPerOrder,
+                        item.Product.QuantityStep));
                 }
 
                 scheduledLines.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
@@ -164,11 +172,11 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
                 .ToListAsync(cancellationToken))
             .Where(x => x.IsActiveInCatalog(today))
             .ToList();
-        // Quantities below a flavour's minimum order are raised to it.
+        // Quantities below a flavour's minimum order are raised to it, and to a full set.
         var lines = products.Select(x =>
             {
                 int minimum = Math.Clamp(x.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
-                int qty = Math.Max(wanted[x.Id], minimum);
+                int qty = Math.Min(CartLimits.RoundUp(Math.Max(wanted[x.Id], minimum), x.QuantityStep), CartLimits.RoundDown(CartLimits.MaxQuantityPerProduct, x.QuantityStep));
                 bool onSale = x.IsSaleActive(today);
                 bool hasRolling = x.HasRollingPricing(today);
                 return new CartLine(
@@ -181,7 +189,8 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
                     x.CalculateLineTotalCents(qty, today),
                     hasRolling ? x.RollingPriceStartQuantity : null,
                     hasRolling ? x.RollingAdditionalPriceCents : null,
-                    onSale ? x.PriceCents : null);
+                    onSale ? x.PriceCents : null,
+                    QuantityStep: x.QuantityStep);
             })
             .ToList();
         var unavailable = ids.Except(products.Select(x => x.Id)).ToList();
