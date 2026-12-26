@@ -31,7 +31,7 @@ public class RecipeReaderTests
              "skipped":["pinch of nutmeg"]}
             """;
 
-        RecipeRead read = await reader.ReadRecipeAsync(null, "Only the dough", Photo, false, CancellationToken.None);
+        RecipeRead read = await reader.ReadRecipeAsync("Only the dough", Photo, false, CancellationToken.None);
 
         fake.Body.Should().Contain("Only the dough");
         read.Rolls.Should().Be(12);
@@ -65,7 +65,7 @@ public class RecipeReaderTests
                 {"name":"Powdered sugar","quantity":2,"unit":"cups","category":"Baking"},{"name":"Crushed cookies","quantity":1,"unit":"cups","category":"Baking"}]}]}
             """;
 
-        RecipeRead read = await reader.ReadRecipeAsync(null, null, Photo, true, CancellationToken.None);
+        RecipeRead read = await reader.ReadRecipeAsync(null, Photo, true, CancellationToken.None);
 
         fake.Body.Should().Contain("Plain dough (Dough), for 12 rolls: 4 cups Flour; 2 each Eggs");
         read.Parts.Should().HaveCount(2);
@@ -87,7 +87,7 @@ public class RecipeReaderTests
         RecipeReader reader = new(new FakeAi().Helper(scope), scope.ServiceProvider.GetRequiredService<StoreDbContext>());
 
         RecipeRead read = await reader.ReadRecipeAsync(
-            $"Makes 12\nFor the dough:\n{cups} cups flour\n1 cup water\nCream cheese icing:\n8 oz cream cheese", null, null, true, CancellationToken.None);
+            $"Makes 12\nFor the dough:\n{cups} cups flour\n1 cup water\nCream cheese icing:\n8 oz cream cheese", null, true, CancellationToken.None);
 
         read.Lines.Should().BeEmpty();
         read.Parts.Select(p => p.Kind).Should().Equal(RecipePartKinds.Dough, RecipePartKinds.Icing);
@@ -110,7 +110,7 @@ public class RecipeReaderTests
         RecipeReader reader = await ReaderAsync(scope, fake);
         fake.Status = HttpStatusCode.Unauthorized;
 
-        RecipeRead read = await reader.ReadRecipeAsync("Makes 12\n2 cups flour", null, null, false, CancellationToken.None);
+        RecipeRead read = await reader.ReadRecipeAsync("Makes 12\n2 cups flour", null, false, CancellationToken.None);
 
         read.Rolls.Should().Be(12);
         read.Lines.Should().Equal(new RecipeReadLine("flour", 2m, "cups", IngredientCategories.Baking));
@@ -126,7 +126,7 @@ public class RecipeReaderTests
         RecipeReader reader = await ReaderAsync(scope, fake);
         fake.Status = HttpStatusCode.Unauthorized;
 
-        Func<Task> read = () => reader.ReadRecipeAsync(null, null, Photo, false, CancellationToken.None);
+        Func<Task> read = () => reader.ReadRecipeAsync(null, Photo, false, CancellationToken.None);
 
         (await read.Should().ThrowAsync<AiException>()).WithMessage("*refused the key*");
     }
@@ -141,7 +141,7 @@ public class RecipeReaderTests
         fake.Answer = """{"rolls":12,"parts":[{"kind":"Whole","name":null,"sameAs":null,"rolls":null,"lines":[{"name":"Flour","quantity":1,"unit":"cups","category":"Baking"}]}],"skipped":[]}""";
         fake.Finishes = false;
 
-        Func<Task> read = () => reader.ReadRecipeAsync(null, null, Photo, false, CancellationToken.None);
+        Func<Task> read = () => reader.ReadRecipeAsync(null, Photo, false, CancellationToken.None);
 
         (await read.Should().ThrowAsync<AiException>()).WithMessage("*can't be read*");
     }
@@ -153,7 +153,7 @@ public class RecipeReaderTests
         using IServiceScope scope = app.Services.CreateScope();
         var reader = scope.ServiceProvider.GetRequiredService<RecipeReader>();
 
-        Func<Task> read = () => reader.ReadRecipeAsync(null, null, Photo, false, CancellationToken.None);
+        Func<Task> read = () => reader.ReadRecipeAsync(null, Photo, false, CancellationToken.None);
 
         (await reader.IsOnAsync()).Should().BeFalse();
         (await read.Should().ThrowAsync<AiException>()).WithMessage("*isn't set up yet*");
@@ -205,7 +205,7 @@ public class RecipeReaderTests
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string text, string? token)
     {
-        using var form = new MultipartFormDataContent { { new StringContent(text), "text" } };
+        using var form = new MultipartFormDataContent { { new StringContent(text), "message" } };
         if (token is not null)
         {
             form.Add(new StringContent(token), "__RequestVerificationToken");

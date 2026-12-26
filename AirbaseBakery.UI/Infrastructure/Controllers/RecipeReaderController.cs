@@ -13,32 +13,27 @@ namespace AirbaseBakery.UI.Controllers;
 public sealed class RecipeReaderController(RecipeReader reader, ImageUploads images) : ControllerBase
 {
     private const int MaxText = 20_000;
-    public const int MaxNote = 300;
 
+    /// <param name="message">What the owner typed or pasted: a recipe, something about the photo, or both.</param>
     /// <param name="withParts">For a bake: separates its dough, filling and icing.</param>
     [HttpPost("/owner/read-recipe")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Recipe([FromForm] string? text, [FromForm] string? note, IFormFile? photo, [FromForm] bool withParts, CancellationToken cancellationToken)
+    public async Task<IActionResult> Recipe([FromForm] string? message, IFormFile? photo, [FromForm] bool withParts, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(text) && photo is null)
+        if (string.IsNullOrWhiteSpace(message) && photo is null)
         {
-            return Refuse("Paste a recipe or choose a photo first.");
+            return Refuse("Type or paste a recipe, or add a photo first.");
         }
 
-        if (text?.Length > MaxText)
+        if (message?.Length > MaxText)
         {
             return Refuse($"That's too long. Paste only the recipe, up to {MaxText:N0} characters.");
-        }
-
-        if (note?.Length > MaxNote)
-        {
-            return Refuse($"Keep the note to {MaxNote} characters or fewer.");
         }
 
         try
         {
             RecipeRead read = await reader.ReadRecipeAsync(
-                text, note, photo is null ? null : await OpenAsync(photo, cancellationToken), withParts, cancellationToken);
+                message, photo is null ? null : await OpenAsync(photo, cancellationToken), withParts, cancellationToken);
             return Ok(new { rolls = read.Rolls, parts = read.Parts, lines = read.Lines, skipped = read.Skipped, problem = read.Problem });
         }
         catch (Exception exception) when (exception is RecipeReaderException or AiException or InvalidDataException)

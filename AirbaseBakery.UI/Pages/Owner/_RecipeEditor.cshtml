@@ -14,17 +14,28 @@
         {
             <p class="small mb-3"><a asp-page="/Owner/AiSetup" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Turn it on</a> to @(Model.Bake is null ? "use photos" : "use photos and fill in allergens"). You can still paste a recipe without it.</p>
         }
-        <label class="form-label fw-semibold" for="recipe-text">@(Model.CanReadPhotos ? "Paste a recipe, or use a photo of one" : "Paste a recipe")</label>
-        <textarea class="form-control mb-2" id="recipe-text" rows="4" data-recipe-text></textarea>
-        <label class="form-label small mb-1" for="recipe-note">Anything to add? (optional)</label>
-        <input class="form-control mb-3" id="recipe-note" maxlength="@RecipeReaderController.MaxNote" autocomplete="off" placeholder="e.g. This makes 24" data-recipe-note/>
-        <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-primary" data-recipe-read>@(Model.CanReadPhotos ? "Fill in with AI" : "Fill in the recipe")</button>
-            @if (Model.CanReadPhotos)
-            {
-                <button type="button" class="btn btn-outline-primary" data-recipe-photo-button>Use a photo</button>
-                <input type="file" accept="image/jpeg,image/png" aria-label="Photo of a recipe" hidden data-recipe-photo/>
-            }
+        <div class="recipe-prompt">
+            <textarea rows="3" aria-label="@(Model.CanReadPhotos ? "Message to the AI helper" : "Recipe")" data-recipe-text
+                      placeholder="@(Model.CanReadPhotos ? "Paste a recipe, or add a photo and say anything about it, like: this makes 24" : "Paste a recipe")"></textarea>
+            <p class="recipe-prompt__photo small" data-recipe-attached hidden>
+                <icon name="image" size="15"/>
+                <span class="text-truncate" data-recipe-attached-name></span>
+                <button type="button" class="btn btn-link btn-sm p-0" data-recipe-attached-remove>Remove</button>
+            </p>
+            <div class="recipe-prompt__bar">
+                @if (Model.CanReadPhotos)
+                {
+                    <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-recipe-photo-button>
+                        <icon name="plus" size="15"/>
+                        <span>Add photo</span>
+                    </button>
+                    <input type="file" accept="image/jpeg,image/png" aria-label="Photo of a recipe" hidden data-recipe-photo/>
+                }
+                <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 ms-auto" data-recipe-read>
+                    <span>@(Model.CanReadPhotos ? "Send" : "Fill in")</span>
+                    <icon name="send" size="15"/>
+                </button>
+            </div>
         </div>
         <p class="small fw-semibold mb-0 recipe-paste__status" role="status" data-recipe-status></p>
     </div>

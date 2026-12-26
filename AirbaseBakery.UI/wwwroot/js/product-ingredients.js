@@ -134,7 +134,8 @@
         var readButton = root.querySelector("[data-recipe-read]");
         var photoButton = root.querySelector("[data-recipe-photo-button]");
         var photo = root.querySelector("[data-recipe-photo]");
-        var note = root.querySelector("[data-recipe-note]");
+        var attached = root.querySelector("[data-recipe-attached]");
+        var file = null;
         var status = root.querySelector("[data-recipe-status]");
         var reading = false;
 
@@ -213,10 +214,17 @@
                 (answer.problem ? " Read without AI: " + answer.problem : "");
         }
 
-        async function read(file) {
+        /* The photo waits here until it is sent with the message. */
+        function attach(chosen) {
+            file = chosen || null;
+            attached.hidden = !file;
+            attached.querySelector("[data-recipe-attached-name]").textContent = file ? file.name : "";
+        }
+
+        async function read() {
             if (reading) return;
             if (!file && !text.value.trim()) {
-                status.textContent = "Paste a recipe first.";
+                status.textContent = photo ? "Paste a recipe or add a photo first." : "Paste a recipe first.";
                 text.focus();
                 return;
             }
@@ -226,21 +234,17 @@
             status.textContent = "Reading…";
             var body = new FormData();
             body.append("__RequestVerificationToken", form.querySelector("[name=__RequestVerificationToken]").value);
-            body.append("note", note.value);
+            body.append("message", text.value);
             body.append("withParts", newParts ? "true" : "false");
-            if (file) {
-                body.append("photo", file);
-            } else {
-                body.append("text", text.value);
-            }
+            if (file) body.append("photo", file);
             try {
                 var response = await fetch("/owner/read-recipe", {method: "POST", body: body});
                 var answer = await response.json();
                 if (response.ok) {
                     var hadOwn = rows(own).some(function (row) { return !isEmpty(row); });
                     fill(answer);
-                    if (!file) text.value = "";
-                    note.value = "";
+                    text.value = "";
+                    attach(null);
                     var alsoAllergens = !answer.problem && fillAllergens();
                     status.textContent = describeResult(answer, hadOwn) + (alsoAllergens ? " The allergens and ingredients list are being filled in too." : "");
                 } else {
@@ -258,9 +262,19 @@
         if (photo) {
             photoButton.addEventListener("click", function () { photo.click(); });
             photo.addEventListener("change", function () {
-                var file = photo.files[0];
-                if (file) read(file);
+                if (photo.files[0]) attach(photo.files[0]);
                 photo.value = "";
+                text.focus();
+            });
+            attached.querySelector("[data-recipe-attached-remove]").addEventListener("click", function () {
+                attach(null);
+                text.focus();
+            });
+            text.addEventListener("paste", function (event) {
+                var image = Array.from(event.clipboardData.files).find(function (item) { return /^image\/(png|jpeg)$/.test(item.type); });
+                if (!image) return;
+                event.preventDefault();
+                attach(image);
             });
         }
 

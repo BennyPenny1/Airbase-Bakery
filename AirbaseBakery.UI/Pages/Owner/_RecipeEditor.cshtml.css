@@ -11,6 +11,51 @@
     margin-bottom: var(--sp-1);
 }
 
+/* One box with its buttons inside, like a chat. */
+.recipe-prompt {
+    background: var(--color-surface);
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.recipe-prompt:focus-within {
+    outline: 2px solid var(--color-secondary);
+}
+
+.recipe-prompt textarea {
+    display: block;
+    width: 100%;
+    max-height: 60vh;
+    padding: var(--sp-3) var(--sp-3) 0;
+    field-sizing: content;
+    min-height: 5rem;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    resize: none;
+}
+
+.recipe-prompt textarea:focus {
+    outline: 0;
+}
+
+.recipe-prompt__photo:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin: 0;
+    padding: var(--sp-2) var(--sp-3) 0;
+}
+
+.recipe-prompt__photo button {
+    flex: none;
+}
+
+.recipe-prompt__bar {
+    display: flex;
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+}
+
 .recipe-paste__status:not(:empty) {
     margin-top: var(--sp-2);
 }
