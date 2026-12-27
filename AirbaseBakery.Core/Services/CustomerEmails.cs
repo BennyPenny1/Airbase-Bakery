@@ -154,8 +154,8 @@ public static partial class CustomerEmails
     {
         string kind = request.RequestType switch
         {
-            CustomRequestTypes.CustomDate => "custom pickup date",
-            CustomRequestTypes.CatalogRequest => "next order",
+            CustomRequestTypes.CustomDate => "private pickup",
+            CustomRequestTypes.CatalogRequest => "custom bake",
             _ => "custom bake"
         };
         string pickup = LongDate(order.PickupDate) +
@@ -184,12 +184,12 @@ public static partial class CustomerEmails
             html += EmailLayout.Note("Pay by", deadline);
         }
 
-        const string important = "We only begin preparing your custom order once payment is confirmed.";
+        const string important = "We only begin preparing your order once payment is confirmed.";
         text.Add($"Important: {important} Please review and pay (or decline) here:\n{quoteUrl}");
         html += EmailLayout.Paragraph(important) + EmailLayout.Button(quoteUrl, "Review & pay");
         return Message(
             request.Email,
-            "Your Airbase Bakery custom order is approved — ready to pay!",
+            "Your Airbase Bakery request is approved — ready to pay!",
             text,
             "Your request is approved",
             html,
@@ -198,7 +198,7 @@ public static partial class CustomerEmails
 
     public static EmailMessage CustomOrderDeclined(CustomRequest request, EmailLook look)
     {
-        const string sorry = "Thank you so much for reaching out to Airbase Bakery! Unfortunately, we aren't able to fit this custom request into our baking schedule right now.";
+        const string sorry = "Thank you so much for reaching out to Airbase Bakery! Unfortunately, we aren't able to fit this request into our baking schedule right now.";
         const string invite = "We'd love to bake for you on one of our upcoming scheduled pickup dates!";
         var text = new List<string> { $"Hi {request.Name},", sorry };
         string html = EmailLayout.Paragraph($"Hi {request.Name},") + EmailLayout.Paragraph(sorry);
@@ -210,7 +210,7 @@ public static partial class CustomerEmails
 
         text.Add(invite);
         html += EmailLayout.Paragraph(invite);
-        return Message(request.Email, "Update on your Airbase Bakery custom request", text, "About your custom request", html, look);
+        return Message(request.Email, "Update on your Airbase Bakery request", text, "About your request", html, look);
     }
 
     /// <summary>The offer in a few words, for a notification.</summary>

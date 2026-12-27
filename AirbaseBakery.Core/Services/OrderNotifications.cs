@@ -48,7 +48,7 @@ public class OrderNotifications(
         if (order.NotificationAttempts == 1)
         {
             await phones.ToOwnerAsync(kind, new PhoneNotice(
-                order.IsCustomOrder ? $"Custom order #{order.Id} is paid" : $"New order #{order.Id}",
+                order.IsCustomOrder ? $"Request paid: order #{order.Id}" : $"New order #{order.Id}",
                 $"{string.Join(", ", order.Items.Select(i => $"{i.Quantity} × {i.ProductName}"))}. Pickup {ShortDay(order.PickupDate)}.",
                 "/Owner/Orders"));
         }
@@ -101,16 +101,16 @@ public class OrderNotifications(
             return ahead == MostWaiting && await TellOwnerAsync(
                 OwnerNotices.Request,
                 "/Owner/CustomRequests",
-                "Lots of custom requests are waiting",
-                $"More than {MostWaiting} custom requests are waiting for you, so you won't hear about each new one until you catch up." +
+                "Lots of requests are waiting",
+                $"More than {MostWaiting} requests are waiting for you, so you won't hear about each new one until you catch up." +
                 (string.IsNullOrWhiteSpace(adminUrl) ? string.Empty : $"\n\nAnswer them:\n{adminUrl}"),
                 cancellationToken);
         }
 
         string kindLabel = req.RequestType switch
         {
-            CustomRequestTypes.CustomDate => "custom pickup date request",
-            CustomRequestTypes.CatalogRequest => "next order request",
+            CustomRequestTypes.CustomDate => "private pickup request",
+            CustomRequestTypes.CatalogRequest => "custom bake request",
             _ => "custom bake request"
         };
         var parts = new List<string>
@@ -193,7 +193,7 @@ public class OrderNotifications(
         if (req.QuoteToken is { } token)
         {
             await phones.ToCustomerAsync(req.CustomerId, new PhoneNotice(
-                "Your custom order has a price", $"Pickup {ShortDay(req.Order.PickupDate)}. Tap to see it and pay.", $"/CustomOrder/{Uri.EscapeDataString(token)}"));
+                "Your request has a price", $"Pickup {ShortDay(req.Order.PickupDate)}. Tap to see it and pay.", $"/CustomOrder/{Uri.EscapeDataString(token)}"));
         }
 
         try
@@ -223,7 +223,7 @@ public class OrderNotifications(
         }
 
         await phones.ToCustomerAsync(req.CustomerId, new PhoneNotice(
-            "About your custom request", "Sorry, I can't make this one. Your email says more.", "/Messages"));
+            "About your request", "Sorry, I can't make this one. Your email says more.", "/Messages"));
 
         try
         {
@@ -717,13 +717,13 @@ public class OrderNotifications(
         }
 
         parts.Add($"Total: {(order.TotalCents / 100m).ToString("C", usd)}");
-        if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
+        if (order.AllNotes is { } notes)
         {
-            parts.Add($"Customer notes:\n{order.CustomerNotes}");
+            parts.Add($"Customer notes:\n{notes}");
         }
 
         string subject = order.IsCustomOrder
-            ? $"Paid custom order #{order.Id} — ready to bake!"
+            ? $"Request paid: order #{order.Id} — ready to bake!"
             : $"Paid pickup order #{order.Id}";
         return new EmailMessage(to, subject, string.Join("\n\n", parts));
     }

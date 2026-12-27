@@ -1,6 +1,6 @@
 # Airbase Bakery
 
-Airbase Bakery is a pickup-only cinnamon roll shop. Customers browse bakes, choose a pickup date, pay in USD through Stripe, send custom requests, and message the bakery. The owner runs everything from **Owner tools**.
+Airbase Bakery is a pickup-only cinnamon roll shop. Customers browse bakes, choose a pickup date, pay in USD through Stripe, send requests, and message the bakery. The owner runs everything from **Owner tools**.
 
 ## Run locally
 
@@ -45,8 +45,8 @@ Global CSS lives in `AirbaseBakery.UI/wwwroot/css/source`. Each build joins it w
 - **Dashboard** lists what needs the owner under "Needs you", then the next bake, upcoming pickup dates and first-time setup steps.
 - **Orders** moves paid orders from to make, to ready, to picked up. Marking one ready emails its customer; **All … are ready: tell everyone** does that for a whole day. It also has the calendar with a private `.ics` subscription, recorded payments, labels for the boxes (an order can be split over several), and a check for pickup codes.
 - **Pickup dates** and **Add a pickup date**: a new date starts as a copy of the last one, a week later, so usually only the day needs checking. It can repeat weekly and email subscribers.
-- **Bake planner** shows, for a date, what to bake, a ticket for every dough, filling and icing those orders need (`Core/Services/BakeTickets.cs`), and the shopping list. **Kitchen mode** there shows those recipes one at a time in big text, with steps to tick off and notes for next time, and keeps the screen on. **Cookbook** has every recipe, and links to what ingredients cost. **Clean up** at the top suggests bakes to link to a saved part, doubles to merge and ingredients written two ways (`Core/Services/RecipeCleanup.cs`, no AI). With the AI helper on, **Split with AI** splits a long list into parts (`Core/Services/RecipeSplitter.cs`); the AI only groups ingredients and never sees a way to change amounts. A recipe is the same one wherever it is edited (`UI/Pages/Owner/BakeRecipes.cs`). Bakes can share a dough, filling or icing, and `Core/Services/RecipeLinks.cs` recognizes one the owner already has when a recipe is read.
-- **Custom requests** are priced or declined here; the customer gets a link to pay. Requests for the next order are counted here too.
+- **Fill orders** takes the owner through a date in order: **Bake** (`Owner/Planner`), **Box** (`Owner/Labels`), **Pickup** (`Owner/VerifyOrder`). The steps are in `_PickupBar.cshtml`. Bake shows what to bake with what customers wrote about it, a ticket for every dough, filling and icing those orders need (`Core/Services/BakeTickets.cs`), and the shopping list. **Kitchen mode** there shows those recipes one at a time in big text, with steps to tick off and notes for next time, and keeps the screen on. **Cookbook** has every recipe, and links to what ingredients cost. **Clean up** at the top suggests bakes to link to a saved part, doubles to merge and ingredients written two ways (`Core/Services/RecipeCleanup.cs`, no AI). With the AI helper on, **Split with AI** splits a long list into parts (`Core/Services/RecipeSplitter.cs`); the AI only groups ingredients and never sees a way to change amounts. A recipe is the same one wherever it is edited (`UI/Pages/Owner/BakeRecipes.cs`). Bakes can share a dough, filling or icing, and `Core/Services/RecipeLinks.cs` recognizes one the owner already has when a recipe is read.
+- **Requests** (private pickups and custom bakes) are priced or declined here; the customer gets a link to pay. Custom bake requests for next time are counted here too.
 - **Messages** holds every conversation, longest wait first.
 - **Notifications** sends announcements by email and to phones that added the site, with a test email first, and is where the owner chooses what they hear about. **Promos** makes offers: a percentage off, dollars off when they spend enough (with optional bigger steps, and an order gets the highest it reaches), buy some and get the cheapest free, or a free gift, always by a code. The main promo is in the banner, and two can never share a day. A new one's email can wait for its first morning (`Core/Services/PromoMailing.cs`). An order takes one code, worked out in `Core/Services/Promotions.cs`. An order that ends up free skips Stripe. **Loyalty rewards** is the points program (`Core/Services/Loyalty.cs`): paid orders earn, refunds take back, and a reward someone gets becomes a promo code only they can use, once. The reward is a free roll, and `RewardMath` works out the example the owner sees next to its price. Both show as costs of their own in Financials.
 - **Catalog** manages bakes: photos, prices, costs, recipes, order and up to five homepage favorites.
@@ -57,12 +57,12 @@ Global CSS lives in `AirbaseBakery.UI/wwwroot/css/source`. Each build joins it w
 
 ## Messages and emails
 
-Each order, custom request and flavor request has one conversation; the contact form starts one too. Customers open theirs from their account or from the private link in an email, so guests can reply without signing in.
+Each order and request has one conversation; the contact form starts one too. Customers open theirs from their account or from the private link in an email, so guests can reply without signing in.
 
 - A customer's message emails `Email:Owner` once, then stays quiet until the owner answers or marks it done.
 - The owner's reply is emailed to the customer.
-- Customers are also emailed when they order, before their pickup (`PickupReminders`: the evening before, or the times they chose under Notifications), when a custom request arrives, is priced or is declined, and when an order is refunded here (not in Stripe's dashboard).
-- The owner is also emailed about new custom requests, paid custom orders, and once when ordering for a pickup date closes.
+- Customers are also emailed when they order, before their pickup (`PickupReminders`: the evening before, or the times they chose under Notifications), when a request arrives, is priced or is declined, and when an order is refunded here (not in Stripe's dashboard).
+- The owner is also emailed about new requests, paid requests, and once when ordering for a pickup date closes.
 
 `Attention` counts what is waiting, for the menu, header and dashboard alike. Orders whose confirmation email never went out are counted there, with a button to send it.
 
@@ -116,7 +116,7 @@ The round sender picture in an inbox is not part of an email. `/brand/sender.svg
 
 ## AI helper
 
-The owner sets it up on the site, at the top of the **Bake planner**: choose Claude, ChatGPT, Gemini or another service that works like OpenAI's, and paste a key. The key is tried first, then stored in the database encrypted with Data Protection, so keep the Data Protection keys when moving the site or the owner has to paste it again. The recipe card is one message box with a photo attachment; the instructions for how to answer are added in `Core/Services/RecipeReader.cs`. Without it, pasted recipes are still read using simple rules.
+The owner sets it up on the site, at the bottom of the **bake list**: choose Claude, ChatGPT, Gemini or another service that works like OpenAI's, and paste a key. The key is tried first, then stored in the database encrypted with Data Protection, so keep the Data Protection keys when moving the site or the owner has to paste it again. The recipe card is one message box with a photo attachment; the instructions for how to answer are added in `Core/Services/RecipeReader.cs`. Without it, pasted recipes are still read using simple rules.
 
 ## Stripe Payment Element checkout
 

@@ -16,7 +16,8 @@ public class PlannerModel(
     Pantry pantry,
     AiHelper ai,
     OrderNotifications notifications,
-    PickupRuns runs) : PageModel
+    PickupRuns runs,
+    OrderCustomers customers) : PageModel
 {
     public PickupRun Run { get; private set; } = null!;
 
@@ -41,7 +42,10 @@ public class PlannerModel(
         int? RemainingStock,
         bool IsOnMenu,
         bool HasRecipe,
-        ProductType? Type = null);
+        ProductType? Type = null)
+    {
+        public IReadOnlyList<CustomerNotes> Notes { get; init; } = [];
+    }
 
     [BindProperty(SupportsGet = true)]
     public int? PickupDayId { get; set; }
@@ -139,6 +143,8 @@ public class PlannerModel(
             .Select(o => o.PickupDate)
             .Distinct()
             .ToListAsync();
+        // Nor is a private date forgotten while the customer still has to pay.
+        orderDates = orderDates.Union(await PickupRuns.Waiting(db, Today).Select(o => o.PickupDate).ToListAsync()).ToList();
         all.AddRange(orderDates.Where(d => !scheduled.Contains(d)).Select(PickupDaySnapshot.Private));
         UpcomingPickupDays = all.Where(d => d.PickupDay.Date >= Today).OrderBy(d => d.PickupDay.Date).ToList();
         List<PickupDaySnapshot> past = all.Where(d => d.PickupDay.Date < Today).OrderByDescending(d => d.PickupDay.Date).ToList();
@@ -194,12 +200,7 @@ public class PlannerModel(
                 }
                 else
                 {
-                    string key = item.ProductName.Trim();
-                    if (string.IsNullOrWhiteSpace(key))
-                    {
-                        key = "Custom item";
-                    }
-
+                    string key = NameOf(item);
                     (string displayName, int reg, int cust) = unlinkedByName.TryGetValue(key, out var existing)
                         ? existing
                         : (key, 0, 0);
@@ -288,7 +289,11 @@ public class PlannerModel(
                 HasRecipe: false));
         }
 
-        BakingBreakdown = rows;
+        Dictionary<int, OrderCustomer> people = await customers.FindAsync(paidOrders, HttpContext.RequestAborted);
+        BakingBreakdown = rows.Select(r => r with
+        {
+            Notes = BakeNotes.Of(paidOrders, people, i => r.ProductId is { } id ? i.ProductId == id : NameOf(i).Equals(r.ProductName, StringComparison.OrdinalIgnoreCase))
+        }).ToList();
         RegularRollsToBake = rows.Sum(r => r.RegularRolls);
         CustomRollsToBake = rows.Sum(r => r.CustomRolls);
         TotalRollsToBake = rows.Sum(r => r.TotalRolls);
@@ -300,6 +305,8 @@ public class PlannerModel(
         Tickets = BakeTickets.Build(bakes);
         Shopping = ShoppingLists.Build(bakes, await pantry.GetAsync());
     }
+
+    private static string NameOf(OrderItem item) => string.IsNullOrWhiteSpace(item.ProductName) ? "Custom bake" : item.ProductName.Trim();
 
     private static bool HasRecipe(Product? product) =>
         product is not null && RecipeCosts.LinesOf(product).Any();

@@ -5,13 +5,13 @@
 @inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model AirbaseBakery.UI.Pages.Owner.CustomRequestsModel
 @{
-    ViewData["Title"] = "Custom requests";
+    ViewData["Title"] = "Requests";
     ViewData["OwnerSubtitle"] = "Set a price and the customer gets a link to pay. Nothing is booked until they do.";
 }
 <partial name="_OwnerNav"/>
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <nav class="segmented-control" aria-label="Custom requests by stage">
+    <nav class="segmented-control" aria-label="Requests by stage">
         <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabNew ? "active" : null)"
            asp-page="/Owner/CustomRequests"
            asp-route-tab="@CustomRequestsModel.TabNew">
@@ -24,7 +24,7 @@
         <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabTally ? "active" : null)"
            asp-page="/Owner/CustomRequests"
            asp-route-tab="@CustomRequestsModel.TabTally">
-            Flavor requests
+            Custom bake requests
             @if (Model.TallyCount > 0)
             {
                 <span class="pipeline-tab-count tabular-nums">@Model.TallyCount</span>
@@ -74,7 +74,7 @@
                 @if (Model.TallyRequests.Count > 0)
                 {
                     <form method="post" asp-page-handler="ArchiveTally">
-                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Archive every flavor request on this page?">Archive all</button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Archive every custom bake request on this page?">Archive all</button>
                     </form>
                 }
             </div>
@@ -107,7 +107,7 @@
 
         @if (Model.TallyRequests.Count == 0)
         {
-            <p class="text-muted text-center py-4 mb-0">No flavor requests right now.</p>
+            <p class="text-muted text-center py-4 mb-0">No custom bake requests right now.</p>
         }
         else
         {
@@ -163,16 +163,16 @@ else if (Model.Requests.Count == 0)
             @(Model.ActiveTab switch
             {
                 CustomRequestsModel.TabQuoted => "Nobody has a price to pay right now",
-                CustomRequestsModel.TabPaid => "No paid custom orders right now",
-                CustomRequestsModel.TabClosed => "No closed custom requests yet",
-                _ => "No new custom requests right now"
+                CustomRequestsModel.TabPaid => "No paid requests right now",
+                CustomRequestsModel.TabClosed => "No closed requests yet",
+                _ => "No new requests right now"
             })
         </h2>
         <p class="text-muted small mb-0">
             @(Model.ActiveTab switch
             {
                 CustomRequestsModel.TabQuoted => "Requests you have priced wait here until the customer pays.",
-                CustomRequestsModel.TabPaid => "Custom orders show up here once they are paid.",
+                CustomRequestsModel.TabPaid => "Requests show up here once they are paid.",
                 CustomRequestsModel.TabClosed => "Finished and turned-down requests are kept here.",
                 _ => "You're all caught up!"
             })
@@ -194,8 +194,8 @@ else
                             <span class="status-pill status-@req.RequestType">
                                 @(req.RequestType switch
                                 {
-                                    CustomRequestTypes.CustomDate => "Their own date",
-                                    CustomRequestTypes.CatalogRequest => "Next order",
+                                    CustomRequestTypes.CustomDate => "Private pickup",
+                                    CustomRequestTypes.CatalogRequest => "Custom bake request",
                                     _ => "Custom bake"
                                 })
                             </span>
@@ -309,7 +309,7 @@ else
                             <div class="row g-3 align-items-start">
                                 <div class="col-md-7">
                                     <div class="small fw-bold text-uppercase text-muted mb-1" style="letter-spacing: .04em;">
-                                        Custom order #@req.Order.Id
+                                        Order #@req.Order.Id
                                     </div>
                                     <div class="small mb-2">
                                         <strong>Pickup:</strong> @Format.LongDate(req.Order.PickupDate)

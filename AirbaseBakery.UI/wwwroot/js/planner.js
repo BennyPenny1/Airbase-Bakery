@@ -1,4 +1,4 @@
-// Bake planner: the tickets and the shopping list can be ticked off. This device remembers it for each pickup date.
+// Bake list: the tickets and the shopping list can be ticked off. This device remembers it for each pickup date.
 (function () {
     "use strict";
 

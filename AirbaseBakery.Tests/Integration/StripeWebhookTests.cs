@@ -115,7 +115,7 @@ public class StripeWebhookTests
         await HandleAsync(StripePayloads.PaymentIntentEvent("evt_custom", "payment_intent.succeeded", "pi_custom", 850));
 
         custom.PaymentStatus.Should().Be(PaymentStatuses.Paid);
-        email.Sent.Should().ContainSingle().Which.Subject.Should().Contain("Paid custom order");
+        email.Sent.Should().ContainSingle().Which.Subject.Should().Contain("Request paid: order");
     }
 
     [Test]

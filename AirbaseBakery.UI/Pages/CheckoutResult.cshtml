@@ -84,10 +84,10 @@
                 <span>Total</span>
                 <span>@Format.Money(Model.Order.TotalCents)</span>
             </div>
-            @if (!string.IsNullOrWhiteSpace(Model.Order.CustomerNotes))
+            @if (Model.Order.AllNotes is not null)
             {
                 <div class="checkout-receipt__notes small text-muted mt-3 pt-2">
-                    <strong>Your notes:</strong> <span class="preserve-linebreaks">@Model.Order.CustomerNotes</span>
+                    <strong>Your notes:</strong> <span class="preserve-linebreaks">@Model.Order.AllNotes</span>
                 </div>
             }
         </div>

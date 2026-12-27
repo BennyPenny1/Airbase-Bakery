@@ -135,7 +135,7 @@ public class PlainMessagesTests
             await db.SaveChangesAsync();
         });
 
-        (await TextAsync(owner, "/Owner")).Should().Contain("custom request needs a price").And.Contain("waiting for you</span>");
+        (await TextAsync(owner, "/Owner")).Should().Contain("request needs a price").And.Contain("waiting for you</span>");
         (await TextAsync(owner, "/Owner/Settings")).Should().Contain("waiting for you</span>", "every admin page shows it");
     }
 

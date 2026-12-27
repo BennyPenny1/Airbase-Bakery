@@ -39,7 +39,7 @@
         }
         document.querySelectorAll('[data-date-only]').forEach(el => { el.hidden = !isDate; });
         document.querySelectorAll('[data-date-smallest]').forEach(input => { input.dataset.smallest = isDate ? input.dataset.dateSmallest : 0; });
-        if (heading) heading.textContent = isDate ? 'Request a custom pickup date' : 'Next order request';
+        if (heading) heading.textContent = isDate ? 'Request a private pickup' : 'Custom bake request';
         if (introLead) {
             introLead.textContent = isDate
                 ? "Need something baked for a date that isn't on the pickup schedule? Let me know the day you're hoping for and what you'd like."
@@ -47,16 +47,16 @@
         }
         if (introBody) {
             introBody.textContent = isDate
-                ? 'Private pickup dates are subject to availability and may include an additional service fee, which will always be shown clearly in your quote before you pay.'
+                ? 'Private pickups are subject to availability and may include an additional service fee, which will always be shown clearly in your quote before you pay.'
                 : "This is a request, not a confirmed order, and nothing is charged. Final flavors and quantities on the next pickup date may vary based on overall demand.";
         }
-        if (descLabel) descLabel.textContent = isDate ? 'Custom bake or notes' : 'Custom flavor or bake idea';
+        if (descLabel) descLabel.textContent = isDate ? 'Custom bake or notes' : 'Custom bake idea';
         if (descInput) {
             descInput.placeholder = isDate
-                ? 'A custom flavor or decoration, your preferred time, or event details'
-                : 'Want a custom flavor or twist on the lineup? Share your idea here.';
+                ? 'A custom bake or decoration, your preferred time, or event details'
+                : 'Want a custom bake or a twist on the lineup? Share your idea here.';
         }
-        if (submitLabel) submitLabel.textContent = isDate ? 'Send date request' : 'Send next order request';
+        if (submitLabel) submitLabel.textContent = isDate ? 'Send private pickup request' : 'Send custom bake request';
     }
 
     // "4 of 12 bakes", next to the smallest order for a private pickup date.

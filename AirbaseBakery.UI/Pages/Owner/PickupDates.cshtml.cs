@@ -106,7 +106,7 @@ public class PickupDatesModel(
             page.TempData.Success(paying > 0
                 ? $"Orders stopped for {Format.LongDate(day.Date)}. {Format.Count(paying, "customer")} {(paying == 1 ? "is" : "are")} still paying, so your final baking list comes once they're done, within the hour."
                 : summarySent
-                ? $"Orders stopped for {Format.LongDate(day.Date)}. Your baking list is ready in the Bake planner."
+                ? $"Orders stopped for {Format.LongDate(day.Date)}. Your bake list is ready under Prepare."
                 : await db.Orders.AnyAsync(o => o.PickupDate == day.Date && o.PaymentStatus == PaymentStatuses.Refunding)
                 ? $"Orders stopped for {Format.LongDate(day.Date)}. A refund is still being checked, so your final baking list comes once that's settled, within the hour."
                 : $"Orders stopped for {Format.LongDate(day.Date)}. The bake planner has your final list.");
@@ -161,7 +161,7 @@ public class PickupDatesModel(
             {
                 if (await db.CustomRequests.AnyAsync(r => r.Id == request.Id && r.Status == CustomRequestStatuses.Quoted))
                 {
-                    problems.Add($"{request.Name}'s custom order is being paid for right now, so it was not cancelled. If it shows up in Orders, refund it there.");
+                    problems.Add($"{request.Name}'s request is being paid for right now, so it was not cancelled. If it shows up in Orders, refund it there.");
                 }
 
                 continue;
@@ -171,7 +171,7 @@ public class PickupDatesModel(
             await db.CustomRequests.Where(r => r.Id == request.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.OwnerResponse, note));
             if (!await notifications.SendCustomDeclinedToCustomerAsync(request.Id))
             {
-                problems.Add($"{request.Name}'s unpaid custom order was cancelled, but the email didn't send. Please tell them yourself: {request.Email}");
+                problems.Add($"{request.Name}'s unpaid request was cancelled, but the email didn't send. Please tell them yourself: {request.Email}");
             }
         }
 
@@ -194,7 +194,7 @@ public class PickupDatesModel(
         problems.InsertRange(0, notRefunded.GroupBy(x => x.Why).Select(same =>
             $"{Format.Count(same.Count(), "order")} still {(same.Count() == 1 ? "needs" : "need")} a refund ({string.Join(", ", same.Select(x => "#" + x.Id))}). {same.Key}"));
         string done = (refunded == 0 ? string.Empty : $" {refunded} order{(refunded == 1 ? " was" : "s were")} refunded.") +
-                      (cancelled == 0 ? string.Empty : $" {cancelled} unpaid custom order{(cancelled == 1 ? " was" : "s were")} cancelled.");
+                      (cancelled == 0 ? string.Empty : $" {cancelled} unpaid request{(cancelled == 1 ? " was" : "s were")} cancelled.");
         if (notRefunded.Count > 0)
         {
             // Not finished, so nothing on the page may look as if it were.
@@ -221,7 +221,7 @@ public class PickupDatesModel(
         {
             [] => null,
             _ when open.Any(o => o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Pending) =>
-                $"A custom order for {Format.LongDate(date)} is waiting for payment. Call the day off to cancel it, or change its price and day in Custom requests.",
+                $"A request for {Format.LongDate(date)} is waiting for payment. Call the day off to cancel it, or change its price and day in Requests.",
             _ when open.Any(o => o.PaymentStatus == PaymentStatuses.Pending) =>
                 $"Someone is paying for {Format.LongDate(date)} right now. Try again in half an hour, or call the day off.",
             _ => $"A refund for {Format.LongDate(date)} is still going through. Try again in a few minutes."

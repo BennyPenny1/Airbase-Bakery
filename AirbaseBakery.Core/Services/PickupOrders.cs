@@ -29,14 +29,15 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         string? customerNotes,
         string? promoCode,
         CancellationToken cancellationToken = default,
-        GuestDetails? guest = null)
+        GuestDetails? guest = null,
+        IReadOnlyCollection<(int ProductId, ItemNote Note)>? itemNotes = null)
     {
         await StockGate.WaitAsync(cancellationToken);
         try
         {
             if (!db.Database.IsSqlServer())
             {
-                return await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, cancellationToken);
+                return await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, itemNotes, cancellationToken);
             }
 
             // SQL Server means there may be several web servers, so the database has to serialize this step too.
@@ -45,7 +46,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                 await using var transaction = await db.Database.BeginTransactionAsync(
                     System.Data.IsolationLevel.Serializable,
                     cancellationToken);
-                Order order = await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, cancellationToken);
+                Order order = await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, itemNotes, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return order;
             });
@@ -63,6 +64,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         string? customerNotes,
         string? promoCode,
         GuestDetails? guest,
+        IReadOnlyCollection<(int ProductId, ItemNote Note)>? itemNotes,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(customerId) ||
@@ -155,7 +157,8 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                     UnitPriceCents = x.UnitPriceCents,
                     Quantity = x.Quantity,
                     LineTotalCents = x.LineTotalCents,
-                    UnitCostCents = unitCosts.GetValueOrDefault(x.ProductId)
+                    UnitCostCents = unitCosts.GetValueOrDefault(x.ProductId),
+                    Notes = ItemNote.Clean(itemNotes?.Where(n => n.ProductId == x.ProductId).Select(n => n.Note), x.Quantity)
                 })
                 .ToList()
         };

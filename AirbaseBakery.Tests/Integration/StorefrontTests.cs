@@ -24,7 +24,7 @@ public partial class StorefrontTests
             .And.Contain("$4.25")
             .And.NotContain("Hidden roll")
             .And.NotContain("Unpriced roll")
-            .And.Contain("Request for next order");
+            .And.Contain("Request a custom bake");
     }
 
     [Test]
@@ -68,7 +68,7 @@ public partial class StorefrontTests
 
         (await factory.CreateBrowser().GetStringAsync("/")).Should()
             .Contain("Maple pecan")
-            .And.Contain("Request for next order")
+            .And.Contain("Request a custom bake")
             .And.NotContain("Add to cart", "nothing can be ordered until a pickup date is open");
     }
 

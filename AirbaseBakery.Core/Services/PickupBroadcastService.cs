@@ -26,7 +26,10 @@ public sealed record EmailDraft(
     IReadOnlyList<Product>? PromoBakes = null)
 {
     /// <summary>The button when nothing can be ordered from the shop. It goes to the custom order form instead.</summary>
-    public const string CustomOrderLabel = "Ask about a custom order";
+    public const string RequestLabel = "Send me a request";
+
+    /// <summary>What <see cref="RequestLabel"/> said before. Saved emails can still have it.</summary>
+    public const string OldRequestLabel = "Ask about a custom order";
 
     public bool IsForPaidCustomers => Audience == CampaignAudiences.PaidCustomers;
 
@@ -563,7 +566,7 @@ public class PickupBroadcastService(
     }
 
     private static string ShopUrl(string origin, EmailDraft draft, PickupDaySnapshot? pickupDay) =>
-        draft.CtaLabel == EmailDraft.CustomOrderLabel ? $"{origin}/CustomRequest?reason=date" : CatalogUrl(origin, pickupDay);
+        draft.CtaLabel is EmailDraft.RequestLabel or EmailDraft.OldRequestLabel ? $"{origin}/CustomRequest?reason=date" : CatalogUrl(origin, pickupDay);
 
     /// <summary>A season's code with the bakes it is for, or null once it stopped working.</summary>
     internal async Task<(PromoCode? Promo, List<Product> Bakes)> SeasonPromoAsync(string? code, CancellationToken cancellationToken)

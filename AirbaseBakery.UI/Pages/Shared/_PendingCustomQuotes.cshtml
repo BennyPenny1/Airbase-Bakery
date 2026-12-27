@@ -37,7 +37,7 @@
     }
 }
 
-<section class="mb-4" aria-label="Approved custom orders awaiting payment">
+<section class="mb-4" aria-label="Approved requests awaiting payment">
     <div class="d-flex flex-column gap-3">
         @foreach (CustomRequest quote in pendingQuotes)
         {
@@ -50,11 +50,11 @@
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="status-pill status-Quoted">Approved &amp; ready to pay</span>
                             <span class="status-pill status-@quote.RequestType">
-                                @(isCustomDate ? "Custom Pickup Date" : "Custom Bake")
+                                @(isCustomDate ? "Private pickup" : "Custom bake")
                             </span>
                         </div>
                         <h2 class="h4 mb-1">
-                            Custom order for @Format.LongDate(order.PickupDate)
+                            Request for @Format.LongDate(order.PickupDate)
                         </h2>
                         <div class="d-flex flex-wrap align-items-center gap-3 small mt-2">
                             @if (!string.IsNullOrWhiteSpace(quote.ApprovedPickupWindow))

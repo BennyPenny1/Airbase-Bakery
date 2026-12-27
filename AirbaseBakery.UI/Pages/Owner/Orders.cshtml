@@ -8,7 +8,10 @@
 }
 <header class="owner-page-header">
     <h1 class="owner-page-title">Orders</h1>
-    <partial name="_OrderNav" model="Model.PickupDate is null ? Model.Tab ?? string.Empty : string.Empty"/>
+    @if (Model.Run is null)
+    {
+        <partial name="_OrderNav" model="Model.Tab ?? string.Empty"/>
+    }
 </header>
 
 @if (Model.Tab == OrdersModel.Payments)
@@ -149,28 +152,6 @@
         }
     </p>
 }
-@if (Model.PrepSummary.Count > 0 && Model.PickupDate is { } prepDay)
-{
-    <section class="order-prep" aria-labelledby="order-prep-heading">
-        <div class="order-prep__top">
-            <h2 class="h5 mb-0" id="order-prep-heading">To bake for @Format.ShortDate(prepDay)</h2>
-            <div class="order-prep__links d-print-none">
-                <button type="button" class="btn btn-link btn-sm px-0" data-print>Print this list</button>
-                @if (Model.PickupDayId is { } pickupDayId)
-                {
-                    <a class="btn btn-link btn-sm px-0" asp-page="/Owner/Emails" asp-route-pickupDayId="@pickupDayId" asp-route-audience="@CampaignAudiences.PaidCustomers">Email everyone</a>
-                }
-            </div>
-        </div>
-        <ul class="order-prep__bakes">
-            @foreach ((string productName, int totalQty) in Model.PrepSummary)
-            {
-                <li><strong class="tabular-nums">@totalQty</strong> @productName</li>
-            }
-        </ul>
-    </section>
-}
-
 @if (Model.Orders.Count == 0)
 {
     <div class="panel text-center text-muted">@(Model.PickupDate is not null ? "No paid pickups on this day." : Model.Tab == OrdersModel.All ? (string.IsNullOrWhiteSpace(Model.Search) ? "No orders yet." : "No orders match that.") : Model.Tab == OrdersModel.NoCost ? "Every order has its costs. Nothing to fix." : Model.Tab == OrdersModel.Late || Model.Tab == OrdersModel.Untold ? "Nothing here right now." : "No pickup dates yet.")</div>
@@ -188,6 +169,10 @@
                     <form method="post" asp-page-handler="DayCollected" asp-route-day="@Format.Iso(pickupDay)" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
                         <button class="btn btn-sm btn-outline-primary" data-confirm="Mark every open order for @Format.MonthDay(pickupDay) picked up?">Everyone picked up</button>
                     </form>
+                }
+                @if (group.Key is null && Model.PickupDayId is { } pickupDayId)
+                {
+                    <a class="btn btn-sm btn-link" asp-page="/Owner/Emails" asp-route-pickupDayId="@pickupDayId" asp-route-audience="@CampaignAudiences.PaidCustomers">Email everyone</a>
                 }
                 @if (open > 0 && Model.PickupDate is not null)
                 {
@@ -209,7 +194,7 @@
                         <span class="order-row__number tabular-nums">Order #@order.Id</span>
                         @if (order.IsCustomOrder)
                         {
-                            <span class="status-pill status-CustomBake">Custom order</span>
+                            <span class="status-pill status-CustomBake">@Model.RequestKinds[order.Id]</span>
                         }
                         @if (!isPaid)
                         {
@@ -234,9 +219,9 @@
                     {
                         <p class="fw-semibold mb-0">Pack a free gift: @order.GiftName</p>
                     }
-                    @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
+                    @if (order.AllNotes is not null)
                     {
-                        <p class="order-row__note preserve-linebreaks">@order.CustomerNotes</p>
+                        <p class="order-row__note preserve-linebreaks">@order.AllNotes</p>
                     }
                 </div>
                 @if (isOpen)

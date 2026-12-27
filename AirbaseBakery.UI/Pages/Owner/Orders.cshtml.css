@@ -9,12 +9,6 @@
     max-width: 15rem;
 }
 
-/* What to bake for the date, on one line where it fits */
-.order-prep {
-    margin-bottom: var(--sp-6);
-}
-
-.order-prep__top,
 .order-group__top {
     display: flex;
     flex-wrap: wrap;
@@ -25,29 +19,9 @@
     border-bottom: var(--hairline) solid var(--color-primary);
 }
 
-.order-prep__bakes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-1) var(--sp-6);
-    margin: 0;
-    padding: var(--sp-3) 0 0;
-    list-style: none;
-}
-
-.order-prep__bakes strong {
-    margin-right: var(--sp-1);
-    font-family: var(--font-1);
-    font-size: var(--text-h3);
-}
-
 /* The orders, one row each: who, what, and what to do next */
 .order-group {
     margin-bottom: var(--sp-10);
-}
-
-.order-prep__links {
-    display: flex;
-    gap: var(--sp-5);
 }
 
 .order-group__do,

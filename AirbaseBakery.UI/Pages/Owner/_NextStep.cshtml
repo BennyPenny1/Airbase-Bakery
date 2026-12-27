@@ -1,0 +1,17 @@
+@* The way on to the next step of the pickup date, at the end of a step's page. *@
+@using AirbaseBakery.UI.Infrastructure
+@model PickupRun
+@{
+    (string Text, string Page)? next = Model.Step switch
+    {
+        PickupStep.Bake => ("Next: box the orders", "/Owner/Labels"),
+        PickupStep.Labels => ("Next: pickup", "/Owner/VerifyOrder"),
+        _ => null
+    };
+}
+@if (Model.Date is { Orders: > 0 } date && next is { } step)
+{
+    <p class="next-step d-print-none">
+        <a class="btn btn-primary" asp-page="@step.Page" asp-route-date="@Format.Iso(date.Date)">@step.Text <span aria-hidden="true">&rarr;</span></a>
+    </p>
+}

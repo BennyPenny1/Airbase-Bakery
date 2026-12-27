@@ -3,7 +3,7 @@
 @using AirbaseBakery.UI.Controllers
 @model AirbaseBakery.UI.Pages.Owner.PlannerModel
 @{
-    ViewData["Title"] = "Bake planner";
+    ViewData["Title"] = "Bake list";
     var selected = Model.Selected;
     ShoppingList shopping = Model.Shopping;
     static string HaveItId(GroceryItem item) => "have-" + $"{item.Name} {item.Unit}".ToLowerInvariant().Replace(' ', '-');
@@ -11,20 +11,19 @@
 
 <header class="owner-page-header d-print-none">
     <div>
-        <h1 class="owner-page-title">Bake planner</h1>
+        <h1 class="owner-page-title">Bake list</h1>
     </div>
     @if (selected is not null)
     {
         <div class="d-flex flex-wrap gap-2">
             @if (Model.TotalRollsToBake > 0)
             {
-                <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Kitchen" asp-route-date="@Format.Iso(selected.PickupDay.Date)">Kitchen mode</a>
+                <a class="btn btn-primary btn-sm" asp-page="/Owner/Kitchen" asp-route-date="@Format.Iso(selected.PickupDay.Date)">Kitchen mode</a>
             }
-            <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" data-print>
+            <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-print>
                 <icon name="clipboard-list" size="15"/>
                 <span>Print</span>
             </button>
-            <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Cookbook">Cookbook</a>
             @if (!selected.IsPrivate)
             {
                 <a class="btn btn-outline-primary btn-sm"
@@ -38,20 +37,22 @@
 </header>
 
 <partial name="_PickupBar" model="Model.Run"/>
-<partial name="_AiSetup" model="Model.Ai"/>
 
 @if (selected is null)
 {
     <section class="panel text-center py-5">
         <h2 class="h4 mb-2">No pickup dates yet</h2>
         <p class="text-muted mx-auto mb-4 text-measure">
-            Add a pickup date and your orders turn into a baking list and a shopping list here.
+            Add a pickup date and your orders turn into a bake list and a shopping list here.
         </p>
         <a class="btn btn-primary d-inline-flex align-items-center gap-2" asp-page="/Owner/PickupDateWizard">
             <icon name="plus" size="17"/>
             <span>Add a pickup date</span>
         </a>
     </section>
+    <div class="mt-4">
+        <partial name="_AiSetup" model="Model.Ai"/>
+    </div>
     return;
 }
 
@@ -86,158 +87,29 @@
     </div>
 </div>
 
-<!-- Prominent Ordering Status Banner -->
-@{
-    string bannerClass = Model.OrderingStatus switch
-    {
-        PlannerModel.OrderingStatusState.StoppedManually => "is-stopped",
-        PlannerModel.OrderingStatusState.CutoffPassed => "is-closed",
-        _ => "is-open"
-    };
-}
-<section class="planner-status-banner @bannerClass mb-4" aria-labelledby="planner-status-heading">
-    <div class="planner-status-top">
-        <div class="min-w-0">
-            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                @if (Model.OrderingStatus == PlannerModel.OrderingStatusState.StoppedManually)
-                {
-                    <span class="status-pill status-SoldOut">
-                        <icon name="lock" size="13"/>
-                        <span>You stopped orders</span>
-                    </span>
-                }
-                else if (Model.OrderingStatus == PlannerModel.OrderingStatusState.CutoffPassed)
-                {
-                    <span class="status-pill status-Collected">
-                        <icon name="clock" size="13"/>
-                        <span>Orders closed</span>
-                    </span>
-                }
-                else
-                {
-                    <span class="status-pill @Model.DateStatus.Pill">@Model.DateStatus.Text</span>
-                }
-                @if (!selected.PickupDay.IsPublished)
-                {
-                    <span class="status-pill status-Draft">Hidden</span>
-                }
-                <span class="small d-print-none">@(Model.OrderingStatus == PlannerModel.OrderingStatusState.Open ? (selected.IsSoldOut ? "If someone cancels, those go back on sale." : "Numbers can still change.") : Model.StillPaying > 0 ? $"{Format.Count(Model.StillPaying, "customer")} still paying, so these can go up a little." : "These are your final numbers.")</span>
-            </div>
-
-            <h2 id="planner-status-heading" class="h4 mb-1">
-                @Format.LongDate(selected.PickupDay.Date)
-                @if (!string.IsNullOrWhiteSpace(selected.PickupDay.Title))
-                {
-                    <span class="fw-normal text-muted fs-6">· @selected.PickupDay.Title</span>
-                }
-            </h2>
-
-            <div class="planner-meta-chips">
-                <span class="planner-meta-chip">
-                    <icon name="calendar" size="14"/>
-                    <span>@(string.IsNullOrWhiteSpace(selected.PickupDay.PickupWindow) ? "No hours set" : selected.PickupDay.PickupWindow)</span>
-                </span>
-                @if (!string.IsNullOrWhiteSpace(selected.PickupDay.Location))
-                {
-                    <span class="planner-meta-chip">
-                        <icon name="map-pin" size="14"/>
-                        <span>@selected.PickupDay.Location</span>
-                    </span>
-                }
-                @if (selected.PickupDay.OrderCutoffDate is { } cutoff)
-                {
-                    <span class="planner-meta-chip">
-                        <icon name="clock" size="14"/>
-                        <span>Last day to order: <strong>@Format.Date(cutoff)</strong></span>
-                    </span>
-                }
-                @if (selected.PickupDay.FreeRefundDeadlineDate is { } refundDeadline)
-                {
-                    <span class="planner-meta-chip">
-                        <icon name="refund" size="14"/>
-                        <span>Customers can cancel until <strong>@Format.Date(refundDeadline)</strong></span>
-                    </span>
-                }
-            </div>
-        </div>
-
-        <div class="planner-status-actions d-print-none">
-            @if (Model.OrderingStatus == PlannerModel.OrderingStatusState.Open)
-            {
-                <form method="post" asp-page-handler="ToggleOrdersClosed">
-                    <input type="hidden" name="pickupDayId" value="@selected.PickupDay.Id"/>
-                    <input type="hidden" name="closed" value="true"/>
-                    <button type="submit"
-                            class="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-                            data-confirm="Stop taking orders for @Format.LongDate(selected.PickupDay.Date)? The orders you have stay. You can start again any time.">
-                        <icon name="lock" size="16"/>
-                        <span>Stop taking orders</span>
-                    </button>
-                </form>
-            }
-            else if (Model.OrderingStatus == PlannerModel.OrderingStatusState.StoppedManually)
-            {
-                <form method="post" asp-page-handler="ToggleOrdersClosed">
-                    <input type="hidden" name="pickupDayId" value="@selected.PickupDay.Id"/>
-                    <input type="hidden" name="closed" value="false"/>
-                    <button type="submit" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
-                        <icon name="check" size="16"/>
-                        <span>Take orders again</span>
-                    </button>
-                </form>
-            }
-        </div>
-    </div>
-
-    <div class="planner-kpi-strip tabular-nums">
-        <div class="planner-kpi">
-            <span class="planner-kpi-label">To bake</span>
-            <strong class="planner-kpi-value">@Model.TotalRollsToBake</strong>
-            @if (Model.CustomRollsToBake > 0)
-            {
-                <span class="planner-kpi-sub">@Model.RegularRollsToBake regular · @Model.CustomRollsToBake custom</span>
-            }
-            else if (selected.TotalStockLimit is int lim)
-            {
-                <span class="planner-kpi-sub">of @lim you can make</span>
-            }
-            else
-            {
-                <span class="planner-kpi-sub">no limit set</span>
-            }
-        </div>
-        <div class="planner-kpi">
-            <span class="planner-kpi-label">Paid orders</span>
-            <strong class="planner-kpi-value">@Model.TotalPaidOrderCount</strong>
-            @if (Model.CustomPaidOrderCount > 0)
-            {
-                <span class="planner-kpi-sub">@Model.RegularPaidOrderCount regular · @Model.CustomPaidOrderCount custom</span>
-            }
-        </div>
-        <div class="planner-kpi">
-            <span class="planner-kpi-label">Still for sale</span>
-            <strong class="planner-kpi-value">@(selected.TotalRemaining is int rem ? rem.ToString() : "No limit")</strong>
-            <span class="planner-kpi-sub">@(selected.TotalRemaining.HasValue ? "left" : "keep selling")</span>
-        </div>
-        <div class="planner-kpi" id="planner-to-buy">
-            <span class="planner-kpi-label">Things to buy</span>
-            <strong class="planner-kpi-value">@shopping.Count</strong>
-            <span class="planner-kpi-sub">@(shopping.Groups.Count > 0 ? $"in {Format.Count(shopping.Groups.Count, "aisle")}" : shopping.AtHome.Count > 0 ? "you have everything" : "add recipes to see these")</span>
-        </div>
-    </div>
-
-</section>
-
-<!-- 1. Baking Breakdown -->
-<section class="panel mb-4" aria-labelledby="baking-breakdown-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+<!-- 1. Order summary -->
+<section class="panel mb-4" aria-labelledby="bake-list-heading">
+    <div class="bake-list__top">
         <div>
-            <h2 id="baking-breakdown-heading" class="h5 mb-0">What to bake for @Format.ShortDate(selected.PickupDay.Date)</h2>
-            <p class="small text-muted mb-0">Everything people have paid for, custom orders included.</p>
+            <h2 id="bake-list-heading" class="h4 mb-1">Order summary for @Format.ShortDate(selected.PickupDay.Date)</h2>
+            <p class="bake-list__status small mb-0 d-print-none">
+                <span class="status-pill @Model.DateStatus.Pill">@Model.DateStatus.Text</span>
+                <span>@(Model.OrderingStatus != PlannerModel.OrderingStatusState.Open
+                          ? Model.StillPaying > 0 ? $"{Format.Count(Model.StillPaying, "customer")} still paying, so these can go up a little." : "These are your final numbers."
+                          : selected.IsSoldOut ? "If someone cancels, those go back on sale."
+                          : selected.PickupDay.OrderCutoffDate is { } cutoff ? $"Numbers can change until {Format.ShortDate(cutoff)}." : "Numbers can still change.")</span>
+            </p>
         </div>
-        <span class="small text-muted tabular-nums">
-            <strong class="text-body">@Model.ToBake</strong> in total
-        </span>
+        @if (!selected.IsPrivate && Model.OrderingStatus != PlannerModel.OrderingStatusState.CutoffPassed)
+        {
+            bool isOpen = Model.OrderingStatus == PlannerModel.OrderingStatusState.Open;
+            <form method="post" class="d-print-none" asp-page-handler="ToggleOrdersClosed">
+                <input type="hidden" name="pickupDayId" value="@selected.PickupDay.Id"/>
+                <input type="hidden" name="closed" value="@(isOpen ? "true" : "false")"/>
+                <button type="submit" class="btn btn-outline-primary btn-sm"
+                        data-confirm="@(isOpen ? $"Stop taking orders for {Format.LongDate(selected.PickupDay.Date)}? The orders you have stay. You can start again any time." : null)">@(isOpen ? "Stop taking orders" : "Take orders again")</button>
+            </form>
+        }
     </div>
 
     @if (Model.BakingBreakdown.Count == 0)
@@ -246,155 +118,41 @@
     }
     else
     {
-        <div class="table-responsive">
-            <table class="table align-middle mb-0 planner-breakdown-table">
-                <thead>
-                <tr>
-                    <th scope="col">Bake</th>
-                    <th scope="col" class="text-end text-nowrap">To bake</th>
-                    <th scope="col" class="text-end text-nowrap">Still for sale</th>
-                    <th scope="col" class="text-end d-print-none">Recipe</th>
-                </tr>
-                </thead>
-                <tbody>
-                @foreach (var row in Model.BakingBreakdown)
-                {
-                    <tr>
-                        <td>
-                            <div class="d-flex align-items-center gap-2 min-w-0">
-                                @if (!string.IsNullOrWhiteSpace(row.ImagePath))
-                                {
-                                    <img src="@MediaController.MediaUrl(row.ImagePath, 160)" alt="" class="planner-flavor-thumb d-print-none"/>
-                                }
-                                else
-                                {
-                                    <span class="planner-flavor-thumb planner-flavor-blank d-print-none"><icon name="bake" size="20"/></span>
-                                }
-                                <div class="min-w-0">
-                                    <div class="fw-semibold">@row.ProductName</div>
-                                    @if (!row.IsOnMenu)
-                                    {
-                                        <span class="status-pill @(row.RegularRolls > 0 ? "status-Hidden" : "status-CustomBake") mt-1">@(row.RegularRolls > 0 ? "Off the lineup now" : "Custom order")</span>
-                                    }
-                                    else if (row.CustomRolls > 0)
-                                    {
-                                        <span class="small text-muted tabular-nums">incl. @row.CustomRolls custom</span>
-                                    }
-                                </div>
-                            </div>
-                        </td>
-                        <td class="text-end tabular-nums">
-                            <span class="planner-roll-total @(row.TotalRolls == 0 ? "text-muted" : string.Empty)">@row.TotalRolls</span>
-                            @if (row.CustomRolls > 0 && row.RegularRolls > 0)
-                            {
-                                <div class="small text-muted">@row.RegularRolls regular, @row.CustomRolls custom</div>
-                            }
-                        </td>
-                        <td class="text-end tabular-nums text-nowrap">
-                            @if (row.StockLimit is int limit && row.RemainingStock is int rowRem)
-                            {
-                                <span class="status-pill @(rowRem <= 0 ? "status-SoldOut" : rowRem <= 6 ? "status-LowStock" : "status-InStock")">
-                                    @(rowRem <= 0 ? "Sold out" : $"{rowRem} / {limit} left")
-                                </span>
-                            }
-                            else if (row.IsOnMenu && row.RemainingStock is <= 0)
-                            {
-                                <span class="status-pill status-SoldOut">Sold out</span>
-                            }
-                            else if (row.IsOnMenu)
-                            {
-                                <span class="text-muted small">No limit</span>
-                            }
-                            else
-                            {
-                                <span class="text-muted small">@(row.RegularRolls > 0 ? "Not for sale" : "Custom only")</span>
-                            }
-                        </td>
-                        <td class="text-end text-nowrap d-print-none">
-                            @if (row.ProductId is int prodId)
-                            {
-                                if (row.HasRecipe)
-                                {
-                                    <div class="d-inline-flex align-items-center gap-2">
-                                        <a class="btn btn-outline-primary btn-sm"
-                                           asp-page="/Owner/BakeRecipe"
-                                           asp-route-id="@prodId" asp-route-returnUrl="@(Model.HttpContext.Request.Path + Model.HttpContext.Request.QueryString)">Edit recipe</a>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="d-inline-flex align-items-center gap-2">
-                                        <a class="btn btn-outline-primary btn-sm"
-                                           asp-page="/Owner/BakeRecipe"
-                                           asp-route-id="@prodId" asp-route-returnUrl="@(Model.HttpContext.Request.Path + Model.HttpContext.Request.QueryString)">Add recipe</a>
-                                    </div>
-                                }
-                            }
-                            else
-                            {
-                                <span class="small text-muted">Custom item</span>
-                            }
-                        </td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
+        <ul class="bake-list">
+            @foreach (PlannerModel.BakeBreakdownRow row in Model.BakingBreakdown.OrderBy(r => r.TotalRolls == 0))
+            {
+                <li class="bake-row @(row.TotalRolls == 0 ? "bake-row--none" : null)">
+                    <strong class="bake-row__count tabular-nums">@row.TotalRolls</strong>
+                    <div class="bake-row__main">
+                        <h3 class="bake-row__name">@row.ProductName</h3>
+                        @if (!row.IsOnMenu)
+                        {
+                            <span class="small text-muted">@(row.RegularRolls > 0 ? "Off the lineup now" : "Requested")</span>
+                        }
+                        else if (row.CustomRolls > 0)
+                        {
+                            <span class="small text-muted tabular-nums">@row.CustomRolls of them for requests</span>
+                        }
+                        <partial name="_BakeNotes" model="row.Notes"/>
+                    </div>
+                    <div class="bake-row__side small d-print-none">
+                        @if (row.IsOnMenu && Model.OrderingStatus == PlannerModel.OrderingStatusState.Open && row.RemainingStock is { } left)
+                        {
+                            <span class="text-muted tabular-nums">@(left <= 0 ? "Sold out" : $"{left} left to sell")</span>
+                        }
+                        @if (row.ProductId is { } bakeId)
+                        {
+                            <a asp-page="/Owner/BakeRecipe" asp-route-id="@bakeId" asp-route-returnUrl="@(Model.Request.Path + Model.Request.QueryString)">@(row.HasRecipe ? "Recipe" : "Add recipe")</a>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
     }
 </section>
 
-
-<!-- 2. What to make: one ticket for each dough, filling and icing -->
-@if (Model.Tickets.Count > 0)
-{
-    <section class="panel mb-4" id="tickets" aria-labelledby="tickets-heading" data-planner-tickets data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-            <div>
-                <h2 id="tickets-heading" class="h5 mb-1">What to make for @Format.ShortDate(selected.PickupDay.Date)</h2>
-                <p class="small text-muted mb-0">Every dough, filling and icing these orders need.</p>
-            </div>
-            <div class="d-flex align-items-center gap-2 d-print-none">
-                <span class="status-pill status-Collected tabular-nums" data-grocery-progress>0 of @Model.Tickets.Count made</span>
-                <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none p-0" data-grocery-reset hidden>Uncheck all</button>
-            </div>
-        </div>
-        <div class="ticket-grid">
-            @foreach (BakeTicket ticket in Model.Tickets)
-            {
-                <article class="ticket" data-grocery-item="@ticket.Key">
-                    <label class="ticket-top">
-                        <input type="checkbox" class="form-check-input grocery-checkbox" data-grocery-check="@ticket.Key"/>
-                        <span class="min-w-0">
-                            <span class="ticket-kind">@(ticket.Kind ?? (ticket.IsWhole ? "Whole recipe" : "Only in this bake"))</span>
-                            <strong class="ticket-name">@ticket.Name</strong>
-                            <strong class="ticket-count tabular-nums">@ticket.Count</strong>
-                        </span>
-                    </label>
-                    @if (ticket.Lines.Count == 0)
-                    {
-                        <p class="small text-muted ticket-for">No ingredients yet.</p>
-                    }
-                    else
-                    {
-                        <ul class="ticket-lines list-unstyled mb-0">
-                            @foreach (var (name, amount, unit) in ticket.Lines)
-                            {
-                                <li><span>@name</span> <strong class="tabular-nums">@Measures.ToMeasure(amount, unit)</strong></li>
-                            }
-                        </ul>
-                    }
-                    @if (ticket.Kind is not null)
-                    {
-                        <p class="ticket-for tabular-nums">For @string.Join(", ", ticket.For.Select(f => $"{f.Rolls} {f.Bake}"))</p>
-                    }
-                </article>
-            }
-        </div>
-    </section>
-}
-
-<!-- 3. Aggregated Shopping / Grocery List -->
-<section class="panel" id="shopping-list" aria-labelledby="shopping-list-heading" data-planner-shopping data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
+<!-- 2. Shopping list -->
+<section class="panel mb-4" id="shopping-list" aria-labelledby="shopping-list-heading" data-planner-shopping data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3 shopping-top">
         <div>
             <h2 id="shopping-list-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
@@ -442,7 +200,7 @@
     @if (Model.CustomUnlinkedItemsCount > 0)
     {
         <div class="small text-muted mb-3">
-            Note: @Model.CustomUnlinkedItemsCount custom order item@(Model.CustomUnlinkedItemsCount == 1 ? "" : "s") @(Model.CustomUnlinkedItemsCount == 1 ? "is" : "are") not in your catalog. Remember to add what they need.
+            Note: @Model.CustomUnlinkedItemsCount custom bake@(Model.CustomUnlinkedItemsCount == 1 ? "" : "s") @(Model.CustomUnlinkedItemsCount == 1 ? "is" : "are") not in your catalog. Remember to add what they need.
         </div>
     }
 
@@ -502,7 +260,7 @@
                                 </label>
                                 <form method="post" class="d-print-none" asp-page-handler="HaveIt"
                                       hx-post="@Url.Page("/Owner/Planner", "HaveIt")" hx-target="#shopping-list" hx-select="#shopping-list"
-                                      hx-swap="outerHTML" hx-select-oob="#planner-to-buy">
+                                      hx-swap="outerHTML">
                                     <input type="hidden" name="name" value="@item.Name"/>
                                     <input type="hidden" name="haveIt" value="true"/>
                                     <input type="hidden" name="date" value="@Format.Iso(selected.PickupDay.Date)"/>
@@ -535,7 +293,7 @@
                             </span>
                             <form method="post" asp-page-handler="HaveIt"
                                   hx-post="@Url.Page("/Owner/Planner", "HaveIt")" hx-target="#shopping-list" hx-select="#shopping-list"
-                                  hx-swap="outerHTML" hx-select-oob="#planner-to-buy">
+                                  hx-swap="outerHTML">
                                 <input type="hidden" name="name" value="@item.Name"/>
                                 <input type="hidden" name="haveIt" value="false"/>
                                 <input type="hidden" name="date" value="@Format.Iso(selected.PickupDay.Date)"/>
@@ -548,6 +306,60 @@
         }
     }
 </section>
+
+<!-- 3. What to make: one ticket for each dough, filling and icing -->
+@if (Model.Tickets.Count > 0)
+{
+    <section class="panel" id="tickets" aria-labelledby="tickets-heading" data-planner-tickets data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+                <h2 id="tickets-heading" class="h5 mb-1">What to make for @Format.ShortDate(selected.PickupDay.Date)</h2>
+                <p class="small text-muted mb-0">Every dough, filling and icing these orders need.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2 d-print-none">
+                <span class="status-pill status-Collected tabular-nums" data-grocery-progress>0 of @Model.Tickets.Count made</span>
+                <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none p-0" data-grocery-reset hidden>Uncheck all</button>
+            </div>
+        </div>
+        <div class="ticket-grid">
+            @foreach (BakeTicket ticket in Model.Tickets)
+            {
+                <article class="ticket" data-grocery-item="@ticket.Key">
+                    <label class="ticket-top">
+                        <input type="checkbox" class="form-check-input grocery-checkbox" data-grocery-check="@ticket.Key"/>
+                        <span class="min-w-0">
+                            <span class="ticket-kind">@(ticket.Kind ?? (ticket.IsWhole ? "Whole recipe" : "Only in this bake"))</span>
+                            <strong class="ticket-name">@ticket.Name</strong>
+                            <strong class="ticket-count tabular-nums">@ticket.Count</strong>
+                        </span>
+                    </label>
+                    @if (ticket.Lines.Count == 0)
+                    {
+                        <p class="small text-muted ticket-for">No ingredients yet.</p>
+                    }
+                    else
+                    {
+                        <ul class="ticket-lines list-unstyled mb-0">
+                            @foreach (var (name, amount, unit) in ticket.Lines)
+                            {
+                                <li><span>@name</span> <strong class="tabular-nums">@Measures.ToMeasure(amount, unit)</strong></li>
+                            }
+                        </ul>
+                    }
+                    @if (ticket.Kind is not null)
+                    {
+                        <p class="ticket-for tabular-nums">For @string.Join(", ", ticket.For.Select(f => $"{f.Rolls} {f.Bake}"))</p>
+                    }
+                </article>
+            }
+        </div>
+    </section>
+}
+
+<partial name="_NextStep" model="Model.Run"/>
+<div class="mt-5">
+    <partial name="_AiSetup" model="Model.Ai"/>
+</div>
 
 @section Scripts {
     <script src="~/js/ai-setup.js" asp-append-version="true" defer></script>

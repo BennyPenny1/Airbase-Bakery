@@ -299,7 +299,7 @@ public class CustomRequestModel(
             {
                 ModelState.AddModelError(
                     "Input.CustomQuantity",
-                    $"A private pickup date needs at least {PrivateMinimum} bakes in all. You have {total}." +
+                    $"A private pickup needs at least {PrivateMinimum} bakes in all. You have {total}." +
                     (trimmedDescription.Length > 0 && customQuantity == 0 ? " If you'd like a custom bake, say how many." : string.Empty));
             }
         }

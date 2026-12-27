@@ -79,7 +79,7 @@ public class IndexModel(
             On(today, "order to hand over today", "orders to hand over today"),
             On(tomorrow, "order to make for tomorrow", "orders to make for tomorrow"),
             new(counts.Messages, "customer is waiting for a reply", "customers are waiting for a reply", "Reply", "/Owner/Messages"),
-            new(counts.Requests, "custom request needs a price", "custom requests need a price", "Set a price", "/Owner/CustomRequests"),
+            new(counts.Requests, "request needs a price", "requests need a price", "Set a price", "/Owner/CustomRequests"),
             new(counts.FailedEmails, "customer didn't get their order email", "customers didn't get their order email", "Send it", "/Owner/Orders?tab=email"),
             new(counts.Reviews, "review is waiting for you to approve it", "reviews are waiting for you to approve them", "Read it", "/Owner/SiteContent#testimonials"),
             new(overdue, "order from a past day isn't marked picked up", "orders from past days aren't marked picked up", "Check", "/Owner/Orders?tab=late"),
@@ -150,7 +150,7 @@ public class IndexModel(
             flavors,
             orders.Count,
             orders.Count(o => o.FulfillmentStatus == FulfillmentStatuses.Collected),
-            orders.Count(o => !string.IsNullOrWhiteSpace(o.CustomerNotes)));
+            orders.Count(o => o.AllNotes is not null));
     }
 
     private async Task<IReadOnlyList<SetupStep>> GetSetupAsync()

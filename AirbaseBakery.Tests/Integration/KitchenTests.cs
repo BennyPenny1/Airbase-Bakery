@@ -57,6 +57,108 @@ public class KitchenTests
     }
 
     [Test]
+    public async Task CustomerNotesShowWithEveryBakeInTheirOrder()
+    {
+        using StoreFactory factory = await WithOrderAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            Order first = await db.Orders.Include(o => o.Items).SingleAsync();
+            first.GuestName = "Icing Ivy";
+            first.CustomerNotes = "Icing on the side";
+            first.Items.First(i => i.ProductId != null).Notes = [new ItemNote(2, "Pecans on top")];
+            db.Orders.Add(new Order
+            {
+                CustomerId = "cust2", GuestName = "Unpaid Uma", CustomerNotes = "Extra pecans", PickupDate = StoreFactory.OpenPickupDate, PaymentStatus = PaymentStatuses.Pending,
+                Items = [new OrderItem { ProductId = first.Items.First(i => i.ProductId != null).ProductId, ProductName = "Classic Roll", Quantity = 6, UnitPriceCents = 500 }]
+            });
+            foreach (string customer in new[] { "cust3", "cust3", "cust4" })
+            {
+                db.Orders.Add(new Order
+                {
+                    CustomerId = customer, GuestName = "Twice Tia", GuestEmail = $"{customer}@example.com", CustomerNotes = "Nut allergy", PickupDate = StoreFactory.OpenPickupDate, PaymentStatus = PaymentStatuses.Paid,
+                    Items = [new OrderItem { ProductId = first.Items.First(i => i.ProductId != null).ProductId, ProductName = "Classic Roll", Quantity = 5, UnitPriceCents = 500, Notes = [new ItemNote(1, "Extra icing")] }]
+                });
+            }
+
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        foreach (string page in new[] { "/Owner/Planner?date=2099-01-01", Kitchen })
+        {
+            string html = await owner.GetStringAsync(page);
+            html.Should().Contain("Icing Ivy (24)").And.Contain("Icing Ivy (1)", "a bake outside the catalog has notes too")
+                .And.Contain(">2 of them: Pecans on top", "a note can be for just some of a bake")
+                .And.Contain("Icing on the side").And.NotContain("Extra pecans", "that order isn't paid")
+                .And.Contain("Twice Tia (10)", "one customer's orders go together").And.Contain(">2 of them: Extra icing")
+                .And.Contain("Twice Tia (5)", "someone else with the same name stays apart").And.Contain(">1 of them: Extra icing");
+        }
+        (await owner.GetStringAsync("/Owner/Labels?date=2099-01-01")).Should().Contain("2 of 24 Classic Roll: Pecans on top");
+        (await owner.GetStringAsync("/Owner/Kitchen?bake=1")).Should().NotContain("Icing on the side", "that isn't for anyone's order");
+    }
+
+    [Test]
+    public async Task TheMenuHasOneWayInAndEachStepLeadsToTheNext()
+    {
+        using StoreFactory factory = await WithOrderAsync();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string bake = await owner.GetStringAsync("/Owner/Planner");
+        bake.Should().Contain("<span>Fill orders</span>").And.Contain("Next: box the orders").And.Contain("See the order").And.NotContain("<span>Orders</span>");
+        (await owner.GetStringAsync("/Owner/Labels?date=2099-01-01")).Should().Contain("Next: pickup");
+    }
+
+    [Test]
+    public async Task PrivatePickupsAreListedTogetherOnTheirDateEvenBeforeTheyArePaid()
+    {
+        using StoreFactory factory = await WithOrderAsync();
+        var own = new DateOnly(2099, 3, 5);
+        await factory.WithDbAsync(async db =>
+        {
+            await AddAsync(new DateOnly(2099, 1, 1), "Paid Pat", PaymentStatuses.Paid, CustomRequestStatuses.Paid, "Main gate");
+            await AddAsync(new DateOnly(2099, 1, 1), "Baker Bo", PaymentStatuses.Paid, CustomRequestStatuses.Paid, null);
+            await AddAsync(new DateOnly(2099, 1, 1), "Unpaid Uma", PaymentStatuses.Pending, CustomRequestStatuses.Quoted, null);
+            await AddAsync(new DateOnly(2099, 1, 1), "Paid Quinn", PaymentStatuses.Paid, CustomRequestStatuses.Paid, "Library");
+            await AddAsync(own, "Waiting Wren", PaymentStatuses.Pending, CustomRequestStatuses.Quoted, "Chapel");
+            await AddAsync(own, "Declined Drew", PaymentStatuses.Pending, CustomRequestStatuses.RejectedByCustomer, "Nowhere");
+
+            async Task AddAsync(DateOnly date, string name, string payment, string status, string? place)
+            {
+                var request = new CustomRequest
+                {
+                    Name = name, Email = "private@example.com", Description = "Rolls", Status = status, CreatedAt = DateTimeOffset.UtcNow,
+                    ApprovedPickupDate = date, ApprovedPickupWindow = place is null ? null : "2:00 PM", ApprovedPickupLocation = place,
+                    RequestType = place is null ? CustomRequestTypes.CustomBake : CustomRequestTypes.CustomDate
+                };
+                db.CustomRequests.Add(request);
+                await db.SaveChangesAsync();
+                var order = new Order
+                {
+                    CustomerId = string.Empty, PickupDate = date, CreatedAt = DateTimeOffset.UtcNow, PaymentStatus = payment,
+                    IsCustomOrder = true, CustomRequestId = request.Id,
+                    Items = [new OrderItem { ProductName = "Party rolls", Quantity = 7, UnitPriceCents = 300 }]
+                };
+                db.Orders.Add(order);
+                await db.SaveChangesAsync();
+                request.OrderId = order.Id;
+                await db.SaveChangesAsync();
+            }
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        foreach (string page in new[] { "Planner?date", "Labels?date", "VerifyOrder?date", "Orders?pickupDate" })
+        {
+            (await owner.GetStringAsync($"/Owner/{page}=2099-01-01")).Should().Contain("Private pickups").And.Contain(">2 orders<", "a custom bake at the usual time is one of the usual orders")
+                .And.Contain("Paid Pat").And.Contain("Main gate").And.Contain("Paid Quinn").And.Contain("Library").And.Contain("Unpaid Uma").And.Contain("Not paid yet, so not counted")
+                .And.Contain("not paid yet", "its date can be chosen").And.NotContain("Waiting Wren");
+        }
+
+        (await owner.GetStringAsync("/Owner/Planner?date=2099-01-01")).Should().Contain("Party rolls");
+        (await owner.GetStringAsync("/Owner/Planner?date=2099-03-05")).Should().Contain("Waiting Wren").And.Contain("Chapel")
+            .And.Contain("Not paid yet, so not counted").And.NotContain("No orders<", "this date was never opened to everyone").And.NotContain("Declined Drew").And.NotContain("Party rolls");
+    }
+
+    [Test]
     public async Task OneBakeCanBeMadeInAnyNumber()
     {
         using StoreFactory factory = await WithOrderAsync();

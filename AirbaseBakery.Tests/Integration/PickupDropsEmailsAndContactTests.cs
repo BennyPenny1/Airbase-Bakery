@@ -268,7 +268,7 @@ public class PickupDropsEmailsAndContactTests
 
         string html = await guest.GetStringAsync("/CustomRequest?reason=date");
         html.Should()
-            .Contain("Request a custom pickup date")
+            .Contain("Request a private pickup")
             .And.Contain("Requested pickup date")
             .And.Contain("subject to availability")
             .And.Contain("service fee");
@@ -709,7 +709,7 @@ public class PickupDropsEmailsAndContactTests
         fakeEmail.Sent.Should().Contain(m => m.To == "customfan@example.com" && m.Subject.Contains("approved"));
 
         string ordersHtml = await customer.GetStringAsync("/Orders");
-        ordersHtml.Should().Contain("Custom order for").And.Contain("$66.00");
+        ordersHtml.Should().Contain("Request for").And.Contain("$66.00");
 
         string customOrderHtml = await customer.GetStringAsync($"/CustomOrder/{quoted.QuoteToken}");
         customOrderHtml.Should().Contain("Pistachio Cardamom Roll").And.Contain("once payment is received");
@@ -1198,7 +1198,7 @@ public class PickupDropsEmailsAndContactTests
             .Contain("Classic Roll")
             .And.Contain("lemon glaze");
         (await owner.GetStringAsync("/Owner/PickupDateWizard")).Should()
-            .Contain("Next-order requests")
+            .Contain("Custom bake requests")
             .And.Contain("Classic Roll (6)")
             .And.Contain("6 requested");
 

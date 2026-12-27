@@ -44,7 +44,7 @@
             <p class="next-bake__when">@bake.When</p>
             <h2 id="next-bake-heading" class="next-bake__date">@Format.ShortDate(bake.Day.PickupDay.Date)</h2>
             <p class="mb-0">
-                @(bake.Day.IsPrivate ? "Custom orders only" : string.IsNullOrWhiteSpace(bake.Day.PickupDay.PickupWindow) ? "No pickup hours set" : bake.Day.PickupDay.PickupWindow)
+                @(bake.Day.IsPrivate ? "Private pickups only" : string.IsNullOrWhiteSpace(bake.Day.PickupDay.PickupWindow) ? "No pickup hours set" : bake.Day.PickupDay.PickupWindow)
                 <br/>
                 @Model.Status.Of(bake.Day).Text
             </p>
@@ -77,7 +77,7 @@
                 }
             }
             <div class="next-bake__actions">
-                <a class="btn btn-primary btn-sm" asp-page="/Owner/Planner" asp-route-date="@date">Plan the bake</a>
+                <a class="btn btn-primary btn-sm" asp-page="/Owner/Planner" asp-route-date="@date">Bake list</a>
                 <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Orders" asp-route-pickupDate="@date">See orders</a>
                 <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Labels" asp-route-date="@date">Box labels</a>
             </div>

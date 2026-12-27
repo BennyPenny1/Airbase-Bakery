@@ -21,7 +21,7 @@ public class SeasonTests
         HttpClient guest = factory.CreateBrowser();
         (await guest.GetStringAsync("/")).Should()
             .Contain("Happy Halloween")
-            .And.Contain("Custom orders welcome")
+            .And.Contain("Requests welcome")
             .And.NotContain("Seasonal bakes available now")
             .And.NotContain(OwnerBanner);
 

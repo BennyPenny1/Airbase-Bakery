@@ -30,6 +30,9 @@ public class OrdersModel(
     /// <summary>Orders they already left a review for.</summary>
     public HashSet<int> Reviewed { get; private set; } = [];
 
+    /// <summary>"Private pickup" or "Custom bake", for each order that began as a request.</summary>
+    public Dictionary<int, string> RequestKinds { get; private set; } = [];
+
     /// <summary>Links to pay, for custom orders with a price.</summary>
     public Dictionary<int, string> QuoteTokens { get; private set; } = [];
 
@@ -84,6 +87,7 @@ public class OrdersModel(
         }
 
         List<int> ids = Orders.Select(o => o.Id).ToList();
+        RequestKinds = await RequestNames.OfAsync(db, Orders, cancellationToken);
         Reviewed = (await db.Testimonials.Where(t => t.OrderId != null && ids.Contains(t.OrderId.Value)).Select(t => t.OrderId!.Value).ToListAsync(cancellationToken)).ToHashSet();
         QuoteTokens = await db.CustomRequests.AsNoTracking()
             .Where(r => r.Status == CustomRequestStatuses.Quoted && r.OrderId != null && r.QuoteToken != null && r.Order!.CustomerId == customerId)
@@ -117,7 +121,7 @@ public class OrdersModel(
         schedule.CurrentCustomerId = customerId;
         if (await NextOpenDateAsync(cancellationToken) is not { } day)
         {
-            TempData.Error("No pickup date is open right now. You can request flavors for the next order instead.");
+            TempData.Error("No pickup date is open right now. You can request a custom bake instead.");
             return RedirectToPage();
         }
 

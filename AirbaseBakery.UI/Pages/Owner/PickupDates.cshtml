@@ -33,14 +33,14 @@
             else
             {
                 <p>
-                    @plan.Orders paid order@(plan.Orders == 1 ? "" : "s"), custom orders included, will be refunded in full:
+                    @plan.Orders paid order@(plan.Orders == 1 ? "" : "s"), requests included, will be refunded in full:
                     <strong class="tabular-nums">@Format.Money(plan.Cents)</strong>. Each customer gets an email with your note.
                     The date comes off the website. Refunds can't be undone.
                 </p>
             }
             @if (plan.Unpaid > 0)
             {
-                <p>@plan.Unpaid custom order@(plan.Unpaid == 1 ? "" : "s") nobody has paid for yet will be cancelled, and @(plan.Unpaid == 1 ? "that customer gets" : "those customers get") an email too.</p>
+                <p>@plan.Unpaid request@(plan.Unpaid == 1 ? "" : "s") nobody has paid for yet will be cancelled, and @(plan.Unpaid == 1 ? "that customer gets" : "those customers get") an email too.</p>
             }
             @if (plan.Orders + plan.Unpaid > 0)
             {
@@ -107,7 +107,7 @@ else
                 <div>
                     <p class="mb-2 tabular-nums">
                         <strong>@Format.Count(drop.AllPaidOrders, "order")</strong>,
-                        @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} sold" : "sold")@(drop.CustomRolls > 0 ? $", plus {drop.CustomRolls} in custom orders" : string.Empty)
+                        @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} sold" : "sold")@(drop.CustomRolls > 0 ? $", plus {drop.CustomRolls} in requests" : string.Empty)
                     </p>
                     @if (!day.IsPublished && Model.PaidDates.Contains(day.Date))
                     {

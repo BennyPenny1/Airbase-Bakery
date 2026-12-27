@@ -293,7 +293,7 @@ public class OwnerJourneyTests
         }
 
         email.Sent.Select(m => m.To).Should().Equal(Baker);
-        email.Sent.Single().Subject.Should().Contain("Lots of custom requests");
+        email.Sent.Single().Subject.Should().Contain("Lots of requests");
     }
 
     [Test]
@@ -338,7 +338,7 @@ public class OwnerJourneyTests
         stripe.Intents["pi_ben"] = new FakeStripe.Intent { Id = "pi_ben", Amount = 800, OrderId = "2", Status = "processing" };
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         const string confirm = "/Owner/PickupDates?callOff=2099-01-01";
-        Text(await owner.GetStringAsync(confirm)).Should().Contain("2 custom orders nobody has paid for yet");
+        Text(await owner.GetStringAsync(confirm)).Should().Contain("2 requests nobody has paid for yet");
 
         await owner.PostFormAsync(confirm, new Dictionary<string, string> { ["date"] = "2099-01-01", ["reason"] = "I'm sick, sorry!" },
             "/Owner/PickupDates?handler=CallOff");
@@ -350,7 +350,7 @@ public class OwnerJourneyTests
             .Should().Equal(CustomRequestStatuses.Declined, CustomRequestStatuses.Quoted);
         (await factory.QueryDbAsync(db => db.Orders.OrderBy(o => o.Id).Select(o => o.PaymentStatus).ToListAsync()))
             .Should().Equal(PaymentStatuses.Expired, PaymentStatuses.Pending);
-        Text(await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Ben's custom order is being paid for right now");
+        Text(await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Ben's request is being paid for right now");
     }
 
     private static StoreFactory Create(FakeEmail email, FakeStripe? stripe = null)

@@ -258,12 +258,12 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == pid);
             if (product is null)
             {
-                ModelState.AddModelError("QuickPayment.ProductId", "Choose a valid bake or Custom order.");
+                ModelState.AddModelError("QuickPayment.ProductId", "Choose a bake, or Custom bake / other.");
             }
         }
         else if (string.IsNullOrWhiteSpace(QuickPayment.Note))
         {
-            ModelState.AddModelError("QuickPayment.Note", "Describe the custom order in the note.");
+            ModelState.AddModelError("QuickPayment.Note", "Describe the custom bake in the note.");
         }
 
         if (QuickPayment.Date > calendar.Today)

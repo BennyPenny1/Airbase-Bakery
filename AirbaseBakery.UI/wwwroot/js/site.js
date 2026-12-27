@@ -130,20 +130,24 @@
     });
 
     // Remembers a half-written note while the customer signs in or changes a quantity. Cleared once they've paid.
+    function keptFor(date) {
+        return Object.keys(sessionStorage).filter(function (key) { return key.startsWith("keep-promo-" + date) || key.startsWith("keep-notes-" + date); });
+    }
+
     function keepNotes() {
         try {
             var paid = document.querySelector("[data-forget]"); // the pickup date they just paid for
             if (paid) {
-                ["promo-", "notes-"].forEach(function (key) { sessionStorage.removeItem("keep-" + key + paid.dataset.forget); });
+                keptFor(paid.dataset.forget).forEach(function (key) { sessionStorage.removeItem(key); });
             }
             // data-moved="2027-01-02 2027-01-09": rolls went to another date, so their note and code go along.
             document.querySelectorAll("[data-moved]").forEach(function (note) {
                 note.dataset.moved.split(",").forEach(function (move) {
                     var dates = move.split(" ");
-                    ["promo-", "notes-"].forEach(function (key) {
-                        var words = sessionStorage.getItem("keep-" + key + dates[0]);
-                        if (words) sessionStorage.setItem("keep-" + key + dates[1], words);
-                        sessionStorage.removeItem("keep-" + key + dates[0]);
+                    keptFor(dates[0]).forEach(function (key) {
+                        var words = sessionStorage.getItem(key);
+                        if (words) sessionStorage.setItem(key.replace(dates[0], dates[1]), words);
+                        sessionStorage.removeItem(key);
                     });
                 });
                 note.remove();
@@ -154,9 +158,34 @@
                     return;
                 }
                 field.value = field.value || sessionStorage.getItem("keep-" + field.dataset.keep) || "";
+                if (field.selectedIndex === -1) field.value = ""; // fewer in the cart now than the note was for
             });
         } catch (_) { /* storage switched off */ }
+        document.querySelectorAll("[data-item-notes]").forEach(showItemNotes);
     }
+
+    // Cart: the notes on one bake. Those with words in them show, and "Another note" opens the next.
+    function showItemNotes(notes) {
+        var rows = Array.from(notes.querySelectorAll("[data-item-note]"));
+        rows.forEach(function (row) {
+            if (!row.querySelector("input[type=text]").value) return;
+            row.hidden = false;
+            notes.open = true;
+        });
+        var more = notes.querySelector("[data-item-note-more]");
+        if (more) more.hidden = rows.every(function (row) { return !row.hidden; });
+    }
+    document.addEventListener("click", function (event) {
+        var more = event.target.closest("[data-item-note-more]");
+        if (!more) return;
+        var notes = more.closest("[data-item-notes]"), next = notes.querySelector("[data-item-note][hidden]");
+        next.hidden = false;
+        next.querySelector("input[type=text]").focus();
+        showItemNotes(notes);
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && event.target.matches("[data-item-note] input")) event.preventDefault(); // it would press Apply on the promo code
+    });
     document.addEventListener("input", function (event) {
         if (!event.target.matches("[data-keep]")) return;
         try { sessionStorage.setItem("keep-" + event.target.dataset.keep, event.target.value); } catch (_) { /* storage switched off */ }

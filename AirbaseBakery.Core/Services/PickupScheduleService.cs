@@ -65,7 +65,7 @@ public sealed record PickupDaySnapshot(
 {
     /// <summary>A day with custom orders only, which was never opened to everyone.</summary>
     public static PickupDaySnapshot Private(DateOnly date) =>
-        new(new PickupDay { Date = date, Title = "Custom orders only" }, [], 0, true, 0);
+        new(new PickupDay { Date = date, Title = "Private pickups only" }, [], 0, true, 0);
 
     /// <summary>Paid custom orders for the day. They don't use up its limits, but they are orders to bake.</summary>
     public int CustomOrderCount { get; init; }

@@ -431,6 +431,19 @@ public class Order
 
     public List<OrderItem> Items { get; set; } = [];
 
+    /// <summary>Everything the customer wrote: the notes on single bakes first, then the one for the whole order. Null when there is nothing.</summary>
+    [NotMapped]
+    public string? AllNotes => NotesOn(null);
+
+    /// <param name="itemIds">Only the notes about these items, and the one for the whole order. Null for all of them.</param>
+    public string? NotesOn(IReadOnlyCollection<int>? itemIds)
+    {
+        IEnumerable<string> lines = Bakes.Where(i => itemIds is null || itemIds.Contains(i.Id))
+            .SelectMany(i => i.Notes.Select(n => $"{(n.Quantity < i.Quantity ? $"{n.Quantity} of {i.Quantity} " : string.Empty)}{i.ProductName}: {n.Text}"));
+        string all = string.Join('\n', string.IsNullOrWhiteSpace(CustomerNotes) ? lines : lines.Append(CustomerNotes));
+        return all.Length == 0 ? null : all;
+    }
+
     /// <summary>The items to bake and box, without charges such as a service fee.</summary>
     [NotMapped]
     public IEnumerable<OrderItem> Bakes => Items.Where(i => !i.IsFee);
@@ -531,6 +544,25 @@ public class StripeEvent
     public string Id { get; set; } = string.Empty;
 }
 
+/// <summary>What a customer wrote about some or all of one bake in their order.</summary>
+/// <param name="Quantity">How many of it the note is for.</param>
+public sealed record ItemNote(int Quantity, string Text)
+{
+    public const int MaxLength = 200;
+
+    /// <summary>For one bake.</summary>
+    public const int MaxNotes = 4;
+
+    /// <summary>The notes without empty ones, and none for more than was ordered. No quantity means all of it.</summary>
+    public static List<ItemNote> Clean(IEnumerable<ItemNote>? notes, int ordered) =>
+        (notes ?? []).Where(n => !string.IsNullOrWhiteSpace(n.Text))
+        .Take(MaxNotes)
+        .Select(n => new ItemNote(
+            n.Quantity < 1 ? ordered : Math.Min(n.Quantity, ordered),
+            n.Text.Trim() is { Length: > MaxLength } text ? text[..MaxLength] : n.Text.Trim()))
+        .ToList();
+}
+
 public class OrderItem
 {
     public int Id { get; set; }
@@ -545,6 +577,8 @@ public class OrderItem
     public long? LineTotalCents { get; set; }
 
     public int? UnitCostCents { get; set; }
+
+    public List<ItemNote> Notes { get; set; } = [];
 
     /// <summary>A charge, such as a service fee or a one-time item on a custom order, rather than something to bake.</summary>
     public bool IsFee { get; set; }

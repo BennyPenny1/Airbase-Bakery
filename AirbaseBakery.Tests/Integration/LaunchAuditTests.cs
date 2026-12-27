@@ -264,7 +264,7 @@ public class LaunchAuditTests
         await AddAsync(factory, order);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain(">1 order</strong>").And.Contain("plus 24 in custom orders").And.Contain("Email people who ordered");
+        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain(">1 order</strong>").And.Contain("plus 24 in requests").And.Contain("Email people who ordered");
         (await owner.GetStringAsync("/Owner")).Should().Contain("1 order (1 custom)");
     }
 

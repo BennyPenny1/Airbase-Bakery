@@ -1,11 +1,11 @@
 @page
 @using AirbaseBakery.Core.Models
 @model AirbaseBakery.UI.Pages.Owner.VerifyOrderModel
-@{ ViewData["Title"] = "Check a pickup code"; }
+@{ ViewData["Title"] = "Pickup"; }
 
 <header class="owner-page-header">
     <div>
-        <h1 class="owner-page-title">Check a pickup code</h1>
+        <h1 class="owner-page-title">Pickup</h1>
         <p class="owner-page-subtitle">Type the code from the customer's email, or scan their QR code with your phone camera.</p>
     </div>
 </header>
@@ -59,11 +59,11 @@
                 </div>
             </div>
 
-            @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
+            @if (order.AllNotes is not null)
             {
                 <div class="p-3 border surface-tint mb-3">
                     <strong class="d-block">Customer note</strong>
-                    <span class="preserve-linebreaks">@order.CustomerNotes</span>
+                    <span class="preserve-linebreaks">@order.AllNotes</span>
                 </div>
             }
 

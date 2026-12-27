@@ -986,6 +986,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<long?>("LineTotalCents")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
 

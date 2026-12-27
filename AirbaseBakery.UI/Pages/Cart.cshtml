@@ -77,6 +77,7 @@ else
         CartModel.AppliedPromo? promo = Model.Promos.GetValueOrDefault(pickup.Date);
         long discount = promo?.DiscountCents ?? 0;
         List<PickupDaySnapshot> choices = CartModel.ChoicesFor(pickup, Model.Cart);
+        int noteIndex = 0;
         <section class="cart-pickup" aria-labelledby="pickup-@iso">
             <header class="cart-pickup__head">
                 <div>
@@ -215,6 +216,38 @@ else
                             }
                             <div class="cart-line-total">@Format.Money(line.LineTotalCents)</div>
                         </div>
+                        @if (!Model.OrdersPaused)
+                        {
+                            List<CartModel.ItemNoteInput> typed = posted ? Model.ItemNotes.Where(n => n.ProductId == line.ProductId).ToList() : [];
+                            <details class="cart-note" data-item-notes>
+                                <summary>Add a note</summary>
+                                @for (int slot = 0; slot < Math.Min(ItemNote.MaxNotes, line.Quantity); slot++)
+                                {
+                                    string field = $"ItemNotes[{noteIndex++}]";
+                                    string keep = $"notes-{iso}-{line.ProductId}-{slot}";
+                                    CartModel.ItemNoteInput? note = typed.ElementAtOrDefault(slot);
+                                    <div class="cart-note__row" hidden="@(slot > 0)" data-item-note>
+                                        <input type="hidden" name="@(field).ProductId" value="@line.ProductId" form="order-@iso"/>
+                                        @if (line.Quantity > 1)
+                                        {
+                                            <select class="form-select form-select-sm" name="@(field).Quantity" form="order-@iso" data-keep="@(keep)-count" aria-label="How many @line.Name this note is for">
+                                                <option value="">All @line.Quantity</option>
+                                                @for (int count = 1; count < line.Quantity; count++)
+                                                {
+                                                    <option value="@count" selected="@(note?.Quantity == count)">@count of them</option>
+                                                }
+                                            </select>
+                                        }
+                                        <input type="text" class="form-control form-control-sm" name="@(field).Text" form="order-@iso" value="@note?.Text" maxlength="@ItemNote.MaxLength" data-keep="@keep"
+                                               placeholder="e.g. Icing on the side" autocomplete="off" aria-label="Note for @line.Name"/>
+                                    </div>
+                                }
+                                @if (line.Quantity > 1)
+                                {
+                                    <button type="button" class="cart-note__more" data-item-note-more>Another note</button>
+                                }
+                            </details>
+                        }
                     </div>
                 }
                 @if (promo?.Hint is { } hint)
@@ -278,7 +311,7 @@ else
                             <noscript><button type="submit" class="btn btn-outline-primary btn-sm mt-2">Change date</button></noscript>
                         </form>
                     }
-                    <form method="post" asp-page-handler="Checkout" data-keep-place>
+                    <form method="post" asp-page-handler="Checkout" id="order-@iso" data-keep-place>
                         <input type="hidden" name="PickupDate" value="@iso"/>
                         <input type="hidden" name="SeenTotalCents" value="@Model.TotalFor(pickup)"/>
                         @if (!Model.OrdersPaused)
@@ -304,9 +337,9 @@ else
                                 }
                             </div>
                             <div class="mb-3">
-                                <label class="form-label" for="notes-@iso">Anything I should know? <span class="cart-optional-tag">(optional)</span></label>
+                                <label class="form-label" for="notes-@iso">Note for the whole order <span class="cart-optional-tag">(optional)</span></label>
                                 <textarea class="form-control" id="notes-@iso" name="CustomerNotes" data-keep="notes-@iso" rows="2" maxlength="500"
-                                          placeholder="e.g. Nut allergy, or extra frosting on the side">@(posted ? Model.CustomerNotes : null)</textarea>
+                                          placeholder="e.g. Nut allergy">@(posted ? Model.CustomerNotes : null)</textarea>
                             </div>
                         }
                         <div class="tabular-nums">
@@ -348,7 +381,7 @@ else
                         @if (Model.OrdersPaused)
                         {
                             <a class="m-btn m-btn--block mt-3" asp-page="/CustomRequest" asp-route-reason="next-order">
-                                <span class="m-btn__label">Request for next order</span>
+                                <span class="m-btn__label">Request a custom bake</span>
                             </a>
                         }
                         else

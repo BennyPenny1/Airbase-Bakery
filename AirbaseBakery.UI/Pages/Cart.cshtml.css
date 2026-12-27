@@ -35,6 +35,50 @@
     color: var(--color-secondary);
 }
 
+/* A note on some or all of one bake */
+.cart-note {
+    grid-column: 2 / -1;
+}
+
+.cart-note summary,
+.cart-note__more {
+    width: fit-content;
+    padding: var(--sp-1) 0;
+    border: 0;
+    background: none;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+
+.cart-note summary {
+    list-style: none;
+}
+
+.cart-note summary::-webkit-details-marker {
+    display: none;
+}
+
+.cart-note__row {
+    display: flex;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+}
+
+.cart-note__row[hidden] {
+    display: none;
+}
+
+.cart-note__row .form-select {
+    flex: 0 0 8rem;
+}
+
+.cart-note__row .form-control {
+    min-width: 0;
+}
+
 .cart-pickup {
     margin-bottom: 32px;
     background: var(--color-surface);
@@ -221,4 +265,14 @@
 
 .cart-rewards li + li {
     border-top: 1px solid var(--color-border-soft);
+}
+
+@media (max-width: 575.98px) {
+    .cart-note {
+        grid-column: 1 / -1;
+    }
+
+    .cart-note__row .form-select {
+        flex-basis: 7.5rem;
+    }
 }

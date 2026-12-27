@@ -36,7 +36,7 @@
                 else
                 {
                     <a class="m-btn-2" asp-page="/CustomRequest" asp-route-reason="catalog">
-                        <span class="m-btn-2__label">Request for next order</span>
+                        <span class="m-btn-2__label">Request a custom bake</span>
                     </a>
                 }
             </div>
@@ -140,7 +140,7 @@
                         }
                         else
                         {
-                            <a class="m-link" asp-page="/CustomRequest" asp-route-reason="next-order">Ask for a flavor</a>
+                            <a class="m-link" asp-page="/CustomRequest" asp-route-reason="next-order">Request a custom bake</a>
                         }
                     </dd>
                 </div>
@@ -170,7 +170,7 @@
             @if (showRequestMode)
             {
                 <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-                    <span class="m-btn__label">Request bakes for next order</span>
+                    <span class="m-btn__label">Request a custom bake</span>
                 </a>
             }
             else if (nextDrop is not null)
@@ -281,10 +281,10 @@
     else
     {
         <div class="beans__empty">
-            <p class="m-text mb-3">Our next pickup lineup is being prepared. Request your favorite flavors for the next order@(askForAlerts ? " or sign up for alerts below" : string.Empty).</p>
+            <p class="m-text mb-3">Our next pickup lineup is being prepared. Request a custom bake@(askForAlerts ? " or sign up for alerts below" : string.Empty).</p>
             <div class="d-flex flex-wrap gap-3">
                 <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-                    <span class="m-btn__label">Request for next order</span>
+                    <span class="m-btn__label">Request a custom bake</span>
                 </a>
                 <a class="m-btn-outline" asp-page="/Catalog">Browse catalog</a>
             </div>
@@ -510,7 +510,7 @@
             <a class="m-btn-2" asp-page="/Contact">
                 <span class="m-btn-2__label">Send a message</span>
             </a>
-            <a class="m-link m-text-4" asp-page="/CustomRequest" asp-route-reason="date">Custom orders</a>
+            <a class="m-link m-text-4" asp-page="/CustomRequest" asp-route-reason="date">Requests</a>
             <a class="m-link m-text-4" asp-page="/About">About the bakery</a>
         </div>
     </div>

@@ -183,7 +183,7 @@ public class CustomOrderModel(
 
         if (req.Status != CustomRequestStatuses.Quoted || req.Order.PaymentStatus != PaymentStatuses.Pending)
         {
-            TempData.Error("This custom order quote can no longer be declined.");
+            TempData.Error("This quote can no longer be declined.");
             return RedirectToPage("/CustomOrder", new { token });
         }
 

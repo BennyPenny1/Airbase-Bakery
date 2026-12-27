@@ -6,15 +6,15 @@
 @model CustomRequestModel
 @{
     bool isDate = Model.IsCustomDateRequest;
-    ViewData["Title"] = isDate ? "Request a custom pickup date" : "Next order request";
-    ViewData["Description"] = "Request a flavor for the next order, or ask for a bake on a pickup date of your own.";
+    ViewData["Title"] = isDate ? "Request a private pickup" : "Custom bake request";
+    ViewData["Description"] = "Request a custom bake, or a private pickup on a day of your own.";
 }
 
 <div class="row g-4 g-lg-5 align-items-start">
     <div class="col-lg-5">
         <div class="custom-req-intro">
-            <p class="eyebrow">Request a bake</p>
-            <h1 class="m-text-2 mb-3" id="custom-request-heading">@(isDate ? "Request a custom pickup date" : "Next order request")</h1>
+            <p class="eyebrow">Requests</p>
+            <h1 class="m-text-2 mb-3" id="custom-request-heading">@(isDate ? "Request a private pickup" : "Custom bake request")</h1>
             <p class="lead mb-3" id="intro-copy-lead">
                 @(isDate
                     ? "Need something baked for a date that isn't on the pickup schedule? Let me know the day you're hoping for and what you'd like."
@@ -22,7 +22,7 @@
             </p>
             <p class="mb-4" id="intro-copy-body">
                 @(isDate
-                    ? "Private pickup dates are subject to availability and may include an additional service fee, which will always be shown clearly in your quote before you pay."
+                    ? "Private pickups are subject to availability and may include an additional service fee, which will always be shown clearly in your quote before you pay."
                     : "This is a request, not a confirmed order, and nothing is charged. Final flavors and quantities on the next pickup date may vary based on overall demand.")
             </p>
 
@@ -94,7 +94,7 @@
                             <span class="request-type-header">
                                 <span class="d-inline-flex align-items-center gap-2">
                                     <icon name="clipboard-list" size="18"/>
-                                    <span>Next Order</span>
+                                    <span>Custom bake request</span>
                                 </span>
                                 <span class="request-type-check" aria-hidden="true">
                                     <icon name="check" size="11"/>
@@ -114,13 +114,13 @@
                             <span class="request-type-header">
                                 <span class="d-inline-flex align-items-center gap-2">
                                     <icon name="calendar" size="18"/>
-                                    <span>Custom Pickup Date</span>
+                                    <span>Private pickup</span>
                                 </span>
                                 <span class="request-type-check" aria-hidden="true">
                                     <icon name="check" size="11"/>
                                 </span>
                             </span>
-                            <span class="small">Request a private pickup date outside the regular schedule (may include a service fee).</span>
+                            <span class="small">Ask for a day of your own (may include a service fee).</span>
                         </label>
                     </div>
                 </div>
@@ -130,7 +130,7 @@
                 </div>
 
                 <div id="custom-date-disclaimer" class="request-type-note request-type-note--fee mt-3" hidden="@(!isDate)">
-                    <strong>How custom pickup dates work:</strong> This isn't a confirmed order until I approve it and you pay. Private dates may include an <strong>extra service fee</strong>, always shown in your quote. Unpaid quotes cancel automatically after the <strong>payment cutoff date</strong>.
+                    <strong>How private pickups work:</strong> This isn't a confirmed order until I approve it and you pay. They may include an <strong>extra service fee</strong>, always shown in your quote. Unpaid quotes cancel automatically after the <strong>payment cutoff date</strong>.
                     @if (Model.PrivateMinimum > 1)
                     {
                         <p class="mt-2 mb-0"><strong>Smallest order: @Model.PrivateMinimum bakes</strong> in all. You can mix flavors.</p>
@@ -236,14 +236,14 @@
                 </div>
                 <div class="col-12">
                     <label class="form-label" asp-for="Input.Description" for="req-desc-input" id="req-desc-label">
-                        @(isDate ? "Custom bake or notes" : "Custom flavor or bake idea")
+                        @(isDate ? "Custom bake or notes" : "Custom bake idea")
                     </label>
                     <textarea class="form-control"
                               asp-for="Input.Description"
                               id="req-desc-input"
                               rows="4"
                               maxlength="5000"
-                              placeholder="@(isDate ? "A custom flavor or decoration, your preferred time, or event details" : "Want a custom flavor or twist on the lineup? Share your idea here.")"></textarea>
+                              placeholder="@(isDate ? "A custom bake or decoration, your preferred time, or event details" : "Want a custom bake or a twist on the lineup? Share your idea here.")"></textarea>
                     @if (Model.CatalogProducts.Any(p => p.QuantityStep > 1))
                     {
                         <div class="form-text">Want a different amount? Ask here.</div>
@@ -279,7 +279,7 @@
 
             <div class="mt-4">
                 <button class="m-btn m-btn--fill" type="submit">
-                    <span class="m-btn__label" id="req-submit-label">@(isDate ? "Send date request" : "Send next order request")</span>
+                    <span class="m-btn__label" id="req-submit-label">@(isDate ? "Send private pickup request" : "Send custom bake request")</span>
                 </button>
             </div>
         </form>

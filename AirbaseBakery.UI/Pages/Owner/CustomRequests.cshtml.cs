@@ -633,7 +633,7 @@ public class CustomRequestsModel(
             await images.DeleteAsync(path);
         }
 
-        TempData.Success($"Deleted custom request from {req.Name}.");
+        TempData.Success($"Deleted the request from {req.Name}.");
         return RedirectToPage(new { tab = NormalizeTab(tab) });
     }
 

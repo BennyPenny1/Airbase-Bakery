@@ -938,6 +938,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<long?>("LineTotalCents")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("OrderId")
                         .HasColumnType("INTEGER");
 

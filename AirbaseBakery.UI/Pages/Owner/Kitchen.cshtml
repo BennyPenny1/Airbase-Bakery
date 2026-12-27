@@ -7,7 +7,7 @@
     ViewData["Title"] = "Kitchen mode";
     ViewData["OwnerSubtitle"] = Model.BakeName;
     ViewData["OwnerBackUrl"] = Model.Bake is null ? Url.Page("/Owner/Planner", new { date = Format.Iso(Model.Date!.Value) }) : Url.Page("/Owner/BakeRecipe", new { id = Model.Bake });
-    ViewData["OwnerBackText"] = Model.Bake is null ? "Back to planner" : "Back to recipe";
+    ViewData["OwnerBackText"] = Model.Bake is null ? "Back to bake list" : "Back to recipe";
 }
 <partial name="_OwnerNav"/>
 @if (Model.Run is not null)
@@ -29,6 +29,7 @@
 @if (Model.Others.Count > 0)
 {
     <p class="mb-3"><strong>Not here, because they aren't in the catalog:</strong> @string.Join(", ", Model.Others)</p>
+    <partial name="_BakeNotes" model="Model.OtherNotes"/>
 }
 @if (Model.Tickets.Count == 0)
 {
@@ -59,6 +60,10 @@ else
                         <span>Made</span>
                     </label>
                 </header>
+                @if (Model.Notes.TryGetValue(ticket.Key, out IReadOnlyList<CustomerNotes>? customerNotes))
+                {
+                    <partial name="_BakeNotes" model="customerNotes"/>
+                }
                 @if (notes.Count > 0)
                 {
                     <div class="kitchen__notes">

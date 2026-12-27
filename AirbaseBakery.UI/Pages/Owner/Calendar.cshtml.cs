@@ -179,8 +179,8 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
 
         await calendar.SetPrivateMinimumAsync(PrivateMinimum);
         TempData.Success(PrivateMinimum > 1
-            ? $"Saved. A private pickup date now needs at least {PrivateMinimum} bakes."
-            : "Saved. Private pickup dates have no smallest order.");
+            ? $"Saved. A private pickup now needs at least {PrivateMinimum} bakes."
+            : "Saved. Private pickups have no smallest order.");
         return RedirectToPage(null, null, null, "private-minimum");
     }
 

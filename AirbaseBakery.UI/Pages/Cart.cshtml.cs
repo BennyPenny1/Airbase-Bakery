@@ -49,6 +49,21 @@ public class CartModel(
     [StringLength(500, ErrorMessage = "Order notes must be 500 characters or fewer.")]
     public string? CustomerNotes { get; set; }
 
+    /// <summary>Notes on single bakes, in the order they are on the page.</summary>
+    [BindProperty]
+    public List<ItemNoteInput> ItemNotes { get; set; } = [];
+
+    public sealed class ItemNoteInput
+    {
+        public int ProductId { get; set; }
+
+        /// <summary>How many it is for. Null for all of them.</summary>
+        public int? Quantity { get; set; }
+
+        [StringLength(ItemNote.MaxLength, ErrorMessage = "A note on a bake must be 200 characters or fewer.")]
+        public string? Text { get; set; }
+    }
+
     /// <summary>Asked only of someone who isn't signed in.</summary>
     [BindProperty]
     public string? GuestName { get; set; }
@@ -107,7 +122,7 @@ public class CartModel(
                        ?? (await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false)).FirstOrDefault(d => d.IsOrderable)?.PickupDay.Date;
         if (pickupDate is null)
         {
-            TempData.Error("No pickup date is open right now. You can request flavors for the next order instead.");
+            TempData.Error("No pickup date is open right now. You can request a custom bake instead.");
         }
         else if (pickupDate is { } targetDate)
         {
@@ -300,7 +315,8 @@ public class CartModel(
                 pickup.Summary.Lines.ToDictionary(x => x.ProductId, x => x.Quantity),
                 CustomerNotes,
                 PromoCode,
-                guest: details);
+                guest: details,
+                itemNotes: ItemNotes.Select(n => (n.ProductId, new ItemNote(n.Quantity ?? 0, n.Text ?? string.Empty))).ToList());
             if (order.TotalCents == 0)
             {
                 await payments.ConfirmFreeAsync(order.Id);

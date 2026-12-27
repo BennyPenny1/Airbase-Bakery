@@ -75,7 +75,7 @@ public sealed class Conversations(
                 CustomerId = request.CustomerId,
                 Name = request.Name,
                 Email = request.Email,
-                Topic = "Custom request"
+                Topic = "Request"
             }, cancellationToken);
     }
 
@@ -97,9 +97,10 @@ public sealed class Conversations(
             return await AboutRequestAsync(id, cancellationToken);
         }
 
-        string topic = $"Request #{wish.Id} for next order";
+        string topic = $"Custom bake request #{wish.Id}";
+        string before = $"Request #{wish.Id} for next order"; // what it was called when older conversations started
         return await db.Conversations.FirstOrDefaultAsync(
-                   c => c.Topic == topic && c.Email == wish.Email && c.CustomerId == wish.CustomerId, cancellationToken)
+                   c => (c.Topic == topic || c.Topic == before) && c.Email == wish.Email && c.CustomerId == wish.CustomerId, cancellationToken)
                ?? await StartAsync(wish.Name, wish.Email, topic, wish.CustomerId, cancellationToken);
     }
 

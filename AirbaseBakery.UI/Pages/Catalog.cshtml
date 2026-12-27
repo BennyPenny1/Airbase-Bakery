@@ -36,7 +36,7 @@
     <div class="alert alert-warning mb-4" role="status">
         <strong>Online ordering is currently paused.</strong>
         <span class="ms-1">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</span>
-        <div class="mt-2"><a class="m-link fw-bold" asp-page="/CustomRequest" asp-route-reason="catalog">Request for next order</a></div>
+        <div class="mt-2"><a class="m-link fw-bold" asp-page="/CustomRequest" asp-route-reason="catalog">Request a custom bake</a></div>
     </div>
 }
 
@@ -61,10 +61,10 @@
         <icon name="calendar" size="36" class="mb-3" />
         <h2 class="h3 mb-2">No pickup date scheduled yet</h2>
         <p class="text-muted mx-auto mb-4 text-measure">
-            Request the flavors you'd like for the next order, or get an email when a new date opens.
+            Request a custom bake, or get an email when a new date opens.
         </p>
         <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-            <span class="m-btn__label">Request for next order</span>
+            <span class="m-btn__label">Request a custom bake</span>
         </a>
     </section>
 
@@ -252,21 +252,21 @@ else
 
         <div class="request-row">
             <article class="request-card">
-                <icon name="calendar" size="40"/>
+                <icon name="custom-roll" size="40"/>
                 <div>
-                    <h3>Request for next order</h3>
-                    <p>Want a flavor that isn't on this date? Request it for the next order.</p>
-                    <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request flavors</a>
+                    <h3>Custom bake request</h3>
+                    <p>Want something that isn't on this date? Ask, and I might bake it next.</p>
+                    <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request a custom bake</a>
                 </div>
             </article>
             @if (nextOpen is not null)
             {
                 <article class="request-card">
-                    <icon name="custom-roll" size="40"/>
+                    <icon name="calendar" size="40"/>
                     <div>
-                        <h3>Custom pickup date</h3>
+                        <h3>Private pickup</h3>
                         <p>Need something for an event or a day that isn't listed? I can't always say yes, but I'll try.</p>
-                        <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="date">Request a custom date</a>
+                        <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="date">Request a private pickup</a>
                     </div>
                 </article>
             }

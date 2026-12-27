@@ -48,7 +48,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
                 o.PaymentStatus,
                 o.TotalCents / 100m,
                 o.Items.Select(i => $"{i.Quantity} × {i.ProductName}").ToList(),
-                o.CustomerNotes)).ToList(),
+                o.AllNotes)).ToList(),
             requests,
             messages.Select(m => $"{(m.FromBakery ? "Bakery" : "You")}, {m.SentAt:yyyy-MM-dd}: {m.Body}").ToList(),
             (await ReviewsBy(user.Id).AsNoTracking().OrderBy(t => t.Id).ToListAsync(cancellationToken))

@@ -199,7 +199,7 @@ public class CustomerJourneyTests
         });
 
         Text(await response.Content.ReadAsStringAsync()).Should()
-            .Contain("Send next order request").And.NotContain("Send date request");
+            .Contain("Send custom bake request").And.NotContain("Send private pickup request");
     }
 
     [Test]

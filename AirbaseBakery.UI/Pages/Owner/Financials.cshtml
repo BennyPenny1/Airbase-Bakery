@@ -437,7 +437,7 @@
                 <div class="col-sm-6">
                     <label class="form-label" asp-for="QuickPayment.ProductId"></label>
                     <select class="form-select" asp-for="QuickPayment.ProductId">
-                        <option value="">Custom / other order</option>
+                        <option value="">Custom bake / other</option>
                         @foreach ((int id, string name) in Model.ProductChoices)
                         {
                             <option value="@id">@name</option>
@@ -461,7 +461,7 @@
                     <input class="form-control" asp-for="QuickPayment.Customer" placeholder="e.g. Sarah M."/>
                 </div>
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="QuickPayment.Note">Note <span class="text-muted fw-normal">(needed for a custom order)</span></label>
+                    <label class="form-label" asp-for="QuickPayment.Note">Note <span class="text-muted fw-normal">(needed for a custom bake)</span></label>
                     <input class="form-control" asp-for="QuickPayment.Note" placeholder="Flavor, event, or note"/>
                     <span class="text-danger small" asp-validation-for="QuickPayment.Note"></span>
                 </div>

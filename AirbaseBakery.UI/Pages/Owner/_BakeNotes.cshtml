@@ -1,0 +1,19 @@
+@using AirbaseBakery.Core.Services
+@model IReadOnlyList<CustomerNotes>
+@if (Model.Count > 0)
+{
+    <ul class="bake-notes" aria-label="Customer notes">
+        @foreach (CustomerNotes customer in Model)
+        {
+            <li>
+                <strong class="tabular-nums">@customer.Customer (@customer.Quantity)</strong>
+                <ul>
+                    @foreach (BakeNote note in customer.Notes)
+                    {
+                        <li><span class="preserve-linebreaks">@(note.Quantity < customer.Quantity ? $"{note.Quantity} of them: " : null)@note.Text</span></li>
+                    }
+                </ul>
+            </li>
+        }
+    </ul>
+}

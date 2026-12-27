@@ -219,6 +219,30 @@ public class GuestCheckoutTests
         about.Email.Should().Be(Address);
     }
 
+    [Test]
+    public async Task ANoteCanBeForSomeOfABakeAllOfItOrTheWholeOrder()
+    {
+        HttpClient guest = factory.CreateBrowser();
+        await guest.AddToCartAsync(roll, 6);
+        (await guest.GetStringAsync("/Cart")).Should().Contain("Add a note").And.Contain("2 of them");
+        var form = new Dictionary<string, string>
+        {
+            ["PickupDate"] = "2099-01-01", ["GuestName"] = "Gail", ["GuestEmail"] = Address, ["CustomerNotes"] = "Nut allergy"
+        };
+        (string Count, string Text)[] typed = [("2", " Icing on the side "), ("", "Extra warm"), ("1", "  "), ("50", "In a bag")];
+        for (int i = 0; i < typed.Length; i++)
+        {
+            (form[$"ItemNotes[{i}].ProductId"], form[$"ItemNotes[{i}].Quantity"], form[$"ItemNotes[{i}].Text"]) = (roll.ToString(), typed[i].Count, typed[i].Text);
+        }
+
+        (await guest.PostFormAsync("/Cart", form, "/Cart?handler=Checkout")).Location().Should().StartWith("/Checkout?orderId=");
+
+        Order order = await factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync());
+        order.Items.Single().Notes.Should().Equal(new ItemNote(2, "Icing on the side"), new ItemNote(6, "Extra warm"), new ItemNote(6, "In a bag"));
+        string name = order.Items.Single().ProductName;
+        order.AllNotes.Should().Be($"2 of 6 {name}: Icing on the side\n{name}: Extra warm\n{name}: In a bag\nNut allergy");
+    }
+
     private async Task OrderAsync(HttpClient guest, string name = "Gail", string address = Address)
     {
         await guest.AddToCartAsync(roll, 2);

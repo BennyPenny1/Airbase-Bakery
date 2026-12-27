@@ -7,7 +7,7 @@
 @inject AirbaseBakery.UI.Infrastructure.AlertsPrompt Alerts
 @{
     ViewData["Title"] = "Contact";
-    ViewData["Description"] = "Ask Airbase Bakery about pickup dates, allergens, delivery or a special order.";
+    ViewData["Description"] = "Ask Airbase Bakery about pickup dates, allergens, delivery or a request.";
 }
 
 <section class="contact-hero mb-4">
@@ -19,7 +19,7 @@
         </div>
         <div class="col-lg-4 text-lg-end">
             <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                     model='new ButtonModel("Planning a custom order?", Variant: "secondary", AspPage: "/CustomRequest", RouteValues: new Dictionary<string, string> { ["reason"] = "date" })'/>
+                     model='new ButtonModel("Planning something special?", Variant: "secondary", AspPage: "/CustomRequest", RouteValues: new Dictionary<string, string> { ["reason"] = "date" })'/>
         </div>
     </div>
 </section>
@@ -203,7 +203,7 @@
                     </details>
                 }
             </div>
-            <p class="text-center mt-4 mb-0">Planning something special? <a asp-page="/CustomRequest" asp-route-reason="date">Use the custom order form</a></p>
+            <p class="text-center mt-4 mb-0">Planning something special? <a asp-page="/CustomRequest" asp-route-reason="date">Send me a request</a></p>
         </div>
     </section>
 }

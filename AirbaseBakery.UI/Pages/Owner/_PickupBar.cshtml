@@ -1,4 +1,4 @@
-@* The pickup date being worked on, and its steps. The same on Orders, Bake planner, Box labels and pickup. *@
+@* The pickup date being worked on, and its steps in order. The same on every one of them, and on its orders. *@
 @using AirbaseBakery.UI.Infrastructure
 @model PickupRun
 @if (Model.Date is not { } current)
@@ -10,14 +10,13 @@
     int done = current.Orders - current.Open;
     (PickupStep Step, string Text, string? Url)[] steps =
     [
-        (PickupStep.Orders, "Orders", Url.Page("/Owner/Orders", new { pickupDate = iso })),
         (PickupStep.Bake, "Bake", Url.Page("/Owner/Planner", new { date = iso })),
-        (PickupStep.Labels, "Labels", Url.Page("/Owner/Labels", new { date = iso })),
+        (PickupStep.Labels, "Box", Url.Page("/Owner/Labels", new { date = iso })),
         (PickupStep.Pickup, "Pickup", Url.Page("/Owner/VerifyOrder", new { date = iso }))
     ];
     var upcoming = Model.Dates.Where(d => d.Date >= Model.Today).ToList();
     var past = Model.Dates.Where(d => d.Date < Model.Today).ToList();
-    string OptionText(PickupRunDate d) => $"{(d.Date.Year == Model.Today.Year ? Format.ShortDate(d.Date) : Format.Date(d.Date))} · {(d.Orders == 0 ? "no orders" : Format.Count(d.Orders, "order"))}";
+    string OptionText(PickupRunDate d) => $"{(d.Date.Year == Model.Today.Year ? Format.ShortDate(d.Date) : Format.Date(d.Date))} · {(d.Orders > 0 ? Format.Count(d.Orders, "order") : d.Unpaid > 0 ? "not paid yet" : "no orders")}";
 }
 <section class="pickup-bar d-print-none" aria-label="Pickup date">
     <div class="pickup-bar__top">
@@ -54,14 +53,61 @@
             {
                 <span>@done of @current.Orders done</span>
             }
+            @if (current.Orders > 0 && Model.Step != PickupStep.Orders)
+            {
+                <a asp-page="/Owner/Orders" asp-route-pickupDate="@iso">See @(current.Orders == 1 ? "the order" : $"the {current.Orders} orders")</a>
+            }
         </p>
     </div>
     <nav class="pickup-bar__steps" aria-label="Steps for this pickup date">
-        @foreach (var step in steps)
+        @for (int i = 0; i < steps.Length; i++)
         {
-            <a href="@step.Url" aria-current="@(step.Step == Model.Step ? "page" : null)">@step.Text</a>
+            <a href="@steps[i].Url" aria-current="@(steps[i].Step == Model.Step ? "page" : null)"><span class="pickup-bar__number tabular-nums">@(i + 1)</span> @steps[i].Text</a>
         }
     </nav>
+    @if (Model.Private.Count + Model.UnpaidBakes.Count > 0)
+    {
+        <div class="pickup-bar__split">
+            @if (Model.UsualPlace is not null || Model.UsualOrders > 0)
+            {
+                <ul>
+                    <li>
+                        <strong class="tabular-nums">@(Model.UsualOrders == 0 ? "No orders" : Format.Count(Model.UsualOrders, "order"))</strong>
+                        <span>@Model.UsualPlace</span>
+                    </li>
+                    @foreach (RequestedPickup bake in Model.UnpaidBakes)
+                    {
+                        <li>
+                            <strong>@bake.Name</strong>
+                            <span>Custom bake</span>
+                            <a asp-page="/Owner/CustomRequests" asp-route-tab="@CustomRequestsModel.TabQuoted" asp-fragment="request-@bake.RequestId">Not paid yet, so not counted</a>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (Model.Private.Count > 0)
+            {
+                <p class="pickup-bar__label">Private @(Model.Private.Count == 1 ? "pickup" : "pickups")</p>
+                <ul>
+                    @foreach (RequestedPickup order in Model.Private)
+                    {
+                        <li>
+                            <strong>@order.Name</strong>
+                            <span>@order.Place</span>
+                            @if (order.IsPaid)
+                            {
+                                <a class="tabular-nums" asp-page="/Owner/Orders" asp-route-pickupDate="@iso" asp-fragment="order-@order.OrderId">@(order.IsDone ? "Done" : $"Order #{order.OrderId}")</a>
+                            }
+                            else
+                            {
+                                <a asp-page="/Owner/CustomRequests" asp-route-tab="@CustomRequestsModel.TabQuoted" asp-fragment="request-@order.RequestId">Not paid yet, so not counted</a>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
     @if (Model.Overdue > 0 && current.Date >= Model.Today)
     {
         <p class="pickup-bar__late">

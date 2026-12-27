@@ -107,7 +107,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
 
         if (await db.CustomRequestItems.AnyAsync(i => i.ProductId == id))
         {
-            TempData.Error($"{product.Name} is part of a custom request, so it can't be deleted. Archive it instead, and customers won't see it.");
+            TempData.Error($"{product.Name} is part of a request, so it can't be deleted. Archive it instead, and customers won't see it.");
             return RedirectToPage();
         }
 

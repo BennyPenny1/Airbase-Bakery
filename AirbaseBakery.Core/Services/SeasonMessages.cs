@@ -59,7 +59,7 @@ public sealed class SeasonMessages(
         string.IsNullOrWhiteSpace(subject) ? season.Subject : subject.Trim(),
         season.Greeting,
         string.IsNullOrWhiteSpace(body) ? season.Message : body.Trim(),
-        CtaLabel: canOrder ? null : EmailDraft.CustomOrderLabel,
+        CtaLabel: canOrder ? null : EmailDraft.RequestLabel,
         IncludeMenu: false,
         IncludePickupInfo: false,
         Audience: CampaignAudiences.Everyone,

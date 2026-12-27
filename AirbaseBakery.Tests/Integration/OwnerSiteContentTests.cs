@@ -220,7 +220,7 @@ public class OwnerSiteContentTests
         (await guest.GetStringAsync("/Contact")).Should()
             .Contain("What about food allergies?")
             .And.Contain("Can I cancel and get a refund?").And.Contain("all orders are final")
-            .And.Contain("Use the custom order form</a>")
+            .And.Contain("Send me a request</a>")
             .And.NotContain("Edit questions");
 
         await SaveQuestionAsync(owner, 0, " Do you <ship>? ", "No.\nSorry <b>!");

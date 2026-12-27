@@ -101,7 +101,7 @@
     </div>
     <div class="col-lg-6">
         <form method="post" asp-page-handler="PrivateMinimum" class="panel h-100" id="private-minimum">
-            <h2 class="h4">Private pickup dates</h2>
+            <h2 class="h4">Private pickups</h2>
             <p class="text-muted">The fewest bakes someone can ask for on a date of their own, all kinds together. Leave blank for no minimum.</p>
             <label class="form-label" asp-for="PrivateMinimum">Smallest order</label>
             <input class="form-control tabular-nums" asp-for="PrivateMinimum" type="number" min="1" max="@CalendarModel.MaxPrivateMinimum" inputmode="numeric"/>

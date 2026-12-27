@@ -130,10 +130,10 @@
             <div class="d-flex justify-content-between pt-2 small tabular-nums"><span>Refunded</span><span>@Format.Money(Model.Order.RefundedCents)</span></div>
         }
 
-        @if (!string.IsNullOrWhiteSpace(Model.Order.CustomerNotes))
+        @if (Model.Order.AllNotes is not null)
         {
             <div class="mt-3 pt-3 border-top small text-muted">
-                <strong class="text-body">Notes:</strong> <span class="preserve-linebreaks">@Model.Order.CustomerNotes</span>
+                <strong class="text-body">Notes:</strong> <span class="preserve-linebreaks">@Model.Order.AllNotes</span>
             </div>
         }
 

@@ -125,7 +125,7 @@ public class OwnerOrderTests
         });
 
         string orders = await client.GetStringAsync("/Owner/Orders");
-        orders.Should().Contain("First Roll").And.Contain("To bake for Thu, Jan 1")
+        orders.Should().Contain("First Roll")
             .And.NotContain("Later Roll").And.NotContain("Finished Roll").And.NotContain("Late Roll")
             .And.Contain("1 order from an earlier date is still open");
         foreach (string page in new[] { "/Owner/Planner", "/Owner/VerifyOrder" })

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.UI.Pages.Owner;
 
 /// <summary>Recipes to follow while baking, one at a time: everything for a pickup date, or a single bake.</summary>
-public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns runs) : PageModel
+public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns runs, OrderCustomers customers) : PageModel
 {
     public const int MaxRolls = 1000;
     public const int NoteLimit = 300;
@@ -34,6 +34,12 @@ public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns 
 
     public string? BakeName { get; private set; }
     public IReadOnlyList<BakeTicket> Tickets { get; private set; } = [];
+
+    /// <summary>What customers wrote about the bakes a ticket is for, by its key.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<CustomerNotes>> Notes { get; private set; } = new Dictionary<string, IReadOnlyList<CustomerNotes>>();
+
+    /// <summary>What customers wrote about <see cref="Others"/>.</summary>
+    public IReadOnlyList<CustomerNotes> OtherNotes { get; private set; } = [];
 
     /// <summary>Ordered, but not in the catalog, so there is no recipe to show.</summary>
     public IReadOnlyList<string> Others { get; private set; } = [];
@@ -74,6 +80,13 @@ public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns 
         Tickets = BakeTickets.Build(bakes
             .Select(b => (Bake: b, Rolls: items.Where(i => i.ProductId == b.Id).Sum(i => i.Quantity)))
             .OrderByDescending(b => b.Rolls).ThenBy(b => b.Bake.Name), isKitchen: true);
+        Dictionary<int, OrderCustomer> people = await customers.FindAsync(orders);
+        Notes = Tickets.ToDictionary(t => t.Key, t =>
+        {
+            HashSet<int> inIt = t.Kind is null ? [t.SourceId] : bakes.Where(b => t.For.Any(f => f.Bake == b.Name)).Select(b => b.Id).ToHashSet();
+            return BakeNotes.Of(orders, people, i => i.ProductId is { } bakeId && inIt.Contains(bakeId));
+        });
+        OtherNotes = BakeNotes.Of(orders, people, i => bakes.All(b => b.Id != i.ProductId));
         Others = items.Where(i => bakes.All(b => b.Id != i.ProductId))
             .GroupBy(i => i.ProductName.Trim(), StringComparer.OrdinalIgnoreCase)
             .Select(g => $"{g.Sum(i => i.Quantity)} {g.Key}")

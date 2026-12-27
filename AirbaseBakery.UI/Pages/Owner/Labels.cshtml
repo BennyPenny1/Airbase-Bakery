@@ -24,6 +24,7 @@
         <h2 class="h4 mb-2">No boxes to label</h2>
         <p class="text-muted mb-0">Paid orders that haven't been collected yet show up here.</p>
     </section>
+    <partial name="_NextStep" model="Model.Run"/>
     return;
 }
 
@@ -107,9 +108,9 @@
                                 </li>
                             }
                         </ul>
-                        @if (!string.IsNullOrWhiteSpace(order.Order.CustomerNotes))
+                        @if (order.Order.NotesOn(box.Items.Select(i => i.Id).ToList()) is { } notes)
                         {
-                            <p class="box-label__note">@order.Order.CustomerNotes</p>
+                            <p class="box-label__note">@notes</p>
                         }
                         <div class="box-label__foot">
                             <span>@Format.ShortDate(order.Order.PickupDate)</span>
@@ -143,6 +144,8 @@
         </span>
     </li>
 </template>
+
+<partial name="_NextStep" model="Model.Run"/>
 
 @section Scripts {
     <script src="~/lib/sortablejs/Sortable.min.js"></script>

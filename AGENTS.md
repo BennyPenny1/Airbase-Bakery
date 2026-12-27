@@ -17,6 +17,7 @@ Before creating or editing any Razor Page (`.cshtml`), layout, partial, styleshe
 6. **Owner-editable text** is declared once, as a `SiteCopy` property with `[StringLength]` and `[Display]` (plus `[DefaultText]` when blank should show built-in text). Show it with `site-text-for`, or `<stamp>` for a rubber stamp, and add it to the owner form with `<site-copy-input>`. Do not repeat labels, limits, or default text in pages, scripts, or controllers.
 7. **Seasons** are declared once, in `AirbaseBakery.Core/Models/Seasons.cs` (dates, banner text); each needs, under the same key, a movement in `AirbaseBakery.UI/Infrastructure/SeasonEffects.cs` and a border in `AirbaseBakery.UI/wwwroot/img/seasons/{key}.svg`. Bakes and settings store only a season's key.
 8. **Orders and messages:** change an order's progress only through `OrderProgress`, send conversation messages only through `Conversations`, and write customer emails in `CustomerEmails`. Anything new that waits on someone belongs in `Attention`, so the menu, header and dashboard agree.
+9. **Use the same words everywhere**, in pages and emails: a **pickup date** is a day opened to everyone; a **private pickup** is a day, time or place for one customer; a **custom bake** is something that isn't on the menu; asking for one is a **custom bake request**; all of those asks together are **requests**. Don't write "custom order", "custom date" or "next order request".
 
 ## Build, CSS Bundling & Verification
 

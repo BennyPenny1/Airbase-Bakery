@@ -373,6 +373,30 @@
     }
 }
 
+/* Notes need room on anything smaller than a shipping label, so the bakes run on. */
+@media print and (max-height: 110mm) {
+    .box-label:has(.box-label__note) {
+        gap: 0.35em;
+        font-size: clamp(6pt, 5.2vmin, 18pt);
+    }
+
+    .box-label:has(.box-label__note) .box-label__items {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1.2em;
+    }
+
+    .box-label:has(.box-label__note) .box-label__items li {
+        display: flex;
+        gap: 0.35em;
+        border: 0;
+    }
+
+    .box-label__note {
+        line-height: 1.25;
+    }
+}
+
 /* Small labels, such as 57 x 32 mm: who and what matter most, so the name of the bakery goes and the bakes run on. */
 @media print and (max-height: 45mm) {
     .box-label {

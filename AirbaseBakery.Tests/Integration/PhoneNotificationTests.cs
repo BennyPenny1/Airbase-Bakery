@@ -138,7 +138,7 @@ public class PhoneNotificationTests
         await UseAsync<OrderNotifications>(n => n.SendAsync(id));
         await UseAsync<OrderNotifications>(n => n.SendAsync(id));
 
-        phone.Shown.Should().ContainSingle().Which.Title.Should().Be($"Custom order #{id} is paid");
+        phone.Shown.Should().ContainSingle().Which.Title.Should().Be($"Request paid: order #{id}");
     }
 
     [Test]

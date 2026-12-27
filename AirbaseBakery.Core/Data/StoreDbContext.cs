@@ -81,6 +81,10 @@ public class StoreDbContext : IdentityDbContext
             new ValueComparer<List<PromoStep>>((a, b) => a!.SequenceEqual(b!), l => l.Aggregate(0, (h, s) => HashCode.Combine(h, s)), l => l.ToList()));
         builder.Entity<LoyaltyEntry>().HasIndex(x => x.Key).IsUnique();
         builder.Entity<LoyaltyEntry>().HasIndex(x => x.UserId);
+        builder.Entity<OrderItem>().Property(x => x.Notes).HasConversion(
+            notes => JsonSerializer.Serialize(notes, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<List<ItemNote>>(json, JsonSerializerOptions.Default)!,
+            new ValueComparer<List<ItemNote>>((a, b) => a!.SequenceEqual(b!), l => l.Aggregate(0, (h, n) => HashCode.Combine(h, n)), l => l.ToList()));
         builder.Entity<OrderItem>()
             .HasOne(x => x.Order)
             .WithMany(x => x.Items)

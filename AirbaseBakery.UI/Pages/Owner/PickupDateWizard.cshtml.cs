@@ -630,7 +630,7 @@ public class PickupDateWizardModel(
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now));
             if (cleared > 0)
             {
-                successMsg += $" {Format.Count(cleared, "flavor request")} cleared.";
+                successMsg += $" {Format.Count(cleared, "custom bake request")} cleared.";
             }
         }
 

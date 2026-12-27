@@ -1,6 +1,6 @@
 @model string
 @{
-    (string Text, string? Tab)[] lists = [("Pickups", null), ("All orders", OrdersModel.All), ("Recorded payments", OrdersModel.Payments)];
+    (string Text, string? Tab)[] lists = [("All orders", OrdersModel.All), ("Recorded payments", OrdersModel.Payments)];
     string? current = lists.Any(l => l.Tab == Model) ? Model : null;
 }
 <nav class="order-lists" aria-label="Orders">

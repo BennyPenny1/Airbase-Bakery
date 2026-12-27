@@ -39,7 +39,7 @@ public static class CustomRequestExpiry
                 OwnerNotices.CustomLost,
                 "/Owner/CustomRequests",
                 $"{req.Name} didn't pay in time",
-                $"{req.Name} ({req.Email}) didn't pay by {req.PaymentCutoffDate:dddd, MMMM d}, so their custom order is cancelled. There's nothing to bake.",
+                $"{req.Name} ({req.Email}) didn't pay by {req.PaymentCutoffDate:dddd, MMMM d}, so their request is cancelled. There's nothing to bake.",
                 CancellationToken.None);
         }
 

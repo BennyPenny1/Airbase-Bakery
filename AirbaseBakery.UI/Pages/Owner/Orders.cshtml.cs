@@ -36,7 +36,7 @@ public class OrdersModel(
     public const string NoCost = "cost";
 
     /// <summary>Product name stored for payments that weren't for a bake on the menu.</summary>
-    public const string CustomOrder = "Custom order";
+    public const string CustomOrder = "Custom bake";
 
     /// <summary>The "Record a payment" form.</summary>
     [BindProperty]
@@ -70,7 +70,9 @@ public class OrdersModel(
     public int? PickupDayId { get; private set; }
 
     public List<Order> Orders { get; private set; } = [];
-    public List<(string ProductName, int TotalQuantity)> PrepSummary { get; private set; } = [];
+
+    /// <summary>"Private pickup" or "Custom bake", for each order that began as a request.</summary>
+    public Dictionary<int, string> RequestKinds { get; private set; } = [];
 
     /// <summary>The bar with the date and its steps, when the list is for one pickup date.</summary>
     public PickupRun? Run { get; private set; }
@@ -133,19 +135,13 @@ public class OrdersModel(
         }
 
         Customers = await orderCustomers.FindAsync(Orders);
+        RequestKinds = await RequestNames.OfAsync(db, Orders);
         if (PickupDate is not null)
         {
             // In the same order as the box labels, with the finished ones last.
             Orders = Orders.OrderBy(o => !FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
                 .ThenBy(o => Customers[o.Id].Label, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(o => o.Id)
-                .ToList();
-            PrepSummary = Orders
-                .SelectMany(o => o.Bakes)
-                .GroupBy(i => i.ProductName, StringComparer.OrdinalIgnoreCase)
-                .Select(g => (ProductName: g.First().ProductName, TotalQuantity: g.Sum(i => i.Quantity)))
-                .OrderByDescending(x => x.TotalQuantity)
-                .ThenBy(x => x.ProductName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
 
@@ -288,7 +284,7 @@ public class OrdersModel(
         }
         else if (string.IsNullOrWhiteSpace(Input.Note))
         {
-            ModelState.AddModelError("Input.Note", "Describe the custom order in the note.");
+            ModelState.AddModelError("Input.Note", "Describe the custom bake in the note.");
         }
 
         if (Input.Date is { } date && date > calendar.Today)
