@@ -41,7 +41,7 @@
     else if (Model.PaymentConfirmed)
     {
         <p class="m-text-3 mb-2" data-forget="@Format.Iso(Model.Order.PickupDate)">Oven preheating soon!</p>
-        <h1 class="checkout-result-title mb-2">Thank you for your order!</h1>
+        <h1 class="checkout-result-title mb-2">@(Model.WasAdded ? "Added to your order!" : "Thank you for your order!")</h1>
         <p class="checkout-result-lead mb-0">@(Model.Order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")</p>
         @if (Model.Earned is not null)
         {
@@ -49,17 +49,17 @@
         }
         <div class="checkout-receipt text-start my-4">
             <div class="d-flex justify-content-between align-items-center mb-2">
-                <strong class="checkout-receipt__id">Order #@Model.Order.Id</strong>
+                <strong class="checkout-receipt__id">Order #@Model.Whole.Id</strong>
                 <span class="status-pill status-Paid">Paid</span>
             </div>
             <div class="mb-3"><partial name="_PickupDetails" model="Model.Order"/></div>
             <div class="p-3 border mb-3 surface-tint">
                 <p class="m-text-3 mb-1">Pickup code</p>
                 <div class="fs-5 fw-bold tabular-nums mb-1">@Model.VerificationCode</div>
-                <div class="small">Show this at pickup. @(Model.Order.IsGuest ? $"I'm emailing it to {Model.Order.GuestEmail} too." : "It's in your email too.")</div>
+                <div class="small">Show this at pickup. @(Model.Whole.IsGuest ? $"I'm emailing it to {Model.Whole.GuestEmail} too." : "It's in your email too.")</div>
             </div>
             <ul class="list-unstyled mb-2 small">
-                @foreach (OrderItem item in Model.Order.Items)
+                @foreach (OrderItem item in Model.Whole.Items)
                 {
                     <li class="checkout-receipt__row d-flex justify-content-between py-2">
                         <span>@item.Quantity &times; @item.ProductName</span>
@@ -67,31 +67,35 @@
                     </li>
                 }
             </ul>
-            @if (Model.Order.GiftName is not null)
+            @if (Model.Whole.GiftName is not null)
             {
                 <div class="checkout-receipt__row checkout-receipt__promo d-flex justify-content-between small py-2 tabular-nums">
-                    <span>Free gift: @Model.Order.GiftName</span><span>Free</span>
+                    <span>Free gift: @Model.Whole.GiftName</span><span>Free</span>
                 </div>
             }
-            @if (Model.Order.DiscountCents > 0)
+            @if (Model.Whole.DiscountCents > 0)
             {
                 <div class="checkout-receipt__row checkout-receipt__promo d-flex justify-content-between small py-2 tabular-nums">
-                    <span class="text-break">@Model.Order.PromoLabel</span>
-                    <span>−@Format.Money(Model.Order.DiscountCents)</span>
+                    <span class="text-break">@Model.Whole.PromoLabel</span>
+                    <span>−@Format.Money(Model.Whole.DiscountCents)</span>
                 </div>
             }
             <div class="checkout-receipt__total d-flex justify-content-between pt-2 tabular-nums">
                 <span>Total</span>
-                <span>@Format.Money(Model.Order.TotalCents)</span>
+                <span>@Format.Money(Model.Whole.TotalCents)</span>
             </div>
-            @if (Model.Order.AllNotes is not null)
+            @if (Model.WasAdded)
+            {
+                <div class="d-flex justify-content-between small pt-2 tabular-nums"><span>Paid just now</span><span>@Format.Money(Model.Order.TotalCents)</span></div>
+            }
+            @if (Model.Whole.AllNotes is not null)
             {
                 <div class="checkout-receipt__notes small text-muted mt-3 pt-2">
-                    <strong>Your notes:</strong> <span class="preserve-linebreaks">@Model.Order.AllNotes</span>
+                    <strong>Your notes:</strong> <span class="preserve-linebreaks">@Model.Whole.AllNotes</span>
                 </div>
             }
         </div>
-        <a class="m-btn" asp-page="/Orders/Confirmation" asp-route-id="@Model.Order.Id" asp-route-key="@Model.Order.GuestKey">
+        <a class="m-btn" asp-page="/Orders/Confirmation" asp-route-id="@Model.Whole.Id" asp-route-key="@Model.Whole.GuestKey">
             <span class="m-btn__label">Open my pickup pass</span>
         </a>
         @if (!Model.Order.IsGuest)

@@ -45,7 +45,10 @@ public class LabelsModel(
         }
 
         Run = await runs.LoadAsync(date, PickupStep.Labels, cancellationToken);
-        List<Order> orders = await ToLabel(date).ToListAsync(cancellationToken);
+        List<List<Order>> together = Handover.Group(await ToLabel(date).ToListAsync(cancellationToken));
+        OnlyOrder = together.FirstOrDefault(g => g.Any(o => o.Id == OnlyOrder))?[0].Id ?? OnlyOrder;
+        List<Order> orders = together.Select(Handover.Merge).ToList();
+        Dictionary<int, Order> firsts = together.ToDictionary(g => g[0].Id, g => g[0]);
         Dictionary<int, OrderCustomer> people = await customers.FindAsync(orders, cancellationToken);
         Dictionary<int, ProductType> types = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Type, cancellationToken);
         var labeled = new List<LabeledOrder>();
@@ -57,7 +60,7 @@ public class LabelsModel(
                 ? [LabelOf(all)]
                 : split.Select(box => LabelOf(box.Select(p => all.First(i => i.Id == p.Id) with { Quantity = p.Quantity }).ToList())).ToList();
             labeled.Add(new LabeledOrder(
-                order, people[order.Id].Label, await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken),
+                order, people[order.Id].Label, await confirmations.EnsureConfirmationCodeAsync(firsts[order.Id], cancellationToken),
                 boxes, split.Count == 0 ? [] : Packing.Left(order, split)));
         }
 
@@ -90,9 +93,10 @@ public class LabelsModel(
             return BadRequest();
         }
 
-        List<List<PackedItem>> split = Packing.Clean(order, posted);
+        Order all = Handover.Merge(await Handover.WithAsync(db, order, cancellationToken));
+        List<List<PackedItem>> split = Packing.Clean(all, posted);
         // Everything in one box is the same as not split.
-        order.Boxes = split.Count == 1 && Packing.Left(order, split).Count == 0 ? [] : split;
+        order.Boxes = split.Count == 1 && Packing.Left(all, split).Count == 0 ? [] : split;
         await db.SaveChangesAsync(cancellationToken);
         TempData.Success(order.Boxes.Count == 0 ? $"Order #{id} goes in one box." : $"Order #{id} goes in {order.Boxes.Count} box{(order.Boxes.Count == 1 ? string.Empty : "es")}.");
         return RedirectToPage(null, null, new { date = Format.Iso(date) }, $"order-{id}");

@@ -93,6 +93,15 @@
     color: var(--color-surface);
 }
 
+.cart-already {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-3);
+    padding: var(--sp-3) 24px;
+    border-bottom: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface-brass);
+}
+
 .cart-pickup__eyebrow {
     margin: 0 0 4px;
     font-size: var(--text-xs);

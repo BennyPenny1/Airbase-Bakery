@@ -67,6 +67,13 @@ public class VerifyOrderModel(
 
         if (Result is { IsAuthentic: true, Order: { } order })
         {
+            // Any of a customer's codes for the date brings up everything to hand over.
+            List<Order> together = await Handover.WithAsync(db, order, cancellationToken);
+            if (together.Count > 1 || together[0].Id != order.Id)
+            {
+                Result = Result with { Order = order = Handover.Merge(together), VerificationCode = await confirmations.EnsureConfirmationCodeAsync(together[0], cancellationToken) };
+            }
+
             Customer = (await customers.FindAsync([order], cancellationToken))[order.Id];
         }
     }
@@ -81,8 +88,9 @@ public class VerifyOrderModel(
             .ToListAsync(cancellationToken);
         Dictionary<int, OrderCustomer> people = await customers.FindAsync(orders, cancellationToken);
         List<Order> named = orders.Where(o => people[o.Id].Label.Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
-        List<Order> found = named.Where(o => o.PickupDate == date).ToList();
-        found = found.Count > 0 ? found : named;
+        List<Order> onDate = named.Where(o => o.PickupDate == date).ToList();
+        List<List<Order>> found = Handover.Group(onDate.Count > 0 ? onDate : named)
+            .OrderByDescending(g => FulfillmentStatuses.Open.Contains(g[0].FulfillmentStatus)).ToList();
         if (found.Count == 0)
         {
             Result = new OrderVerificationResult(false, null, null, null, null, "Check the code or the name and try again.");
@@ -90,9 +98,9 @@ public class VerifyOrderModel(
         }
 
         var matches = new List<Match>();
-        foreach (Order order in found.Take(20))
+        foreach (List<Order> together in found.Take(20))
         {
-            matches.Add(new Match(order, people[order.Id], await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken)));
+            matches.Add(new Match(Handover.Merge(together), people[together[0].Id], await confirmations.EnsureConfirmationCodeAsync(together[0], cancellationToken)));
         }
 
         Result = matches is [var only] ? await confirmations.VerifyAsync(only.Order.Id, only.Code, cancellationToken) : null;

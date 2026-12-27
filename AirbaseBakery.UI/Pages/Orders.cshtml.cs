@@ -27,6 +27,9 @@ public class OrdersModel(
     public List<Order> Orders { get; private set; } = [];
     public Dictionary<int, (bool CanSelfRefund, DateOnly? Deadline)> RefundEligibility { get; private set; } = [];
     public Dictionary<int, string> ConfirmationCodes { get; private set; } = [];
+    /// <summary>Bought later for the same date: the order it is picked up with.</summary>
+    public Dictionary<int, int> AddedTo { get; } = [];
+
     /// <summary>Orders they already left a review for.</summary>
     public HashSet<int> Reviewed { get; private set; } = [];
 
@@ -77,12 +80,21 @@ public class OrdersModel(
         Dictionary<DateOnly, DateOnly?> deadlines = await db.PickupDays.AsNoTracking()
             .Where(d => dates.Contains(d.Date))
             .ToDictionaryAsync(d => d.Date, d => d.FreeRefundDeadlineDate, cancellationToken);
+        foreach (List<Order> together in Handover.Group(Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid)))
+        {
+            foreach (Order later in together.Skip(1))
+            {
+                AddedTo[later.Id] = together[0].Id;
+            }
+        }
+
         foreach (Order order in Orders)
         {
             RefundEligibility[order.Id] = await stripeRefunds.GetSelfRefundEligibilityAsync(order, cancellationToken, deadlines);
             if (order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Refunded)
             {
-                ConfirmationCodes[order.Id] = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
+                ConfirmationCodes[order.Id] = await confirmations.EnsureConfirmationCodeAsync(
+                    AddedTo.TryGetValue(order.Id, out int firstId) ? Orders.First(o => o.Id == firstId) : order, cancellationToken);
             }
         }
 

@@ -71,7 +71,7 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
                 .ToListAsync(cancellationToken))
             .Select(s => (s.OrderId, s.PickupDate, s.DaysBefore)).ToHashSet();
         var usual = new PickupReminderChoice();
-        foreach (Order order in orders)
+        foreach (Order order in Handover.Group(orders).Select(g => g[0])) // one reminder for all they pick up
         {
             int daysBefore = order.PickupDate.DayNumber - today.DayNumber;
             if (choices.GetValueOrDefault(order.CustomerId, usual).HourFor(daysBefore) is not { } hour ||

@@ -177,14 +177,14 @@
         {
             <p class="mb-0">Want all your orders in one place? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="@Order.PassPath(Model.Order.Id, Model.Key)">Create an account</a> with the same email.</p>
         }
-        @if (Model.CanCancel)
+        @foreach (Order part in Model.CanCancel)
         {
-            <form method="post" asp-page-handler="Cancel" asp-route-id="@Model.Order.Id" asp-route-key="@Model.Key">
+            <form method="post" asp-page-handler="Cancel" asp-route-id="@part.Id" asp-route-key="@part.GuestKey">
                 <button type="submit"
                         class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
-                        data-confirm="@RefundWords.Ask(Model.Order)">
+                        data-confirm="@RefundWords.Ask(part)">
                     <icon name="refund" size="14"/>
-                    <span>@RefundWords.Button(Model.Order)</span>
+                    <span>@RefundWords.Button(part)@(Model.CanCancel.Count > 1 ? $" #{part.Id} ({Format.Money(part.TotalCents)})" : null)</span>
                 </button>
             </form>
         }

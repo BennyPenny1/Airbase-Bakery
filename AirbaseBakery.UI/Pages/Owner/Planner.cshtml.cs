@@ -178,8 +178,8 @@ public class PlannerModel(
             .Where(o => o.PickupDate == Selected.PickupDay.Date && o.PaymentStatus == PaymentStatuses.Paid)
             .ToListAsync();
 
-        TotalPaidOrderCount = paidOrders.Count;
-        RegularPaidOrderCount = paidOrders.Count(o => !o.IsCustomOrder);
+        TotalPaidOrderCount = Handover.Group(paidOrders).Count;
+        RegularPaidOrderCount = Handover.Group(paidOrders.Where(o => !o.IsCustomOrder)).Count;
         CustomPaidOrderCount = paidOrders.Count(o => o.IsCustomOrder);
         StillPaying = await notifications.CountStillPayingAsync(Selected.PickupDay.Date);
         TotalPaidRevenueCents = paidOrders.Sum(o => o.KeptCents);

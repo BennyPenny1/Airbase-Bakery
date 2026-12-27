@@ -51,8 +51,8 @@ public class IndexModel(
     public async Task OnGetAsync()
     {
         Status = await PickupDateStatus.LoadAsync(calendar);
-        OrdersToPrepare = await db.Orders.CountAsync(o =>
-            o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
+        OrdersToPrepare = (await Handover.DatesAsync(db.Orders.Where(o =>
+            o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)))).Count;
         SubscriberCount = await db.PickupSubscribers.CountAsync(s => s.IsSubscribed);
         Waiting = await GetWaitingAsync();
         Revenue30Days = await GetRecentSalesAsync();
@@ -65,14 +65,12 @@ public class IndexModel(
     {
         Attention.Counts counts = await attention.GetAsync();
         DateOnly today = calendar.Today;
-        int overdue = await db.Orders.CountAsync(o =>
-            o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) && o.PickupDate < today);
+        int overdue = (await Handover.DatesAsync(db.Orders.Where(o =>
+            o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) && o.PickupDate < today))).Count;
         DateOnly tomorrow = today.AddDays(1);
-        List<DateOnly> soon = await db.Orders
+        List<DateOnly> soon = await Handover.DatesAsync(db.Orders
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) &&
-                        (o.PickupDate == today || o.PickupDate == tomorrow))
-            .Select(o => o.PickupDate)
-            .ToListAsync();
+                        (o.PickupDate == today || o.PickupDate == tomorrow)));
         int ideas = await db.NextOrderRequests.CountAsync(r => r.ArchivedAt == null);
         NeedsYou[] all =
         [
@@ -148,9 +146,9 @@ public class IndexModel(
             day.PickupDay.Date.DayNumber - calendar.Today.DayNumber,
             BakeCount.OfOrdered(orders.SelectMany(o => o.Bakes), types),
             flavors,
-            orders.Count,
-            orders.Count(o => o.FulfillmentStatus == FulfillmentStatuses.Collected),
-            orders.Count(o => o.AllNotes is not null));
+            Handover.Group(orders).Count,
+            Handover.Group(orders.Where(o => o.FulfillmentStatus == FulfillmentStatuses.Collected)).Count,
+            Handover.Group(orders.Where(o => o.AllNotes is not null)).Count);
     }
 
     private async Task<IReadOnlyList<SetupStep>> GetSetupAsync()

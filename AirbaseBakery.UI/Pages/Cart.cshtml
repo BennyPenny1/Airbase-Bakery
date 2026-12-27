@@ -98,6 +98,13 @@ else
                     </div>
                 }
             </header>
+            @if (Model.Already.TryGetValue(pickup.Date, out Order? already))
+            {
+                <div class="cart-already">
+                    <strong class="tabular-nums">Adding to your order #@already.Id</strong>
+                    <span>You have @string.Join(", ", already.Bakes.Select(i => $"{i.Quantity} {i.ProductName}")). You only pay for what's below.@(already.IsGuest ? " Use the same email to keep it together." : null)</span>
+                </div>
+            }
             <div class="cart-pickup__body">
                 <div class="cart-pickup__rolls">
                 @foreach (CartLine line in pickup.Summary.Lines)
@@ -411,7 +418,7 @@ else
                             else
                             {
                             <button type="submit" id="checkout-@iso" class="m-btn m-btn--fill m-btn--block mt-3">
-                                <span class="m-btn__label">@(Model.TotalFor(pickup) == 0 ? "Place my free order" : several ? $"Check out for {Format.Day(pickup.Date)}" : "Continue to checkout")</span>
+                                <span class="m-btn__label">@(Model.TotalFor(pickup) == 0 ? "Place my free order" : several ? $"Check out for {Format.Day(pickup.Date)}" : already is not null ? "Add to my order" : "Continue to checkout")</span>
                             </button>
                             <p class="cart-helper-text mt-2 mb-0 text-center">@(Model.TotalFor(pickup) == 0 ? "Nothing to pay." : "Secure card payment powered by Stripe.")</p>
                             @if (!signedIn)

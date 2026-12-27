@@ -12,9 +12,18 @@ public sealed class OrderProgress(StoreDbContext db, StoreCalendar calendar, Tim
     /// <summary>A confirmation normally goes out in seconds, so after this long something is wrong.</summary>
     private static readonly TimeSpan ConfirmationGrace = TimeSpan.FromMinutes(30);
 
+    /// <summary>Moves an order, and what the customer added to it later.</summary>
     /// <returns>How many orders moved.</returns>
-    public Task<int> SetAsync(int orderId, string status, CancellationToken cancellationToken = default) =>
-        MoveAsync(db.Orders.Where(o => o.Id == orderId), status, cancellationToken);
+    public async Task<int> SetAsync(int orderId, string status, CancellationToken cancellationToken = default)
+    {
+        if (await db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid, cancellationToken) is not { } order)
+        {
+            return 0;
+        }
+
+        List<int> ids = (await Handover.WithAsync(db, order, cancellationToken)).Select(o => o.Id).ToList();
+        return await MoveAsync(db.Orders.Where(o => ids.Contains(o.Id)), status, cancellationToken);
+    }
 
     /// <summary>Marks everything still open for one day as picked up.</summary>
     public Task<int> SetDayCollectedAsync(DateOnly date, CancellationToken cancellationToken = default) =>

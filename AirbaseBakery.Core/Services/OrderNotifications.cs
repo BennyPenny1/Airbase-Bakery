@@ -278,6 +278,7 @@ public class OrderNotifications(
 
         Dictionary<int, ProductType> types = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Type, cancellationToken);
         string toBake = BakeCount.OfOrdered(paidOrders.SelectMany(o => o.Bakes), types);
+        int count = Handover.Group(paidOrders).Count;
         var totals = paidOrders
             .SelectMany(o => o.Bakes)
             .GroupBy(i => i.ProductName)
@@ -291,7 +292,7 @@ public class OrderNotifications(
         {
             $"Ordering is now closed for {day.Date:dddd, MMMM d, yyyy}" +
             (!string.IsNullOrWhiteSpace(day.Title) ? $" ({day.Title})" : string.Empty) + ".",
-            $"Final count: {paidOrders.Count} paid order{(paidOrders.Count == 1 ? "" : "s")} · {toBake} · {(totalRevenue / 100m).ToString("C", usd)}"
+            $"Final count: {count} paid order{(count == 1 ? "" : "s")} · {toBake} · {(totalRevenue / 100m).ToString("C", usd)}"
         };
         if (totals.Count > 0)
         {
@@ -323,7 +324,7 @@ public class OrderNotifications(
             // Only now, or an email that keeps failing would ring the phone each time it is tried again.
             await phones.ToOwnerAsync(OwnerNotices.Closed, new PhoneNotice(
                 $"Orders closed for {ShortDay(day.Date)}",
-                paidOrders.Count == 0 ? "Nobody ordered, so there's nothing to bake." : $"{paidOrders.Count} {(paidOrders.Count == 1 ? "order" : "orders")}, {toBake} to bake.",
+                count == 0 ? "Nobody ordered, so there's nothing to bake." : $"{count} {(count == 1 ? "order" : "orders")}, {toBake} to bake.",
                 $"/Owner/Planner?pickupDayId={day.Id}"));
             return true;
         }
@@ -502,6 +503,7 @@ public class OrderNotifications(
             return false;
         }
 
+        order = Handover.Merge(await Handover.WithAsync(db, order, cancellationToken));
         (string? customerEmail, _, string? guestPath) = await ResolveCustomerAsync(order, cancellationToken);
         if (string.IsNullOrWhiteSpace(customerEmail))
         {
@@ -553,7 +555,8 @@ public class OrderNotifications(
             return false;
         }
 
-        string code = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
+        Order first = (await Handover.WithAsync(db, order, cancellationToken))[0];
+        string code = await confirmations.EnsureConfirmationCodeAsync(first, cancellationToken);
         string? confirmationUrl = string.IsNullOrWhiteSpace(baseOrigin)
             ? null
             : baseOrigin.TrimEnd('/') + (guestPath ?? Order.PassPath(order.Id, null));
@@ -569,7 +572,8 @@ public class OrderNotifications(
                     confirmationUrl,
                     await places.FindAsync(order, cancellationToken),
                     await brand.GetLookAsync(cancellationToken),
-                    await Loyalty.EarnedAsync(db, order.Id, cancellationToken)) with { OnlyOnce = $"confirmed-{order.Id}" },
+                    await Loyalty.EarnedAsync(db, order.Id, cancellationToken),
+                    first.Id == order.Id ? null : first.Id) with { OnlyOnce = $"confirmed-{order.Id}" },
                 cancellationToken);
             order.CustomerConfirmationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);

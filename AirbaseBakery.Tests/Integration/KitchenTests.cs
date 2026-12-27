@@ -109,6 +109,58 @@ public class KitchenTests
     }
 
     [Test]
+    public async Task WhatACustomerAddsLaterIsHandedOverWithTheirFirstOrder()
+    {
+        using StoreFactory factory = await WithOrderAsync();
+        var date = new DateOnly(2099, 1, 1);
+        int first = 0, second = 0, sharedComputer = 0, refunded = 0;
+        await factory.WithDbAsync(async db =>
+        {
+            Order a = For("Adding Ada", "ada@example.com", 6, "Nut allergy"), b = For("Adding Ada", "ADA@example.com", 2, "Nut allergy");
+            Order c = For("Other Olly", "olly@example.com", 3, null), d = For("Adding Ada", "ada@example.com", 9, null);
+            d.PaymentStatus = PaymentStatuses.Refunded;
+            db.Orders.AddRange(a, b, c, d);
+            await db.SaveChangesAsync();
+            (first, second, sharedComputer, refunded) = (a.Id, b.Id, c.Id, d.Id);
+            foreach (Order order in new[] { a, b, c, d })
+            {
+                order.GuestKey = $"key{order.Id}";
+            }
+
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string labels = await owner.GetStringAsync("/Owner/Labels?date=2099-01-01");
+        labels.Should().Contain($"id=\"order-{first}\"").And.Contain($"id=\"order-{sharedComputer}\"", "someone else on the same computer has their own")
+            .And.NotContain($"id=\"order-{second}\"").And.NotContain($"id=\"order-{refunded}\"");
+        (await owner.GetStringAsync("/Owner/Orders?pickupDate=2099-01-01")).Should().Contain($"Added to order #{first}");
+
+        HttpClient customer = factory.CreateBrowser();
+        string pass = await customer.GetStringAsync($"/Orders/Confirmation/{second}?key=key{second}");
+        pass.Should().Contain($"Order #{first}").And.Contain("8 &times; Adding roll", "both orders are on one pass").And.NotContain("9 &times;").And.NotContain("Olly");
+        string old = await customer.GetStringAsync($"/Orders/Confirmation/{refunded}?key=key{refunded}");
+        old.Should().Contain($"Order #{refunded}").And.Contain("was refunded");
+
+        string found = await owner.GetStringAsync("/Owner/VerifyOrder?date=2099-01-01&code=adding+ada");
+        found.Should().Contain("8 &times; Adding roll").And.NotContain("Which one?");
+        await factory.WithDbAsync(async db =>
+        {
+            var progress = new AirbaseBakery.Core.Services.OrderProgress(db, new AirbaseBakery.Core.Services.StoreCalendar(db, TimeProvider.System), TimeProvider.System);
+            (await progress.SetAsync(second, FulfillmentStatuses.Collected)).Should().Be(2);
+            db.ChangeTracker.Clear();
+            (await db.Orders.SingleAsync(o => o.Id == first)).FulfillmentStatus.Should().Be(FulfillmentStatuses.Collected);
+            (await db.Orders.SingleAsync(o => o.Id == sharedComputer)).FulfillmentStatus.Should().Be(FulfillmentStatuses.Pending);
+        });
+
+        Order For(string name, string email, int quantity, string? note) => new()
+        {
+            CustomerId = Order.GuestPrefix + "0123", GuestName = name, GuestEmail = email, CustomerNotes = note, PickupDate = date, PaymentStatus = PaymentStatuses.Paid,
+            Items = [new OrderItem { ProductName = "Adding roll", Quantity = quantity, UnitPriceCents = 425 }]
+        };
+    }
+
+    [Test]
     public async Task PickupFindsAnOrderByNameOrScanAndCarriesOnScanning()
     {
         using StoreFactory factory = await WithOrderAsync();

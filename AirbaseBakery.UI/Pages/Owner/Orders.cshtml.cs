@@ -74,6 +74,9 @@ public class OrdersModel(
     /// <summary>"Private pickup" or "Custom bake", for each order that began as a request.</summary>
     public Dictionary<int, string> RequestKinds { get; private set; } = [];
 
+    /// <summary>Bought later by the same customer for the same date: the order it is handed over with.</summary>
+    public Dictionary<int, int> AddedTo { get; private set; } = [];
+
     /// <summary>The bar with the date and its steps, when the list is for one pickup date.</summary>
     public PickupRun? Run { get; private set; }
 
@@ -136,6 +139,7 @@ public class OrdersModel(
 
         Customers = await orderCustomers.FindAsync(Orders);
         RequestKinds = await RequestNames.OfAsync(db, Orders);
+        AddedTo = Handover.Group(Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid)).SelectMany(g => g.Skip(1).Select(o => (o.Id, First: g[0].Id))).ToDictionary(x => x.Id, x => x.First);
         if (PickupDate is not null)
         {
             // In the same order as the box labels, with the finished ones last.

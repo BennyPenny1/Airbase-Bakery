@@ -31,6 +31,9 @@ public class CartModel(
     public bool OrdersPaused { get; private set; }
     public string? OrdersPausedMessage { get; private set; }
 
+    /// <summary>What they already ordered and paid for, by pickup date. This cart is added to it.</summary>
+    public Dictionary<DateOnly, Order> Already { get; } = [];
+
     /// <summary>What changed by itself since they last looked.</summary>
     public string? Notice { get; private set; }
 
@@ -390,6 +393,19 @@ public class CartModel(
         Moves = cart.TakeMoves();
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
         await LoadRewardsAsync();
+        if (guest.CustomerId is { } customer)
+        {
+            List<DateOnly> dates = Cart.Pickups.Select(p => p.Date).ToList();
+            List<Order> paid = await db.Orders.AsNoTracking().Include(o => o.Items)
+                .Where(o => o.CustomerId == customer && dates.Contains(o.PickupDate) && !o.IsCustomOrder &&
+                            o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
+                .ToListAsync();
+            foreach (List<Order> together in Handover.Group(paid))
+            {
+                Already[together[0].PickupDate] = Handover.Merge(together);
+            }
+        }
+
         foreach (CartPickup pickup in Cart.Pickups)
         {
             if (cart.PromoFor(pickup.Date) is { } code)

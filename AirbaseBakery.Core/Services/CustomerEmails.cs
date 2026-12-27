@@ -14,6 +14,7 @@ public static partial class CustomerEmails
 {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
+    /// <param name="addedTo">The order this was added to, whose code picks up both.</param>
     public static EmailMessage OrderConfirmed(
         Order order,
         string to,
@@ -22,8 +23,10 @@ public static partial class CustomerEmails
         string? confirmationUrl,
         PickupPlace place,
         EmailLook look,
-        string? earned = null)
+        string? earned = null,
+        int? addedTo = null)
     {
+        string? together = addedTo is { } earlier ? $"It's added to your order #{earlier}. The same pickup code is for everything." : null;
         string greeting = string.IsNullOrWhiteSpace(customerName) ? "Hi there," : $"Hi {customerName},";
 
         var text = new List<string>
@@ -34,6 +37,11 @@ public static partial class CustomerEmails
             $"Pickup: {When(order, place)}",
             PricedItems(order)
         };
+        if (together is not null)
+        {
+            text.Insert(2, together);
+        }
+
         List<(string, string)> rows = ItemRows(order);
         if (order.GiftName is not null)
         {
@@ -49,6 +57,7 @@ public static partial class CustomerEmails
 
         text.Add($"Total paid: {Money(order.TotalCents)}");
         string html = EmailLayout.Paragraph($"{greeting} thank you for your order! {(order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")}") +
+                      (together is null ? null : EmailLayout.Paragraph(together)) +
                       EmailLayout.Code("Pickup code", code, "Save this email and show the code at pickup as proof of purchase.") +
                       EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));

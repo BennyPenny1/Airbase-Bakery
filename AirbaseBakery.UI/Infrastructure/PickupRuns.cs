@@ -59,12 +59,9 @@ public sealed class PickupRuns(StoreDbContext db, StoreCalendar calendar, OrderC
     {
         DateOnly today = calendar.Today;
         IQueryable<Order> paid = db.Orders.AsNoTracking().Where(o => o.PaymentStatus == PaymentStatuses.Paid);
-        Dictionary<DateOnly, int> orders = await paid.GroupBy(o => o.PickupDate)
-            .Select(g => new { g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
-        Dictionary<DateOnly, int> open = await paid.Where(o => FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)).GroupBy(o => o.PickupDate)
-            .Select(g => new { g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
+        Dictionary<DateOnly, int> orders = (await Handover.DatesAsync(paid, cancellationToken)).CountBy(d => d).ToDictionary();
+        Dictionary<DateOnly, int> open = (await Handover.DatesAsync(paid.Where(o => FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)), cancellationToken))
+            .CountBy(d => d).ToDictionary();
         IQueryable<Order> waiting = Waiting(db, today);
         Dictionary<DateOnly, int> unpaid = await waiting.GroupBy(o => o.PickupDate)
             .Select(g => new { g.Key, Count = g.Count() })

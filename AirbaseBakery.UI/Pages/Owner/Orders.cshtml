@@ -162,7 +162,7 @@
     int open = groupDay is null ? 0 : group.Count(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
     <section class="order-group">
         <div class="order-group__top">
-            <h2 class="h5 mb-0">@(group.Key is { } groupDate ? Format.LongDate(groupDate) : Format.Count(group.Count(), "order"))</h2>
+            <h2 class="h5 mb-0">@(group.Key is { } groupDate ? Format.LongDate(groupDate) : Format.Count(group.Count(o => !Model.AddedTo.ContainsKey(o.Id)), "order"))</h2>
             <div class="order-group__do d-print-none">
                 @if (open > 1 && groupDay <= Model.Today && groupDay is { } pickupDay && Model.Tab != OrdersModel.Untold)
                 {
@@ -186,6 +186,7 @@
             bool isPaid = order.PaymentStatus == PaymentStatuses.Paid;
             bool isOpen = isPaid && FulfillmentStatuses.Open.Contains(order.FulfillmentStatus);
             bool refundFailed = refundOrder == order.Id;
+            int? addedTo = Model.AddedTo.TryGetValue(order.Id, out int firstId) ? firstId : null;
             bool fixCost = order.IsMissingCost && Model.Tab == OrdersModel.NoCost;
             <article class="order-row @(isOpen ? null : "order-row--done")" id="order-@order.Id">
                 <div class="order-row__main">
@@ -224,7 +225,13 @@
                         <p class="order-row__note preserve-linebreaks">@order.AllNotes</p>
                     }
                 </div>
-                @if (isOpen)
+                @if (isOpen && addedTo is not null)
+                {
+                    <div class="order-row__do d-print-none">
+                        <a class="small fw-semibold tabular-nums" href="#order-@addedTo">Added to order #@addedTo</a>
+                    </div>
+                }
+                else if (isOpen)
                 {
                     <div class="order-row__do d-print-none">
                         <a class="btn btn-sm btn-outline-primary" asp-page="/Owner/Labels" asp-route-date="@Format.Iso(order.PickupDate)" asp-route-order="@order.Id" asp-route-print="true">Print label</a>

@@ -36,7 +36,9 @@ public class ConfirmationModel(
 
     /// <summary>For the links on a guest's page. Null for someone who is seeing their own account's order.</summary>
     public string? Key { get; private set; }
-    public bool CanCancel { get; private set; }
+
+    /// <summary>Paid for one by one, so they can be cancelled one by one.</summary>
+    public IReadOnlyList<Order> CanCancel { get; private set; } = [];
 
     /// <summary>What they wrote about this order, once they have.</summary>
     public Testimonial? Review { get; private set; }
@@ -71,10 +73,17 @@ public class ConfirmationModel(
             return Key is null ? RedirectToPage("/Orders") : NotFound();
         }
 
-        Order = order;
-        await JoinAccountAsync(order, cancellationToken);
-        VerificationCode = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
-        QrSvg = await confirmations.RenderQrSvgAsync(order, SearchEngineController.Origin(Request), cancellationToken);
+        List<Order> together = order.PaymentStatus == PaymentStatuses.Paid ? await Handover.WithAsync(db, order, cancellationToken) : [order];
+        foreach (Order one in together)
+        {
+            await JoinAccountAsync(one, cancellationToken);
+        }
+
+        Order first = together[0];
+        Order = order = Handover.Merge(together);
+        Key = Key is null ? null : first.GuestKey;
+        VerificationCode = await confirmations.EnsureConfirmationCodeAsync(first, cancellationToken);
+        QrSvg = await confirmations.RenderQrSvgAsync(first, SearchEngineController.Origin(Request), cancellationToken);
         (CustomerName, CustomerEmail) = (await customers.FindAsync([order], cancellationToken))[order.Id];
         Review = await db.Testimonials.AsNoTracking().FirstOrDefaultAsync(t => t.OrderId == order.Id, cancellationToken);
         if (HttpMethods.IsGet(Request.Method))
@@ -82,7 +91,16 @@ public class ConfirmationModel(
             Input.Name = CustomerName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(); // the full name only if they type it
         }
 
-        CanCancel = Key is not null && (await refunds.GetSelfRefundEligibilityAsync(order, cancellationToken)).Allowed;
+        var cancellable = new List<Order>();
+        foreach (Order one in Key is null ? [] : together)
+        {
+            if (one.GuestKey is not null && (await refunds.GetSelfRefundEligibilityAsync(one, cancellationToken)).Allowed)
+            {
+                cancellable.Add(one);
+            }
+        }
+
+        CanCancel = cancellable;
         return Page();
     }
 
@@ -94,6 +112,7 @@ public class ConfirmationModel(
         }
 
         PickupPlace place = await places.FindAsync(order, cancellationToken);
+        order = (await Handover.WithAsync(db, order, cancellationToken))[0];
         string code = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
         string ics = CalendarFeed.BuildPickup(order, place, code, DateTimeOffset.UtcNow);
         return File(Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", $"airbase-bakery-pickup-{order.Id}.ics");

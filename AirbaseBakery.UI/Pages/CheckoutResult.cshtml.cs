@@ -33,6 +33,10 @@ public class CheckoutResultModel(
     public bool Refunded { get; private set; }
     public bool Processing => !PaymentConfirmed && !CanRetry && !TimedOut && !Refunded;
     public Order Order { get; private set; } = null!;
+
+    /// <summary>This order with what they ordered for the same date before it. Just this order when it's their first.</summary>
+    public Order Whole { get; private set; } = null!;
+    public bool WasAdded => Whole.Id != Order.Id;
     public string? VerificationCode { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(
@@ -58,14 +62,16 @@ public class CheckoutResultModel(
             return NotFound();
         }
 
-        Order = order;
+        Order = Whole = order;
         PaymentConfirmed = order.PaymentStatus == PaymentStatuses.Paid;
         if (PaymentConfirmed)
         {
             cart.ClearIfCheckedOutAs(order.Id);
             Earned = await Loyalty.EarnedAsync(db, order.Id, cancellationToken);
             StillInCart = cart.Dates;
-            VerificationCode = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
+            List<Order> together = await Handover.WithAsync(db, order, cancellationToken);
+            Whole = Handover.Merge(together);
+            VerificationCode = await confirmations.EnsureConfirmationCodeAsync(together[0], cancellationToken);
         }
         else if (order.PaymentStatus == PaymentStatuses.Pending)
         {
