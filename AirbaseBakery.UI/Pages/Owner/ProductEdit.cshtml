@@ -194,7 +194,7 @@
                             <span class="small text-muted">Customers won't see it anywhere. You still can, and past orders stay.</span>
                         </div>
                         <div class="form-check form-switch fs-5 mb-0">
-                            <input class="form-check-input" asp-for="Input.IsArchived" role="switch"/>
+                            <input class="form-check-input" asp-for="Input.IsArchived" role="switch" data-confirm-when-on="@Model.ArchiveQuestion"/>
                         </div>
                     </div>
 

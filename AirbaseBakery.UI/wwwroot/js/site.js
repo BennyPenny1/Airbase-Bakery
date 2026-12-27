@@ -186,6 +186,17 @@
             text.textContent = question.text;
             box.append(text);
         }
+        if (question.dates && question.dates.length) {
+            box.classList.add("ask--dates");
+            var list = document.createElement("ul");
+            list.className = "ask__dates tabular-nums";
+            question.dates.forEach(function (date) {
+                var item = document.createElement("li");
+                item.textContent = date;
+                list.append(item);
+            });
+            box.append(list);
+        }
         var actions = document.createElement("div");
         actions.className = "ask__actions";
         question.actions.concat({label: question.cancel || "Never mind"}).forEach(function (action) {
@@ -322,19 +333,25 @@
     window.addEventListener("pageshow", function () { leavingOnPurpose = false; });
 
     // Check before anything that can't be undone: <button data-confirm="Delete this? It can't be undone.">
+    // Each new line after that is a date, such as "Sat, Jan 2".
+    // On a switch, data-confirm-when-on asks only if it is on when the form is sent.
     var confirmed = null;
     document.addEventListener("submit", function (event) {
         var form = event.target;
         var submitter = event.submitter;
-        var message = (submitter && submitter.dataset.confirm) || form.dataset.confirm;
+        var turnedOn = form.querySelector("[data-confirm-when-on]:checked");
+        var message = (submitter && submitter.dataset.confirm) || form.dataset.confirm || (turnedOn && turnedOn.dataset.confirmWhenOn);
         if (!message || confirmed === form) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         window.formNotSentYet(form);
+        var lines = message.split("\n");
+        message = lines.shift();
         var split = message.indexOf("?") + 1 || message.length;
         window.askBakery({
             title: message.slice(0, split),
             text: message.slice(split).trim(),
+            dates: lines,
             cancel: submitter && submitter.dataset.confirmCancel,
             actions: [{
                 label: (submitter && submitter.textContent.trim()) || "Yes",

@@ -32,6 +32,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     public sealed record MediaTile(string Key, string ImagePath, bool IsPending);
 
     public DateOnly Today => calendar.Today;
+
+    /// <summary>Asked when saving archives a bake that is on an upcoming pickup date.</summary>
+    public string? ArchiveQuestion { get; private set; }
     public string? ExistingTopDownImagePath { get; private set; }
 
     /// <summary>Allergens and the ingredients list can be filled in from the recipe.</summary>
@@ -472,6 +475,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
                 .FirstOrDefaultAsync(p => p.Id == Input.Id);
         if (saved is not null)
         {
+            ArchiveQuestion = (await ArchiveWarning.ForAsync(db, Today, saved.Id)).GetValueOrDefault(saved.Id);
             List<RecipeLine> lines = RecipeCosts.LinesOf(saved).ToList();
             SavedCost = lines.Count == 0 ? null : RecipeCosts.PerRoll(lines, await pantry.GetAsync());
             if (Input.CostFromRecipe)

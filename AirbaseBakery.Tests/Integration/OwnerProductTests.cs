@@ -1,6 +1,7 @@
 using System.Net;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Tests;
@@ -146,6 +147,31 @@ public class OwnerProductTests
         (await client.GetStringAsync("/Owner/Products")).Should().Contain("is archived");
         (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().NotContain("Fresh roll");
     }
+
+    [Test]
+    public async Task ArchivingABakeOnAnUpcomingPickupDateAsksFirst()
+    {
+        const string Question = "Archive Fresh roll? It&#x27;s on 1 pickup date&#xA;Thu, Jan 1";
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        int id = await factory.SeedProductAsync("Fresh roll", 550);
+
+        (await client.GetStringAsync("/Owner/Products")).Should().Contain($"data-confirm=\"{Question}");
+        (await client.GetStringAsync($"/Owner/ProductEdit/{id}")).Should().Contain($"data-confirm-when-on=\"{Question}");
+
+        await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
+        (await client.GetStringAsync("/Owner/Products")).Should().NotContain("Archive Fresh roll?", "bringing it back needs no question");
+        (await client.GetStringAsync($"/Owner/ProductEdit/{id}")).Should().NotContain("Archive Fresh roll?");
+
+        await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.Date, new DateOnly(2020, 1, 1))));
+        (await client.GetStringAsync("/Owner/Products")).Should().NotContain("Archive Fresh roll?", "a date that has passed doesn't matter");
+    }
+
+    [Test]
+    public void TheArchiveQuestionNamesEveryDate() =>
+        ArchiveWarning.Ask("Smore", [new DateOnly(2027, 1, 2), new DateOnly(2027, 1, 9)])
+            .Should().Be("Archive Smore? It's on 2 pickup dates\nSat, Jan 2\nSat, Jan 9");
 
     [Test]
     public async Task DeletingAProductAlsoRemovesItsPhoto()

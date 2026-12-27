@@ -24,6 +24,27 @@
     margin: 12px 0 0;
 }
 
+/* A question about pickup dates lists them in rows. */
+.ask--dates {
+    width: min(360px, calc(100vw - 32px));
+    text-align: center;
+}
+
+.ask__dates {
+    max-height: 45vh;
+    margin: var(--sp-4) 0 0;
+    padding: 0;
+    overflow-y: auto;
+    border-top: var(--hairline) solid var(--color-border-soft);
+    list-style: none;
+}
+
+.ask__dates li {
+    padding: var(--sp-3) 0;
+    border-bottom: var(--hairline) solid var(--color-border-soft);
+    font-weight: 700;
+}
+
 .ask__actions {
     display: flex;
     flex-wrap: wrap;
@@ -33,4 +54,8 @@
 
 .ask__actions .btn {
     flex: 1 1 auto;
+}
+
+.ask--dates .ask__actions .btn {
+    flex: 1 1 0;
 }

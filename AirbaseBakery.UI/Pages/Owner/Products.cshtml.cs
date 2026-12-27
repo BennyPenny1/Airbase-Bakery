@@ -20,6 +20,9 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
     public Product? JustAdded { get; private set; }
     public DateOnly Today => calendar.Today;
 
+    /// <summary>Asked before archiving, for bakes on an upcoming pickup date.</summary>
+    public Dictionary<int, string> ArchiveQuestions { get; private set; } = [];
+
     public async Task OnGetAsync()
     {
         Products = await db.Products.AsNoTracking()
@@ -27,6 +30,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
             .ThenBy(p => p.Name)
             .ThenBy(p => p.Id)
             .ToListAsync();
+        ArchiveQuestions = await ArchiveWarning.ForAsync(db, Today);
         JustAdded = TempData[JustAddedKey] is int added ? Products.Find(p => p.Id == added) : null;
     }
 
@@ -103,7 +107,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
 
         if (await db.CustomRequestItems.AnyAsync(i => i.ProductId == id))
         {
-            TempData.Error($"{product.Name} is part of a custom request, so it can't be deleted. Put it away instead, and customers won't see it.");
+            TempData.Error($"{product.Name} is part of a custom request, so it can't be deleted. Archive it instead, and customers won't see it.");
             return RedirectToPage();
         }
 
@@ -111,7 +115,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
                 (i.Order.PaymentStatus == PaymentStatuses.Pending ||
                  (i.Order.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(i.Order.FulfillmentStatus)))))
         {
-            TempData.Error($"{product.Name} is in orders you still have to bake or hand over, so its recipe is needed. Put it away instead, and customers won't see it.");
+            TempData.Error($"{product.Name} is in orders you still have to bake or hand over, so its recipe is needed. Archive it instead, and customers won't see it.");
             return RedirectToPage();
         }
 

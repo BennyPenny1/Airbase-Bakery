@@ -748,7 +748,7 @@ public class LaunchAuditTests
         using HttpResponseMessage response = await owner.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Delete&id={id}");
 
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await owner.GetStringAsync("/Owner/Products")).Should().Contain("Put it away instead");
+        (await owner.GetStringAsync("/Owner/Products")).Should().Contain("Archive it instead");
     }
 
     [Test]

@@ -156,7 +156,7 @@ else
                            asp-page="/Owner/ProductEdit"
                            asp-route-id="@product.Id">Edit</a>
                         <form method="post" asp-page-handler="Toggle" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
-                            <button class="btn btn-outline-secondary btn-sm bake-archive" aria-label="@(product.IsAvailable ? "Archive" : "Unarchive") @product.Name">@(product.IsAvailable ? "Archive" : "Unarchive")</button>
+                            <button class="btn btn-outline-secondary btn-sm bake-archive" data-confirm="@Model.ArchiveQuestions.GetValueOrDefault(product.Id)" aria-label="@(product.IsAvailable ? "Archive" : "Unarchive") @product.Name">@(product.IsAvailable ? "Archive" : "Unarchive")</button>
                         </form>
                         <form method="post" asp-page-handler="Delete" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
                             <button class="btn btn-link btn-sm text-danger px-1"
