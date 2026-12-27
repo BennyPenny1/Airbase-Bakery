@@ -56,7 +56,7 @@ public partial class OwnerPhotoTests
                    { new StringContent("First roll"), "Input.Name" },
                    { new StringContent("5.00"), "Input.Price" },
                    { new StringContent("1"), "Input.MinimumQuantity" },
-                   { new StringContent("true"), "Input.IsAvailable" },
+                   { new StringContent("false"), "Input.IsArchived" },
                    { new ByteArrayContent(png), "Input.TopDownPhoto", "topdown.png" }
                })
         {
@@ -70,7 +70,7 @@ public partial class OwnerPhotoTests
                    { new StringContent("Second roll"), "Input.Name" },
                    { new StringContent("5.50"), "Input.Price" },
                    { new StringContent("1"), "Input.MinimumQuantity" },
-                   { new StringContent("true"), "Input.IsAvailable" }
+                   { new StringContent("false"), "Input.IsArchived" }
                })
         {
             (await client.PostAsync(editor, second)).StatusCode.Should().Be(HttpStatusCode.Redirect);
@@ -97,7 +97,7 @@ public partial class OwnerPhotoTests
                    { new StringContent("First roll"), "Input.Name" },
                    { new StringContent("5.00"), "Input.Price" },
                    { new StringContent("1"), "Input.MinimumQuantity" },
-                   { new StringContent("true"), "Input.IsAvailable" },
+                   { new StringContent("false"), "Input.IsArchived" },
                    { new StringContent("true"), "Input.RemoveTopDownPhoto" }
                })
         {
@@ -137,7 +137,7 @@ public partial class OwnerPhotoTests
             SaveAction(html),
             [
                 ("Input.Name", "Arranged roll"), ("Input.Price", "4"), ("Input.MinimumQuantity", "1"),
-                ("Input.IsAvailable", "true"), ("Input.MediaOrder", pending[1]), ("Input.MediaOrder", pending[0])
+                ("Input.IsArchived", "false"), ("Input.MediaOrder", pending[1]), ("Input.MediaOrder", pending[0])
             ],
             0);
         saved.StatusCode.Should().Be(HttpStatusCode.Redirect);
@@ -160,7 +160,7 @@ public partial class OwnerPhotoTests
             editPath,
             [
                 ("Input.Id", product.Id.ToString()), ("Input.Name", "Arranged roll"), ("Input.Price", "4"),
-                ("Input.MinimumQuantity", "1"), ("Input.IsAvailable", "true"), ("Input.MediaOrder", pending[1]),
+                ("Input.MinimumQuantity", "1"), ("Input.IsArchived", "false"), ("Input.MediaOrder", pending[1]),
                 ("Input.MediaOrder", pending[0]), ("Input.MediaOrder", extra), ("Input.RemoveMedia", extra)
             ],
             0);

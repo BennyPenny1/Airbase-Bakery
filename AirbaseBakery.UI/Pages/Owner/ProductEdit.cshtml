@@ -115,7 +115,8 @@
                         }
                         else if (Model.SavedCost is { MissingPrices.Count: > 0 } cost)
                         {
-                            <a class="small d-block" asp-page="/Owner/IngredientPrices">Add a price for @string.Join(", ", cost.MissingPrices)</a>
+                            string missing = string.Join(", ", cost.MissingPrices);
+                            <a class="small d-block text-truncate" asp-page="/Owner/IngredientPrices" title="@missing">Add a price for @missing</a>
                         }
                         else if (Model.Input.CostFromRecipe)
                         {
@@ -137,8 +138,8 @@
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Input.QuantityStep">Sold in sets of</label>
-                        <input class="form-control tabular-nums" asp-for="Input.QuantityStep" type="number" min="1" max="100" inputmode="numeric"/>
-                        <div class="form-text">Sets of 2 means they can buy 2, 4, 6 and so on. 1 means any amount.</div>
+                        <input class="form-control tabular-nums" asp-for="Input.QuantityStep" type="number" min="1" max="100" inputmode="numeric" placeholder="Optional"/>
+                        <div class="form-text">Sets of 2 means they can buy 2, 4, 6 and so on.</div>
                         <span asp-validation-for="Input.QuantityStep" class="text-danger small" aria-live="polite"></span>
                     </div>
                 </div>
@@ -189,11 +190,11 @@
                 <div class="pt-3 mt-3 border-top">
                     <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
                         <div>
-                            <label class="fw-semibold d-block mb-0" asp-for="Input.IsAvailable">Ready to sell</label>
-                            <span class="small text-muted">Turn off to put it away: customers won't see it anywhere until you turn it back on. Past orders stay.</span>
+                            <label class="fw-semibold d-block mb-0" asp-for="Input.IsArchived">Archive</label>
+                            <span class="small text-muted">Customers won't see it anywhere. You still can, and past orders stay.</span>
                         </div>
                         <div class="form-check form-switch fs-5 mb-0">
-                            <input class="form-check-input" asp-for="Input.IsAvailable" role="switch"/>
+                            <input class="form-check-input" asp-for="Input.IsArchived" role="switch"/>
                         </div>
                     </div>
 

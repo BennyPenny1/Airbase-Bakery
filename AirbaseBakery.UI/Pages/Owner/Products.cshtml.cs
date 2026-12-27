@@ -67,7 +67,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
         TempData.Success(
             product.IsAvailable
                 ? $"{product.Name} is back. Customers can order it on the pickup dates it's on."
-                : $"{product.Name} is put away. Customers can't order it until you bring it back.");
+                : $"{product.Name} is archived. Customers can't see or order it until you unarchive it.");
         return RedirectToPage();
     }
 

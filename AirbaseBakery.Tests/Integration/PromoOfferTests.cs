@@ -255,7 +255,7 @@ public class PromoOfferTests
     {
         int away = await factory.QueryDbAsync(async db =>
         {
-            var bake = new Product { Name = "Put away", PriceCents = 500, IsAvailable = false };
+            var bake = new Product { Name = "Archived", PriceCents = 500, IsAvailable = false };
             db.Products.Add(bake);
             await db.SaveChangesAsync();
             return bake.Id;

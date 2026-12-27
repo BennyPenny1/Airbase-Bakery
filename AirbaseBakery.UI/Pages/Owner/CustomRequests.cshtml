@@ -74,7 +74,7 @@
                 @if (Model.TallyRequests.Count > 0)
                 {
                     <form method="post" asp-page-handler="ArchiveTally">
-                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Put away every flavor request on this page?">Put all away</button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Archive every flavor request on this page?">Archive all</button>
                     </form>
                 }
             </div>
@@ -145,8 +145,8 @@
                             <form method="post" asp-page="/Owner/Messages/Index" asp-page-handler="About" asp-route-flavorsId="@tr.Id">
                                 <button type="submit" class="btn btn-outline-primary btn-sm">Reply</button>
                             </form>
-                            <form method="post" asp-page-handler="PutAway" asp-route-id="@tr.Id" data-keep-place>
-                                <button type="submit" class="btn btn-link btn-sm">Put away</button>
+                            <form method="post" asp-page-handler="Archive" asp-route-id="@tr.Id" data-keep-place>
+                                <button type="submit" class="btn btn-link btn-sm">Archive</button>
                             </form>
                         </div>
                     </article>
@@ -394,7 +394,7 @@ else
                         @* A bake that is only for this customer *@
                         <details class="quote-step-card mb-3" open="@(Model.ActiveValidationForm == "catalog" || Model.AllProducts.Count == 0 || CustomRequestsModel.MayNeedNewBake(req))">
                             <summary class="fw-semibold">New bake? Add it to your catalog first</summary>
-                            <p class="small text-muted mt-2 mb-3">It goes in your catalog as put away, so other customers can't see or order it. You don't need a photo.</p>
+                            <p class="small text-muted mt-2 mb-3">It goes in your catalog as archived, so other customers can't see or order it. You don't need a photo.</p>
 
                             @if (Model.ActiveValidationForm == "catalog" && !ViewData.ModelState.IsValid)
                             {
@@ -503,7 +503,7 @@ else
                                                             <option value="@product.Id"
                                                                     selected="@isSelected"
                                                                     data-unit-price="@((product.PriceCents / 100m).ToString("0.00", CultureInfo.InvariantCulture))">
-                                                                @product.Name — @Format.Money(product.PriceCents)@(!product.IsAvailable ? " (put away)" : string.Empty)
+                                                                @product.Name — @Format.Money(product.PriceCents)@(!product.IsAvailable ? " (archived)" : string.Empty)
                                                             </option>
                                                         }
                                                     </select>

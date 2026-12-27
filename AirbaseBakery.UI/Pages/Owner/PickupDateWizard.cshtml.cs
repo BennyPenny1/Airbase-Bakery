@@ -75,9 +75,9 @@ public class PickupDateWizardModel(
     [BindProperty]
     public WizardInput Input { get; set; } = new();
 
-    /// <summary>The bakes that can go on a lineup. Ones that are put away never sell, so they are left out.</summary>
+    /// <summary>The bakes that can go on a lineup. Archived ones never sell, so they are left out.</summary>
     public List<Product> CatalogProducts { get; private set; } = [];
-    public bool AllPutAway { get; private set; }
+    public bool AllArchived { get; private set; }
     public List<PhotoChoice> AvailablePhotos { get; private set; } = [];
     public List<DateOnly> ExistingDates { get; private set; } = [];
     public List<int> ExistingIds { get; private set; } = [];
@@ -566,7 +566,7 @@ public class PickupDateWizardModel(
         if (Input.Id is int existingId)
         {
             pickupDay = await db.PickupDays.Include(d => d.Items).FirstAsync(d => d.Id == existingId);
-            // A bake that is put away isn't on the form. It keeps its place for when it comes back.
+            // An archived bake isn't on the form. It keeps its place for when it comes back.
             foreach (PickupDayItem item in pickupDay.Items.Where(i => catalogById.ContainsKey(i.ProductId)).ToList())
             {
                 pickupDay.Items.Remove(item);
@@ -767,7 +767,7 @@ public class PickupDateWizardModel(
             .ThenBy(p => p.Name)
             .ToListAsync();
 
-        AllPutAway = CatalogProducts.Count == 0 && await db.Products.AnyAsync(p => p.PriceCents > 0);
+        AllArchived = CatalogProducts.Count == 0 && await db.Products.AnyAsync(p => p.PriceCents > 0);
 
         var existing = await db.PickupDays.AsNoTracking()
             .Where(d => d.Date >= Today && (!editingId.HasValue || d.Id != editingId.Value))

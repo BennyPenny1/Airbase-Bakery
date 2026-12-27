@@ -71,6 +71,7 @@ public class Product
     /// <summary>Only sold in multiples of this: 2 means 2, 4, 6. <see cref="MinimumQuantity"/> is always one of them.</summary>
     public int QuantityStep { get; set; } = 1;
 
+    /// <summary>False when the owner archived it: only the owner sees it, and it can't be ordered.</summary>
     public bool IsAvailable { get; set; }
 
     /// <summary>Cover photo: always the first of <see cref="Images"/> (kept in sync when photos change).</summary>

@@ -28,7 +28,7 @@
 }
 
 /* Both labels take the same room, so the buttons line up from row to row. */
-.bake-put-away {
+.bake-archive {
     min-width: 7rem;
 }
 

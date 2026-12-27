@@ -225,7 +225,7 @@ public class SeasonTests
             new Dictionary<string, string>
             {
                 ["Input.Name"] = "Pumpkin Roll", ["Input.Price"] = "5.00", ["Input.MinimumQuantity"] = "1",
-                ["Input.IsAvailable"] = "true", ["Input.SeasonKeys[0]"] = "thanksgiving", ["Input.SeasonKeys[1]"] = "halloween",
+                ["Input.IsArchived"] = "false", ["Input.SeasonKeys[0]"] = "thanksgiving", ["Input.SeasonKeys[1]"] = "halloween",
                 ["Input.SeasonKeys[2]"] = "not-a-season"
             });
         Product saved = await factory.QueryDbAsync(db => db.Products.SingleAsync());

@@ -581,18 +581,18 @@ public class CustomRequestsModel(
         int count = await db.NextOrderRequests
             .Where(r => r.ArchivedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now), cancellationToken);
-        TempData.Success($"Put away {count} request{(count == 1 ? "" : "s")}.");
+        TempData.Success($"Archived {count} request{(count == 1 ? "" : "s")}.");
         return RedirectToPage(new { tab = TabTally });
     }
 
-    /// <summary>Puts away one person's flavor request.</summary>
-    public async Task<IActionResult> OnPostPutAwayAsync(int id, CancellationToken cancellationToken)
+    /// <summary>Archives one person's flavor request.</summary>
+    public async Task<IActionResult> OnPostArchiveAsync(int id, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
         await db.NextOrderRequests
             .Where(r => r.Id == id && r.ArchivedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now), cancellationToken);
-        TempData.Success("Put away.");
+        TempData.Success("Archived.");
         return RedirectToPage(new { tab = TabTally });
     }
 

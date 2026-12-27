@@ -18,7 +18,7 @@ public class DynamicPricingTests
             ["Input.Price"] = "5.00",
             ["Input.MinimumQuantity"] = "4",
             ["Input.UnitCost"] = "1.00",
-            ["Input.IsAvailable"] = "true",
+            ["Input.IsArchived"] = "false",
             ["Input.RollingPricingEnabled"] = "true",
             ["Input.RollingPriceStartQuantity"] = "4",
             ["Input.RollingAdditionalPrice"] = "3.50",

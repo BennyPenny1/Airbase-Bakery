@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Tests.Integration;
 
-/// <summary>Planning around real life: days off, calling a pickup off, and bakes that are put away.</summary>
+/// <summary>Planning around real life: days off, calling a pickup off, and bakes that are archived.</summary>
 public class OwnerPlanningTests
 {
     private const string Dates = "/Owner/PickupDates";
@@ -83,7 +83,7 @@ public class OwnerPlanningTests
     }
 
     [Test]
-    public async Task ABakeThatIsPutAwayIsNotOfferedButKeepsItsPlaceOnADate()
+    public async Task ABakeThatIsArchivedIsNotOfferedButKeepsItsPlaceOnADate()
     {
         using var factory = new StoreFactory();
         int roll = await factory.SeedProductAsync("Classic Roll", 500);

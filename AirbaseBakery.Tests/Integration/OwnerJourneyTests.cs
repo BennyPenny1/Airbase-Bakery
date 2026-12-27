@@ -31,7 +31,7 @@ public class OwnerJourneyTests
     }
 
     [Test]
-    public async Task FlavorRequestsForADateAreCountedAndCanBeAnsweredAndPutAwayOneByOne()
+    public async Task FlavorRequestsForADateAreCountedAndCanBeAnsweredAndArchivedOneByOne()
     {
         using StoreFactory factory = Create(new FakeEmail());
         int roll = await factory.SeedProductAsync("Maple Roll");
@@ -52,7 +52,7 @@ public class OwnerJourneyTests
         second.Should().Be(first, "one person's request has one conversation");
         (await factory.QueryDbAsync(db => db.Conversations.SingleAsync())).Email.Should().Be("ann@example.com");
 
-        await owner.PostEmptyFormAsync(list, Requests + "?handler=PutAway&id=1");
+        await owner.PostEmptyFormAsync(list, Requests + "?handler=Archive&id=1");
         (await owner.GetStringAsync(list)).Should().NotContain("ann@example.com").And.Contain("ben@example.com");
     }
 

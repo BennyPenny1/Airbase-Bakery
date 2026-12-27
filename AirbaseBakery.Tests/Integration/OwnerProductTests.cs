@@ -17,7 +17,7 @@ public class OwnerProductTests
                 ["Input.Name"] = "Fresh roll",
                 ["Input.Description"] = "Tasty",
                 ["Input.Price"] = "5.50",
-                ["Input.IsAvailable"] = "true"
+                ["Input.IsArchived"] = "false"
             },
             ("Input.NewMedia", await TestIcons.PngAsync(), "roll.png"));
 
@@ -25,7 +25,7 @@ public class OwnerProductTests
         new()
         {
             ["Input.Name"] = "Sale roll", ["Input.Price"] = "5.00", ["Input.MinimumQuantity"] = "1",
-            ["Input.IsAvailable"] = "true", ["Input.SaleEnabled"] = "true", ["Input.SalePrice"] = "3.50",
+            ["Input.IsArchived"] = "false", ["Input.SaleEnabled"] = "true", ["Input.SalePrice"] = "3.50",
             ["Input.SaleStartDate"] = "2030-06-02", ["Input.SaleEndDate"] = "2030-06-05"
         };
 
@@ -44,6 +44,28 @@ public class OwnerProductTests
         (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().Contain("Fresh roll").And.Contain("$5.50");
     }
 
+    [TestCase(null, true)]
+    [TestCase("true", false)]
+    public async Task ABakeIsOnlyArchivedWhenAsked(string? archive, bool shown)
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        var fields = new Dictionary<string, string>(SaleFields());
+        fields.Remove("Input.IsArchived");
+        if (archive is not null)
+        {
+            fields["Input.IsArchived"] = archive;
+        }
+
+        await client.PostFormAsync("/Owner/ProductEdit", fields);
+
+        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        product.IsAvailable.Should().Be(shown);
+        string list = await client.GetStringAsync("/Owner/Products");
+        list.Should().Contain(product.Name, "the owner always sees it").And.Contain(shown ? ">Archive</button>" : ">Unarchive</button>");
+        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Contains(product.Name).Should().Be(shown);
+    }
+
     [TestCase("1", "2", 2, 2)]
     [TestCase("6", "2", 6, 2)]
     [TestCase("6", "", 6, 1)]
@@ -57,6 +79,9 @@ public class OwnerProductTests
         Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
         product.MinimumQuantity.Should().Be(savedSmallest);
         product.QuantityStep.Should().Be(savedSets);
+        string box = System.Text.RegularExpressions.Regex.Match(await client.GetStringAsync($"/Owner/ProductEdit?id={product.Id}"), "<input[^>]*Input.QuantityStep[^>]*>").Value;
+        box.Should().Contain("Optional");
+        (box.Contains("value=\"" + savedSets + "\"")).Should().Be(savedSets > 1, "blank means any amount");
     }
 
     [Test]
@@ -118,7 +143,7 @@ public class OwnerProductTests
 
         await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
 
-        (await client.GetStringAsync("/Owner/Products")).Should().Contain("is put away");
+        (await client.GetStringAsync("/Owner/Products")).Should().Contain("is archived");
         (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().NotContain("Fresh roll");
     }
 
@@ -264,7 +289,7 @@ public class OwnerProductTests
             new Dictionary<string, string>
             {
                 ["Input.Id"] = sixth.Id.ToString(), ["Input.Name"] = sixth.Name, ["Input.Price"] = "4.50",
-                ["Input.MinimumQuantity"] = "1", ["Input.IsAvailable"] = "true", ["Input.IsFavorite"] = "true"
+                ["Input.MinimumQuantity"] = "1", ["Input.IsArchived"] = "false", ["Input.IsFavorite"] = "true"
             },
             editor);
         (await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Id == sixth.Id))).IsFavorite.Should()

@@ -16,7 +16,7 @@ public class RecipeEditorTests
         var fields = new Dictionary<string, string>
         {
             ["Input.Id"] = id.ToString(), ["Input.Name"] = "Classic", ["Input.Price"] = "5.00",
-            ["Input.MinimumQuantity"] = "1", ["Input.IsAvailable"] = "true"
+            ["Input.MinimumQuantity"] = "1", ["Input.IsArchived"] = "false"
         };
         AddRows(fields, rows);
         return fields;

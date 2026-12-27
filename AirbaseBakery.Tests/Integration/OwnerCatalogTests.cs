@@ -16,7 +16,7 @@ public class OwnerCatalogTests
     private static Dictionary<string, string> Bake() => new()
     {
         ["Input.Name"] = "Shared roll", ["Input.Price"] = "5.00", ["Input.MinimumQuantity"] = "1",
-        ["Input.IsAvailable"] = "true"
+        ["Input.IsArchived"] = "false"
     };
 
     /// <summary>A bake with one photo, which is also the homepage's main photo.</summary>
