@@ -103,7 +103,45 @@ public class OwnerOrderTests
         (await SetStatusAsync(client, orderId, "Ready")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "orders aren't marked ready any more");
 
         await SetStatusAsync(client, orderId, "Collected");
-        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("Nothing here right now");
+        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("1 of 1 done").And.Contain("Not picked up after all").And.NotContain("Print label");
+    }
+
+    [Test]
+    public async Task EveryStepOpensOnTheNextDateWithOrdersToHandOver()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("No pickup dates yet.");
+
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.Add(new PickupDay { Date = new DateOnly(2098, 12, 1), Title = "Nobody ordered yet" });
+            db.Orders.AddRange(
+                On(new DateOnly(2099, 1, 1), "First Roll", FulfillmentStatuses.Pending),
+                On(new DateOnly(2099, 2, 1), "Later Roll", FulfillmentStatuses.Pending),
+                On(new DateOnly(2098, 11, 1), "Finished Roll", FulfillmentStatuses.Collected),
+                On(new DateOnly(2020, 1, 1), "Late Roll", FulfillmentStatuses.Pending));
+            await db.SaveChangesAsync();
+        });
+
+        string orders = await client.GetStringAsync("/Owner/Orders");
+        orders.Should().Contain("First Roll").And.Contain("To bake for Thu, Jan 1")
+            .And.NotContain("Later Roll").And.NotContain("Finished Roll").And.NotContain("Late Roll")
+            .And.Contain("1 order from an earlier date is still open");
+        foreach (string page in new[] { "/Owner/Planner", "/Owner/VerifyOrder" })
+        {
+            (await client.GetStringAsync(page)).Should().Contain("<option value=\"2099-01-01\" selected=\"selected\">", page);
+        }
+
+        (await client.GetStringAsync("/Owner/Orders?pickupDate=2099-02-01")).Should().Contain("Later Roll").And.NotContain("First Roll")
+            .And.Contain("/Owner/Planner?date=2099-02-01").And.Contain("/Owner/Labels?date=2099-02-01").And.Contain("/Owner/VerifyOrder?date=2099-02-01");
+        (await client.GetStringAsync("/Owner/Planner?date=2020-01-01")).Should().Contain("<option value=\"2020-01-01\" selected=\"selected\">", "a day with only custom orders can still be opened once it has passed");
+
+        static Order On(DateOnly date, string bake, string status) => new()
+        {
+            CustomerId = "x", PaymentStatus = PaymentStatuses.Paid, PickupDate = date, FulfillmentStatus = status,
+            Items = [new OrderItem { ProductName = bake, Quantity = 2, UnitPriceCents = 425 }]
+        };
     }
 
     [Test]

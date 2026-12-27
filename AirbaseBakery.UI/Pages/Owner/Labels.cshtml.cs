@@ -9,12 +9,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
-/// <summary>Labels for the paid orders on a pickup date, one for each box, to print, cut out and stick on.</summary>
+/// <summary>Labels for the paid orders on a pickup date, one for each box, to print and stick on.</summary>
 public class LabelsModel(
     StoreDbContext db,
     OrderCustomers customers,
-    OrderConfirmationService confirmations) : PageModel
+    OrderConfirmationService confirmations,
+    PickupRuns runs) : PageModel
 {
+    public PickupRun Run { get; private set; } = null!;
+
     /// <param name="Count">"6 rolls", or empty with only a gift inside.</param>
     public sealed record BoxLabel(IReadOnlyList<ToPack> Items, string Count);
 
@@ -23,6 +26,14 @@ public class LabelsModel(
 
     [BindProperty(SupportsGet = true)]
     public DateOnly? Date { get; set; }
+
+    /// <summary>Tick only this order's labels. Null ticks them all.</summary>
+    [BindProperty(Name = "order", SupportsGet = true)]
+    public int? OnlyOrder { get; set; }
+
+    /// <summary>Open the print window straight away.</summary>
+    [BindProperty(SupportsGet = true)]
+    public bool Print { get; set; }
 
     public IReadOnlyList<LabeledOrder> Orders { get; private set; } = [];
 
@@ -33,6 +44,7 @@ public class LabelsModel(
             return RedirectToPage("/Owner/Planner");
         }
 
+        Run = await runs.LoadAsync(date, PickupStep.Labels, cancellationToken);
         List<Order> orders = await ToLabel(date).ToListAsync(cancellationToken);
         Dictionary<int, OrderCustomer> people = await customers.FindAsync(orders, cancellationToken);
         Dictionary<int, ProductType> types = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Type, cancellationToken);

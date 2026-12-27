@@ -23,6 +23,7 @@ public class OrdersModel(
     TimeProvider clock,
     OrderCustomers orderCustomers,
     OrderProgress progress,
+    PickupRuns runs,
     IOptions<StripeOptions> site) : PageModel
 {
     public const string ToPrepare = "prepare";
@@ -71,11 +72,9 @@ public class OrdersModel(
     public List<Order> Orders { get; private set; } = [];
     public List<(string ProductName, int TotalQuantity)> PrepSummary { get; private set; } = [];
 
-    /// <summary>"30 rolls and 12 cookies".</summary>
-    public string ToBake { get; private set; } = string.Empty;
+    /// <summary>The bar with the date and its steps, when the list is for one pickup date.</summary>
+    public PickupRun? Run { get; private set; }
 
-    /// <summary>Counts shown on the filter tabs.</summary>
-    public int ToPrepareCount { get; private set; }
     public HashSet<int> UntoldIds { get; private set; } = [];
     public DateOnly Today => calendar.Today;
 
@@ -83,8 +82,6 @@ public class OrdersModel(
 
     public async Task<IActionResult> OnGetAsync()
     {
-        ToPrepareCount = await db.Orders.CountAsync(x =>
-            x.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(x.FulfillmentStatus));
         UntoldIds = [.. await progress.UntoldAsync()];
 
         if (Tab == Payments)
@@ -92,6 +89,17 @@ public class OrdersModel(
             Input.Date = calendar.Today;
             await LoadPaymentsAsync();
             return Page();
+        }
+
+        // The list is always for one pickup date, unless one of the others was asked for.
+        if (PickupDate is not null || Tab is not (All or Late or NoCost or Untold))
+        {
+            Run = await runs.LoadAsync(PickupDate, PickupStep.Orders);
+            PickupDate = Run.Date?.Date;
+            if (PickupDate is null)
+            {
+                return Page();
+            }
         }
 
         IQueryable<Order> query = db.Orders.AsNoTracking().Include(x => x.Items).AsQueryable();
@@ -111,10 +119,7 @@ public class OrdersModel(
                     .OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
                 NoCost => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && x.Items.Any(i => !i.IsFee && i.UnitCostCents == null))
                     .OrderByDescending(x => x.Id),
-                Untold => query.Where(x => UntoldIds.Contains(x.Id)).OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
-                _ => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(x.FulfillmentStatus))
-                    .OrderBy(x => x.PickupDate)
-                    .ThenBy(x => x.Id)
+                _ => query.Where(x => UntoldIds.Contains(x.Id)).OrderBy(x => x.PickupDate).ThenBy(x => x.Id)
             };
         }
 
@@ -127,12 +132,15 @@ public class OrdersModel(
             Orders.RemoveAt(HistoryLimit);
         }
 
-        if (PickupDate is not null || Tab is not (All or NoCost or Untold or Late))
+        Customers = await orderCustomers.FindAsync(Orders);
+        if (PickupDate is not null)
         {
-            Dictionary<int, ProductType> types = await db.Products.ToDictionaryAsync(p => p.Id, p => p.Type);
-            ToBake = BakeCount.OfOrdered(Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid).SelectMany(o => o.Bakes), types);
+            // In the same order as the box labels, with the finished ones last.
+            Orders = Orders.OrderBy(o => !FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
+                .ThenBy(o => Customers[o.Id].Label, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(o => o.Id)
+                .ToList();
             PrepSummary = Orders
-                .Where(o => o.PaymentStatus == PaymentStatuses.Paid)
                 .SelectMany(o => o.Bakes)
                 .GroupBy(i => i.ProductName, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (ProductName: g.First().ProductName, TotalQuantity: g.Sum(i => i.Quantity)))
@@ -141,7 +149,6 @@ public class OrdersModel(
                 .ToList();
         }
 
-        Customers = await orderCustomers.FindAsync(Orders);
         return Page();
     }
 

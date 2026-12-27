@@ -110,6 +110,7 @@ builder.Services.AddScoped<AlertsPrompt>();
 builder.Services.AddScoped<GuestCustomer>();
 builder.Services.AddScoped<LiveCartService>();
 builder.Services.AddScoped<Attention>();
+builder.Services.AddScoped<PickupRuns>();
 builder.Services.AddOptions<BrandingOptions>()
     .Bind(builder.Configuration.GetSection(BrandingOptions.Section));
 builder.Services.AddSingleton<IValidateOptions<PrivacyOptions>, PrivacyOptionsValidator>();

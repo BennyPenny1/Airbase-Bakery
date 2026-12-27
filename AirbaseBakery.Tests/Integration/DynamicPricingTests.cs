@@ -264,7 +264,7 @@ public class DynamicPricingTests
         // Owner dashboard, orders, and financials reflect exact $30.50 revenue and $23.50 margin ($30.50 - 7 * $1.00)
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         (await owner.GetStringAsync("/Owner/Orders?tab=all")).Should()
-            .Contain("$30.50 total");
+            .Contain("$30.50");
         (await owner.GetStringAsync("/Owner")).Should().Contain("$30.50");
         (await owner.GetStringAsync("/Owner/Financials")).Should()
             .Contain("$30.50")

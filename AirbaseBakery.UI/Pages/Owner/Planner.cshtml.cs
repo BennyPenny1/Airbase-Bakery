@@ -15,8 +15,11 @@ public class PlannerModel(
     PickupScheduleService schedule,
     Pantry pantry,
     AiHelper ai,
-    OrderNotifications notifications) : PageModel
+    OrderNotifications notifications,
+    PickupRuns runs) : PageModel
 {
+    public PickupRun Run { get; private set; } = null!;
+
     /// <summary>Customers on the payment page, whose rolls may still be added.</summary>
     public int StillPaying { get; private set; }
 
@@ -132,7 +135,7 @@ public class PlannerModel(
         // A custom order can be for a day that was never opened to everyone. It still has to be baked.
         HashSet<DateOnly> scheduled = all.Select(d => d.PickupDay.Date).ToHashSet();
         List<DateOnly> orderDates = await db.Orders
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= Today)
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid)
             .Select(o => o.PickupDate)
             .Distinct()
             .ToListAsync();
@@ -150,7 +153,8 @@ public class PlannerModel(
             Selected = AllPickupDays.FirstOrDefault(d => d.PickupDay.Date == targetDate);
         }
 
-        Selected ??= UpcomingPickupDays.FirstOrDefault() ?? past.FirstOrDefault();
+        Run = await runs.LoadAsync(Selected?.PickupDay.Date, PickupStep.Bake, HttpContext.RequestAborted);
+        Selected ??= AllPickupDays.FirstOrDefault(d => d.PickupDay.Date == Run.Date?.Date);
         if (Selected is null)
         {
             return;

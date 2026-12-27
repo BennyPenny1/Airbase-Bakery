@@ -1,16 +1,11 @@
 @model string
 @{
-    bool isPayments = Model == OrdersModel.Payments;
-
-    string? Current(bool active)
-    {
-        return active ? "page" : null;
-    }
+    (string Text, string? Tab)[] lists = [("Pickups", null), ("All orders", OrdersModel.All), ("Recorded payments", OrdersModel.Payments)];
+    string? current = lists.Any(l => l.Tab == Model) ? Model : null;
 }
-<nav class="nav nav-pills owner-subnav gap-1 mb-4" aria-label="Orders">
-    <a class="nav-link @(!isPayments ? "active" : null)"
-       aria-current="@Current(!isPayments)"
-       asp-page="/Owner/Orders">Orders</a>
-    <a class="nav-link @(isPayments ? "active" : null)" aria-current="@Current(isPayments)"
-       asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Recorded payments</a>
+<nav class="order-lists" aria-label="Orders">
+    @foreach (var list in lists)
+    {
+        <a class="m-link" asp-page="/Owner/Orders" asp-route-tab="@list.Tab" aria-current="@(list.Tab == current ? "page" : null)">@list.Text</a>
+    }
 </nav>

@@ -1,16 +1,3 @@
-.planner-date-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--sp-3);
-}
-
-::deep .planner-date-select-form {
-    min-width: 220px;
-    max-width: 100%;
-}
-
 .planner-status-banner {
     background: var(--color-surface);
     border: var(--hairline) solid var(--color-primary);
@@ -362,12 +349,6 @@
 
     .grocery-category-grid {
         grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 575.98px) {
-    .planner-date-select-form {
-        width: 100%;
     }
 }
 

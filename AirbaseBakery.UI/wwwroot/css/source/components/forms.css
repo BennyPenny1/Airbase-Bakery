@@ -259,61 +259,6 @@
     }
 }
 
-/* Owner Orders toolbar: one row, one height. List on the left, baking sheet next, code check at the far end. */
-.orders-toolbar,
-.orders-toolbar__date {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.orders-toolbar {
-    gap: 0.75rem 1rem;
-    margin-bottom: 1.5rem;
-}
-
-.orders-toolbar__date {
-    flex-wrap: nowrap;
-}
-
-.orders-toolbar__date .ld-dp-wrap {
-    width: 10.5rem;
-}
-
-.orders-toolbar__verify {
-    margin-left: auto;
-}
-
-.orders-toolbar .form-control-sm,
-.orders-toolbar .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    height: 2.35rem;
-    min-height: 2.35rem;
-    padding: 0 0.75rem;
-    line-height: 1;
-    white-space: nowrap;
-}
-
-.orders-toolbar .ld-dp-trigger {
-    justify-content: space-between;
-}
-
-@media (max-width: 575.98px) {
-    .orders-toolbar > * {
-        width: 100%;
-        margin-left: 0;
-    }
-
-    .orders-toolbar__date .ld-dp-wrap {
-        flex: 1;
-        width: auto;
-    }
-}
-
 .account-header {
     padding: 1.25rem 1.5rem;
     background: var(--color-primary);

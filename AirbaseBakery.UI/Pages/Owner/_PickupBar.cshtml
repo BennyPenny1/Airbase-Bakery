@@ -1,0 +1,72 @@
+@* The pickup date being worked on, and its steps. The same on Orders, Bake planner, Box labels and pickup. *@
+@using AirbaseBakery.UI.Infrastructure
+@model PickupRun
+@if (Model.Date is not { } current)
+{
+    return;
+}
+@{
+    string iso = Format.Iso(current.Date);
+    int done = current.Orders - current.Open;
+    (PickupStep Step, string Text, string? Url)[] steps =
+    [
+        (PickupStep.Orders, "Orders", Url.Page("/Owner/Orders", new { pickupDate = iso })),
+        (PickupStep.Bake, "Bake", Url.Page("/Owner/Planner", new { date = iso })),
+        (PickupStep.Labels, "Labels", Url.Page("/Owner/Labels", new { date = iso })),
+        (PickupStep.Pickup, "Pickup", Url.Page("/Owner/VerifyOrder", new { date = iso }))
+    ];
+    var upcoming = Model.Dates.Where(d => d.Date >= Model.Today).ToList();
+    var past = Model.Dates.Where(d => d.Date < Model.Today).ToList();
+    string OptionText(PickupRunDate d) => $"{(d.Date.Year == Model.Today.Year ? Format.ShortDate(d.Date) : Format.Date(d.Date))} · {(d.Orders == 0 ? "no orders" : Format.Count(d.Orders, "order"))}";
+}
+<section class="pickup-bar d-print-none" aria-label="Pickup date">
+    <div class="pickup-bar__top">
+        <form method="get" class="pickup-bar__form">
+            <label class="pickup-bar__label" for="pickup-bar-date">Pickup date</label>
+            <select class="form-select pickup-bar__date tabular-nums" id="pickup-bar-date" name="@(Model.Step == PickupStep.Orders ? "pickupDate" : "date")" data-submit-on-change>
+                @if (upcoming.Count > 0)
+                {
+                    <optgroup label="Coming up">
+                        @foreach (PickupRunDate date in upcoming)
+                        {
+                            <option value="@Format.Iso(date.Date)" selected="@(date == current)">@OptionText(date)</option>
+                        }
+                    </optgroup>
+                }
+                @if (past.Count > 0)
+                {
+                    <optgroup label="Passed">
+                        @foreach (PickupRunDate date in past)
+                        {
+                            <option value="@Format.Iso(date.Date)" selected="@(date == current)">@OptionText(date)</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        </form>
+        <p class="pickup-bar__sum tabular-nums">
+            <strong>@Model.When</strong>
+            @if (Model.ToBake.Length > 0)
+            {
+                <span>@Model.ToBake</span>
+            }
+            @if (done > 0)
+            {
+                <span>@done of @current.Orders done</span>
+            }
+        </p>
+    </div>
+    <nav class="pickup-bar__steps" aria-label="Steps for this pickup date">
+        @foreach (var step in steps)
+        {
+            <a href="@step.Url" aria-current="@(step.Step == Model.Step ? "page" : null)">@step.Text</a>
+        }
+    </nav>
+    @if (Model.Overdue > 0 && current.Date >= Model.Today)
+    {
+        <p class="pickup-bar__late">
+            @Format.Count(Model.Overdue, "order") from an earlier date @(Model.Overdue == 1 ? "is" : "are") still open.
+            <a asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Late">See @(Model.Overdue == 1 ? "it" : "them")</a>
+        </p>
+    }
+</section>

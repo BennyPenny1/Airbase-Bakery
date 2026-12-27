@@ -29,6 +29,15 @@
         });
         countPicks();
         document.querySelectorAll("[data-box-order]").forEach(function (order) { initPacker(order, countPicks); });
+
+        // From "Print label" on an order. Taken out of the address, so going back or refreshing doesn't print again.
+        if (printButton.dataset.printNow === "true") {
+            printButton.dataset.printNow = "false";
+            var address = new URL(location.href);
+            address.searchParams.delete("print");
+            history.replaceState(history.state, "", address);
+            document.fonts.ready.then(function () { if (!printButton.disabled) window.print(); });
+        }
     }
 
     function initPacker(order, updatePrint) {

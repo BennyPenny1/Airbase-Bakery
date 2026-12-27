@@ -24,16 +24,6 @@
                 <icon name="clipboard-list" size="15"/>
                 <span>Print</span>
             </button>
-            <a class="btn btn-outline-primary btn-sm"
-               asp-page="/Owner/Labels"
-               asp-route-date="@Format.Iso(selected.PickupDay.Date)">
-                Box labels
-            </a>
-            <a class="btn btn-outline-primary btn-sm"
-               asp-page="/Owner/Orders"
-               asp-route-pickupDate="@Format.Iso(selected.PickupDay.Date)">
-                Orders
-            </a>
             <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Cookbook">Cookbook</a>
             @if (!selected.IsPrivate)
             {
@@ -47,6 +37,7 @@
     }
 </header>
 
+<partial name="_PickupBar" model="Model.Run"/>
 <partial name="_AiSetup" model="Model.Ai"/>
 
 @if (selected is null)
@@ -63,43 +54,6 @@
     </section>
     return;
 }
-
-<!-- Date selector bar (hidden when printing) -->
-<section class="planner-date-bar d-print-none mb-4" aria-label="Select pickup date">
-    <form method="get" class="planner-date-select-form">
-        <label for="planner-pickup-select" class="form-label small mb-1">Pickup date</label>
-        <select id="planner-pickup-select"
-                name="date"
-                class="form-select"
-                data-submit-on-change>
-            @if (Model.UpcomingPickupDays.Count > 0)
-            {
-                <optgroup label="Upcoming pickup dates">
-                    @foreach (var drop in Model.UpcomingPickupDays)
-                    {
-                        <option value="@Format.Iso(drop.PickupDay.Date)" selected="@(drop.PickupDay.Date == selected.PickupDay.Date)">
-                            @Format.Date(drop.PickupDay.Date)@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}")
-                        </option>
-                    }
-                </optgroup>
-            }
-            @{
-                var pastDrops = Model.AllPickupDays.Where(d => d.PickupDay.Date < Model.Today).ToList();
-            }
-            @if (pastDrops.Count > 0)
-            {
-                <optgroup label="Past pickup dates">
-                    @foreach (var drop in pastDrops)
-                    {
-                        <option value="@Format.Iso(drop.PickupDay.Date)" selected="@(drop.PickupDay.Date == selected.PickupDay.Date)">
-                            @Format.Date(drop.PickupDay.Date)@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}")
-                        </option>
-                    }
-                </optgroup>
-            }
-        </select>
-    </form>
-</section>
 
 <!-- Print-only header -->
 <div class="d-none d-print-block planner-print-header mb-3">
@@ -278,7 +232,7 @@
 <section class="panel mb-4" aria-labelledby="baking-breakdown-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
         <div>
-            <h2 id="baking-breakdown-heading" class="h5 mb-0">What to bake</h2>
+            <h2 id="baking-breakdown-heading" class="h5 mb-0">What to bake for @Format.ShortDate(selected.PickupDay.Date)</h2>
             <p class="small text-muted mb-0">Everything people have paid for, custom orders included.</p>
         </div>
         <span class="small text-muted tabular-nums">
@@ -396,7 +350,7 @@
     <section class="panel mb-4" id="tickets" aria-labelledby="tickets-heading" data-planner-tickets data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
-                <h2 id="tickets-heading" class="h5 mb-1">What to make</h2>
+                <h2 id="tickets-heading" class="h5 mb-1">What to make for @Format.ShortDate(selected.PickupDay.Date)</h2>
                 <p class="small text-muted mb-0">Every dough, filling and icing these orders need.</p>
             </div>
             <div class="d-flex align-items-center gap-2 d-print-none">
@@ -445,7 +399,7 @@
         <div>
             <h2 id="shopping-list-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
                 <icon name="clipboard-list" size="18"/>
-                <span>Shopping list</span>
+                <span>Shopping list for @Format.ShortDate(selected.PickupDay.Date)</span>
             </h2>
             @if (shopping.CostCents > 0)
             {

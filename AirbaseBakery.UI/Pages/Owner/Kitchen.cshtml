@@ -5,11 +5,15 @@
 @model KitchenModel
 @{
     ViewData["Title"] = "Kitchen mode";
-    ViewData["OwnerSubtitle"] = Model.BakeName ?? $"Pickup {Format.LongDate(Model.Date!.Value)}";
+    ViewData["OwnerSubtitle"] = Model.BakeName;
     ViewData["OwnerBackUrl"] = Model.Bake is null ? Url.Page("/Owner/Planner", new { date = Format.Iso(Model.Date!.Value) }) : Url.Page("/Owner/BakeRecipe", new { id = Model.Bake });
     ViewData["OwnerBackText"] = Model.Bake is null ? "Back to planner" : "Back to recipe";
 }
 <partial name="_OwnerNav"/>
+@if (Model.Run is not null)
+{
+    <partial name="_PickupBar" model="Model.Run"/>
+}
 
 @if (Model.Bake is not null)
 {

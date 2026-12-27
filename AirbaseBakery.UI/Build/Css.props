@@ -34,6 +34,7 @@
         <CssBundleSource Include="wwwroot/css/source/components/seasons.css" />
         <CssBundleSource Include="wwwroot/css/source/components/custom-request.css" />
         <CssBundleSource Include="wwwroot/css/source/components/order-pass.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/pickup-bar.css" />
 
         <CssBundleSource Include="wwwroot/css/source/utilities/spacing.css" />
         <CssBundleSource Include="wwwroot/css/source/utilities/visibility.css" />

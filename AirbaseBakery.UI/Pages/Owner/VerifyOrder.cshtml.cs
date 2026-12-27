@@ -13,8 +13,15 @@ public class VerifyOrderModel(
     OrderConfirmationService confirmations,
     OrderProgress progress,
     OrderCustomers customers,
-    StoreCalendar calendar) : PageModel
+    StoreCalendar calendar,
+    PickupRuns runs) : PageModel
 {
+    /// <summary>The pickup date being worked on. A code can still be for another one.</summary>
+    [BindProperty(SupportsGet = true)]
+    public DateOnly? Date { get; set; }
+
+    public PickupRun Run { get; private set; } = null!;
+
     [BindProperty(SupportsGet = true)]
     public int? Id { get; set; }
 
@@ -47,6 +54,8 @@ public class VerifyOrderModel(
         {
             Customer = (await customers.FindAsync([order], cancellationToken))[order.Id];
         }
+
+        Run = await runs.LoadAsync(Date, PickupStep.Pickup, cancellationToken);
     }
 
     public async Task<IActionResult> OnPostMarkPickedUpAsync(int orderId, CancellationToken cancellationToken)
@@ -54,11 +63,14 @@ public class VerifyOrderModel(
         if (!await db.Orders.AnyAsync(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid, cancellationToken))
         {
             TempData.Error("Order not found or not paid.");
-            return RedirectToPage();
+            return Next();
         }
 
         await progress.SetAsync(orderId, FulfillmentStatuses.Collected, cancellationToken);
         TempData.Success($"Order #{orderId} is picked up. Ready for the next customer.");
-        return RedirectToPage();
+        return Next();
     }
+
+    /// <summary>Ready for the next customer of the same date.</summary>
+    private RedirectToPageResult Next() => RedirectToPage(new { date = Date is { } date ? Format.Iso(date) : null });
 }

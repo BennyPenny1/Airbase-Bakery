@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.UI.Pages.Owner;
 
 /// <summary>Recipes to follow while baking, one at a time: everything for a pickup date, or a single bake.</summary>
-public class KitchenModel(StoreDbContext db, StoreCalendar calendar) : PageModel
+public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns runs) : PageModel
 {
     public const int MaxRolls = 1000;
     public const int NoteLimit = 300;
@@ -28,6 +28,9 @@ public class KitchenModel(StoreDbContext db, StoreCalendar calendar) : PageModel
     /// <summary>The ticket to open at, such as "part-3".</summary>
     [BindProperty(SupportsGet = true)]
     public string? At { get; set; }
+
+    /// <summary>Null for a single bake, which isn't for a date.</summary>
+    public PickupRun? Run { get; private set; }
 
     public string? BakeName { get; private set; }
     public IReadOnlyList<BakeTicket> Tickets { get; private set; } = [];
@@ -60,6 +63,7 @@ public class KitchenModel(StoreDbContext db, StoreCalendar calendar) : PageModel
             return RedirectToPage("/Owner/Planner");
         }
 
+        Run = await runs.LoadAsync(Date, PickupStep.Bake);
         List<Order> orders = await db.Orders.AsNoTracking()
             .Include(o => o.Items)
             .Where(o => o.PickupDate == Date && o.PaymentStatus == PaymentStatuses.Paid)

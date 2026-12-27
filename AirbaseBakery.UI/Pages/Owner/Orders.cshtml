@@ -6,8 +6,10 @@
 @{
     ViewData["Title"] = "Orders";
 }
-<partial name="_OwnerNav"/>
-<partial name="_OrderNav" model="Model.Tab ?? string.Empty"/>
+<header class="owner-page-header">
+    <h1 class="owner-page-title">Orders</h1>
+    <partial name="_OrderNav" model="Model.PickupDate is null ? Model.Tab ?? string.Empty : string.Empty"/>
+</header>
 
 @if (Model.Tab == OrdersModel.Payments)
 {
@@ -124,31 +126,11 @@
         @(Model.HasOlder ? $"Showing the latest {OrdersModel.HistoryLimit}. The rest show up as you fix these." : null)
     </p>
 }
-<div class="orders-toolbar">
-    @{ string? tab = Model.PickupDate is not null ? null : Model.Tab ?? OrdersModel.ToPrepare; }
-    <div class="btn-group btn-group-sm" role="group" aria-label="Order list">
-        <a class="btn btn-outline-primary @(tab == OrdersModel.ToPrepare ? "active" : null)"
-           asp-route-tab="@OrdersModel.ToPrepare">To make@(Model.ToPrepareCount > 0 ? $" ({Model.ToPrepareCount})" : string.Empty)</a>
-        <a class="btn btn-outline-primary @(tab == OrdersModel.All ? "active" : null)"
-           asp-route-tab="@OrdersModel.All">All orders</a>
-    </div>
-    <form method="get" class="orders-toolbar__date" aria-label="Orders for one pickup date">
-        <label for="pickupDateFilter" class="visually-hidden">Pickup date</label>
-        <input id="pickupDateFilter"
-               class="form-control form-control-sm"
-               type="date"
-               name="pickupDate"
-               value="@pickupDate"
-               required/>
-        <button class="btn btn-outline-primary btn-sm" type="submit">Show this day</button>
-        @if (Model.PickupDate is not null)
-        {
-            <a class="btn btn-link btn-sm" asp-page="/Owner/Orders">Clear</a>
-        }
-    </form>
-    <a class="btn btn-outline-primary btn-sm orders-toolbar__verify" asp-page="/Owner/VerifyOrder">Check a pickup code</a>
-</div>
-@if (tab == OrdersModel.All)
+@if (Model.Run is not null)
+{
+    <partial name="_PickupBar" model="Model.Run"/>
+}
+@if (Model.PickupDate is null && Model.Tab == OrdersModel.All)
 {
     <form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-2">
         <input type="hidden" name="tab" value="@OrdersModel.All"/>
@@ -167,199 +149,193 @@
         }
     </p>
 }
-@if (Model.PickupDate is { } selectedDate)
+@if (Model.PrepSummary.Count > 0 && Model.PickupDate is { } prepDay)
 {
-    <h2 class="h4 mb-3">Pickups on @Format.LongDate(selectedDate)</h2>
-}
-
-@if (Model.PrepSummary.Count > 0)
-{
-    <section class="panel mb-4" aria-label="Baking sheet summary">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <div>
-                <h3 class="h5 mb-0">
-                    @(Model.PickupDate is { } prepDay ? $"What to bake for {Format.LongDate(prepDay)}" : "What to bake, all dates")
-                </h3>
-                <div class="small text-muted">
-                    @Model.Orders.Count(o => o.PaymentStatus == PaymentStatuses.Paid) paid order@(Model.Orders.Count(o => o.PaymentStatus == PaymentStatuses.Paid) == 1 ? string.Empty : "s")
-                    &middot; @Model.ToBake
-                </div>
-            </div>
-            <div class="d-flex flex-wrap gap-2 d-print-none">
+    <section class="order-prep" aria-labelledby="order-prep-heading">
+        <div class="order-prep__top">
+            <h2 class="h5 mb-0" id="order-prep-heading">To bake for @Format.ShortDate(prepDay)</h2>
+            <div class="order-prep__links d-print-none">
+                <button type="button" class="btn btn-link btn-sm px-0" data-print>Print this list</button>
                 @if (Model.PickupDayId is { } pickupDayId)
                 {
-                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Emails" asp-route-pickupDayId="@pickupDayId" asp-route-audience="@CampaignAudiences.PaidCustomers">Email people who ordered</a>
+                    <a class="btn btn-link btn-sm px-0" asp-page="/Owner/Emails" asp-route-pickupDayId="@pickupDayId" asp-route-audience="@CampaignAudiences.PaidCustomers">Email everyone</a>
                 }
-                @if (pickupDate is not null)
-                {
-                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Labels" asp-route-date="@pickupDate">Box labels</a>
-                }
-                <button type="button" class="btn btn-outline-primary btn-sm" data-print>Print this list</button>
             </div>
         </div>
-        <div class="row g-2 mt-1">
+        <ul class="order-prep__bakes">
             @foreach ((string productName, int totalQty) in Model.PrepSummary)
             {
-                <div class="col-sm-6 col-md-4 col-lg-3">
-                    <div class="order-prep-chip">
-                        <span class="fw-semibold">@productName</span>
-                        <span class="status-pill status-Published fs-6">@totalQty</span>
-                    </div>
-                </div>
+                <li><strong class="tabular-nums">@totalQty</strong> @productName</li>
             }
-        </div>
+        </ul>
     </section>
 }
 
 @if (Model.Orders.Count == 0)
 {
-    <div class="panel text-center text-muted">@(Model.PickupDate is not null ? "No paid pickups on this day." : Model.Tab == OrdersModel.All ? (string.IsNullOrWhiteSpace(Model.Search) ? "No orders yet." : "No orders match that.") : Model.Tab == OrdersModel.NoCost ? "Every order has its costs. Nothing to fix." : "Nothing here right now.")</div>
+    <div class="panel text-center text-muted">@(Model.PickupDate is not null ? "No paid pickups on this day." : Model.Tab == OrdersModel.All ? (string.IsNullOrWhiteSpace(Model.Search) ? "No orders yet." : "No orders match that.") : Model.Tab == OrdersModel.NoCost ? "Every order has its costs. Nothing to fix." : Model.Tab == OrdersModel.Late || Model.Tab == OrdersModel.Untold ? "Nothing here right now." : "No pickup dates yet.")</div>
 }
 @foreach (IGrouping<DateOnly?, Order> group in Model.Orders.GroupBy(order => Model.Tab is OrdersModel.All or OrdersModel.NoCost || Model.PickupDate is not null ? (DateOnly?)null : order.PickupDate))
 {
-    <section class="mb-4">
-        @if (group.Key is { } groupDate)
-        {
-            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-                <h3 class="h5 mb-0">@Format.LongDate(groupDate)</h3>
-                @if (groupDate < Model.Today)
+    DateOnly? groupDay = group.Key ?? Model.PickupDate;
+    int open = groupDay is null ? 0 : group.Count(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
+    <section class="order-group">
+        <div class="order-group__top">
+            <h2 class="h5 mb-0">@(group.Key is { } groupDate ? Format.LongDate(groupDate) : Format.Count(group.Count(), "order"))</h2>
+            <div class="order-group__do d-print-none">
+                @if (open > 1 && groupDay <= Model.Today && groupDay is { } pickupDay && Model.Tab != OrdersModel.Untold)
                 {
-                    <span class="status-pill status-Expired">This day has passed. Were these picked up?</span>
+                    <form method="post" asp-page-handler="DayCollected" asp-route-day="@Format.Iso(pickupDay)" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
+                        <button class="btn btn-sm btn-outline-primary" data-confirm="Mark every open order for @Format.MonthDay(pickupDay) picked up?">Everyone picked up</button>
+                    </form>
+                }
+                @if (open > 0 && Model.PickupDate is not null)
+                {
+                    <a class="btn btn-sm btn-outline-primary" asp-page="/Owner/Labels" asp-route-date="@pickupDate" asp-route-print="true">Print all labels</a>
                 }
             </div>
-        }
-        @{
-            DateOnly? groupDay = group.Key ?? Model.PickupDate;
-            int open = groupDay is null ? 0 : group.Count(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
-        }
-        @if (open > 1 && groupDay <= Model.Today && groupDay is { } pickupDay && Model.Tab != OrdersModel.Untold)
+        </div>
+        @foreach (Order order in group)
         {
-            <form method="post" asp-page-handler="DayCollected" asp-route-day="@Format.Iso(pickupDay)" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate" class="mb-3">
-                <button class="btn btn-primary" data-confirm="Mark every open order for @Format.MonthDay(pickupDay) picked up?">Everyone picked up</button>
-            </form>
-        }
-        <div class="row g-3">
-            @foreach (Order order in group)
-            {
-                <div class="col-lg-6">
-                    <article class="order-card h-100 d-flex flex-column" id="order-@order.Id">
-                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                            <div class="min-w-0">
-                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                    <h3 class="h5 mb-0">Order #@order.Id</h3>
-                                    @if (order.IsCustomOrder)
-                                    {
-                                        <span class="status-pill status-CustomBake">Custom order</span>
-                                    }
-                                </div>
-                                @{ OrderCustomer customer = Model.Customers[order.Id]; }
-                                <div class="fw-semibold text-break">@customer.Label</div>
-                                @if (customer.Name is not null && customer.Email is not null)
-                                {
-                                    <div class="text-muted small text-break">@customer.Email</div>
-                                }
-                            </div>
-                            <div class="d-flex flex-wrap gap-1 justify-content-end flex-shrink-0">
-                                @if (order.PaymentStatus != PaymentStatuses.Paid)
-                                {
-                                    <span class="status-pill status-@order.PaymentStatus">@Labels.Payment(order.PaymentStatus)</span>
-                                }
-                                @if (order.PaymentStatus == PaymentStatuses.Paid)
-                                {
-                                    <span class="status-pill status-@order.FulfillmentStatus">@Labels.Progress(order.FulfillmentStatus)</span>
-                                }
-                            </div>
-                        </div>
-                        @if (group.Key is null && Model.PickupDate is null)
+            OrderCustomer customer = Model.Customers[order.Id];
+            bool isPaid = order.PaymentStatus == PaymentStatuses.Paid;
+            bool isOpen = isPaid && FulfillmentStatuses.Open.Contains(order.FulfillmentStatus);
+            bool refundFailed = refundOrder == order.Id;
+            bool fixCost = order.IsMissingCost && Model.Tab == OrdersModel.NoCost;
+            <article class="order-row @(isOpen ? null : "order-row--done")" id="order-@order.Id">
+                <div class="order-row__main">
+                    <h3 class="order-row__name">
+                        <span class="text-break">@customer.Label</span>
+                        <span class="order-row__number tabular-nums">Order #@order.Id</span>
+                        @if (order.IsCustomOrder)
                         {
-                            <div class="fw-bold mb-2">Pickup: @Format.LongDate(order.PickupDate)</div>
+                            <span class="status-pill status-CustomBake">Custom order</span>
                         }
-                        <ul class="mb-2">
+                        @if (!isPaid)
+                        {
+                            <span class="status-pill status-@order.PaymentStatus">@Labels.Payment(order.PaymentStatus)</span>
+                        }
+                        else if (!isOpen)
+                        {
+                            <span class="status-pill status-@order.FulfillmentStatus">@Labels.Progress(order.FulfillmentStatus)</span>
+                        }
+                    </h3>
+                    @if (group.Key is null && Model.PickupDate is null)
+                    {
+                        <p class="fw-semibold mb-0">Pickup: @Format.LongDate(order.PickupDate)</p>
+                    }
+                    <ul class="order-row__bakes">
+                        @foreach (OrderItem item in order.Items)
+                        {
+                            <li><strong class="tabular-nums">@item.Quantity ×</strong> @item.ProductName</li>
+                        }
+                    </ul>
+                    @if (order.GiftName is not null)
+                    {
+                        <p class="fw-semibold mb-0">Pack a free gift: @order.GiftName</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
+                    {
+                        <p class="order-row__note preserve-linebreaks">@order.CustomerNotes</p>
+                    }
+                </div>
+                @if (isOpen)
+                {
+                    <div class="order-row__do d-print-none">
+                        <a class="btn btn-sm btn-outline-primary" asp-page="/Owner/Labels" asp-route-date="@Format.Iso(order.PickupDate)" asp-route-order="@order.Id" asp-route-print="true">Print label</a>
+                        @if (order.PickupDate <= Model.Today) // before that, nobody can have picked it up
+                        {
+                            <form method="post" data-keep-place asp-page-handler="Status" asp-route-id="@order.Id" asp-route-status="@FulfillmentStatuses.Collected" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
+                                <button class="btn btn-sm btn-primary">Picked up</button>
+                            </form>
+                        }
+                        @if (order.PickupDate < Model.Today)
+                        {
+                            <form method="post" data-keep-place asp-page-handler="Status" asp-route-id="@order.Id" asp-route-status="@FulfillmentStatuses.NoShow" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
+                                <button class="btn btn-sm btn-outline-primary">Didn't show up</button>
+                            </form>
+                        }
+                    </div>
+                }
+                @if (isPaid && Model.UntoldIds.Contains(order.Id))
+                {
+                    <div class="order-row__alert d-print-none">
+                        <span>The customer never got their confirmation.</span>
+                        <form method="post" asp-page-handler="Tell" data-keep-place asp-route-id="@order.Id" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
+                            <button class="btn btn-sm btn-outline-primary">Send it now</button>
+                        </form>
+                    </div>
+                }
+                @if (isPaid && (order.IsCustomOrder || order.NotificationError != null) && order.NotificationSentAt == null)
+                {
+                    <div class="order-row__alert d-print-none">
+                        <span>Your own copy of this order didn't send@(order.NotificationError != null ? ": " + order.NotificationError : ".")</span>
+                        <form method="post" asp-page-handler="Retry" data-keep-place asp-route-id="@order.Id" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Send it again</button>
+                        </form>
+                    </div>
+                }
+                <details class="order-row__more d-print-none" open="@(refundFailed || fixCost)">
+                    <summary>Details</summary>
+                    <div class="order-row__details">
+                        @if (customer.Name is not null && customer.Email is not null)
+                        {
+                            <p class="text-break mb-0">@customer.Email</p>
+                        }
+                        <table class="order-row__prices">
+                            <tbody>
                             @foreach (OrderItem item in order.Items)
                             {
                                 long lineTotal = item.GetLineTotalCents();
-                                bool hasVolumeDiscount = lineTotal != (long)item.UnitPriceCents * item.Quantity;
-                                <li>@item.Quantity × @item.ProductName
-                                    @if (hasVolumeDiscount)
-                                    {
-                                        <span class="text-muted">(@Format.Money(lineTotal) total)</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-muted">(@Format.Money(item.UnitPriceCents) each)</span>
-                                    }
-                                </li>
+                                <tr>
+                                    <td>@item.Quantity × @item.ProductName@(lineTotal == (long)item.UnitPriceCents * item.Quantity && item.Quantity > 1 ? $" ({Format.Money(item.UnitPriceCents)} each)" : null)</td>
+                                    <td>@Format.Money(lineTotal)</td>
+                                </tr>
                             }
-                        </ul>
-                        @if (order.GiftName is not null)
+                            @if (order.DiscountCents > 0)
+                            {
+                                <tr>
+                                    <td>@order.PromoLabel</td>
+                                    <td>−@Format.Money(order.DiscountCents)</td>
+                                </tr>
+                            }
+                            <tr class="fw-bold">
+                                <td>Total</td>
+                                <td>@Format.Money(order.TotalCents)</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        @if (isPaid && order.RefundedCents > 0)
                         {
-                            <div class="fw-semibold mb-1">Pack a free gift: @order.GiftName</div>
+                            <p class="mb-0">@Format.Money(order.RefundedCents) of it @(order.RefundedBy == StripeRefunds.ByBank ? "taken back by their bank" : "refunded in Stripe")</p>
                         }
-                        @if (order.DiscountCents > 0)
-                        {
-                            <div class="small fw-semibold mb-1">@order.PromoLabel: −@Format.Money(order.DiscountCents)</div>
-                        }
+                        <p class="text-muted small mb-0">Ordered @Format.Timestamp(Clock.Local(order.CreatedAt))</p>
                         @if (order.CustomRequestId is { } requestId)
                         {
-                            <a class="small fw-semibold mb-2" asp-page="/Owner/CustomRequests" asp-route-reviewId="@requestId" asp-fragment="request-@requestId">See their request and photos</a>
+                            <a class="small fw-semibold" asp-page="/Owner/CustomRequests" asp-route-reviewId="@requestId" asp-fragment="request-@requestId">See their request and photos</a>
                         }
-                        @if (!string.IsNullOrWhiteSpace(order.CustomerNotes))
+                        @if (isPaid)
                         {
-                            <div class="alert alert-warning py-2 px-3 small mb-2">
-                                <strong class="d-block">Customer note:</strong>
-                                <span class="preserve-linebreaks">@order.CustomerNotes</span>
-                            </div>
-                        }
-                        <div class="mb-3">Total: <strong>@Format.Money(order.TotalCents)</strong>
-                            @if (order.PaymentStatus == PaymentStatuses.Paid && order.RefundedCents > 0)
-                            {
-                                <span class="small">(@Format.Money(order.RefundedCents) of it @(order.RefundedBy == StripeRefunds.ByBank ? "taken back by their bank" : "refunded in Stripe"))</span>
-                            }
-
-                            <span class="text-muted small">· placed @Format.Timestamp(Clock.Local(order.CreatedAt))</span></div>
-
-                        @if (order.PaymentStatus == PaymentStatuses.Paid)
-                        {
-                            <div class="d-flex flex-wrap gap-2 mt-auto">
-                                @{
-                                    (string Status, string Label)[] steps = order.FulfillmentStatus switch
-                                    {
-                                        FulfillmentStatuses.Collected => [(FulfillmentStatuses.Pending, "Not picked up after all")],
-                                        FulfillmentStatuses.NoShow => [(FulfillmentStatuses.Collected, "Picked up after all")],
-                                        _ when order.PickupDate > Model.Today => [], // nobody can have picked it up yet
-                                        _ when order.PickupDate == Model.Today => [(FulfillmentStatuses.Collected, "Picked up")],
-                                        _ => [(FulfillmentStatuses.Collected, "Picked up"), (FulfillmentStatuses.NoShow, "Didn't show up")]
-                                    };
-                                    bool finished = !FulfillmentStatuses.Open.Contains(order.FulfillmentStatus);
-                                }
-                                @for (int step = 0; step < steps.Length; step++)
-                                {
-                                    <form method="post"
-                                          data-keep-place
-                                          asp-page-handler="Status"
-                                          asp-route-id="@order.Id"
-                                          asp-route-status="@steps[step].Status"
-                                          asp-route-tab="@Model.Tab" asp-route-q="@Model.Search"
-                                          asp-route-pickupDate="@pickupDate">
-                                        <button class="btn btn-sm @(finished ? "btn-link" : step == 0 ? "btn-primary" : "btn-outline-primary")">@steps[step].Label</button>
-                                    </form>
-                                }
+                            <div class="d-flex flex-wrap gap-2">
                                 <form method="post" asp-page="/Owner/Messages/Index" asp-page-handler="About" asp-route-orderId="@order.Id">
                                     <button class="btn btn-sm btn-outline-primary">Message</button>
                                 </form>
-                            </div>
-                            @if (Model.UntoldIds.Contains(order.Id))
-                            {
-                                <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-0">
-                                    <span>The customer never got their confirmation.</span>
-                                    <form method="post" asp-page-handler="Tell" data-keep-place asp-route-id="@order.Id" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
-                                        <button class="btn btn-sm btn-outline-primary">Send it now</button>
+                                @if (order.FulfillmentStatus == FulfillmentStatuses.Collected)
+                                {
+                                    <form method="post" data-keep-place asp-page-handler="Status" asp-route-id="@order.Id" asp-route-status="@FulfillmentStatuses.Pending" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
+                                        <button class="btn btn-sm btn-link">Not picked up after all</button>
                                     </form>
-                                </div>
-                            }
+                                }
+                                else if (order.FulfillmentStatus == FulfillmentStatuses.NoShow)
+                                {
+                                    <form method="post" data-keep-place asp-page-handler="Status" asp-route-id="@order.Id" asp-route-status="@FulfillmentStatuses.Collected" asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate">
+                                        <button class="btn btn-sm btn-link">Picked up after all</button>
+                                    </form>
+                                }
+                            </div>
                             @if (order.Bakes.Any())
                             {
-                                <details class="mt-3 small @(order.IsMissingCost ? "cost-missing" : null)" open="@(order.IsMissingCost && Model.Tab == OrdersModel.NoCost)">
+                                <details class="small @(order.IsMissingCost ? "cost-missing" : null)" open="@fixCost">
                                     <summary>@(order.IsMissingCost ? "Cost missing: add what it cost you" : "What it cost you")</summary>
                                     <form method="post" asp-page-handler="OrderCost" data-keep-place asp-route-id="@order.Id"
                                           asp-route-tab="@Model.Tab" asp-route-q="@Model.Search" asp-route-pickupDate="@pickupDate" class="mt-2">
@@ -374,22 +350,7 @@
                                     </form>
                                 </details>
                             }
-                            @if ((order.IsCustomOrder || order.NotificationError != null) && order.NotificationSentAt == null)
-                            {
-                                <div class="alert alert-warning small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                    <span>Your own copy of this order didn't send@(order.NotificationError != null ? ": " + order.NotificationError : ".")</span>
-                                    <form method="post"
-                                          data-keep-place
-                                          asp-page-handler="Retry"
-                                          asp-route-id="@order.Id"
-                                          asp-route-tab="@Model.Tab" asp-route-q="@Model.Search"
-                                          asp-route-pickupDate="@pickupDate">
-                                        <button type="submit" class="btn btn-sm btn-outline-primary">Send it again</button>
-                                    </form>
-                                </div>
-                            }
-                            bool refundFailed = refundOrder == order.Id;
-                            <details class="mt-2 small" open="@refundFailed">
+                            <details class="small" open="@refundFailed">
                                 <summary class="text-danger">Cancel and refund</summary>
                                 <form method="post"
                                       data-keep-place
@@ -416,7 +377,7 @@
                         }
                         else if (order.PaymentStatus == PaymentStatuses.Refunded)
                         {
-                            <div class="small text-muted mt-2 pt-2 border-top">
+                            <div class="small text-muted">
                                 <strong class="text-danger">@(order.TotalCents == 0 ? "Cancelled" : $"Refunded {Format.Money(order.RefundedCents > 0 ? order.RefundedCents : order.TotalCents)}")</strong>
                                 @if (!string.IsNullOrWhiteSpace(order.RefundedBy))
                                 {
@@ -432,9 +393,9 @@
                                 }
                             </div>
                         }
-                    </article>
-                </div>
-            }
-        </div>
+                    </div>
+                </details>
+            </article>
+        }
     </section>
 }

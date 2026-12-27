@@ -8,11 +8,12 @@
         <h1 class="owner-page-title">Check a pickup code</h1>
         <p class="owner-page-subtitle">Type the code from the customer's email, or scan their QR code with your phone camera.</p>
     </div>
-    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Orders">Back to orders</a>
 </header>
+<partial name="_PickupBar" model="Model.Run"/>
 
 <section class="panel mb-4">
     <form method="get" class="row g-3">
+        <input type="hidden" name="date" value="@(Model.Run.Date is { } run ? Format.Iso(run.Date) : null)"/>
         <div class="col-md-9">
             <label class="form-label" for="verify-code">Pickup code</label>
             <input class="form-control text-uppercase" id="verify-code" name="code" value="@Model.Code" placeholder="AB-XXXX-XXXX" autocomplete="off" required/>
@@ -94,7 +95,7 @@
                 <strong class="fs-5 tabular-nums">Total: @Format.Money(order.TotalCents)</strong>
                 @if (isPaid && !isCollected)
                 {
-                    <form method="post" asp-page-handler="MarkPickedUp">
+                    <form method="post" asp-page-handler="MarkPickedUp" asp-route-date="@(Model.Date is { } date ? Format.Iso(date) : null)">
                         <input type="hidden" name="orderId" value="@order.Id"/>
                         <button type="submit" class="btn btn-primary">Mark as picked up</button>
                     </form>

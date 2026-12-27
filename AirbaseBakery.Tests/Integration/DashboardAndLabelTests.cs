@@ -74,6 +74,23 @@ public class DashboardAndLabelTests
     }
 
     [Test]
+    public async Task PrintLabelTicksOnlyThatOrder()
+    {
+        using StoreFactory factory = await WithOrdersAsync();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        int order = await factory.QueryDbAsync(db => db.Orders.Where(o => o.CustomerNotes == "Nut allergy").Select(o => o.Id).SingleAsync());
+
+        (await owner.GetStringAsync("/Owner/Orders")).Should().Contain($"/Owner/Labels?date=2099-01-01&amp;order={order}&amp;print=true");
+
+        string one = await owner.GetStringAsync($"{Labels}&order={order}&print=true");
+        System.Text.RegularExpressions.Regex.Count(one, "checked=\"checked\"").Should().Be(1);
+        one.Should().Contain("data-print-now=\"true\"");
+        string all = await owner.GetStringAsync(Labels);
+        System.Text.RegularExpressions.Regex.Count(all, "checked=\"checked\"").Should().Be(2);
+        all.Should().Contain("data-print-now=\"false\"", "it only prints by itself when a print button brought her here");
+    }
+
+    [Test]
     public async Task AnOrderCanBeSplitOverBoxes()
     {
         using StoreFactory factory = await WithOrdersAsync();
