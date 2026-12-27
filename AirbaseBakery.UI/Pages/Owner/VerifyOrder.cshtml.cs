@@ -31,12 +31,23 @@ public class VerifyOrderModel(
     [BindProperty(SupportsGet = true)]
     public string? Code { get; set; }
 
+    /// <summary>The camera is in use, so it opens again for the next customer.</summary>
+    [BindProperty(SupportsGet = true)]
+    public bool Scan { get; set; }
+
+    /// <param name="Code">Opens the order.</param>
+    public sealed record Match(Order Order, OrderCustomer Customer, string Code);
+
+    /// <summary>When the name typed is on more than one order.</summary>
+    public IReadOnlyList<Match> Matches { get; private set; } = [];
+
     public OrderVerificationResult? Result { get; private set; }
     public OrderCustomer Customer { get; private set; } = OrderCustomer.Unknown;
     public DateOnly Today => calendar.Today;
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
+        Run = await runs.LoadAsync(Date, PickupStep.Pickup, cancellationToken);
         if (Id is int orderId && !string.IsNullOrWhiteSpace(Sig))
         {
             Result = await confirmations.VerifyAsync(orderId, Sig, cancellationToken);
@@ -48,14 +59,44 @@ public class VerifyOrderModel(
         else if (!string.IsNullOrWhiteSpace(Code))
         {
             Result = await confirmations.VerifyByCodeAsync(Code, cancellationToken);
+            if (!Result.IsAuthentic)
+            {
+                await FindByNameAsync(Code.Trim(), cancellationToken);
+            }
         }
 
         if (Result is { IsAuthentic: true, Order: { } order })
         {
             Customer = (await customers.FindAsync([order], cancellationToken))[order.Id];
         }
+    }
 
-        Run = await runs.LoadAsync(Date, PickupStep.Pickup, cancellationToken);
+    /// <summary>Looks on the pickup date first, then through every other order still to hand over.</summary>
+    private async Task FindByNameAsync(string name, CancellationToken cancellationToken)
+    {
+        DateOnly? date = Run.Date?.Date;
+        List<Order> orders = await db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && (o.PickupDate == date || FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)))
+            .OrderBy(o => o.PickupDate).ThenBy(o => o.Id)
+            .ToListAsync(cancellationToken);
+        Dictionary<int, OrderCustomer> people = await customers.FindAsync(orders, cancellationToken);
+        List<Order> named = orders.Where(o => people[o.Id].Label.Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
+        List<Order> found = named.Where(o => o.PickupDate == date).ToList();
+        found = found.Count > 0 ? found : named;
+        if (found.Count == 0)
+        {
+            Result = new OrderVerificationResult(false, null, null, null, null, "Check the code or the name and try again.");
+            return;
+        }
+
+        var matches = new List<Match>();
+        foreach (Order order in found.Take(20))
+        {
+            matches.Add(new Match(order, people[order.Id], await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken)));
+        }
+
+        Result = matches is [var only] ? await confirmations.VerifyAsync(only.Order.Id, only.Code, cancellationToken) : null;
+        Matches = matches.Count > 1 ? matches : [];
     }
 
     public async Task<IActionResult> OnPostMarkPickedUpAsync(int orderId, CancellationToken cancellationToken)
@@ -72,5 +113,5 @@ public class VerifyOrderModel(
     }
 
     /// <summary>Ready for the next customer of the same date.</summary>
-    private RedirectToPageResult Next() => RedirectToPage(new { date = Date is { } date ? Format.Iso(date) : null });
+    private RedirectToPageResult Next() => RedirectToPage(new { date = Date is { } date ? Format.Iso(date) : null, scan = Scan ? "true" : null });
 }

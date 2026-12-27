@@ -1,0 +1,41 @@
+/* The camera is for the phone in the owner's hand. */
+.pickup-scan {
+    display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .pickup-scan {
+        display: block;
+    }
+}
+
+.pickup-scan__video {
+    display: block;
+    width: 100%;
+    max-height: 60vh;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-primary);
+}
+
+.pickup-match {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-4);
+    padding: var(--sp-3) 0;
+    border-bottom: var(--hairline) solid var(--color-border);
+}
+
+@media (max-width: 767.98px) {
+    ::deep .pickup-done,
+    ::deep .pickup-done .btn {
+        width: 100%;
+    }
+
+    ::deep .pickup-done .btn {
+        min-height: 56px;
+    }
+}

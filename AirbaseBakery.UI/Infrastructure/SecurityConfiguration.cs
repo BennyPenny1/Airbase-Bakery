@@ -182,7 +182,7 @@ internal static class SecurityConfiguration
                 headers["X-Content-Type-Options"] = "nosniff";
                 headers["X-Frame-Options"] = "DENY";
                 headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-                headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+                headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
                 headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups";
                 headers["Content-Security-Policy"] = ContentSecurityPolicy;
                 return Task.CompletedTask;

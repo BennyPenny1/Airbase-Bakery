@@ -1,29 +1,63 @@
 @page
 @using AirbaseBakery.Core.Models
 @model AirbaseBakery.UI.Pages.Owner.VerifyOrderModel
-@{ ViewData["Title"] = "Pickup"; }
+@{
+    ViewData["Title"] = "Pickup";
+    string? runDate = Model.Run.Date is { } run ? Format.Iso(run.Date) : null;
+}
 
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">Pickup</h1>
-        <p class="owner-page-subtitle">Type the code from the customer's email, or scan their QR code with your phone camera.</p>
+        <p class="owner-page-subtitle">Find the customer's order, then hand it over.</p>
     </div>
 </header>
 <partial name="_PickupBar" model="Model.Run"/>
 
+@* Boosted, so the phone doesn't ask to use the camera again for every customer. *@
+<div hx-boost="true" data-stay>
 <section class="panel mb-4">
     <form method="get" class="row g-3">
-        <input type="hidden" name="date" value="@(Model.Run.Date is { } run ? Format.Iso(run.Date) : null)"/>
+        <input type="hidden" name="date" value="@runDate"/>
         <div class="col-md-9">
-            <label class="form-label" for="verify-code">Pickup code</label>
-            <input class="form-control text-uppercase" id="verify-code" name="code" value="@Model.Code" placeholder="AB-XXXX-XXXX" autocomplete="off" required/>
+            <label class="form-label" for="verify-code">Pickup code or name</label>
+            <input class="form-control" id="verify-code" name="code" value="@Model.Code" placeholder="AB-XXXX-XXXX or Jamie" autocomplete="off" required/>
         </div>
         <div class="col-md-3 d-flex align-items-end">
             <button type="submit" class="btn btn-primary w-100" style="min-height: 46px;">Check</button>
         </div>
     </form>
+    <div class="pickup-scan mt-3" data-pickup-scan="@(Model is { Scan: true, Result: null, Matches.Count: 0 } ? "true" : "false")" data-reader="@Url.Content("~/lib/jsqr/jsQR.js")">
+        <button type="button" class="btn btn-outline-primary w-100" data-scan-start>Scan QR code</button>
+        <div data-scan-view hidden>
+            <video class="pickup-scan__video" playsinline muted aria-label="Camera"></video>
+            <button type="button" class="btn btn-outline-primary w-100 mt-2" data-scan-stop>Stop scanning</button>
+        </div>
+        <p class="small mt-2 mb-0" role="status" data-scan-message></p>
+        <form method="get" data-scan-form hidden>
+            <input type="hidden" name="date" value="@runDate"/>
+            <input type="hidden" name="id"/>
+            <input type="hidden" name="sig"/>
+            <input type="hidden" name="scan" value="true"/>
+        </form>
+    </div>
 </section>
 
+@if (Model.Matches.Count > 0)
+{
+    <section class="panel" aria-labelledby="matches-heading">
+        <h2 id="matches-heading" class="h4 mb-2">Which one?</h2>
+        <ul class="list-unstyled mb-0">
+            @foreach (VerifyOrderModel.Match match in Model.Matches)
+            {
+                <li class="pickup-match">
+                    <span><strong>@match.Customer.Label</strong> <span class="tabular-nums">#@match.Order.Id · @Format.ShortDate(match.Order.PickupDate)</span><br/>@string.Join(", ", match.Order.Bakes.Select(i => $"{i.Quantity} {i.ProductName}"))</span>
+                    <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/VerifyOrder" asp-route-date="@runDate" asp-route-id="@match.Order.Id" asp-route-code="@match.Code">Open</a>
+                </li>
+            }
+        </ul>
+    </section>
+}
 @if (Model.Result is { } res)
 {
     if (res.IsAuthentic && res.Order is { } order)
@@ -40,7 +74,7 @@
                     ? "Good to go. Hand it over!"
                     : $"This is a real order, but it's for {Format.LongDate(order.PickupDate)}, not today.";
 
-        <section class="panel">
+        <section class="panel" data-pickup-found>
             <div class="alert @bannerClass fw-bold mb-3" role="status">@verdict</div>
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                 <div>
@@ -91,11 +125,11 @@
                 }
             </ul>
 
-            <div class="d-flex justify-content-between align-items-center pt-2">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-2">
                 <strong class="fs-5 tabular-nums">Total: @Format.Money(order.TotalCents)</strong>
                 @if (isPaid && !isCollected)
                 {
-                    <form method="post" asp-page-handler="MarkPickedUp" asp-route-date="@(Model.Date is { } date ? Format.Iso(date) : null)">
+                    <form method="post" asp-page-handler="MarkPickedUp" asp-route-date="@(Model.Date is { } date ? Format.Iso(date) : null)" asp-route-scan="@(Model.Scan ? "true" : null)" class="pickup-done">
                         <input type="hidden" name="orderId" value="@order.Id"/>
                         <button type="submit" class="btn btn-primary">Mark as picked up</button>
                     </form>
@@ -107,9 +141,14 @@
     {
         <section class="panel">
             <div class="alert alert-danger mb-0" role="alert">
-                <strong class="d-block mb-1">This code doesn't match an order</strong>
+                <strong class="d-block mb-1">@if (res.Order is null) { <text>No order found</text> } else { <text>This code doesn't match an order</text> }</strong>
                 <span>@res.FailureReason</span>
             </div>
         </section>
     }
+}
+</div>
+
+@section Scripts {
+    <script src="~/js/pickup-scan.js" asp-append-version="true" defer></script>
 }

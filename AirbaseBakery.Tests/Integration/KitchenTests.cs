@@ -109,6 +109,35 @@ public class KitchenTests
     }
 
     [Test]
+    public async Task PickupFindsAnOrderByNameOrScanAndCarriesOnScanning()
+    {
+        using StoreFactory factory = await WithOrderAsync();
+        var date = new DateOnly(2099, 1, 1);
+        await factory.WithDbAsync(async db =>
+        {
+            db.Orders.AddRange(For("Twin Tia", date), For("Twin Tom", date), For("Later Lee", new DateOnly(2099, 4, 4)), For("Unpaid Uma", date, PaymentStatuses.Pending));
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        const string page = "/Owner/VerifyOrder?date=2099-01-01";
+
+        HttpResponseMessage start = await owner.GetAsync(page);
+        start.Headers.GetValues("Permissions-Policy").Single().Should().Contain("camera=(self)");
+        (await start.Content.ReadAsStringAsync()).Should().Contain("Scan QR code").And.Contain("data-pickup-scan=\"false\"");
+        (await owner.GetStringAsync($"{page}&scan=true")).Should().Contain("data-pickup-scan=\"true\"");
+        (await owner.GetStringAsync($"{page}&code=twin")).Should().Contain("Which one?").And.Contain("Twin Tia").And.Contain("Twin Tom").And.NotContain("Mark as picked up");
+        (await owner.GetStringAsync($"{page}&code=twin+tom")).Should().Contain("Mark as picked up").And.NotContain("Which one?");
+        (await owner.GetStringAsync($"{page}&code=later")).Should().Contain("Mark as picked up", "someone can come on the wrong day").And.Contain("not today");
+        (await owner.GetStringAsync($"{page}&code=unpaid")).Should().Contain("No order found");
+
+        static Order For(string name, DateOnly day, string status = PaymentStatuses.Paid) => new()
+        {
+            CustomerId = Order.GuestPrefix + name, GuestName = name, PickupDate = day, PaymentStatus = status,
+            Items = [new OrderItem { ProductName = "Classic Roll", Quantity = 2, UnitPriceCents = 425 }]
+        };
+    }
+
+    [Test]
     public async Task PrivatePickupsAreListedTogetherOnTheirDateEvenBeforeTheyArePaid()
     {
         using StoreFactory factory = await WithOrderAsync();

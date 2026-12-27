@@ -11,6 +11,7 @@
         if (!event.detail.boosted || !event.detail.xhr.responseURL) return;
         var requested = new URL(event.detail.requestConfig.path, location.href);
         var received = new URL(event.detail.xhr.responseURL);
+        if (event.detail.elt.closest("[data-stay]") && requested.pathname === received.pathname) return; // the camera stays allowed
         if (requested.origin + requested.pathname + requested.search !== received.origin + received.pathname + received.search) {
             event.preventDefault();
             location.assign(received.href);
