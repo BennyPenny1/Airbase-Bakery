@@ -323,7 +323,7 @@ public class CustomRequestsModel(
             Product? product = line.ProductId is { } productId ? catalogLookup.GetValueOrDefault(productId) : null;
             if (product is null && notABake is null)
             {
-                ModelState.AddModelError("QuoteInput.Lines", $"Item {rowNum}: choose a bake. Add a new one to your catalog first, or press \"Not a bake\" and say what it is.");
+                ModelState.AddModelError("QuoteInput.Lines", $"Item {rowNum}: choose a bake. Add a new one to your catalog first, or press \"Add something else\" and say what it is.");
                 continue;
             }
 

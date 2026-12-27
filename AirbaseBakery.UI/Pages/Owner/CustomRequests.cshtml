@@ -259,16 +259,28 @@ else
                     </div>
                 </div>
 
-                <div class="request-description mt-3 preserve-linebreaks">@req.Description</div>
-
-                @if (req.RequestedItems.Count > 0)
+                @* The bakes are the tags, so only the customer's own words are shown as text. *@
+                @{
+                    (string note, string? customBakes) = req.RequestedItems.Count > 0 || req.Description.Contains(CustomRequestModel.CustomBakeLine)
+                        ? CustomRequestModel.WrittenPart(req.Description)
+                        : (req.Description, null);
+                }
+                @if (req.RequestedItems.Count > 0 || customBakes is not null)
                 {
-                    <div class="d-flex flex-wrap gap-2 mt-2" aria-label="Requested catalog items">
+                    <div class="d-flex flex-wrap gap-2 mt-3" aria-label="What they asked for">
                         @foreach (CustomRequestItem ri in req.RequestedItems)
                         {
                             <span class="m-badge m-badge--accent tabular-nums">@ri.Quantity &times; @ri.Product.Name</span>
                         }
+                        @if (customBakes is not null)
+                        {
+                            <span class="m-badge m-badge--accent tabular-nums">@customBakes &times; custom bake</span>
+                        }
                     </div>
+                }
+                @if (note.Length > 0)
+                {
+                    <div class="request-description mt-3 preserve-linebreaks">@note</div>
                 }
 
                 @if (req.Images.Count > 0)
@@ -515,7 +527,6 @@ else
                                                            aria-label="Item @(i + 1), what it is"
                                                            hidden="@(string.IsNullOrWhiteSpace(line.NotABake) || line.ProductId.HasValue)"
                                                            data-quote-other/>
-                                                    <button type="button" class="btn btn-link btn-sm p-0" data-quote-not-a-bake>Not a bake</button>
                                                 </div>
                                                 <div>
                                                     <label class="visually-hidden" for="q-qty-@req.Id-@i">Item @(i + 1) quantity</label>
@@ -549,11 +560,17 @@ else
                                     </div>
 
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 pb-3 border-bottom">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" data-quote-add-row>
-                                            <icon name="plus" size="14"/>
-                                            <span>Add another item</span>
-                                        </button>
-                                        <div class="fs-6 tabular-nums">
+                                        <div class="d-flex flex-wrap gap-2" data-quote-add>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" data-quote-add-row>
+                                                <icon name="plus" size="14"/>
+                                                <span>Add another bake</span>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" data-quote-add-other>
+                                                <icon name="plus" size="14"/>
+                                                <span>Add something else</span>
+                                            </button>
+                                        </div>
+                                        <div class="fs-6 tabular-nums ms-auto">
                                             <span class="text-muted me-2">Total:</span>
                                             <strong class="fs-5 quote-grand-total" data-quote-grand-total>$0.00</strong>
                                         </div>

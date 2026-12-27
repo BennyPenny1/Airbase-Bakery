@@ -29,6 +29,24 @@ public class CustomRequestModel(
     /// <summary>In the request when the customer wants so many of a bake that is only in their note.</summary>
     public const string CustomBakeLine = "custom bake (see notes)";
 
+    private const string FlavorsHeading = "Requested flavors:\n";
+    private const string NotesHeading = "\n\nNotes:\n";
+
+    /// <summary>What the customer wrote themselves, without the list of flavors added in front of it, and how many custom bakes that list asks for.</summary>
+    public static (string Note, string? CustomBakes) WrittenPart(string description)
+    {
+        string text = description.ReplaceLineEndings("\n");
+        if (!text.StartsWith(FlavorsHeading, StringComparison.Ordinal))
+        {
+            return (description, null);
+        }
+
+        int notes = text.IndexOf(NotesHeading, StringComparison.Ordinal);
+        string list = notes < 0 ? text : text[..notes];
+        string? custom = list.Split('\n').FirstOrDefault(l => l.EndsWith($" x {CustomBakeLine}", StringComparison.Ordinal));
+        return (notes < 0 ? string.Empty : text[(notes + NotesHeading.Length)..], custom?[2..^$" x {CustomBakeLine}".Length]);
+    }
+
     public const int MaxPhotos = 4;
     private const string ChooseAgain = "Please choose your photos again.";
     private const string NothingAsked = "Pick at least one flavor, or describe your idea.";
@@ -331,10 +349,10 @@ public class CustomRequestModel(
                 asked.Add($"- {customQuantity} x {CustomBakeLine}");
             }
 
-            string summaryBlock = "Requested flavors:\n" + string.Join("\n", asked);
+            string summaryBlock = FlavorsHeading + string.Join("\n", asked);
             finalDescription = string.IsNullOrWhiteSpace(trimmedDescription)
                 ? summaryBlock
-                : $"{summaryBlock}\n\nNotes:\n{trimmedDescription}";
+                : $"{summaryBlock}{NotesHeading}{trimmedDescription}";
         }
 
         var request = new CustomRequest

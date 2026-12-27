@@ -200,6 +200,10 @@
                             </div>
                         }
                     </div>
+                    @if (Model.PrivateMinimum > 1)
+                    {
+                        <p id="req-running-count" class="fw-bold tabular-nums text-end mt-2 mb-0" data-date-only data-needed="@Model.PrivateMinimum" role="status" hidden="@(!isDate)"></p>
+                    }
                 </section>
             }
 
@@ -240,8 +244,14 @@
                               rows="4"
                               maxlength="5000"
                               placeholder="@(isDate ? "A custom flavor or decoration, your preferred time, or event details" : "Want a custom flavor or twist on the lineup? Share your idea here.")"></textarea>
-                    <div class="form-text">Pick a flavor above, describe your idea here, or both.@(Model.CatalogProducts.Any(p => p.QuantityStep > 1) ? " Want an amount that isn't a full set? Ask for it here." : null)@if (Model.CatalogProducts.Any(p => p.MinimumQuantity > 1))
-                    {<span data-date-only hidden="@(!isDate)"> Want fewer than the smallest order? Ask for it here.</span>}</div>
+                    @if (Model.CatalogProducts.Any(p => p.QuantityStep > 1))
+                    {
+                        <div class="form-text">Want a different amount? Ask here.</div>
+                    }
+                    else if (Model.CatalogProducts.Any(p => p.MinimumQuantity > 1))
+                    {
+                        <div class="form-text" data-date-only hidden="@(!isDate)">Want a different amount? Ask here.</div>
+                    }
                 </div>
                 @if (Model.PrivateMinimum > 1)
                 {

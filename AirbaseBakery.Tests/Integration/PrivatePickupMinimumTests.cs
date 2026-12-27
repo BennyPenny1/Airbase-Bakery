@@ -1,6 +1,7 @@
 using System.Net;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
+using AirbaseBakery.UI.Pages;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,13 @@ public class PrivatePickupMinimumTests
         (await SavedAsync(factory)).Should().BeNull();
         (await factory.CreateBrowser().GetStringAsync(Form)).Should().NotContain("Smallest order");
     }
+
+    [TestCase("Requested flavors:\n- 8 x Classic\n- 4 x custom bake (see notes)\n\nNotes:\nA wreath\n\nNotes:\nnone", "A wreath\n\nNotes:\nnone", "4")]
+    [TestCase("Requested flavors:\r\n- 8 x Classic\r\n\r\nNotes:\r\nThanks", "Thanks", null)]
+    [TestCase("Requested flavors:\n- 8 x Classic", "", null)]
+    [TestCase("Something lemony", "Something lemony", null)]
+    public void TheOwnerSeesTheCustomersOwnWords(string description, string note, string? customBakes) =>
+        CustomRequestModel.WrittenPart(description).Should().Be((note, customBakes));
 
     [Test]
     public async Task PausingOrdersLeavesTheSmallestOrderAlone()

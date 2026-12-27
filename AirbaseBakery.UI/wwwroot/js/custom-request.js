@@ -59,6 +59,20 @@
         if (submitLabel) submitLabel.textContent = isDate ? 'Send date request' : 'Send next order request';
     }
 
+    // "4 of 12 bakes", next to the smallest order for a private pickup date.
+    const runningCount = document.getElementById('req-running-count');
+    if (runningCount) {
+        const amounts = Array.from(document.querySelectorAll('[data-date-smallest], [name="Input.CustomQuantity"]'));
+        const needed = Number(runningCount.dataset.needed);
+        const count = () => {
+            const total = amounts.reduce((sum, input) => sum + (parseInt(input.value, 10) || 0), 0);
+            runningCount.textContent = total < needed ? `${total} of ${needed} bakes` : `${total} bakes`;
+        };
+        amounts.forEach(input => ['input', 'change'].forEach(name => input.addEventListener(name, count)));
+        window.addEventListener('pageshow', count);
+        count();
+    }
+
     catalogRadio.addEventListener('change', syncRequestType);
     dateRadio.addEventListener('change', syncRequestType);
 })();

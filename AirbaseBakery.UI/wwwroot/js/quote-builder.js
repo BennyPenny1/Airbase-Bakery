@@ -4,17 +4,16 @@
 
     document.querySelectorAll('[data-quote-builder]').forEach(form => {
         const rows = Array.from(form.querySelectorAll('[data-quote-row]'));
+        const addButtons = form.querySelector('[data-quote-add]');
         const addBtn = form.querySelector('[data-quote-add-row]');
         const feeInput = form.querySelector('[data-quote-service-fee]');
         const grandTotalEl = form.querySelector('[data-quote-grand-total]');
 
         function syncAddButton() {
-            if (!addBtn) return;
-            const anyHidden = rows.some(r => r.hidden);
-            addBtn.hidden = !anyHidden;
+            if (addButtons) addButtons.hidden = !rows.some(r => r.hidden);
         }
 
-        // A bake comes from the list. Anything else is described in words, only after "Not a bake" is pressed.
+        // A bake comes from the list. Anything else is described in words, in a row from "Add something else".
         const other = row => row.querySelector('[data-quote-other]');
         function setNotABake(row, on) {
             const select = row.querySelector('[data-quote-product]');
@@ -23,7 +22,6 @@
             other(row).required = on;
             if (on) select.value = '';
             else other(row).value = '';
-            row.querySelector('[data-quote-not-a-bake]').textContent = on ? 'Choose a bake instead' : 'Not a bake';
         }
 
         function recalc() {
@@ -82,15 +80,6 @@
             }
             if (qtyInput) qtyInput.addEventListener('input', recalc);
             other(row).addEventListener('input', recalc);
-            row.querySelector('[data-quote-not-a-bake]').addEventListener('click', () => {
-                const on = other(row).hidden;
-                setNotABake(row, on);
-                priceInput.value = '';
-                if (on && !qtyInput.value) qtyInput.value = '1';
-                (on ? other(row) : prodSelect).focus();
-                window.markUnsaved(form);
-                recalc();
-            });
             if (priceInput) priceInput.addEventListener('input', recalc);
         });
 
@@ -105,6 +94,19 @@
                 syncAddButton();
             });
         }
+
+        form.querySelector('[data-quote-add-other]')?.addEventListener('click', () => {
+            const blank = r => !r.hidden && !other(r).required && Array.from(r.querySelectorAll('select, input')).every(field => !field.value);
+            const row = rows.find(blank) || rows.find(r => r.hidden);
+            if (!row) return;
+            row.hidden = false;
+            setNotABake(row, true);
+            row.querySelector('[data-quote-qty]').value = '1';
+            other(row).focus();
+            window.markUnsaved(form);
+            syncAddButton();
+            recalc();
+        });
 
         form.addEventListener('click', (event) => {
             const row = event.target.closest('[data-quote-remove]') && event.target.closest('[data-quote-row]');
