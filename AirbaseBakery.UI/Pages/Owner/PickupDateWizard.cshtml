@@ -189,7 +189,7 @@
                             {
                                 <span class="small text-accent fw-semibold"> · @demand.TotalRolls requested</span>
                             }
-                            @if (!product.IsAvailable && !product.IsSeasonal)
+                            @if (product is { IsAvailable: false, IsSeasonal: false, HasPhoto: true })
                             {
                                 <span class="small d-block">Archived. Tick it to sell it just on this day.</span>
                             }
@@ -198,7 +198,7 @@
                     </label>
                     @if (!product.HasPhoto)
                     {
-                        <p class="bake-pick__photos">@(needsPhotos ? "Needs a photo first." : "Hidden until it has a photo.") <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add in the catalog</a></p>
+                        <p class="bake-pick__photos">@(needsPhotos ? "Archived. It needs a photo first." : "Archived until it has a photo, so nobody can order it.") <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add in the catalog</a></p>
                     }
                     <input type="hidden" name="Input.Products[@i].Selected" value="false"/>
                     <details class="bake-pick__more" data-wiz-config open="@(hasErrors && pick.Selected)">

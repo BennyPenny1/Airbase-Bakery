@@ -111,7 +111,7 @@ public class OwnerPlanningTests
         int id = (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).Id;
         await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.ImagePath, (string?)null)));
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        (await owner.GetStringAsync($"{Wizard}/{id}")).Should().Contain("Hidden until it has a photo.").And.NotContain("Needs a photo first");
+        (await owner.GetStringAsync($"{Wizard}/{id}")).Should().Contain("Archived until it has a photo").And.NotContain("It needs a photo first");
 
         Dictionary<string, string> form = Form(StoreFactory.OpenPickupDate, roll);
         form["Input.Id"] = id.ToString();

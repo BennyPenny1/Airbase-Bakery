@@ -43,6 +43,7 @@ public class PickupReminderTests
         await RunAtAsync(0, 8);
 
         email.Sent.Should().ContainSingle().Which.Subject.Should().Be("Your pickup is tomorrow");
+        email.Sent[0].PlainText.Should().Contain("Here's what you need for order #").And.NotContain("tomorrow", "the title already says it");
         email.Sent[0].To.Should().Be(Jane);
         email.Sent[0].PlainText.Should().Contain("2 x Roll").And.Contain("/Orders/Confirmation/1").And.Contain(Settings);
     }

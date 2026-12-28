@@ -34,7 +34,7 @@ public static partial class CustomerEmails
             greeting,
             $"Thank you! Your Airbase Bakery order #{order.Id} is confirmed.",
             $"CONFIRMATION CODE: {code}\n(Save this email and show your confirmation code at pickup as proof of purchase.)",
-            $"Pickup: {When(order, place)}",
+            PickupText(order, place),
             PricedItems(order)
         };
         if (together is not null)
@@ -59,9 +59,9 @@ public static partial class CustomerEmails
         string html = EmailLayout.Paragraph($"{greeting} thank you for your order! {(order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")}") +
                       (together is null ? null : EmailLayout.Paragraph(together)) +
                       EmailLayout.Code("Confirmation code", code, "Save this email and show the code at pickup as proof of purchase.") +
-                      EmailLayout.Note("Pickup", When(order, place)) +
+                      PickupNote("Pickup", order, place) +
                       EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));
-        AddDirections(text, ref html, place);
+        AddInstructions(text, ref html, place);
         if (place.CancelRule is { } cancelRule)
         {
             text.Add(cancelRule);
@@ -321,9 +321,9 @@ public static partial class CustomerEmails
     public static EmailMessage PickupChanged(Order order, string to, PickupPlace place, EmailLook look)
     {
         const string intro = "The pickup details for your order have changed. Please use the ones below.";
-        var text = new List<string> { intro, $"Order #{order.Id}", $"Pickup: {When(order, place)}" };
-        string html = EmailLayout.Paragraph(intro) + EmailLayout.Note($"Pickup for order #{order.Id}", When(order, place));
-        AddDirections(text, ref html, place);
+        var text = new List<string> { intro, $"Order #{order.Id}", PickupText(order, place) };
+        string html = EmailLayout.Paragraph(intro) + PickupNote($"Pickup for order #{order.Id}", order, place);
+        AddInstructions(text, ref html, place);
         const string help = "If this doesn't work for you, reply to this email and I'll help.";
         text.Add(help);
         html += EmailLayout.Paragraph(help);
@@ -343,17 +343,17 @@ public static partial class CustomerEmails
     public static EmailMessage PickupReminder(Order order, string to, int daysBefore, string? orderUrl, string? settingsUrl, PickupPlace place, EmailLook look)
     {
         string title = ReminderTitle(order, daysBefore);
-        string intro = $"Just a reminder about order #{order.Id}. {title}.";
+        string intro = $"Here's what you need for order #{order.Id}.";
         var text = new List<string>
         {
             intro,
-            $"Pickup: {When(order, place)}",
+            PickupText(order, place),
             "Items:\n" + string.Join("\n", order.Items.Where(x => !x.IsOfferChange).Select(x => $"- {x.Quantity} x {x.ProductName}"))
         };
         string html = EmailLayout.Paragraph(intro) +
-                      EmailLayout.Note("Pickup", When(order, place)) +
+                      PickupNote("Pickup", order, place) +
                       EmailLayout.Table(order.Items.Where(x => !x.IsOfferChange).Select(x => (x.ProductName, $"× {x.Quantity}")));
-        AddDirections(text, ref html, place);
+        AddInstructions(text, ref html, place);
         if (orderUrl is not null)
         {
             text.Add($"Your confirmation code:\n{orderUrl}");
@@ -372,14 +372,16 @@ public static partial class CustomerEmails
     private static string When(Order order, PickupPlace place) =>
         string.Join("\n", new[] { LongDate(order.PickupDate), place.Hours, place.Where }.Where(line => line is not null));
 
-    private static void AddDirections(List<string> text, ref string html, PickupPlace place)
-    {
-        if (PickupPlace.MapUrl(place.Where) is { } map)
-        {
-            text.Add($"Open in Maps: {map}");
-            html += $"""<p style="margin:0 0 16px;">{EmailLayout.Link(map, "Open in Maps")}</p>""";
-        }
+    private static string PickupText(Order order, PickupPlace place) =>
+        $"Pickup: {When(order, place)}" + (PickupPlace.MapUrl(place.Where) is { } map ? $"\nOpen in Maps: {map}" : null);
 
+    /// <summary>When and where, with the map link right under the address.</summary>
+    private static string PickupNote(string label, Order order, PickupPlace place) =>
+        EmailLayout.Note(label, When(order, place)) +
+        (PickupPlace.MapUrl(place.Where) is { } map ? $"""<p style="margin:0 0 16px;">{EmailLayout.Link(map, "Open in Maps")}</p>""" : null);
+
+    private static void AddInstructions(List<string> text, ref string html, PickupPlace place)
+    {
         if (string.IsNullOrWhiteSpace(place.Instructions))
         {
             return;

@@ -123,7 +123,7 @@ public class PickupDatePlanningTests
         int bare = await factory.SeedProductAsync("Custom Roll", 500, schedule: false, hasPhotos: false);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         string newDate = await owner.GetStringAsync(Wizard);
-        newDate.Should().Contain("Needs a photo first");
+        newDate.Should().Contain("It needs a photo first");
         SelectedIn(newDate, 0).Should().BeEmpty();
 
         using HttpResponseMessage refused = await owner.PostFormAsync(Wizard, Form(Today.AddDays(10), bare));
