@@ -16,8 +16,10 @@ public class ConfirmEmailChangeModel(
 {
     public async Task<IActionResult> OnGetAsync(string? userId, string? email, string? code)
     {
+        // A second click, or a mail program that opened the link before they did, finds it done already.
         if (userId is null || email is null || EmailedLinks.Decode(code) is not { } token ||
             await userManager.FindByIdAsync(userId) is not { } user ||
+            !string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase) &&
             !(await accountData.ChangeEmailAsync(user, email, token)).Succeeded)
         {
             return Page();

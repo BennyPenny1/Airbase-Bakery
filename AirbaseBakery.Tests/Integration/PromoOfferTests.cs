@@ -164,6 +164,45 @@ public class PromoOfferTests
     }
 
     [Test]
+    public async Task APromoEmailWaitsWhileTheClosedSignIsUp()
+    {
+        await factory.WithDbAsync(async db =>
+        {
+            StoreSettings? settings = await db.StoreSettings.FirstOrDefaultAsync();
+            if (settings is null)
+            {
+                db.StoreSettings.Add(settings = new StoreSettings());
+            }
+
+            settings.MaintenanceEnabled = true;
+            await db.SaveChangesAsync();
+        });
+
+        await CreateAsync(("Code", "ROLLS10"), ("DiscountType", "percent"), ("Value", "10"), ("SendEmail", "true"), ("EmailSubject", "Hi"), ("EmailBody", "Hi"));
+
+        PromoCode promo = await factory.QueryDbAsync(db => db.PromoCodes.Include(p => p.EmailDeliveries).SingleAsync());
+        promo.EmailOn.Should().NotBeNull();
+        promo.EmailDeliveries.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task TheOwnersPromoPageLeavesCustomersRewardsAlone()
+    {
+        await factory.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "TREAT-1", RewardId = 1, FreeQuantity = 1, MaxUses = 1, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        });
+
+        foreach (string handler in new[] { "Toggle", "Delete" })
+        {
+            await owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler={handler}&id=1");
+        }
+
+        (await factory.QueryDbAsync(db => db.PromoCodes.SingleAsync())).IsActive.Should().BeTrue();
+    }
+
+    [Test]
     public async Task BiggerStepsTakeMoreOffButNeverAddUp()
     {
         HttpClient kim = await CustomerAsync();

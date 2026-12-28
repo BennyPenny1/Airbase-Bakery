@@ -167,7 +167,7 @@ public class ConfirmationModel(
                 "/Owner/SiteContent#testimonials",
                 $"New review for order #{id}",
                 $"{Input.Name.TrimToNull() ?? "A customer"} wrote: {Input.Words.Trim()}\n\nIt isn't on your site yet. Approve or delete it:\n{Url.EmailedLink("/Owner/SiteContent", new { }, site.Value)}#testimonials",
-                cancellationToken);
+                CancellationToken.None);
         }
 
         return RedirectToPage(null, null, new { id, key = Key }, "review");

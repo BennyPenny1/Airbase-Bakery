@@ -94,7 +94,9 @@ public class IndexModel(
         string? currentPhone = await userManager.GetPhoneNumberAsync(user);
         if (Input.PhoneNumber != currentPhone)
         {
-            IdentityResult setPhone = await userManager.SetPhoneNumberAsync(user, Input.PhoneNumber);
+            // Not SetPhoneNumberAsync: that signs out their other devices and stops the notifications there.
+            (user.PhoneNumber, user.PhoneNumberConfirmed) = (Input.PhoneNumber, false);
+            IdentityResult setPhone = await userManager.UpdateAsync(user);
             if (!setPhone.Succeeded)
             {
                 StatusMessage = "Error: your phone number didn't save. Please try again.";

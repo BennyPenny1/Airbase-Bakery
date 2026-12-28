@@ -104,8 +104,9 @@ public class TwoStepModel(
         string? key = await userManager.GetAuthenticatorKeyAsync(user);
         if (string.IsNullOrEmpty(key))
         {
-            await userManager.ResetAuthenticatorKeyAsync(user);
-            await signInManager.RefreshSignInAsync(user);
+            // Not ResetAuthenticatorKeyAsync: that signs out their other devices, and so far they only opened the page.
+            // The names are where Identity keeps the key.
+            await userManager.SetAuthenticationTokenAsync(user, "[AspNetUserStore]", "AuthenticatorKey", userManager.GenerateNewAuthenticatorKey());
             key = await userManager.GetAuthenticatorKeyAsync(user);
         }
 

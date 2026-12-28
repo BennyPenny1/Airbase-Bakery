@@ -33,7 +33,7 @@ public sealed class PromoMailing(
             .Where(p => p.EmailOn != null && p.EmailOn <= today && p.IsActive && (p.ExpiresOn == null || p.ExpiresOn >= today))
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
-        if (due.Count == 0 || !await schedule.IsTakingOrdersAsync(cancellationToken) || (await config.GetAsync(cancellationToken)).MaintenanceEnabled)
+        if (due.Count == 0 || !await CanSendNowAsync(cancellationToken))
         {
             return;
         }
@@ -49,6 +49,10 @@ public sealed class PromoMailing(
             }
         }
     }
+
+    /// <summary>A new promo email waits while nothing can be ordered or the closed sign is up.</summary>
+    public async Task<bool> CanSendNowAsync(CancellationToken cancellationToken = default) =>
+        await schedule.IsTakingOrdersAsync(cancellationToken) && !(await config.GetAsync(cancellationToken)).MaintenanceEnabled;
 
     /// <summary>
     /// Emails the code to everyone it is for and hasn't reached yet, and remembers who got it after each batch. Leaving

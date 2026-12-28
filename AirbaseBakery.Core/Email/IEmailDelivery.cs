@@ -2,6 +2,9 @@ namespace AirbaseBakery.Core.Email;
 
 public sealed record EmailMessage(string To, string Subject, string PlainText, string? Html = null)
 {
+    /// <summary>Always one line. A typed name can end up in it, and a line break there could add a header.</summary>
+    public string Subject { get; init; } = Subject.ReplaceLineEndings(" ");
+
     /// <summary>
     /// A name for an email that must never arrive twice, even when two copies of the site send it at the same moment.
     /// Resend drops the second one if the name and the words are the same.

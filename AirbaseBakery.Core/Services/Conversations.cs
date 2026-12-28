@@ -107,10 +107,13 @@ public sealed class Conversations(
     /// <summary>Adds the customer's message and lets the owner know, once, until they answer.</summary>
     public async Task FromCustomerAsync(Conversation conversation, string body, string ownerUrl, CancellationToken cancellationToken = default)
     {
-        if (!(await SaveAsync(conversation, body, false, cancellationToken)).IsNew)
+        (ConversationMessage message, bool isNew) = await SaveAsync(conversation, body, false, cancellationToken);
+        if (!isNew)
         {
             return;
         }
+
+        cancellationToken = CancellationToken.None; // it's saved, so she hears about it even if they leave the page now
 
         // Set in the database rather than on the loaded copy: the owner may have answered in the meantime, and only
         // the message that starts the wait sends an email.
@@ -118,13 +121,16 @@ public sealed class Conversations(
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.CustomerUnread, false), cancellationToken);
         bool startsWaiting = await db.Conversations.Where(c => c.Id == conversation.Id && !c.NeedsReply)
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, true), cancellationToken) > 0;
-        if (!startsWaiting)
+        // Unless the email about the message that did failed.
+        bool stillToTell = !startsWaiting && await db.ConversationMessages.Where(m => m.ConversationId == conversation.Id && !m.FromBakery && m.EmailFailed)
+            .ExecuteUpdateAsync(m => m.SetProperty(x => x.EmailFailed, false), cancellationToken) > 0;
+        if (!startsWaiting && !stillToTell)
         {
             return;
         }
 
         int waiting = await db.Conversations.CountAsync(c => c.NeedsReply, cancellationToken);
-        if (waiting <= MostWaiting)
+        if (startsWaiting && waiting <= MostWaiting)
         {
             await phones.ToOwnerAsync(
                 OwnerNotices.Message, new PhoneNotice($"Message from {conversation.Name}", body, $"/Owner/Messages/{conversation.Id}"));
@@ -135,18 +141,25 @@ public sealed class Conversations(
             return;
         }
 
+        bool sent = true;
         if (waiting == MostWaiting + 1)
         {
-            await SendAsync(
+            sent = await SendAsync(
                 new EmailMessage(options.Value.Owner, "Lots of messages are waiting",
                     $"More than {MostWaiting} customers are waiting for a reply, so you won't hear about each new message until you catch up.\n\nRead them:\n{ownerUrl}"),
                 conversation, cancellationToken);
         }
         else if (waiting <= MostWaiting)
         {
-            await SendAsync(
+            sent = await SendAsync(
                 CustomerEmails.MessageForOwner(conversation, body.Trim(), options.Value.Owner, ownerUrl, await brand.GetLookAsync(cancellationToken)),
                 conversation, cancellationToken);
+        }
+
+        if (!sent)
+        {
+            await db.ConversationMessages.Where(m => m.Id == message.Id)
+                .ExecuteUpdateAsync(m => m.SetProperty(x => x.EmailFailed, true), cancellationToken);
         }
     }
 
@@ -158,6 +171,8 @@ public sealed class Conversations(
         {
             return true;
         }
+
+        cancellationToken = CancellationToken.None;
 
         await db.Conversations.Where(c => c.Id == conversation.Id)
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, false).SetProperty(x => x.CustomerUnread, true), cancellationToken);

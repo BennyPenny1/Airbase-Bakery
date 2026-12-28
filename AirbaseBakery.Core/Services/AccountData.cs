@@ -182,6 +182,8 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
             .ExecuteUpdateAsync(r => r.SetProperty(x => x.Email, email), cancellationToken);
         await db.NextOrderRequests.Where(r => r.CustomerId == user.Id)
             .ExecuteUpdateAsync(r => r.SetProperty(x => x.Email, email), cancellationToken);
+        await db.PromoCodeRecipients.Where(r => r.UserId == user.Id)
+            .ExecuteUpdateAsync(r => r.SetProperty(x => x.Email, email), cancellationToken);
         string normalized = PickupBroadcastService.NormalizeEmail(email);
         PickupSubscriber? old = await db.PickupSubscribers.FirstOrDefaultAsync(s => s.UserId == user.Id && s.Email != normalized, cancellationToken);
         PickupSubscriber? already = await db.PickupSubscribers.FirstOrDefaultAsync(s => s.Email == normalized, cancellationToken);

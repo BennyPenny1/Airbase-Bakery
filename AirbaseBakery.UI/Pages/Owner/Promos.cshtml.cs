@@ -17,7 +17,6 @@ public class PromosModel(
     StoreDbContext db,
     OrderNotifications notifications,
     PromoMailing mailing,
-    PickupScheduleService schedule,
     IOptions<EmailOptions> emailOptions,
     StoreCalendar calendar,
     TimeProvider clock) : PageModel
@@ -141,7 +140,7 @@ public class PromosModel(
     {
         if (Edit is { } id)
         {
-            if (await db.PromoCodes.AsNoTracking().Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == id) is not { } promo)
+            if (await db.PromoCodes.AsNoTracking().Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == id && p.RewardId == null) is not { } promo)
             {
                 Edit = null;
             }
@@ -208,7 +207,7 @@ public class PromosModel(
     {
         PromoCode? existing = Edit is null
             ? null
-            : await db.PromoCodes.Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == Edit, cancellationToken);
+            : await db.PromoCodes.Include(p => p.Recipients).SingleOrDefaultAsync(p => p.Id == Edit && p.RewardId == null, cancellationToken);
         if (Edit is not null && existing is null or { Season: not null })
         {
             return NotFound();
@@ -282,7 +281,7 @@ public class PromosModel(
             bool wanted = Input.SendEmail && !(promo.ExpiresOn < Today);
             (promo.EmailSubject, promo.EmailBody) = wanted ? EmailText(promo) : (null, null);
             // Until something can be ordered it waits for the morning one can be, like any other promo email.
-            sendNow = wanted && promo.IsActive && !(promo.StartsOn > Today) && await schedule.IsTakingOrdersAsync(cancellationToken);
+            sendNow = wanted && promo.IsActive && !(promo.StartsOn > Today) && await mailing.CanSendNowAsync(cancellationToken);
             promo.EmailOn = !wanted || sendNow ? null : promo.StartsOn > Today ? promo.StartsOn : Today;
             if (hadEnded)
             {
@@ -472,7 +471,7 @@ public class PromosModel(
 
     public async Task<IActionResult> OnPostToggleAsync(int id)
     {
-        PromoCode? promo = await db.PromoCodes.FindAsync(id);
+        PromoCode? promo = await db.PromoCodes.SingleOrDefaultAsync(p => p.Id == id && p.RewardId == null);
         if (promo is null)
         {
             return NotFound();
@@ -495,7 +494,7 @@ public class PromosModel(
 
     public async Task<IActionResult> OnPostDeleteAsync(int id)
     {
-        PromoCode? promo = await db.PromoCodes.FindAsync(id);
+        PromoCode? promo = await db.PromoCodes.SingleOrDefaultAsync(p => p.Id == id && p.RewardId == null);
         if (promo is null)
         {
             return NotFound();

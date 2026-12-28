@@ -391,14 +391,17 @@ public class CustomRequestModel(
         return await SentAsync(request);
     }
 
-    /// <summary>Tells both sides, and gives the customer a link to add to their request.</summary>
+    /// <summary>
+    /// Tells both sides, and gives the customer a link to add to their request. The request is saved by now, so someone who
+    /// loses their connection still gets their email.
+    /// </summary>
     private async Task<IActionResult> SentAsync(CustomRequest request)
     {
         string ownerUrl = Url.EmailedLink("/Owner/CustomRequests", new { reviewId = request.Id }, site.Value);
-        await notifications.SendCustomRequestSubmittedAsync(request.Id, ownerUrl, HttpContext.RequestAborted);
+        await notifications.SendCustomRequestSubmittedAsync(request.Id, ownerUrl, CancellationToken.None);
         Conversation conversation = (await conversations.AboutRequestAsync(request.Id))!;
         await notifications.SendRequestReceivedAsync(
-            request, Url.EmailedLink("/Messages/Thread", new { token = conversation.Token }, site.Value), HttpContext.RequestAborted);
+            request, Url.EmailedLink("/Messages/Thread", new { token = conversation.Token }, site.Value), CancellationToken.None);
         return RedirectToPage("/CustomRequestSent", new { conversation = conversation.Token });
     }
 

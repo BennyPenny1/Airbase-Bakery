@@ -453,7 +453,7 @@ public class CustomRequestsModel(
 
         db.ChangeTracker.AcceptAllChanges();
         string quoteUrl = GetQuoteUrl(token);
-        bool emailed = await notifications.SendCustomQuoteToCustomerAsync(req.Id, quoteUrl, cancellationToken);
+        bool emailed = await notifications.SendCustomQuoteToCustomerAsync(req.Id, quoteUrl, CancellationToken.None); // saved, so it goes out even if she closed the page
 
         TellAboutQuote(emailed, req, order);
 
@@ -487,7 +487,7 @@ public class CustomRequestsModel(
             return RedirectToPage(new { tab = TabForStatus(req.Status) });
         }
 
-        bool emailed = await notifications.SendCustomDeclinedToCustomerAsync(req.Id, cancellationToken);
+        bool emailed = await notifications.SendCustomDeclinedToCustomerAsync(req.Id, CancellationToken.None);
         if (emailed)
         {
             TempData.Success($"Turned down the request from {req.Name} and emailed them.");
@@ -510,7 +510,7 @@ public class CustomRequestsModel(
             return NotFound();
         }
 
-        TellAboutQuote(await notifications.SendCustomQuoteToCustomerAsync(req.Id, GetQuoteUrl(token), cancellationToken), req, order);
+        TellAboutQuote(await notifications.SendCustomQuoteToCustomerAsync(req.Id, GetQuoteUrl(token), CancellationToken.None), req, order);
         return RedirectToPage(new { tab = TabQuoted });
     }
 
@@ -539,7 +539,9 @@ public class CustomRequestsModel(
             return RedirectToPage(new { tab = TabForStatus(req.Status), reviewId = req.Id }); // a second click, or they just answered
         }
 
-        if (req.Order is not { PaymentStatus: PaymentStatuses.Pending } order || !await stripe.TryCancelAsync(order, cancellationToken))
+        // Stripe may have told us already that the payment was cancelled. Then there is nothing left to cancel.
+        if (req.Order is not { PaymentStatus: PaymentStatuses.Pending or PaymentStatuses.Expired } order ||
+            order.PaymentStatus == PaymentStatuses.Pending && !await stripe.TryCancelAsync(order, CancellationToken.None))
         {
             TempData.Error("They're already paying, so the price can't change now.");
             return RedirectToPage(new { tab = TabQuoted });
@@ -550,7 +552,7 @@ public class CustomRequestsModel(
         req.OrderId = null;
         req.QuoteToken = null;
         req.HandledAt = null;
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(CancellationToken.None); // the payment is cancelled, so this has to follow
         return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
     }
 
@@ -616,7 +618,7 @@ public class CustomRequestsModel(
         List<string> imagePaths = req.Images.Select(i => i.ImagePath).ToList();
         if (req.Order is { PaymentStatus: PaymentStatuses.Pending })
         {
-            if (!await stripe.TryCancelAsync(req.Order, cancellationToken))
+            if (!await stripe.TryCancelAsync(req.Order, CancellationToken.None))
             {
                 TempData.Error("A payment for this request is already going through, so it can't be deleted yet.");
                 return RedirectToPage(new { tab = NormalizeTab(tab) });
@@ -626,7 +628,7 @@ public class CustomRequestsModel(
         }
 
         db.CustomRequests.Remove(req);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(CancellationToken.None);
 
         foreach (string path in imagePaths)
         {

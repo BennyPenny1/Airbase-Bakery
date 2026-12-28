@@ -188,7 +188,7 @@ public class CustomOrderModel(
             return RedirectToPage("/CustomOrder", new { token });
         }
 
-        if (!await stripe.TryCancelAsync(req.Order, cancellationToken))
+        if (!await stripe.TryCancelAsync(req.Order, CancellationToken.None)) // from here on it is finished, even if they leave
         {
             TempData.Error("A payment for this order is already going through, so it can't be declined here. Please message me for help.");
             return RedirectToPage("/CustomOrder", new { token });
@@ -197,14 +197,14 @@ public class CustomOrderModel(
         req.Status = CustomRequestStatuses.RejectedByCustomer;
         req.CustomerRespondedAt = clock.GetUtcNow();
         req.Order.PaymentStatus = PaymentStatuses.Expired;
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(CancellationToken.None);
 
         await notifications.TellOwnerAsync(
             OwnerNotices.CustomLost,
             "/Owner/CustomRequests",
             $"{req.Name} said no to the price",
             $"{req.Name} ({req.Email}) turned down the price for {req.Order.PickupDate:dddd, MMMM d}. There's nothing to bake.",
-            cancellationToken);
+            CancellationToken.None);
 
         return RedirectToPage("/CustomOrder", new { token });
     }

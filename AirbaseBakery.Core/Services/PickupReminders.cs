@@ -71,11 +71,12 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
                 .ToListAsync(cancellationToken))
             .Select(s => (s.OrderId, s.PickupDate, s.DaysBefore)).ToHashSet();
         var usual = new PickupReminderChoice();
-        foreach (Order order in Handover.Group(orders).Select(g => g[0])) // one reminder for all they pick up
+        foreach (List<Order> together in Handover.Group(orders)) // one reminder for all they pick up
         {
+            Order order = together[0];
             int daysBefore = order.PickupDate.DayNumber - today.DayNumber;
             if (choices.GetValueOrDefault(order.CustomerId, usual).HourFor(daysBefore) is not { } hour ||
-                sent.Contains((order.Id, order.PickupDate, daysBefore)))
+                together.Any(o => sent.Contains((o.Id, o.PickupDate, daysBefore))))
             {
                 continue;
             }
@@ -89,7 +90,9 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
 
             if (await notifications.SendPickupReminderAsync(order.Id, daysBefore, origin, cancellationToken))
             {
-                db.SentReminders.Add(new SentReminder { OrderId = order.Id, PickupDate = order.PickupDate, DaysBefore = daysBefore, SentAt = clock.GetUtcNow() });
+                // For each order, so the others don't get it again if this one is refunded.
+                db.SentReminders.AddRange(together.Select(o =>
+                    new SentReminder { OrderId = o.Id, PickupDate = o.PickupDate, DaysBefore = daysBefore, SentAt = clock.GetUtcNow() }));
                 await db.SaveChangesAsync(cancellationToken);
             }
         }
