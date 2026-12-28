@@ -323,9 +323,9 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
     private IQueryable<PickupDay> OpenToCustomers(IQueryable<PickupDay> days) =>
         days.Where(d => d.IsPublished && !db.BlockedDates.Any(b => b.Date == d.Date));
 
-    /// <summary>Customers never see a bake without a photo or a price. An archived one is there because the owner chose it, so it sells like any other.</summary>
+    /// <summary>Customers never see a bake without a price. An archived one, or one without a photo, is there because the owner chose it, so it sells like any other.</summary>
     private static void RemoveUnavailableFlavors(PickupDay day) =>
-        day.Items = day.Items.Where(i => i.Product.HasPhoto && i.Product.PriceCents > 0).ToList();
+        day.Items = day.Items.Where(i => i.Product.PriceCents > 0).ToList();
 
     private async Task<List<PickupDaySnapshot>> BuildSnapshotsAsync(
         List<PickupDay> days,

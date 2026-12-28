@@ -237,8 +237,6 @@ public class PickupDateWizardModel(
         else
         {
             await FillFromLastDateAsync(copy, date);
-            HashSet<int> withoutPhotos = [.. CatalogProducts.Where(p => !p.HasPhoto).Select(p => p.Id)];
-            Input.Products.Where(p => withoutPhotos.Contains(p.ProductId)).ToList().ForEach(p => p.Selected = false);
         }
 
         if (string.IsNullOrWhiteSpace(Input.EmailSubject) && Input.Date is { } d)
@@ -321,9 +319,6 @@ public class PickupDateWizardModel(
     public DateOnly? SavedDate { get; private set; }
 
     public HashSet<int> SavedProductIds { get; private set; } = [];
-
-    /// <summary>A bake without a photo can't join a date. One already on this date keeps its place and limits, because people may have ordered it.</summary>
-    public bool NeedsPhoto(Product product) => !product.HasPhoto && !SavedProductIds.Contains(product.Id);
 
     private static ProductSelectionInput NewSelection(Product product, bool selected) => new()
     {
@@ -466,11 +461,6 @@ public class PickupDateWizardModel(
         foreach (ProductSelectionInput sel in selectedItems)
         {
             Product product = catalogById[sel.ProductId];
-            if (NeedsPhoto(product))
-            {
-                ModelState.AddModelError(string.Empty, $"{product.Name} needs a photo before it can go on a pickup date. Add it in the catalog.");
-            }
-
             if (sel.StockLimit is <= 0)
             {
                 ModelState.AddModelError(string.Empty, $"{product.Name}: how many you can make must be at least 1, or blank for no limit.");

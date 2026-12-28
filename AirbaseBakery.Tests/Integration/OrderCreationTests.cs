@@ -35,7 +35,7 @@ public class OrderCreationTests
             {
                 Date = date,
                 IsPublished = true,
-                Items = [new PickupDayItem { Product = roll, }, new PickupDayItem { Product = hidden, }],
+                Items = [new PickupDayItem { Product = roll, }],
             });
         }
 
@@ -97,7 +97,7 @@ public class OrderCreationTests
     }
 
     [Test]
-    public async Task HiddenProductCannotBeOrdered() =>
+    public async Task ABakeThatIsNotOnTheDateCannotBeOrdered() =>
         await FluentActions.Awaiting(() => PlaceAsync(OpenDate, hidden))
             .Should()
             .ThrowAsync<ArgumentException>();

@@ -117,20 +117,15 @@ public class PickupDatePlanningTests
     }
 
     [Test]
-    public async Task ABakeNeedsOnlyItsMainPhotoToJoinADate()
+    public async Task ABakeWithoutAPhotoCanJoinADateButIsNotSuggested()
     {
         using var factory = new StoreFactory();
         int bare = await factory.SeedProductAsync("Custom Roll", 500, schedule: false, hasPhotos: false);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         string newDate = await owner.GetStringAsync(Wizard);
-        newDate.Should().Contain("It needs a photo first");
+        newDate.Should().Contain("No photo, so customers see your logo");
         SelectedIn(newDate, 0).Should().BeEmpty();
 
-        using HttpResponseMessage refused = await owner.PostFormAsync(Wizard, Form(Today.AddDays(10), bare));
-        (await refused.Content.ReadAsStringAsync()).Should().Contain("Custom Roll needs a photo before");
-        (await factory.QueryDbAsync(db => db.PickupDays.CountAsync())).Should().Be(0);
-
-        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(p => p.SetProperty(x => x.ImagePath, "roll.png")));
         (await owner.PostFormAsync(Wizard, Form(Today.AddDays(10), bare))).StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await factory.QueryDbAsync(db => db.PickupDayItems.SingleAsync())).ProductId.Should().Be(bare);
     }

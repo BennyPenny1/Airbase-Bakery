@@ -85,6 +85,15 @@
     box-shadow: none;
 }
 
+/* Room for the X, so it never covers the message. */
+.alert-dismissible {
+    padding-right: 56px;
+}
+
+.alert-dismissible .btn-close {
+    padding: 18px;
+}
+
 .alert .alert__title {
     display: block;
     margin: 0;

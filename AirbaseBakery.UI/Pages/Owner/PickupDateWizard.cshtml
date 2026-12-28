@@ -163,8 +163,7 @@
             {
                 var pick = Model.Input.Products[i];
                 if (!catalogById.TryGetValue(pick.ProductId, out Product? product)) { continue; }
-                bool needsPhotos = Model.NeedsPhoto(product);
-                <div class="bake-pick @(needsPhotos ? "needs-photos" : null)" data-wiz-product
+                <div class="bake-pick" data-wiz-product
                      data-product-name="@product.Name"
                      data-regular-cents="@product.PriceCents"
                      data-on-lineup="@(Model.SavedProductIds.Contains(product.Id) ? "true" : "false")"
@@ -173,14 +172,14 @@
                     <input type="hidden" name="Input.Products[@i].ProductId" value="@product.Id"/>
                     <label class="bake-pick__main">
                         <input class="form-check-input" type="checkbox" name="Input.Products[@i].Selected" value="true"
-                               checked="@(pick.Selected && !needsPhotos)" disabled="@needsPhotos" data-wiz-select/>
+                               checked="@pick.Selected" data-wiz-select/>
                         @if (product.ImagePath is not null)
                         {
                             <img src="@MediaController.MediaUrl(product.ImagePath, 160)" alt="" width="60" height="45"/>
                         }
                         else
                         {
-                            <span class="bake-pick__blank"><icon name="bake" size="24"/></span>
+                            <span class="bake-pick__blank"><icon name="brand-mark" size="40"/></span>
                         }
                         <span class="min-w-0">
                             <strong class="d-block">@product.Name</strong>
@@ -189,7 +188,7 @@
                             {
                                 <span class="small text-accent fw-semibold"> · @demand.TotalRolls requested</span>
                             }
-                            @if (product is { IsAvailable: false, IsSeasonal: false, HasPhoto: true })
+                            @if (product is { IsArchived: true, IsSeasonal: false })
                             {
                                 <span class="small d-block">Archived. Tick it to sell it just on this day.</span>
                             }
@@ -198,7 +197,7 @@
                     </label>
                     @if (!product.HasPhoto)
                     {
-                        <p class="bake-pick__photos">@(needsPhotos ? "Archived. It needs a photo first." : "Archived until it has a photo, so nobody can order it.") <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add in the catalog</a></p>
+                        <p class="bake-pick__photos">No photo, so customers see your logo and it's left off the homepage. <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add a photo</a></p>
                     }
                     <input type="hidden" name="Input.Products[@i].Selected" value="false"/>
                     <details class="bake-pick__more" data-wiz-config open="@(hasErrors && pick.Selected)">

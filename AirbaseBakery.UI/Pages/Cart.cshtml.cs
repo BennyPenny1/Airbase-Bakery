@@ -179,7 +179,7 @@ public class CartModel(
                     cart.Set(targetDate, productId, desiredTotal);
                     TempData.Success(desiredTotal < wantedTotal
                         ? $"Your cart has {desiredTotal} × {item.Product.Name}, the most you can order for {Format.Date(targetDate)}."
-                        : $"Added {desiredTotal - currentInCart} × {item.Product.Name} for pickup on {Format.Date(targetDate)}.");
+                        : $"Added {desiredTotal - currentInCart} × {item.Product.Name} for pickup on {Format.ShortDate(targetDate)}.");
                 }
             }
         }

@@ -83,7 +83,7 @@ public class OwnerPlanningTests
     }
 
     [Test]
-    public async Task AnArchivedBakeCanGoOnADateButOneWithoutAPhotoCant()
+    public async Task AnArchivedBakeCanGoOnADateAndSoCanOneWithoutAPhoto()
     {
         using var factory = new StoreFactory();
         int roll = await factory.SeedProductAsync("Classic Roll", 500);
@@ -96,11 +96,9 @@ public class OwnerPlanningTests
         Dictionary<string, string> form = Form(StoreFactory.OpenPickupDate, roll);
         form["Input.Id"] = id.ToString();
         (form["Input.Products[1].ProductId"], form["Input.Products[1].Selected"]) = (plain.ToString(), "true");
-        Text(await (await owner.PostFormAsync($"{Wizard}/{id}", form)).Content.ReadAsStringAsync()).Should().Contain("Plain Roll needs a photo");
-
-        form["Input.Products[1].ProductId"] = away.ToString();
+        (form["Input.Products[2].ProductId"], form["Input.Products[2].Selected"]) = (away.ToString(), "true");
         (await owner.PostFormAsync($"{Wizard}/{id}", form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().Contain("Resting Roll");
+        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().Contain("Resting Roll").And.Contain("Plain Roll");
     }
 
     [Test]
@@ -111,7 +109,7 @@ public class OwnerPlanningTests
         int id = (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).Id;
         await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.ImagePath, (string?)null)));
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        (await owner.GetStringAsync($"{Wizard}/{id}")).Should().Contain("Archived until it has a photo").And.NotContain("It needs a photo first");
+        (await owner.GetStringAsync($"{Wizard}/{id}")).Should().Contain("No photo, so customers see your logo");
 
         Dictionary<string, string> form = Form(StoreFactory.OpenPickupDate, roll);
         form["Input.Id"] = id.ToString();

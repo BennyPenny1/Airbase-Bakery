@@ -30,7 +30,7 @@ public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar, PickupSche
         List<DateOnly> candidates = await db.PickupDays
             .Where(d => d.IsPublished && !d.OrdersClosedManually && d.Date >= today &&
                         (d.OrderCutoffDate == null || d.OrderCutoffDate >= today) &&
-                        d.Items.Any(i => i.Product!.ImagePath != null && i.Product.PriceCents > 0 && i.Product.SeasonKeys.Contains(season.Key)))
+                        d.Items.Any(i => i.Product!.PriceCents > 0 && i.Product.SeasonKeys.Contains(season.Key)))
             .Where(d => d.Date >= run.Start && d.Date <= run.End)
             .OrderBy(d => d.Date)
             .Select(d => d.Date)

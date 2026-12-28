@@ -14,7 +14,7 @@ public partial class StorefrontTests
     {
         using var factory = new StoreFactory();
         await factory.SeedProductAsync("Visible roll", 425);
-        await factory.SeedProductAsync("Hidden roll", 400, hasPhotos: false);
+        await factory.SeedProductAsync("Hidden roll", 400, hasPhotos: false, schedule: false);
         await factory.SeedProductAsync("Unpriced roll", 0);
 
         string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
@@ -25,6 +25,25 @@ public partial class StorefrontTests
             .And.NotContain("Hidden roll")
             .And.NotContain("Unpriced roll")
             .And.Contain("Request a bake");
+    }
+
+    [Test]
+    public async Task ABakeWithoutAPhotoIsSoldOnItsDateWithTheLogoButLeftOffTheHomepage()
+    {
+        using var factory = new StoreFactory(FakeStripe.Settings(), stripeHandler: FakeStripe.Accepting());
+        await factory.SeedProductAsync("Classic roll", 425);
+        int plain = await factory.SeedProductAsync("Plain roll", 400, hasPhotos: false);
+        HttpClient client = factory.CreateBrowser();
+
+        string lineup = await client.GetStringAsync("/Catalog");
+        lineup.Should().Contain("Plain roll").And.Contain("placeholder-mark");
+        (await client.GetStringAsync("/")).Should().Contain("Classic roll").And.NotContain("Plain roll").And.Contain("Showing 1 of 2 bakes");
+        (await client.GetStringAsync("/CustomRequest")).Should().NotContain("Plain roll", "it is still archived");
+
+        await client.RegisterAsync("customer@example.com");
+        await client.AddToCartAsync(plain, 1);
+        (await client.GetStringAsync("/Cart")).Should().Contain("Plain roll");
+        (await client.CheckoutAsync()).StatusCode.Should().Be(HttpStatusCode.Redirect);
     }
 
     [Test]

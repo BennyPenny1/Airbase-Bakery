@@ -34,7 +34,7 @@ public class IndexModel(
     public PickupDaySnapshot? NextPickup { get; private set; }
     public List<TrayRoll> TrayRolls { get; private set; } = [];
     public int TotalLineupCount { get; private set; }
-    public bool HasMoreRolls => TotalLineupCount > MaxHomepageRolls;
+    public bool HasMoreRolls => TotalLineupCount > (NextPickup is null ? MaxHomepageRolls : TrayRolls.Count);
     public const int MaxHomepageRolls = 5;
     public SiteCopy Copy { get; private set; } = new();
     public ResolvedStoreConfig StoreConfig { get; private set; } = null!;
@@ -86,7 +86,9 @@ public class IndexModel(
         if (NextPickup is { Items.Count: > 0 })
         {
             string pickupIso = Format.Iso(NextPickup.PickupDay.Date);
-            TrayRolls = NextPickup.Items.Select(item =>
+            // Bakes without a photo are only on the order page, unless none of them has one.
+            List<PickupDayItemSnapshot> pictured = NextPickup.Items.Where(i => i.Product.HasPhoto).ToList();
+            TrayRolls = (pictured.Count > 0 ? pictured : NextPickup.Items).Select(item =>
             {
                 string? photo = OwnPhoto(item.Product);
 
@@ -112,7 +114,7 @@ public class IndexModel(
                     pickupIso,
                     seasons.LabelFor(item.Product, NextPickup.PickupDay.Date));
             }).ToList();
-            TotalLineupCount = TrayRolls.Count;
+            TotalLineupCount = NextPickup.Items.Count;
             if (TrayRolls.Count > MaxHomepageRolls)
             {
                 TrayRolls = TrayRolls.Take(MaxHomepageRolls).ToList();

@@ -127,9 +127,9 @@ public class Product
         WasInSeason = IsSeasonal ? seasons.Includes(this, today) : null;
     }
 
-    /// <summary>Whether a new pickup date starts with it ticked: a seasonal bake in its season, any other unless it is archived.</summary>
+    /// <summary>Whether a new pickup date starts with it ticked: a seasonal bake in its season, any other unless it is archived. One without a photo is left for the owner to tick.</summary>
     public bool IsSuggestedFor(SeasonCalendar seasons, DateOnly date, DateOnly today) =>
-        seasons.Includes(this, date) && (IsAvailable || (IsSeasonal && !seasons.Includes(this, today)));
+        HasPhoto && seasons.Includes(this, date) && (IsAvailable || (IsSeasonal && !seasons.Includes(this, today)));
 
     /// <summary>Shown in the homepage "Customer favorites" section.</summary>
     public bool IsFavorite { get; set; }
