@@ -322,6 +322,9 @@ public class PickupDateWizardModel(
 
     public HashSet<int> SavedProductIds { get; private set; } = [];
 
+    /// <summary>A bake without a photo can't join a date. One already on this date keeps its place and limits, because people may have ordered it.</summary>
+    public bool NeedsPhoto(Product product) => !product.HasPhoto && !SavedProductIds.Contains(product.Id);
+
     private static ProductSelectionInput NewSelection(Product product, bool selected) => new()
     {
         ProductId = product.Id,
@@ -463,7 +466,7 @@ public class PickupDateWizardModel(
         foreach (ProductSelectionInput sel in selectedItems)
         {
             Product product = catalogById[sel.ProductId];
-            if (!product.HasPhoto)
+            if (NeedsPhoto(product))
             {
                 ModelState.AddModelError(string.Empty, $"{product.Name} needs a photo before it can go on a pickup date. Add it in the catalog.");
             }

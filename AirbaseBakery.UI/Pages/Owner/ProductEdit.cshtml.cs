@@ -427,6 +427,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             (product.TopDownImagePath, product.TopDownIsMainPhoto) = (null, false); // the circle shows the main photo again
         }
 
+        // Without a photo it was archived for her, so its first photo brings it back.
+        bool firstPhoto = Input is { Id: not null, IsArchived: true } && !product.HasPhoto && !string.IsNullOrWhiteSpace(mainPhoto);
+        product.IsAvailable |= firstPhoto;
         product.ImagePath = mainPhoto;
         bool needsPhoto = product.IsAvailable && !product.HasPhoto;
         product.IsAvailable &= product.HasPhoto;
@@ -435,7 +438,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         {
             product.SetArchived(!product.IsAvailable, await calendar.GetSeasonsAsync(), Today);
         }
-        else if (newSeasons)
+        else if (newSeasons || firstPhoto)
         {
             product.WasInSeason = null; // as if it were new, so it starts out archived out of season
             product.FollowSeason(await calendar.GetSeasonsAsync(), Today);
@@ -484,6 +487,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         {
             TempData.Success($"{product.Name} was saved." +
                 (needsPhoto ? " It's archived until it has a photo." : string.Empty) +
+                (firstPhoto && product.IsAvailable ? " It has a photo now, so it's no longer archived." : string.Empty) +
                 (outOfSeason ? " It's out of season, so it's archived for now." : string.Empty) +
                 (keepsTypedCost ? $" It still costs you {Format.Money(typedCost!.Value)}: the recipe needs all its prices before it can work that out." : string.Empty) +
                 (checkAllergens ? " Its ingredients changed, so check its allergens." : string.Empty));

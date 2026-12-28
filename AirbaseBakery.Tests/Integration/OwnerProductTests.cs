@@ -87,6 +87,24 @@ public class OwnerProductTests
         }
     }
 
+    [Test]
+    public async Task TheFirstPhotoBringsABakeBack()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await client.PostFormAsync("/Owner/ProductEdit", SaleFields());
+        int id = await factory.QueryDbAsync(db => db.Products.Select(p => p.Id).SingleAsync());
+
+        // The switch is on because it had no photo.
+        var fields = new Dictionary<string, string>(SaleFields()) { ["Input.Id"] = id.ToString(), ["Input.IsArchived"] = "true" };
+        await client.PostMultipartAsync($"/Owner/ProductEdit?id={id}", fields, ("Input.NewMedia", await TestIcons.PngAsync(), "roll.png"));
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).IsArchived.Should().BeFalse();
+
+        // With a photo, archiving is her choice.
+        await client.PostFormAsync($"/Owner/ProductEdit?id={id}", fields);
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).IsArchived.Should().BeTrue();
+    }
+
     [TestCase("1", "2", 2, 2)]
     [TestCase("6", "2", 6, 2)]
     [TestCase("6", "", 6, 1)]

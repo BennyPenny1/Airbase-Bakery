@@ -325,6 +325,12 @@ public class CartModel(
         }
         else if (!await ApplyPromoAsync(pickup, PromoCode, details?.Email, SwitchOffer) || Promos[pickup.Date] is { DiscountCents: 0, Gift: null })
         {
+            if (!SwitchOffer && Earlier[pickup.Date].CanSwitch && Promos[pickup.Date] is { Problem: not null } refused)
+            {
+                // They typed a new code and went straight to checkout, so say what to do with it.
+                Promos[pickup.Date] = refused with { Problem = "Press Switch to use this code, or clear it to keep the old one." };
+            }
+
             return Page(); // The reason is shown at the box, with nothing ordered yet.
         }
 

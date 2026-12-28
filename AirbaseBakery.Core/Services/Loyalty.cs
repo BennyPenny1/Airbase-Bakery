@@ -237,6 +237,19 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             await GiveRewardBackAsync(db, order, now, cancellationToken);
         }
 
+        if (order.PaymentStatus == PaymentStatuses.Refunded && order.Items.Any(i => i.IsRewardBack))
+        {
+            // The points for the old reward just went away. If its order was refunded first, the reward itself comes back now.
+            Order? old = await db.Orders.AsNoTracking()
+                .Where(o => o.Id < order.Id && o.CustomerId == order.CustomerId && o.PickupDate == order.PickupDate && !o.IsCustomOrder && o.IsReward)
+                .OrderByDescending(o => o.Id).FirstOrDefaultAsync(cancellationToken);
+            if (old?.PaymentStatus == PaymentStatuses.Refunded && !await WasSwitchedAsync(db, old, cancellationToken))
+            {
+                await GiveRewardBackAsync(db, old, now, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
+
         string key = OrderKey(orderId);
         LoyaltyEntry? earned = await db.LoyaltyEntries.SingleOrDefaultAsync(e => e.Key == key, cancellationToken);
         LoyaltyProgram rules = await ProgramAsync(db, cancellationToken);

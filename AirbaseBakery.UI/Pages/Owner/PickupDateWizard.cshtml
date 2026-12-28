@@ -163,7 +163,7 @@
             {
                 var pick = Model.Input.Products[i];
                 if (!catalogById.TryGetValue(pick.ProductId, out Product? product)) { continue; }
-                bool needsPhotos = !product.HasPhoto;
+                bool needsPhotos = Model.NeedsPhoto(product);
                 <div class="bake-pick @(needsPhotos ? "needs-photos" : null)" data-wiz-product
                      data-product-name="@product.Name"
                      data-regular-cents="@product.PriceCents"
@@ -196,9 +196,9 @@
                             <span data-wiz-off-season hidden><span class="small d-block">Out of season that day. Tick it to sell it like any other bake.</span></span>
                         </span>
                     </label>
-                    @if (needsPhotos)
+                    @if (!product.HasPhoto)
                     {
-                        <p class="bake-pick__photos">Needs a photo first. <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add in the catalog</a></p>
+                        <p class="bake-pick__photos">@(needsPhotos ? "Needs a photo first." : "Hidden until it has a photo.") <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add in the catalog</a></p>
                     }
                     <input type="hidden" name="Input.Products[@i].Selected" value="false"/>
                     <details class="bake-pick__more" data-wiz-config open="@(hasErrors && pick.Selected)">

@@ -474,6 +474,11 @@ public class LoyaltyTests
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("more than you're adding now");
         await SwitchAsync("Promo", "SAVE25");
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("Reward taken off: A free roll").And.Contain("Your 60 crumbs come back after your pickup").And.Contain("$11.50");
+        // Going straight to checkout with a new code says to press Switch.
+        string missed = Text(await (await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date, ["PromoCode"] = "SAVE25" }, "/Cart?handler=Checkout")).Content.ReadAsStringAsync());
+        missed.Should().Contain("Press Switch to use this code");
+        (await LastOrderAsync()).Id.Should().Be(1);
+
         await SwitchAsync("Checkout", "SAVE25");
         (await LastOrderAsync()).Should().Match<Order>(o => o.Id == 2 && o.TotalCents == 1150 && o.DiscountCents == 650 && o.OfferChangeCents == 800 && !o.IsReward);
         (await BalanceAsync(id)).Should().Be(before, "nothing is paid yet");
@@ -491,6 +496,57 @@ public class LoyaltyTests
         await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Refund&id=1");
         (await factory.QueryDbAsync(db => db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Refunded))).Should().Be(2);
         (await MineAsync()).TimesUsed.Should().Be(0);
+    }
+
+    [Test]
+    public async Task ARewardComesBackWhenItsOrderIsRefundedBeforeTheSwitch()
+    {
+        (HttpClient kim, _) = await WithAFreeCookiesRollAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "SAVE25", PercentOff = 25, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        await kim.AddToCartAsync(roll, 2);
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date, ["PromoCode"] = "SAVE25", ["SwitchOffer"] = "true" }, "/Cart?handler=Checkout");
+        await PayAsync(2, 1150);
+
+        // From Stripe's own site, which doesn't know the order they have to go in.
+        foreach ((int id, int used) in new[] { (1, 1), (2, 0) })
+        {
+            await factory.WithDbAsync(async db =>
+            {
+                await db.Orders.Where(o => o.Id == id).ExecuteUpdateAsync(s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Refunded));
+                await Loyalty.SyncOrderAsync(db, id, DateTimeOffset.UtcNow);
+                await db.SaveChangesAsync();
+            });
+            (await MineAsync()).TimesUsed.Should().Be(used);
+        }
+    }
+
+    [Test]
+    public async Task AGuestCanSwitchToACodeThatCoversOnlyTheNewBakes()
+    {
+        const string guestId = "guest-switch";
+        await factory.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "OLD5", AmountOffCents = 500, CreatedAt = DateTimeOffset.UtcNow });
+            db.PromoCodes.Add(new PromoCode { Code = "NEW10", AmountOffCents = 1000, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        var guest = new GuestDetails("Sam", "sam@example.com");
+        async Task<Order> OrderAsync(string code, bool switchOffer)
+        {
+            using IServiceScope scope = factory.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<PickupOrders>().CreateAsync(
+                guestId, DateOnly.Parse(Date), new Dictionary<int, int> { [roll] = 2 }, null, code, guest: guest, switchOffer: switchOffer);
+        }
+
+        await OrderAsync("OLD5", false);
+        await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid)));
+        Order second = await OrderAsync("NEW10", true);
+
+        second.TotalCents.Should().Be(500, "10 of bakes, 5 paid back, 10 off");
     }
 
     [Test]

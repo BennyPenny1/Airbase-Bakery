@@ -126,7 +126,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             throw new ArgumentException($"You have another checkout open for this pickup date, and each date gets one code or reward. Finish that one, or try again in {CheckoutHolds.HoldMinutes} minutes.");
         }
 
-        if (guest is not null && offer?.DiscountCents == cart.TotalCents)
+        if (guest is not null && offer is not null && offer.DiscountCents == cart.TotalCents + (offer.Switch?.Cents ?? 0))
         {
             // Nothing is charged, so there's no card to stop someone from doing this over and over.
             throw new ArgumentException("This order is free. Please sign in or make an account to place it.");

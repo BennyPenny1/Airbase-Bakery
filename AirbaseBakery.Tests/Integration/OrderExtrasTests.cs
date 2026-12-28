@@ -131,6 +131,20 @@ public class OrderExtrasTests
     }
 
     [Test]
+    public async Task AnOrderTheBankIsStillWorkingOnIsListed()
+    {
+        using var factory = new StoreFactory();
+        int classic = await factory.SeedProductAsync("Classic", 500);
+        HttpClient client = factory.CreateBrowser();
+        await client.RegisterAsync(Email);
+        int order = await SeedOrderAsync(factory, PaymentStatuses.Pending, (classic, "Classic", 1));
+        (await client.GetStringAsync("/Orders")).Should().NotContain($"Order #{order}", "it is an open checkout");
+
+        await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.CreatedAt, DateTimeOffset.UtcNow.AddHours(-3))));
+        (await client.GetStringAsync("/Orders")).Should().Contain($"Order #{order}").And.Contain("Not paid yet");
+    }
+
+    [Test]
     public async Task SearchEnginesSeeOnlyPublicPages()
     {
         using var factory = new StoreFactory();

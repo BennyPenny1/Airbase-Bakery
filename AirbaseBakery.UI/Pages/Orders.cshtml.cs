@@ -70,9 +70,11 @@ public class OrdersModel(
         Orders = (await db.Orders
                 .Include(o => o.Items)
                 // Checkouts that were never paid for aren't orders.
-                .Where(o => o.CustomerId == customerId && (o.IsCustomOrder || (o.PaymentStatus != PaymentStatuses.Expired && o.PaymentStatus != PaymentStatuses.Pending)))
+                .Where(o => o.CustomerId == customerId && (o.IsCustomOrder || o.PaymentStatus != PaymentStatuses.Expired))
                 .OrderByDescending(o => o.Id)
                 .ToListAsync(cancellationToken))
+            // One still waiting well after its hold ended couldn't be released, because the bank is still working on the payment.
+            .Where(o => o.IsCustomOrder || o.PaymentStatus != PaymentStatuses.Pending || o.CreatedAt + CheckoutHolds.HoldTime + TimeSpan.FromMinutes(5) <= clock.GetUtcNow())
             // The next pickup first, then the ones that are over, newest first.
             .OrderBy(o => Upcoming(o) ? o.PickupDate.DayNumber : int.MaxValue)
             .ThenByDescending(o => o.CreatedAt)

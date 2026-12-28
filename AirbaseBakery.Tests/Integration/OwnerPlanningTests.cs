@@ -104,6 +104,22 @@ public class OwnerPlanningTests
     }
 
     [Test]
+    public async Task ABakeThatLostItsPhotoStaysOnItsDate()
+    {
+        using var factory = new StoreFactory();
+        int roll = await factory.SeedProductAsync("Classic Roll", 500);
+        int id = (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).Id;
+        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.ImagePath, (string?)null)));
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync($"{Wizard}/{id}")).Should().Contain("Hidden until it has a photo.").And.NotContain("Needs a photo first");
+
+        Dictionary<string, string> form = Form(StoreFactory.OpenPickupDate, roll);
+        form["Input.Id"] = id.ToString();
+        (await owner.PostFormAsync($"{Wizard}/{id}", form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.QueryDbAsync(db => db.PickupDayItems.CountAsync(i => i.ProductId == roll))).Should().Be(1);
+    }
+
+    [Test]
     public async Task LettingCustomersCancelWithoutADateFillsOneInAndSaysSo()
     {
         using var factory = new StoreFactory();
