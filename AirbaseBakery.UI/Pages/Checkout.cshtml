@@ -2,7 +2,6 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.UI.Controllers
 @using AirbaseBakery.Core.Services
-@inject StoreCalendar Clock
 @model CheckoutModel
 @{ ViewData["Title"] = "Checkout"; }
 
@@ -23,7 +22,7 @@
     </span>
 </nav>
 
-<h1 class="m-text-2 mb-2">Checkout</h1>
+<h1 class="m-text-2 mb-4">Checkout</h1>
 @if (Model.ErrorMessage is not null)
 {
     <div class="panel checkout-error-panel">
@@ -37,12 +36,11 @@
 }
 else
 {
-    <p class="checkout-lead mb-4">Your bakes are held until @CheckoutHolds.HeldUntil(Model.Order, Clock) while you pay.</p>
     <div class="row g-4 align-items-start">
         <div class="col-lg-7">
             <section class="panel" aria-labelledby="order-summary-heading">
                 <h2 class="h3 mb-3" id="order-summary-heading">Your order</h2>
-                @foreach (OrderItem item in Model.Order.Items)
+                @foreach (OrderItem item in Model.Order.Items.Where(i => !i.IsOfferChange))
                 {
                     long lineTotal = item.GetLineTotalCents();
                     bool hasVolumeDiscount = lineTotal < (long)item.UnitPriceCents * item.Quantity;
@@ -91,6 +89,19 @@ else
                         <span>Free gift: @Model.Order.GiftName</span><span>Free</span>
                     </div>
                 }
+                @foreach (OrderItem change in Model.Order.Items.Where(i => i.IsOfferChange))
+                {
+                    <div class="summary-row tabular-nums">
+                        <span class="text-break">@change.ProductName</span>
+                        <span>+@Format.Money(change.GetLineTotalCents())</span>
+                    </div>
+                    <details class="small mb-2">
+                        <summary>Why?</summary>
+                        <p class="mb-0 mt-1">@(change.IsRewardChange
+                            ? "A free bake is always the cheapest one you order for a pickup date. You're adding a cheaper one, so you pay the difference."
+                            : "Each pickup date gets one offer. The new one covers everything you ordered for this date, so you pay back what the old one took off.")</p>
+                    </details>
+                }
                 @if (Model.Order.DiscountCents > 0)
                 {
                     <div class="summary-row checkout-promo-row tabular-nums">
@@ -116,7 +127,7 @@ else
                     by Airbase Bakery.</p>
                 <form id="checkout-form" data-publishable-key="@Model.PublishableKey"
                       data-client-secret="@Model.ClientSecret" data-return-url="@Model.ReturnUrl"
-                      data-customer-email="@Model.CustomerEmail">
+                      data-customer-email="@Model.CustomerEmail" data-font-url="@Url.Content("~/fonts/radio-canada-big-latin.woff2")">
                     <div id="payment-element" aria-label="Payment details"></div>
                     <div id="payment-message"
                          class="alert alert-danger mt-3 d-none"

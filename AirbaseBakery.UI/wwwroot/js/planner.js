@@ -3,7 +3,10 @@
     "use strict";
 
     function initPlannerChecklist() {
-        bind(document.querySelector("[data-planner-tickets]"), "airbase-planner-made-", "made");
+        // What to make, and what to put together, are remembered in one list.
+        document.querySelectorAll("[data-planner-ticks]").forEach(function (root) {
+            bind(root, "airbase-planner-made-", root.getAttribute("data-planner-ticks"));
+        });
         bind(document.querySelector("[data-planner-shopping]"), "airbase-planner-checked-", "checked");
     }
 
@@ -64,6 +67,7 @@
         checkboxes.forEach(function (cb) {
             cb.addEventListener("change", function () {
                 var key = cb.getAttribute("data-grocery-check");
+                checkedSet = loadChecked();
                 if (cb.checked) {
                     checkedSet.add(key);
                 } else {
@@ -76,7 +80,10 @@
 
         if (resetBtn) {
             resetBtn.addEventListener("click", function () {
-                checkedSet.clear();
+                checkedSet = loadChecked();
+                checkboxes.forEach(function (cb) {
+                    checkedSet.delete(cb.getAttribute("data-grocery-check"));
+                });
                 saveChecked(checkedSet);
                 syncUi();
             });

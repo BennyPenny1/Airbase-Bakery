@@ -39,7 +39,7 @@ public class StorefrontFeaturesTests
         var pricing = new CartPricing(db, calendar);
         var orders = new PickupOrders(db, calendar, pricing, TimeProvider.System);
 
-        var product = new Product { Name = "Classic Roll", PriceCents = 450, IsAvailable = true, MinimumQuantity = 1 };
+        var product = new Product { Name = "Classic Roll", PriceCents = 450, IsAvailable = true, ImagePath = "roll.png", MinimumQuantity = 1 };
         db.Products.Add(product);
         await db.SaveChangesAsync();
 
@@ -65,7 +65,7 @@ public class StorefrontFeaturesTests
         var pricing = new CartPricing(db, calendar);
         var orders = new PickupOrders(db, calendar, pricing, TimeProvider.System);
 
-        var product = new Product { Name = "Classic Roll", PriceCents = 500, IsAvailable = true, MinimumQuantity = 1 };
+        var product = new Product { Name = "Classic Roll", PriceCents = 500, IsAvailable = true, ImagePath = "roll.png", MinimumQuantity = 1 };
         db.PickupDays.Add(new PickupDay
         {
             Date = calendar.Today.AddDays(5),

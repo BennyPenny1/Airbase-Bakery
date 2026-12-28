@@ -1,3 +1,35 @@
+/* The recipe of a bake: the helper on the left, as tall as the recipe on the right. It stays in view beside a long one. */
+@media (min-width: 992px) {
+    .recipe-halves {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: calc(2 * var(--sp-5));
+    }
+
+    .recipe-halves .recipe-paste,
+    .recipe-halves .recipe-prompt {
+        display: flex;
+        flex-direction: column;
+        margin-bottom: 0 !important;
+    }
+
+    .recipe-halves .recipe-paste {
+        position: sticky;
+        top: calc(var(--bar-height) + var(--sp-4));
+        max-height: 30rem;
+    }
+
+    .recipe-halves .recipe-prompt,
+    .recipe-halves .recipe-prompt textarea {
+        flex: 1;
+        max-height: none;
+    }
+}
+
+.recipe-halves > * {
+    min-width: 0;
+}
+
 .recipe-paste {
     padding: var(--sp-4);
     background: var(--color-surface-tint);
@@ -74,28 +106,64 @@
     padding-left: 1.1rem;
 }
 
-.recipe-parts {
-    display: flex;
-    align-items: baseline;
-    gap: var(--sp-2);
+.made-with__row {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-3);
     padding: var(--sp-2) 0;
     border-bottom: var(--hairline) solid var(--color-border-soft);
 }
 
-.recipe-parts legend {
-    float: left;
-    flex: none;
-    width: 4.5rem;
-    margin: 0;
+.made-with__row[hidden] {
+    display: none;
 }
 
-.recipe-parts__list {
-    display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    gap: var(--sp-2) var(--sp-4);
-    min-width: 0;
+.made-with__kind {
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+}
+
+.made-with__name {
     overflow-wrap: anywhere;
+}
+
+.made-with ::deep .made-with__problem {
+    grid-column: 3 / -1;
+}
+
+.made-with ::deep .made-with__problem:empty {
+    display: none;
+}
+
+.made-with__add {
+    display: flex;
+    gap: var(--sp-3);
+    margin-top: var(--sp-4);
+}
+
+.made-with__add select {
+    flex: 1;
+    min-width: 0;
+}
+
+.made-with__add button {
+    flex: none;
+}
+
+/* On a phone the note goes under the name. */
+@media (max-width: 575.98px) {
+    .made-with__row {
+        grid-template-columns: 4rem minmax(0, 1fr) auto;
+    }
+
+    .made-with__note {
+        grid-area: 2 / 2 / auto / -1;
+    }
+
+    .made-with ::deep .made-with__problem {
+        grid-column: 2 / -1;
+    }
 }
 
 .recipe-links:not(:empty) {

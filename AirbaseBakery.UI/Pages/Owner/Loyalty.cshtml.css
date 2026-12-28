@@ -43,7 +43,7 @@
 .loyalty-example {
     padding: 14px 18px;
     background: var(--color-surface-tint);
-    border-left: 3px solid var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
 }
 
 .loyalty-example ::deep .loyalty-example__title {

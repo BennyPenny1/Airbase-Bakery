@@ -1,0 +1,5 @@
+@using AirbaseBakery.UI.Infrastructure
+@model GridHead
+<th scope="col" class="@Model.Css" aria-sort="@(Model.Chosen ? Model.Rising ? "ascending" : "descending" : null)">
+    <button type="button" class="data-grid__sort" data-sort="@Model.Key" data-first="@(Model.BiggestFirst ? "biggest" : "smallest")">@Model.Text<icon name="chevron-right" size="12"/></button>
+</th>

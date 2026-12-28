@@ -1,7 +1,6 @@
 .splits {
     display: grid;
     gap: var(--sp-5);
-    max-width: 56rem;
 }
 
 .split {

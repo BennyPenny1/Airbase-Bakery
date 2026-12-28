@@ -10,7 +10,7 @@
                 <partial name="/Pages/Shared/Partials/_Badge.cshtml"
                          model='new BadgeModel("Alerts updated", Variant: "dark")'/>
             </div>
-            <h1 class="h3 mb-3">You've been unsubscribed</h1>
+            <h1 class="result-title mb-3">You've been unsubscribed</h1>
             <p class="mb-4">You won't get emails about new pickup dates or offers any more. If your phone gets my notifications, turn those off in your account. If you have an account, you can turn them back on there.</p>
             <div class="d-flex justify-content-center">
                 <partial name="/Pages/Shared/Partials/_Button.cshtml"
@@ -19,26 +19,26 @@
         }
         else if (Model.BackOn)
         {
-            <h1 class="h3 mb-3">You're back on the list</h1>
+            <h1 class="result-title mb-3">You're back on the list</h1>
             <p class="mb-4">I'll email you about new pickup dates and offers.</p>
-            <a class="btn btn-primary" asp-page="/Catalog">See the lineup</a>
+            <a class="m-btn m-btn--fill" asp-page="/Catalog"><span class="m-btn__label">See the lineup</span></a>
         }
         else if (Model.LinkWorks && Model.Again)
         {
-            <h1 class="h3 mb-3">Want my emails again?</h1>
+            <h1 class="result-title mb-3">Want my emails again?</h1>
             <p class="mb-4">You'll hear about new pickup dates and offers. You can stop any time.</p>
             <form method="post" asp-page-handler="Again" class="d-flex justify-content-center">
                 <input type="hidden" asp-for="Token"/>
-                <button type="submit" class="btn btn-primary">Yes, email me</button>
+                <button type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Yes, email me</span></button>
             </form>
         }
         else if (Model.LinkWorks)
         {
-            <h1 class="h3 mb-3">Stop getting my emails?</h1>
+            <h1 class="result-title mb-3">Stop getting my emails?</h1>
             <p class="mb-4">You won't get emails about new pickup dates or offers any more. Emails about your own orders still come.</p>
             <form method="post" class="d-flex justify-content-center">
                 <input type="hidden" asp-for="Token"/>
-                <button type="submit" class="btn btn-primary">Unsubscribe</button>
+                <button type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Unsubscribe</span></button>
             </form>
         }
         else
@@ -47,7 +47,7 @@
                 <partial name="/Pages/Shared/Partials/_Badge.cshtml"
                          model='new BadgeModel("Link expired", Variant: "wine")'/>
             </div>
-            <h1 class="h3 mb-3">That link didn't work</h1>
+            <h1 class="result-title mb-3">That link didn't work</h1>
             <p class="mb-4">It may be old or cut short. If you have an account, you can turn the emails off in your <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Manage/Notifications">account settings</a>. Otherwise, message me and I'll take you off the list.</p>
             <div class="d-flex flex-wrap justify-content-center gap-3">
                 <partial name="/Pages/Shared/Partials/_Button.cshtml"

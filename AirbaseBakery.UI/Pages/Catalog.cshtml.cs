@@ -37,8 +37,6 @@ public class CatalogModel(
     /// <summary>What the cart comes to after its offers, as the cart page says.</summary>
     public long CartTotalCents { get; private set; }
 
-    /// <summary>Dates in the cart other than the one being looked at.</summary>
-    public List<DateOnly> OtherCartDates { get; private set; } = [];
     public SiteCopy Copy { get; private set; } = new();
 
     public async Task OnGetAsync(DateOnly? date = null)
@@ -54,23 +52,20 @@ public class CatalogModel(
         (OrdersPaused, OrdersPausedMessage) = await calendar.GetOrderPauseAsync();
 
         // Always load active catalog products for request mode or unscheduled storefront.
-        Products = (await db.Products.AsNoTracking()
-                .Include(p => p.Images)
-                .Where(p => p.IsAvailable && p.PriceCents > 0)
-                .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-                .ThenBy(p => p.Name)
-                .ThenBy(p => p.Id)
-                .ToListAsync())
-            .Where(p => p.IsActiveInCatalog(today))
-            .ToList();
+        Products = await db.Products.AsNoTracking()
+            .Include(p => p.Images)
+            .Where(p => p.IsAvailable && p.ImagePath != null && p.PriceCents > 0)
+            .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
+            .ThenBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .ToListAsync();
 
         // Loaded first: it tells the schedule who is shopping, so their own held rolls still show as available.
         Cart = await liveCart.GetAsync();
         var promotions = new Promotions(db, calendar);
         foreach (CartPickup pickup in Cart.Pickups)
         {
-            PromoOffer? offer = await promotions.ForCartAsync(guest.CustomerId, cartCookie.PromoFor(pickup.Date), pickup.Summary);
-            CartTotalCents += pickup.Summary.TotalCents - (offer?.DiscountCents ?? 0);
+            CartTotalCents += await promotions.TotalAsync(guest.CustomerId, cartCookie.PromoFor(pickup.Date), pickup.Summary, pickup.Date);
         }
 
 
@@ -85,6 +80,5 @@ public class CatalogModel(
 
         SelectedPickup ??= UpcomingPickups.FirstOrDefault(p => p.IsOrderable)
                           ?? UpcomingPickups.FirstOrDefault();
-        OtherCartDates = Cart.Pickups.Select(p => p.Date).Where(d => d != SelectedPickup?.PickupDay.Date).ToList();
     }
 }

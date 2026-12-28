@@ -10,7 +10,6 @@
     padding: 0.6rem 1rem;
     line-height: 1.15;
     box-shadow: none;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .btn:focus-visible {
@@ -35,6 +34,7 @@
 }
 
 .btn-primary {
+    --rise: var(--color-secondary);
     --bs-btn-color: var(--color-surface);
     --bs-btn-bg: var(--color-primary);
     --bs-btn-border-color: var(--color-primary);
@@ -77,16 +77,23 @@
     --bs-btn-color: var(--color-primary);
     --bs-btn-bg: var(--color-surface);
     --bs-btn-border-color: var(--color-border-soft);
-    --bs-btn-hover-color: var(--color-primary);
-    --bs-btn-hover-bg: var(--color-surface-tint);
+    --bs-btn-hover-color: var(--color-surface);
+    --bs-btn-hover-bg: var(--color-primary);
     --bs-btn-hover-border-color: var(--color-primary);
     --bs-btn-active-color: var(--color-surface);
     --bs-btn-active-bg: var(--color-primary);
     --bs-btn-active-border-color: var(--color-primary);
 }
 
+/* With btn-outline-secondary: a small extra, or one on every row. It stays in the background until it's pointed at. */
+.btn-quiet {
+    --bs-btn-color: var(--color-muted);
+    --bs-btn-bg: transparent;
+}
+
 .btn-outline-danger,
 .btn-danger {
+    --rise: var(--color-error);
     --bs-btn-color: var(--color-error);
     --bs-btn-bg: var(--color-error-bg);
     --bs-btn-border-color: var(--color-error);
@@ -100,6 +107,7 @@
 
 /* A quiet trash can at the end of a table row. */
 .row-delete {
+    --rise: var(--color-error);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -107,14 +115,8 @@
     height: 44px;
     padding: 0;
     border: 0;
-    background: transparent;
+    background-color: transparent;
     color: var(--color-muted);
-}
-
-.row-delete:hover,
-.row-delete:focus-visible {
-    background: var(--color-error-bg);
-    color: var(--color-error);
 }
 
 .row-delete:focus-visible {
@@ -122,23 +124,42 @@
     outline-offset: -2px;
 }
 
+/* A button that looks like a text link. Its line is the one of .m-link, in tokens.css; it is measured from the middle,
+   where the words are, because these buttons can be taller than their words. So the words stay on one line. */
 .btn-link {
+    --line-y: calc(50% + 0.75em);
     --bs-btn-color: var(--color-primary);
-    --bs-btn-hover-color: var(--color-secondary);
-    --bs-btn-active-color: var(--color-secondary);
+    --bs-btn-hover-color: var(--color-primary);
+    --bs-btn-active-color: var(--color-primary);
+    min-height: 1.7em;
+    background-origin: content-box;
     border-width: 0;
+    white-space: nowrap;
     text-transform: none;
     letter-spacing: 0;
 }
 
+/* A text link in a row with buttons: as easy to tap as they are. */
+.link-tap {
+    position: relative;
+    white-space: nowrap;
+}
+
+.link-tap::after {
+    position: absolute;
+    inset: -0.7rem -0.4rem;
+    content: "";
+}
+
 /* Owner-only inline "Change photo" shortcuts on storefront bands (global so Tag Helpers keep styling) */
 .owner-photo-edit-link {
+    --rise: var(--color-secondary);
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
     padding: 0.28rem 0.6rem;
     border: var(--hairline) solid var(--color-primary);
-    background: var(--color-surface);
+    background-color: var(--color-surface);
     color: var(--color-primary);
     font-family: var(--font-2);
     font-size: 0.72rem;
@@ -148,24 +169,14 @@
     text-decoration: none;
     line-height: 1.2;
     margin-top: 0.5rem;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-.owner-photo-edit-link:hover {
-    background: var(--color-secondary);
-    border-color: var(--color-secondary);
-    color: var(--color-surface);
 }
 
 .owner-photo-edit-link--light {
+    --rise: var(--color-surface);
+    --rise-ink: var(--color-primary);
     border-color: var(--color-surface);
-    background: transparent;
+    background-color: transparent;
     color: var(--color-surface);
-}
-
-.owner-photo-edit-link--light:hover {
-    background: var(--color-surface);
-    color: var(--color-primary);
 }
 
 /* Bootstrap turns switched-off buttons blue. */

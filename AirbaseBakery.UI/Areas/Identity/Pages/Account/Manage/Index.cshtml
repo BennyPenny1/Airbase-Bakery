@@ -8,20 +8,22 @@
 
 <h2 class="m-text-3 mb-3">About you</h2>
 <partial name="_StatusMessage" for="StatusMessage"/>
-<form id="profile-form" method="post" class="account-form">
+<form id="profile-form" method="post">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-    <div class="mb-3">
+    <div class="row g-3 mb-4">
+    <div class="col-lg-6">
         <label asp-for="Input.FullName" class="form-label">Your name</label>
         <input asp-for="Input.FullName" class="form-control" autocomplete="name" aria-describedby="name-help"/>
         <div id="name-help" class="form-text">So I know who I'm baking for.</div>
         <span asp-validation-for="Input.FullName" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
+    <div class="col-lg-6">
         <label asp-for="Input.PhoneNumber" class="form-label">Phone number <span class="text-muted fw-normal">(optional)</span></label>
         <input asp-for="Input.PhoneNumber" class="form-control" autocomplete="tel"/>
         <span asp-validation-for="Input.PhoneNumber" class="text-danger small"></span>
     </div>
-    <button id="update-profile-button" type="submit" class="btn btn-primary">Save</button>
+    </div>
+    <button id="update-profile-button" type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Save</span></button>
 </form>
 
 @section Scripts {

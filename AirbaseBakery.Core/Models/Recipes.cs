@@ -99,6 +99,22 @@ public class RecipePart
     public List<Product> Products { get; set; } = [];
 }
 
+/// <summary>A part that a bake is made of, with what is different about it in that bake.</summary>
+public class ProductRecipePart
+{
+    public const int NoteLimit = 200;
+
+    public int PartsId { get; set; }
+    public RecipePart Part { get; set; } = null!;
+
+    public int ProductsId { get; set; }
+    public Product Bake { get; set; } = null!;
+
+    /// <summary>What to remember about the part in this bake only, such as "roll it thinner". <see cref="RecipePart.Notes"/> is for every bake.</summary>
+    [MaxLength(NoteLimit)]
+    public string? Note { get; set; }
+}
+
 /// <summary>A recipe line of a part.</summary>
 public class RecipePartIngredient : RecipeLine
 {

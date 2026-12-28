@@ -1,0 +1,26 @@
+@* The pickup dates to choose from, for inside a <select>. *@
+@using AirbaseBakery.UI.Infrastructure
+@model PickupRun
+@{
+    var upcoming = Model.Dates.Where(d => d.Date >= Model.Today).ToList();
+    var past = Model.Dates.Where(d => d.Date < Model.Today).ToList();
+    string OptionText(PickupRunDate d) => $"{(d.Date.Year == Model.Today.Year ? Format.ShortDate(d.Date) : Format.Date(d.Date))} · {(d.Orders > 0 ? Format.Count(d.Orders, "order") : d.Unpaid > 0 ? "not paid yet" : "no orders")}";
+}
+@if (upcoming.Count > 0)
+{
+    <optgroup label="Coming up">
+        @foreach (PickupRunDate date in upcoming)
+        {
+            <option value="@Format.Iso(date.Date)" selected="@(date == Model.Date)">@OptionText(date)</option>
+        }
+    </optgroup>
+}
+@if (past.Count > 0)
+{
+    <optgroup label="Passed">
+        @foreach (PickupRunDate date in past)
+        {
+            <option value="@Format.Iso(date.Date)" selected="@(date == Model.Date)">@OptionText(date)</option>
+        }
+    </optgroup>
+}

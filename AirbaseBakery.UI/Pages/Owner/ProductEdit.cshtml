@@ -11,7 +11,7 @@
     <div>
         <h1 class="owner-page-title">@ViewData["Title"]</h1>
         <p class="owner-page-subtitle">
-            @(isNew ? "A name and a price are enough." : null) Customers can order it once you put it on a <a asp-page="/Owner/PickupDates">pickup date</a>.
+            @(isNew ? "A name and a price are enough." : null) Customers can order it once you put it on a <a class="m-link" asp-page="/Owner/PickupDates">pickup date</a>.
         </p>
     </div>
     <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/Products">
@@ -26,15 +26,13 @@
     <button type="submit" hidden></button>
     @if (!ViewData.ModelState.IsValid)
     {
-        <div class="alert alert-danger mb-4" role="alert">Not saved yet. Fix the parts marked in red, then save again.</div>
+        <div class="alert alert-danger mb-4" role="alert"><strong class="alert__title">Not saved yet.</strong> Fix the parts marked in red, then save again.</div>
     }
     <input asp-for="Input.Id" type="hidden"/>
 
-    <div class="row g-4 align-items-start">
-        <!-- Left column: Identity, Pricing & Defaults, Optional Details -->
-        <div class="col-lg-7 d-flex flex-column gap-4">
-            <!-- 1. Product Identity -->
-            <section class="panel" aria-labelledby="cat-basics-heading">
+    <div class="ruled-card">
+        <div class="ruled-card__halves">
+            <section class="ruled-card__cell bake-basics" aria-labelledby="cat-basics-heading">
                 <h2 id="cat-basics-heading" class="h5 mb-3">The basics</h2>
                 <div class="mb-3">
                     <label class="form-label" asp-for="Input.Name">Name</label>
@@ -52,265 +50,31 @@
                     <span asp-validation-for="Input.Type" class="text-danger small"></span>
                 </div>
 
-                <div class="mb-3">
+                <div class="bake-basics__description">
                     <label class="form-label" asp-for="Input.Description">Description <span class="text-muted fw-normal">(optional)</span></label>
                     <textarea class="form-control"
                               asp-for="Input.Description"
                               hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#description-error"
                               rows="3"
-                              placeholder="Flavor notes, frosting, swirl, or what makes this bake special..."></textarea>
+                              placeholder="The frosting, the swirl, or what makes this bake special..."></textarea>
                     <span id="description-error" asp-validation-for="Input.Description" class="text-danger small" aria-live="polite"></span>
                 </div>
-
-                <div class="catalog-favorite-box">
-                    <div class="d-flex align-items-start justify-content-between gap-3">
-                        <div>
-                            <label class="fw-semibold d-block mb-0" asp-for="Input.IsFavorite">Customer favorite</label>
-                            <span class="small text-muted">Show it on the homepage. You can pick up to 5.</span>
-                            <div class="text-danger small" asp-validation-for="Input.IsFavorite"></div>
-                        </div>
-                        <div class="form-check form-switch fs-5 mb-0">
-                            <input class="form-check-input" asp-for="Input.IsFavorite" role="switch"/>
-                        </div>
-                    </div>
-                </div>
             </section>
 
-            <!-- 2. Standard Pricing & Default Volume Discount -->
-            <section class="panel" aria-labelledby="cat-pricing-heading">
-                <h2 id="cat-pricing-heading" class="h5 mb-1">Price</h2>
-                <p class="small text-muted mb-3">You can still put it on sale for a single pickup date.</p>
-
-                <div class="row g-3 mb-3">
-                    <div class="col-sm-6">
-                        <label class="form-label" asp-for="Input.Price">Price each</label>
-                        <div class="input-group">
-                            <span class="input-group-text">$</span>
-                            <input class="form-control tabular-nums"
-                                   asp-for="Input.Price"
-                                   asp-format="{0:0.00}"
-                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#price-error"
-                                   type="number" step="0.01" min="0.50" inputmode="decimal"/>
-                        </div>
-                        <span id="price-error" asp-validation-for="Input.Price" class="text-danger small" aria-live="polite"></span>
-                    </div>
-                    <div class="col-sm-6">
-                        <label class="form-label" asp-for="Input.UnitCost">Costs you</label>
-                        <div class="input-group">
-                            <span class="input-group-text">$</span>
-                            <input class="form-control tabular-nums"
-                                   asp-for="Input.UnitCost"
-                                   asp-format="{0:0.00}"
-                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#cost-error"
-                                   disabled="@Model.Input.CostFromRecipe"
-                                   type="number" step="0.01" min="0" max="100000"/>
-                        </div>
-                        <div class="form-check mt-2 mb-0">
-                            <input class="form-check-input" asp-for="Input.CostFromRecipe"/>
-                            <label class="form-check-label small" asp-for="Input.CostFromRecipe"></label>
-                        </div>
-                        @if (Model.SavedCost?.Cents is { } cents)
-                        {
-                            <div class="small tabular-nums">About @Format.Money((long)Math.Round(cents, MidpointRounding.AwayFromZero)) each</div>
-                        }
-                        else if (Model.SavedCost is { MissingPrices.Count: > 0 } cost)
-                        {
-                            string missing = string.Join(", ", cost.MissingPrices);
-                            <a class="small d-block text-truncate" asp-page="/Owner/IngredientPrices" title="@missing">Add a price for @missing</a>
-                        }
-                        else if (Model.Input.CostFromRecipe)
-                        {
-                            <div class="small">Shows up once the bake has a recipe.</div>
-                        }
-                        <div class="form-text">Optional. To make one, so you see your profit.</div>
-                        <div class="small text-danger" id="cost-warning" role="status" hidden>That's more than your price, so you lose money on every one.</div>
-                        <span id="cost-error" asp-validation-for="Input.UnitCost" class="text-danger small" aria-live="polite"></span>
-                    </div>
-                    <div class="col-sm-6">
-                        <label class="form-label" asp-for="Input.MinimumQuantity">Smallest order</label>
-                        <div class="input-group">
-                            <input class="form-control tabular-nums"
-                                   asp-for="Input.MinimumQuantity"
-                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#minimum-error"
-                                   type="number" min="1" max="100" inputmode="numeric"/>
-                        </div>
-                        <span id="minimum-error" asp-validation-for="Input.MinimumQuantity" class="text-danger small" aria-live="polite"></span>
-                    </div>
-                    <div class="col-sm-6">
-                        <label class="form-label" asp-for="Input.QuantityStep">Sold in sets of</label>
-                        <input class="form-control tabular-nums" asp-for="Input.QuantityStep" type="number" min="1" max="100" inputmode="numeric" placeholder="Optional"/>
-                        <div class="form-text">Sets of 2 means they can buy 2, 4, 6 and so on.</div>
-                        <span asp-validation-for="Input.QuantityStep" class="text-danger small" aria-live="polite"></span>
-                    </div>
-                </div>
-
-                <!-- Default Volume / Rolling Pricing -->
-                <div class="rolling-fields pt-3 border-top">
-                    <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
-                        <div>
-                            <label class="fw-semibold d-block mb-0" asp-for="Input.RollingPricingEnabled">Cheaper when they buy more</label>
-                            <span class="small text-muted">Charge less for each extra one after the first few.</span>
-                        </div>
-                        <div class="form-check form-switch fs-5 mb-0">
-                            <input class="form-check-input" asp-for="Input.RollingPricingEnabled" role="switch"/>
-                        </div>
-                    </div>
-
-                    <div id="rolling-details" class="mt-3">
-                        <div class="row g-3">
-                            <div class="col-sm-6">
-                                <label class="form-label small" asp-for="Input.RollingPriceStartQuantity">Full price for first</label>
-                                <div class="input-group input-group-sm">
-                                    <input class="form-control tabular-nums"
-                                           asp-for="Input.RollingPriceStartQuantity"
-                                           type="number" min="1" max="99" inputmode="numeric"/>
-                                </div>
-                                <span asp-validation-for="Input.RollingPriceStartQuantity" class="text-danger small"></span>
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="form-label small" asp-for="Input.RollingAdditionalPrice">Each extra one after that</label>
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text">$</span>
-                                    <input class="form-control tabular-nums"
-                                           asp-for="Input.RollingAdditionalPrice"
-                                           asp-format="{0:0.00}"
-                                           type="number" step="0.01" min="0.01" inputmode="decimal"/>
-                                </div>
-                                <span asp-validation-for="Input.RollingAdditionalPrice" class="text-danger small"></span>
-                            </div>
-                        </div>
-                        <div id="rolling-preview" class="rolling-preview mt-3" aria-live="polite" hidden>
-                            <div class="rolling-preview-title">What customers pay</div>
-                            <p id="rolling-preview-summary" class="small mb-2"></p>
-                            <ul id="rolling-preview-tiers" class="rolling-preview-tiers list-unstyled mb-0"></ul>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pt-3 mt-3 border-top">
-                    <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
-                        <div>
-                            <label class="fw-semibold d-block mb-0" asp-for="Input.IsArchived">Archive</label>
-                            <span class="small text-muted">Customers won't see it anywhere. You still can, and past orders stay.</span>
-                        </div>
-                        <div class="form-check form-switch fs-5 mb-0">
-                            <input class="form-check-input" asp-for="Input.IsArchived" role="switch" data-confirm-when-on="@Model.ArchiveQuestion"/>
-                        </div>
-                    </div>
-
-                    <details class="catalog-seasonal-box mt-3" open="@(Model.Input.SeasonKeys.Count > 0)">
-                        <summary>
-                            <span class="fw-semibold">Seasonal bake?</span>
-                            <span class="small text-muted catalog-seasonal-box__all-year">All year</span>
-                            <span class="small text-accent fw-semibold catalog-seasonal-box__seasonal">Seasonal</span>
-                        </summary>
-                        <p class="small text-muted mt-3 mb-3">Tick the seasons this bake is for. Out of season it hides by itself, unless you put it on a pickup date, where it sells like any other bake. Leave all unticked to offer it all year.</p>
-                        <div class="row g-2">
-                            @foreach (Season season in Seasons.All)
-                            {
-                                string seasonId = $"season-{season.Key}";
-                                <div class="col-sm-6">
-                                    <div class="form-check mb-0">
-                                        <input class="form-check-input"
-                                               type="checkbox"
-                                               id="@seasonId"
-                                               name="Input.SeasonKeys"
-                                               value="@season.Key"
-                                               checked="@Model.Input.SeasonKeys.Contains(season.Key)"/>
-                                        <label class="form-check-label" for="@seasonId">
-                                            @season.Name
-                                            <span class="d-block small text-muted">@Format.DateRange(season.CurrentOrNext(Model.Today))</span>
-                                        </label>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    </details>
-                </div>
-
-                @* Sales are normally set on a pickup date; this only shows for a bake that still has its own. *@
-                @if (Model.Input.SaleEnabled)
-                {
-                    <div class="mt-3 pt-3 border-top">
-                        <div class="form-check form-switch mb-2">
-                            <input class="form-check-input" asp-for="Input.SaleEnabled" role="switch"/>
-                            <label class="form-check-label fw-semibold" asp-for="Input.SaleEnabled">On sale between two dates</label>
-                        </div>
-                        <p class="small text-muted mb-2">Turn off and save to end this sale.</p>
-                        <div class="row g-2">
-                            <div class="col-sm-4">
-                                <label class="form-label small" asp-for="Input.SalePrice"></label>
-                                <input class="form-control form-control-sm" asp-for="Input.SalePrice" type="number" step="any"/>
-                                <span asp-validation-for="Input.SalePrice" class="text-danger small"></span>
-                            </div>
-                            <div class="col-sm-4">
-                                <label class="form-label small" asp-for="Input.SaleStartDate"></label>
-                                <input class="form-control form-control-sm" asp-for="Input.SaleStartDate" type="date"/>
-                                <span asp-validation-for="Input.SaleStartDate" class="text-danger small"></span>
-                            </div>
-                            <div class="col-sm-4">
-                                <label class="form-label small" asp-for="Input.SaleEndDate"></label>
-                                <input class="form-control form-control-sm" asp-for="Input.SaleEndDate" type="date"/>
-                                <span asp-validation-for="Input.SaleEndDate" class="text-danger small"></span>
-                            </div>
-                        </div>
-                    </div>
-                }
-            </section>
-
-            <!-- 3. Recipe (for the Bake Planner) -->
-            <section class="panel" aria-labelledby="cat-recipe-heading">
-                <h2 id="cat-recipe-heading" class="h5 mb-1 d-inline-flex align-items-center gap-2">
-                    <icon name="clipboard-list" size="18"/>
-                    <span>Recipe <span class="text-muted fw-normal small">(optional)</span></span>
-                </h2>
-                <p class="small text-muted mb-3">
-                    Only you see this. The <a asp-page="/Owner/Planner">bake list</a> turns it into tickets and a shopping list for each pickup date. It is in your <a asp-page="/Owner/Cookbook">cookbook</a> too.
-                </p>
-
-                <partial name="_RecipeEditor" model="Model.Recipe"/>
-            </section>
-
-            <!-- 4. Allergens & details (always visible, no dropdown) -->
-            <section class="panel" aria-labelledby="cat-allergens-heading">
-                <h2 id="cat-allergens-heading" class="h5 mb-1">Allergens &amp; details</h2>
-                <p class="small text-muted mb-3">Customers see these on the order page.</p>
-
-                @if (Model.CanDescribe)
-                {
-                    <partial name="_AllergenHelper"/>
-                }
-
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Input.Allergens">Allergens</label>
-                    <input class="form-control" asp-for="Input.Allergens" maxlength="500" placeholder="e.g. Wheat, Milk, Eggs, Tree Nuts (or None)"/>
-                    <span asp-validation-for="Input.Allergens" class="text-danger small"></span>
-                </div>
-
-                <div class="row g-3">
-                    <div class="col-12">
-                        <label class="form-label" asp-for="Input.Ingredients">Ingredients list <span class="text-muted fw-normal">(optional)</span></label>
-                        <textarea class="form-control" asp-for="Input.Ingredients" rows="2" maxlength="2000"
-                                  placeholder="e.g. Unbleached flour, butter, brown sugar, milk, eggs, cinnamon, cream cheese..."></textarea>
-                        <span asp-validation-for="Input.Ingredients" class="text-danger small"></span>
-                    </div>
-                </div>
-            </section>
-        </div>
-
-        <div class="col-lg-5 d-flex flex-column gap-4">
-            <section class="panel" aria-labelledby="cat-photos-heading">
+            <div class="ruled-card__cell">
+            <section aria-labelledby="cat-photos-heading">
                 <h2 id="cat-photos-heading" class="h5 mb-1">Photos for the order page</h2>
                 <div id="bake-photos">
                 <p class="small text-muted mb-3">The first one is what customers see first.</p>
 
                 @if (Model.Media.Count > 0)
                 {
-                    <p class="form-text mt-0">Drag to change the order. Photos marked Remove go when you save.</p>
-                    <ol class="photo-sorter list-unstyled" data-sortable>
+                    <p class="form-text mt-0">Photos marked Remove go when you save.</p>
+                    <ol class="photo-sorter list-unstyled" data-reorder="">
                         @foreach (ProductEditModel.MediaTile tile in Model.Media)
                         {
                             <li class="photo-tile" data-pending="@(tile.IsPending ? "true" : "false")">
+                                <partial name="Partials/_DragHandle" model="@("this photo")"/>
                                 <input type="hidden" name="Input.MediaOrder" value="@tile.Key"/>
                                 <img src="@MediaController.MediaUrl(tile.ImagePath, 480)" alt="" width="120" height="90"/>
                                 <span class="tile-badges">
@@ -320,7 +84,6 @@
                                         <span class="new-badge">New</span>
                                     }
                                 </span>
-                                <span class="drag-handle" aria-hidden="true">&#x283F;</span>
                                 <button type="button" class="adjust"
                                         aria-label="Adjust this photo"
                                         data-adjust-photo="@tile.ImagePath"
@@ -365,27 +128,27 @@
                 <p id="bake-photos-status" class="small fw-semibold mt-2 mb-0" role="status"></p>
             </section>
 
-            <section class="panel" aria-labelledby="cat-topdown-heading">
+            @{
+                string? mainPhoto = Model.Media.FirstOrDefault(t => !Model.Input.RemoveMedia.Contains(t.Key))?.ImagePath;
+                string? circlePhoto = Model.ExistingTopDownImagePath ?? mainPhoto;
+                bool hasCirclePhoto = Model.ExistingTopDownImagePath is not null;
+            }
+            @* product-edit.js keeps the circle on the main photo until it has one of its own. *@
+            <section class="bake-circle" id="topdown" aria-labelledby="cat-topdown-heading" data-has="@(!hasCirclePhoto ? "nothing" : Model.ExistingTopDownIsMainPhoto ? "main" : "own")">
                 <h2 id="cat-topdown-heading" class="h5 mb-1">Photo from above</h2>
                 <p class="small text-muted mb-3">
-                    Shown in the circle on the homepage. Take it looking straight down at the bake. A bake needs this and a normal photo before it can go on a pickup date.
+                    For the circle on the homepage. <span id="topdown-note" hidden="@(hasCirclePhoto || mainPhoto is null)">It shows the main photo until you add one.</span>
                 </p>
 
-                <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="d-flex align-items-center gap-3">
                     <div class="topdown-preview-ring flex-shrink-0">
-                        @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
-                        {
-                            <img src="@MediaController.MediaUrl(Model.ExistingTopDownImagePath, 480)"
-                                 alt="Current top-down photo"
-                                 id="topdown-preview-img"
-                                 width="96"
-                                 height="96"/>
-                        }
-                        else
-                        {
-                            <img src="" alt="" id="topdown-preview-img" width="96" height="96" hidden/>
-                            <span class="small text-muted text-center px-1" id="topdown-placeholder">No photo yet</span>
-                        }
+                        <img src="@(circlePhoto is null ? string.Empty : MediaController.MediaUrl(circlePhoto, 480))"
+                             alt=""
+                             id="topdown-preview-img"
+                             width="96"
+                             height="96"
+                             hidden="@(circlePhoto is null)"/>
+                        <span class="small text-muted text-center px-1" id="topdown-placeholder" hidden="@(circlePhoto is not null)">No photo yet</span>
                     </div>
                     <div class="min-w-0 flex-grow-1">
                         <label class="form-label small mb-1" asp-for="Input.TopDownPhoto" for="topdown-file-input">Choose a photo</label>
@@ -398,35 +161,256 @@
                                data-frame-shape="circle"
                                data-preview="#topdown-preview-img"
                                data-puts-back="#topdown-preview-img, #topdown-placeholder"/>
+                        <input type="hidden" name="Input.TopDownIsMainPhoto" id="topdown-is-main" value="false"/>
                         <span asp-validation-for="Input.TopDownPhoto" class="text-danger small"></span>
-                        @if (!string.IsNullOrWhiteSpace(Model.ExistingTopDownImagePath))
+                        <button type="button" class="btn btn-outline-secondary btn-quiet btn-sm mt-2" id="topdown-from-main" data-frame-from="@mainPhoto" data-frame-into="#topdown-file-input" hidden="@(hasCirclePhoto || mainPhoto is null)">Adjust for the circle</button>
+                        @if (hasCirclePhoto)
                         {
-                            <button type="button" class="btn btn-link btn-sm px-0"
+                            <button type="button" class="btn btn-outline-secondary btn-quiet btn-sm mt-2"
                                     data-adjust-photo="@Model.ExistingTopDownImagePath"
                                     data-adjust-place="above"
                                     data-adjust-image="#topdown-preview-img"
                                     data-adjust-input="#topdown-file-input"
                                     data-frame="1"
                                     data-frame-shape="circle">Adjust this photo</button>
-                            <label class="form-check mt-2 small text-danger">
+                            <label class="form-check mt-2 small">
                                 <input class="form-check-input" asp-for="Input.RemoveTopDownPhoto"/>
-                                <span class="form-check-label">Remove this photo when I save</span>
+                                <span class="form-check-label">Use the main photo instead</span>
                             </label>
                         }
                     </div>
                 </div>
             </section>
+            </div>
         </div>
+
+        <div class="ruled-card__halves">
+            <section class="ruled-card__cell" aria-labelledby="cat-pricing-heading">
+                <h2 id="cat-pricing-heading" class="h5 mb-1">Price</h2>
+                <p class="small text-muted mb-3">You can still put it on sale for a single pickup date.</p>
+
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.Price">Price each</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input class="form-control tabular-nums"
+                                   asp-for="Input.Price"
+                                   asp-format="{0:0.00}"
+                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#price-error"
+                                   type="number" step="0.01" min="0.50" inputmode="decimal"/>
+                        </div>
+                        <span id="price-error" asp-validation-for="Input.Price" class="text-danger small" aria-live="polite"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.UnitCost">Costs you <span class="text-muted fw-normal">(optional)</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input class="form-control tabular-nums"
+                                   asp-for="Input.UnitCost"
+                                   asp-format="{0:0.00}"
+                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#cost-error"
+                                   disabled="@Model.Input.CostFromRecipe"
+                                   type="number" step="0.01" min="0" max="100000"/>
+                        </div>
+                        <div class="form-check mt-2 mb-0">
+                            <input class="form-check-input" asp-for="Input.CostFromRecipe"/>
+                            <label class="form-check-label small" asp-for="Input.CostFromRecipe"></label>
+                        </div>
+                        @if (Model.SavedCost?.Cents is { } cents)
+                        {
+                            <div class="small tabular-nums">About @Format.Money((long)Math.Round(cents, MidpointRounding.AwayFromZero)) each</div>
+                        }
+                        else if (Model.SavedCost is { MissingPrices.Count: > 0 } cost)
+                        {
+                            string missing = string.Join(", ", cost.MissingPrices);
+                            <a class="m-link small d-inline-block mw-100 text-truncate" asp-page="/Owner/IngredientPrices" title="@missing">Add a price for @missing</a>
+                        }
+                        else if (Model.Input.CostFromRecipe)
+                        {
+                            <div class="small">Shows up once the bake has a recipe.</div>
+                        }
+                        <div class="small text-danger" id="cost-warning" role="status" hidden>That's more than your price, so you lose money on every one.</div>
+                        <span id="cost-error" asp-validation-for="Input.UnitCost" class="text-danger small" aria-live="polite"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.MinimumQuantity">Smallest order</label>
+                        <div class="input-group">
+                            <input class="form-control tabular-nums"
+                                   asp-for="Input.MinimumQuantity"
+                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#minimum-error"
+                                   type="number" min="1" max="100" inputmode="numeric"/>
+                        </div>
+                        <span id="minimum-error" asp-validation-for="Input.MinimumQuantity" class="text-danger small" aria-live="polite"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.QuantityStep">Sold in sets of</label>
+                        <input class="form-control tabular-nums" asp-for="Input.QuantityStep" type="number" min="1" max="100" inputmode="numeric" placeholder="Optional"/>
+                        <div class="form-text">Sets of 2 means they can buy 2, 4, 6 and so on.</div>
+                        <span asp-validation-for="Input.QuantityStep" class="text-danger small" aria-live="polite"></span>
+                    </div>
+                </div>
+                @* Sales are normally set on a pickup date; this only shows for a bake that still has its own. *@
+                @if (Model.Input.SaleEnabled)
+                {
+                    <div class="mt-3 pt-3 border-top">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" asp-for="Input.SaleEnabled" role="switch"/>
+                            <label class="form-check-label fw-semibold" asp-for="Input.SaleEnabled">On sale between two dates</label>
+                        </div>
+                        <p class="small text-muted mb-2">Turn off and save to end this sale.</p>
+                        <div class="row g-2">
+                            <div class="col-sm-4">
+                                <label class="form-label small" asp-for="Input.SalePrice"></label>
+                                <input class="form-control form-control-sm" asp-for="Input.SalePrice" type="number" step="any"/>
+                                <span asp-validation-for="Input.SalePrice" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small" asp-for="Input.SaleStartDate"></label>
+                                <input class="form-control form-control-sm" asp-for="Input.SaleStartDate" type="date"/>
+                                <span asp-validation-for="Input.SaleStartDate" class="text-danger small"></span>
+                            </div>
+                            <div class="col-sm-4">
+                                <label class="form-label small" asp-for="Input.SaleEndDate"></label>
+                                <input class="form-control form-control-sm" asp-for="Input.SaleEndDate" type="date"/>
+                                <span asp-validation-for="Input.SaleEndDate" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </section>
+
+            <section class="ruled-card__cell bake-choices" aria-labelledby="cat-shop-heading">
+                <h2 id="cat-shop-heading" class="h5">In the shop</h2>
+                <div>
+                <div class="ruled-card__head">
+                    <div>
+                        <label class="fw-semibold" asp-for="Input.RollingPricingEnabled">Cheaper when they buy more</label>
+                        <div class="small text-muted">Charge less for each extra one after the first few.</div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" asp-for="Input.RollingPricingEnabled" role="switch"/>
+                    </div>
+                </div>
+
+                <div id="rolling-details" class="mt-3">
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label small" asp-for="Input.RollingPriceStartQuantity">Full price for first</label>
+                            <div class="input-group input-group-sm">
+                                <input class="form-control tabular-nums"
+                                       asp-for="Input.RollingPriceStartQuantity"
+                                       type="number" min="1" max="99" inputmode="numeric"/>
+                            </div>
+                            <span asp-validation-for="Input.RollingPriceStartQuantity" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small" asp-for="Input.RollingAdditionalPrice">Each extra one after that</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text">$</span>
+                                <input class="form-control tabular-nums"
+                                       asp-for="Input.RollingAdditionalPrice"
+                                       asp-format="{0:0.00}"
+                                       type="number" step="0.01" min="0.01" inputmode="decimal"/>
+                            </div>
+                            <span asp-validation-for="Input.RollingAdditionalPrice" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <div id="rolling-preview" class="rolling-preview mt-3" aria-live="polite" hidden>
+                        <div class="rolling-preview-title">What customers pay</div>
+                        <p id="rolling-preview-summary" class="small mb-2"></p>
+                        <ul id="rolling-preview-tiers" class="rolling-preview-tiers list-unstyled mb-0"></ul>
+                    </div>
+                </div>
+                </div>
+                <div class="ruled-card__head">
+                    <div>
+                        <label class="fw-semibold" asp-for="Input.IsFavorite">Customer favorite</label>
+                        <div class="small text-muted">Show it on the homepage. You can pick up to 5.</div>
+                        <div class="text-danger small" asp-validation-for="Input.IsFavorite"></div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" asp-for="Input.IsFavorite" role="switch"/>
+                    </div>
+                </div>
+                <div class="ruled-card__head">
+                    <div>
+                        <label class="fw-semibold" asp-for="Input.IsArchived">Archive</label>
+                        <div class="small text-muted">Hidden from the catalog and requests. Always on without a photo.</div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" asp-for="Input.IsArchived" role="switch"/>
+                    </div>
+                </div>
+                <details class="bake-seasons" open="@(Model.Input.SeasonKeys.Count > 0)">
+                    <summary>
+                        <span class="fw-semibold">Seasonal bake?</span>
+                        <span class="small text-muted bake-seasons__all-year">All year</span>
+                        <span class="small text-accent fw-semibold bake-seasons__seasonal">Seasonal</span>
+                    </summary>
+                    <p class="small text-muted mt-3 mb-3">It archives itself outside the seasons you tick.</p>
+                    <div class="row g-2">
+                        @foreach (Season season in Seasons.All)
+                        {
+                            string seasonId = $"season-{season.Key}";
+                            <div class="col-sm-6">
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           id="@seasonId"
+                                           name="Input.SeasonKeys"
+                                           value="@season.Key"
+                                           checked="@Model.Input.SeasonKeys.Contains(season.Key)"/>
+                                    <label class="form-check-label" for="@seasonId">
+                                        @season.Name
+                                        <span class="d-block small text-muted">@Format.DateRange(Model.SeasonDates.CurrentOrNext(season, Model.Today))</span>
+                                    </label>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </details>
+            </section>
+        </div>
+
+        <section class="ruled-card__row" aria-labelledby="cat-recipe-heading">
+            <h2 id="cat-recipe-heading" class="h5 mb-1">Recipe <span class="text-muted fw-normal small">(optional)</span></h2>
+            <p class="small text-muted mb-3">Only you see this. It goes in your <a class="m-link" asp-page="/Owner/Cookbook">cookbook</a> and on the <a class="m-link" asp-page="/Owner/Planner">bake list</a>.</p>
+            <partial name="_RecipeEditor" model="Model.Recipe"/>
+        </section>
+
+        <section class="ruled-card__row" aria-labelledby="cat-allergens-heading">
+            <h2 id="cat-allergens-heading" class="h5 mb-1">Allergens &amp; details</h2>
+            <p class="small text-muted mb-3">Customers see these on the order page.</p>
+            @if (Model.CanDescribe)
+            {
+                <partial name="_AllergenHelper"/>
+            }
+            <div class="bake-details">
+                <div>
+                    <label class="form-label" asp-for="Input.Allergens">Allergens</label>
+                    <input class="form-control" asp-for="Input.Allergens" maxlength="500" placeholder="e.g. Wheat, Milk, Eggs, Tree Nuts (or None)"/>
+                    <span asp-validation-for="Input.Allergens" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label class="form-label" asp-for="Input.Ingredients">Ingredients list <span class="text-muted fw-normal">(optional)</span></label>
+                    <textarea class="form-control" asp-for="Input.Ingredients" rows="2" maxlength="2000"
+                              placeholder="e.g. Unbleached flour, butter, brown sugar, milk, eggs, cinnamon, cream cheese..."></textarea>
+                    <span asp-validation-for="Input.Ingredients" class="text-danger small"></span>
+                </div>
+            </div>
+        </section>
     </div>
 
     <div class="save-bar">
-        <a class="btn btn-outline-primary" asp-page="/Owner/Products">Cancel</a>
         <button class="btn btn-primary" type="submit">@(isNew ? "Add this bake" : "Save changes")</button>
+        <a class="btn btn-outline-primary" asp-page="/Owner/Products">Cancel</a>
     </div>
 </form>
 
 @section Scripts {
     <script src="~/lib/sortablejs/Sortable.min.js"></script>
+    <script src="~/js/reorder.js" asp-append-version="true"></script>
     <script src="~/js/product-rolling-pricing.js" asp-append-version="true"></script>
     <script src="~/js/product-ingredients.js" asp-append-version="true"></script>
     <script src="~/js/product-edit.js" asp-append-version="true" defer></script>

@@ -8,8 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
-/// <summary>Recipes to follow while baking, one at a time: everything for a pickup date, or a single bake.</summary>
-public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns runs, OrderCustomers customers) : PageModel
+/// <summary>A recipe to follow while baking, in big text: one ticket of a pickup date, or everything in a single bake.</summary>
+public class KitchenModel(StoreDbContext db, StoreCalendar calendar, OrderCustomers customers) : PageModel
 {
     public const int MaxRolls = 1000;
     public const int NoteLimit = 300;
@@ -25,12 +25,9 @@ public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns 
     [BindProperty(SupportsGet = true)]
     public int? Rolls { get; set; }
 
-    /// <summary>The ticket to open at, such as "part-3".</summary>
+    /// <summary>The ticket to show for <see cref="Date"/>, or to open at for a <see cref="Bake"/>, such as "part-3".</summary>
     [BindProperty(SupportsGet = true)]
     public string? At { get; set; }
-
-    /// <summary>Null for a single bake, which isn't for a date.</summary>
-    public PickupRun? Run { get; private set; }
 
     public string? BakeName { get; private set; }
     public IReadOnlyList<BakeTicket> Tickets { get; private set; } = [];
@@ -38,16 +35,8 @@ public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns 
     /// <summary>What customers wrote about the bakes a ticket is for, by its key.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<CustomerNotes>> Notes { get; private set; } = new Dictionary<string, IReadOnlyList<CustomerNotes>>();
 
-    /// <summary>What customers wrote about <see cref="Others"/>.</summary>
-    public IReadOnlyList<CustomerNotes> OtherNotes { get; private set; } = [];
-
-    /// <summary>Ordered, but not in the catalog, so there is no recipe to show.</summary>
-    public IReadOnlyList<string> Others { get; private set; } = [];
-
     /// <summary>What this device remembers the ticks under. Those of a single bake are gone the next day.</summary>
     public string TicksKey => Bake is null ? Format.Iso(Date!.Value) : $"bake-{Bake}-{Format.Iso(calendar.Today)}";
-
-    public static string AnchorOf(BakeTicket ticket) => $"{(ticket.Kind is null ? "bake" : "part")}-{ticket.SourceId}";
 
     public async Task<IActionResult> OnGetAsync()
     {
@@ -64,33 +53,32 @@ public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns 
             return Page();
         }
 
-        if (Date is null)
+        if (Date is not { } date)
         {
             return RedirectToPage("/Owner/Planner");
         }
 
-        Run = await runs.LoadAsync(Date, PickupStep.Bake);
         List<Order> orders = await db.Orders.AsNoTracking()
             .Include(o => o.Items)
-            .Where(o => o.PickupDate == Date && o.PaymentStatus == PaymentStatuses.Paid)
+            .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid)
             .ToListAsync();
         List<OrderItem> items = orders.SelectMany(o => o.Bakes).ToList();
         List<int> ids = items.Select(i => i.ProductId).OfType<int>().Distinct().ToList();
         List<Product> bakes = await Recipes().Where(p => ids.Contains(p.Id)).ToListAsync();
-        Tickets = BakeTickets.Build(bakes
-            .Select(b => (Bake: b, Rolls: items.Where(i => i.ProductId == b.Id).Sum(i => i.Quantity)))
-            .OrderByDescending(b => b.Rolls).ThenBy(b => b.Bake.Name), isKitchen: true);
+        Tickets = BakeTickets.Build(bakes.Select(b => (b, items.Where(i => i.ProductId == b.Id).Sum(i => i.Quantity))))
+            .Where(t => t.Anchor == At)
+            .ToList();
+        if (Tickets.Count == 0)
+        {
+            return RedirectToPage("/Owner/Planner", new { date = Format.Iso(date) }); // its orders were cancelled, or the recipe changed
+        }
+
         Dictionary<int, OrderCustomer> people = await customers.FindAsync(orders);
         Notes = Tickets.ToDictionary(t => t.Key, t =>
         {
             HashSet<int> inIt = t.Kind is null ? [t.SourceId] : bakes.Where(b => t.For.Any(f => f.Bake == b.Name)).Select(b => b.Id).ToHashSet();
             return BakeNotes.Of(orders, people, i => i.ProductId is { } bakeId && inIt.Contains(bakeId));
         });
-        OtherNotes = BakeNotes.Of(orders, people, i => bakes.All(b => b.Id != i.ProductId));
-        Others = items.Where(i => bakes.All(b => b.Id != i.ProductId))
-            .GroupBy(i => i.ProductName.Trim(), StringComparer.OrdinalIgnoreCase)
-            .Select(g => $"{g.Sum(i => i.Quantity)} {g.Key}")
-            .ToList();
         return Page();
     }
 
@@ -135,5 +123,6 @@ public class KitchenModel(StoreDbContext db, StoreCalendar calendar, PickupRuns 
     private IQueryable<Product> Recipes() => db.Products.AsNoTracking()
         .Include(p => p.RecipeIngredients)
         .Include(p => p.Parts).ThenInclude(p => p.Lines)
+        .Include(p => p.PartLinks)
         .AsSplitQuery();
 }

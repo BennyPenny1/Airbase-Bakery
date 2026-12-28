@@ -57,6 +57,46 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
     /// <summary>The day it was at the bakery.</summary>
     public DateOnly DayOf(DateTimeOffset moment) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, GetTimeZone()).DateTime);
 
+    private SeasonCalendar? seasons;
+
+    /// <summary>When each season runs, with the owner's changes.</summary>
+    public async Task<SeasonCalendar> GetSeasonsAsync(CancellationToken cancellationToken = default) =>
+        seasons ??= new SeasonCalendar(await db.SeasonShifts.AsNoTracking().ToListAsync(cancellationToken));
+
+    /// <summary>Moves the season's run that is on now, or the next one, and every later year's by as many days.</summary>
+    public async Task SaveSeasonDatesAsync(Season season, SeasonDates dates, CancellationToken cancellationToken = default)
+    {
+        SeasonCalendar before = await GetSeasonsAsync(cancellationToken);
+        DateOnly today = Today;
+        (DateOnly oldStart, SeasonDates usual) = (before.CurrentOrNext(season, today).Start, before.UsualFor(season, today));
+        SeasonShift? shift = await db.SeasonShifts.SingleOrDefaultAsync(s => s.SeasonKey == season.Key, cancellationToken);
+        if (dates == usual)
+        {
+            if (shift is not null)
+            {
+                db.SeasonShifts.Remove(shift);
+            }
+        }
+        else
+        {
+            if (shift is null)
+            {
+                db.SeasonShifts.Add(shift = new SeasonShift { SeasonKey = season.Key });
+            }
+
+            (shift.StartDays, shift.EndDays) = (dates.Start.DayNumber - usual.Start.DayNumber, dates.End.DayNumber - usual.End.DayNumber);
+        }
+
+        // It is still the same run, so its message must not go out a second time.
+        if (await db.SeasonMessages.SingleOrDefaultAsync(m => m.SeasonKey == season.Key && m.SentForRun == oldStart, cancellationToken) is { } sent)
+        {
+            sent.SentForRun = dates.Start;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        seasons = null;
+    }
+
     public async Task<int> GetNoticeDaysAsync(CancellationToken cancellationToken = default) =>
         (await db.StoreSettings.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken))
         ?.MinimumNoticeDays ??

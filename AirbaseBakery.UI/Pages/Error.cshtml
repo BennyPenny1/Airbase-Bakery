@@ -1,39 +1,37 @@
 @page
+@using AirbaseBakery.UI.Controllers
 @model ErrorModel
 @{
-    ViewData["Title"] = Model.IsMissingPage ? "Page not found" : "Error";
+    (string title, string text) = Model switch
+    {
+        { IsMissingPage: true } => ("Page not found", "The link may be old or mistyped."),
+        { IsTooManyTries: true } => ("Too many tries", "Nothing was sent. Please wait 10 minutes, then try again."),
+        _ => ("Something went wrong", "Sorry about that. Please try again in a moment.")
+    };
+    ViewData["Title"] = title;
 }
 
-<div class="mx-auto my-4 narrow-page">
-    <div class="panel ld-card text-center py-5 px-4">
-        <div class="mb-3">
-            <partial name="/Pages/Shared/Partials/_Badge.cshtml"
-                     model='new BadgeModel("Oops", Variant: "wine")'/>
+<section class="error-page">
+    @if (Model.PhotoPath is not null)
+    {
+        @* A roll from above is the zero of 404. *@
+        <div class="error-page__number" aria-hidden="true">
+            @if (Model.IsMissingPage)
+            {
+                <span>4</span>
+            }
+            <img src="@MediaController.MediaUrl(Model.PhotoPath, 480)" width="480" height="480" alt=""/>
+            @if (Model.IsMissingPage)
+            {
+                <span>4</span>
+            }
         </div>
-        @if (Model.IsMissingPage)
-        {
-            <h1 class="h3 mb-3">Page not found</h1>
-            <p class="mb-4">There&rsquo;s nothing at this address. The link may be old or mistyped.</p>
-        }
-        else if (Model.IsTooManyTries)
-        {
-            <h1 class="h3 mb-3">Too many tries</h1>
-            <p class="mb-4">Nothing was sent this time. Please wait 10 minutes, then try again.</p>
-        }
-        else
-        {
-            <h1 class="h3 mb-3">Something went wrong</h1>
-            <p class="mb-4">Sorry about that &mdash; we couldn&rsquo;t complete your request. Please try again in a moment.</p>
-        }
-        @if (Model.ShowRequestId)
-        {
-            <p class="small mb-4">
-                Reference: <code class="text-break">@Model.RequestId</code>
-            </p>
-        }
-        <div class="d-flex justify-content-center">
-            <partial name="/Pages/Shared/Partials/_Button.cshtml"
-                     model='new ButtonModel("Return home", Variant: "primary", AspPage: "/Index")'/>
-        </div>
-    </div>
-</div>
+    }
+    <h1 class="h3 mb-2">@title</h1>
+    <p class="mb-4">@text</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="small mb-4">Reference: <code class="text-break">@Model.RequestId</code></p>
+    }
+    <a class="m-link fw-bold" asp-page="/Index">Return home</a>
+</section>

@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
@@ -20,11 +19,18 @@ public class OrdersModel(
     StripeRefunds stripeRefunds,
     StripePaymentIntents stripe,
     OrderConfirmationService confirmations,
-    PickupScheduleService schedule,
-    CartCookie cart,
     PickupReminders reminders) : PageModel
 {
     public List<Order> Orders { get; private set; } = [];
+
+    /// <summary>The orders on this page of the list. One waiting for payment through a price link is in the panel at the top instead.</summary>
+    public List<Order> Shown { get; private set; } = [];
+
+    /// <summary>The first order on this page that is over, when they have upcoming ones too: "Past orders" goes before it.</summary>
+    public Order? FirstPast { get; private set; }
+
+    public ListPager Pager { get; private set; } = new(1, 0);
+
     public Dictionary<int, (bool CanSelfRefund, DateOnly? Deadline)> RefundEligibility { get; private set; } = [];
     public Dictionary<int, string> ConfirmationCodes { get; private set; } = [];
     /// <summary>Bought later for the same date: the order it is picked up with.</summary>
@@ -41,7 +47,6 @@ public class OrdersModel(
 
     /// <summary>Custom requests still waiting for a price.</summary>
     public List<CustomRequest> OpenRequests { get; private set; } = [];
-    public bool HasOpenPickupDate { get; private set; }
 
     /// <summary>When reminders come for their next pickup. Null when they're off.</summary>
     public string? ReminderTimes { get; private set; }
@@ -52,7 +57,7 @@ public class OrdersModel(
     private static bool Upcoming(Order order) =>
         order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Pending && FulfillmentStatuses.Open.Contains(order.FulfillmentStatus);
 
-    public async Task OnGetAsync(CancellationToken cancellationToken = default)
+    public async Task OnGetAsync(int pg = 1, CancellationToken cancellationToken = default)
     {
         string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(customerId))
@@ -65,9 +70,8 @@ public class OrdersModel(
         Orders = (await db.Orders
                 .Include(o => o.Items)
                 // Checkouts that were never paid for aren't orders.
-                .Where(o => o.CustomerId == customerId && (o.PaymentStatus != PaymentStatuses.Expired || o.IsCustomOrder))
+                .Where(o => o.CustomerId == customerId && (o.IsCustomOrder || (o.PaymentStatus != PaymentStatuses.Expired && o.PaymentStatus != PaymentStatuses.Pending)))
                 .OrderByDescending(o => o.Id)
-                .Take(50)
                 .ToListAsync(cancellationToken))
             // The next pickup first, then the ones that are over, newest first.
             .OrderBy(o => Upcoming(o) ? o.PickupDate.DayNumber : int.MaxValue)
@@ -88,7 +92,15 @@ public class OrdersModel(
             }
         }
 
-        foreach (Order order in Orders)
+        QuoteTokens = await db.CustomRequests.AsNoTracking()
+            .Where(r => r.Status == CustomRequestStatuses.Quoted && r.OrderId != null && r.QuoteToken != null && r.Order!.CustomerId == customerId)
+            .ToDictionaryAsync(r => r.OrderId!.Value, r => r.QuoteToken!, cancellationToken);
+        List<Order> cards = Orders.Where(o => !QuoteTokens.ContainsKey(o.Id)).ToList();
+        Pager = new ListPager(pg, cards.Count);
+        Shown = cards.Skip(Pager.Skip).Take(DataGrid.PageSize).ToList();
+        FirstPast = cards.Any(Upcoming) ? Shown.FirstOrDefault(o => !Upcoming(o)) : null;
+
+        foreach (Order order in Shown)
         {
             RefundEligibility[order.Id] = await stripeRefunds.GetSelfRefundEligibilityAsync(order, cancellationToken, deadlines);
             if (order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Refunded)
@@ -98,12 +110,9 @@ public class OrdersModel(
             }
         }
 
-        List<int> ids = Orders.Select(o => o.Id).ToList();
-        RequestKinds = await RequestNames.OfAsync(db, Orders, cancellationToken);
+        List<int> ids = Shown.Select(o => o.Id).ToList();
+        RequestKinds = await RequestNames.OfAsync(db, Shown, cancellationToken);
         Reviewed = (await db.Testimonials.Where(t => t.OrderId != null && ids.Contains(t.OrderId.Value)).Select(t => t.OrderId!.Value).ToListAsync(cancellationToken)).ToHashSet();
-        QuoteTokens = await db.CustomRequests.AsNoTracking()
-            .Where(r => r.Status == CustomRequestStatuses.Quoted && r.OrderId != null && r.QuoteToken != null && r.Order!.CustomerId == customerId)
-            .ToDictionaryAsync(r => r.OrderId!.Value, r => r.QuoteToken!, cancellationToken);
         OpenRequests = await db.CustomRequests.AsNoTracking()
             .Where(r => r.Status == CustomRequestStatuses.New && r.CustomerId == customerId)
             .OrderBy(r => r.Id)
@@ -111,61 +120,6 @@ public class OrdersModel(
 
         HasPickup = Orders.Any(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) && o.PickupDate >= calendar.Today);
         ReminderTimes = HasPickup ? PickupReminders.Describe(await reminders.ChoiceAsync(customerId, cancellationToken)) : null;
-        HasOpenPickupDate = Orders.Count > 0 && await NextOpenDateAsync(cancellationToken) is not null;
-    }
-
-    private async Task<PickupDaySnapshot?> NextOpenDateAsync(CancellationToken cancellationToken) =>
-        (await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false, cancellationToken: cancellationToken))
-        .FirstOrDefault(d => d.IsOrderable);
-
-    /// <summary>Puts a past order's flavors in the cart for the next open pickup date, as far as they're available.</summary>
-    public async Task<IActionResult> OnPostOrderAgainAsync(int id, CancellationToken cancellationToken = default)
-    {
-        string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        Order? order = await db.Orders.AsNoTracking()
-            .Include(o => o.Items)
-            .FirstOrDefaultAsync(o => o.Id == id && o.CustomerId == customerId && !o.IsCustomOrder, cancellationToken);
-        if (order is null)
-        {
-            return NotFound();
-        }
-
-        schedule.CurrentCustomerId = customerId;
-        if (await NextOpenDateAsync(cancellationToken) is not { } day)
-        {
-            TempData.Error("No pickup date is open right now. You can request a custom bake instead.");
-            return RedirectToPage();
-        }
-
-        var missing = new List<string>();
-        bool added = false;
-        foreach (OrderItem wanted in order.Items)
-        {
-            PickupDayItemSnapshot? item = day.Items.FirstOrDefault(i => i.Product.Id == wanted.ProductId);
-            int inCart = cart.Read(day.PickupDay.Date).GetValueOrDefault(item?.Product.Id ?? 0);
-            int quantity = item is null || item.IsSoldOut ? 0 : Math.Min(CartLimits.RoundUp(inCart + wanted.Quantity, item.Product.QuantityStep), item.MaxOrderableQuantity) - inCart;
-            if (quantity > 0)
-            {
-                cart.Set(day.PickupDay.Date, item!.Product.Id, inCart + quantity);
-                added = true;
-            }
-
-            if (quantity < wanted.Quantity)
-            {
-                missing.Add(wanted.ProductName);
-            }
-        }
-
-        if (!added)
-        {
-            TempData.Error($"None of those flavors can be added for {Format.Date(day.PickupDay.Date)}.");
-            return RedirectToPage();
-        }
-
-        TempData.Success(missing.Count == 0
-            ? $"Your order is in the cart for {Format.Date(day.PickupDay.Date)}."
-            : $"Added for {Format.Date(day.PickupDay.Date)}. Not everything is available on this pickup date: {string.Join(", ", missing)}.");
-        return RedirectToPage("/Cart");
     }
 
     public async Task<IActionResult> OnPostSelfRefundAsync(int id, CancellationToken cancellationToken = default)

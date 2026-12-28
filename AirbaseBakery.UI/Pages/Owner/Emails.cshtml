@@ -2,6 +2,7 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
 @inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model AirbaseBakery.UI.Pages.Owner.EmailsModel
 @inject EmailBrand Brand
@@ -20,6 +21,64 @@
         : Model.Compose.PickupDayId is { } dayId && Model.PaidRecipients.TryGetValue(dayId, out string? paid)
             ? paid
             : "customers with paid orders";
+    List<PickupSubscriber> people = Model.Subscribers.OrderByDescending(s => s.SubscribedAt).ToList();
+    List<EmailCampaign> sent = Model.Campaigns.OrderByDescending(c => c.SentAt ?? c.CreatedAt).ToList();
+
+    async Task Person(PickupSubscriber sub)
+    {
+        <tr data-email="@sub.Email.ToLowerInvariant()" data-since="@sub.SubscribedAt.ToUnixTimeSeconds()">
+            <td>
+                <strong class="text-break">@sub.Email</strong>
+                @if (!string.IsNullOrWhiteSpace(sub.Name))
+                {
+                    <div class="small text-muted">@sub.Name</div>
+                }
+                @if (!sub.IsSubscribed)
+                {
+                    <div class="small text-muted">@(sub.UnsubscribedAt is null ? "Has an account. Gets offers, but no pickup alerts" : "Unsubscribed, so they get no emails")</div>
+                }
+            </td>
+            <td class="text-nowrap tabular-nums">@Format.PlainDate(DateOnly.FromDateTime(Clock.Local(sub.SubscribedAt).DateTime))</td>
+            <td class="text-md-end">
+                @if (sub.UnsubscribedAt is null)
+                {
+                    <form method="post" asp-page-handler="RemoveSubscriber" asp-route-id="@sub.Id">
+                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Stop emailing @sub.Email? They can sign up again themselves.">Remove</button>
+                    </form>
+                }
+            </td>
+        </tr>
+    }
+
+    async Task Sent(EmailCampaign c)
+    {
+        <tr data-subject="@c.Subject.ToLowerInvariant()" data-sent="@((c.SentAt ?? c.CreatedAt).ToUnixTimeSeconds())" data-reached="@c.SentCount">
+            <td>
+                <strong class="text-break">@c.Subject</strong>
+                <div class="small text-muted tabular-nums">
+                    @(c.Audience switch { CampaignAudiences.PaidCustomers => "Paid customers", CampaignAudiences.Everyone => "Everyone", _ => "People who signed up" })@(c.PickupDay is not null ? $" · {Format.Date(c.PickupDay.Date)}" : null)
+                </div>
+                @if (!string.IsNullOrWhiteSpace(c.ErrorSummary))
+                {
+                    <div class="small text-danger">@c.ErrorSummary</div>
+                }
+                @if (Model.CanSendRest(c))
+                {
+                    <form method="post" asp-page-handler="SendRest" asp-route-id="@c.Id" class="mt-2">
+                        <button type="submit" class="btn btn-outline-primary btn-sm" data-confirm="Send this email to everyone it hasn't reached? Nobody gets it twice.">Send to the rest</button>
+                    </form>
+                }
+            </td>
+            <td class="tabular-nums">@Format.Timestamp(Clock.Local(c.SentAt ?? c.CreatedAt))</td>
+            <td class="tabular-nums">
+                emailed @c.SentCount of @c.RecipientCount@(c.PhoneCount > 0 ? $" · {Format.Count(c.PhoneCount.Value, "phone")}" : null)
+                @if (c.Status != CampaignStatuses.Sent)
+                {
+                    <span class="status-pill status-@c.Status">@(c.Status == CampaignStatuses.PartialFailure ? "Some not sent" : "Not sent")</span>
+                }
+            </td>
+        </tr>
+    }
 }
 
 <partial name="_OwnerNav"/>
@@ -27,11 +86,11 @@
 
 @if (!Model.EmailConfigured)
 {
-    <p class="alert alert-warning">Email isn't set up yet, so nothing can be sent. Ask whoever looks after the site to connect it.</p>
+    <p class="alert alert-warning mb-4"><strong class="alert__title">Email isn't set up yet, so nothing can be sent.</strong> Ask whoever looks after the site to connect it.</p>
 }
 
 <!-- Visual Email Builder + Live Preview -->
-<form method="post" enctype="multipart/form-data" id="email-studio-form" data-warn-unsaved class="row g-4 mb-5">
+<form method="post" enctype="multipart/form-data" id="email-studio-form" data-warn-unsaved class="row g-4 mb-4">
     <div class="col-lg-6">
         <div class="panel h-100">
             <h2 class="h5 mb-1">Write your message</h2>
@@ -103,14 +162,14 @@
                         }
                     </div>
                 }
-                <input class="form-control form-control-sm" asp-for="Compose.UploadedHeroImage" type="file" aria-label="Choose a photo" accept="image/png,image/jpeg" id="studio-hero-upload" data-frame="16/9" data-puts-back="#studio-prev-hero, #studio-hero-selected, [data-studio-hero]"/>
+                <input class="form-control" asp-for="Compose.UploadedHeroImage" type="file" aria-label="Choose a photo" accept="image/png,image/jpeg" id="studio-hero-upload" data-frame="16/9" data-puts-back="#studio-prev-hero, #studio-hero-selected, [data-studio-hero]"/>
                 <span asp-validation-for="Compose.UploadedHeroImage" class="text-danger small"></span>
             </div>
 
             <div class="row g-2 mb-4">
                 <div class="col-sm-6">
-                    <label class="form-label small" asp-for="Compose.CtaLabel" for="studio-cta">Button says</label>
-                    <input class="form-control form-control-sm" asp-for="Compose.CtaLabel" id="studio-cta"/>
+                    <label class="form-label" asp-for="Compose.CtaLabel" for="studio-cta">Button says</label>
+                    <input class="form-control" asp-for="Compose.CtaLabel" id="studio-cta"/>
                 </div>
                 <div class="col-sm-6" id="studio-date-options" hidden="@(Model.Compose.PickupDayId is null)">
                     <div class="form-check" data-studio-audience="@CampaignAudiences.Subscribers" hidden="@forPaidCustomers">
@@ -133,8 +192,8 @@
             }
 
             <div class="studio-test-box mb-3">
-                <label class="form-label small mb-1" asp-for="Compose.TestRecipient">Send a test email first</label>
-                <div class="input-group input-group-sm">
+                <label class="form-label" asp-for="Compose.TestRecipient">Send a test email first</label>
+                <div class="input-group">
                     <input class="form-control" asp-for="Compose.TestRecipient" type="email" placeholder="you@example.com"/>
                     <button type="submit" asp-page-handler="SendTest" class="btn btn-outline-primary" disabled="@(!Model.EmailConfigured)">Send test</button>
                 </div>
@@ -143,7 +202,7 @@
 
             <button type="submit"
                     asp-page-handler="SendCampaign"
-                    class="btn btn-primary btn-lg w-100 d-inline-flex align-items-center justify-content-center gap-2"
+                    class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2"
                     id="studio-send"
                     data-confirm="Send this to @recipients?">
                 <icon name="send" size="17"/>
@@ -156,12 +215,12 @@
         <div class="studio-preview-wrap">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <span class="small fw-semibold text-muted">What they'll see</span>
-                <div class="btn-group btn-group-sm" role="group" aria-label="Preview width">
-                    <button type="button" class="btn btn-outline-secondary active" data-preview-width="desktop">Computer</button>
-                    <button type="button" class="btn btn-outline-secondary" data-preview-width="mobile">Phone</button>
+                <div class="segmented-control" role="group" aria-label="Preview width">
+                    <button type="button" class="seg-btn active" data-preview-width="desktop">Computer</button>
+                    <button type="button" class="seg-btn" data-preview-width="mobile">Phone</button>
                 </div>
             </div>
-            <p class="small text-muted mb-2">The logo comes from <a asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; logos</a>, and the tagline from <a asp-page="/Owner/SiteContent" asp-fragment="copy-shared">Content &amp; photos</a>.</p>
+            <p class="small text-muted mb-2">The logo comes from <a class="m-link" asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; logos</a>, and the tagline from <a class="m-link" asp-page="/Owner/SiteContent" asp-fragment="copy-shared">Content &amp; photos</a>.</p>
             <div class="studio-preview-shell" id="studio-preview-shell">
                 <div class="studio-preview-subject">
                     <span class="text-muted">Subject:</span> <strong id="studio-prev-subject">@Model.Compose.Subject</strong>
@@ -235,7 +294,7 @@
 
 <!-- Subscribers + Campaign History -->
 <div class="row g-4" id="subscribers">
-    <div class="col-xl-5">
+    <div class="col-xl-6">
         <section class="panel h-100">
             <h2 class="h5 mb-1">Who gets your emails (@Model.ActiveSubscriberCount)</h2>
             <p class="small text-muted mb-3">People who asked to hear about new pickup dates.</p>
@@ -243,13 +302,13 @@
             <form method="post" asp-page-handler="AddSubscriber" asp-fragment="subscribers" class="row g-2 mb-3">
                 <div class="col-12 col-sm-6">
                     <label class="visually-hidden" asp-for="NewSubscriber.Email">Subscriber email</label>
-                    <input class="form-control form-control-sm" asp-for="NewSubscriber.Email" type="email" placeholder="Email address" required/>
+                    <input class="form-control" asp-for="NewSubscriber.Email" type="email" placeholder="Email address" required/>
                     <span asp-validation-for="NewSubscriber.Email" class="text-danger small"></span>
                 </div>
                 <div class="col-12 col-sm-6 d-flex gap-1">
                     <label class="visually-hidden" asp-for="NewSubscriber.Name">Name</label>
-                    <input class="form-control form-control-sm" asp-for="NewSubscriber.Name" placeholder="Name (optional)"/>
-                    <button type="submit" class="btn btn-primary btn-sm flex-shrink-0">Add</button>
+                    <input class="form-control" asp-for="NewSubscriber.Name" placeholder="Name (optional)"/>
+                    <button type="submit" class="btn btn-primary flex-shrink-0">Add</button>
                 </div>
             </form>
 
@@ -259,30 +318,36 @@
             }
             else
             {
-                <ul class="list-unstyled mb-3 studio-people">
-                    @foreach (PickupSubscriber sub in Model.Subscribers)
-                    {
-                        <li class="studio-row">
-                            <div class="studio-row-text">
-                                <div class="small fw-semibold">@sub.Email</div>
-                                @if (!string.IsNullOrWhiteSpace(sub.Name))
-                                {
-                                    <div class="small text-muted">@sub.Name</div>
-                                }
-                                @if (!sub.IsSubscribed)
-                                {
-                                    <div class="small text-muted">@(sub.UnsubscribedAt is null ? "Has an account. Gets offers, but no pickup alerts" : "Unsubscribed, so they get no emails")</div>
-                                }
-                            </div>
-                            @if (sub.UnsubscribedAt is null)
+                <div id="people" data-grid class="mb-3">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0 stack-table" data-page-size="@DataGrid.PageSize">
+                            <thead>
+                            <tr>
+                                <partial name="Partials/_GridHead" model="@(new GridHead("email", "Email"))"/>
+                                <partial name="Partials/_GridHead" model="@(new GridHead("since", "Since", BiggestFirst: true, Chosen: true))"/>
+                                <th scope="col"><span class="visually-hidden">Actions</span></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (PickupSubscriber sub in people.Take(DataGrid.PageSize))
                             {
-                                <form method="post" asp-page-handler="RemoveSubscriber" asp-route-id="@sub.Id">
-                                    <button type="submit" class="btn btn-link btn-sm text-danger p-0" data-confirm="Stop emailing @sub.Email? They can sign up again themselves.">Remove</button>
-                                </form>
+                                await Person(sub);
                             }
-                        </li>
-                    }
-                </ul>
+                            </tbody>
+                        </table>
+                    </div>
+                    <template data-grid-older>
+                        <table>
+                            <tbody>
+                            @foreach (PickupSubscriber sub in people.Skip(DataGrid.PageSize))
+                            {
+                                await Person(sub);
+                            }
+                            </tbody>
+                        </table>
+                    </template>
+                    <partial name="Partials/_GridPager" model="people.Count"/>
+                </div>
                 <a class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" asp-page-handler="ExportSubscribersCsv">
                     <icon name="download" size="15"/>
                     <span>Download the list</span>
@@ -291,7 +356,7 @@
         </section>
     </div>
 
-    <div class="col-xl-7">
+    <div class="col-xl-6">
         <section class="panel h-100" id="sent">
             <h2 class="h5 mb-1">What you've sent</h2>
             @if (Model.Campaigns.Count == 0)
@@ -300,34 +365,36 @@
             }
             else
             {
-                <ul class="list-unstyled mb-0">
-                    @foreach (EmailCampaign c in Model.Campaigns)
-                    {
-                        <li class="studio-row">
-                            <div class="studio-row-text">
-                                <div class="fw-semibold small">@c.Subject</div>
-                                <div class="small text-muted tabular-nums">
-                                    @(c.Audience switch { CampaignAudiences.PaidCustomers => "Paid customers", CampaignAudiences.Everyone => "Everyone", _ => "People who signed up" })@(c.PickupDay is not null ? $" · {Format.Date(c.PickupDay.Date)}" : null)
-                                </div>
-                                <div class="small text-muted tabular-nums">@Format.Timestamp(Clock.Local(c.SentAt ?? c.CreatedAt)) · emailed @c.SentCount of @c.RecipientCount@(c.PhoneCount > 0 ? $" · {Format.Count(c.PhoneCount.Value, "phone")}" : null)</div>
-                                @if (!string.IsNullOrWhiteSpace(c.ErrorSummary))
-                                {
-                                    <div class="small text-danger">@c.ErrorSummary</div>
-                                }
-                                @if (Model.CanSendRest(c))
-                                {
-                                    <form method="post" asp-page-handler="SendRest" asp-route-id="@c.Id" class="mt-2">
-                                        <button type="submit" class="btn btn-outline-primary btn-sm" data-confirm="Send this email to everyone it hasn't reached? Nobody gets it twice.">Send to the rest</button>
-                                    </form>
-                                }
-                            </div>
-                            @if (c.Status != CampaignStatuses.Sent)
+                <div id="sent-emails" data-grid>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0 stack-table" data-page-size="@DataGrid.PageSize">
+                            <thead>
+                            <tr>
+                                <partial name="Partials/_GridHead" model="@(new GridHead("subject", "Subject"))"/>
+                                <partial name="Partials/_GridHead" model="@(new GridHead("sent", "Sent", BiggestFirst: true, Chosen: true))"/>
+                                <partial name="Partials/_GridHead" model="@(new GridHead("reached", "Reached", BiggestFirst: true))"/>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (EmailCampaign c in sent.Take(DataGrid.PageSize))
                             {
-                                <span class="status-pill status-@c.Status">@(c.Status == CampaignStatuses.PartialFailure ? "Some not sent" : "Not sent")</span>
+                                await Sent(c);
                             }
-                        </li>
-                    }
-                </ul>
+                            </tbody>
+                        </table>
+                    </div>
+                    <template data-grid-older>
+                        <table>
+                            <tbody>
+                            @foreach (EmailCampaign c in sent.Skip(DataGrid.PageSize))
+                            {
+                                await Sent(c);
+                            }
+                            </tbody>
+                        </table>
+                    </template>
+                    <partial name="Partials/_GridPager" model="sent.Count"/>
+                </div>
             }
         </section>
     </div>
@@ -337,4 +404,5 @@
 
 @section Scripts {
     <script src="~/js/email-studio.js" asp-append-version="true"></script>
+    <script src="~/js/data-grid.js" asp-append-version="true" defer></script>
 }

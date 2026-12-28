@@ -77,6 +77,36 @@ public class OwnerCatalogTests
         (await PhotoStatusAsync(factory, bake.ImagePath!)).Should().Be(HttpStatusCode.OK);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TheCircleFollowsANewMainPhotoUnlessItHasItsOwn(bool framedFromMain)
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        byte[] png = await TestIcons.PngAsync();
+        Dictionary<string, string> fields = Bake();
+        await owner.PostMultipartAsync(Editor, fields, ("Input.NewMedia", png, "main.png"));
+        int id = await factory.QueryDbAsync(db => db.Products.Select(p => p.Id).SingleAsync());
+        fields["Input.Id"] = id.ToString();
+        fields["Input.TopDownIsMainPhoto"] = framedFromMain ? "true" : "false";
+        await owner.PostMultipartAsync($"{Editor}/{id}", fields, ("Input.TopDownPhoto", png, "circle.png"));
+        Product before = await factory.QueryDbAsync(db => db.Products.Include(p => p.Images).SingleAsync());
+        before.TopDownImagePath.Should().NotBeNull();
+        fields = Bake();
+        fields["Input.Id"] = before.Id.ToString();
+
+        await owner.PostFormAsync($"{Editor}/{before.Id}", new Dictionary<string, string>(fields));
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).TopDownImagePath.Should().Be(before.TopDownImagePath, "the main photo is the same");
+
+        fields["Input.RemoveMedia"] = before.Images.Single().Id.ToString();
+        using HttpResponseMessage saved = await owner.PostMultipartAsync($"{Editor}/{before.Id}", fields, ("Input.NewMedia", png, "other.png"));
+        saved.Location().Should().Be(Bakes);
+
+        Product after = await factory.QueryDbAsync(db => db.Products.SingleAsync());
+        after.ImagePath.Should().NotBeNull().And.NotBe(before.ImagePath);
+        after.TopDownImagePath.Should().Be(framedFromMain ? null : before.TopDownImagePath);
+    }
+
     [Test]
     public async Task SavingABakeKeepsItsUnchangedPhotoFromAbove()
     {

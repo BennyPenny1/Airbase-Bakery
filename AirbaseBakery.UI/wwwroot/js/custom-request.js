@@ -2,10 +2,6 @@
 (function () {
     const catalogRadio = document.getElementById('req-type-catalog');
     const dateRadio = document.getElementById('req-type-date');
-    const nextNote = document.getElementById('next-order-disclaimer');
-    const dateNote = document.getElementById('custom-date-disclaimer');
-    const stepsDate = document.getElementById('steps-date');
-    const stepsNext = document.getElementById('steps-next');
     const targetWrap = document.getElementById('target-pickup-wrap');
     const dateWrap = document.getElementById('req-date-wrap');
     const dateInput = document.getElementById('req-date-input');
@@ -13,8 +9,6 @@
     const descLabel = document.getElementById('req-desc-label');
     const descInput = document.getElementById('req-desc-input');
     const heading = document.getElementById('custom-request-heading');
-    const introLead = document.getElementById('intro-copy-lead');
-    const introBody = document.getElementById('intro-copy-body');
     const countWrap = document.getElementById('req-custom-count-wrap');
     const emailWrap = document.getElementById('req-email-wrap');
     const submitLabel = document.getElementById('req-submit-label');
@@ -23,10 +17,6 @@
 
     function syncRequestType() {
         const isDate = dateRadio.checked;
-        if (nextNote) nextNote.hidden = isDate;
-        if (dateNote) dateNote.hidden = !isDate;
-        if (stepsDate) stepsDate.hidden = !isDate;
-        if (stepsNext) stepsNext.hidden = isDate;
         if (targetWrap) targetWrap.hidden = isDate;
         if (dateWrap) dateWrap.hidden = !isDate;
         if (dateInput) dateInput.required = isDate;
@@ -38,25 +28,25 @@
             photosWrap.querySelectorAll('input').forEach(input => { input.disabled = !isDate; });
         }
         document.querySelectorAll('[data-date-only]').forEach(el => { el.hidden = !isDate; });
+        document.querySelectorAll('[data-next-only]').forEach(el => { el.hidden = isDate; });
         document.querySelectorAll('[data-date-smallest]').forEach(input => { input.dataset.smallest = isDate ? input.dataset.dateSmallest : 0; });
-        if (heading) heading.textContent = isDate ? 'Request a private pickup' : 'Custom bake request';
-        if (introLead) {
-            introLead.textContent = isDate
-                ? "Need something baked for a date that isn't on the pickup schedule? Let me know the day you're hoping for and what you'd like."
-                : "Tell me which flavors and quantities you'd love to see on the next pickup date — plus any custom bake idea.";
-        }
-        if (introBody) {
-            introBody.textContent = isDate
-                ? 'Private pickups are subject to availability and may include an additional service fee, which will always be shown clearly in your quote before you pay.'
-                : "This is a request, not a confirmed order, and nothing is charged. Final flavors and quantities on the next pickup date may vary based on overall demand.";
-        }
+        if (heading) heading.textContent = isDate ? 'Request a private pickup' : 'Bake requests';
         if (descLabel) descLabel.textContent = isDate ? 'Custom bake or notes' : 'Custom bake idea';
         if (descInput) {
             descInput.placeholder = isDate
                 ? 'A custom bake or decoration, your preferred time, or event details'
                 : 'Want a custom bake or a twist on the lineup? Share your idea here.';
         }
-        if (submitLabel) submitLabel.textContent = isDate ? 'Send private pickup request' : 'Send custom bake request';
+        // Signing in comes back to the kind of request they picked.
+        document.querySelectorAll('[data-request-sign-in]').forEach(link => {
+            const url = new URL(link.href);
+            const back = new URL(url.searchParams.get('returnUrl'), location.origin);
+            if (isDate) back.searchParams.set('reason', 'date');
+            else back.searchParams.delete('reason');
+            url.searchParams.set('returnUrl', back.pathname + back.search);
+            link.href = url.href;
+        });
+        if (submitLabel) submitLabel.textContent = isDate ? 'Send private pickup request' : 'Send bake request';
     }
 
     // "4 of 12 bakes", next to the smallest order for a private pickup date.

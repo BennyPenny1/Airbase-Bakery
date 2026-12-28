@@ -34,6 +34,7 @@ public class PrivatePickupMinimumTests
     [TestCase("Requested flavors:\n- 8 x Classic\n- 4 x custom bake (see notes)\n\nNotes:\nA wreath\n\nNotes:\nnone", "A wreath\n\nNotes:\nnone", "4")]
     [TestCase("Requested flavors:\r\n- 8 x Classic\r\n\r\nNotes:\r\nThanks", "Thanks", null)]
     [TestCase("Requested flavors:\n- 8 x Classic", "", null)]
+    [TestCase("Requested bakes:\n- 8 x Classic\n- 4 x custom bake (see notes)\n\nNotes:\nA wreath", "A wreath", "4")]
     [TestCase("Something lemony", "Something lemony", null)]
     public void TheOwnerSeesTheCustomersOwnWords(string description, string note, string? customBakes) =>
         CustomRequestModel.WrittenPart(description).Should().Be((note, customBakes));
@@ -102,7 +103,7 @@ public class PrivatePickupMinimumTests
     {
         using var factory = new StoreFactory(emailDelivery: new FakeEmail());
         int pairs = await factory.SeedProductAsync("Twin roll", 300, minimumQuantity: 2, quantityStep: 2);
-        (await factory.CreateBrowser().GetStringAsync(Form)).Should().Contain("sets of 2").And.MatchRegex("max=\"500\"\\s+step=\"2\"");
+        (await (await factory.CreateCustomerBrowserAsync()).GetStringAsync(Form)).Should().Contain("sets of 2").And.MatchRegex("max=\"500\"\\s+step=\"2\"");
 
         using HttpResponseMessage three = await AskAsync(factory, type, pairs, 3, null, "");
         WebUtility.HtmlDecode(await three.Content.ReadAsStringAsync()).Should().Contain("Twin roll is sold in sets of 2, so 3 doesn't work.");
@@ -122,7 +123,7 @@ public class PrivatePickupMinimumTests
     {
         using var factory = new StoreFactory(emailDelivery: new FakeEmail());
         int tray = await factory.SeedProductAsync("Tray roll", 300, minimumQuantity: 4, quantityStep: 2);
-        (await factory.CreateBrowser().GetStringAsync(Form)).Should().Contain("smallest order 4").And.Contain("data-smallest=\"4\"");
+        (await (await factory.CreateCustomerBrowserAsync()).GetStringAsync(Form)).Should().Contain("smallest order 4").And.Contain("data-smallest=\"4\"");
 
         using HttpResponseMessage two = await AskAsync(factory, CustomRequestTypes.CustomDate, tray, 2, null, "");
         WebUtility.HtmlDecode(await two.Content.ReadAsStringAsync()).Should().Contain("The smallest order of Tray roll is 4, so 2 doesn't work.");
@@ -139,8 +140,8 @@ public class PrivatePickupMinimumTests
     private static Task<int?> SavedAsync(StoreFactory factory) =>
         factory.QueryDbAsync(db => db.StoreSettings.Select(s => s.PrivatePickupMinimum).SingleAsync());
 
-    private static Task<HttpResponseMessage> AskAsync(StoreFactory factory, string type, int product, int rolls, int? custom, string idea) =>
-        factory.CreateBrowser().PostFormAsync(Form, new Dictionary<string, string>
+    private static async Task<HttpResponseMessage> AskAsync(StoreFactory factory, string type, int product, int rolls, int? custom, string idea) =>
+        await (await factory.CreateCustomerBrowserAsync()).PostFormAsync(Form, new Dictionary<string, string>
         {
             ["Input.RequestType"] = type, ["Input.Name"] = "Morgan", ["Input.Email"] = "morgan@example.com",
             ["Input.ApproximateDate"] = "2099-02-03", ["Input.Description"] = idea, ["Input.CustomQuantity"] = custom?.ToString() ?? "",

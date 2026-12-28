@@ -11,9 +11,9 @@
 }
 <partial name="_OwnerNav"/>
 
-<nav class="nav nav-pills owner-subnav gap-1 mb-4" aria-label="Loyalty rewards">
-    <a class="nav-link @(customersTab ? null : "active")" aria-current="@(customersTab ? null : "page")" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.SetupTab">Setup</a>
-    <a class="nav-link @(customersTab ? "active" : null)" aria-current="@(customersTab ? "page" : null)" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.CustomersTab">Customers</a>
+<nav class="segmented-control mb-4" aria-label="Loyalty rewards">
+    <a class="seg-btn @(customersTab ? null : "active")" aria-current="@(customersTab ? null : "page")" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.SetupTab">Setup</a>
+    <a class="seg-btn @(customersTab ? "active" : null)" aria-current="@(customersTab ? "page" : null)" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.CustomersTab">Customers</a>
 </nav>
 
 @if (customersTab && Model.Now.Members + Model.Now.Used > 0)
@@ -130,9 +130,11 @@
 else
 {
     <form method="post" asp-page-handler="Setup" asp-route-tab="@Model.Tab" class="panel loyalty-setup" data-live-form>
-        <div class="form-check form-switch mb-4">
-            <input class="form-check-input" asp-for="Setup.IsOn" role="switch"/>
-            <label class="form-check-label fw-bold" asp-for="Setup.IsOn">Program is on</label>
+        <div class="ruled-card__head mb-4">
+            <label class="fw-semibold" asp-for="Setup.IsOn">Program is on</label>
+            <div class="form-check form-switch">
+                <input class="form-check-input" asp-for="Setup.IsOn" role="switch"/>
+            </div>
         </div>
         <div class="row g-3 mb-3">
             <div class="col-sm-6">

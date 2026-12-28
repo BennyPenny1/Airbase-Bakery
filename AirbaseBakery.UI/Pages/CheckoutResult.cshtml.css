@@ -15,14 +15,6 @@
     background: var(--color-surface-brass);
 }
 
-.checkout-result-title {
-    font-family: var(--font-1);
-    font-size: clamp(28px, 4vw, 42px);
-    font-weight: 800;
-    line-height: 1;
-    color: var(--color-primary);
-}
-
 .checkout-result-lead {
     font-family: var(--font-1);
     font-size: 19px;
@@ -53,7 +45,7 @@
 }
 
 .checkout-receipt__row {
-    border-bottom: 2px solid var(--color-border-soft);
+    border-bottom: var(--hairline) solid var(--color-border-soft);
 }
 
 .checkout-receipt__promo {
@@ -70,7 +62,7 @@
 }
 
 .checkout-receipt__notes {
-    border-top: 2px solid var(--color-border-soft);
+    border-top: var(--hairline) solid var(--color-border-soft);
 }
 
 .checkout-receipt__instructions {

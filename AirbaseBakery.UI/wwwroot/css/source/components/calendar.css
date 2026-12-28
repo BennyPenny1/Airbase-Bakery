@@ -4,7 +4,7 @@
     --fc-button-bg-color: var(--color-primary);
     --fc-button-border-color: var(--color-primary);
     --fc-button-text-color: var(--color-surface);
-    --fc-button-hover-bg-color: var(--color-secondary);
+    --fc-button-hover-bg-color: var(--color-primary);
     --fc-button-hover-border-color: var(--color-secondary);
     --fc-button-active-bg-color: var(--color-secondary);
     --fc-button-active-border-color: var(--color-secondary);
@@ -19,6 +19,7 @@
 }
 
 .bake-calendar .fc-button {
+    --rise: var(--color-secondary);
     border-radius: 0;
 }
 

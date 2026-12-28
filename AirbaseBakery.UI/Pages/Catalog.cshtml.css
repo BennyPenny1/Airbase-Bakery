@@ -49,10 +49,6 @@
     gap: var(--sp-3);
 }
 
-.catalog-empty {
-    background: var(--color-surface-tint);
-}
-
 .catalog-step-heading {
     font-family: var(--font-1);
     font-size: var(--text-h3);
@@ -256,7 +252,7 @@
     display: flex;
     gap: 1.25rem;
     padding: clamp(20px, 3vw, 28px);
-    border: var(--hairline) dashed var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
     background: var(--color-surface-brass);
 }
 

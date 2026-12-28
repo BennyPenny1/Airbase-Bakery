@@ -6,7 +6,6 @@
     border-radius: var(--radius-none);
     padding: clamp(32px, 5vw, 56px) clamp(24px, 4vw, 44px);
     box-shadow: none;
-    transform: rotate(-1deg);
 }
 
 .request-sent-mark {
@@ -19,10 +18,4 @@
     font-family: var(--font-2);
     font-size: var(--text-body);
     color: var(--color-primary);
-}
-
-@media (max-width: 575.98px) {
-    .request-sent-panel {
-        transform: none;
-    }
 }

@@ -9,13 +9,55 @@ namespace AirbaseBakery.Core.Services;
 /// <summary>What a promo does for one cart.</summary>
 /// <param name="Gift">Something to pack that isn't in the cart.</param>
 /// <param name="Hint">What to do to get it, or to get more of it. For the customer.</param>
-public sealed record PromoOffer(PromoCode Promo, long DiscountCents = 0, string? Gift = null, string? Hint = null)
+/// <param name="Why">Which bake is free and why. For the customer.</param>
+/// <param name="Switch">The earlier offer this one replaces.</param>
+public sealed record PromoOffer(PromoCode Promo, long DiscountCents = 0, string? Gift = null, string? Hint = null, string? Why = null, OfferSwitch? Switch = null)
 {
     public bool Applies => DiscountCents > 0 || Gift is not null;
     public long ValueCents => DiscountCents + (Gift is null ? 0 : Promo.GiftCostCents ?? 0);
 }
 
-/// <summary>The rules for promos: who may use one, when, and what it takes off. An order gets one.</summary>
+/// <summary>What a cart pays extra because it moves a free bake that was already given to a cheaper one.</summary>
+/// <param name="Name">What it's called on the order.</param>
+/// <param name="Why">For the customer.</param>
+public sealed record RewardChange(long Cents, string Name, string Why);
+
+/// <summary>An offer that is taken off an earlier order, to use another one for the date.</summary>
+/// <param name="Cents">What it took off, which is paid again.</param>
+/// <param name="Name">What the charge is called on the order.</param>
+/// <param name="Why">For the customer.</param>
+public sealed record OfferSwitch(long Cents, string Name, string Why);
+
+/// <summary>What a customer already ordered for a pickup date. Everything for one date counts as one order, however many times they paid.</summary>
+public sealed class DateOrders(DateOnly date, IReadOnlyList<Order> orders)
+{
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    /// <summary>The order that used this date's one promo or reward, or null when it's still free to use. After a switch, the last one.</summary>
+    public Order? WithOffer { get; } = orders.LastOrDefault(o => o.PromoCode is not null);
+
+    /// <summary>What the offer still takes off, after a free bake moved to a cheaper one.</summary>
+    public long OfferCents => WithOffer is null ? 0
+        : WithOffer.DiscountCents - orders.Where(o => o.Id > WithOffer.Id).Sum(o => o.RewardChangeCents);
+
+    /// <summary>A gift can't be handed back, so that stays.</summary>
+    public bool CanSwitch => OfferCents > 0 && WithOffer!.GiftName is null;
+
+    /// <summary>Why another offer can't be used, or null when it can.</summary>
+    public string? Taken => WithOffer is null ? null
+        : $"You already used {WithOffer.PromoName ?? WithOffer.PromoCode} for {date.ToString("MMMM d", Us)}.";
+
+    /// <summary>The bakes, as they'd be in a cart. A lower price for extras is spread over all of them.</summary>
+    public List<CartLine> Lines { get; } = orders.SelectMany(o => o.Bakes)
+        .Where(i => i.Quantity > 0)
+        .Select(i => new CartLine(i.ProductId ?? 0, i.ProductName, null, (int)(i.GetLineTotalCents() / i.Quantity), i.Quantity, ExplicitLineTotalCents: i.GetLineTotalCents()))
+        .ToList();
+
+    /// <summary>What is left of the reward after earlier changes.</summary>
+    public long RewardCents => WithOffer is { IsReward: true } ? OfferCents : 0;
+}
+
+/// <summary>The rules for promos: who may use one, when, and what it takes off. A customer gets one for each pickup date.</summary>
 public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
 {
     /// <summary>Stripe can't charge less than this, so an order that comes to less is free.</summary>
@@ -24,9 +66,15 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
     /// <summary>What a promo gives for this cart, without looking at who is asking.</summary>
-    public static PromoOffer Price(PromoCode promo, CartSummary cart)
+    /// <param name="earlier">What they already ordered for the same date. A free bake is the cheapest of that and the cart together.</param>
+    public static PromoOffer Price(PromoCode promo, CartSummary cart, IReadOnlyList<CartLine>? earlier = null)
     {
-        List<CartLine> lines = cart.Lines.Where(l => promo.BakeIds.Count == 0 || promo.BakeIds.Contains(l.ProductId)).ToList();
+        List<CartLine> lines = Eligible(promo, cart.Lines);
+        if (promo.Kind == PromoKinds.FreeBake)
+        {
+            lines.AddRange(Eligible(promo, earlier ?? []));
+        }
+
         if (promo.Kind == PromoKinds.Gift)
         {
             return PriceGift(promo, cart);
@@ -55,7 +103,18 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             return new PromoOffer(promo, Hint: $"Add {missing} more to get {InSentence(promo)}.");
         }
 
-        if (promo.Kind is PromoKinds.BuyGet or PromoKinds.FreeBake)
+        if (promo.Kind == PromoKinds.FreeBake)
+        {
+            (long price, string name) = Cheapest(lines)[0];
+            bool isEarlier = cart.Lines.All(l => l.Name != name);
+            return PriceBuyGet(promo, cart, lines) with
+            {
+                Why = promo.FreeQuantity > 1 ? "Your cheapest bakes are the free ones."
+                    : $"Your cheapest bake is the free one: {name}, {Dollars(price)}{(isEarlier ? ", from your earlier order" : string.Empty)}."
+            };
+        }
+
+        if (promo.Kind == PromoKinds.BuyGet)
         {
             return PriceBuyGet(promo, cart, lines);
         }
@@ -82,7 +141,147 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             : count == 0 ? $"Add {set - over} more and the cheapest {(free == 1 ? "one is" : $"{free} are")} free."
             : over >= buy ? $"Add {set - over} more and you get {(set - over == 1 ? "another one" : $"{set - over} more")} free."
             : null;
-        return Off(promo, cart, prices.Take(count).Sum()) with { Hint = hint };
+        return Off(promo, cart, Math.Min(prices.Take(count).Sum(), cart.TotalCents)) with { Hint = hint };
+    }
+
+    private static List<CartLine> Eligible(PromoCode promo, IEnumerable<CartLine> lines) =>
+        lines.Where(l => promo.BakeIds.Count == 0 || promo.BakeIds.Contains(l.ProductId)).ToList();
+
+    private static List<(long Price, string Name)> Cheapest(IEnumerable<CartLine> lines) =>
+        lines.SelectMany(l => l.UnitPrices().Select(p => (p, l.Name))).OrderBy(x => x.p).ToList();
+
+    private static string Dollars(long cents) => (cents / 100m).ToString("C", Us);
+
+    /// <summary>
+    /// Everything this customer has paid for on a date. Orders that were refunded don't count, so cancelling frees the offer again.
+    /// </summary>
+    public async Task<DateOrders> OnDateAsync(string? customerId, DateOnly date, CancellationToken cancellationToken = default) =>
+        new(date, customerId is null ? [] : await db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.CustomerId == customerId && o.PickupDate == date && !o.IsCustomOrder &&
+                        (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding))
+            .OrderBy(o => o.Id)
+            .ToListAsync(cancellationToken));
+
+    /// <summary>
+    /// What the cart pays because it has a cheaper bake than the one that was free on an earlier order for the date, or null.
+    /// Without this, someone could get an expensive bake free and then order the cheap ones.
+    /// </summary>
+    public async Task<RewardChange?> RewardChangeAsync(DateOrders earlier, CartSummary cart, CancellationToken cancellationToken = default)
+    {
+        if (earlier.RewardCents <= 0 || cart.IsEmpty)
+        {
+            return null;
+        }
+
+        string? code = earlier.WithOffer!.PromoCode;
+        PromoCode? promo = await db.PromoCodes.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code, cancellationToken);
+        if (promo?.Kind != PromoKinds.FreeBake)
+        {
+            return null;
+        }
+
+        int free = Math.Max(1, promo.FreeQuantity ?? 1);
+        List<(long Price, string Name)> before = Cheapest(Eligible(promo, earlier.Lines));
+        List<(long Price, string Name)> after = Cheapest(Eligible(promo, earlier.Lines.Concat(cart.Lines)));
+        if (before.Count == 0)
+        {
+            return null;
+        }
+
+        long was = Math.Min(before.Take(free).Sum(x => x.Price), earlier.RewardCents);
+        long change = was - after.Take(free).Sum(x => x.Price);
+        if (change <= 0)
+        {
+            return null;
+        }
+
+        return free > 1
+            ? new RewardChange(change, $"{OrderItem.RewardChangeName}a cheaper one", $"Free bakes are always the cheapest ones you order for a pickup date. You're adding cheaper ones, so those are free now and you pay the {Dollars(change)} difference.")
+            : new RewardChange(
+                change,
+                $"{OrderItem.RewardChangeName}{(after[0].Name.Length > 60 ? "a cheaper one" : after[0].Name)}",
+                $"A free bake is always the cheapest one you order for a pickup date. That was {before[0].Name} at {Dollars(was)}. You're adding {after[0].Name} at {Dollars(after[0].Price)}, so that one is free now and you pay the {Dollars(change)} difference.");
+    }
+
+    /// <summary>
+    /// What another offer gives when it replaces the one this date has. It covers everything ordered for the date, and the old
+    /// one is paid back. It can't take off more than the cart comes to, because that would mean paying money out.
+    /// </summary>
+    /// <exception cref="ArgumentException">It can't be switched. The message is for the customer.</exception>
+    public async Task<PromoOffer> PriceSwitchAsync(PromoCode promo, CartSummary cart, DateOrders earlier, CancellationToken cancellationToken = default)
+    {
+        Order old = earlier.WithOffer!;
+        if (!earlier.CanSwitch)
+        {
+            throw new ArgumentException($"{earlier.Taken} It can't be switched.");
+        }
+
+        if (promo.Code.Length > 0 && promo.Code == old.PromoCode)
+        {
+            throw new ArgumentException("That's the one you already have.");
+        }
+
+        PromoOffer offer = Price(promo, new CartSummary([.. earlier.Lines, .. cart.Lines], []));
+        if (!offer.Applies)
+        {
+            return offer;
+        }
+
+        if (offer.DiscountCents > cart.TotalCents)
+        {
+            throw new ArgumentException($"That takes {Dollars(offer.DiscountCents)} off everything you ordered for this date, which is more than you're adding now. Add {Dollars(offer.DiscountCents - cart.TotalCents)} more to switch.");
+        }
+
+        if (cart.TotalCents + earlier.OfferCents - offer.DiscountCents < SmallestChargeCents)
+        {
+            throw new ArgumentException("Add one more bake to switch.");
+        }
+
+        string name = old.PromoName ?? old.PromoCode!;
+        int? points = old.IsReward
+            ? await db.PromoCodes.Where(p => p.Code == old.PromoCode).Select(p => p.RewardPoints).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        string back = points is > 0
+            ? $" Your {(await db.LoyaltyPrograms.AsNoTracking().OrderBy(p => p.Id).FirstOrDefaultAsync(cancellationToken) ?? new LoyaltyProgram()).Points(points.Value)} come back after your pickup."
+            : string.Empty;
+        return offer with
+        {
+            Switch = new OfferSwitch(
+                earlier.OfferCents,
+                (old.IsReward ? OrderItem.RewardBackName : OrderItem.PromoBackName) + (name.Length > 100 ? name[..100] : name),
+                $"Each pickup date gets one offer. The new one covers everything you ordered for this date, so you pay back the {Dollars(earlier.OfferCents)} the old one took off.{back}")
+        };
+    }
+
+    /// <summary>Whether someone with this email already used an offer for the date, such as a guest who checks out again.</summary>
+    /// <param name="switchingId">The customer who is switching, whose own orders don't count.</param>
+    private async Task<bool> EmailUsedOfferAsync(string? address, DateOnly date, string? switchingId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            return false;
+        }
+
+        string lower = address.Trim().ToLowerInvariant();
+        return await db.Orders.AnyAsync(
+            o => o.PickupDate == date && !o.IsCustomOrder && o.PromoCode != null && (switchingId == null || o.CustomerId != switchingId) &&
+                 (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding) &&
+                 ((o.GuestEmail != null && o.GuestEmail.ToLower() == lower) ||
+                  db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower)),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether another checkout for this date that isn't paid yet could end up with a second offer, or with a free bake that isn't
+    /// the cheapest. Starting checkout closes the earlier one, so this is for two opened at the same moment.
+    /// </summary>
+    public async Task<bool> ClashesWithCheckoutAsync(PromoCode? promo, string customerId, DateOnly date, CancellationToken cancellationToken = default)
+    {
+        bool hasOffer = promo is not null, isReward = promo?.RewardId is not null;
+        return await db.Orders.AnyAsync(
+            o => o.CustomerId == customerId && o.PickupDate == date && !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Pending &&
+                 (isReward || o.IsReward || (hasOffer && o.PromoCode != null)),
+            cancellationToken);
     }
 
     private static PromoOffer PriceGift(PromoCode promo, CartSummary cart)
@@ -113,9 +312,13 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
     /// <summary>What a typed code does for this cart.</summary>
     /// <param name="customerId">The account or guest, or null when they aren't known yet.</param>
     /// <param name="email">A guest's address, once they've typed it.</param>
+    /// <param name="date">The pickup date, which gets one offer.</param>
+    /// <param name="earlier">What they already ordered for it.</param>
+    /// <param name="switchOffer">They asked to replace the offer the date already has.</param>
     /// <exception cref="ArgumentException">The code can't be used. The message is for the customer.</exception>
     public async Task<PromoOffer> CheckCodeAsync(
-        string? customerId, string? email, string code, CartSummary cart, CancellationToken cancellationToken = default)
+        string? customerId, string? email, string code, CartSummary cart, DateOnly date, DateOrders earlier, CancellationToken cancellationToken = default,
+        bool switchOffer = false)
     {
         string normalized = code.Trim().ToUpperInvariant();
         PromoCode? promo = await db.PromoCodes.AsNoTracking().Include(x => x.Recipients)
@@ -130,19 +333,38 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             throw new ArgumentException(refusal);
         }
 
-        return Price(promo, cart);
+        bool isSwitch = switchOffer && earlier.WithOffer is not null;
+        if (earlier.Taken is { } taken && !isSwitch)
+        {
+            throw new ArgumentException(taken);
+        }
+
+        if (await EmailUsedOfferAsync(await AddressAsync(customerId, email, cancellationToken), date, isSwitch ? customerId : null, cancellationToken))
+        {
+            throw new ArgumentException($"Each pickup date gets one code or reward, and you already used one for {date.ToString("MMMM d", Us)}.");
+        }
+
+        return isSwitch ? await PriceSwitchAsync(promo, cart, earlier, cancellationToken) : Price(promo, cart, earlier.Lines);
     }
 
-    /// <summary>What the code in a cart gives, or null without one that works. The cart page says why it doesn't.</summary>
-    public async Task<PromoOffer?> ForCartAsync(string? customerId, string? code, CartSummary cart, CancellationToken cancellationToken = default)
+    /// <summary>What a date's cart comes to, with its code if that works. The cart page says why it doesn't.</summary>
+    public async Task<long> TotalAsync(string? customerId, string? code, CartSummary cart, DateOnly date, CancellationToken cancellationToken = default)
     {
+        DateOrders earlier = await OnDateAsync(customerId, date, cancellationToken);
+        long total = cart.TotalCents + ((await RewardChangeAsync(earlier, cart, cancellationToken))?.Cents ?? 0);
         try
         {
-            return code is null ? null : await CheckCodeAsync(customerId, null, code, cart, cancellationToken);
+            if (code is null)
+            {
+                return total;
+            }
+
+            PromoOffer offer = await CheckCodeAsync(customerId, null, code, cart, date, earlier, cancellationToken, switchOffer: true);
+            return (offer.Switch is { } old ? cart.TotalCents + old.Cents : total) - offer.DiscountCents;
         }
         catch (ArgumentException)
         {
-            return null;
+            return total;
         }
     }
 
@@ -186,6 +408,13 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         (promo.MaxUses is > 0 || promo.OncePerCustomer) &&
         await db.Orders.AnyAsync(o => o.PromoCode == promo.Code && o.PaymentStatus == PaymentStatuses.Pending && o.CustomerId == customerId, cancellationToken);
 
+    private static bool IsGuest(string? customerId) => customerId is null || customerId.StartsWith(Order.GuestPrefix, StringComparison.Ordinal);
+
+    private async Task<string?> AddressAsync(string? customerId, string? email, CancellationToken cancellationToken) =>
+        IsGuest(customerId)
+            ? email?.Trim()
+            : await db.Users.AsNoTracking().Where(u => u.Id == customerId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
+
     /// <summary>Why this person can't use it, or null when they can.</summary>
     private async Task<string?> RefusalAsync(PromoCode promo, string? customerId, string? email, CancellationToken cancellationToken)
     {
@@ -211,10 +440,8 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             }
         }
 
-        bool isGuest = customerId is null || customerId.StartsWith(Order.GuestPrefix, StringComparison.Ordinal);
-        string? address = isGuest
-            ? email?.Trim()
-            : await db.Users.AsNoTracking().Where(u => u.Id == customerId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
+        bool isGuest = IsGuest(customerId);
+        string? address = await AddressAsync(customerId, email, cancellationToken);
         if (promo.IsRestrictedToRecipients)
         {
             // The address a guest types isn't proof of who they are.
@@ -235,6 +462,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
 
         if (promo.OncePerCustomer)
         {
+            DateOnly today = calendar.Today;
             string? lower = string.IsNullOrWhiteSpace(address) ? null : address.ToLowerInvariant();
             // A promo that is run again starts over.
             DateTimeOffset since = promo.StartsOn is { } first ? calendar.StartOf(first) : DateTimeOffset.MinValue;
@@ -242,7 +470,10 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
                 o => o.PromoCode == promo.Code && o.PaymentStatus == PaymentStatuses.Paid &&
                      ((customerId != null && o.CustomerId == customerId) ||
                       (lower != null && o.GuestEmail != null && o.GuestEmail.ToLower() == lower) ||
-                      (lower != null && db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower))))
+                      (lower != null && db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower))) &&
+                     // They switched to another offer, which can't be undone once the pickup is over.
+                     !(o.PickupDate < today && db.Orders.Any(n => n.Id > o.Id && n.CustomerId == o.CustomerId && n.PickupDate == o.PickupDate &&
+                         n.PaymentStatus == PaymentStatuses.Paid && n.Items.Any(i => i.IsFee && i.ProductName.StartsWith(OrderItem.PromoBackName)))))
                 .Select(o => o.CreatedAt)
                 .ToListAsync(cancellationToken);
             if (uses.Any(at => at >= since))

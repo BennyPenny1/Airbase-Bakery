@@ -78,6 +78,30 @@
             return part;
         }
 
+        /* A saved dough or filling is listed while the bake uses it, and waits in the dropdown while it doesn't. */
+        var pick = root.querySelector("[data-part-pick]");
+
+        function usePart(id, isUsed) {
+            var row = root.querySelector('[data-part="' + id + '"]');
+            var option = pick.querySelector('option[value="' + id + '"]');
+            row.hidden = !isUsed;
+            option.hidden = option.disabled = isUsed;
+            var check = row.querySelector("[type=checkbox]");
+            check.checked = isUsed;
+            check.dispatchEvent(new Event("change", {bubbles: true}));
+            return row;
+        }
+
+        if (pick) {
+            pick.addEventListener("change", function () {
+                if (!pick.value) return;
+                var row = usePart(pick.value, true);
+                pick.value = "";
+                window.markUnsaved(form);
+                row.querySelector(".made-with__note").focus();
+            });
+        }
+
         /* A known ingredient brings its unit and aisle, unless they were already chosen. */
         var known = new Map();
         root.querySelectorAll("#known-ingredients option").forEach(function (option) {
@@ -122,6 +146,13 @@
                 part.querySelector('[data-new-part-field="Kind"]').focus();
                 return;
             }
+            var unused = event.target.closest("[data-part-remove]");
+            if (unused) {
+                usePart(unused.closest("[data-part]").dataset.part, false);
+                pick.focus();
+                window.markUnsaved(form);
+                return;
+            }
             var remove = event.target.closest("[data-ingredient-remove], [data-new-part-remove]");
             if (!remove) return;
             remove.closest(remove.hasAttribute("data-new-part-remove") ? "[data-new-part]" : "[data-ingredient-row]").remove();
@@ -164,25 +195,24 @@
             fillRows(addPart(part.kind, name || (bake.trim() ? bake.trim() + " " + part.kind.toLowerCase() : part.kind)), part.lines, part.rolls || rolls);
         }
 
-        /* A part she already has is ticked instead of typed in again, and she can still say it's a different one. */
+        /* A part she already has is added instead of typed in again, and she can still say it's a different one. */
         function link(part, rolls) {
-            var box = document.getElementById("part-" + part.sameAs.id);
-            if (!box) {
+            if (!document.getElementById("part-" + part.sameAs.id)) {
                 fillNewPart(part, rolls, "");
                 return;
             }
-            box.checked = true;
+            usePart(part.sameAs.id, true);
             var item = document.createElement("li");
             item.append(part.kind + ": " + (part.differs
-                ? "looks like your " + part.sameAs.name + ", but the amounts are different. Your saved one is ticked. "
-                : "it's your " + part.sameAs.name + ", so that's ticked. "));
+                ? "looks like your " + part.sameAs.name + ", but the amounts are different. Your saved one is added. "
+                : "it's your " + part.sameAs.name + ", so that's added. "));
             if (part.lines.length > 0) {
                 var button = document.createElement("button");
                 button.type = "button";
-                button.className = "btn btn-link btn-sm p-0 align-baseline";
+                button.className = "btn btn-outline-primary btn-sm align-baseline";
                 button.textContent = "Make a new one instead";
                 button.addEventListener("click", function () {
-                    box.checked = false;
+                    usePart(part.sameAs.id, false);
                     item.remove();
                     fillNewPart(part, rolls, "");
                 });

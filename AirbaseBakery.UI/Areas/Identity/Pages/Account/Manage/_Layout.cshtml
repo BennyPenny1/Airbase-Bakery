@@ -3,7 +3,6 @@
 @using AirbaseBakery.UI.ViewModels
 @using AirbaseBakery.Core.Models
 @inject PickupBroadcastService Broadcast
-@inject AirbaseBakery.Core.Data.StoreDbContext Db
 @{
     if (ViewData.TryGetValue("ParentLayout", out object? parentLayout) && parentLayout is not null)
         Layout = parentLayout.ToString();
@@ -13,42 +12,20 @@
     bool isOwner = User.IsInRole(AirbaseBakery.Core.Security.Roles.Owner);
     string userEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
     bool alertsOn = !string.IsNullOrWhiteSpace(userEmail) && await Broadcast.IsSubscribedAsync(userEmail);
-    string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-    string? fullName = Db.CustomerProfiles.Where(p => p.UserId == userId).Select(p => p.FullName).FirstOrDefault();
-    string initial = (fullName.TrimToNull() ?? userEmail.TrimToNull() ?? "A")[..1].ToUpperInvariant();
 }
 
-<section class="account-header mb-4">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-        <div class="d-flex align-items-center gap-3 min-w-0">
-            <div class="account-avatar" aria-hidden="true">@initial</div>
-            <div class="min-w-0">
-                <h1 class="h2 text-uppercase mb-1">Account settings</h1>
-                <div class="d-flex flex-wrap align-items-center gap-2 small">
-                    <span class="fw-semibold text-break">@userEmail</span>
-                    @if (!isOwner)
-                    {
-                        <a class="text-decoration-none" asp-page="./Notifications">
-                            <span class="status-pill @(alertsOn ? "status-Sent" : "status-Collected")">
-                                @(alertsOn ? "Email alerts on" : "Email alerts off")
-                            </span>
-                        </a>
-                    }
-                </div>
-            </div>
-        </div>
-        @if (!isOwner)
-        {
-            <div class="d-none d-md-flex flex-wrap align-items-center gap-2">
-                <a class="m-btn-2" asp-area="" asp-page="/Orders">
-                    <icon name="orders" size="15"/>
-                    <span>My orders</span>
-                </a>
-                <a class="m-btn-2" asp-area="" asp-page="/Catalog"><span>Browse pickup dates</span></a>
-            </div>
-        }
-    </div>
-</section>
+<h1 class="m-text-2 mb-3">Account settings</h1>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+    <span class="text-break">@userEmail</span>
+    @if (!isOwner)
+    {
+        <a class="text-decoration-none" asp-page="./Notifications">
+            <span class="status-pill @(alertsOn ? "status-Sent" : "status-Collected")">
+                @(alertsOn ? "Email alerts on" : "Email alerts off")
+            </span>
+        </a>
+    }
+</div>
 
 <div class="row g-4 align-items-start">
     <div class="col-md-4 col-lg-3">

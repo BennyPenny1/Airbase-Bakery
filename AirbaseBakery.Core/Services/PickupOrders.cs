@@ -30,14 +30,15 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         string? promoCode,
         CancellationToken cancellationToken = default,
         GuestDetails? guest = null,
-        IReadOnlyCollection<(int ProductId, ItemNote Note)>? itemNotes = null)
+        IReadOnlyCollection<(int ProductId, ItemNote Note)>? itemNotes = null,
+        bool switchOffer = false)
     {
         await StockGate.WaitAsync(cancellationToken);
         try
         {
             if (!db.Database.IsSqlServer())
             {
-                return await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, itemNotes, cancellationToken);
+                return await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, itemNotes, switchOffer, cancellationToken);
             }
 
             // SQL Server means there may be several web servers, so the database has to serialize this step too.
@@ -46,7 +47,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                 await using var transaction = await db.Database.BeginTransactionAsync(
                     System.Data.IsolationLevel.Serializable,
                     cancellationToken);
-                Order order = await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, itemNotes, cancellationToken);
+                Order order = await CreateCoreAsync(customerId, pickupDate, quantities, customerNotes, promoCode, guest, itemNotes, switchOffer, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return order;
             });
@@ -65,6 +66,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         string? promoCode,
         GuestDetails? guest,
         IReadOnlyCollection<(int ProductId, ItemNote Note)>? itemNotes,
+        bool switchOffer,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(customerId) ||
@@ -105,9 +107,10 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         }
 
         var promotions = new Promotions(db, calendar);
+        DateOrders earlier = await promotions.OnDateAsync(customerId, pickupDate, cancellationToken);
         PromoOffer? offer = string.IsNullOrWhiteSpace(promoCode)
             ? null
-            : await promotions.CheckCodeAsync(customerId, guest?.Email, promoCode, cart, cancellationToken);
+            : await promotions.CheckCodeAsync(customerId, guest?.Email, promoCode, cart, pickupDate, earlier, cancellationToken, switchOffer);
         if (offer is { Applies: false })
         {
             throw new ArgumentException(offer.Hint);
@@ -115,7 +118,12 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
 
         if (offer is not null && await promotions.IsInAnotherCheckoutAsync(offer.Promo, customerId, cancellationToken))
         {
-            throw new ArgumentException($"{offer.Promo.DisplayName} is in another checkout you started. Finish that one, or try again in half an hour.");
+            throw new ArgumentException($"{offer.Promo.DisplayName} is in another checkout you started. Finish that one, or try again in {CheckoutHolds.HoldMinutes} minutes.");
+        }
+
+        if (await promotions.ClashesWithCheckoutAsync(offer?.Promo, customerId, pickupDate, cancellationToken))
+        {
+            throw new ArgumentException($"You have another checkout open for this pickup date, and each date gets one code or reward. Finish that one, or try again in {CheckoutHolds.HoldMinutes} minutes.");
         }
 
         if (guest is not null && offer?.DiscountCents == cart.TotalCents)
@@ -162,6 +170,15 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                 })
                 .ToList()
         };
+        if (offer?.Switch is { } old)
+        {
+            order.Items.Add(new OrderItem { ProductName = old.Name, UnitPriceCents = (int)old.Cents, Quantity = 1, LineTotalCents = old.Cents, IsFee = true });
+        }
+        else if (await promotions.RewardChangeAsync(earlier, cart, cancellationToken) is { } change)
+        {
+            order.Items.Add(new OrderItem { ProductName = change.Name, UnitPriceCents = (int)change.Cents, Quantity = 1, LineTotalCents = change.Cents, IsFee = true });
+        }
+
         db.Orders.Add(order);
         try
         {

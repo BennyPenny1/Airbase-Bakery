@@ -32,10 +32,12 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     public sealed record MediaTile(string Key, string ImagePath, bool IsPending);
 
     public DateOnly Today => calendar.Today;
+    public SeasonCalendar SeasonDates { get; private set; } = SeasonCalendar.Usual;
 
-    /// <summary>Asked when saving archives a bake that is on an upcoming pickup date.</summary>
-    public string? ArchiveQuestion { get; private set; }
     public string? ExistingTopDownImagePath { get; private set; }
+
+    /// <summary>True when that is the main photo framed for the circle.</summary>
+    public bool ExistingTopDownIsMainPhoto { get; private set; }
 
     /// <summary>Allergens and the ingredients list can be filled in from the recipe.</summary>
     public bool CanDescribe { get; private set; }
@@ -114,6 +116,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
         public bool RemoveTopDownPhoto { get; set; }
 
+        /// <summary><see cref="TopDownPhoto"/> is the main photo framed for the circle, not one of its own.</summary>
+        public bool TopDownIsMainPhoto { get; set; }
+
         [Display(Name = "Add photos")]
         public List<IFormFile> NewMedia { get; set; } = [];
 
@@ -136,6 +141,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             .Include(p => p.Images)
             .Include(p => p.RecipeIngredients)
             .Include(p => p.Parts)
+            .Include(p => p.PartLinks)
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == id);
         if (product is null)
@@ -158,12 +164,13 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             SalePrice = product.SalePriceCents / 100m,
             SaleStartDate = product.SaleStartDate,
             SaleEndDate = product.SaleEndDate,
-            MinimumQuantity = product.MinimumQuantity, QuantityStep = product.QuantityStep > 1 ? product.QuantityStep : null, IsArchived = !product.IsAvailable,
+            MinimumQuantity = product.MinimumQuantity, QuantityStep = product.QuantityStep > 1 ? product.QuantityStep : null, IsArchived = product.IsArchived,
             SeasonKeys = product.SeasonKeys,
             IsFavorite = product.IsFavorite
         };
         BakeRecipes.Fill(Input, product);
         ExistingTopDownImagePath = product.TopDownImagePath;
+        ExistingTopDownIsMainPhoto = product.TopDownIsMainPhoto;
         Media = product.Images.OrderBy(i => i.SortOrder)
             .ThenBy(i => i.Id)
             .Select(i => new MediaTile(KeyOf(i), i.ImagePath, false))
@@ -380,14 +387,12 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
         product.QuantityStep = Input.QuantityStep ?? 1;
         product.MinimumQuantity = Math.Max(Input.MinimumQuantity!.Value, product.QuantityStep); // one set is the least they can buy
+        bool choseArchive = Input.Id is not null && Input.IsArchived != product.IsArchived;
+        List<string> seasonKeys = Seasons.All.Select(s => s.Key).Intersect(Input.SeasonKeys).ToList();
+        bool newSeasons = !seasonKeys.SequenceEqual(product.SeasonKeys);
+        product.SeasonKeys = seasonKeys;
         product.IsAvailable = !Input.IsArchived;
-        product.SeasonKeys = Seasons.All.Select(s => s.Key).Intersect(Input.SeasonKeys).ToList();
         product.IsFavorite = Input.IsFavorite;
-
-        if (newTopDownPath is not null || Input.RemoveTopDownPhoto)
-        {
-            product.TopDownImagePath = newTopDownPath;
-        }
 
         bool checkAllergens = recipes.Apply(product, recipe);
 
@@ -412,7 +417,31 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             }
         }
 
-        product.ImagePath = ordered.FirstOrDefault()?.ImagePath;
+        string? mainPhoto = ordered.FirstOrDefault()?.ImagePath;
+        if (newTopDownPath is not null)
+        {
+            (product.TopDownImagePath, product.TopDownIsMainPhoto) = (newTopDownPath, Input.TopDownIsMainPhoto);
+        }
+        else if (Input.RemoveTopDownPhoto || (product.TopDownIsMainPhoto && mainPhoto != product.ImagePath))
+        {
+            (product.TopDownImagePath, product.TopDownIsMainPhoto) = (null, false); // the circle shows the main photo again
+        }
+
+        product.ImagePath = mainPhoto;
+        bool needsPhoto = product.IsAvailable && !product.HasPhoto;
+        product.IsAvailable &= product.HasPhoto;
+        bool wasAvailable = product.IsAvailable;
+        if (choseArchive)
+        {
+            product.SetArchived(!product.IsAvailable, await calendar.GetSeasonsAsync(), Today);
+        }
+        else if (newSeasons)
+        {
+            product.WasInSeason = null; // as if it were new, so it starts out archived out of season
+            product.FollowSeason(await calendar.GetSeasonsAsync(), Today);
+        }
+
+        bool outOfSeason = wasAvailable && !product.IsAvailable;
 
         if (Input.Id is null)
         {
@@ -454,6 +483,8 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         else
         {
             TempData.Success($"{product.Name} was saved." +
+                (needsPhoto ? " It's archived until it has a photo." : string.Empty) +
+                (outOfSeason ? " It's out of season, so it's archived for now." : string.Empty) +
                 (keepsTypedCost ? $" It still costs you {Format.Money(typedCost!.Value)}: the recipe needs all its prices before it can work that out." : string.Empty) +
                 (checkAllergens ? " Its ingredients changed, so check its allergens." : string.Empty));
         }
@@ -465,6 +496,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     /// <summary>The page, with what the recipe section needs.</summary>
     private async Task<IActionResult> ShowAsync()
     {
+        SeasonDates = await calendar.GetSeasonsAsync();
         Recipe = await recipes.EditorAsync(Input);
         CanDescribe = await ai.IsOnAsync();
         Product? saved = Input.Id is null
@@ -475,7 +507,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
                 .FirstOrDefaultAsync(p => p.Id == Input.Id);
         if (saved is not null)
         {
-            ArchiveQuestion = (await ArchiveWarning.ForAsync(db, Today, saved.Id)).GetValueOrDefault(saved.Id);
             List<RecipeLine> lines = RecipeCosts.LinesOf(saved).ToList();
             SavedCost = lines.Count == 0 ? null : RecipeCosts.PerRoll(lines, await pantry.GetAsync());
             if (Input.CostFromRecipe)
@@ -497,6 +528,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
                 .Include(p => p.Parts)
                 .FirstOrDefaultAsync(p => p.Id == Input.Id);
         ExistingTopDownImagePath = product?.TopDownImagePath;
+        ExistingTopDownIsMainPhoto = product?.TopDownIsMainPhoto ?? false;
         return product;
     }
 

@@ -4,6 +4,7 @@
 @model RecipeEditorModel
 @* The recipe of a bake, or of one part such as a dough. wwwroot/js/product-ingredients.js runs it. *@
 <div data-recipe-ingredients data-with-parts="@(Model.Bake is null ? null : "true")">
+    <div class="@(Model.Bake is null ? null : "recipe-halves")">
     <div class="recipe-paste mb-4">
         <h3 class="recipe-paste__title h5">AI helper @if (!Model.CanReadPhotos) {<span class="m-badge">Off</span>}</h3>
         @if (Model.CanReadPhotos)
@@ -12,7 +13,7 @@
         }
         else
         {
-            <p class="small mb-3"><a asp-page="/Owner/AiSetup" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Turn it on</a> to @(Model.Bake is null ? "use photos" : "use photos and fill in allergens"). You can still paste a recipe without it.</p>
+            <p class="small mb-3"><a class="m-link" asp-page="/Owner/AiSetup" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Turn it on</a> to @(Model.Bake is null ? "use photos" : "use photos and fill in allergens"). You can still paste a recipe without it.</p>
         }
         <div class="recipe-prompt">
             <textarea rows="3" aria-label="@(Model.CanReadPhotos ? "Message to the AI helper" : "Recipe")" data-recipe-text
@@ -20,7 +21,7 @@
             <p class="recipe-prompt__photo small" data-recipe-attached hidden>
                 <icon name="image" size="15"/>
                 <span class="text-truncate" data-recipe-attached-name></span>
-                <button type="button" class="btn btn-link btn-sm p-0" data-recipe-attached-remove>Remove</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" data-recipe-attached-remove>Remove</button>
             </p>
             <div class="recipe-prompt__bar">
                 @if (Model.CanReadPhotos)
@@ -55,27 +56,26 @@
 
     @if (Model.Bake is { } bake)
     {
+        <div>
         <h3 class="h6 mb-2">Made with</h3>
-        @foreach (string kind in RecipePartKinds.All)
-        {
-            List<RecipePart> ofKind = bake.Saved.Where(p => p.Kind == kind).ToList();
-            if (ofKind.Count > 0)
+        @* Only the ones this bake uses are listed; the others wait in the dropdown. *@
+        <div class="made-with">
+            @foreach (RecipePart part in bake.Saved)
             {
-                <fieldset class="recipe-parts">
-                    <legend class="small text-muted">@kind</legend>
-                    <div class="recipe-parts__list">
-                        @foreach (RecipePart part in ofKind)
-                        {
-                            <div class="form-check mb-0">
-                                <input class="form-check-input" type="checkbox" id="part-@part.Id" name="Input.PartIds" value="@part.Id"
-                                       checked="@bake.Ticked.Contains(part.Id)"/>
-                                <label class="form-check-label" for="part-@part.Id">@part.Name</label>
-                            </div>
-                        }
-                    </div>
-                </fieldset>
+                bool isChosen = bake.Chosen.Contains(part.Id);
+                <div class="made-with__row" data-part="@part.Id" hidden="@(!isChosen)">
+                    <input type="checkbox" class="d-none" id="part-@part.Id" name="Input.PartIds" value="@part.Id" checked="@isChosen"/>
+                    <span class="made-with__kind">@part.Kind</span>
+                    <strong class="made-with__name">@part.Name</strong>
+                    <input class="form-control form-control-sm made-with__note" name="Input.PartNotes[@part.Id]" value="@bake.Notes.GetValueOrDefault(part.Id)"
+                           maxlength="@ProductRecipePart.NoteLimit" placeholder="Note for this bake" aria-label="Note about @part.Name for this bake" autocomplete="off"/>
+                    <button type="button" class="btn btn-outline-danger btn-sm" data-part-remove aria-label="Remove @part.Name" title="Remove">
+                        <icon name="trash" size="15"/>
+                    </button>
+                    @Html.ValidationMessage($"Input.PartNotes[{part.Id}]", new { @class = "text-danger small made-with__problem" })
+                </div>
             }
-        }
+        </div>
         <ul class="recipe-links list-unstyled small mb-0" data-recipe-links></ul>
         <div data-new-parts>
             @for (int i = 0; i < bake.Added.Count; i++)
@@ -86,15 +86,33 @@
         <template data-new-part-template>
             <partial name="_NewPart" model='("0", new NewPartInput())'/>
         </template>
-        <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1 mt-3" data-new-part-add>
-            <icon name="plus" size="15"/>
-            <span>New dough, filling, icing or topping</span>
-        </button>
+        <div class="made-with__add">
+            @if (bake.Saved.Count > 0)
+            {
+                <select class="form-select form-select-sm" aria-label="Add a dough, filling, icing or topping" autocomplete="off" data-part-pick>
+                    <option value="">Add from Cookbook</option>
+                    @foreach (IGrouping<string, RecipePart> kind in bake.Saved.GroupBy(p => p.Kind))
+                    {
+                        <optgroup label="@kind.Key">
+                            @foreach (RecipePart part in kind)
+                            {
+                                <option value="@part.Id" hidden="@bake.Chosen.Contains(part.Id)" disabled="@bake.Chosen.Contains(part.Id)">@part.Name</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            }
+            <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-new-part-add>
+                <icon name="plus" size="15"/>
+                <span>@(bake.Saved.Count > 0 ? "New one" : "New dough, filling, icing or topping")</span>
+            </button>
+        </div>
 
         <div class="mt-4 pt-3 border-top" data-recipe-own>
             <h3 class="h6 mb-1">Only in this bake</h3>
             <p class="small text-muted mb-3">Anything that isn't part of the above.</p>
             <partial name="_RecipeRows" model='new RecipeRowsModel("Input", Model.Lines, Model.Makes)'/>
+        </div>
         </div>
     }
     else
@@ -103,4 +121,5 @@
             <partial name="_RecipeRows" model='new RecipeRowsModel("Input", Model.Lines, Model.Makes)'/>
         </div>
     }
+    </div>
 </div>

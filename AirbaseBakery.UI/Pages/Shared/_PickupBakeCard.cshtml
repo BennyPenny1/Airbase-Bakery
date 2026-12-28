@@ -3,6 +3,7 @@
 @using AirbaseBakery.Core.Security
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
+@inject StoreCalendar Clock
 @model (PickupDaySnapshot Day, PickupDayItemSnapshot Item)
 @{
     PickupDaySnapshot day = Model.Day;
@@ -74,7 +75,7 @@
         }
 
         <div class="bake-card-badges">
-            <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="product.SeasonOn(day.PickupDay.Date)"/>
+            <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="(await Clock.GetSeasonsAsync()).LabelFor(product, day.PickupDay.Date)"/>
             @if (item.IsOnSale)
             {
                 <span class="bake-pill bake-pill-sale">Sale</span>

@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.Tests.TestSupport;
 using AirbaseBakery.UI.Infrastructure;
 using AirbaseBakery.UI.Pages.Owner;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AirbaseBakery.Tests;
 
@@ -14,20 +16,20 @@ namespace AirbaseBakery.Tests;
 [Category("Payments")]
 public class OwnerFinanceTests
 {
-    private const string PaymentsTab = "/Owner/Orders?tab=payments";
+    private const string Financials = "/Owner/Financials";
 
     // Yesterday: never "in the future" in any time zone.
     private static readonly string Yesterday = DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-dd");
 
     private static async Task<HttpResponseMessage> AddPaymentAsync(HttpClient client, int productId) =>
         await client.PostFormAsync(
-            PaymentsTab,
+            Financials,
             new Dictionary<string, string>
             {
-                ["Input.Amount"] = "36.50", ["Input.Date"] = Yesterday, ["Input.ProductId"] = productId.ToString(),
-                ["Input.Quantity"] = "8", ["Input.Customer"] = "Sarah", ["Input.Note"] = "Baby shower rolls"
+                ["QuickPayment.Amount"] = "36.50", ["QuickPayment.Date"] = Yesterday, ["QuickPayment.ProductId"] = productId.ToString(),
+                ["QuickPayment.Quantity"] = "8", ["QuickPayment.Customer"] = "Sarah", ["QuickPayment.Note"] = "Baby shower rolls"
             },
-            "/Owner/Orders?handler=AddPayment");
+            "/Owner/Financials?handler=AddQuickPayment");
 
     private static async Task<int> SeedRollAsync(StoreFactory factory)
     {
@@ -35,7 +37,7 @@ public class OwnerFinanceTests
         await factory.WithDbAsync(async db =>
         {
             var roll = new Product
-                { Name = "Maple pecan roll", PriceCents = 450, UnitCostCents = 100, IsAvailable = true, };
+                { Name = "Maple pecan roll", PriceCents = 450, UnitCostCents = 100, IsAvailable = true, ImagePath = "roll.png", };
             db.Products.Add(roll);
             await db.SaveChangesAsync();
             id = roll.Id;
@@ -59,22 +61,22 @@ public class OwnerFinanceTests
         using var factory = new StoreFactory();
         int rollId = await SeedRollAsync(factory);
         HttpClient client = await factory.CreateOwnerBrowserAsync();
-        (await client.GetStringAsync(PaymentsTab)).Should().Contain(">Maple pecan roll</option>");
+        (await client.GetStringAsync(Financials)).Should().Contain(">Maple pecan roll</option>");
 
         using HttpResponseMessage added = await AddPaymentAsync(client, rollId);
 
-        added.Location().Should().Be(PaymentsTab);
+        added.Location().Should().Contain(Financials).And.EndWith("#ledger");
         (await client.GetStringAsync("/Owner")).Should().Contain("$36.50");
         (await factory.QueryDbAsync(db => db.ManualPayments.SingleAsync())).UnitCostCents.Should()
             .Be(100, "the bake's cost is snapshotted onto the payment");
         (await client.GetStringAsync("/Owner/Financials")).Should()
             .Contain("Maple pecan roll")
             .And.Contain("$28.50", "$36.50 less 8 x $1.00 cost");
-        (await client.GetStringAsync(PaymentsTab)).Should().Contain("Baby shower rolls").And.Contain("8 × Maple pecan roll");
+        WebUtility.HtmlDecode(await client.GetStringAsync(Financials)).Should().Contain("Baby shower rolls").And.Contain("8× Maple pecan roll");
     }
 
     [Test]
-    public async Task PopularBakesAreRankedByHowManySoldNotByMoney()
+    public async Task ProductsStartWithTheMostSold()
     {
         using var factory = new StoreFactory();
         DateOnly day = DateOnly.Parse(Yesterday);
@@ -90,9 +92,8 @@ public class OwnerFinanceTests
 
         string page = await owner.GetStringAsync("/Owner/Financials");
 
-        string ranking = page[page.IndexOf("class=\"popular-bakes\"", StringComparison.Ordinal)..];
-        ranking = ranking[..ranking.IndexOf("</ol>", StringComparison.Ordinal)];
-        ranking.Should().MatchRegex("(?s)Classic Roll.*9 sold.*Fancy Roll.*2 sold");
+        string.Join("|", ProductRows(page).Select(r => Regex.Match(r, "data-name=\"([^\"]+)\"").Groups[1].Value)).Should().Be("Classic Roll|Fancy Roll");
+        ProductRows(page)[0].Should().Contain("data-units=\"9\"").And.Contain("Cost missing").And.Contain("data-profit=\"\"", "a profit that isn't known isn't zero");
     }
 
     [Test]
@@ -148,7 +149,7 @@ public class OwnerFinanceTests
 
         string page = await owner.GetStringAsync("/Owner/Financials");
         List<string> older = LedgerRows(page[page.IndexOf("id=\"ledger-older\"", StringComparison.Ordinal)..]);
-        older.Should().HaveCount(5);
+        older.Should().HaveCount(10);
         await owner.PostFormAsync("/Owner/Financials", [], DeleteAddress(older[^1]));
 
         (await factory.QueryDbAsync(db => db.ManualPayments.Select(p => p.ProductName).ToListAsync())).Should()
@@ -165,7 +166,7 @@ public class OwnerFinanceTests
             await db.SaveChangesAsync();
         });
         int id = await factory.QueryDbAsync(db => db.ManualPayments.Select(p => p.Id).SingleAsync());
-        string delete = $"/Owner/Orders?handler=DeletePayment&id={id}";
+        string delete = $"/Owner/Financials?handler=DeletePayment&id={id}";
         HttpClient client = factory.CreateBrowser();
 
         (await client.PostFormAsync("/Contact", [], delete)).Location().Should().Contain("/Identity/Account/Login");
@@ -176,25 +177,45 @@ public class OwnerFinanceTests
     }
 
     [Test]
-    public async Task DeletingAPaymentNeverLeavesTheSite()
+    public async Task TheOldRecordedPaymentsAddressOpensFinancials()
     {
         using var factory = new StoreFactory();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        (await owner.PostFormAsync(PaymentsTab, [], "/Owner/Orders?handler=DeletePayment&id=1&returnUrl=https%3A%2F%2Fexample.com")).Location()
-            .Should().Be(PaymentsTab);
+        (await owner.GetAsync("/Owner/Orders?tab=payments")).Location().Should().EndWith("/Owner/Financials#ledger");
+        (await owner.GetStringAsync("/Owner/Orders?tab=all")).Should().NotContain("Recorded payments");
+    }
+
+    [TestCase("all", -400, 0)]
+    [TestCase("90d", -89, 0)]
+    [TestCase("30d", -29, 0)]
+    public async Task ChoosingARangeFillsInItsDates(string range, int from, int to)
+    {
+        using var factory = new StoreFactory();
+        using IServiceScope scope = factory.Services.CreateScope();
+        DateOnly today = scope.ServiceProvider.GetRequiredService<StoreCalendar>().Today;
+        await factory.WithDbAsync(async db =>
+        {
+            db.Purchases.Add(new Purchase { Date = today.AddDays(-400), Description = "Mixer", AmountCents = 900 });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        (await owner.GetStringAsync($"/Owner/Financials?range={range}")).Should()
+            .MatchRegex($"(?s)id=\"fin-from\"[^>]*value=\"{today.AddDays(from):yyyy-MM-dd}\".*id=\"fin-to\"[^>]*value=\"{today.AddDays(to):yyyy-MM-dd}\"");
     }
 
     private static List<string> LedgerRows(string page) =>
-        Regex.Matches(page, "(?s)<tr[^>]*data-ledger-row.*?</tr>").Select(m => WebUtility.HtmlDecode(m.Value)).ToList();
+        Regex.Matches(page, "(?s)<tr[^>]*data-amount.*?</tr>").Select(m => WebUtility.HtmlDecode(m.Value)).ToList();
 
     private static string DeleteAddress(string row) => Regex.Match(row, "formaction=\"([^\"]+)\"").Groups[1].Value;
 
-    [TestCase(5, 5, "")]
-    [TestCase(8, 5, "Top 5|All 8")]
-    [TestCase(10, 5, "Top 5|All 10")]
-    [TestCase(32, 5, "Top 5|Top 10|All 32")]
-    public async Task PopularBakesStartWithFiveAndOfferTheRest(int bakes, int shown, string choices)
+    private static List<string> ProductRows(string page) =>
+        Regex.Matches(page, "(?s)<tr[^>]*data-units.*?</tr>").Select(m => m.Value).Where(r => r.Contains("data-name=")).ToList();
+
+    [TestCase(10, 0)]
+    [TestCase(32, 22)]
+    public async Task ProductsShowTenAtATime(int bakes, int onOtherPages)
     {
         using var factory = new StoreFactory();
         await factory.WithDbAsync(async db =>
@@ -206,14 +227,12 @@ public class OwnerFinanceTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
         string page = await owner.GetStringAsync("/Owner/Financials");
-        page = page[page.IndexOf("id=\"popular-heading\"", StringComparison.Ordinal)..];
-        page = page[..page.IndexOf("</ol>", StringComparison.Ordinal)];
+        page = page[page.IndexOf("id=\"products\"", StringComparison.Ordinal)..page.IndexOf("id=\"purchases\"", StringComparison.Ordinal)];
 
-        List<string> rows = Regex.Matches(page, "(?s)<li.*?</li>").Select(m => m.Value).ToList();
-        rows.Should().HaveCount(bakes);
-        rows.TakeWhile(r => !Regex.IsMatch(r, "^<li[^>]* hidden")).Should().HaveCount(shown);
-        rows.Skip(shown).Should().OnlyContain(r => Regex.IsMatch(r, "^<li[^>]* hidden"));
-        string.Join("|", Regex.Matches(page, "<option[^>]*>([^<]+)<").Select(m => m.Groups[1].Value)).Should().Be(choices);
+        ProductRows(page).Should().HaveCount(bakes);
+        ProductRows(page[page.IndexOf("<template", StringComparison.Ordinal)..]).Should().HaveCount(onOtherPages);
+        Regex.IsMatch(page, "data-grid-pager[^>]* hidden").Should().Be(onOtherPages == 0);
+        page.Should().Contain(onOtherPages == 0 ? "Page 1 of 1<" : "Page 1 of 4<");
     }
 
     [Test]
@@ -229,11 +248,11 @@ public class OwnerFinanceTests
 
         string page = await owner.GetStringAsync("/Owner/Financials");
         page.Should().Contain("1 recorded payment doesn").And.Contain("Fix recorded payments").And.NotContain("Fix orders");
-        (await owner.GetStringAsync(PaymentsTab)).Should().Contain("Cost missing").And.NotContain("Profit");
+        (await owner.GetStringAsync(Financials)).Should().Contain(">Cost missing</summary>");
 
         int id = await factory.QueryDbAsync(db => db.ManualPayments.Select(p => p.Id).SingleAsync());
-        await owner.PostFormAsync(PaymentsTab, new Dictionary<string, string> { ["unitCost"] = "1.00" }, $"/Owner/Orders?handler=PaymentCost&id={id}");
-        (await owner.GetStringAsync(PaymentsTab)).Should().NotContain("Cost missing").And.Contain("8 × $1.00 each").And.Contain("$8.00", "the cost of one is multiplied by how many they bought").And.NotContain("Profit").And.Contain("Delete");
+        await owner.PostFormAsync(Financials, new Dictionary<string, string> { ["unitCost"] = "1.00" }, $"/Owner/Financials?handler=PaymentCost&id={id}");
+        (await owner.GetStringAsync(Financials)).Should().NotContain("Cost missing").And.Contain("Cost $8.00").And.Contain("value=\"1.00\"", "the cost of one is multiplied by how many they bought").And.Contain("Delete");
 
         await factory.WithDbAsync(async db =>
         {
@@ -342,9 +361,9 @@ public class OwnerFinanceTests
         ManualPayment payment = await factory.QueryDbAsync(db => db.ManualPayments.SingleAsync());
 
         await client.PostFormAsync(
-            PaymentsTab,
+            Financials,
             new Dictionary<string, string> { ["unitCost"] = "1.50", },
-            $"/Owner/Orders?handler=PaymentCost&id={payment.Id}");
+            $"/Owner/Financials?handler=PaymentCost&id={payment.Id}");
 
         (await factory.QueryDbAsync(db => db.ManualPayments.SingleAsync())).UnitCostCents.Should().Be(150);
     }
@@ -373,13 +392,13 @@ public class OwnerFinanceTests
         HttpClient client = await factory.CreateOwnerBrowserAsync();
 
         using HttpResponseMessage rejected = await client.PostFormAsync(
-            PaymentsTab,
+            Financials,
             new Dictionary<string, string>
             {
-                ["Input.Amount"] = "5", ["Input.Date"] = Yesterday, ["Input.ProductId"] = string.Empty,
-                ["Input.Quantity"] = "1"
+                ["QuickPayment.Amount"] = "5", ["QuickPayment.Date"] = Yesterday, ["QuickPayment.ProductId"] = string.Empty,
+                ["QuickPayment.Quantity"] = "1"
             },
-            "/Owner/Orders?handler=AddPayment");
+            "/Owner/Financials?handler=AddQuickPayment");
 
         rejected.StatusCode.Should().Be(HttpStatusCode.OK, "a custom order needs a note");
         (await factory.QueryDbAsync(db => db.ManualPayments.CountAsync())).Should().Be(0);

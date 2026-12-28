@@ -13,7 +13,7 @@
     <icon name="brand-wings" class="mb-3" size="170"/>
     @if (Model.CanRetry)
     {
-        <h1 class="checkout-result-title mb-2">Your payment didn't go through</h1>
+        <h1 class="result-title mb-2">Your payment didn't go through</h1>
         <p class="checkout-result-sub mb-4">You haven't been charged. Your bakes are still held for a few minutes.</p>
         <a class="m-btn" asp-page="/Checkout" asp-route-orderId="@Model.Order.Id">
             <span class="m-btn__label">Try again</span>
@@ -21,7 +21,7 @@
     }
     else if (Model.TimedOut)
     {
-        <h1 class="checkout-result-title mb-2">This checkout timed out</h1>
+        <h1 class="result-title mb-2">This checkout timed out</h1>
         <p class="checkout-result-sub mb-4">You haven't been charged. Your cart is saved, so you can check out again.</p>
         <a class="m-btn" asp-page="/Cart">
             <span class="m-btn__label">Return to your cart</span>
@@ -29,7 +29,7 @@
     }
     else if (Model.Refunded)
     {
-        <h1 class="checkout-result-title mb-2">This order was @(Model.Order.TotalCents == 0 ? "cancelled" : "refunded")</h1>
+        <h1 class="result-title mb-2">This order was @(Model.Order.TotalCents == 0 ? "cancelled" : "refunded")</h1>
         <p class="checkout-result-sub mb-4">@RefundWords.Where(Model.Order)</p>
         @if (!Model.Order.IsGuest)
         {
@@ -41,7 +41,7 @@
     else if (Model.PaymentConfirmed)
     {
         <p class="m-text-3 mb-2" data-forget="@Format.Iso(Model.Order.PickupDate)">Oven preheating soon!</p>
-        <h1 class="checkout-result-title mb-2">@(Model.WasAdded ? "Added to your order!" : "Thank you for your order!")</h1>
+        <h1 class="result-title mb-2">@(Model.WasAdded ? "Added to your order!" : "Thank you for your order!")</h1>
         <p class="checkout-result-lead mb-0">@(Model.Order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")</p>
         @if (Model.Earned is not null)
         {
@@ -54,15 +54,15 @@
             </div>
             <div class="mb-3"><partial name="_PickupDetails" model="Model.Order"/></div>
             <div class="p-3 border mb-3 surface-tint">
-                <p class="m-text-3 mb-1">Pickup code</p>
+                <p class="m-text-3 mb-1">Confirmation code</p>
                 <div class="fs-5 fw-bold tabular-nums mb-1">@Model.VerificationCode</div>
-                <div class="small">Show this at pickup. @(Model.Whole.IsGuest ? $"I'm emailing it to {Model.Whole.GuestEmail} too." : "It's in your email too.")</div>
+                <div class="small">Have this open at pickup. @(Model.Whole.IsGuest ? $"I'm emailing it to {Model.Whole.GuestEmail} too." : "It's in your email too.")</div>
             </div>
             <ul class="list-unstyled mb-2 small">
                 @foreach (OrderItem item in Model.Whole.Items)
                 {
                     <li class="checkout-receipt__row d-flex justify-content-between py-2">
-                        <span>@item.Quantity &times; @item.ProductName</span>
+                        <span>@item.Line</span>
                         <span class="tabular-nums fw-bold">@Format.Money(item.GetLineTotalCents())</span>
                     </li>
                 }
@@ -105,14 +105,14 @@
         @if (Model.StillInCart.Count > 0)
         {
             <div class="alert alert-warning mt-4 mb-0">
-                <p class="mb-2"><strong>You still have bakes in your cart for @string.Join(" and ", Model.StillInCart.Select(Format.Date)).</strong> They aren't ordered until you check out for that date too.</p>
+                <p class="mb-2"><strong class="alert__title">You still have bakes in your cart for @string.Join(" and ", Model.StillInCart.Select(Format.Date)).</strong> They aren't ordered until you check out for that date too.</p>
                 <a class="m-link fw-bold" asp-page="/Cart">Finish that order</a>
             </div>
         }
     }
     else
     {
-        <h1 class="checkout-result-title mb-2">Checking your payment</h1>
+        <h1 class="result-title mb-2">Checking your payment</h1>
         <p class="checkout-result-sub">This takes a few seconds. The page updates by itself.</p>
         <div id="payment-poll"
              class="checkout-poll-box my-3"

@@ -25,6 +25,9 @@ public static class Format
     /// <summary>Sat, Jan 2, 2027</summary>
     public static string Date(DateOnly date) => date.ToString("ddd, MMM d, yyyy", Us);
 
+    /// <summary>Jan 2, 2027</summary>
+    public static string PlainDate(DateOnly date) => date.ToString("MMM d, yyyy", Us);
+
     /// <summary>Saturday, January 2, 2027</summary>
     public static string LongDate(DateOnly date) => date.ToString("dddd, MMMM d, yyyy", Us);
 

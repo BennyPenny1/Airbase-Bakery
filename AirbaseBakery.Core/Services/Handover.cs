@@ -6,7 +6,7 @@ namespace AirbaseBakery.Core.Services;
 
 /// <summary>
 /// What a customer adds to their order later is paid for on its own, so refunds and sales stay exact, but it's all handed over at once:
-/// one box label, one pickup code, one "picked up". The first order's number and code stand for all of it.
+/// one box label, one confirmation code, one "picked up". The first order's number and code stand for all of it.
 /// </summary>
 public static class Handover
 {
@@ -50,7 +50,7 @@ public static class Handover
         return together.Count == 0 ? [order] : together;
     }
 
-    /// <summary>All of it as one order, only to show. Never save it, or make a pickup code from it.</summary>
+    /// <summary>All of it as one order, only to show. Never save it, or make a confirmation code from it.</summary>
     public static Order Merge(IReadOnlyList<Order> orders)
     {
         if (orders.Count == 1)

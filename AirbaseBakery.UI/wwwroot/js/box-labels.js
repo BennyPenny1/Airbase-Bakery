@@ -30,7 +30,7 @@
         countPicks();
         document.querySelectorAll("[data-box-order]").forEach(function (order) { initPacker(order, countPicks); });
 
-        // From "Print label" on an order. Taken out of the address, so going back or refreshing doesn't print again.
+        // From "Print all labels" on a pickup date's orders. Taken out of the address, so going back or refreshing doesn't print again.
         if (printButton.dataset.printNow === "true") {
             printButton.dataset.printNow = "false";
             var address = new URL(location.href);
@@ -75,7 +75,7 @@
         function button(text, key, run) {
             var made = document.createElement("button");
             made.type = "button";
-            made.className = "btn btn-link btn-sm p-0";
+            made.className = "btn btn-outline-primary btn-sm";
             made.textContent = text;
             made.dataset.key = key;
             made.addEventListener("click", run);

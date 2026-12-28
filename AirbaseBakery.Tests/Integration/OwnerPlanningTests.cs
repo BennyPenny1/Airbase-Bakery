@@ -83,20 +83,24 @@ public class OwnerPlanningTests
     }
 
     [Test]
-    public async Task ABakeThatIsArchivedIsNotOfferedButKeepsItsPlaceOnADate()
+    public async Task AnArchivedBakeCanGoOnADateButOneWithoutAPhotoCant()
     {
         using var factory = new StoreFactory();
         int roll = await factory.SeedProductAsync("Classic Roll", 500);
-        int away = await factory.SeedProductAsync("Resting Roll", 500, isAvailable: false);
+        int away = await factory.SeedProductAsync("Resting Roll", 500, isAvailable: false, schedule: false);
+        int plain = await factory.SeedProductAsync("Plain Roll", 500, hasPhotos: false, schedule: false);
         int id = (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).Id;
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        (await owner.GetStringAsync($"{Wizard}/{id}")).Should().Contain("Classic Roll").And.NotContain("Resting Roll");
+        (await owner.GetStringAsync($"{Wizard}/{id}")).Should().Contain("Resting Roll").And.Contain("Archived. Tick it");
 
         Dictionary<string, string> form = Form(StoreFactory.OpenPickupDate, roll);
         form["Input.Id"] = id.ToString();
-        (await owner.PostFormAsync($"{Wizard}/{id}", form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (form["Input.Products[1].ProductId"], form["Input.Products[1].Selected"]) = (plain.ToString(), "true");
+        Text(await (await owner.PostFormAsync($"{Wizard}/{id}", form)).Content.ReadAsStringAsync()).Should().Contain("Plain Roll needs a photo");
 
-        (await factory.QueryDbAsync(db => db.PickupDayItems.Select(i => i.ProductId).ToListAsync())).Should().BeEquivalentTo([roll, away]);
+        form["Input.Products[1].ProductId"] = away.ToString();
+        (await owner.PostFormAsync($"{Wizard}/{id}", form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().Contain("Resting Roll");
     }
 
     [Test]

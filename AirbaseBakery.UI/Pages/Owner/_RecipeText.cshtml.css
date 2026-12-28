@@ -1,0 +1,54 @@
+/* The steps, numbered by their place in the list. */
+.step-rows {
+    margin: 0 0 var(--sp-3);
+    counter-reset: step;
+}
+
+.step-row {
+    display: grid;
+    grid-template-columns: auto 1.5rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--sp-2);
+    padding: var(--sp-2) 0;
+    border-bottom: 1px solid var(--color-border-soft);
+    counter-increment: step;
+}
+
+.step-row::before {
+    content: counter(step);
+    grid-column: 2;
+    grid-row: 1;
+    color: var(--color-primary);
+    font-family: var(--font-1);
+    font-size: 1.1rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 2.1rem;
+    text-align: right;
+}
+
+.step-row ::deep .drag-handle {
+    grid-column: 1;
+    grid-row: 1;
+    width: 34px;
+    height: 34px;
+}
+
+.step-row textarea {
+    grid-column: 3;
+    min-height: 34px;
+    overflow: hidden;
+    resize: none;
+}
+
+.step-row button {
+    grid-column: 4;
+    min-height: 34px;
+}
+
+@media (pointer: coarse) {
+    .step-row ::deep .drag-handle {
+        width: 44px;
+        height: 44px;
+        margin: -5px 0;
+    }
+}

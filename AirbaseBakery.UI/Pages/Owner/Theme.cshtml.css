@@ -56,7 +56,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-2);
     margin-top: auto;
 }
 
@@ -106,8 +106,10 @@
     background: var(--color-surface-tint);
 }
 
-::deep .palette-name-input {
-    min-width: 180px;
+.logo-slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--sp-4);
 }
 
 /* Sticky Right Preview */

@@ -72,29 +72,44 @@
     border-color: var(--color-error);
 }
 
+/* Every notice on the site: navy is good to know, cinnamon needs attention, red went wrong. */
 .alert {
-    border: var(--hairline) solid var(--color-primary);
+    --notice: var(--color-primary);
+    border: var(--hairline) solid var(--notice);
     border-radius: 0px;
+    padding: 14px 18px;
+    color: var(--color-primary);
     font-family: var(--font-2);
+    font-size: 0.9375rem;
+    line-height: 1.5;
     box-shadow: none;
+}
+
+.alert .alert__title {
+    display: block;
+    margin: 0;
+    color: var(--notice);
+    font-family: var(--font-2);
+    font-size: inherit;
+    font-weight: 700;
+    line-height: inherit;
+    letter-spacing: normal;
+    text-transform: none;
 }
 
 .alert-success,
 .alert-info {
     background: var(--color-surface-tint);
-    color: var(--color-primary);
 }
 
 .alert-warning {
+    --notice: var(--color-secondary);
     background: var(--color-surface-brass);
-    color: var(--color-primary);
-    border-color: var(--color-secondary);
 }
 
 .alert-danger {
+    --notice: var(--color-error);
     background: var(--color-error-bg);
-    color: var(--color-error);
-    border-color: var(--color-error);
 }
 
 /* The page opened further down than its message, so the message comes along (site.js). */
@@ -111,7 +126,6 @@
     margin: 0;
 }
 
-.pass-head .status-pill,
-.account-header .status-pill {
+.pass-head .status-pill {
     border-color: var(--color-surface);
 }

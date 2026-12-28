@@ -60,7 +60,8 @@ public class StripePaymentFlowTests
         var stripe = FakeStripe.Accepting();
         using var factory = new StoreFactory(FakeStripe.Settings(), stripeHandler: stripe);
         int rollId = await factory.SeedProductAsync();
-        (_, int abandoned) = await PlaceOrderAsync(factory, rollId);
+        (HttpClient leaver, int abandoned) = await PlaceOrderAsync(factory, rollId);
+        (await leaver.GetStringAsync("/Cart")).Should().NotContain("Your checkout timed out");
         (_, int paidAtStripe) = await PlaceOrderAsync(factory, rollId);
         (_, int recent) = await PlaceOrderAsync(factory, rollId);
         stripe.Intents["pi_fake_" + paidAtStripe].Status = "succeeded";
@@ -83,6 +84,7 @@ public class StripePaymentFlowTests
         statuses[abandoned].Should().Be(PaymentStatuses.Expired);
         statuses[paidAtStripe].Should().Be(PaymentStatuses.Pending, "letting go of rolls never decides that something is paid");
         statuses[recent].Should().Be(PaymentStatuses.Pending);
+        (await leaver.GetStringAsync("/Cart")).Should().Contain("Your checkout timed out", "it says so where they'd start again");
     }
 
     private static async Task<HttpResponseMessage> PostWebhookAsync(

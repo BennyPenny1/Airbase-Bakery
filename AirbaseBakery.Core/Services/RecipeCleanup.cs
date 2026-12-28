@@ -76,11 +76,18 @@ public sealed class RecipeCleanup(StoreDbContext db, Pantry pantry)
                 (RecipePart keep, RecipePart other) = keepOther ? (merge.Other, merge.Keep) : (merge.Keep, merge.Other);
                 foreach (Product bake in other.Products.ToList())
                 {
-                    bake.Parts.Remove(other);
-                    if (!bake.Parts.Contains(keep))
+                    ProductRecipePart old = bake.PartLinks.Single(l => l.PartsId == other.Id);
+                    ProductRecipePart? kept = bake.PartLinks.SingleOrDefault(l => l.PartsId == keep.Id);
+                    if (kept is null)
                     {
-                        bake.Parts.Add(keep);
+                        bake.PartLinks.Add(new ProductRecipePart { Part = keep, Note = old.Note });
                     }
+                    else
+                    {
+                        kept.Note ??= old.Note;
+                    }
+
+                    bake.PartLinks.Remove(old);
                 }
 
                 // What was written down for the other one isn't lost with it.

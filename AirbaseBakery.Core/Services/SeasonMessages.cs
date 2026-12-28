@@ -72,9 +72,10 @@ public sealed class SeasonMessages(
     {
         Dictionary<string, SeasonMessage> saved = await db.SeasonMessages.AsNoTracking().ToDictionaryAsync(m => m.SeasonKey, cancellationToken);
         var states = new Dictionary<string, SeasonMessageState>();
+        SeasonCalendar seasons = await calendar.GetSeasonsAsync(cancellationToken);
         foreach (Season season in Seasons.All)
         {
-            SeasonDates run = season.CurrentOrNext(calendar.Today);
+            SeasonDates run = seasons.CurrentOrNext(season, calendar.Today);
             SeasonMessage? message = saved.GetValueOrDefault(season.Key);
             states[season.Key] = message?.SentForRun == run.Start ? SeasonMessageState.Sent
                 : message is not { IsOn: true } ? SeasonMessageState.Off
@@ -87,18 +88,20 @@ public sealed class SeasonMessages(
         return states;
     }
 
-    /// <summary>Whether turning the message on would send it right away.</summary>
+    /// <summary>Whether turning the message on would send it right away, if the season is on.</summary>
     public async Task<bool> WouldSendAsync(Season season, CancellationToken cancellationToken = default) =>
-        season.CurrentOrNext(calendar.Today) is var run && run.Contains(calendar.Today) &&
-        (await GetAsync(season.Key, cancellationToken)).SentForRun != run.Start &&
+        (await GetAsync(season.Key, cancellationToken)).SentForRun != await StartAsync(season, cancellationToken) &&
         !await IsShopClosedAsync(cancellationToken) && await schedule.IsTakingOrdersAsync(cancellationToken);
+
+    private async Task<DateOnly> StartAsync(Season season, CancellationToken cancellationToken) =>
+        (await calendar.GetSeasonsAsync(cancellationToken)).CurrentOrNext(season, calendar.Today).Start;
 
     /// <summary>Sends today's season's message once in each run, from its first morning and as soon as something can be ordered.</summary>
     /// <param name="isMorning">Send it whatever the time is, because the owner is right there.</param>
     /// <returns>What was sent, or null when it wasn't its turn.</returns>
     public async Task<CampaignSendResult?> SendDueAsync(string? siteOrigin, bool isMorning = false, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(siteOrigin) || Seasons.On(calendar.Today) is not { } season ||
+        if (string.IsNullOrWhiteSpace(siteOrigin) || (await calendar.GetSeasonsAsync(cancellationToken)).On(calendar.Today) is not { } season ||
             !isMorning && calendar.Local(clock.GetUtcNow()).Hour < PromoMailing.Hour ||
             !await db.SeasonMessages.AnyAsync(m => m.SeasonKey == season.Key && m.IsOn, cancellationToken) ||
             await IsShopClosedAsync(cancellationToken) || !await schedule.IsTakingOrdersAsync(cancellationToken))
@@ -111,14 +114,14 @@ public sealed class SeasonMessages(
 
     /// <summary>Sends the greeting although nothing can be ordered: without the code, and with a button to custom orders.</summary>
     public async Task<CampaignSendResult?> SendAnywayAsync(Season season, string siteOrigin, CancellationToken cancellationToken = default) =>
-        !season.CurrentOrNext(calendar.Today).Contains(calendar.Today) || await IsShopClosedAsync(cancellationToken)
+        !(await calendar.GetSeasonsAsync(cancellationToken)).CurrentOrNext(season, calendar.Today).Contains(calendar.Today) || await IsShopClosedAsync(cancellationToken)
             ? null
             : await SendAsync(season, siteOrigin, await schedule.IsTakingOrdersAsync(cancellationToken), cancellationToken);
 
     private async Task<CampaignSendResult?> SendAsync(Season season, string siteOrigin, bool canOrder, CancellationToken cancellationToken)
     {
         // Marked first, so nobody gets it twice. "Send to the rest" is there for whoever it doesn't reach.
-        DateOnly run = season.CurrentOrNext(calendar.Today).Start;
+        DateOnly run = await StartAsync(season, cancellationToken);
         if (await db.SeasonMessages.Where(m => m.SeasonKey == season.Key && m.IsOn && (m.SentForRun == null || m.SentForRun != run))
                 .ExecuteUpdateAsync(s => s.SetProperty(m => m.SentForRun, run), cancellationToken) == 0)
         {

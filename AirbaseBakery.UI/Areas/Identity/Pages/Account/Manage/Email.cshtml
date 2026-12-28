@@ -14,7 +14,7 @@
 }
 
 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-<form method="post" class="account-form">
+<form method="post">
     <div class="mb-3">
         <label class="form-label" asp-for="Input.NewEmail">New email</label>
         <input class="form-control" asp-for="Input.NewEmail" type="email" autocomplete="email" aria-describedby="new-email-help"/>
@@ -22,5 +22,5 @@
         <span asp-validation-for="Input.NewEmail" class="text-danger small"></span>
     </div>
     <partial name="_PasswordField" model='("Input.Password", "Your password", "current-password", (string?)null)'/>
-    <button type="submit" class="btn btn-primary">Send the link</button>
+    <button type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Send the link</span></button>
 </form>

@@ -1,4 +1,7 @@
+/* The picture on top, choosing one at the bottom, so three side by side line up. */
 .logo-slot {
+    display: flex;
+    flex-direction: column;
     border: var(--hairline) solid var(--color-primary);
     padding: 16px;
     background: var(--color-surface);
@@ -14,9 +17,10 @@
 }
 
 .logo-slot-body {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    flex: 1;
+    align-content: end;
+    justify-items: center;
     gap: 16px;
 }
 
@@ -64,7 +68,7 @@
 }
 
 .logo-slot-controls {
-    flex: 1 1 200px;
+    justify-self: stretch;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -99,9 +103,4 @@
 
 .color-token-hint {
     font-size: 0.75rem;
-}
-
-/* Too narrow beside the wide frame, so they go under it. */
-.shape-wide + .logo-slot-controls {
-    flex-basis: 100%;
 }

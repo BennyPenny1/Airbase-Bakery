@@ -220,6 +220,7 @@ public class PlannerModel(
             : await db.Products.AsNoTracking()
                 .Include(p => p.RecipeIngredients)
                 .Include(p => p.Parts).ThenInclude(part => part.Lines)
+                .Include(p => p.PartLinks)
                 .AsSplitQuery()
                 .Where(p => productIds.Contains(p.Id))
                 .ToDictionaryAsync(p => p.Id);

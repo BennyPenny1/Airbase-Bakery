@@ -207,7 +207,3 @@ h1 {
     font-weight: 700;
     margin-top: var(--sp-3);
 }
-
-.owner summary::before {
-    content: none;
-}

@@ -32,6 +32,29 @@ public class OwnerOrderTests
         client.PostEmptyFormAsync("/Owner/Orders", $"/Owner/Orders?handler=Status&id={orderId}&status={status}");
 
     [Test]
+    public async Task ACheckoutNobodyPaidForIsNotAnOrder()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            foreach (string status in new[] { PaymentStatuses.Paid, PaymentStatuses.Pending, PaymentStatuses.Expired })
+            {
+                db.Orders.Add(new Order
+                {
+                    CustomerId = status, PaymentStatus = status, PickupDate = StoreFactory.OpenPickupDate, CreatedAt = DateTimeOffset.UtcNow,
+                    Items = [new OrderItem { ProductName = $"{status} roll", Quantity = 1, UnitPriceCents = 400 }]
+                });
+            }
+
+            await db.SaveChangesAsync();
+        });
+
+        (await owner.GetStringAsync("/Owner/Orders?tab=all")).Should()
+            .Contain($"{PaymentStatuses.Paid} roll").And.NotContain($"{PaymentStatuses.Pending} roll").And.NotContain($"{PaymentStatuses.Expired} roll");
+    }
+
+    [Test]
     public async Task PaidOrderIsListedWithItsTotalAndNextAction()
     {
         using var factory = new StoreFactory();
@@ -39,7 +62,7 @@ public class OwnerOrderTests
         HttpClient client = await factory.CreateOwnerBrowserAsync();
 
         (await client.GetStringAsync("/Owner/Orders")).Should()
-            .Contain($"Order #{orderId}")
+            .Contain($">#{orderId}<")
             .And.Contain("$8.50")
             .And.NotContain("&amp;status=", "nobody can pick it up yet");
 
@@ -103,7 +126,7 @@ public class OwnerOrderTests
         (await SetStatusAsync(client, orderId, "Ready")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "orders aren't marked ready any more");
 
         await SetStatusAsync(client, orderId, "Collected");
-        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("1 of 1 done").And.Contain("Not picked up after all").And.NotContain("Print label");
+        (await client.GetStringAsync("/Owner/Orders")).Should().Contain("1 of 1 done").And.Contain("Not picked up after all");
     }
 
     [Test]
@@ -134,7 +157,7 @@ public class OwnerOrderTests
         }
 
         (await client.GetStringAsync("/Owner/Orders?pickupDate=2099-02-01")).Should().Contain("Later Roll").And.NotContain("First Roll")
-            .And.Contain("/Owner/Planner?date=2099-02-01").And.Contain("/Owner/Labels?date=2099-02-01").And.Contain("/Owner/VerifyOrder?date=2099-02-01");
+            .And.Contain("/Owner/Planner?date=2099-02-01").And.Contain("/Owner/Labels?date=2099-02-01").And.MatchRegex("aria-current=\"page\"[^>]*><span>All orders");
         (await client.GetStringAsync("/Owner/Planner?date=2020-01-01")).Should().Contain("<option value=\"2020-01-01\" selected=\"selected\">", "a day with only custom orders can still be opened once it has passed");
 
         static Order On(DateOnly date, string bake, string status) => new()
@@ -165,7 +188,7 @@ public class OwnerOrderTests
 
         (await client.GetStringAsync("/Owner/Calendar?handler=Events&start=2099-01-01&end=2099-02-01")).Should()
             .Contain(PickupPage);
-        (await client.GetStringAsync(PickupPage)).Should().Contain($"Order #{orderId}");
+        (await client.GetStringAsync(PickupPage)).Should().Contain($">#{orderId}<");
         (await client.GetStringAsync("/Owner/Orders?pickupDate=2099-01-02")).Should()
             .Contain("No paid pickups on this day.");
     }

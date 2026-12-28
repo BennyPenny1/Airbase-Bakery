@@ -1,0 +1,57 @@
+@using AirbaseBakery.Core.Models
+@model Testimonial
+@* One row of the testimonials. The owner can edit the ones they typed in; a customer's words stay as written. *@
+@{
+    const int shown = 110;
+    bool isLong = Model.Quote.Length > shown;
+    string start = isLong ? Model.Quote[..shown].TrimEnd() + "\u2026" : Model.Quote;
+    bool isOwn = Model.OrderId is null;
+}
+<tr data-quote="@Model.Quote" data-from="@Model.Attribution" data-waiting="@(Model.IsApproved ? 0 : 1)">
+    <td class="testimonials__quote text-break">
+        @if (isOwn || isLong)
+        {
+            <details>
+                <summary>@start</summary>
+                <div class="pt-3">
+                    @if (isOwn)
+                    {
+                        <partial name="_TestimonialForm" model="Model"/>
+                    }
+                    else
+                    {
+                        <p class="preserve-linebreaks mb-0">@Model.Quote</p>
+                    }
+                </div>
+            </details>
+        }
+        else
+        {
+            @start
+        }
+    </td>
+    <td>
+        @(Model.Attribution ?? "No name")
+        @if (Model.OrderId is { } order)
+        {
+            <span class="small text-muted text-nowrap">Order #@order</span>
+        }
+    </td>
+    <td>
+        @if (Model.IsApproved)
+        {
+            <text>Showing</text>
+        }
+        else
+        {
+            <form method="post" asp-page="/Owner/SiteContent" asp-page-handler="ApproveReview" asp-route-id="@Model.Id">
+                <button type="submit" class="btn btn-primary btn-sm text-nowrap">Show on homepage</button>
+            </form>
+        }
+    </td>
+    <td class="text-end">
+        <form method="post" asp-page="/Owner/SiteContent" asp-page-handler="DeleteTestimonial" asp-route-id="@Model.Id">
+            <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Delete this testimonial? This can't be undone.">Delete</button>
+        </form>
+    </td>
+</tr>

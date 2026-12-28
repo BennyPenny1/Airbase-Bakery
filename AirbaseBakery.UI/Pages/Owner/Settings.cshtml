@@ -11,18 +11,11 @@
         <h1 class="owner-page-title">Store settings</h1>
         <p class="owner-page-subtitle">Where you are, how people reach you, and closing the site for a while.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Notifications">Notifications</a>
-        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Theme">Theme &amp; logos</a>
-        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/SiteContent">Content &amp; photos</a>
-    </div>
 </header>
 
-<div class="row g-4 align-items-start">
-    <!-- Left Column: Location & Time Zone + Contact Channels -->
-    <div class="col-xl-7 d-flex flex-column gap-4">
-        <!-- 1. Location & Time Zone -->
-        <section class="panel" aria-labelledby="settings-location-heading">
+<div class="ruled-card">
+    <div class="ruled-card__halves">
+        <section class="ruled-card__cell" aria-labelledby="settings-location-heading">
             <h2 id="settings-location-heading" class="h5 mb-1">Location &amp; time zone</h2>
             <p class="small text-muted mb-3">Tell customers where Airbase Bakery is based out of and where pickups usually happen.</p>
 
@@ -71,21 +64,29 @@
             </form>
         </section>
 
-        <!-- 2. Contact Channels -->
-        <section class="panel" aria-labelledby="settings-channels-heading">
+        <section class="ruled-card__cell" aria-labelledby="settings-channels-heading">
             <h2 id="settings-channels-heading" class="h5 mb-1">How people reach you</h2>
             <p class="small text-muted mb-3">
-                These show on your <a href="~/edit-site?page=/Contact" hx-boost="false">Contact page</a>.
+                These show on your <a class="m-link" href="~/edit-site?page=/Contact" hx-boost="false">Contact page</a>.
             </p>
 
             @if (Model.Channels.Count > 0)
             {
-                <div class="d-flex flex-column gap-2 mb-4">
+                @if (Model.Channels.Count > 1)
+                {
+                    <form id="channel-order-form" method="post" asp-page-handler="ReorderChannels"></form>
+                }
+                <div class="d-flex flex-column gap-2 mb-4" data-reorder="@(Model.Channels.Count > 1 ? "channel-order-form" : null)" data-reorder-reload="@(Model.Channels.Any(c => c.Id is null) ? "true" : null)">
                     @for (int i = 0; i < Model.Channels.Count; i++)
                     {
                         ResolvedContactChannel ch = Model.Channels[i];
-                        <div class="settings-channel-row">
+                        <div class="settings-channel-row" data-name="@ch.Name">
                             <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
+                                @if (Model.Channels.Count > 1)
+                                {
+                                    <input type="hidden" form="channel-order-form" name="ids" value="@(ch.Id ?? i)"/>
+                                    <partial name="Partials/_DragHandle" model="ch.Name"/>
+                                }
                                 <span class="settings-channel-icon" aria-hidden="true">
                                     <icon name="@ch.IconName" size="18"/>
                                 </span>
@@ -103,14 +104,8 @@
                             @if (Model.Channels.Count > 1)
                             {
                                 <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@ch.Id" asp-route-position="@i" asp-route-direction="-1" data-keep-place>
-                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == 0)" aria-label="Move @ch.Name up">&uarr;</button>
-                                    </form>
-                                    <form method="post" asp-page-handler="MoveChannel" asp-route-id="@ch.Id" asp-route-position="@i" asp-route-direction="1" data-keep-place>
-                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2" disabled="@(i == Model.Channels.Count - 1)" aria-label="Move @ch.Name down">&darr;</button>
-                                    </form>
                                     <form method="post" asp-page-handler="DeleteChannel" asp-route-id="@ch.Id" asp-route-position="@i" data-keep-place>
-                                        <button type="submit" class="btn btn-link btn-sm text-danger" data-confirm="Remove @ch.Name?">Remove</button>
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Remove @ch.Name?">Remove</button>
                                     </form>
                                 </div>
                             }
@@ -119,20 +114,21 @@
                 </div>
             }
 
-            <form method="post" asp-page-handler="AddChannel" id="add-channel-form" class="p-3 border surface-tint">
-                <h3 class="h6 mb-3">Add another way</h3>
+            <details open="@(Model.Channels.Count == 0 || ViewData.ModelState.Any(e => e.Key.StartsWith("NewChannel") && e.Value!.Errors.Count > 0))">
+            <summary class="fw-semibold">Add another way</summary>
+            <form method="post" asp-page-handler="AddChannel" id="add-channel-form" class="pt-3">
                 <div class="row g-3">
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.ChannelType" for="ch-type">What is it?</label>
-                        <select class="form-select form-select-sm" asp-for="NewChannel.ChannelType" id="ch-type">
+                        <label class="form-label" asp-for="NewChannel.ChannelType" for="ch-type">What is it?</label>
+                        <select class="form-select" asp-for="NewChannel.ChannelType" id="ch-type">
                             <option value="@ContactChannelTypes.Social">Social media / website</option>
                             <option value="@ContactChannelTypes.Email">Email</option>
                             <option value="@ContactChannelTypes.Phone">Phone / text</option>
                         </select>
                     </div>
                     <div class="col-sm-6" id="ch-platform-wrap">
-                        <label class="form-label small" asp-for="NewChannel.Platform" for="ch-platform">Which one?</label>
-                        <select class="form-select form-select-sm" asp-for="NewChannel.Platform" id="ch-platform">
+                        <label class="form-label" asp-for="NewChannel.Platform" for="ch-platform">Which one?</label>
+                        <select class="form-select" asp-for="NewChannel.Platform" id="ch-platform">
                             @foreach (string platform in SocialPlatforms.All)
                             {
                                 <option value="@platform">@platform</option>
@@ -140,17 +136,17 @@
                         </select>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.Name" for="ch-name">Name customers see <span class="text-muted fw-normal">(optional)</span></label>
-                        <input class="form-control form-control-sm" asp-for="NewChannel.Name" id="ch-name" placeholder="e.g. Text me"/>
+                        <label class="form-label" asp-for="NewChannel.Name" for="ch-name">Name customers see <span class="text-muted fw-normal">(optional)</span></label>
+                        <input class="form-control" asp-for="NewChannel.Name" id="ch-name" placeholder="e.g. Text me"/>
                         <span asp-validation-for="NewChannel.Name" class="text-danger small"></span>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small" asp-for="NewChannel.Subtitle" for="ch-subtitle">Extra line <span class="text-muted fw-normal">(optional)</span></label>
-                        <input class="form-control form-control-sm" asp-for="NewChannel.Subtitle" id="ch-subtitle" placeholder="e.g. Fastest reply on bake days"/>
+                        <label class="form-label" asp-for="NewChannel.Subtitle" for="ch-subtitle">Extra line <span class="text-muted fw-normal">(optional)</span></label>
+                        <input class="form-control" asp-for="NewChannel.Subtitle" id="ch-subtitle" placeholder="e.g. Fastest reply on bake days"/>
                     </div>
                     <div class="col-12">
-                        <label class="form-label small" asp-for="NewChannel.Value" for="ch-value" id="ch-value-label">Link</label>
-                        <input class="form-control form-control-sm" asp-for="NewChannel.Value" id="ch-value" placeholder="https://instagram.com/airbasebakery" required/>
+                        <label class="form-label" asp-for="NewChannel.Value" for="ch-value" id="ch-value-label">Link</label>
+                        <input class="form-control" asp-for="NewChannel.Value" id="ch-value" placeholder="https://instagram.com/airbasebakery" required/>
                         <span asp-validation-for="NewChannel.Value" class="text-danger small"></span>
                     </div>
                 </div>
@@ -171,111 +167,108 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-sm mt-3">Add it</button>
+                <button type="submit" class="btn btn-primary mt-3">Add it</button>
             </form>
+            </details>
         </section>
     </div>
 
-    <!-- Right Column: Closing the site -->
-    <div class="col-xl-5 d-flex flex-column gap-4">
-        <section class="panel" aria-labelledby="settings-maint-heading">
-            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                <h2 id="settings-maint-heading" class="h5 mb-0">Close the site for a while</h2>
-                <span class="status-pill @(Model.SiteClosed ? "status-Pending" : "status-Published")">
-                    @(Model.SiteClosed ? "Closed" : "Open")
-                </span>
+    <section class="ruled-card__row" aria-labelledby="settings-maint-heading">
+        <form method="post" asp-page-handler="SaveMaintenance" id="maintenance-form" data-warn-unsaved>
+            <div class="ruled-card__head mb-4">
+                <div>
+                    <h2 id="settings-maint-heading" class="h5 mb-1">Close the site for a while</h2>
+                    <p class="small text-muted mb-0">
+                        Visitors see this sign instead of the site. You can still look around while signed in.
+                        To only stop orders, <a class="m-link" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">pause them</a> instead.
+                    </p>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" asp-for="Maintenance.Enabled" role="switch" id="maint-enabled" aria-label="Show the closed sign"/>
+                </div>
             </div>
-            <p class="small text-muted mb-3">
-                Visitors see this sign instead of the site. You can still look around while signed in.
-                To only stop orders, <a asp-page="/Owner/Calendar" asp-fragment="pickup-settings">pause them</a> instead.
-            </p>
-
-            <form method="post" asp-page-handler="SaveMaintenance" id="maintenance-form" data-warn-unsaved>
-                <div class="d-flex align-items-center justify-content-between gap-3 mb-3 p-3 border surface-tint">
-                    <label class="fw-semibold small mb-0" for="maint-enabled">Show the closed sign</label>
-                    <div class="form-check form-switch fs-5 mb-0 flex-shrink-0">
-                        <input class="form-check-input" asp-for="Maintenance.Enabled" role="switch" id="maint-enabled"/>
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Maintenance.Badge" for="maint-badge">Small label</label>
+                        <input class="form-control" asp-for="Maintenance.Badge" id="maint-badge" maxlength="80" placeholder="Oven warming up"/>
                     </div>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small" asp-for="Maintenance.Badge" for="maint-badge">Small label</label>
-                    <input class="form-control form-control-sm" asp-for="Maintenance.Badge" id="maint-badge" maxlength="80" placeholder="Oven warming up"/>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small" asp-for="Maintenance.Heading" for="maint-heading">Big words</label>
-                    <input class="form-control form-control-sm" asp-for="Maintenance.Heading" id="maint-heading" maxlength="160" placeholder="We'll be back soon"/>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small" asp-for="Maintenance.Message" for="maint-message">Message</label>
-                    <textarea class="form-control form-control-sm" asp-for="Maintenance.Message" id="maint-message" rows="2" maxlength="600" placeholder="We are undergoing a little maintenance. Thanks for your patience."></textarea>
-                </div>
-                <div class="row g-2 mb-3">
-                    <div class="col-sm-6">
-                        <label class="form-label small" asp-for="Maintenance.BackDate" for="maint-date">Reopens on</label>
-                        <input class="form-control form-control-sm" asp-for="Maintenance.BackDate" id="maint-date" type="date"/>
-                        <span asp-validation-for="Maintenance.BackDate" class="text-danger small"></span>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Maintenance.Heading" for="maint-heading">Big words</label>
+                        <input class="form-control" asp-for="Maintenance.Heading" id="maint-heading" maxlength="160" placeholder="We'll be back soon"/>
                     </div>
-                    <div class="col-sm-6">
-                        <label class="form-label small" asp-for="Maintenance.FooterNote" for="maint-footer">Last line</label>
-                        <input class="form-control form-control-sm" asp-for="Maintenance.FooterNote" id="maint-footer" maxlength="120" placeholder="see you next pickup day!"/>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Maintenance.Message" for="maint-message">Message</label>
+                        <textarea class="form-control" asp-for="Maintenance.Message" id="maint-message" rows="2" maxlength="600" placeholder="We are undergoing a little maintenance. Thanks for your patience."></textarea>
                     </div>
-                </div>
-
-                <!-- Live Hanging Sign Preview -->
-                <div class="p-3 mb-3 border text-center surface-brass">
-                    <div class="small fw-bold text-uppercase mb-2" style="letter-spacing: 0.1em; color: var(--color-secondary);">What visitors see</div>
-                    <div class="d-inline-block position-relative pt-3" style="max-width: 100%; width: 320px;">
-                        <svg viewBox="0 0 100 22" style="width: 84px; height: 18px; display: block; margin: -12px auto 0;" aria-hidden="true">
-                            <circle cx="50" cy="4" r="3" fill="var(--color-primary)"/>
-                            <path d="M50 4 L12 22 M50 4 L88 22" fill="none" stroke="var(--color-primary)" stroke-width="2"/>
-                        </svg>
-                        <div class="p-3 border text-center" style="background: var(--color-surface); border-color: var(--color-primary) !important;">
-                            <span class="m-badge m-badge--dark mb-2" id="maint-prev-badge">@(Model.Maintenance.Badge ?? "Oven warming up")</span>
-                            <div class="h5 mb-1" style="font-family: var(--font-1);" id="maint-prev-heading">@(Model.Maintenance.Heading ?? "We'll be back soon")</div>
-                            <p class="small mb-2" id="maint-prev-message">@(Model.Maintenance.Message ?? "We are undergoing a little maintenance. Thanks for your patience.")</p>
-                            <div class="small fw-bold mb-2" id="maint-prev-date">
-                                @(Model.Maintenance.BackDate is { } bd && bd >= Model.Today ? $"Reopening {bd:MMMM d, yyyy}" : "")
-                            </div>
-                            <div class="small fst-italic text-accent" id="maint-prev-footer">@(Model.Maintenance.FooterNote ?? "see you next pickup day!")</div>
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" asp-for="Maintenance.BackDate" for="maint-date">Reopens on</label>
+                            <input class="form-control" asp-for="Maintenance.BackDate" id="maint-date" type="date"/>
+                            <span asp-validation-for="Maintenance.BackDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" asp-for="Maintenance.FooterNote" for="maint-footer">Last line</label>
+                            <input class="form-control" asp-for="Maintenance.FooterNote" id="maint-footer" maxlength="120" placeholder="see you next pickup day!"/>
                         </div>
                     </div>
                 </div>
-
-                <button type="submit" class="btn btn-primary w-100">Save</button>
-            </form>
-            <script src="~/js/maintenance-preview.js" asp-append-version="true" defer></script>
-
-            <div class="border-top mt-4 pt-4">
-                <h3 id="settings-visitor-heading" class="h6">Let someone in early</h3>
-                <p class="small text-muted mb-3">
-                    A private link that skips the closed sign, with no access code. They see the site like a customer, and can't open your owner tools.
-                </p>
-                @if (Model.VisitorPassToken is { } pass)
-                {
-                    <label class="form-label small" for="visitor-link">Your link</label>
-                    <div class="input-group mb-3">
-                        <input id="visitor-link" class="form-control form-control-sm" value="@VisitorPass.Url(Request, pass)" readonly data-select-all/>
-                        <button class="btn btn-outline-primary btn-sm" type="button" data-copy="#visitor-link" aria-label="Copy the link">Copy</button>
+                <div class="col-lg-6">
+                    <div class="p-4 border text-center surface-brass h-100">
+                        <div class="small fw-bold text-uppercase mb-2" style="letter-spacing: 0.1em; color: var(--color-secondary);">What visitors see</div>
+                        <div class="d-inline-block position-relative pt-3" style="max-width: 100%; width: 320px;">
+                            <svg viewBox="0 0 100 22" style="width: 84px; height: 18px; display: block; margin: -12px auto 0;" aria-hidden="true">
+                                <circle cx="50" cy="4" r="3" fill="var(--color-primary)"/>
+                                <path d="M50 4 L12 22 M50 4 L88 22" fill="none" stroke="var(--color-primary)" stroke-width="2"/>
+                            </svg>
+                            <div class="p-3 border text-center" style="background: var(--color-surface); border-color: var(--color-primary) !important;">
+                                <span class="m-badge m-badge--dark mb-2" id="maint-prev-badge">@(Model.Maintenance.Badge ?? "Oven warming up")</span>
+                                <div class="h5 mb-1" style="font-family: var(--font-1);" id="maint-prev-heading">@(Model.Maintenance.Heading ?? "We'll be back soon")</div>
+                                <p class="small mb-2" id="maint-prev-message">@(Model.Maintenance.Message ?? "We are undergoing a little maintenance. Thanks for your patience.")</p>
+                                <div class="small fw-bold mb-2" id="maint-prev-date">
+                                    @(Model.Maintenance.BackDate is { } bd && bd >= Model.Today ? $"Reopening {bd:MMMM d, yyyy}" : "")
+                                </div>
+                                <div class="small fst-italic text-accent" id="maint-prev-footer">@(Model.Maintenance.FooterNote ?? "see you next pickup day!")</div>
+                            </div>
+                        </div>
                     </div>
-                    <p class="small text-muted mb-3">Anyone who has the link can use it, on any phone or computer.</p>
-                    <form method="post" asp-page-handler="VisitorLink" class="d-flex flex-wrap gap-2">
-                        <button class="btn btn-outline-primary btn-sm" name="on" value="true"
-                                data-confirm="Make a new link? The old one stops working, and whoever used it sees the closed sign again.">Make a new link</button>
-                        <button class="btn btn-outline-danger btn-sm" name="on" value="false"
-                                data-confirm="Turn the link off? Whoever used it sees the closed sign again.">Turn it off</button>
-                    </form>
-                }
-                else
-                {
-                    <form method="post" asp-page-handler="VisitorLink">
-                        <button class="btn btn-outline-primary" name="on" value="true">Make a link</button>
-                    </form>
-                }
+                </div>
             </div>
-        </section>
-    </div>
+            <button type="submit" class="btn btn-primary mt-4">Save</button>
+        </form>
+        <script src="~/js/maintenance-preview.js" asp-append-version="true" defer></script>
+    </section>
+    <section class="ruled-card__row" aria-labelledby="settings-visitor-heading">
+        <h2 id="settings-visitor-heading" class="h5 mb-1">Let someone in early</h2>
+        <p class="small text-muted mb-3">
+            A private link that skips the closed sign, with no access code. They see the site like a customer, and can't open your owner tools.
+        </p>
+        @if (Model.VisitorPassToken is { } pass)
+        {
+            <label class="form-label" for="visitor-link">Your link</label>
+            <div class="input-group mb-3">
+                <input id="visitor-link" class="form-control" value="@VisitorPass.Url(Request, pass)" readonly data-select-all/>
+                <button class="btn btn-outline-primary" type="button" data-copy="#visitor-link" aria-label="Copy the link">Copy</button>
+            </div>
+            <p class="small text-muted mb-3">Anyone who has the link can use it, on any phone or computer.</p>
+            <form method="post" asp-page-handler="VisitorLink" class="d-flex flex-wrap gap-2">
+                <button class="btn btn-outline-primary btn-sm" name="on" value="true"
+                        data-confirm="Make a new link? The old one stops working, and whoever used it sees the closed sign again.">Make a new link</button>
+                <button class="btn btn-outline-danger btn-sm" name="on" value="false"
+                        data-confirm="Turn the link off? Whoever used it sees the closed sign again.">Turn it off</button>
+            </form>
+        }
+        else
+        {
+            <form method="post" asp-page-handler="VisitorLink">
+                <button class="btn btn-outline-primary" name="on" value="true">Make a link</button>
+            </form>
+        }
+    </section>
 </div>
 
 @section Scripts {
+    <script src="~/lib/sortablejs/Sortable.min.js"></script>
+    <script src="~/js/reorder.js" asp-append-version="true"></script>
     <script src="~/js/settings-studio.js" asp-append-version="true"></script>
 }

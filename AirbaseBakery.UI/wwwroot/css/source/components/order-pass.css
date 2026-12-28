@@ -23,11 +23,7 @@
 }
 
 .pass-alert {
-    padding: 0.9rem clamp(22px, 3vw, 32px);
-    background: var(--color-surface-brass);
-    border-bottom: var(--hairline) solid var(--color-primary);
-    font-size: 0.9rem;
-    color: var(--color-primary);
+    margin: clamp(22px, 3vw, 32px) clamp(22px, 3vw, 32px) 0;
 }
 
 .pass-body {
@@ -46,7 +42,7 @@
 }
 
 .pass-code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-2);
     font-size: clamp(1.35rem, 3vw, 1.85rem);
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -115,4 +111,24 @@
 
 .pass-shell li:last-child {
     border-bottom: 0 !important;
+}
+
+.pass-foot,
+.pass-cancel {
+    max-width: 680px;
+    margin: var(--sp-5) auto 0;
+}
+
+/* An order that was added to: each payment is cancelled on its own. */
+.pass-cancel__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-4);
+    padding: var(--sp-3) 0;
+    border-bottom: var(--hairline) solid var(--color-primary);
+}
+
+.pass-cancel__row > span {
+    flex: 1 1 14rem;
 }

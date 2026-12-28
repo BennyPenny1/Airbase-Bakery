@@ -153,7 +153,7 @@ public sealed class SiteCopy
     [StringLength(400)]
     [Display(Name = "Step 1 description")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("Choose an open pickup date, then your flavors from that date's lineup.")]
+    [DefaultText("Choose an open pickup date, then your bakes from that date's lineup.")]
     public string? Step1Body { get; set; }
 
     [StringLength(12)]

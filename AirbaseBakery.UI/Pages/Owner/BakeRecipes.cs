@@ -13,8 +13,11 @@ public class BakeRecipeInput
     public int? RecipeMakes { get; set; } = RecipeForm.DefaultMakes;
     public List<RecipeIngredientInput> RecipeIngredients { get; set; } = [];
 
-    /// <summary>Doughs, fillings and icings ticked.</summary>
+    /// <summary>The saved doughs, fillings and icings it is made of.</summary>
     public List<int> PartIds { get; set; } = [];
+
+    /// <summary>What is different about each of those in this bake, by its id.</summary>
+    public Dictionary<int, string?> PartNotes { get; set; } = [];
 
     /// <summary>Those written on this page, saved with the bake.</summary>
     public List<NewPartInput> NewParts { get; set; } = [];
@@ -30,7 +33,7 @@ public class BakeRecipeInput
 
 /// <summary>A bake's recipe that was checked and can be saved.</summary>
 public sealed record BakeRecipe(
-    List<ProductIngredient> Own, List<RecipePart> Ticked, List<RecipePart> Added, string? Allergens, string? Ingredients);
+    List<ProductIngredient> Own, List<(RecipePart Part, string? Note)> Chosen, List<(RecipePart Part, string? Note)> Added, string? Allergens, string? Ingredients);
 
 /// <summary>Shows and saves a bake's recipe, for every page where it can be edited.</summary>
 public sealed class BakeRecipes(StoreDbContext db, Pantry pantry, RecipeReader reader)
@@ -39,7 +42,8 @@ public sealed class BakeRecipes(StoreDbContext db, Pantry pantry, RecipeReader r
     public static void Fill(BakeRecipeInput form, Product bake)
     {
         (form.RecipeIngredients, form.RecipeMakes) = RecipeForm.Rows(bake.RecipeIngredients);
-        form.PartIds = bake.Parts.Select(p => p.Id).ToList();
+        form.PartIds = bake.PartLinks.Select(l => l.PartsId).ToList();
+        form.PartNotes = bake.PartLinks.ToDictionary(l => l.PartsId, l => l.Note);
         form.Allergens = bake.Allergens;
         form.Ingredients = bake.Ingredients;
     }
@@ -49,13 +53,14 @@ public sealed class BakeRecipes(StoreDbContext db, Pantry pantry, RecipeReader r
         List<RecipePart> parts = await db.RecipeParts.AsNoTracking().OrderBy(p => p.Name).ToListAsync();
         return new RecipeEditorModel(
             form.RecipeIngredients, form.RecipeMakes, await pantry.ListAsync(), await reader.IsOnAsync(),
-            new BakePartsModel(parts, form.PartIds, form.NewParts));
+            new BakePartsModel(parts.OrderBy(p => RecipePartKinds.OrderOf(p.Kind)).ToList(), form.PartIds, form.PartNotes, form.NewParts));
     }
 
     /// <summary>What was posted. It may only be saved when <paramref name="state"/> is still valid.</summary>
     public async Task<BakeRecipe> CheckAsync(BakeRecipeInput form, ModelStateDictionary state) => new(
         RecipeForm.Check<ProductIngredient>(form.RecipeIngredients, form.RecipeMakes, state),
-        await db.RecipeParts.Where(p => form.PartIds.Contains(p.Id)).ToListAsync(),
+        (await db.RecipeParts.Where(p => form.PartIds.Contains(p.Id)).ToListAsync())
+            .Select(p => (p, CheckNote(form.PartNotes.GetValueOrDefault(p.Id), $"Input.PartNotes[{p.Id}]", state))).ToList(),
         await CheckNewPartsAsync(form, state),
         form.Allergens.TrimToNull(),
         form.Ingredients.TrimToNull());
@@ -65,15 +70,24 @@ public sealed class BakeRecipes(StoreDbContext db, Pantry pantry, RecipeReader r
     public bool Apply(Product bake, BakeRecipe recipe)
     {
         bool hasNewIngredients = recipe.Added.Count > 0 ||
-            !bake.Parts.Select(p => p.Id).ToHashSet().SetEquals(recipe.Ticked.Select(p => p.Id)) ||
+            !bake.Parts.Select(p => p.Id).ToHashSet().SetEquals(recipe.Chosen.Select(c => c.Part.Id)) ||
             !bake.RecipeIngredients.Select(l => l.Name).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(recipe.Own.Select(l => l.Name));
         bool isUnchecked = bake.Id != 0 && hasNewIngredients && bake.Allergens == recipe.Allergens;
         db.ProductIngredients.RemoveRange(bake.RecipeIngredients);
         bake.RecipeIngredients.Clear();
         bake.RecipeIngredients.AddRange(recipe.Own);
-        bake.Parts.RemoveAll(p => !recipe.Ticked.Contains(p));
-        bake.Parts.AddRange(recipe.Ticked.Except(bake.Parts).ToList());
-        bake.Parts.AddRange(recipe.Added);
+        bake.PartLinks.RemoveAll(l => recipe.Chosen.All(c => c.Part.Id != l.PartsId));
+        foreach ((RecipePart part, string? note) in recipe.Chosen.Concat(recipe.Added))
+        {
+            ProductRecipePart? link = part.Id == 0 ? null : bake.PartLinks.FirstOrDefault(l => l.PartsId == part.Id);
+            if (link is null)
+            {
+                bake.PartLinks.Add(link = new ProductRecipePart { Part = part });
+            }
+
+            link.Note = note;
+        }
+
         bake.Allergens = recipe.Allergens;
         bake.Ingredients = recipe.Ingredients;
         return isUnchecked;
@@ -82,14 +96,25 @@ public sealed class BakeRecipes(StoreDbContext db, Pantry pantry, RecipeReader r
     /// <summary>After saving: remembers the ingredients, and works out the costs that depend on them.</summary>
     public async Task LearnAsync(BakeRecipe recipe)
     {
-        await pantry.RememberAsync([.. recipe.Own, .. recipe.Added.SelectMany(p => p.Lines)]);
+        await pantry.RememberAsync([.. recipe.Own, .. recipe.Added.SelectMany(a => a.Part.Lines)]);
         await pantry.UpdateCostsAsync();
     }
 
-    /// <summary>The new doughs, fillings and icings, ready to save. Says what is wrong with them otherwise.</summary>
-    private async Task<List<RecipePart>> CheckNewPartsAsync(BakeRecipeInput form, ModelStateDictionary state)
+    private static string? CheckNote(string? note, string key, ModelStateDictionary state)
     {
-        var parts = new List<RecipePart>();
+        note = note.TrimToNull();
+        if (note?.Length > ProductRecipePart.NoteLimit)
+        {
+            state.AddModelError(key, $"A note can have up to {ProductRecipePart.NoteLimit} characters.");
+        }
+
+        return note;
+    }
+
+    /// <summary>The new doughs, fillings and icings, ready to save. Says what is wrong with them otherwise.</summary>
+    private async Task<List<(RecipePart Part, string? Note)>> CheckNewPartsAsync(BakeRecipeInput form, ModelStateDictionary state)
+    {
+        var parts = new List<(RecipePart Part, string? Note)>();
         if (form.NewParts.All(p => p.IsEmpty))
         {
             return parts;
@@ -110,19 +135,19 @@ public sealed class BakeRecipes(StoreDbContext db, Pantry pantry, RecipeReader r
             string? problem = name.Length == 0 ? "Give it a name."
                 : name.Length > RecipePart.NameLimit ? $"Name must be {RecipePart.NameLimit} characters or fewer."
                 : isOnPage ? $"Two of these are called {name}. Remove one, or give it a different name."
-                : taken.Contains(name) ? $"You already have {name}. Tick it above, or use a different name."
+                : taken.Contains(name) ? $"You already have {name}. Choose it above, or use a different name."
                 : null;
             if (problem is not null)
             {
                 state.AddModelError($"{prefix}.Name", problem);
             }
 
-            parts.Add(new RecipePart
+            parts.Add((new RecipePart
             {
                 Name = name,
                 Kind = RecipePartKinds.All.Contains(input.Kind ?? string.Empty) ? input.Kind! : RecipePartKinds.Dough,
                 Lines = RecipeForm.Check<RecipePartIngredient>(input.RecipeIngredients, input.RecipeMakes, state, prefix)
-            });
+            }, CheckNote(input.Note, $"{prefix}.Note", state)));
         }
 
         return parts;

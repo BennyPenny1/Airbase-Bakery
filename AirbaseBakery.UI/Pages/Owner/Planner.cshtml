@@ -1,4 +1,5 @@
 @page
+@using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
 @model AirbaseBakery.UI.Pages.Owner.PlannerModel
@@ -6,6 +7,12 @@
     ViewData["Title"] = "Bake list";
     var selected = Model.Selected;
     ShoppingList shopping = Model.Shopping;
+    List<BakeTicket> toMake = Model.Tickets.Where(t => !t.IsFinish).ToList();
+    List<BakeTicket> toFinish = Model.Tickets.Where(t => t.IsFinish).ToList();
+    // "Dough for 7 Classic Roll, 6 Smore". With only one bake its number is the ticket's own.
+    static string WhatFor(BakeTicket ticket) =>
+        ticket.Kind is null ? ticket.Label + (ticket.Steps is null ? null : $" · {Format.Count(RecipeText.Lines(ticket.Steps).Count, "step")}")
+        : $"{ticket.Kind} for " + (ticket.For.Count == 1 ? ticket.For[0].Bake : string.Join(", ", ticket.For.Select(f => $"{f.Rolls} {f.Bake}")));
     static string HaveItId(GroceryItem item) => "have-" + $"{item.Name} {item.Unit}".ToLowerInvariant().Replace(' ', '-');
 }
 
@@ -16,22 +23,10 @@
     @if (selected is not null)
     {
         <div class="d-flex flex-wrap gap-2">
-            @if (Model.TotalRollsToBake > 0)
-            {
-                <a class="btn btn-primary btn-sm" asp-page="/Owner/Kitchen" asp-route-date="@Format.Iso(selected.PickupDay.Date)">Kitchen mode</a>
-            }
             <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-print>
                 <icon name="clipboard-list" size="15"/>
                 <span>Print</span>
             </button>
-            @if (!selected.IsPrivate)
-            {
-                <a class="btn btn-outline-primary btn-sm"
-                   asp-page="/Owner/PickupDateWizard"
-                   asp-route-id="@selected.PickupDay.Id">
-                    Edit date
-                </a>
-            }
         </div>
     }
 </header>
@@ -133,8 +128,11 @@
                         {
                             <span class="small text-muted tabular-nums">@row.CustomRolls of them for requests</span>
                         }
-                        <partial name="_BakeNotes" model="row.Notes"/>
                     </div>
+                    @if (row.Notes.Count > 0)
+                    {
+                        <div class="bake-row__notes"><partial name="_BakeNotes" model="row.Notes"/></div>
+                    }
                     <div class="bake-row__side small d-print-none">
                         @if (row.IsOnMenu && Model.OrderingStatus == PlannerModel.OrderingStatusState.Open && row.RemainingStock is { } left)
                         {
@@ -142,7 +140,7 @@
                         }
                         @if (row.ProductId is { } bakeId)
                         {
-                            <a asp-page="/Owner/BakeRecipe" asp-route-id="@bakeId" asp-route-returnUrl="@(Model.Request.Path + Model.Request.QueryString)">@(row.HasRecipe ? "Recipe" : "Add recipe")</a>
+                            <a class="m-link" asp-page="/Owner/BakeRecipe" asp-route-id="@bakeId" asp-route-returnUrl="@(Model.Request.Path + Model.Request.QueryString)">@(row.HasRecipe ? "Recipe" : "Add recipe")</a>
                         }
                     </div>
                 </li>
@@ -180,7 +178,7 @@
                 <span class="status-pill status-Collected tabular-nums" data-grocery-progress>
                     0 of @shopping.Count checked
                 </span>
-                <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none p-0" data-grocery-reset hidden>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-grocery-reset hidden>
                     Uncheck all
                 </button>
             </div>
@@ -189,12 +187,10 @@
 
     @if (Model.ProductsMissingRecipeCount > 0 && shopping.Count + shopping.AtHome.Count > 0)
     {
-        <div class="planner-warning-bar mb-3 d-print-none">
-            <span>
+        <p class="alert alert-warning d-print-none">
                 <strong>@Model.ProductsMissingRecipeCount ordered bake@(Model.ProductsMissingRecipeCount == 1 ? "" : "s")</strong>
                 @(Model.ProductsMissingRecipeCount == 1 ? "has" : "have") no recipe, so @(Model.ProductsMissingRecipeCount == 1 ? "its" : "their") ingredients aren't on this list. Choose <strong>Add recipe</strong> above to add them.
-            </span>
-        </div>
+        </p>
     }
 
     @if (Model.CustomUnlinkedItemsCount > 0)
@@ -264,7 +260,7 @@
                                     <input type="hidden" name="name" value="@item.Name"/>
                                     <input type="hidden" name="haveIt" value="true"/>
                                     <input type="hidden" name="date" value="@Format.Iso(selected.PickupDay.Date)"/>
-                                    <button type="submit" class="btn btn-link btn-sm grocery-have" id="@HaveItId(item)" aria-label="Have it: @item.Name">Have it</button>
+                                    <button type="submit" class="btn btn-outline-secondary btn-quiet btn-sm d-block grocery-have" id="@HaveItId(item)" aria-label="Have it: @item.Name">Have it</button>
                                 </form>
                                 @if (item.Breakdown.Count > 1)
                                 {
@@ -297,7 +293,7 @@
                                 <input type="hidden" name="name" value="@item.Name"/>
                                 <input type="hidden" name="haveIt" value="false"/>
                                 <input type="hidden" name="date" value="@Format.Iso(selected.PickupDay.Date)"/>
-                                <button type="submit" class="btn btn-link btn-sm grocery-have" id="@HaveItId(item)" aria-label="Put back: @item.Name">Put back</button>
+                                <button type="submit" class="btn btn-outline-secondary btn-quiet btn-sm d-block grocery-have" id="@HaveItId(item)" aria-label="Put back: @item.Name">Put back</button>
                             </form>
                         </li>
                     }
@@ -308,36 +304,39 @@
 </section>
 
 <!-- 3. What to make: one ticket for each dough, filling and icing -->
-@if (Model.Tickets.Count > 0)
+@if (toMake.Count > 0)
 {
-    <section class="panel" id="tickets" aria-labelledby="tickets-heading" data-planner-tickets data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
+    <section class="panel" id="tickets" aria-labelledby="tickets-heading" data-planner-ticks="made" data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
                 <h2 id="tickets-heading" class="h5 mb-1">What to make for @Format.ShortDate(selected.PickupDay.Date)</h2>
                 <p class="small text-muted mb-0">Every dough, filling and icing these orders need.</p>
             </div>
             <div class="d-flex align-items-center gap-2 d-print-none">
-                <span class="status-pill status-Collected tabular-nums" data-grocery-progress>0 of @Model.Tickets.Count made</span>
-                <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none p-0" data-grocery-reset hidden>Uncheck all</button>
+                <span class="status-pill status-Collected tabular-nums" data-grocery-progress>0 of @toMake.Count made</span>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-grocery-reset hidden>Uncheck all</button>
             </div>
         </div>
         <div class="ticket-grid">
-            @foreach (BakeTicket ticket in Model.Tickets)
+            @foreach (BakeTicket ticket in toMake)
             {
-                <article class="ticket" data-grocery-item="@ticket.Key">
+                <article class="ticket" id="@ticket.Anchor" data-grocery-item="@ticket.Key">
                     <label class="ticket-top">
                         <input type="checkbox" class="form-check-input grocery-checkbox" data-grocery-check="@ticket.Key"/>
-                        <span class="min-w-0">
-                            <span class="ticket-kind">@(ticket.Kind ?? (ticket.IsWhole ? "Whole recipe" : "Only in this bake"))</span>
-                            <strong class="ticket-name">@ticket.Name</strong>
-                            <strong class="ticket-count tabular-nums">@ticket.Count</strong>
-                        </span>
+                        <span class="ticket-name">@ticket.Name</span>
+                        <strong class="ticket-count tabular-nums">@ticket.Count</strong>
+                        <span class="ticket-kind tabular-nums">@WhatFor(ticket)</span>
                     </label>
-                    @if (ticket.Lines.Count == 0)
+                    @if (ticket.BakeNotes.Count > 0)
                     {
-                        <p class="small text-muted ticket-for">No ingredients yet.</p>
+                        <ul class="ticket-notes list-unstyled">
+                            @foreach (var (bake, note) in ticket.BakeNotes)
+                            {
+                                <li><strong>@bake:</strong> @note</li>
+                            }
+                        </ul>
                     }
-                    else
+                    @if (ticket.Lines.Count > 0)
                     {
                         <ul class="ticket-lines list-unstyled mb-0">
                             @foreach (var (name, amount, unit) in ticket.Lines)
@@ -346,13 +345,60 @@
                             }
                         </ul>
                     }
-                    @if (ticket.Kind is not null)
-                    {
-                        <p class="ticket-for tabular-nums">For @string.Join(", ", ticket.For.Select(f => $"{f.Rolls} {f.Bake}"))</p>
-                    }
+                    <a class="btn btn-outline-primary ticket-kitchen d-print-none" asp-page="/Owner/Kitchen" asp-route-date="@Format.Iso(selected.PickupDay.Date)" asp-route-at="@ticket.Anchor" aria-label="Kitchen mode: @ticket.Name">Kitchen mode</a>
                 </article>
             }
         </div>
+    </section>
+}
+
+<!-- 4. Put it together: the steps that turn the dough, filling and icing into each bake -->
+@if (toFinish.Count > 0)
+{
+    <section class="panel mt-4" id="finish" aria-labelledby="finish-heading" data-planner-ticks="done" data-pickup-date="@Format.Iso(selected.PickupDay.Date)">
+        <div class="bake-list__top">
+            <div>
+                <h2 id="finish-heading" class="h5 mb-1">Put it together</h2>
+                <p class="small text-muted mb-0">Once everything above is made.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2 d-print-none">
+                <span class="status-pill status-Collected tabular-nums" data-grocery-progress>0 of @toFinish.Count done</span>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-grocery-reset hidden>Uncheck all</button>
+            </div>
+        </div>
+        <ul class="bake-list">
+            @foreach (BakeTicket bake in toFinish)
+            {
+                IReadOnlyList<string> steps = RecipeText.Lines(bake.Steps);
+                <li class="bake-row finish-row" id="@bake.Anchor" data-grocery-item="@bake.Key">
+                    <input type="checkbox" class="form-check-input grocery-checkbox finish-row__check" id="check-@bake.Anchor" data-grocery-check="@bake.Key"/>
+                    <strong class="bake-row__count tabular-nums">@bake.Rolls</strong>
+                    <div class="bake-row__main">
+                        <h3 class="bake-row__name"><label for="check-@bake.Anchor">@bake.Name</label></h3>
+                        <p class="small text-muted mb-0">@string.Join(" + ", bake.MadeWith)</p>
+                        @if (bake.Lines.Count > 0)
+                        {
+                            <p class="small text-muted tabular-nums mb-0">@string.Join(" · ", bake.Lines.Select(l => $"{l.Name} {Measures.ToMeasure(l.Amount, l.Unit)}"))</p>
+                        }
+                        @if (steps.Count > 0)
+                        {
+                            <details class="finish-row__steps small">
+                                <summary>@Format.Count(steps.Count, "step")</summary>
+                                <ol>
+                                    @foreach (string step in steps)
+                                    {
+                                        <li>@step</li>
+                                    }
+                                </ol>
+                            </details>
+                        }
+                    </div>
+                    <div class="bake-row__side d-print-none">
+                        <a class="btn btn-sm btn-outline-primary" asp-page="/Owner/Kitchen" asp-route-date="@Format.Iso(selected.PickupDay.Date)" asp-route-at="@bake.Anchor" aria-label="Kitchen mode: @bake.Name">Kitchen mode</a>
+                    </div>
+                </li>
+            }
+        </ul>
     </section>
 }
 

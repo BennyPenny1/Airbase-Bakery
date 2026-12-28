@@ -12,7 +12,7 @@
         <li>
             <a class="chat-list__row @(waiting ? "is-waiting" : string.Empty)" href="@url">
                 <span class="chat-list__top">
-                    <strong>@(Model.ForBakery ? conversation.Name : conversation.Topic)</strong>
+                    <strong class="m-link">@(Model.ForBakery ? conversation.Name : conversation.Topic)</strong>
                     @if (waiting)
                     {
                         <span class="status-pill status-New">@(Model.ForBakery ? "Reply" : "New")</span>

@@ -2,37 +2,56 @@
 (function () {
     const form = document.getElementById('season-form');
     const discount = document.getElementById('Input_HasDiscount');
+    const look = document.getElementById('Input_LookOn');
     const message = document.getElementById('Input_MessageOn');
     const code = document.getElementById('Input_Code');
     const value = document.getElementById('Input_Value');
     const email = document.getElementById('season-email');
+    const firstDay = document.getElementById('Input_FirstDay');
+    const lastDay = document.getElementById('Input_LastDay');
+    const usual = form.querySelector('[data-usual-start]');
     let suggested = '';
     let isTyping = false; // an emptied box stays empty until they leave it
     let wait = null;
     let latest = 0;
 
     function sync() {
-        const offer = document.getElementById('season-discount');
-        if (offer.hidden === discount.checked) {
-            offer.hidden = !discount.checked;
+        const fields = document.getElementById('season-discount');
+        if (fields.hidden === discount.checked) {
+            fields.hidden = !discount.checked;
             // Its boxes are only switched on while they show.
             document.getElementById('Input_DiscountType').dispatchEvent(new Event('change'));
         }
 
         document.getElementById('season-message').hidden = !message.checked;
-        document.getElementById('season-preview').hidden = !message.checked;
         if (!isTyping && (!code.value || code.value === suggested)) {
             const steps = [...form.querySelectorAll('[data-steps] [name$=".Off"]')].map(s => Number(s.value));
             suggested = form.dataset.code + (value.disabled ? '' : Math.floor(Math.max(Number(value.value), ...steps)) || '');
             code.value = suggested;
         }
 
+        // The banner at the top says what customers will read.
+        const offer = document.getElementById('season-offer');
+        const percent = document.getElementById('Input_DiscountType').value === 'percent' && value.value;
+        offer.hidden = !discount.checked || !code.value;
+        offer.textContent = `· ${percent ? `Get ${value.value}% off` : 'Save'} with code ${code.value.toUpperCase()}`;
+        document.getElementById('season-look').classList.toggle('is-off', !look.checked);
+
+        usual.hidden = firstDay.value === usual.dataset.usualStart && lastDay.value === usual.dataset.usualEnd;
+        const isOn = firstDay.value <= form.dataset.today && lastDay.value >= form.dataset.today;
         form.querySelectorAll('[data-sends-now="true"]').forEach(button => {
-            button.textContent = message.checked ? 'Save and send it now' : 'Save';
-            if (message.checked) button.dataset.confirm = 'The season is on, so this emails everyone now. Save and send it?';
+            const sends = message.checked && isOn;
+            button.textContent = sends ? 'Save and send it now' : 'Save';
+            if (sends) button.dataset.confirm = 'The season is on, so this emails everyone now. Save and send it?';
             else delete button.dataset.confirm;
         });
     }
+
+    usual.addEventListener('click', () => {
+        firstDay.value = usual.dataset.usualStart;
+        lastDay.value = usual.dataset.usualEnd;
+        lastDay.dispatchEvent(new Event('change', { bubbles: true }));
+    });
 
     code.addEventListener('input', () => { isTyping = true; });
     code.addEventListener('blur', () => {

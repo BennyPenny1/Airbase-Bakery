@@ -9,7 +9,7 @@
     <h1 class="m-text-2 mb-0">My orders</h1>
     @if (Model.Orders.Count > 0)
     {
-        <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request a custom bake</a>
+        <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request a bake</a>
     }
 </div>
 
@@ -17,7 +17,7 @@
 {
     <p class="mb-4">
         Pickup reminders: @(Model.ReminderTimes ?? "off").
-        <a asp-area="Identity" asp-page="/Account/Manage/Notifications" asp-fragment="reminders">Change</a>
+        <a class="m-link" asp-area="Identity" asp-page="/Account/Manage/Notifications" asp-fragment="reminders">Change</a>
     </p>
 }
 
@@ -46,16 +46,21 @@
             <a class="m-btn" asp-page="/Catalog">
                 <span class="m-btn__label">Order now</span>
             </a>
-            <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request a custom bake</a>
+            <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request a bake</a>
         </div>
     </div>
 }
 else
 {
+    bool underPast = false;
     <div class="row g-4">
-        @* Orders waiting for payment through a price link are already in the panel at the top. *@
-        @foreach (Order order in Model.Orders.Where(o => !Model.QuoteTokens.ContainsKey(o.Id)))
+        @foreach (Order order in Model.Shown)
         {
+            if (order == Model.FirstPast)
+            {
+                underPast = true;
+                <div class="col-12"><h2 class="h4 mt-3 mb-0">Past orders</h2></div>
+            }
             string fulfillmentLabel = order.FulfillmentStatus switch
             {
                 FulfillmentStatuses.Collected => "Picked up",
@@ -63,15 +68,21 @@ else
                 _ => "Confirmed"
             };
             bool finished = order.PaymentStatus == PaymentStatuses.Paid && !FulfillmentStatuses.Open.Contains(order.FulfillmentStatus);
-            bool canOrderAgain = Model.HasOpenPickupDate && !order.IsCustomOrder &&
-                                 order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Refunded;
+            bool pickedUp = finished && order.FulfillmentStatus == FulfillmentStatuses.Collected;
             (bool canSelfRefund, _) = Model.RefundEligibility.GetValueOrDefault(order.Id);
             <div class="col-md-6">
                 <article class="panel h-100 d-flex flex-column">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         <div>
                             <div class="d-flex align-items-center gap-2 flex-wrap">
-                                <h2 class="m-text-3 mb-0">Order #@order.Id</h2>
+                                @if (underPast)
+                                {
+                                    <h3 class="m-text-3 mb-0">Order #@order.Id</h3>
+                                }
+                                else
+                                {
+                                    <h2 class="m-text-3 mb-0">Order #@order.Id</h2>
+                                }
                                 @if (Model.AddedTo.TryGetValue(order.Id, out int firstId))
                                 {
                                     <span class="small text-muted tabular-nums">Added to order #@firstId</span>
@@ -103,7 +114,7 @@ else
                         {
                             long lineTotal = item.GetLineTotalCents();
                             <li class="d-flex justify-content-between gap-3 py-2 @(item == order.Items[^1] ? null : "border-bottom")">
-                                <span>@item.Quantity &times; @item.ProductName</span>
+                                <span>@item.Line</span>
                                 <span class="tabular-nums fw-bold">@Format.Money(lineTotal)</span>
                             </li>
                         }
@@ -116,7 +127,7 @@ else
                     }
                     @if (order.DiscountCents > 0)
                     {
-                        <div class="d-flex justify-content-between small py-2 border-bottom tabular-nums fw-bold text-accent">
+                        <div class="d-flex justify-content-between small py-2 tabular-nums fw-bold text-accent">
                             <span class="text-break">@order.PromoLabel</span>
                             <span>−@Format.Money(order.DiscountCents)</span>
                         </div>
@@ -153,44 +164,11 @@ else
                     }
                     else if (order.PaymentStatus == PaymentStatuses.Paid)
                     {
-                        <div class="mt-auto pt-3 border-top d-flex flex-column gap-2">
-                            @if (Model.ConfirmationCodes.TryGetValue(order.Id, out string? code))
+                        <div class="mt-auto pt-3 d-flex flex-column gap-2">
+                            @if (!finished && Model.ConfirmationCodes.TryGetValue(order.Id, out string? code))
                             {
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 @(finished ? null : "p-2 border surface-tint")">
-                                    @if (!finished)
-                                    {
-                                        <div class="small">
-                                            <span class="text-muted">Code:</span>
-                                            <code class="fw-bold ms-1">@code</code>
-                                        </div>
-                                    }
-                                    @if (finished)
-                                    {
-                                        <a class="m-btn-outline w-100" asp-page="/Orders/Confirmation" asp-route-id="@order.Id">View confirmation</a>
-                                    }
-                                </div>
-                                @if (!finished)
-                                {
-                                    <a class="m-btn m-btn--block" asp-page="/Orders/Confirmation" asp-route-id="@order.Id"><span class="m-btn__label">View confirmation</span></a>
-                                }
-                            }
-                            @if (order.FulfillmentStatus == FulfillmentStatuses.Collected && !Model.Reviewed.Contains(order.Id) && !Model.AddedTo.ContainsKey(order.Id))
-                            {
-                                <a class="m-link small" asp-page="/Orders/Confirmation" asp-route-id="@order.Id" asp-fragment="review">Leave a review</a>
-                            }
-                            @if (canSelfRefund)
-                            {
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                    <span class="small text-muted">Need to cancel this order?</span>
-                                    <form method="post" asp-page-handler="SelfRefund" asp-route-id="@order.Id">
-                                        <button type="submit"
-                                                class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
-                                                data-confirm="@RefundWords.Ask(order)">
-                                            <icon name="refund" size="14"/>
-                                            <span>@RefundWords.Button(order)</span>
-                                        </button>
-                                    </form>
-                                </div>
+                                <p class="small mb-0"><span class="text-muted">Confirmation code:</span> <code class="fw-bold ms-1">@code</code></p>
+                                <a class="m-btn m-btn--block" asp-page="/Orders/Confirmation" asp-route-id="@order.Id"><span class="m-btn__label">View confirmation</span></a>
                             }
                         </div>
                     }
@@ -201,31 +179,41 @@ else
                             {
                                 <a class="m-btn m-btn--block" asp-page="/CustomOrder" asp-route-token="@quoteToken"><span class="m-btn__label">Pay for this order</span></a>
                             }
-                            else if (!order.IsCustomOrder)
-                            {
-                                <p class="small mb-2">Not paid yet. Your bakes are held until @(CheckoutHolds.HeldUntil(order, Clock)).</p>
-                                <a class="m-btn m-btn--block" asp-page="/Checkout" asp-route-orderId="@order.Id"><span class="m-btn__label">Finish paying</span></a>
-                            }
                         </div>
                     }
-                    @if (canOrderAgain)
+                    <div class="order-card__do @(order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Pending ? "mt-2" : "mt-auto pt-3")">
+                        @if (finished)
+                        {
+                            <a class="m-btn-outline w-100" asp-page="/Orders/Confirmation" asp-route-id="@order.Id">View confirmation</a>
+                        }
+                        @if (!pickedUp)
+                        {
+                            <form method="post" asp-page="/Messages/Index" asp-page-handler="About" asp-route-orderId="@order.Id">
+                                <button type="submit" class="m-btn-outline w-100">Ask a question</button>
+                            </form>
+                        }
+                        else if (!Model.Reviewed.Contains(order.Id) && !Model.AddedTo.ContainsKey(order.Id))
+                        {
+                            <a class="m-btn-outline w-100" asp-page="/Orders/Confirmation" asp-route-id="@order.Id" asp-fragment="review">Leave a review</a>
+                        }
+                    </div>
+                    @if (canSelfRefund)
                     {
-                        <form method="post" asp-page-handler="OrderAgain" asp-route-id="@order.Id" class="@(order.PaymentStatus == PaymentStatuses.Paid ? "mt-2" : "mt-auto pt-3")">
-                            @if (finished || order.PaymentStatus != PaymentStatuses.Paid)
-                            {
-                                <button type="submit" class="m-btn m-btn--block"><span class="m-btn__label">Order again</span></button>
-                            }
-                            else
-                            {
-                                <button type="submit" class="m-btn-outline w-100">Order again</button>
-                            }
-                        </form>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+                            <span class="small text-muted">Need to cancel this order?</span>
+                            <form method="post" asp-page-handler="SelfRefund" asp-route-id="@order.Id">
+                                <button type="submit"
+                                        class="btn btn-outline-danger d-inline-flex align-items-center gap-1"
+                                        data-confirm="@RefundWords.Ask(order)">
+                                    <icon name="refund" size="14"/>
+                                    <span>@RefundWords.Button(order)</span>
+                                </button>
+                            </form>
+                        </div>
                     }
-                    <form method="post" asp-page="/Messages/Index" asp-page-handler="About" asp-route-orderId="@order.Id" class="@(canOrderAgain || order.PaymentStatus is PaymentStatuses.Paid or PaymentStatuses.Pending ? "mt-2" : "mt-auto pt-3")">
-                        <button type="submit" class="m-btn-outline w-100">Ask about this order</button>
-                    </form>
                 </article>
             </div>
         }
     </div>
+    <partial name="Partials/_ListPager" model="Model.Pager"/>
 }

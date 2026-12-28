@@ -1,0 +1,14 @@
+@* The data grid's pager, for a list of cards: each page is its own address (?pg=2). Shown only when there is a second page. *@
+@using AirbaseBakery.UI.Infrastructure
+@model ListPager
+@if (Model.Pages > 1)
+{
+    <nav class="data-grid__pager" aria-label="Pages">
+        <span class="tabular-nums">@Model.First–@Model.Last of @Model.Total.ToString("N0")</span>
+        <div class="data-grid__turn">
+            <a class="is-back" aria-label="Previous page" role="link" href="@(Model.Page > 1 ? $"?pg={Model.Page - 1}" : null)" aria-disabled="@(Model.Page > 1 ? null : "true")"><icon name="chevron-right" size="16"/></a>
+            <span class="data-grid__page tabular-nums">Page @Model.Page of @Model.Pages</span>
+            <a aria-label="Next page" role="link" href="@(Model.Page < Model.Pages ? $"?pg={Model.Page + 1}" : null)" aria-disabled="@(Model.Page < Model.Pages ? null : "true")"><icon name="chevron-right" size="16"/></a>
+        </div>
+    </nav>
+}

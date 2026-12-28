@@ -6,18 +6,18 @@
     Order? order = conversation.Order ?? conversation.CustomRequest?.Order;
     ViewData["Title"] = conversation.Name;
     ViewData["OwnerSubtitle"] = $"{conversation.Topic} · {conversation.Email}";
+    ViewData["OwnerBackUrl"] = Url.Page("/Owner/Messages/Index");
+    ViewData["OwnerBackText"] = "All messages";
 }
 <partial name="_OwnerNav"/>
 
 <div class="chat">
-    <a class="m-link m-text-4" asp-page="/Owner/Messages/Index">&larr; All messages</a>
-
     @if (order is not null && (order.PaymentStatus == PaymentStatuses.Paid || conversation.CustomRequest is null))
     {
         bool paid = order.PaymentStatus == PaymentStatuses.Paid;
         <a class="chat__about" asp-page="/Owner/Orders" asp-route-pickupDate="@(paid ? Format.Iso(order.PickupDate) : null)" asp-route-tab="@(paid ? null : OrdersModel.All)" asp-fragment="order-@order.Id">
             <strong>Order #@order.Id</strong>
-            <span>@string.Join(", ", order.Items.Select(i => $"{i.Quantity} × {i.ProductName}"))</span>
+            <span>@string.Join(", ", order.Items.Select(i => i.Line))</span>
             <span>Pickup @Format.LongDate(order.PickupDate) · @(paid ? Labels.Progress(order.FulfillmentStatus) : Labels.Payment(order.PaymentStatus))</span>
         </a>
     }
@@ -25,7 +25,7 @@
     {
         <a class="chat__about" asp-page="/Owner/CustomRequests" asp-route-reviewId="@request.Id" asp-fragment="request-@request.Id">
             <strong>Their request</strong>
-            <span class="preserve-linebreaks">@request.Description</span>
+            <span class="preserve-linebreaks">@request.Description.Replace("Requested flavors:", "Requested bakes:")</span>@* the heading before 2027 *@
         </a>
     }
 
@@ -43,7 +43,7 @@
             }
             @if (conversation.Messages.Count > 0)
             {
-                <button type="submit" class="btn btn-link text-danger ms-auto pe-0" asp-page-handler="Delete" formnovalidate
+                <button type="submit" class="btn btn-outline-danger ms-auto" asp-page-handler="Delete" formnovalidate
                         data-confirm="Delete this conversation? The customer loses it too.">Delete</button>
             }
         </div>

@@ -4,29 +4,40 @@
 @{
     ViewData["Title"] = "Financials";
     string ActiveRange(string r) => string.Equals(Model.Range, r, StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty;
-    const int initialLedgerLimit = 15;
     var dates = new { range = Model.Range, from = Model.From is { } fromDay ? Format.Iso(fromDay) : null, to = Model.To is { } toDay ? Format.Iso(toDay) : null };
-    string? ledgerUrl = Url.Page(null, null, dates, null, null, "ledger");
+    const string costMissing = "Cost missing";
 
     async Task LedgerRow(FinancialsModel.LedgerEntry entry)
     {
-        <tr data-ledger-row data-ledger-type="@entry.Type" data-ledger-date="@Format.Iso(entry.Date)">
-            <td class="text-nowrap stack-top">@Format.Date(entry.Date)</td>
-            <td class="text-nowrap stack-left ledger-end"><span class="status-pill @(entry.IsPurchase ? "status-Hidden" : "status-Paid")">@entry.Type</span></td>
-            <td class="text-nowrap small text-muted stack-right ledger-end">@entry.Category</td>
+        <tr data-kind="@entry.Type@(entry.Payment is { UnitCostCents: null } ? "|" + costMissing : null)" data-type="@entry.Type" data-date="@Format.Iso(entry.Date)" data-who="@entry.Counterparty" data-amount="@entry.AmountCents">
+            <td class="text-nowrap stack-top">@Format.PlainDate(entry.Date)</td>
+            <td class="text-nowrap stack-left ledger-end"><span class="status-pill @(entry.IsPurchase ? "status-Hidden" : "status-Paid")">@entry.Type</span> <span class="d-md-block small text-muted">@entry.Category</span></td>
             <td class="stack-top">
                 <span class="fw-semibold">@entry.Reference</span>
                 <div class="small text-muted">@entry.Description</div>
+                @if (entry.Payment is { } payment)
+                {
+                    <details class="small mt-1 @(entry.CostCents is null ? "text-danger fw-semibold" : null)">
+                        <summary>@(entry.CostCents is { } cost ? $"Cost {Format.Money(cost)}" : costMissing)</summary>
+                        <form method="post" asp-page-handler="PaymentCost" asp-route-id="@payment.Id" asp-route-range="@dates.range" asp-route-from="@dates.from" asp-route-to="@dates.to">
+                            <label class="form-label small mb-1" for="cost-@payment.Id">What one cost to make@(payment.Quantity > 1 ? $" (they had {payment.Quantity})" : null)</label>
+                            <div class="input-group input-group-sm payment-cost-form">
+                                <span class="input-group-text">$</span>
+                                <input class="form-control" id="cost-@payment.Id" name="unitCost" type="number" inputmode="decimal" min="0" max="100000" step="0.01"
+                                       value="@((payment.UnitCostCents / 100m)?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"/>
+                                <button class="btn btn-primary">Save</button>
+                            </div>
+                        </form>
+                    </details>
+                }
             </td>
             <td class="small stack-left">@entry.Counterparty</td>
-            <td class="text-end fw-semibold text-nowrap stack-right @(entry.AmountCents < 0 ? "text-danger" : string.Empty)">@(entry.AmountCents >= 0 ? "+" : "−")@Format.Money(Math.Abs(entry.AmountCents))</td>
+            <td class="text-end text-nowrap stack-right">@DataGrid.Amount(entry.AmountCents, signed: true)</td>
             <td class="text-end stack-corner">
                 @if (entry.DeleteId is int id)
                 {
-                    string? deleteUrl = entry.IsPurchase
-                        ? Url.Page(null, "DeletePurchase", new { id, dates.range, dates.from, dates.to })
-                        : Url.Page("/Owner/Orders", "DeletePayment", new { id, returnUrl = ledgerUrl });
-                    <button type="submit" form="ledger-delete-form" formaction="@deleteUrl" class="row-delete" title="Delete"
+                    <button type="submit" form="ledger-delete-form" formaction="@Url.Page(null, entry.IsPurchase ? "DeletePurchase" : "DeletePayment", new { id, dates.range, dates.from, dates.to })"
+                            class="row-delete" title="Delete"
                             aria-label="Delete @entry.Reference, @entry.Description"
                             data-confirm="@(entry.IsPurchase ? "Delete this cost from your log?" : $"Delete this {Format.Money(entry.AmountCents)} payment?")">
                         <icon name="trash" size="18"/>
@@ -34,6 +45,64 @@
                     </button>
                 }
             </td>
+        </tr>
+    }
+
+    void MonthRow(FinancialsModel.MonthlyPnlRow row)
+    {
+        bool sold = row.TotalSalesCents > 0;
+        long promos = row.PromoCostCents + row.RewardCostsCents;
+        long online = row.OnlineSalesCents + row.DiscountsCents;
+        <tr data-month="@row.MonthKey" data-orders="@row.Orders" data-units="@row.Rolls" data-online="@online" data-outside="@row.ManualSalesCents" data-promos="@promos"
+            data-costs="@row.BakeCostsCents" data-purchases="@row.ExpensesCents" data-profit="@row.NetProfitCents"
+            data-margin="@(sold ? row.MarginPercent.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)">
+            <th scope="row" class="text-nowrap">
+                @row.MonthLabel
+                <span class="d-block d-md-none small text-muted fw-normal text-wrap">@Format.Money(online + row.ManualSalesCents) sales · @DataGrid.Cost(promos + row.BakeCostsCents + row.ExpensesCents) costs</span>
+            </th>
+            <td class="text-end d-none d-md-table-cell">@row.Orders</td>
+            <td class="text-end">@row.Rolls</td>
+            <td class="text-end d-none d-md-table-cell">@Format.Money(online)</td>
+            <td class="text-end d-none d-md-table-cell">@Format.Money(row.ManualSalesCents)</td>
+            <td class="text-end d-none d-md-table-cell">@DataGrid.Cost(promos)</td>
+            <td class="text-end d-none d-md-table-cell">@DataGrid.Cost(row.BakeCostsCents)</td>
+            <td class="text-end d-none d-md-table-cell">@DataGrid.Cost(row.ExpensesCents)</td>
+            <td class="text-end">@DataGrid.Amount(row.NetProfitCents)</td>
+            @if (sold)
+            {
+                <td class="text-end d-none d-md-table-cell">@DataGrid.Percent(row.MarginPercent)</td>
+            }
+            else
+            {
+                <td class="text-end d-none d-md-table-cell">—</td>
+            }
+        </tr>
+    }
+
+    async Task ProductRow(FinancialsModel.ProductMargin product)
+    {
+        bool known = product.MissingCosts == 0;
+        <tr data-name="@product.Name" data-units="@product.Units" data-price="@product.AvgUnitPriceCents" data-sales="@product.RevenueCents" data-costs="@product.CostCents"
+            data-profit="@(known ? product.MarginCents : null)" data-margin="@(known ? product.MarginPercent.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)">
+            <th scope="row">
+                @product.Name
+                <span class="data-grid__measure" style="@DataGrid.BarWidth(product.Units, Model.Products[0].Units)"></span>
+                <span class="d-md-none small text-muted fw-normal">@Format.Money(product.RevenueCents) sales · @DataGrid.Cost(product.CostCents) costs @if (known) { <text>· @DataGrid.Percent(product.MarginPercent)</text> }</span>
+            </th>
+            <td class="text-end">@product.Units</td>
+            <td class="text-end d-none d-md-table-cell">@Format.Money(product.AvgUnitPriceCents)</td>
+            <td class="text-end d-none d-md-table-cell">@Format.Money(product.RevenueCents)</td>
+            <td class="text-end d-none d-md-table-cell">@DataGrid.Cost(product.CostCents)</td>
+            @if (known)
+            {
+                <td class="text-end">@DataGrid.Amount(product.MarginCents)</td>
+                <td class="text-end d-none d-md-table-cell">@DataGrid.Percent(product.MarginPercent)</td>
+            }
+            else
+            {
+                <td class="text-end small text-muted">@costMissing</td>
+                <td class="text-end d-none d-md-table-cell">—</td>
+            }
         </tr>
     }
 }
@@ -98,11 +167,11 @@
         <input type="hidden" name="range" value="@FinancialsModel.RangeCustom"/>
         <label class="visually-hidden" for="fin-from">From date</label>
         <input id="fin-from" name="from" type="date" class="form-control form-control-sm"
-               value="@(Model.From is { } f ? Format.Iso(f) : string.Empty)" max="@Format.Iso(Model.Today)"/>
+               value="@(Model.ShownFrom is { } f ? Format.Iso(f) : string.Empty)" max="@Format.Iso(Model.Today)"/>
         <span class="text-muted small">to</span>
         <label class="visually-hidden" for="fin-to">To date</label>
         <input id="fin-to" name="to" type="date" class="form-control form-control-sm"
-               value="@(Model.To is { } t ? Format.Iso(t) : string.Empty)" max="@Format.Iso(Model.Today)"/>
+               value="@Format.Iso(Model.ShownTo)" max="@Format.Iso(Model.Today)"/>
         <button class="btn btn-outline-primary btn-sm" type="submit">Apply</button>
     </form>
 </section>
@@ -116,9 +185,9 @@
         orders > 0 ? Format.Count(orders, "order") : null,
         payments > 0 ? Format.Count(payments, "recorded payment") : null
     }.Where(part => part is not null));
-    <div class="cost-alert d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4" role="note">
+    <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4" role="note">
         <span>
-            <strong class="cost-alert__title">@missing @(orders + payments == 1 ? "doesn't" : "don't") say what @(orders + payments == 1 ? "it" : "they") cost to make</strong>
+            <strong class="alert__title">@missing @(orders + payments == 1 ? "doesn't" : "don't") say what @(orders + payments == 1 ? "it" : "they") cost to make</strong>
             Your profit looks higher than it is until you add it.
         </span>
         <div class="d-flex flex-wrap gap-2">
@@ -128,7 +197,7 @@
             }
             @if (payments > 0)
             {
-                <a class="btn btn-sm btn-primary" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Payments">Fix recorded payments</a>
+                <a class="btn btn-sm btn-primary" href="#ledger" data-grid-show="@costMissing">Fix recorded payments</a>
             }
         </div>
     </div>
@@ -190,173 +259,124 @@
     }
 </section>
 
-@if (Model.Popular is { Count: > 0 } popular)
+<!-- Each month as a graph or a table. One month alone has nothing to stand beside, so it is only a table. -->
+@if (Model.MonthlyPnl.Count > 0)
 {
-    <section class="panel mb-4" aria-labelledby="popular-heading">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <div>
-                <h2 id="popular-heading" class="h5 mb-0">Most popular bakes</h2>
-                <p class="small text-muted mb-0">@Model.ActiveRangeLabel, by how many sold. Change the dates above to compare.</p>
-            </div>
-            @if (popular.Count > FinancialsModel.PopularShown)
+    bool hasGraph = Model.MonthlyPnl.Count > 1;
+    <section class="panel mb-4" id="months" data-grid aria-labelledby="months-heading">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <h2 id="months-heading" class="h5 mb-0">Month by month</h2>
+            @if (hasGraph)
             {
-                <select id="popular-count" class="form-select form-select-sm w-auto" aria-label="How many bakes to show" autocomplete="off">
-                    <option value="@FinancialsModel.PopularShown">Top @FinancialsModel.PopularShown</option>
-                    @if (popular.Count > 10)
-                    {
-                        <option value="10">Top 10</option>
-                    }
-                    <option value="@popular.Count">All @popular.Count</option>
-                </select>
+                <div class="segmented-control" role="group" aria-label="Show as" data-views="months">
+                    <button type="button" class="seg-btn active" aria-pressed="true" data-view-button="graph">Graph</button>
+                    <button type="button" class="seg-btn" aria-pressed="false" data-view-button="table">Table</button>
+                </div>
             }
         </div>
-        <ol class="popular-bakes">
-            @foreach ((int place, FinancialsModel.ProductMargin bake) in popular.Index())
-            {
-                <li hidden="@(place >= FinancialsModel.PopularShown)">
-                    <span class="popular-bakes__name">@bake.Name</span>
-                    <span class="popular-bakes__count tabular-nums"><strong>@bake.Units sold</strong> · @Format.Money(bake.RevenueCents)</span>
-                    <span class="popular-bakes__bar" style="width: @((bake.Units * 100m / popular[0].Units).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
-                </li>
-            }
-        </ol>
+        @if (hasGraph)
+        {
+            <div data-view="graph">
+                <ul class="finance-key" aria-hidden="true">
+                    <li class="finance-key__sales">Sales</li>
+                    <li>Costs</li>
+                </ul>
+                <div id="finance-months" class="finance-trend" role="img" aria-label="Sales, costs and what you kept in each month. The table has the same numbers."></div>
+            </div>
+        }
+        <div data-view="table" hidden="@hasGraph">
+            <div class="table-responsive" tabindex="0">
+                <table class="table table-sm align-middle mb-0 tabular-nums" data-page-size="@DataGrid.PageSize">
+                    <thead>
+                    <tr>
+                    <partial name="Partials/_GridHead" model='new GridHead("month", "Month", BiggestFirst: true, Chosen: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("orders", "Orders", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("units", "Sold", "text-end", BiggestFirst: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("online", "Online", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("outside", "Outside", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("promos", "Promos", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("costs", "Bake costs", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("purchases", "Purchases", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("profit", "Profit", "text-end", BiggestFirst: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("margin", "Margin", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (FinancialsModel.MonthlyPnlRow row in Model.MonthlyPnl.Take(DataGrid.PageSize))
+                    {
+                        MonthRow(row);
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <template data-grid-older>
+                <table>
+                    <tbody>
+                    @foreach (FinancialsModel.MonthlyPnlRow row in Model.MonthlyPnl.Skip(DataGrid.PageSize))
+                    {
+                        MonthRow(row);
+                    }
+                    </tbody>
+                </table>
+            </template>
+            <partial name="Partials/_GridPager" model="Model.MonthlyPnl.Count"/>
+        </div>
     </section>
 }
 
-<!-- Two Core Performance Charts -->
-<section class="row g-4 mb-4" aria-label="Performance trends">
-    <div class="col-lg-7">
-        <div class="panel h-100">
-            <h2 class="h5 mb-0">Month by month</h2>
-            <p class="small text-muted mb-3">Sales go up, costs go down, and the line is what you kept.</p>
-            @if (Model.MonthlyPnl.Count == 0)
-            {
-                <div class="chart-empty">Monthly bars will appear as sales and expenses are recorded.</div>
-            }
-            else
-            {
-                <div class="chart-box">
-                    <canvas id="chart-monthly-pnl" role="img" aria-label="Sales, costs and profit for each month. The table below has the same numbers."></canvas>
-                </div>
-            }
-        </div>
-    </div>
-    <div class="col-lg-5">
-        <div class="panel h-100">
-            <h2 class="h5 mb-0">Running total</h2>
-            <p class="small text-muted mb-3">Sales and profit added up month after month.</p>
-            @if (Model.MonthlyPnl.Count == 0)
-            {
-                <div class="chart-empty">This fills in by itself, month by month.</div>
-            }
-            else
-            {
-                <div class="chart-box">
-                    <canvas id="chart-cumulative-growth" role="img" aria-label="Sales and profit added up month after month. The table below has the profit."></canvas>
-                </div>
-            }
-        </div>
-    </div>
-</section>
+@if (Model.RunningTotal.Count > 0)
+{
+    FinancialsModel.RunningDay total = Model.RunningTotal[^1];
+    <section class="panel mb-4" aria-labelledby="total-heading">
+        <h2 id="total-heading" class="h5 mb-3">Running total</h2>
+        <div id="finance-total" class="finance-trend" role="img" aria-label="Added up day by day, sales reached @Format.Money(total.Sales) and @(total.Kept < 0 ? "the loss was" : "you kept") @Format.Money(Math.Abs(total.Kept))."></div>
+    </section>
+    <script id="finance-trends-data" type="application/json">@Html.Raw(Model.TrendsJson)</script>
+}
 
-<!-- Monthly P&L & Product Margins -->
+<!-- Every product -->
 <div class="row g-4 mb-4">
     <div class="col-12">
-        <section class="panel" aria-labelledby="pnl-heading">
-            <h2 id="pnl-heading" class="h5 mb-1">Monthly profit &amp; loss</h2>
-            <p class="small text-muted mb-3">Month-by-month breakdown for @Model.ActiveRangeLabel.@(Model.PromoDiscounts > 0 ? " Online sales are at menu prices, before promos and rewards." : null)</p>
-            @if (Model.MonthlyPnl.Count == 0)
-            {
-                <p class="text-muted mb-0">No monthly data in this timeframe yet.</p>
-            }
-            else
-            {
-                <p class="small text-muted mb-2 d-md-none">Swipe the table sideways to see the profit.</p>
-                <div class="table-responsive" tabindex="0">
-                    <table class="table table-sm align-middle mb-0 tabular-nums finance-wide">
-                        <thead>
-                        <tr>
-                            <th scope="col">Month</th>
-                            <th scope="col" class="text-end">Sales</th>
-                            <th scope="col" class="text-end">Sold</th>
-                            <th scope="col" class="text-end">Online</th>
-                            <th scope="col" class="text-end">Outside</th>
-                            <th scope="col" class="text-end">Promos &amp; rewards</th>
-                            <th scope="col" class="text-end">Bake costs</th>
-                            <th scope="col" class="text-end">Purchases</th>
-                            <th scope="col" class="text-end">Net profit</th>
-                            <th scope="col" class="text-end">Margin</th>
-                            <th scope="col" class="text-end">Running profit</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        @foreach (FinancialsModel.MonthlyPnlRow row in Model.MonthlyPnl)
-                        {
-                            <tr>
-                                <th scope="row" class="text-nowrap">@row.MonthLabel</th>
-                                <td class="text-end">@row.Orders</td>
-                                <td class="text-end">@row.Rolls</td>
-                                <td class="text-end">@Format.Money(row.OnlineSalesCents + row.DiscountsCents)</td>
-                                <td class="text-end">@Format.Money(row.ManualSalesCents)</td>
-                                <td class="text-end">@Format.Money(row.PromoCostCents + row.RewardCostsCents)</td>
-                                <td class="text-end">@Format.Money(row.BakeCostsCents)</td>
-                                <td class="text-end">@Format.Money(row.ExpensesCents)</td>
-                                <td class="text-end fw-semibold @(row.NetProfitCents < 0 ? "text-danger" : string.Empty)">@Format.Money(row.NetProfitCents)</td>
-                                <td class="text-end text-muted">@row.MarginPercent.ToString("0.0")%</td>
-                                <td class="text-end fw-semibold">@Format.Money(row.CumulativeNetCents)</td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
-            }
-        </section>
-    </div>
-
-    <div class="col-12">
-        <section class="panel" aria-labelledby="margins-heading">
-            <h2 id="margins-heading" class="h5 mb-1">Product margins</h2>
+        <section class="panel" id="products" data-grid aria-labelledby="products-heading">
+            <h2 id="products-heading" class="h5 mb-3">Products</h2>
             @if (Model.Products.Count == 0)
             {
-                <p class="text-muted mb-0">Product margins will appear after your first sale.</p>
+                <p class="text-muted mb-0">No sales in these dates.</p>
             }
             else
             {
-                <p class="text-muted small mb-3">Revenue minus known bake costs, before shared costs.</p>
-                <p class="small text-muted mb-2 d-md-none">Swipe the table sideways to see the profit.</p>
                 <div class="table-responsive" tabindex="0">
-                    <table class="table table-sm align-middle mb-0 tabular-nums finance-wide">
+                    <table class="table table-sm align-middle mb-0 tabular-nums" data-page-size="@DataGrid.PageSize">
                         <thead>
                         <tr>
-                            <th scope="col">Product</th>
-                            <th scope="col" class="text-end">Units sold</th>
-                            <th scope="col" class="text-end">Avg price</th>
-                            <th scope="col" class="text-end">Revenue</th>
-                            <th scope="col" class="text-end">Known costs</th>
-                            <th scope="col" class="text-end">Margin</th>
-                            <th scope="col" class="text-end">Margin %</th>
+                            <partial name="Partials/_GridHead" model='new GridHead("name", "Product")'/>
+                            <partial name="Partials/_GridHead" model='new GridHead("units", "Sold", "text-end", BiggestFirst: true, Chosen: true)'/>
+                            <partial name="Partials/_GridHead" model='new GridHead("price", "Avg price", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                            <partial name="Partials/_GridHead" model='new GridHead("sales", "Sales", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                            <partial name="Partials/_GridHead" model='new GridHead("costs", "Bake costs", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
+                            <partial name="Partials/_GridHead" model='new GridHead("profit", "Profit", "text-end", BiggestFirst: true)'/>
+                            <partial name="Partials/_GridHead" model='new GridHead("margin", "Margin", "text-end d-none d-md-table-cell", BiggestFirst: true)'/>
                         </tr>
                         </thead>
                         <tbody>
-                        @foreach (FinancialsModel.ProductMargin product in Model.Products)
+                        @foreach (FinancialsModel.ProductMargin product in Model.Products.Take(DataGrid.PageSize))
                         {
-                            <tr>
-                                <th scope="row">@product.Name</th>
-                                <td class="text-end">@product.Units</td>
-                                <td class="text-end text-muted">@Format.Money(product.AvgUnitPriceCents)</td>
-                                <td class="text-end">@Format.Money(product.RevenueCents)</td>
-                                <td class="text-end">@Format.Money(product.CostCents)</td>
-                                <td class="text-end @(product.MissingCosts == 0 ? "fw-semibold" : "text-muted")">
-                                    @(product.MissingCosts == 0 ? Format.Money(product.MarginCents) : "Incomplete")
-                                </td>
-                                <td class="text-end text-muted">
-                                    @(product.MissingCosts == 0 ? $"{product.MarginPercent:0.0}%" : "—")
-                                </td>
-                            </tr>
+                            await ProductRow(product);
                         }
                         </tbody>
                     </table>
                 </div>
+                <template data-grid-older>
+                    <table>
+                        <tbody>
+                        @foreach (FinancialsModel.ProductMargin product in Model.Products.Skip(DataGrid.PageSize))
+                        {
+                            await ProductRow(product);
+                        }
+                        </tbody>
+                    </table>
+                </template>
+                <partial name="Partials/_GridPager" model="Model.Products.Count"/>
             }
         </section>
     </div>
@@ -446,7 +466,7 @@
                 </div>
                 <div class="col-4 col-sm-2">
                     <label class="form-label" asp-for="QuickPayment.Quantity">Qty</label>
-                    <input class="form-control" asp-for="QuickPayment.Quantity" type="number" min="1" max="1000" required/>
+                    <input class="form-control" asp-for="QuickPayment.Quantity" type="number" min="1" max="10000" required/>
                 </div>
                 <div class="col-8 col-sm-4">
                     <label class="form-label" asp-for="QuickPayment.Amount">Amount</label>
@@ -462,7 +482,7 @@
                 </div>
                 <div class="col-sm-6">
                     <label class="form-label" asp-for="QuickPayment.Note">Note <span class="text-muted fw-normal">(needed for a custom bake)</span></label>
-                    <input class="form-control" asp-for="QuickPayment.Note" placeholder="Flavor, event, or note"/>
+                    <input class="form-control" asp-for="QuickPayment.Note" placeholder="Bake, event, or note"/>
                     <span class="text-danger small" asp-validation-for="QuickPayment.Note"></span>
                 </div>
             </div>
@@ -471,81 +491,70 @@
     </div>
 </section>
 
-<!-- Permanent Financial Ledger (follows top timeframe + truncated cleanly with Show All) -->
-<section id="ledger" class="panel" aria-labelledby="ledger-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-        <div>
-            <h2 id="ledger-heading" class="h5 mb-0">Every sale and cost · @Model.ActiveRangeLabel</h2>
-            <p class="small text-muted mb-0">Change the dates at the top to see more or less.</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2 flex-grow-1 flex-sm-grow-0">
-            <select id="ledger-type-filter" class="form-select form-select-sm" style="width: auto;" aria-label="Show only one type">
-                <option value="all">All types (@Model.Ledger.Count)</option>
+<!-- Every entry in the chosen dates, a page at a time (data-grid.js) -->
+<section id="ledger" class="panel" data-grid aria-labelledby="ledger-heading">
+    <div class="data-grid__bar">
+        <h2 id="ledger-heading" class="h5 mb-0">Every sale and cost</h2>
+        @if (Model.Ledger.Count > 0)
+        {
+            <select class="form-select form-select-sm" data-grid-filter autocomplete="off" aria-label="Show only one type">
+                <option value="">All types</option>
                 <option value="Online Sale">Online sales</option>
                 <option value="Recorded Payment">Recorded payments</option>
                 <option value="Purchase">Purchases</option>
+                @if (Model.PaymentsMissingCosts > 0)
+                {
+                    <option>@costMissing</option>
+                }
             </select>
-            <input id="ledger-search" type="search" class="form-control form-control-sm" style="min-width: 170px; flex: 1 1 190px;"
-                   placeholder="Search" aria-label="Search sales and costs"/>
-        </div>
+            <input type="search" class="form-control form-control-sm" data-grid-search autocomplete="off" placeholder="Search" aria-label="Search sales and costs"/>
+        }
     </div>
 
     @if (Model.Ledger.Count == 0)
     {
-        <p class="text-muted mb-0">No financial entries recorded in this timeframe yet.</p>
+        <p class="text-muted mb-0">No sales or costs in these dates.</p>
     }
     else
     {
         <div class="table-responsive" tabindex="0">
-            <table class="table table-sm align-middle mb-0 tabular-nums stack-table stack-table--grid" id="ledger-table" data-initial-limit="@initialLedgerLimit">
+            <table class="table table-sm align-middle mb-0 tabular-nums stack-table stack-table--grid" data-page-size="@DataGrid.PageSize">
                 <thead>
                 <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Method / Category</th>
+                    <partial name="Partials/_GridHead" model='new GridHead("date", "Date", BiggestFirst: true, Chosen: true)'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("type", "Type")'/>
                     <th scope="col">Details</th>
-                    <th scope="col">Customer / Vendor</th>
-                    <th scope="col" class="text-end">Amount</th>
+                    <partial name="Partials/_GridHead" model='new GridHead("who", "Customer / Vendor")'/>
+                    <partial name="Partials/_GridHead" model='new GridHead("amount", "Amount", "text-end", BiggestFirst: true)'/>
                     <th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr>
                 </thead>
                 <tbody>
-                @foreach (FinancialsModel.LedgerEntry entry in Model.Ledger.Take(initialLedgerLimit))
+                @foreach (FinancialsModel.LedgerEntry entry in Model.Ledger.Take(DataGrid.PageSize))
                 {
                     await LedgerRow(entry);
                 }
                 </tbody>
             </table>
         </div>
-        @* A year of sales is thousands of rows, so the older ones stay out of the page until they're searched for or shown. *@
-        <template id="ledger-older">
+        @* A year of sales is thousands of rows, so the other pages stay out of the page until they're turned to. *@
+        <template id="ledger-older" data-grid-older>
             <table>
                 <tbody>
-                @foreach (FinancialsModel.LedgerEntry entry in Model.Ledger.Skip(initialLedgerLimit))
+                @foreach (FinancialsModel.LedgerEntry entry in Model.Ledger.Skip(DataGrid.PageSize))
                 {
                     await LedgerRow(entry);
                 }
                 </tbody>
             </table>
         </template>
-        <p class="text-muted mt-3 mb-0" id="ledger-nothing" role="status" hidden>Nothing matches.</p>
+        <partial name="Partials/_GridPager" model="Model.Ledger.Count"/>
         <form method="post" id="ledger-delete-form"></form>
-        @if (Model.Ledger.Count > initialLedgerLimit)
-        {
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top" id="ledger-truncate-bar">
-                <span class="small text-muted" id="ledger-showing-count">Showing @initialLedgerLimit of @Model.Ledger.Count entries in @Model.ActiveRangeLabel</span>
-                <button type="button" class="btn btn-outline-primary btn-sm" id="ledger-toggle-all">
-                    Show all @Model.Ledger.Count entries
-                </button>
-            </div>
-        }
     }
 </section>
 
-<script id="financials-chart-data" type="application/json">@Html.Raw(Model.ChartsJson)</script>
-
 @section Scripts {
-    <script src="~/lib/chartjs/chart.umd.min.js" asp-append-version="true"></script>
     <script src="~/js/finance-flow.js" asp-append-version="true"></script>
-    <script src="~/js/financials-charts.js" asp-append-version="true"></script>
+    <script src="~/js/finance-trends.js" asp-append-version="true"></script>
+    <script src="~/js/data-grid.js" asp-append-version="true"></script>
 }

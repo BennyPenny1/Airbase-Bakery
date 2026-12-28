@@ -158,8 +158,12 @@
                     sessionStorage.removeItem("keep-" + field.dataset.keep); // a code that didn't work must not come back
                     return;
                 }
-                field.value = field.value || sessionStorage.getItem("keep-" + field.dataset.keep) || "";
+                var typed = sessionStorage.getItem("keep-" + field.dataset.keep);
+                // data-suggested: the page filled it in, so what the customer typed over it counts more.
+                field.value = (field.hasAttribute("data-suggested") ? typed || field.value : field.value || typed) || "";
                 if (field.selectedIndex === -1) field.value = ""; // fewer in the cart now than the note was for
+                var folded = field.closest("details[data-open-filled]");
+                if (folded && field.value) folded.open = true;
             });
         } catch (_) { /* storage switched off */ }
         document.querySelectorAll("[data-item-notes]").forEach(showItemNotes);
@@ -190,6 +194,9 @@
     document.addEventListener("input", function (event) {
         if (!event.target.matches("[data-keep]")) return;
         try { sessionStorage.setItem("keep-" + event.target.dataset.keep, event.target.value); } catch (_) { /* storage switched off */ }
+        document.querySelectorAll('[data-keep="' + CSS.escape(event.target.dataset.keep) + '"]').forEach(function (same) {
+            if (same !== event.target) same.value = event.target.value; // the name and email are asked at each pickup date
+        });
     });
     // <input data-enter="#button">: Enter presses this button instead of the first one in the form.
     document.addEventListener("keydown", function (event) {
@@ -199,6 +206,44 @@
     });
     document.addEventListener("DOMContentLoaded", keepNotes);
     document.addEventListener("htmx:afterSettle", keepNotes);
+
+    // Every fold-out (<details>) slides open and shut, except class="no-fold". Clicking again halfway turns it around.
+    // data-one-open="name": opening one shuts the others with that name.
+    document.addEventListener("click", function (event) {
+        var summary = event.target.closest("details:not(.no-fold) > summary");
+        if (!summary || event.defaultPrevented) return;
+        event.preventDefault();
+        var fold = summary.parentElement;
+        var opening = !fold.open || fold.classList.contains("is-closing");
+        if (opening && fold.dataset.oneOpen) {
+            document.querySelectorAll('details[open][data-one-open="' + fold.dataset.oneOpen + '"]').forEach(function (other) {
+                if (other !== fold) slideFold(other, false);
+            });
+        }
+        slideFold(fold, opening, function () {
+            if (opening && fold.dataset.oneOpen) summary.scrollIntoView({block: "nearest"}); // the one that shut above may have pulled it off the screen
+        });
+    });
+
+    function slideFold(fold, opening, done) {
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            fold.open = opening;
+            if (done) done();
+            return;
+        }
+        var from = fold.offsetHeight;
+        fold.getAnimations().forEach(function (running) { running.cancel(); });
+        fold.open = opening;
+        var to = fold.offsetHeight;
+        fold.open = true; // while it shuts, what's inside is still seen
+        fold.classList.toggle("is-opening", opening);
+        fold.classList.toggle("is-closing", !opening);
+        fold.animate([{height: from + "px"}, {height: to + "px"}], {duration: 350, easing: "cubic-bezier(0.6, 0, 0.2, 1)"}).onfinish = function () {
+            fold.open = opening;
+            fold.classList.remove("is-opening", "is-closing");
+            if (done) done();
+        };
+    }
 
     // One question box for the whole site. Each action is {label, primary, run} or {label, primary, href}.
     window.askBakery = function (question) {
@@ -364,13 +409,11 @@
 
     // Check before anything that can't be undone: <button data-confirm="Delete this? It can't be undone.">
     // Each new line after that is a date, such as "Sat, Jan 2".
-    // On a switch, data-confirm-when-on asks only if it is on when the form is sent.
     var confirmed = null;
     document.addEventListener("submit", function (event) {
         var form = event.target;
         var submitter = event.submitter;
-        var turnedOn = form.querySelector("[data-confirm-when-on]:checked");
-        var message = (submitter && submitter.dataset.confirm) || form.dataset.confirm || (turnedOn && turnedOn.dataset.confirmWhenOn);
+        var message = (submitter && submitter.dataset.confirm) || form.dataset.confirm;
         if (!message || confirmed === form) return;
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -470,20 +513,6 @@
             input.type = "password";
         });
     });
-
-    // Drag-to-reorder photo lists (SortableJS is loaded only on pages that use it, after this file).
-    function initializeSortable() {
-        if (!window.Sortable) return;
-        document.querySelectorAll("[data-sortable]").forEach(function (list) {
-            if (Sortable.get(list)) return;
-            Sortable.create(list, {
-                animation: 150,
-                ghostClass: "sorting-ghost",
-                filter: ".remove, input, textarea, select, label",
-                preventOnFilter: false
-            });
-        });
-    }
 
     // Live rolling-pricing nudge on product cards: updates total & savings as quantity changes.
     var usdFormatter = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
@@ -657,10 +686,31 @@
         }, place ? 0 : 700);
     }
 
+    /* .segmented-control[data-views="name"]: its [data-view-button]s show one [data-view] of the section at a time, and remember which. */
+    function showView(buttons, name) {
+        var chosen = buttons.querySelector('[data-view-button="' + name + '"]');
+        if (!chosen) return;
+        buttons.querySelectorAll("[data-view-button]").forEach(function (button) {
+            button.classList.toggle("active", button === chosen);
+            button.setAttribute("aria-pressed", String(button === chosen));
+        });
+        buttons.closest("section").querySelectorAll("[data-view]").forEach(function (view) { view.hidden = view.dataset.view !== name; });
+    }
+
+    document.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-view-button]");
+        if (!button) return;
+        var buttons = button.closest("[data-views]");
+        sessionStorage.setItem("view-" + buttons.dataset.views, button.dataset.viewButton);
+        showView(buttons, button.dataset.viewButton);
+    });
+
     function initialize() {
+        document.querySelectorAll("[data-views]").forEach(function (buttons) {
+            showView(buttons, sessionStorage.getItem("view-" + buttons.dataset.views));
+        });
         showChosenDate();
         initializePasswords();
-        initializeSortable();
         initializeRollingPricing();
         // Sent back with a problem: what they typed still isn't saved.
         document.querySelectorAll("form[data-warn-unsaved]").forEach(function (form) {
@@ -679,14 +729,6 @@
         }
     });
     document.addEventListener("htmx:historyRestore", initialize);
-    // A script put a fresh copy of one part of the page in place.
-    document.addEventListener("part-replaced", function () {
-        initializeSortable();
-    });
-    document.addEventListener("load", function (event) {
-        if (event.target.tagName === "SCRIPT" && window.Sortable) initializeSortable();
-    }, true);
-
     /* The owner menu is taller than most screens, so it starts where the current page is. */
     function showCurrentPage() {
         var groups = document.querySelector("#nav .nav__groups");

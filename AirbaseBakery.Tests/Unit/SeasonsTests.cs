@@ -34,25 +34,38 @@ public class SeasonsTests
     [TestCase("2027-01-02", "new-years")]
     [TestCase("2027-01-03", null)]
     public void FindsTheSeasonOnADate(string date, string? key) =>
-        (Seasons.On(DateOnly.Parse(date))?.Key).Should().Be(key);
+        (SeasonCalendar.Usual.On(DateOnly.Parse(date))?.Key).Should().Be(key);
 
     [Test]
     public void CurrentOrNextRollsOverOnceASeasonEnds()
     {
         Season newYears = Seasons.Find("new-years")!;
 
-        newYears.CurrentOrNext(new DateOnly(2027, 1, 2)).Start.Should().Be(new DateOnly(2026, 12, 27));
-        newYears.CurrentOrNext(new DateOnly(2027, 1, 3)).Start.Should().Be(new DateOnly(2027, 12, 27));
+        SeasonCalendar.Usual.CurrentOrNext(newYears, new DateOnly(2027, 1, 2)).Start.Should().Be(new DateOnly(2026, 12, 27));
+        SeasonCalendar.Usual.CurrentOrNext(newYears, new DateOnly(2027, 1, 3)).Start.Should().Be(new DateOnly(2027, 12, 27));
+    }
+
+    [Test]
+    public void AChangedSeasonMovesEveryYearAndFollowsItsHoliday()
+    {
+        var changed = new SeasonCalendar([new SeasonShift { SeasonKey = "easter", EndDays = 5 }, new SeasonShift { SeasonKey = "halloween", StartDays = -10 }]);
+
+        changed.CurrentOrNext(Seasons.Find("easter")!, new DateOnly(2027, 4, 3)).End.Should().Be(new DateOnly(2027, 4, 3));
+        changed.CurrentOrNext(Seasons.Find("easter")!, new DateOnly(2028, 4, 1)).End.Should().Be(new DateOnly(2028, 4, 22));
+        changed.On(new DateOnly(2029, 9, 21))!.Key.Should().Be("halloween");
+        changed.On(new DateOnly(2029, 9, 20)).Should().BeNull();
+        changed.InTheWay(Seasons.Find("christmas")!, new(new(2027, 11, 20), new(2027, 12, 26)))!.Key.Should().Be("thanksgiving");
+        changed.InTheWay(Seasons.Find("christmas")!, new(new(2027, 11, 26), new(2027, 12, 26))).Should().BeNull();
     }
 
     [Test]
     public void ASeasonalBakeIsOnlyActiveInItsSeasons()
     {
-        var bake = new Product { IsAvailable = true, SeasonKeys = ["halloween", "christmas"], };
+        var bake = new Product { IsAvailable = true, ImagePath = "roll.png", SeasonKeys = ["halloween", "christmas"], };
 
-        bake.IsActiveInCatalog(new DateOnly(2027, 10, 31)).Should().BeTrue();
-        bake.IsActiveInCatalog(new DateOnly(2027, 12, 1)).Should().BeTrue();
-        bake.IsActiveInCatalog(new DateOnly(2027, 11, 1)).Should().BeFalse();
-        new Product { IsAvailable = true, }.IsActiveInCatalog(new DateOnly(2027, 11, 1)).Should().BeTrue();
+        SeasonCalendar.Usual.Includes(bake, new DateOnly(2027, 10, 31)).Should().BeTrue();
+        SeasonCalendar.Usual.Includes(bake, new DateOnly(2027, 12, 1)).Should().BeTrue();
+        SeasonCalendar.Usual.Includes(bake, new DateOnly(2027, 11, 1)).Should().BeFalse();
+        SeasonCalendar.Usual.Includes(new Product { IsAvailable = true, ImagePath = "roll.png", }, new DateOnly(2027, 11, 1)).Should().BeTrue();
     }
 }

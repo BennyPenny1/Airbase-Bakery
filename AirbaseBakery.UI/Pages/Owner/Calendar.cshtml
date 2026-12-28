@@ -71,7 +71,7 @@
                 @if (Model.PaidOnThoseDays > 0)
                 {
                     <p class="alert alert-danger mt-3 mb-0" role="alert">
-                        <strong>These days are not off yet.</strong>
+                        <strong class="alert__title">These days are not off yet.</strong>
                         @Model.PaidOnThoseDays paid order@(Model.PaidOnThoseDays == 1 ? " is" : "s are") booked on those days. Taking the days off only stops new orders.
                         To refund the ones you have, tap the day on the calendar and choose Call it off.
                     </p>
@@ -118,8 +118,8 @@
                 <button class="btn btn-outline-primary" type="button" data-copy="#feed-url">Copy</button>
             </div>
             <form method="post" asp-page-handler="RegenerateFeed" class="small">
-                Anyone with this link can see your pickups.
-                <button class="btn btn-link btn-sm p-0 align-baseline"
+                <p class="mb-2">Anyone with this link can see your pickups.</p>
+                <button class="btn btn-outline-primary btn-sm"
                         data-confirm="Make a new link? The old one stops working, so you'll need to add the new one on your phone.">Make a new link</button>
             </form>
         </div>

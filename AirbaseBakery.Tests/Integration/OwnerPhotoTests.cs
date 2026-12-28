@@ -57,6 +57,7 @@ public partial class OwnerPhotoTests
                    { new StringContent("5.00"), "Input.Price" },
                    { new StringContent("1"), "Input.MinimumQuantity" },
                    { new StringContent("false"), "Input.IsArchived" },
+                   { new ByteArrayContent(png), "Input.NewMedia", "roll.png" },
                    { new ByteArrayContent(png), "Input.TopDownPhoto", "topdown.png" }
                })
         {
@@ -70,7 +71,8 @@ public partial class OwnerPhotoTests
                    { new StringContent("Second roll"), "Input.Name" },
                    { new StringContent("5.50"), "Input.Price" },
                    { new StringContent("1"), "Input.MinimumQuantity" },
-                   { new StringContent("false"), "Input.IsArchived" }
+                   { new StringContent("false"), "Input.IsArchived" },
+                   { new ByteArrayContent(png), "Input.NewMedia", "roll.png" }
                })
         {
             (await client.PostAsync(editor, second)).StatusCode.Should().Be(HttpStatusCode.Redirect);

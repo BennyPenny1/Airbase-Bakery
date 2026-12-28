@@ -1,0 +1,196 @@
+/* A long table shown a page at a time: filters above, sorting in the headings, page buttons below */
+.data-grid__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-4);
+}
+
+.data-grid__bar > h2 {
+    flex: 1 1 14rem;
+}
+
+.data-grid__bar > select,
+.data-grid__bar > input {
+    flex: 0 1 13rem;
+    width: auto;
+    min-width: 9rem;
+}
+
+.data-grid__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    white-space: nowrap;
+}
+
+/* Faint until it is the one in use, so every heading shows it can be clicked */
+.data-grid__sort svg {
+    flex: none;
+    opacity: 0.35;
+    transform: rotate(90deg);
+}
+
+.data-grid__sort:hover svg,
+.data-grid__sort:focus-visible svg {
+    opacity: 0.7;
+}
+
+/* What it is sorted by: the heading and the biggest bar share the accent, and the column's numbers are bold. */
+[data-grid] thead th {
+    font-weight: 500;
+}
+
+[data-grid] thead th[aria-sort] {
+    border-bottom: 3px solid var(--color-secondary);
+    color: var(--color-secondary);
+    font-weight: 700;
+}
+
+[aria-sort] .data-grid__sort svg {
+    opacity: 1;
+}
+
+[data-grid] .is-negative {
+    color: var(--color-cost);
+}
+
+[data-grid] td.is-sorted {
+    font-weight: 700;
+}
+
+.data-grid__measure {
+    display: block;
+    min-width: 2px;
+    height: 6px;
+    margin-block: 4px;
+    background: var(--color-primary);
+}
+
+.data-grid__measure.is-most {
+    background: var(--color-secondary);
+}
+
+/* Names and dates have no size to draw. The room stays, so the rows don't jump. */
+[data-grid].has-no-measure .data-grid__measure {
+    visibility: hidden;
+}
+
+[aria-sort="ascending"] .data-grid__sort svg {
+    transform: rotate(-90deg);
+}
+
+/* The arrow goes before a heading on the right, so the word lines up with its numbers. */
+.text-end .data-grid__sort {
+    flex-direction: row-reverse;
+    text-align: right;
+}
+
+.data-grid__pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    min-height: 44px;
+    margin-top: var(--sp-4);
+    font-size: var(--text-sm);
+}
+
+.data-grid__turn {
+    display: flex;
+    border: var(--hairline) solid var(--color-primary);
+}
+
+/* Quiet, because most people never change it */
+.data-grid__size {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    color: var(--color-muted);
+}
+
+.data-grid__size .form-select {
+    width: auto;
+    border-color: transparent;
+    background-color: transparent;
+    color: inherit;
+}
+
+.data-grid__size .form-select:hover {
+    color: var(--color-primary);
+}
+
+.data-grid__size[hidden],
+.data-grid__pager[hidden],
+.data-grid__turn[hidden] {
+    display: none;
+}
+
+.data-grid__turn button,
+.data-grid__turn a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background-color: var(--color-surface);
+    color: var(--color-primary);
+}
+
+.data-grid__page {
+    display: flex;
+    align-items: center;
+    padding-inline: var(--sp-3);
+    border-inline: var(--hairline) solid var(--color-primary);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.data-grid__turn button[aria-disabled="true"],
+.data-grid__turn a[aria-disabled="true"] {
+    background-color: var(--color-surface);
+    cursor: default;
+}
+
+.data-grid__turn button[aria-disabled="true"] svg,
+.data-grid__turn a[aria-disabled="true"] svg {
+    opacity: 0.3;
+}
+
+.data-grid__turn .is-back svg {
+    transform: rotate(180deg);
+}
+
+@media (max-width: 767.98px) {
+    .data-grid__bar > select,
+    .data-grid__bar > input {
+        flex: 1 1 9rem;
+    }
+
+    .data-grid__bar > h2 {
+        flex-basis: 100%;
+    }
+
+    .data-grid__pager {
+        flex-wrap: wrap;
+        gap: var(--sp-2) var(--sp-4);
+    }
+
+    .data-grid__pager > [data-grid-count] {
+        flex-basis: 100%;
+    }
+
+    .data-grid__size {
+        margin-left: 0;
+    }
+}

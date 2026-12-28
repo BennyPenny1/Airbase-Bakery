@@ -21,7 +21,7 @@ public class ConversationTests
         email.Sent.Should().ContainSingle().Which.To.Should().Be("baker@example.com");
 
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        Text(await owner.GetStringAsync("/Owner")).Should().Contain("customer is waiting for a reply");
+        Text(await owner.GetStringAsync("/Owner")).Should().Contain("waiting for a reply");
         int id = await factory.QueryDbAsync(db => db.Conversations.Select(c => c.Id).SingleAsync());
         await SayAsync(owner, $"/Owner/Messages/{id}", "No nuts at all.");
 

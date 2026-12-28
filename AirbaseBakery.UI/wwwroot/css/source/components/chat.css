@@ -1,8 +1,4 @@
 /* Conversations between customers and the bakery. */
-.chat {
-    max-width: 720px;
-}
-
 .chat__about {
     display: grid;
     gap: 2px;
@@ -73,10 +69,6 @@
     background: var(--color-surface-tint);
     box-shadow: inset 4px 0 0 var(--color-secondary);
     padding-left: 20px;
-}
-
-.chat-list__row:hover strong {
-    text-decoration: underline;
 }
 
 .chat-list__top {

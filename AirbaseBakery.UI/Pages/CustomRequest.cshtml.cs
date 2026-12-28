@@ -29,14 +29,15 @@ public class CustomRequestModel(
     /// <summary>In the request when the customer wants so many of a bake that is only in their note.</summary>
     public const string CustomBakeLine = "custom bake (see notes)";
 
-    private const string FlavorsHeading = "Requested flavors:\n";
+    private const string BakesHeading = "Requested bakes:\n";
+    private const string OldBakesHeading = "Requested flavors:\n"; // still in requests sent before 2027
     private const string NotesHeading = "\n\nNotes:\n";
 
-    /// <summary>What the customer wrote themselves, without the list of flavors added in front of it, and how many custom bakes that list asks for.</summary>
+    /// <summary>What the customer wrote themselves, without the list of bakes added in front of it, and how many custom bakes that list asks for.</summary>
     public static (string Note, string? CustomBakes) WrittenPart(string description)
     {
         string text = description.ReplaceLineEndings("\n");
-        if (!text.StartsWith(FlavorsHeading, StringComparison.Ordinal))
+        if (!text.StartsWith(BakesHeading, StringComparison.Ordinal) && !text.StartsWith(OldBakesHeading, StringComparison.Ordinal))
         {
             return (description, null);
         }
@@ -49,7 +50,7 @@ public class CustomRequestModel(
 
     public const int MaxPhotos = 4;
     private const string ChooseAgain = "Please choose your photos again.";
-    private const string NothingAsked = "Pick at least one flavor, or describe your idea.";
+    private const string NothingAsked = "Pick at least one bake, or describe your idea.";
 
     public string PhotoSizeLimit => images.SizeLimit;
     public long PhotoMaxBytes => images.MaxBytes;
@@ -66,6 +67,12 @@ public class CustomRequestModel(
     public int PrivateMinimum { get; private set; } = 1;
     public List<Product> CatalogProducts { get; private set; } = [];
     public List<PickupDaySnapshot> OpenUpcomingPickups { get; private set; } = [];
+
+    /// <summary>Anyone can see what there is to ask for, but sending a request takes an account.</summary>
+    public bool SignedIn => User.Identity?.IsAuthenticated == true;
+
+    /// <summary>Back here after signing in, on the same kind of request.</summary>
+    public string ReturnUrl => Url.Page("/CustomRequest", new { reason = IsCustomDateRequest ? "date" : null, productId = ProductId })!;
 
     public bool IsCustomDateRequest =>
         string.Equals(Input.RequestType, CustomRequestTypes.CustomDate, StringComparison.OrdinalIgnoreCase);
@@ -87,11 +94,11 @@ public class CustomRequestModel(
             Quantity = ProductId == p.Id ? Math.Max(1, p.MinimumQuantity) : 0
         }).ToList();
 
-        if (User.Identity?.IsAuthenticated == true)
+        if (SignedIn)
         {
             if (string.IsNullOrWhiteSpace(Input.Email))
             {
-                Input.Email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity.Name ?? string.Empty;
+                Input.Email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
             }
             string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!string.IsNullOrWhiteSpace(userId) && string.IsNullOrWhiteSpace(Input.Name))
@@ -149,6 +156,11 @@ public class CustomRequestModel(
 
     public async Task<IActionResult> OnPostAsync()
     {
+        if (!SignedIn)
+        {
+            return RedirectToPage("/Account/Login", new { area = "Identity", returnUrl = ReturnUrl });
+        }
+
         await LoadContextAsync();
 
         Dictionary<int, Product> catalogById = CatalogProducts.ToDictionary(p => p.Id);
@@ -349,7 +361,7 @@ public class CustomRequestModel(
                 asked.Add($"- {customQuantity} x {CustomBakeLine}");
             }
 
-            string summaryBlock = FlavorsHeading + string.Join("\n", asked);
+            string summaryBlock = BakesHeading + string.Join("\n", asked);
             finalDescription = string.IsNullOrWhiteSpace(trimmedDescription)
                 ? summaryBlock
                 : $"{summaryBlock}{NotesHeading}{trimmedDescription}";
@@ -394,15 +406,13 @@ public class CustomRequestModel(
     {
         DateOnly today = calendar.Today;
         PrivateMinimum = await calendar.GetPrivateMinimumAsync();
-        CatalogProducts = (await db.Products.AsNoTracking()
-                .Include(p => p.Images)
-                .Where(p => p.IsAvailable && p.PriceCents > 0)
-                .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-                .ThenBy(p => p.Name)
-                .ThenBy(p => p.Id)
-                .ToListAsync())
-            .Where(p => p.IsActiveInCatalog(today))
-            .ToList();
+        CatalogProducts = await db.Products.AsNoTracking()
+            .Include(p => p.Images)
+            .Where(p => p.IsAvailable && p.ImagePath != null && p.PriceCents > 0)
+            .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
+            .ThenBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .ToListAsync();
 
         List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         OpenUpcomingPickups = upcoming.Where(p => !p.IsOrderCutoffPassed).ToList();

@@ -21,8 +21,8 @@ public class IndexModel(
     /// <summary>Something to do once before the shop is ready.</summary>
     public sealed record SetupStep(bool Done, string Title, string Why, string Url);
 
-    /// <summary>Something waiting on the owner, with the button that deals with it.</summary>
-    public sealed record NeedsYou(int Count, string One, string Many, string Action, string Url);
+    /// <summary>Something waiting on the owner, with the link that deals with it.</summary>
+    public sealed record NeedsYou(int Count, string Topic, string What, string Action, string Url);
 
     /// <summary>The nearest pickup date and what has been ordered for it so far.</summary>
     public sealed record NextBakeSummary(
@@ -74,19 +74,19 @@ public class IndexModel(
         int ideas = await db.NextOrderRequests.CountAsync(r => r.ArchivedAt == null);
         NeedsYou[] all =
         [
-            On(today, "order to hand over today", "orders to hand over today"),
-            On(tomorrow, "order to make for tomorrow", "orders to make for tomorrow"),
-            new(counts.Messages, "customer is waiting for a reply", "customers are waiting for a reply", "Reply", "/Owner/Messages"),
-            new(counts.Requests, "request needs a price", "requests need a price", "Set a price", "/Owner/CustomRequests"),
-            new(counts.FailedEmails, "customer didn't get their order email", "customers didn't get their order email", "Send it", "/Owner/Orders?tab=email"),
-            new(counts.Reviews, "review is waiting for you to approve it", "reviews are waiting for you to approve them", "Read it", "/Owner/SiteContent#testimonials"),
-            new(overdue, "order from a past day isn't marked picked up", "orders from past days aren't marked picked up", "Check", "/Owner/Orders?tab=late"),
-            new(ideas, "person asked for flavors", "people asked for flavors", "See what they want", "/Owner/CustomRequests?tab=tally")
+            On(today, "Orders today", "to hand over"),
+            On(tomorrow, "Orders tomorrow", "to make"),
+            new(counts.Messages, "Messages", "waiting for a reply", "Reply", "/Owner/Messages"),
+            new(counts.Requests, "Requests", "waiting for a price", "Set a price", "/Owner/CustomRequests"),
+            new(counts.FailedEmails, "Order emails", "didn't send", "Send again", "/Owner/Orders?tab=email"),
+            new(counts.Reviews, "Reviews", "to approve", "Read", "/Owner/SiteContent#testimonials"),
+            new(overdue, "Past orders", "not marked picked up", "Check", "/Owner/Orders?tab=late"),
+            new(ideas, "Bake requests", "to look at", "See what they want", "/Owner/CustomRequests?tab=tally")
         ];
         return all.Where(n => n.Count > 0).ToList();
 
-        NeedsYou On(DateOnly day, string one, string many) =>
-            new(soon.Count(d => d == day), one, many, "See orders", $"/Owner/Orders?pickupDate={Format.Iso(day)}");
+        NeedsYou On(DateOnly day, string topic, string what) =>
+            new(soon.Count(d => d == day), topic, what, "See orders", $"/Owner/Orders?pickupDate={Format.Iso(day)}");
     }
 
     /// <summary>What customers actually paid, after discounts, so it agrees with Financials.</summary>

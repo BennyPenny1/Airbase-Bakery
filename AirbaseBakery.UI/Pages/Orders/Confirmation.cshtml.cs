@@ -25,6 +25,7 @@ public class ConfirmationModel(
     StripeRefunds refunds,
     GuestCustomer guest,
     PickupPlaces places,
+    StoreConfigReader store,
     OrderNotifications notifications,
     IOptions<StripeOptions> site) : PageModel
 {
@@ -104,7 +105,7 @@ public class ConfirmationModel(
         return Page();
     }
 
-    public async Task<IActionResult> OnGetCalendarAsync(int id, string? key, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnGetCalendarAsync(int id, string? key, bool google, CancellationToken cancellationToken)
     {
         if (await FindAsync(id, key, cancellationToken) is not { PaymentStatus: PaymentStatuses.Paid } order)
         {
@@ -112,10 +113,16 @@ public class ConfirmationModel(
         }
 
         PickupPlace place = await places.FindAsync(order, cancellationToken);
-        order = (await Handover.WithAsync(db, order, cancellationToken))[0];
-        string code = await confirmations.EnsureConfirmationCodeAsync(order, cancellationToken);
-        string ics = CalendarFeed.BuildPickup(order, place, code, DateTimeOffset.UtcNow);
-        return File(Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", $"airbase-bakery-pickup-{order.Id}.ics");
+        List<Order> together = await Handover.WithAsync(db, order, cancellationToken);
+        Order all = Handover.Merge(together);
+        string orderUrl = Url.EmailedLink("/Orders/Confirmation", new { id = together[0].Id, key = together[0].GuestKey }, site.Value);
+        if (google)
+        {
+            return Redirect(CalendarFeed.GooglePickupUrl(all, place, orderUrl, (await store.GetAsync()).TimeZoneId));
+        }
+
+        string ics = CalendarFeed.BuildPickup(all, place, orderUrl, DateTimeOffset.UtcNow);
+        return File(Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", $"airbase-bakery-pickup-{all.Id}.ics");
     }
 
     public async Task<IActionResult> OnPostAskAsync(int id, string? key, CancellationToken cancellationToken) =>

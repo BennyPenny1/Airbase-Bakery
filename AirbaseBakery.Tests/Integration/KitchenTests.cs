@@ -10,7 +10,8 @@ namespace AirbaseBakery.Tests;
 [Category("Owner")]
 public class KitchenTests
 {
-    private const string Kitchen = "/Owner/Kitchen?date=2099-01-01";
+    private const string Planner = "/Owner/Planner?date=2099-01-01";
+    private const string Kitchen = "/Owner/Kitchen?date=2099-01-01&at=part-1";
 
     /// <summary>24 rolls ordered, made of a dough and nothing else, and a cake that isn't in the catalog.</summary>
     private static async Task<StoreFactory> WithOrderAsync()
@@ -41,7 +42,7 @@ public class KitchenTests
     }
 
     [Test]
-    public async Task ShowsEveryRecipeOfTheDateWithItsAmountsStepsAndNotes()
+    public async Task EachTicketOpensInKitchenModeWithItsAmountsStepsAndNotes()
     {
         using StoreFactory factory = await WithOrderAsync();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
@@ -49,11 +50,14 @@ public class KitchenTests
         string page = await owner.GetStringAsync(Kitchen);
 
         page.Should().Contain("8 cups").And.Contain("Bread flour").And.Contain("Use warm milk").And.Contain("For 24 rolls");
-        page.Should().Contain("Put together and bake", "the bake has no ingredients of its own, but still has to be baked");
-        page.Should().Contain(">Roll it up</span>").And.Contain(">Bake for 25 minutes</span>", "the typed numbers are left out");
-        page.Should().Contain("1 Birthday cake");
-        string planner = await owner.GetStringAsync("/Owner/Planner?date=2099-01-01");
-        planner.Should().Contain("/Owner/Kitchen?date=2099-01-01").And.Contain("0 of 1 made");
+        page.Should().NotContain("Put it together", "it shows one ticket");
+        string planner = System.Net.WebUtility.HtmlDecode(await owner.GetStringAsync(Planner));
+        planner.Should().Contain(Kitchen).And.Contain("/Owner/Kitchen?date=2099-01-01&at=bake-1").And.Contain("0 of 1 made").And.Contain("0 of 1 done")
+            .And.Contain("Put it together", "the bake has no ingredients of its own, but still has to be baked");
+        (await owner.GetStringAsync("/Owner/Kitchen?date=2099-01-01&at=bake-1")).Should().Contain("Put it together")
+            .And.Contain(">Roll it up</span>").And.Contain(">Bake for 25 minutes</span>", "the typed numbers are left out").And.NotContain("Use warm milk");
+        (await owner.GetAsync("/Owner/Kitchen?date=2099-01-01&at=part-99")).Location().Should().Be("/Owner/Planner?date=2099-01-01");
+        (await owner.GetAsync("/Owner/Kitchen?date=2099-01-01")).Location().Should().Be("/Owner/Planner?date=2099-01-01");
     }
 
     [Test]
@@ -84,15 +88,16 @@ public class KitchenTests
         });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        foreach (string page in new[] { "/Owner/Planner?date=2099-01-01", Kitchen })
+        foreach (string page in new[] { Planner, Kitchen })
         {
             string html = await owner.GetStringAsync(page);
-            html.Should().Contain("Icing Ivy (24)").And.Contain("Icing Ivy (1)", "a bake outside the catalog has notes too")
+            html.Should().Contain("Icing Ivy (24)")
                 .And.Contain(">2 of them: Pecans on top", "a note can be for just some of a bake")
                 .And.Contain("Icing on the side").And.NotContain("Extra pecans", "that order isn't paid")
                 .And.Contain("Twice Tia (10)", "one customer's orders go together").And.Contain(">2 of them: Extra icing")
                 .And.Contain("Twice Tia (5)", "someone else with the same name stays apart").And.Contain(">1 of them: Extra icing");
         }
+        (await owner.GetStringAsync(Planner)).Should().Contain("Icing Ivy (1)", "a bake outside the catalog has notes too");
         (await owner.GetStringAsync("/Owner/Labels?date=2099-01-01")).Should().Contain("2 of 24 Classic Roll: Pecans on top");
         (await owner.GetStringAsync("/Owner/Kitchen?bake=1")).Should().NotContain("Icing on the side", "that isn't for anyone's order");
     }
@@ -134,16 +139,21 @@ public class KitchenTests
         string labels = await owner.GetStringAsync("/Owner/Labels?date=2099-01-01");
         labels.Should().Contain($"id=\"order-{first}\"").And.Contain($"id=\"order-{sharedComputer}\"", "someone else on the same computer has their own")
             .And.NotContain($"id=\"order-{second}\"").And.NotContain($"id=\"order-{refunded}\"");
-        (await owner.GetStringAsync("/Owner/Orders?pickupDate=2099-01-01")).Should().Contain($"Added to order #{first}");
+        foreach (string list in new[] { "pickupDate=2099-01-01", "tab=all", $"tab=all&q={second}" })
+        {
+            string rows = System.Net.WebUtility.HtmlDecode(await owner.GetStringAsync("/Owner/Orders?" + list));
+            rows.Should().Contain($">#{first} + #{second}<", "both payments are one row").And.Contain("8 ×").And
+                .Contain($"refund-reason-{first}").And.Contain($"refund-reason-{second}", "each payment is refunded on its own");
+        }
 
         HttpClient customer = factory.CreateBrowser();
-        string pass = await customer.GetStringAsync($"/Orders/Confirmation/{second}?key=key{second}");
-        pass.Should().Contain($"Order #{first}").And.Contain("8 &times; Adding roll", "both orders are on one pass").And.NotContain("9 &times;").And.NotContain("Olly");
+        string pass = System.Net.WebUtility.HtmlDecode(await customer.GetStringAsync($"/Orders/Confirmation/{second}?key=key{second}"));
+        pass.Should().Contain($"Order #{first}").And.Contain("8 × Adding roll", "both orders are on one pass").And.NotContain("9 ×").And.NotContain("Olly");
         string old = await customer.GetStringAsync($"/Orders/Confirmation/{refunded}?key=key{refunded}");
         old.Should().Contain($"Order #{refunded}").And.Contain("was refunded");
 
-        string found = await owner.GetStringAsync("/Owner/VerifyOrder?date=2099-01-01&code=adding+ada");
-        found.Should().Contain("8 &times; Adding roll").And.NotContain("Which one?");
+        string found = System.Net.WebUtility.HtmlDecode(await owner.GetStringAsync("/Owner/VerifyOrder?date=2099-01-01&code=adding+ada"));
+        found.Should().Contain("8 × Adding roll").And.NotContain("Which one?");
         await factory.WithDbAsync(async db =>
         {
             var progress = new AirbaseBakery.Core.Services.OrderProgress(db, new AirbaseBakery.Core.Services.StoreCalendar(db, TimeProvider.System), TimeProvider.System);
@@ -301,6 +311,47 @@ public class KitchenTests
     }
 
     [Test]
+    public async Task ANoteOnADoughIsOnlyForTheBakeItWasWrittenOn()
+    {
+        using StoreFactory factory = await WithOrderAsync();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        int other = await factory.SeedProductAsync("Smore", 500);
+        await owner.PostFormAsync($"/Owner/BakeRecipe/{other}", new() { ["Input.PartIds"] = "1" });
+
+        await owner.PostFormAsync("/Owner/BakeRecipe/1", new() { ["Input.PartIds"] = "1", ["Input.PartNotes[1]"] = " Roll it thinner " });
+
+        (await owner.GetStringAsync(Kitchen)).Should().Contain("For Classic Roll</strong>").And.Contain("Roll it thinner</span>").And.Contain("Use warm milk", "the dough keeps its own notes");
+        (await owner.GetStringAsync(Planner)).Should().Contain("Classic Roll:</strong> Roll it thinner", "she may bake from the printed list");
+        (await owner.GetStringAsync("/Owner/Kitchen?bake=1")).Should().Contain("Roll it thinner");
+        (await owner.GetStringAsync($"/Owner/Kitchen?bake={other}")).Should().NotContain("Roll it thinner");
+        (await owner.GetStringAsync("/Owner/ProductEdit/1")).Should().Contain("value=\"Roll it thinner\"");
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("Roll it thinner");
+        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().NotContain("Roll it thinner");
+
+        using HttpResponseMessage tooLong = await owner.PostFormAsync("/Owner/BakeRecipe/1",
+            new() { ["Input.PartIds"] = "1", ["Input.PartNotes[1]"] = new string('a', ProductRecipePart.NoteLimit + 1) });
+        (await tooLong.Content.ReadAsStringAsync()).Should().Contain("up to 200 characters");
+        await owner.PostFormAsync("/Owner/BakeRecipe/1", new() { ["Input.PartNotes[1]"] = "Roll it thinner" });
+        (await factory.QueryDbAsync(db => db.Set<ProductRecipePart>().Select(l => l.ProductsId).ToListAsync())).Should().Equal([other], "the dough was removed from the other bake");
+    }
+
+    [Test]
+    public async Task ANewDoughCanComeWithANoteForItsBake()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        await owner.PostFormAsync("/Owner/ProductEdit", new()
+        {
+            ["Input.Name"] = "Smore", ["Input.Price"] = "5.00", ["Input.MinimumQuantity"] = "1",
+            ["Input.NewParts[0].Kind"] = "Dough", ["Input.NewParts[0].Name"] = "Soft dough", ["Input.NewParts[0].Note"] = "Chill it first"
+        });
+
+        ProductRecipePart link = await factory.QueryDbAsync(db => db.Set<ProductRecipePart>().Include(l => l.Part).Include(l => l.Bake).SingleAsync());
+        (link.Bake.Name, link.Part.Name, link.Note).Should().Be(("Smore", "Soft dough", "Chill it first"));
+    }
+
+    [Test]
     public async Task ANewLineCountsAsOneCharacterLikeInTheBrowser()
     {
         using StoreFactory factory = await WithOrderAsync();
@@ -310,5 +361,30 @@ public class KitchenTests
         await owner.PostFormAsync("/Owner/BakeRecipe/1", new() { ["Input.PartIds"] = "1", ["Text.Steps"] = steps });
 
         (await factory.QueryDbAsync(db => db.Products.Select(p => p.RecipeSteps).FirstAsync())).Should().HaveLength(3999);
+    }
+
+    [Test]
+    public async Task EachStepHasItsOwnBoxAndEmptyOnesAreLeftOut()
+    {
+        using StoreFactory factory = await WithOrderAsync();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        string token = await owner.TokenAsync("/Owner/BakeRecipe/1");
+        Task<HttpResponseMessage> Save(params string[] steps) => owner.PostAsync("/Owner/BakeRecipe/1", new FormUrlEncodedContent(
+            [new("__RequestVerificationToken", token), new("Input.PartIds", "1"), .. steps.Select(s => KeyValuePair.Create("Text.Steps", s))]));
+        Task<string?> Saved() => factory.QueryDbAsync(db => db.Products.Select(p => p.RecipeSteps).FirstAsync());
+
+        await Save("Roll it up", "", "Bake");
+        (await Saved()).Should().Be("Roll it up\nBake");
+        string page = await owner.GetStringAsync("/Owner/BakeRecipe/1");
+        page.Should().Contain("Put it together", "it is made of a dough").And.Contain(">Roll it up</textarea>").And.Contain(">Bake</textarea>").And.NotContain("Customers never see");
+
+        (await owner.GetStringAsync("/Owner/RecipePart/1")).Should().NotContain("Put it together", "a dough only has steps of its own");
+
+        string tooLong = await (await Save(new string('a', 2500), new string('b', 2500))).Content.ReadAsStringAsync();
+        tooLong.Should().Contain("Steps must be 4,000 characters or fewer.").And.Contain("bbb</textarea>", "what was typed is kept");
+        (await Saved()).Should().Be("Roll it up\nBake");
+
+        await Save("");
+        (await Saved()).Should().BeNull();
     }
 }

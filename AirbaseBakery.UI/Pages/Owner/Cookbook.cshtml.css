@@ -23,17 +23,6 @@
     text-transform: none;
 }
 
-/* The plus sits on the right, so both titles start at the same edge. */
-.cookbook-tidy summary {
-    padding-left: 0;
-    padding-right: var(--sp-5);
-}
-
-.cookbook-tidy summary::before {
-    right: 0;
-    left: auto;
-}
-
 .cookbook-tidy details p {
     margin: var(--sp-3) 0;
 }

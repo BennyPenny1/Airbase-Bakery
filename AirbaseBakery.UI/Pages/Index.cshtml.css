@@ -716,22 +716,59 @@
     font-size: clamp(1.6rem, 3vw, 2.6rem);
 }
 
-.ld-reviews {
-    padding: clamp(40px, 6vh, 64px) var(--refills-pad);
+/* What customers say: one review, in place of the alerts */
+.ld-review {
+    padding: clamp(56px, 9vh, 88px) var(--gutter);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    text-align: center;
 }
 
-.ld-reviews__list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+.ld-review__line {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 1.5rem 2.5rem;
+    grid-template-columns: 1fr auto 1fr;
+    gap: clamp(16px, 2.2vw, 32px);
+    align-items: center;
 }
 
-.ld-reviews__item {
+.ld-review__rule {
     border-top: var(--hairline) solid var(--color-primary);
-    padding-top: 1rem;
+}
+
+/* The mark is drawn in the top of its line, so the box is cut to that and centered on the rule */
+.ld-review__mark {
+    position: relative;
+    top: -0.05em;
+    height: 0.36em;
+    font-family: var(--font-1);
+    font-size: clamp(4.5rem, 7vw, 6rem);
+    font-weight: 600;
+    line-height: 0.85;
+    color: var(--color-secondary);
+    --stamp-rotate-from: -24deg;
+    --stamp-rotate-to: 0deg;
+}
+
+.ld-review__words {
+    margin: clamp(24px, 4vh, 36px) 0 0;
+}
+
+.ld-review__quote {
+    max-width: 26em;
+    margin: 0 auto 1rem;
+    padding-bottom: 0.25em; /* the rising words are clipped to their box, tails too */
+    font-family: var(--font-1);
+    font-size: clamp(1.625rem, 2.9vw, 2.75rem);
+    font-style: italic;
+    font-weight: 500;
+    line-height: 1.22;
+    text-wrap: balance;
+}
+
+.ld-review__quote.is-long {
+    max-width: 34em;
+    font-size: clamp(1.25rem, 2vw, 1.75rem);
+    line-height: 1.35;
 }
 
 /* Band 5: Contact & Pickup (Primary Navy Ground) */

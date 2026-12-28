@@ -40,7 +40,7 @@ public class CustomerReviewTests
         (await HomeAsync()).Should().NotContain(Words);
 
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        Text(await owner.GetStringAsync("/Owner")).Should().Contain("review is waiting for you to approve it").And.Contain("Reviews to approve");
+        Text(await owner.GetStringAsync("/Owner")).Should().Contain("</strong> to approve").And.Contain("Reviews to approve");
         Text(await owner.GetStringAsync(Content)).Should().Contain(Words).And.Contain("Show on homepage");
         int id = (await ReviewsAsync()).Single().Id;
         await owner.PostEmptyFormAsync(Content, $"{Content}?handler=ApproveReview&id={id}");
@@ -169,7 +169,7 @@ public class CustomerReviewTests
 
     private Task<List<Testimonial>> ReviewsAsync() => factory.QueryDbAsync(db => db.Testimonials.AsNoTracking().ToListAsync());
 
-    private async Task<string> HomeAsync() => Text(await factory.CreateBrowser().GetStringAsync("/"));
+    private async Task<string> HomeAsync() => Text(await (await factory.CreateAlertedCustomerBrowserAsync()).GetStringAsync("/"));
 
     private static string Text(string html) => WebUtility.HtmlDecode(html);
 }

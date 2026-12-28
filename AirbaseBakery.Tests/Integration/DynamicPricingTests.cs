@@ -66,7 +66,7 @@ public class DynamicPricingTests
                 RollingPriceStartQuantity = startQty,
                 RollingAdditionalPriceCents = extraCents,
                 UnitCostCents = unitCostCents,
-                IsAvailable = true,
+                IsAvailable = true, ImagePath = "roll.png",
             };
             PickupDay? day = await db.PickupDays.SingleOrDefaultAsync(d => d.Date == StoreFactory.OpenPickupDate);
             if (day is null)

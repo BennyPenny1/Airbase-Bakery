@@ -28,7 +28,6 @@
 
 <h1 class="m-text-2 mb-4">Your cart</h1>
 
-
 @if (Model.Moves.Count > 0)
 {
     <div hidden data-moved="@string.Join(",", Model.Moves)"></div>
@@ -37,16 +36,23 @@
 {
     <div class="alert alert-warning mb-4" role="status">@Model.Notice</div>
 }
+@if (Model.CheckoutTimedOut)
+{
+    <div class="alert alert-warning mb-4" role="status">
+        <strong class="alert__title">Your checkout timed out.</strong>
+        You haven't been charged. Your cart is saved, so you can check out again.
+    </div>
+}
 
 <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
 
 @if (Model.Cart.Pickups.Count == 0)
 {
-    <div class="panel cart-empty-panel text-center py-4">
-        <icon name="brand-wings" class="mb-3" size="150"/>
+    <div class="panel ld-card text-center py-5">
+        <icon name="brand-wings" class="d-block mx-auto mb-3" size="150"/>
         <h2 class="h3 mb-2">Your cart is empty</h2>
-        <p class="text-muted mb-4">Browse upcoming pickup dates and add your favorites.</p>
-        <a class="m-btn" asp-page="/Catalog">
+        <p class="mb-4">Browse upcoming pickup dates and add your favorites.</p>
+        <a class="m-btn align-self-center" asp-page="/Catalog">
             <span class="m-btn__label">See the lineup</span>
         </a>
     </div>
@@ -57,16 +63,13 @@ else
     bool several = Model.Cart.Pickups.Count > 1;
     @if (several)
     {
-        <div class="alert alert-info mb-4">
-            <strong>You're ordering for @Model.Cart.Pickups.Count pickup dates.</strong>
-            Each date is its own order: check out one at a time. You'll get a separate confirmation and pickup code for each.
-        </div>
+        <p class="cart-dates">@Model.Cart.Pickups.Count pickup dates, paid one at a time.</p>
     }
     @if (Model.OrdersPaused)
     {
         <div class="alert alert-warning mb-4" role="status">
-            <strong>Online ordering is currently paused.</strong>
-            <p class="mb-0 mt-1 small">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</p>
+            <strong class="alert__title">Online ordering is currently paused.</strong>
+            <p class="mb-0">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</p>
         </div>
     }
     @foreach (CartPickup pickup in Model.Cart.Pickups)
@@ -76,37 +79,53 @@ else
         bool posted = Model.PickupDate == pickup.Date;
         CartModel.AppliedPromo? promo = Model.Promos.GetValueOrDefault(pickup.Date);
         long discount = promo?.DiscountCents ?? 0;
+        string? taken = Model.Earlier.GetValueOrDefault(pickup.Date)?.Taken;
+        OfferSwitch? swap = promo?.Switch;
+        RewardChange? change = swap is null ? Model.RewardChanges.GetValueOrDefault(pickup.Date) : null;
+        bool canSwitch = Model.Earlier.GetValueOrDefault(pickup.Date)?.CanSwitch == true;
         List<PickupDaySnapshot> choices = CartModel.ChoicesFor(pickup, Model.Cart);
         int noteIndex = 0;
-        <section class="cart-pickup" aria-labelledby="pickup-@iso">
-            <header class="cart-pickup__head">
-                <div>
-                    <p class="cart-pickup__eyebrow">@(several ? $"Pickup {number} of {Model.Cart.Pickups.Count}" : "Your pickup")</p>
-                    <h2 class="cart-pickup__date" id="pickup-@iso">@Format.LongDate(pickup.Date)</h2>
-                    @if (!string.IsNullOrWhiteSpace(pickup.Day.PickupDay.PickupWindow))
-                    {
-                        <p class="mb-0">@pickup.Day.PickupDay.PickupWindow</p>
-                    }
-                </div>
-                @if (!string.IsNullOrWhiteSpace(pickup.Day.PickupDay.Location))
+        string? pointsToEarn = null;
+        PickupDay place = pickup.Day.PickupDay;
+        <details class="cart-pickup" data-one-open="cart" open="@(Model.OpenDate == pickup.Date)">
+            <summary class="cart-pickup__bar">
+                <span>
+                    <span class="cart-pickup__eyebrow">@(several ? $"Pickup {number} of {Model.Cart.Pickups.Count}" : "Your pickup")</span>
+                    <span class="cart-pickup__date" id="pickup-@iso" role="heading" aria-level="2">@Format.LongDate(pickup.Date)</span>
+                </span>
+                <span class="cart-pickup__sum tabular-nums">@pickup.Summary.ItemCount @(pickup.Summary.ItemCount == 1 ? "bake" : "bakes") · @Format.Money(Model.TotalFor(pickup))</span>
+            </summary>
+            <p class="cart-pickup__strip">
+                @if (!string.IsNullOrWhiteSpace(place.PickupWindow))
                 {
-                    <div class="cart-pickup__place">
-                        <p class="cart-pickup__eyebrow">Where</p>
-                        <p class="cart-pickup__where">@pickup.Day.PickupDay.Location</p>
-                        <partial name="_MapLink" model="pickup.Day.PickupDay.Location"/>
-                        <p class="mb-0 small preserve-linebreaks">@pickup.Day.PickupDay.Instructions</p>
-                    </div>
+                    <strong>@place.PickupWindow</strong>
                 }
-            </header>
-            @if (Model.Already.TryGetValue(pickup.Date, out Order? already))
-            {
-                <div class="cart-already">
-                    <strong class="tabular-nums">Adding to your order #@already.Id</strong>
-                    <span>You have @string.Join(", ", already.Bakes.Select(i => $"{i.Quantity} {i.ProductName}")). You only pay for what's below.@(already.IsGuest ? " Use the same email to keep it together." : null)</span>
-                </div>
-            }
+                @if (!string.IsNullOrWhiteSpace(place.Location))
+                {
+                    <strong>@place.Location</strong>
+                    <partial name="_MapLink" model="place.Location"/>
+                    <span class="preserve-linebreaks">@place.Instructions</span>
+                }
+            </p>
+            @{ Order? already = Model.Already.GetValueOrDefault(pickup.Date); }
             <div class="cart-pickup__body">
                 <div class="cart-pickup__rolls">
+                @foreach (OrderItem paid in already?.Bakes ?? [])
+                {
+                    string? photo = pickup.Day.Items.FirstOrDefault(i => i.Product.Id == paid.ProductId)?.Product.ImagePath;
+                    <div class="cart-line cart-line--paid">
+                        @if (photo is not null)
+                        {
+                            <img class="cart-thumb" src="@MediaController.MediaUrl(photo, 160)" alt="" width="84" height="63"/>
+                        }
+                        else
+                        {
+                            <div class="cart-thumb"><icon name="brand-mark" class="w-50"/></div>
+                        }
+                        <span class="cart-line-name tabular-nums">@paid.Quantity &times; @paid.ProductName</span>
+                        <span>Already paid</span>
+                    </div>
+                }
                 @foreach (CartLine line in pickup.Summary.Lines)
                 {
                     int maxQty = Math.Max(line.MinimumQuantity, line.MaxOrderableQuantity);
@@ -188,7 +207,7 @@ else
                                 <form method="post" asp-page-handler="Remove" data-keep-place>
                                     <input type="hidden" name="pickupDate" value="@iso"/>
                                     <input type="hidden" name="productId" value="@line.ProductId"/>
-                                    <button type="submit" class="cart-remove-btn">Remove</button>
+                                    <button type="submit" class="m-link link-button cart-remove-btn">Remove</button>
                                 </form>
                             </div>
                             @if (line.HasRollingPricing && line.SavingsCents == 0)
@@ -251,7 +270,7 @@ else
                                 }
                                 @if (line.Quantity > 1)
                                 {
-                                    <button type="button" class="cart-note__more" data-item-note-more>Another note</button>
+                                    <button type="button" class="m-link link-button cart-note__more" data-item-note-more>Another note</button>
                                 }
                             </details>
                         }
@@ -271,7 +290,7 @@ else
                         }
                     </div>
                 }
-                @if (Model.MyRewards.Count + Model.CanGet.Count > 0)
+                @if ((taken is null || canSwitch) && Model.MyRewards.Count + Model.CanGet.Count > 0)
                 {
                     <section class="cart-rewards mt-3" aria-label="Your rewards">
                         <h3 class="cart-rewards__title">Your rewards</h3>
@@ -284,7 +303,8 @@ else
                                     <form method="post" asp-page-handler="Promo" data-keep-place>
                                         <input type="hidden" name="PickupDate" value="@iso"/>
                                         <input type="hidden" name="PromoCode" value="@(isOn ? null : mine.Code)"/>
-                                        <button type="submit" class="cart-quick-add-btn">@(isOn ? "Take it off" : "Use it")</button>
+                                        <input type="hidden" name="SwitchOffer" value="@(taken is null ? "false" : "true")"/>
+                                        <button type="submit" class="cart-quick-add-btn">@(isOn ? "Take it off" : taken is null ? "Use it" : "Switch to it")</button>
                                     </form>
                                 </li>
                             }
@@ -294,7 +314,8 @@ else
                                     <span class="text-break">@reward.DisplayName</span>
                                     <form method="post" asp-page-handler="Reward" asp-route-rewardId="@reward.Id" data-keep-place>
                                         <input type="hidden" name="PickupDate" value="@iso"/>
-                                        <button type="submit" class="cart-quick-add-btn">Use @Model.Club.Points(reward.Points)</button>
+                                        <input type="hidden" name="SwitchOffer" value="@(taken is null ? "false" : "true")"/>
+                                        <button type="submit" class="cart-quick-add-btn">@(taken is null ? "Use" : "Switch for") @Model.Club.Points(reward.Points)</button>
                                     </form>
                                 </li>
                             }
@@ -302,56 +323,98 @@ else
                     </section>
                 }
                     <a class="m-link fw-bold d-inline-block mt-3" asp-page="/Catalog" asp-route-date="@iso">Add more for @Format.Day(pickup.Date)</a>
+                    <div class="cart-extras">
+                        @if (!Model.OrdersPaused)
+                        {
+                            <details data-open-filled open="@(posted && !string.IsNullOrWhiteSpace(Model.CustomerNotes))">
+                                <summary>Note for the whole order</summary>
+                                <textarea form="order-@iso" class="form-control" id="notes-@iso" name="CustomerNotes" aria-label="Note for the whole order" data-keep="notes-@iso" rows="2" maxlength="500"
+                                          placeholder="e.g. Nut allergy">@(posted ? Model.CustomerNotes : null)</textarea>
+                            </details>
+                        }
+                        @if (choices.Count > 1)
+                        {
+                            <details>
+                                <summary>Change the pickup date</summary>
+                            <form method="post" asp-page-handler="ChangeDate">
+                                <input type="hidden" name="pickupDate" value="@iso"/>
+                                <select class="form-select" id="date-@iso" name="newDate" aria-label="Pickup date" data-submit-on-change>
+                                    @foreach (PickupDaySnapshot day in choices)
+                                    {
+                                        <option value="@Format.Iso(day.PickupDay.Date)" selected="@(day.PickupDay.Date == pickup.Date)">@Format.Date(day.PickupDay.Date)</option>
+                                    }
+                                </select>
+                                <noscript><button type="submit" class="btn btn-outline-primary btn-sm mt-2">Change date</button></noscript>
+                            </form>
+                            </details>
+                        }
+                    </div>
                 </div>
                 <div class="cart-pickup__pay">
-                    @if (choices.Count > 1)
+                    @if (!Model.OrdersPaused)
                     {
-                        <form method="post" asp-page-handler="ChangeDate" class="mb-3">
-                            <input type="hidden" name="pickupDate" value="@iso"/>
-                            <label class="form-label" for="date-@iso">Change the pickup date</label>
-                            <select class="form-select" id="date-@iso" name="newDate" data-submit-on-change>
-                                @foreach (PickupDaySnapshot day in choices)
+                        if (taken is not null)
+                        {
+                            <div class="alert alert-info mb-3">
+                                <strong class="alert__title">One offer per pickup date</strong>
+                                <p class="mb-0">@taken</p>
+                                @if (swap is not null)
                                 {
-                                    <option value="@Format.Iso(day.PickupDay.Date)" selected="@(day.PickupDay.Date == pickup.Date)">@Format.Date(day.PickupDay.Date)</option>
+                                    <p class="mb-2">You're switching to <strong class="text-break">@promo!.Label</strong>.</p>
+                                    @if (swap.Cents - discount - (Model.RewardChanges.GetValueOrDefault(pickup.Date)?.Cents ?? 0) is > 0 and var more)
+                                    {
+                                        <p class="mb-2 tabular-nums">This costs <strong>@Format.Money(more) more</strong> than keeping the old one.</p>
+                                    }
+                                    <input type="hidden" form="order-@iso" name="PromoCode" value="@promo.Code"/>
+                                    <input type="hidden" form="order-@iso" name="SwitchOffer" value="true"/>
+                                    <button type="submit" form="order-@iso" class="btn btn-outline-primary btn-sm" asp-page-handler="Promo" asp-route-keep="true" formnovalidate>Keep the old one</button>
                                 }
-                            </select>
-                            <noscript><button type="submit" class="btn btn-outline-primary btn-sm mt-2">Change date</button></noscript>
-                        </form>
+                                else if (canSwitch)
+                                {
+                                    <details class="small mt-2" open="@(promo?.Problem is not null)">
+                                        <summary>Switch to another code</summary>
+                                        <p class="my-2">The new one covers everything you ordered for this date. You pay back what the old one took off.</p>
+                                        <div class="input-group">
+                                            <input form="order-@iso" class="form-control text-uppercase" name="PromoCode" maxlength="40" value="@promo?.Code" placeholder="Enter code" aria-label="Code to switch to"/>
+                                            <button type="submit" form="order-@iso" class="btn btn-outline-primary" name="SwitchOffer" value="true" asp-page-handler="Promo" formnovalidate>Switch</button>
+                                        </div>
+                                    </details>
+                                }
+                                @if (promo?.Problem is { } refused && refused != taken)
+                                {
+                                    <p class="text-danger small mb-0" role="alert">@refused</p>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                        <details class="cart-promo" data-open-filled open="@(promo?.Code is not null || promo?.Problem is not null)">
+                            <summary>Promo code</summary>
+                            <div class="input-group">
+                                <input form="order-@iso" class="form-control text-uppercase" id="promo-@iso" name="PromoCode" aria-label="Promo code" data-keep="promo-@iso" data-refused="@(promo?.Problem is not null ? "true" : null)" maxlength="40"
+                                       value="@(promo?.Code ?? (posted ? Model.PromoCode : null))" placeholder="Enter code"/>
+                                <button type="submit" form="order-@iso" class="btn btn-outline-primary" asp-page-handler="Promo" formnovalidate>Apply</button>
+                            </div>
+                            @if (promo?.Problem is { } problem)
+                            {
+                                <div class="text-danger small mt-1 field-validation-error" role="alert">@problem</div>
+                            }
+                            @if (promo is { Problem: null, OnlyFor: { } only })
+                            {
+                                <div class="small mt-1">This code is only for @only.</div>
+                            }
+                            @if (promo is { Problem: null, Code: not null, DiscountCents: 0, Gift: null })
+                            {
+                                <div class="small mt-1" role="status">Your code takes nothing off yet. Take it out to order without it.</div>
+                            }
+                        </details>
+                        }
                     }
                     <form method="post" asp-page-handler="Checkout" id="order-@iso" data-keep-place>
                         <input type="hidden" name="PickupDate" value="@iso"/>
                         <input type="hidden" name="SeenTotalCents" value="@Model.TotalFor(pickup)"/>
-                        @if (!Model.OrdersPaused)
-                        {
-                            <div class="mb-3">
-                                <label class="form-label" for="promo-@iso">Promo code <span class="cart-optional-tag">(optional)</span></label>
-                                <div class="input-group">
-                                    <input class="form-control text-uppercase" id="promo-@iso" name="PromoCode" data-keep="promo-@iso" data-refused="@(promo?.Problem is not null ? "true" : null)" maxlength="40"
-                                           value="@(promo?.Code ?? (posted ? Model.PromoCode : null))" placeholder="Enter code"/>
-                                    <button type="submit" class="btn btn-outline-primary" asp-page-handler="Promo" formnovalidate>Apply</button>
-                                </div>
-                                @if (promo?.Problem is { } problem)
-                                {
-                                    <div class="text-danger small mt-1 field-validation-error" role="alert">@problem</div>
-                                }
-                                @if (promo is { Problem: null, OnlyFor: { } only })
-                                {
-                                    <div class="small mt-1">This code is only for @only.</div>
-                                }
-                                @if (promo is { Problem: null, Code: not null, DiscountCents: 0, Gift: null })
-                                {
-                                    <div class="small mt-1" role="status">Your code takes nothing off yet. Take it out to order without it.</div>
-                                }
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label" for="notes-@iso">Note for the whole order <span class="cart-optional-tag">(optional)</span></label>
-                                <textarea class="form-control" id="notes-@iso" name="CustomerNotes" data-keep="notes-@iso" rows="2" maxlength="500"
-                                          placeholder="e.g. Nut allergy">@(posted ? Model.CustomerNotes : null)</textarea>
-                            </div>
-                        }
                         <div class="tabular-nums">
-                            <div class="summary-row"><span>Items</span><strong>@pickup.Summary.ItemCount</strong></div>
-                            @if (pickup.Summary.TotalSavingsCents + discount > 0)
+                            @if (pickup.Summary.TotalSavingsCents + discount + (change?.Cents ?? swap?.Cents ?? 0) > 0)
                             {
                                 <div class="summary-row"><span>Subtotal</span><span>@Format.Money(pickup.Summary.TotalCents + pickup.Summary.TotalSavingsCents)</span></div>
                             }
@@ -367,47 +430,71 @@ else
                                     <span>Free gift: @gift</span><span>Free</span>
                                 </div>
                             }
+                            @if (swap is not null)
+                            {
+                                <div class="summary-row"><span class="text-break">@swap.Name</span><span>+@Format.Money(swap.Cents)</span></div>
+                                <details class="small mb-2">
+                                    <summary>Why?</summary>
+                                    <p class="mb-0 mt-1">@swap.Why</p>
+                                </details>
+                            }
                             @if (discount > 0)
                             {
                                 <div class="summary-row summary-savings">
                                     <span class="text-break">@promo!.Label</span><span>−@Format.Money(discount)</span>
                                 </div>
+                                @if (promo.Why is { } why)
+                                {
+                                    <p class="small mb-2">@why</p>
+                                }
+                            }
+                            @if (change is not null)
+                            {
+                                <div class="summary-row"><span class="text-break">@change.Name</span><span>+@Format.Money(change.Cents)</span></div>
+                                <details class="small mb-2">
+                                    <summary>Why?</summary>
+                                    <p class="mb-0 mt-1">@change.Why</p>
+                                </details>
                             }
                             <div class="summary-row summary-total">
                                 <span>Total (USD)</span><span>@Format.Money(Model.TotalFor(pickup))</span>
                             </div>
                             @if (Model.Club.IsOn && Model.Club.PointsFor(Model.TotalFor(pickup)) is > 0 and var earned)
                             {
-                                <p class="small mt-2 mb-0">@(Model.SignedIn ? "This order earns you" : "Sign in to earn") <strong>@Model.Club.Points(earned)</strong>.</p>
+                                pointsToEarn = Model.Club.Points(earned);
+                            }
+                            @if (Model.SignedIn && pointsToEarn is not null)
+                            {
+                                <p class="small mt-2 mb-0">This order earns you <strong>@pointsToEarn</strong>.</p>
                             }
                         </div>
+                        @if (!Model.OrdersPaused && User.Identity?.IsAuthenticated != true && Model.TotalFor(pickup) > 0)
+                        {
+                            <div class="mt-4 mb-3">
+                                <label class="form-label" for="guest-name-@iso">Your name</label>
+                                <input form="order-@iso" class="form-control" id="guest-name-@iso" name="GuestName" data-keep="guest-name" data-enter="#checkout-@iso" maxlength="120" autocomplete="name" required
+                                       value="@(posted ? Model.GuestName : already?.GuestName)" data-suggested="@(already is not null)"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="guest-email-@iso">Email</label>
+                                <input form="order-@iso" class="form-control" id="guest-email-@iso" name="GuestEmail" type="email" data-keep="guest-email" data-enter="#checkout-@iso" maxlength="254" autocomplete="email" required
+                                       value="@(posted ? Model.GuestEmail : already?.GuestEmail)" data-suggested="@(already is not null)" aria-describedby="guest-help-@iso"/>
+                                <div class="form-text" id="guest-help-@iso">@(already is null ? "Your confirmation code goes here." : "Keep the same email so it's all one order.")</div>
+                            </div>
+                        }
                         @if (!Model.OrdersPaused)
                         {
-                            <p class="small mt-3 mb-0">@PickupPlace.CancelRuleFor(pickup.Day.PickupDay.FreeRefundDeadlineDate, Model.Today) <a asp-page="/Contact" asp-fragment="faq-heading">Refund questions</a></p>
+                            <p class="small mt-3 mb-0">@PickupPlace.CancelRuleFor(pickup.Day.PickupDay.FreeRefundDeadlineDate, Model.Today) <a class="m-link" asp-page="/Contact" asp-fragment="faq-heading">Refund questions</a></p>
                         }
                         @if (Model.OrdersPaused)
                         {
                             <a class="m-btn m-btn--block mt-3" asp-page="/CustomRequest" asp-route-reason="next-order">
-                                <span class="m-btn__label">Request a custom bake</span>
+                                <span class="m-btn__label">Request a bake</span>
                             </a>
                         }
                         else
                         {
                             bool signedIn = User.Identity?.IsAuthenticated == true;
-                            @if (!signedIn && Model.TotalFor(pickup) > 0)
-                            {
-                                <div class="mt-4 mb-3">
-                                    <label class="form-label" for="guest-name-@iso">Your name</label>
-                                    <input class="form-control" id="guest-name-@iso" name="GuestName" data-keep="guest-name" data-enter="#checkout-@iso" maxlength="120" autocomplete="name" required
-                                           value="@(posted ? Model.GuestName : null)"/>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label" for="guest-email-@iso">Email</label>
-                                    <input class="form-control" id="guest-email-@iso" name="GuestEmail" type="email" data-keep="guest-email" data-enter="#checkout-@iso" maxlength="254" autocomplete="email" required
-                                           value="@(posted ? Model.GuestEmail : null)" aria-describedby="guest-help-@iso"/>
-                                    <div class="form-text" id="guest-help-@iso">Your pickup code goes here.</div>
-                                </div>
-                            }
                             bool needsAccount = !signedIn && Model.TotalFor(pickup) == 0;
                             if (needsAccount)
                             {
@@ -424,7 +511,11 @@ else
                             @if (!signedIn)
                             {
                                 <p class="cart-helper-text mt-3 mb-0 text-center">
-                                    No account needed. Have one? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">Sign in</a>
+                                    No account needed. @(pointsToEarn is null ? "Have one?" : null) <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Cart">Sign in</a>
+                                    @if (pointsToEarn is not null)
+                                    {
+                                        <text>to earn <strong>@pointsToEarn</strong>.</text>
+                                    }
                                 </p>
                             }
                             }
@@ -432,7 +523,7 @@ else
                     </form>
                 </div>
             </div>
-        </section>
+        </details>
     }
     <div class="cart-foot">
         <a class="m-link fw-bold" asp-page="/Catalog">&larr; Keep shopping</a>

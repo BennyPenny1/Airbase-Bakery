@@ -20,7 +20,7 @@ public class OrderJourneyTests
 
         string page = Text(await owner.GetStringAsync("/Owner/Orders"));
 
-        page.Should().Contain("· 2 orders").And.Contain("Order #1").And.Contain("Order #2").And.NotContain("Waiting for pickup").And.NotContain("tell everyone");
+        page.Should().Contain("· 2 orders").And.Contain(">#1<").And.Contain(">#2<").And.NotContain("Waiting for pickup").And.NotContain("tell everyone");
         await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=DayCollected&day=2099-01-01");
         (await factory.QueryDbAsync(db => db.Orders.CountAsync(o => o.FulfillmentStatus == FulfillmentStatuses.Collected))).Should().Be(2);
         email.Sent.Should().BeEmpty();
@@ -155,7 +155,7 @@ public class OrderJourneyTests
     {
         var email = new FakeEmail();
         using var factory = new StoreFactory(emailDelivery: email);
-        HttpClient guest = factory.CreateBrowser();
+        HttpClient guest = await factory.CreateCustomerBrowserAsync();
         using HttpResponseMessage sent = await guest.PostFormAsync("/CustomRequest", new Dictionary<string, string>
         {
             ["Input.RequestType"] = CustomRequestTypes.CatalogRequest, ["Input.Name"] = "Gail", ["Input.Email"] = "gail@example.com",

@@ -230,11 +230,14 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
             .Where(o => o.IsReward && o.PaymentStatus == PaymentStatuses.Paid).ToListAsync(cancellationToken);
         List<Order> counted = await db.Orders.AsNoTracking().Include(o => o.Items)
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && db.LoyaltyEntries.Any(e => e.OrderId == o.Id)).ToListAsync(cancellationToken);
+        // A free roll that moved to a cheaper bake cost less than it first took off.
+        long changes = (await db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Paid && o.Items.Any(i => i.IsFee)).ToListAsync(cancellationToken)).Sum(o => o.RewardBackCents);
         Now = new Totals(
             balances.Values.Count(b => b.Ready + b.Coming > 0),
             balances.Values.Sum(b => (long)b.Ready + b.Coming),
             used.Count,
-            used.Sum(o => o.PromoCostCents),
+            used.Sum(o => o.PromoCostCents) - changes,
             counted.Sum(o => o.KeptCents));
 
         if (Tab == CustomersTab)

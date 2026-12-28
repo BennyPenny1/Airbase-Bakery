@@ -250,8 +250,9 @@ public class PickupDropsEmailsAndContactTests
             .And.Contain("Costco")
             .And.Contain("$60.00")
             .And.Contain("$36.00")
-            .And.Contain("chart-monthly-pnl")
-            .And.Contain("chart-cumulative-growth");
+            .And.Contain("id=\"finance-total\"")
+            .And.Contain("sales reached $60.00 and you kept $36.00")
+            .And.NotContain("id=\"finance-months\"", "one month has nothing to stand beside");
 
         string ledgerCsv = await owner.GetStringAsync("/Owner/Financials?handler=ExportLedgerCsv");
         ledgerCsv.Should().Contain("Kraft bakery boxes").And.Contain("Venmo").And.Contain("60.00");
@@ -264,13 +265,13 @@ public class PickupDropsEmailsAndContactTests
     public async Task CustomPickupDateRequestPageExplainsNonGuaranteedAvailability()
     {
         using var factory = new StoreFactory();
-        HttpClient guest = factory.CreateBrowser();
+        HttpClient guest = await factory.CreateCustomerBrowserAsync();
 
         string html = await guest.GetStringAsync("/CustomRequest?reason=date");
         html.Should()
             .Contain("Request a private pickup")
             .And.Contain("Requested pickup date")
-            .And.Contain("subject to availability")
+            .And.Contain("If I can make it work")
             .And.Contain("service fee");
     }
 
@@ -481,6 +482,13 @@ public class PickupDropsEmailsAndContactTests
 
         string finAll = await owner.GetStringAsync("/Owner/Financials?range=all");
         finAll.Should().Contain("Old mixing bowl").And.Contain("Equipment");
+
+        // The old cost comes first, so the running total starts below zero, and its month was a loss
+        finAll.Should()
+            .Contain("id=\"finance-months\"")
+            .And.Contain($"{{\"date\":\"{oldDate}\",\"sales\":0,\"kept\":-4000}}")
+            .And.Contain($"{{\"date\":\"{recentDate}\",\"sales\":3000,\"kept\":-1000}}")
+            .And.Contain("the loss was $10.00");
     }
 
     [Test]
@@ -732,7 +740,7 @@ public class PickupDropsEmailsAndContactTests
         var sent = new FakeEmail();
         using var factory = new StoreFactory(new Dictionary<string, string?> { ["Email:Owner"] = "owner@example.com" }, emailDelivery: sent);
         await factory.SeedProductAsync("Classic Roll", 500);
-        HttpClient guest = factory.CreateBrowser();
+        HttpClient guest = await factory.CreateCustomerBrowserAsync();
         await guest.PostFormAsync("/CustomRequest?reason=date", new Dictionary<string, string>
         {
             ["Input.RequestType"] = CustomRequestTypes.CustomDate, ["Input.Name"] = "Morgan", ["Input.Email"] = "morgan@example.com",
@@ -842,7 +850,7 @@ public class PickupDropsEmailsAndContactTests
 
         // Customer sees Cancel & refund on open order, and a contact link (never the refund date) on a past-deadline order
         string myOrdersHtml = await customer.GetStringAsync("/Orders");
-        myOrdersHtml.Should().Contain("Cancel &amp; refund").And.Contain("Ask about this order").And.NotContain("final after");
+        myOrdersHtml.Should().Contain("Cancel &amp; refund").And.Contain("Ask a question").And.NotContain("final after");
 
         // Customer self-refunds open order -> calls Stripe /v1/refunds, marks Refunded, stock returns to 10/10!
         using HttpResponseMessage selfRefund = await customer.PostFormAsync(
@@ -1174,7 +1182,7 @@ public class PickupDropsEmailsAndContactTests
         int classicId = await factory.SeedProductAsync("Classic Roll", 500);
         int mapleId = await factory.SeedProductAsync("Maple Roll", 600);
 
-        HttpClient guest = factory.CreateBrowser();
+        HttpClient guest = await factory.CreateCustomerBrowserAsync();
         using HttpResponseMessage submit = await guest.PostFormAsync(
             "/CustomRequest?reason=next-order",
             new Dictionary<string, string>
@@ -1198,7 +1206,7 @@ public class PickupDropsEmailsAndContactTests
             .Contain("Classic Roll")
             .And.Contain("lemon glaze");
         (await owner.GetStringAsync("/Owner/PickupDateWizard")).Should()
-            .Contain("Custom bake requests")
+            .Contain("Bake requests")
             .And.Contain("Classic Roll (6)")
             .And.Contain("6 requested");
 
@@ -1232,7 +1240,7 @@ public class PickupDropsEmailsAndContactTests
         int rollId = await factory.SeedProductAsync("Classic Roll", 500);
         DateOnly reqDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(14);
 
-        HttpClient guest = factory.CreateBrowser();
+        HttpClient guest = await factory.CreateCustomerBrowserAsync();
         await guest.PostFormAsync(
             "/CustomRequest?reason=date",
             new Dictionary<string, string>

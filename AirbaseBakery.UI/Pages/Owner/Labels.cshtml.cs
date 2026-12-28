@@ -27,10 +27,6 @@ public class LabelsModel(
     [BindProperty(SupportsGet = true)]
     public DateOnly? Date { get; set; }
 
-    /// <summary>Tick only this order's labels. Null ticks them all.</summary>
-    [BindProperty(Name = "order", SupportsGet = true)]
-    public int? OnlyOrder { get; set; }
-
     /// <summary>Open the print window straight away.</summary>
     [BindProperty(SupportsGet = true)]
     public bool Print { get; set; }
@@ -46,7 +42,6 @@ public class LabelsModel(
 
         Run = await runs.LoadAsync(date, PickupStep.Labels, cancellationToken);
         List<List<Order>> together = Handover.Group(await ToLabel(date).ToListAsync(cancellationToken));
-        OnlyOrder = together.FirstOrDefault(g => g.Any(o => o.Id == OnlyOrder))?[0].Id ?? OnlyOrder;
         List<Order> orders = together.Select(Handover.Merge).ToList();
         Dictionary<int, Order> firsts = together.ToDictionary(g => g[0].Id, g => g[0]);
         Dictionary<int, OrderCustomer> people = await customers.FindAsync(orders, cancellationToken);

@@ -38,7 +38,8 @@ public class IndexModel(
     public const int MaxHomepageRolls = 5;
     public SiteCopy Copy { get; private set; } = new();
     public ResolvedStoreConfig StoreConfig { get; private set; } = null!;
-    public List<Testimonial> Testimonials { get; private set; } = [];
+    /// <summary>One approved review, picked at random on each visit.</summary>
+    public Testimonial? Review { get; private set; }
 
     /// <summary>The bake's photo from above, or else its first photo. Never another bake's: that would show the wrong flavor.</summary>
     private static string? OwnPhoto(Product product) =>
@@ -56,14 +57,13 @@ public class IndexModel(
         NextPickup = paused ? null : upcoming.FirstOrDefault(p => p.IsOrderable);
 
         DateOnly today = calendar.Today;
+        SeasonCalendar seasons = await calendar.GetSeasonsAsync();
 
         // Owner-picked favorites (active & within seasonal range); fall back to available bakes with photos first.
-        List<Product> activeShop = (await db.Products.AsNoTracking()
-                .Include(p => p.Images)
-                .Where(p => p.IsAvailable && p.PriceCents > 0)
-                .ToListAsync())
-            .Where(p => p.IsActiveInCatalog(today))
-            .ToList();
+        List<Product> activeShop = await db.Products.AsNoTracking()
+            .Include(p => p.Images)
+            .Where(p => p.IsAvailable && p.ImagePath != null && p.PriceCents > 0)
+            .ToListAsync();
 
         Featured = activeShop.Where(p => p.IsFavorite)
             .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
@@ -110,7 +110,7 @@ public class IndexModel(
                     item.IsSoldOut || !NextPickup.IsOrderable,
                     Math.Max(1, item.Product.MinimumQuantity),
                     pickupIso,
-                    item.Product.SeasonOn(NextPickup.PickupDay.Date));
+                    seasons.LabelFor(item.Product, NextPickup.PickupDay.Date));
             }).ToList();
             TotalLineupCount = TrayRolls.Count;
             if (TrayRolls.Count > MaxHomepageRolls)
@@ -143,7 +143,7 @@ public class IndexModel(
                     false,
                     Math.Max(1, product.MinimumQuantity),
                     null,
-                    product.SeasonOn(today));
+                    seasons.LabelFor(product, today));
             }).ToList();
             TotalLineupCount = Math.Max(TrayRolls.Count, activeShop.Count);
             if (TrayRolls.Count > MaxHomepageRolls)
@@ -155,6 +155,7 @@ public class IndexModel(
         Copy = await copy.GetAsync();
 
         StoreConfig = await storeConfig.GetAsync();
-        Testimonials = await db.Testimonials.AsNoTracking().Where(t => t.IsApproved).OrderBy(t => t.Id).ToListAsync();
+        IQueryable<Testimonial> approved = db.Testimonials.AsNoTracking().Where(t => t.IsApproved).OrderBy(t => t.Id);
+        Review = await approved.Skip(Random.Shared.Next(Math.Max(1, await approved.CountAsync()))).FirstOrDefaultAsync();
     }
 }

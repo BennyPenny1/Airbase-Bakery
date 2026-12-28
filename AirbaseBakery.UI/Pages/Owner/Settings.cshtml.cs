@@ -268,23 +268,25 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostMoveChannelAsync(int? id, int position, int direction)
+    /// <param name="ids">Every channel in its new order: by id, or by its place while the built-in ones aren't saved yet.</param>
+    public async Task<IActionResult> OnPostReorderChannelsAsync(int[] ids)
     {
+        bool isSaved = await db.ContactChannels.AnyAsync();
         await EnsureDbChannelsSeededAsync();
         List<ContactChannelConfig> all = await OrderedChannelsAsync();
-        int index = IndexOf(all, id, position);
-        int target = index + (direction < 0 ? -1 : 1);
-        if (index >= 0 && index < all.Count && target >= 0 && target < all.Count)
+        Dictionary<int, ContactChannelConfig> byKey = isSaved ? all.ToDictionary(c => c.Id) : all.Index().ToDictionary(c => c.Index, c => c.Item);
+        if (!byKey.Keys.ToHashSet().SetEquals(ids) || ids.Length != all.Count)
         {
-            (all[index], all[target]) = (all[target], all[index]);
-            for (int i = 0; i < all.Count; i++)
-            {
-                all[i].SortOrder = i;
-            }
-            await db.SaveChangesAsync();
+            return new ConflictResult(); // the page says it didn't save
         }
 
-        return RedirectToPage(null, null, null, "settings-channels-heading");
+        for (int i = 0; i < ids.Length; i++)
+        {
+            byKey[ids[i]].SortOrder = i;
+        }
+
+        await db.SaveChangesAsync();
+        return new NoContentResult();
     }
 
     private const string LinkHelp = "Copy the whole link from your browser and paste it here. It should start with https://.";

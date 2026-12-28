@@ -24,13 +24,13 @@ public sealed class CommonQuestion
         {
             Id = 1, SortOrder = 1,
             Question = "How do pickup dates work?",
-            Answer = "I bake for scheduled pickup dates. Choose your preferred date on the Order page to see which flavors are available and how many rolls remain."
+            Answer = "I bake for scheduled pickup dates. Choose your preferred date on the Order page to see what I'm baking and how many are left."
         },
         new()
         {
             Id = 2, SortOrder = 2,
-            Question = "Do you offer custom flavors or large event trays?",
-            Answer = "Yes! Use the custom order form to share your date, headcount, flavors, and inspiration photos. Squadron breakfasts, baby showers, and holidays are always welcome."
+            Question = "Do you make custom bakes or large event trays?",
+            Answer = "Yes! Send me a private pickup request with your date, headcount, bakes, and inspiration photos. Squadron breakfasts, baby showers, and holidays are always welcome."
         },
         new()
         {

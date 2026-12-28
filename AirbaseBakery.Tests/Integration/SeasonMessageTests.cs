@@ -59,7 +59,7 @@ public class SeasonMessageTests
 
     private Task OpenADateAsync() => shop.WithDbAsync(async db =>
     {
-        var bake = new Product { Name = "Classic Roll", PriceCents = 500, IsAvailable = true };
+        var bake = new Product { Name = "Classic Roll", PriceCents = 500, IsAvailable = true, ImagePath = "roll.png" };
         db.PickupDays.Add(new PickupDay { Date = new DateOnly(2026, 12, 12), IsPublished = true, Items = [new PickupDayItem { Product = bake }] });
         await db.SaveChangesAsync();
     });
@@ -79,6 +79,26 @@ public class SeasonMessageTests
         clock.Now = FirstMorning;
         await TimerAsync();
         email.Sent.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task ChangingTheDatesDoesNotSendItsMessageAgain()
+    {
+        await OpenADateAsync();
+        await PostAsync(Form());
+        clock.Now = FirstMorning;
+        await TimerAsync();
+        Subjects.Should().ContainSingle();
+
+        Dictionary<string, string> form = Form();
+        (form["Input.FirstDay"], form["Input.LastDay"]) = ("2026-11-27", "2026-12-20");
+        await PostAsync(form);
+        (form["Input.FirstDay"], clock.Now) = ("2026-11-28", FirstMorning.AddDays(1));
+        await PostAsync(form);
+        await TimerAsync();
+
+        Subjects.Should().ContainSingle("it is still the same season");
+        (await shop.QueryDbAsync(db => db.PromoCodes.SingleAsync())).ExpiresOn.Should().Be(new DateOnly(2026, 12, 20), "the discount lasts as long as the season");
     }
 
     [Test]

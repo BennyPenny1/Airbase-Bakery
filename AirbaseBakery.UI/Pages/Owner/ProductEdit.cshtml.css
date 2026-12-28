@@ -1,18 +1,51 @@
-.catalog-editor-form {
-    max-width: 100%;
+/* The description fills what the photos next to it leave. */
+.bake-basics,
+.bake-basics__description {
+    display: flex;
+    flex-direction: column;
 }
 
-.catalog-favorite-box,
-.catalog-seasonal-box {
-    padding: var(--sp-4);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
+.bake-basics__description,
+.bake-basics__description ::deep textarea {
+    flex: 1;
+}
+
+.bake-details {
+    display: grid;
+    gap: var(--sp-4) calc(2 * var(--sp-5));
+}
+
+.bake-details ::deep textarea {
+    field-sizing: content;
+}
+
+@media (min-width: 992px) {
+    .bake-details {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* The circle sits under the photos it comes from. */
+.bake-circle {
+    margin-top: var(--sp-5);
+    padding-top: var(--sp-5);
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.bake-choices > * + * {
+    padding-top: var(--sp-4);
+    margin-top: var(--sp-4);
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.bake-choices > h2 + * {
+    padding-top: 0;
+    border-top: 0;
 }
 
 /* Says which it is while closed. */
-.catalog-seasonal-box:has(:checked) .catalog-seasonal-box__all-year,
-.catalog-seasonal-box:not(:has(:checked)) .catalog-seasonal-box__seasonal {
+.bake-seasons:has(:checked) .bake-seasons__all-year,
+.bake-seasons:not(:has(:checked)) .bake-seasons__seasonal {
     display: none;
 }
 

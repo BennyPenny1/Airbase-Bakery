@@ -20,7 +20,6 @@ public class OrdersModel(
     OrderNotifications notifications,
     StripeRefunds stripeRefunds,
     StoreCalendar calendar,
-    TimeProvider clock,
     OrderCustomers orderCustomers,
     OrderProgress progress,
     PickupRuns runs,
@@ -30,21 +29,12 @@ public class OrdersModel(
     public const string Untold = "email";
     public const string Late = "late";
     public const string All = "all";
-    public const string Payments = "payments";
 
     /// <summary>Paid orders with a bake that has no cost yet.</summary>
     public const string NoCost = "cost";
 
     /// <summary>Product name stored for payments that weren't for a bake on the menu.</summary>
     public const string CustomOrder = "Custom bake";
-
-    /// <summary>The "Record a payment" form.</summary>
-    [BindProperty]
-    public PaymentInput Input { get; set; } = new();
-
-    public List<ManualPayment> RecordedPayments { get; private set; } = [];
-    public long Payments30DaysCents { get; private set; }
-    public long PaymentsAllTimeCents { get; private set; }
 
     /// <summary>
     /// Which list is showing; null means "To make". Nullable on purpose: a non-nullable bound property is
@@ -74,10 +64,13 @@ public class OrdersModel(
     /// <summary>"Private pickup" or "Custom bake", for each order that began as a request.</summary>
     public Dictionary<int, string> RequestKinds { get; private set; } = [];
 
-    /// <summary>Bought later by the same customer for the same date: the order it is handed over with.</summary>
-    public Dictionary<int, int> AddedTo { get; private set; } = [];
+    /// <summary>The list: one row for all that a customer picks up at once, however many times they paid. First order first.</summary>
+    public List<List<Order>> Rows { get; private set; } = [];
 
-    /// <summary>The bar with the date and its steps, when the list is for one pickup date.</summary>
+    /// <summary>The pickup dates to choose from, with none chosen when every order shows.</summary>
+    public PickupRun? Dates { get; private set; }
+
+    /// <summary>The pickup date the list is for, when it's for one.</summary>
     public PickupRun? Run { get; private set; }
 
     public HashSet<int> UntoldIds { get; private set; } = [];
@@ -85,26 +78,38 @@ public class OrdersModel(
 
     public Dictionary<int, OrderCustomer> Customers { get; private set; } = [];
 
+    /// <summary>Where an order's status sorts: what still has to be handed over first, then what is done, then what was paid back.</summary>
+    public static int StatusPlace(Order order) => order.PaymentStatus switch
+    {
+        PaymentStatuses.Refunding => 3,
+        PaymentStatuses.Refunded => 4,
+        _ => order.FulfillmentStatus switch { FulfillmentStatuses.Collected => 1, FulfillmentStatuses.NoShow => 2, _ => 0 }
+    };
+
     public async Task<IActionResult> OnGetAsync()
     {
         UntoldIds = [.. await progress.UntoldAsync()];
 
-        if (Tab == Payments)
+        // Where recorded payments used to be
+        if (Tab == "payments")
         {
-            Input.Date = calendar.Today;
-            await LoadPaymentsAsync();
-            return Page();
+            return RedirectToPage("/Owner/Financials", null, null, "ledger");
         }
 
         // The list is always for one pickup date, unless one of the others was asked for.
         if (PickupDate is not null || Tab is not (All or Late or NoCost or Untold))
         {
-            Run = await runs.LoadAsync(PickupDate, PickupStep.Orders);
+            Dates = Run = await runs.LoadAsync(PickupDate, PickupStep.Orders);
             PickupDate = Run.Date?.Date;
             if (PickupDate is null)
             {
                 return Page();
             }
+        }
+
+        if (Tab == All && Run is null)
+        {
+            Dates = await runs.LoadAsync(null, PickupStep.Orders) with { Date = null };
         }
 
         IQueryable<Order> query = db.Orders.AsNoTracking().Include(x => x.Items).AsQueryable();
@@ -118,7 +123,8 @@ public class OrdersModel(
         {
             query = Tab switch
             {
-                All => Matching(query).OrderByDescending(x => x.Id),
+                // A checkout nobody paid for isn't an order.
+                All => Matching(query.Where(x => x.PaymentStatus == PaymentStatuses.Paid || x.PaymentStatus == PaymentStatuses.Refunding || x.PaymentStatus == PaymentStatuses.Refunded)).OrderByDescending(x => x.Id),
                 Late => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid &&
                                          FulfillmentStatuses.Open.Contains(x.FulfillmentStatus) && x.PickupDate < Today)
                     .OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
@@ -137,9 +143,13 @@ public class OrdersModel(
             Orders.RemoveAt(HistoryLimit);
         }
 
+        if (Tab != NoCost || PickupDate is not null)
+        {
+            await AddTheRestAsync();
+        }
+
         Customers = await orderCustomers.FindAsync(Orders);
         RequestKinds = await RequestNames.OfAsync(db, Orders);
-        AddedTo = Handover.Group(Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid)).SelectMany(g => g.Skip(1).Select(o => (o.Id, First: g[0].Id))).ToDictionary(x => x.Id, x => x.First);
         if (PickupDate is not null)
         {
             // In the same order as the box labels, with the finished ones last.
@@ -149,7 +159,32 @@ public class OrdersModel(
                 .ToList();
         }
 
+        Dictionary<int, List<Order>> together = Tab == NoCost && PickupDate is null
+            ? [] // each one there is a cost to fill in
+            : Handover.Group(Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid)).SelectMany(g => g.Select(o => (o.Id, Group: g))).ToDictionary(x => x.Id, x => x.Group);
+        Rows = Orders.Select(o => together.GetValueOrDefault(o.Id) ?? [o]).DistinctBy(row => row[0].Id).ToList();
         return Page();
+    }
+
+    /// <summary>A search or a cut-off list can find only part of what is picked up together. This adds the other part.</summary>
+    private async Task AddTheRestAsync()
+    {
+        List<Order> paid = Orders.Where(o => o is { PaymentStatus: PaymentStatuses.Paid, IsCustomOrder: false } && o.CustomerId.Length > 0).ToList();
+        if (paid.Count == 0)
+        {
+            return;
+        }
+
+        HashSet<int> have = Orders.Select(o => o.Id).ToHashSet();
+        List<string> customers = paid.Select(o => o.CustomerId).Distinct().ToList();
+        List<DateOnly> days = paid.Select(o => o.PickupDate).Distinct().ToList();
+        List<Order> near = await db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && !o.IsCustomOrder && customers.Contains(o.CustomerId) && days.Contains(o.PickupDate))
+            .ToListAsync();
+        Orders.AddRange(Handover.Group(paid.Concat(near.Where(o => !have.Contains(o.Id))))
+            .Where(g => g.Any(o => have.Contains(o.Id)))
+            .SelectMany(g => g)
+            .Where(o => !have.Contains(o.Id)));
     }
 
     private IQueryable<Order> Matching(IQueryable<Order> orders)
@@ -274,54 +309,6 @@ public class OrdersModel(
         return BackToList();
     }
 
-    public async Task<IActionResult> OnPostAddPaymentAsync(string? returnUrl = null)
-    {
-        Tab = Payments;
-        Product? product = null;
-        if (Input.ProductId is { } productId)
-        {
-            product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId);
-            if (product is null)
-            {
-                ModelState.AddModelError("Input.ProductId", "That bake no longer exists. Choose another.");
-            }
-        }
-        else if (string.IsNullOrWhiteSpace(Input.Note))
-        {
-            ModelState.AddModelError("Input.Note", "Describe the custom bake in the note.");
-        }
-
-        if (Input.Date is { } date && date > calendar.Today)
-        {
-            ModelState.AddModelError("Input.Date", "The date can't be in the future.");
-        }
-
-        if (!ModelState.IsValid)
-        {
-            await LoadPaymentsAsync();
-            return Page();
-        }
-
-        long cents = (long)Math.Round(Input.Amount!.Value * 100m, MidpointRounding.AwayFromZero);
-        db.ManualPayments.Add(
-            new ManualPayment
-            {
-                Date = Input.Date!.Value,
-                AmountCents = cents,
-                ProductId = Input.ProductId,
-                ProductName = product?.Name ?? CustomOrder,
-                Quantity = Input.Quantity!.Value,
-                UnitCostCents = product?.UnitCostCents,
-                Customer = Input.Customer.TrimToNull(),
-                Note = Input.Note.TrimToNull(),
-                CreatedAt = clock.GetUtcNow()
-            });
-        await db.SaveChangesAsync();
-
-        TempData.Success($"Recorded {Format.Money(cents)} for {Input.Quantity} × {product?.Name ?? CustomOrder}.");
-        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage(new { tab = Payments, });
-    }
-
     /// <param name="costs">What each bake in the order cost to make, by order line. Blank means unknown.</param>
     public async Task<IActionResult> OnPostOrderCostAsync(int id, Dictionary<int, string?> costs)
     {
@@ -352,71 +339,9 @@ public class OrdersModel(
         return BackToList();
     }
 
-    public async Task<IActionResult> OnPostPaymentCostAsync(int id, decimal? unitCost)
-    {
-        ManualPayment? payment = await db.ManualPayments.FindAsync(id);
-        if (payment is null)
-        {
-            return NotFound();
-        }
-
-        if (TryReadCost(unitCost, out int? cents))
-        {
-            payment.UnitCostCents = cents;
-            await db.SaveChangesAsync();
-            TempData.Success("Payment cost saved.");
-        }
-
-        return RedirectToPage(new { tab = Payments, });
-    }
-
-    private bool TryReadCost(decimal? unitCost, out int? cents)
-    {
-        cents = null;
-        if (!ModelState.TryGetValue(nameof(unitCost), out ModelStateEntry? entry) ||
-            entry.Errors.Count > 0 ||
-            unitCost is < 0 or > 100000)
-        {
-            TempData.Error("Enter a cost between $0 and $100,000, or leave it blank if unknown.");
-            return false;
-        }
-
-        cents = unitCost is { } cost ? (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero) : null;
-        return true;
-    }
-
-    public async Task<IActionResult> OnPostDeletePaymentAsync(int id, string? returnUrl = null)
-    {
-        ManualPayment? payment = await db.ManualPayments.FindAsync(id);
-        if (payment is not null)
-        {
-            db.ManualPayments.Remove(payment);
-            await db.SaveChangesAsync();
-            TempData.Success("Payment deleted.");
-        }
-
-        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage(new { tab = Payments, });
-    }
-
-    /// <summary>Every bake (shown or hidden), by name, for the "What they ordered" dropdown.</summary>
+    /// <summary>Every bake (shown or hidden), by name.</summary>
     public static async Task<List<(int Id, string Name)>> ProductChoicesAsync(StoreDbContext db) =>
         (await db.Products.AsNoTracking().OrderBy(p => p.Name).Select(p => new { p.Id, p.Name, }).ToListAsync())
         .Select(p => (p.Id, p.Name))
         .ToList();
-
-    private async Task LoadPaymentsAsync()
-    {
-        Input.ProductChoices = await ProductChoicesAsync(db);
-        RecordedPayments = await db.ManualPayments.AsNoTracking()
-            .OrderBy(p => p.UnitCostCents != null) // the ones that need something come first
-            .ThenByDescending(p => p.Date)
-            .ThenByDescending(p => p.Id)
-            .Take(500)
-            .ToListAsync();
-        // Summed in memory: a home bakery records a handful of these, and SQLite can't SUM a long through EF reliably.
-        var all = await db.ManualPayments.AsNoTracking().Select(p => new { p.Date, p.AmountCents, }).ToListAsync();
-        DateOnly since = calendar.Today.AddDays(-30);
-        PaymentsAllTimeCents = all.Sum(p => p.AmountCents);
-        Payments30DaysCents = all.Where(p => p.Date > since).Sum(p => p.AmountCents);
-    }
 }

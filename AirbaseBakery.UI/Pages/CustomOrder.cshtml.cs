@@ -26,6 +26,7 @@ public class CustomOrderModel(
     Conversations conversations,
     TimeProvider clock,
     PickupPlaces places,
+    StoreConfigReader store,
     StripeWebhook payments,
     ILogger<CustomOrderModel> logger) : PageModel
 {
@@ -209,7 +210,7 @@ public class CustomOrderModel(
     }
 
     /// <summary>The pickup as a calendar entry, once it is paid.</summary>
-    public async Task<IActionResult> OnGetCalendarAsync(string token, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> OnGetCalendarAsync(string token, bool google = false, CancellationToken cancellationToken = default)
     {
         Order? order = await db.Orders.AsNoTracking().Include(o => o.Items)
             .FirstOrDefaultAsync(
@@ -220,7 +221,14 @@ public class CustomOrderModel(
             return NotFound();
         }
 
-        string ics = CalendarFeed.BuildPickup(order, await places.FindAsync(order, cancellationToken), order.ConfirmationCode, clock.GetUtcNow());
+        PickupPlace place = await places.FindAsync(order, cancellationToken);
+        string orderUrl = Url.EmailedLink("/CustomOrder", new { token }, stripeOptions.Value);
+        if (google)
+        {
+            return Redirect(CalendarFeed.GooglePickupUrl(order, place, orderUrl, (await store.GetAsync()).TimeZoneId));
+        }
+
+        string ics = CalendarFeed.BuildPickup(order, place, orderUrl, clock.GetUtcNow());
         return File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", $"airbase-bakery-pickup-{order.Id}.ics");
     }
 

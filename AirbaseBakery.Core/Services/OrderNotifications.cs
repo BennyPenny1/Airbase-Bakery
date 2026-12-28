@@ -49,7 +49,7 @@ public class OrderNotifications(
         {
             await phones.ToOwnerAsync(kind, new PhoneNotice(
                 order.IsCustomOrder ? $"Request paid: order #{order.Id}" : $"New order #{order.Id}",
-                $"{string.Join(", ", order.Items.Select(i => $"{i.Quantity} × {i.ProductName}"))}. Pickup {ShortDay(order.PickupDate)}.",
+                $"{string.Join(", ", order.Items.Where(i => !i.IsOfferChange).Select(i => i.Line))}. Pickup {ShortDay(order.PickupDate)}.",
                 "/Owner/Orders"));
         }
 
@@ -110,7 +110,7 @@ public class OrderNotifications(
         string kindLabel = req.RequestType switch
         {
             CustomRequestTypes.CustomDate => "private pickup request",
-            CustomRequestTypes.CatalogRequest => "custom bake request",
+            CustomRequestTypes.CatalogRequest => "bake request",
             _ => "custom bake request"
         };
         var parts = new List<string>
@@ -341,7 +341,7 @@ public class OrderNotifications(
     /// </summary>
     public async Task<int> CountStillPayingAsync(DateOnly date, CancellationToken cancellationToken = default)
     {
-        DateTimeOffset recent = clock.GetUtcNow() - 3 * CheckoutHolds.HoldTime;
+        DateTimeOffset recent = clock.GetUtcNow() - 4 * CheckoutHolds.HoldTime;
         List<DateTimeOffset> started = await db.Orders
             .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder)
             .Select(o => o.CreatedAt)
@@ -701,7 +701,7 @@ public class OrderNotifications(
         IEnumerable<string> lines = order.Items.Select(x =>
         {
             long lineTotal = x.GetLineTotalCents();
-            return lineTotal != (long)x.UnitPriceCents * x.Quantity
+            return x.IsOfferChange ? $"{x.ProductName} — {(lineTotal / 100m).ToString("C", usd)}" : lineTotal != (long)x.UnitPriceCents * x.Quantity
                 ? $"{x.Quantity} x {x.ProductName} — {(lineTotal / 100m).ToString("C", usd)}"
                 : $"{x.Quantity} x {x.ProductName} @ {(x.UnitPriceCents / 100m).ToString("C", usd)}";
         });

@@ -24,6 +24,10 @@
         <CssBundleSource Include="wwwroot/css/source/components/buttons.css" />
         <CssBundleSource Include="wwwroot/css/source/components/forms.css" />
         <CssBundleSource Include="wwwroot/css/source/components/cards.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/ruled-card.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/fold.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/data-grid.css" />
+        <CssBundleSource Include="wwwroot/css/source/components/reorder.css" />
         <CssBundleSource Include="wwwroot/css/source/components/photo-sorter.css" />
         <CssBundleSource Include="wwwroot/css/source/components/calendar.css" />
         <CssBundleSource Include="wwwroot/css/source/components/dialog.css" />

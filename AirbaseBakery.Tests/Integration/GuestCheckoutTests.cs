@@ -47,7 +47,7 @@ public class GuestCheckoutTests
         $"{confirmation.PlainText} {confirmation.Html}".Should().Contain(link.Split('?')[1]);
 
         HttpClient phone = factory.CreateBrowser();
-        Text(await phone.GetStringAsync(link)).Should().Contain("Pickup code").And.Contain("Gail").And.NotContain("Back to my orders");
+        Text(await phone.GetStringAsync(link)).Should().Contain("Confirmation code").And.Contain("Gail").And.NotContain("Back to my orders");
         (await phone.GetStringAsync(link.Replace("?", "?handler=Calendar&"))).Should().Contain("BEGIN:VCALENDAR");
     }
 
@@ -138,7 +138,7 @@ public class GuestCheckoutTests
         await gail.RegisterAsync(Address);
         Text(await gail.GetStringAsync(link)).Should().Contain("Back to my orders");
         (await gail.GetStringAsync("/Orders")).Should().Contain("Order #1");
-        (await factory.CreateBrowser().GetStringAsync(link)).Should().Contain("Pickup code", "the link in their email still works");
+        (await factory.CreateBrowser().GetStringAsync(link)).Should().Contain("Confirmation code", "the link in their email still works");
     }
 
     [Test]
@@ -169,6 +169,35 @@ public class GuestCheckoutTests
         orders[0].GuestEmail.Should().BeNull();
         orders[1].GuestEmail.Should().Be("right@example.com");
         orders[1].CustomerId.Should().Be(orders[0].CustomerId);
+    }
+
+    [Test]
+    public async Task AddingToAPaidOrderAsksForNothingAgain()
+    {
+        HttpClient guest = factory.CreateBrowser();
+        await OrderAsync(guest);
+        await PayAsync();
+        await guest.AddToCartAsync(roll, 1);
+
+        string cart = Text(await guest.GetStringAsync("/Cart"));
+        cart.Should().Contain("1 × ").And.Contain("Already paid").And.Contain("Add to my order").And.Contain("value=\"Gail\"").And.Contain($"value=\"{Address}\"");
+
+        HttpClient stranger = factory.CreateBrowser();
+        await stranger.AddToCartAsync(roll, 1);
+        Text(await stranger.GetStringAsync("/Cart")).Should().NotContain("Gail").And.NotContain(Address).And.NotContain("Already paid");
+
+        await OrderAsync(guest);
+        await PayAsync();
+        Text(await guest.GetStringAsync("/CheckoutResult?orderId=2")).Should().Contain("Added to your order!").And.Contain("Order #1");
+        email.Sent.Last(m => m.To == Address).PlainText.Should().Contain("added to your order #1");
+
+        string calendar = (await LinkAsync()).Replace("?", "?handler=Calendar&");
+        (await guest.GetStringAsync(calendar)).Should().Contain("Order #1: 5× Classic Roll", "the event has both orders");
+        string google = (await guest.GetAsync(calendar + "&google=true")).Location()!;
+        Uri.UnescapeDataString(google).Should().StartWith("https://calendar.google.com/calendar/render?").And.Contain("Order #1: 5× Classic Roll");
+        string key = await factory.QueryDbAsync(db => db.Orders.Where(o => o.Id == 1).Select(o => o.GuestKey!).SingleAsync());
+        Uri.UnescapeDataString(google).Should().Contain($"/Orders/Confirmation/1?key={key}", "a guest can open the order from their calendar");
+        (await stranger.GetAsync("/Orders/Confirmation/1?handler=Calendar&google=true")).Headers.Location?.OriginalString.Should().NotContain("google.com");
     }
 
     [TestCase("", Address)]
@@ -259,7 +288,7 @@ public class GuestCheckoutTests
     {
         FakeStripe.Intent intent = stripe.Intents.Values.Last();
         intent.Status = "succeeded";
-        string payload = StripePayloads.PaymentIntentEvent("evt_paid", "payment_intent.succeeded", intent.Id, intent.Amount);
+        string payload = StripePayloads.PaymentIntentEvent($"evt_paid_{intent.Id}", "payment_intent.succeeded", intent.Id, intent.Amount);
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/stripe/webhook") { Content = new StringContent(payload, Encoding.UTF8, "application/json") };
         request.Headers.Add("Stripe-Signature", FakeStripe.Sign(payload));
         (await factory.CreateBrowser().SendAsync(request)).EnsureSuccessStatusCode();

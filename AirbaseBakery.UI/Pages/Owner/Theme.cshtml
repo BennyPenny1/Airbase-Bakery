@@ -33,7 +33,7 @@
         <p class="owner-page-subtitle">Three colors and your logos set the look of the whole site and its emails.</p>
     </div>
     <form method="post" asp-page-handler="Reset">
-        <button type="submit" class="btn btn-outline-danger"
+        <button type="submit" class="btn btn-outline-danger btn-sm"
                 data-confirm="Go back to the original colors and logos? Palettes you saved will stay.">
             Reset to original
         </button>
@@ -64,14 +64,14 @@
                     <div class="palette-card__actions">
                         <a class="btn btn-outline-primary btn-sm" hx-boost="false"
                            href="/theme-preview?palette=@palette.Key" aria-label="Try @palette.Name on the site">Try it</a>
-                        <button type="button" class="btn btn-link btn-sm" aria-label="Adjust the colors of @palette.Name"
+                        <button type="button" class="btn btn-outline-primary btn-sm" aria-label="Adjust the colors of @palette.Name"
                                 data-load-palette data-primary="@palette.Primary" data-surface="@palette.Surface" data-secondary="@palette.Accent">
                             Adjust
                         </button>
                         @if (ThemeModel.SavedId(palette) is { } id)
                         {
                             <form method="post" asp-page-handler="DeletePalette" asp-route-id="@id">
-                                <button type="submit" class="btn btn-link btn-sm text-danger" aria-label="Delete @palette.Name"
+                                <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Delete @palette.Name"
                                         data-confirm="Delete the palette @palette.Name?">Delete</button>
                             </form>
                         }
@@ -89,7 +89,7 @@
         <div asp-validation-summary="All" class="alert alert-danger mb-0" role="alert"></div>
     </div>
 
-    <div class="col-lg-7 d-flex flex-column gap-4">
+    <div class="col-lg-7">
         <section class="panel" aria-labelledby="colors-heading">
             <h2 id="colors-heading" class="h5 mb-3">Your colors</h2>
             <div class="color-token-list">
@@ -110,26 +110,15 @@
             </div>
             <p class="color-note small" id="theme-readability" role="status"></p>
             <div class="palette-save-bar">
-                <label class="form-label small mb-1" asp-for="Input.PaletteName">Keep these colors for later</label>
-                <div class="d-flex flex-wrap gap-2">
-                    <input class="form-control form-control-sm palette-name-input" asp-for="Input.PaletteName" placeholder="Winter Slate"/>
-                    <button type="submit" asp-page-handler="SavePalette" class="m-btn-outline btn-sm text-nowrap">Save palette</button>
+                <label class="form-label" asp-for="Input.PaletteName">Keep these colors for later</label>
+                <div class="d-flex gap-2">
+                    <input class="form-control palette-name-input" asp-for="Input.PaletteName" placeholder="Winter Slate"/>
+                    <button type="submit" asp-page-handler="SavePalette" class="btn btn-outline-primary text-nowrap">Save palette</button>
                 </div>
                 <span asp-validation-for="Input.PaletteName" class="text-danger small d-block mt-1"></span>
             </div>
         </section>
 
-        <section class="panel" aria-labelledby="logos-heading">
-            <h2 id="logos-heading" class="h5 mb-1">Logos</h2>
-            <p class="small text-muted mb-3">Every logo on the site is one of these three. Choose a picture, then drag and zoom it inside the frame.</p>
-
-            <div class="d-flex flex-column gap-3">
-                @foreach (LogoSlot slot in slots)
-                {
-                    <partial name="_LogoSlot" model="slot"/>
-                }
-            </div>
-        </section>
     </div>
 
     <div class="col-lg-5">
@@ -169,7 +158,23 @@
                     </div>
                 </div>
             </div>
-            <button type="submit" class="btn btn-primary w-100 mt-3">Put this on the site</button>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <section class="panel" aria-labelledby="logos-heading">
+            <h2 id="logos-heading" class="h5 mb-1">Logos</h2>
+            <p class="small text-muted mb-3">Every logo on the site is one of these three. Choose a picture, then drag and zoom it inside the frame.</p>
+
+            <div class="logo-slots">
+                @foreach (LogoSlot slot in slots)
+                {
+                    <partial name="_LogoSlot" model="slot"/>
+                }
+            </div>
+        </section>
+        <div class="save-bar">
+            <button type="submit" class="btn btn-primary">Put this on the site</button>
         </div>
     </div>
 </form>

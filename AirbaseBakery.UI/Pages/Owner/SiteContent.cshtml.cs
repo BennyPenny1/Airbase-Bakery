@@ -258,27 +258,21 @@ public class SiteContentModel(
         return RedirectToQuestions();
     }
 
-    public async Task<IActionResult> OnPostMoveQuestionUpAsync(int id)
+    public async Task<IActionResult> OnPostReorderQuestionsAsync(int[] ids)
     {
-        List<CommonQuestion> questions = await db.CommonQuestions.OrderBy(q => q.SortOrder).ThenBy(q => q.Id).ToListAsync();
-        int index = questions.FindIndex(q => q.Id == id);
-        if (index < 0)
+        Dictionary<int, CommonQuestion> questions = await db.CommonQuestions.ToDictionaryAsync(q => q.Id);
+        if (ids.Length != questions.Count || !questions.Keys.ToHashSet().SetEquals(ids))
         {
-            return NotFound();
+            return new ConflictResult(); // the page says it didn't save
         }
 
-        if (index > 0)
+        for (int i = 0; i < ids.Length; i++)
         {
-            (questions[index - 1], questions[index]) = (questions[index], questions[index - 1]);
-            for (int i = 0; i < questions.Count; i++)
-            {
-                questions[i].SortOrder = i + 1;
-            }
-
-            await db.SaveChangesAsync();
+            questions[ids[i]].SortOrder = i + 1;
         }
 
-        return RedirectToQuestions();
+        await db.SaveChangesAsync();
+        return new NoContentResult();
     }
 
     public async Task<IActionResult> OnPostDeleteQuestionAsync(int id)
@@ -298,7 +292,7 @@ public class SiteContentModel(
     private async Task LoadMetaAsync()
     {
         Questions = await db.CommonQuestions.AsNoTracking().OrderBy(q => q.SortOrder).ThenBy(q => q.Id).ToListAsync();
-        Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
+        Testimonials = await db.Testimonials.AsNoTracking().OrderBy(t => t.IsApproved).ThenByDescending(t => t.Id).ToListAsync();
         ResolvedStoreConfig cfg = await storeConfig.GetAsync();
         PrivacyLastUpdated = cfg.PrivacyLastUpdated ?? DateOnly.FromDateTime(privacyOptions.Value.LastUpdated);
 

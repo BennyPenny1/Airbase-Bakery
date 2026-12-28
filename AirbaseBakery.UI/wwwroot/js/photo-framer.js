@@ -293,21 +293,33 @@
         const pick = event.target;
         if (!pick.matches("select[data-frame-into]") || !pick.value) return;
         const chosen = pick.value;
-        const image = await load(`/owner/photos/${chosen}/full`);
-        if (pick.value !== chosen) return;
-        if (!image) {
+        await frameInto(pick, chosen, pick.selectedOptions[0].textContent.trim(), () => pick.value === chosen, () => {
             pick.value = "";
             pick.dispatchEvent(new Event("change", {bubbles: true}));
+        });
+    });
+
+    /* The same from a button: <button data-frame-from="file name" data-frame-into="#the-file-input">. */
+    document.addEventListener("click", (event) => {
+        const opener = event.target.closest("[data-frame-from]");
+        if (opener) void frameInto(opener, opener.dataset.frameFrom, "Main photo", () => true, () => {});
+    });
+
+    async function frameInto(opener, photo, name, isStillWanted, giveUp) {
+        const image = await load(`/owner/photos/${photo}/full`);
+        if (!isStillWanted()) return;
+        if (!image) {
+            giveUp();
             window.askBakery({title: "That photo didn't open", text: "Reload the page and try again.", actions: [], cancel: "OK"});
             return;
         }
 
-        const input = document.querySelector(pick.dataset.frameInto);
+        const input = document.querySelector(opener.dataset.frameInto);
         const files = new DataTransfer();
-        files.items.add(wholePhoto({name: pick.selectedOptions[0].textContent.trim()}, image));
+        files.items.add(wholePhoto({name}, image));
         input.files = files.files;
         input.dispatchEvent(new CustomEvent("change", {bubbles: true, detail: "roll"}));
-    });
+    }
 
     /* Says so when a photo saved before it could be framed isn't the shape its spot shows. */
     function checkShape(shown) {
@@ -373,8 +385,8 @@
         if (!Array.from(input.files).some((file) => /^image\/(png|jpeg)$/.test(file.type))) return;
         const photos = input.files.length > 1 ? "photos" : "photo";
         spot.after(
-            button("Adjust " + photos, "btn-link btn-sm px-0 me-3 photo-framer__again", () => frameAll(input, true)),
-            button("Remove " + photos, "btn-link btn-sm px-0 photo-framer__again", () => {
+            button("Adjust " + photos, "btn-outline-secondary btn-quiet btn-sm mt-2 me-2 photo-framer__again", () => frameAll(input, true)),
+            button("Remove " + photos, "btn-outline-danger btn-sm mt-2 photo-framer__again", () => {
                 input.value = "";
                 input.dispatchEvent(new CustomEvent("change", {bubbles: true}));
             }));

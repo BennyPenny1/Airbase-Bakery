@@ -84,7 +84,14 @@
                         </ul>
 
                         <p class="small fw-semibold mb-0 mt-2 text-accent">
-                            Baking begins once payment is received. Please pay soon to confirm and hold your date.
+                            @if (quote.PaymentCutoffDate is { } payBy)
+                            {
+                                <text>Please pay by @Format.LongDate(payBy), or it cancels by itself.</text>
+                            }
+                            else
+                            {
+                                <text>Please pay soon. Your date is booked once you do.</text>
+                            }
                         </p>
                     </div>
 

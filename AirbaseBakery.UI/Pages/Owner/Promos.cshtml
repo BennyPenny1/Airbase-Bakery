@@ -5,214 +5,218 @@
     bool editing = Model.Edit is not null;
     string saveText = editing ? "Save changes" : "Create promo";
     ViewData["Title"] = "Promos";
-    ViewData["OwnerSubtitle"] = "Money off, free gifts and buy-some-get-one-free. Customers type the code in their cart, and an order takes one.";
+    ViewData["OwnerSubtitle"] = "Money off, free gifts and buy-some-get-one-free. Customers type the code in their cart, and each customer gets one per pickup date.";
 }
 <partial name="_OwnerNav"/>
 
-<div class="row g-4">
-    <div class="col-xl-5">
-        <form method="post" asp-page-handler="Create" class="panel" id="promo-create-form" asp-route-edit="@Model.Edit">
-            @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
-            <button type="submit" hidden data-promo-save>@saveText</button>
-            <h2 class="h4 mb-3">@(editing ? "Change this promo" : "Create a promo")</h2>
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+<details class="panel mb-4" id="promo-form" open="@(editing || Model.Promos.Count == 0 || !ViewData.ModelState.IsValid || Model.KeepEmailText)">
+    <summary class="h5 mb-0">@(editing ? "Change this promo" : "Create a promo")</summary>
+    <form method="post" asp-page-handler="Create" class="pt-4" id="promo-create-form" asp-route-edit="@Model.Edit">
+        @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
+        <button type="submit" hidden data-promo-save>@saveText</button>
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
-            <partial name="_OfferFields" model="@(new OfferFields("Input", Model.Bakes, Model.Input))"/>
+                <partial name="_OfferFields" model="@(new OfferFields("Input", Model.Bakes, Model.Input))"/>
 
-            <div class="mb-3">
-                <label class="form-label" asp-for="Input.Code">Code</label>
-                <input class="form-control text-uppercase" asp-for="Input.Code" maxlength="40" readonly="@editing"/>
-                <span asp-validation-for="Input.Code" class="text-danger small"></span>
+                <div class="mb-3">
+                    <label class="form-label" asp-for="Input.Code">Code</label>
+                    <input class="form-control text-uppercase" asp-for="Input.Code" maxlength="40" readonly="@editing"/>
+                    <span asp-validation-for="Input.Code" class="text-danger small"></span>
+                </div>
             </div>
-
-            <details class="mb-3" open="@(Model.Input.When is { Length: > 0 } || Model.HasError("When", "StartsOn", "ExpiresOn"))">
-                <summary class="fw-bold">When it works <span class="fw-normal text-muted" id="promo-when-now">Any time</span></summary>
-                <div class="pt-3">
-                    <select class="form-select" asp-for="Input.When" aria-label="When it works">
-                        <option value="">Any time</option>
-                        <option value="@PromosModel.OwnDates">Between two dates</option>
-                    </select>
-                    <span asp-validation-for="Input.When" class="text-danger small"></span>
-                    <p class="form-text mb-0">For a holiday, use <a asp-page="/Owner/Seasons">Seasons</a>.</p>
-                    <div class="row g-3 pt-3" id="promo-dates" hidden="@(Model.Input.When != PromosModel.OwnDates)">
-                        <div class="col-sm-6">
-                            <label class="form-label" asp-for="Input.StartsOn">First day</label>
-                            <input class="form-control" asp-for="Input.StartsOn" type="date"/>
-                            <span asp-validation-for="Input.StartsOn" class="text-danger small"></span>
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label" asp-for="Input.ExpiresOn">Last day</label>
-                            <input class="form-control" asp-for="Input.ExpiresOn" type="date"/>
-                            <span asp-validation-for="Input.ExpiresOn" class="text-danger small"></span>
-                        </div>
-                    </div>
-                </div>
-            </details>
-
-            <details class="mb-3" open="@(Model.Input.OncePerCustomer || Model.Input.RecipientUserIds.Count > 0 || Model.HasError("RecipientUserIds"))">
-                <summary class="fw-bold">Who can use it <span class="fw-normal text-muted" id="promo-who-now">Everyone</span></summary>
-                <div class="pt-3">
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" asp-for="Input.OncePerCustomer"/>
-                        <label class="form-check-label" asp-for="Input.OncePerCustomer">Once per customer</label>
-                    </div>
-                    <label class="form-label" for="promo-user-search">Only for these customers <span class="text-muted fw-normal">(optional)</span></label>
-                    <input type="search"
-                           id="promo-user-search"
-                           class="form-control"
-                           placeholder="Type a name or email…"
-                           autocomplete="off"/>
-                    <div id="promo-user-results" class="list-group mt-1" hidden></div>
-                    <div id="promo-selected-chips" class="d-flex flex-wrap gap-2 mt-2"></div>
-                    <div id="promo-hidden-inputs"></div>
-                    <span asp-validation-for="Input.RecipientUserIds" class="text-danger small d-block mt-1"></span>
-                </div>
-            </details>
-
-            <div class="p-3 border mb-3 surface-tint" id="promo-main" hidden="@(Model.Input.RecipientUserIds.Count > 0)">
-                <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div>
-                        <label class="fw-bold small mb-0" asp-for="Input.IsAnnounced">Main promo, in the banner</label>
-                        <div class="small text-muted text-break">
-                            Everyone sees it at the top of the site. Only one at a time.
-                            @if (Model.OtherMain.Count > 0 && !Model.HasError("IsAnnounced"))
-                            {
-                                <span class="d-block">Taken: @string.Join("; ", Model.OtherMain.Select(p => $"{p.Code}, {PromosModel.Days(p)}")).</span>
-                            }
-                        </div>
-                    </div>
-                    <div class="form-check form-switch fs-5 mb-0">
-                        <input class="form-check-input" asp-for="Input.IsAnnounced" role="switch"/>
-                    </div>
-                </div>
-                <span asp-validation-for="Input.IsAnnounced" class="text-danger small d-block mt-1"></span>
-            </div>
-
-            @if (Model.CanEmail)
-            {
-                <div class="p-3 border mb-4 surface-tint">
-                    <div class="d-flex align-items-center justify-content-between gap-2">
-                        <div>
-                            <label class="fw-bold small mb-0" for="promo-email-toggle">Email it to customers</label>
-                            <div class="small text-muted" id="promo-email-hint">Goes to everyone who signed up for emails or has an account.</div>
-                        </div>
-                        <div class="form-check form-switch fs-5 mb-0">
-                            <input class="form-check-input" asp-for="Input.SendEmail" role="switch" id="promo-email-toggle"/>
-                        </div>
-                    </div>
-
-                    <div id="promo-email-fields" class="mt-3 pt-3 border-top" hidden="@(!Model.Input.SendEmail)">
-                        <details open="@Model.HasError("EmailSubject", "EmailBody")">
-                            <summary class="small fw-bold">Change the wording</summary>
-                            <div class="my-2">
-                                <label class="form-label small mb-1" asp-for="Input.EmailSubject" for="promo-email-subject">Email subject</label>
-                                <input class="form-control form-control-sm" asp-for="Input.EmailSubject" id="promo-email-subject" maxlength="200"/>
+            <div class="col-lg-6">
+                <div class="ruled-card">
+                    <details class="ruled-card__row" open="@(Model.Input.When is { Length: > 0 } || Model.HasError("When", "StartsOn", "ExpiresOn"))">
+                        <summary class="fw-semibold">When it works <span class="fw-normal text-muted" id="promo-when-now">Any time</span></summary>
+                        <div class="pt-3">
+                            <select class="form-select" asp-for="Input.When" aria-label="When it works">
+                                <option value="">Any time</option>
+                                <option value="@PromosModel.OwnDates">Between two dates</option>
+                            </select>
+                            <span asp-validation-for="Input.When" class="text-danger small"></span>
+                            <p class="form-text mb-0">For a holiday, use <a class="m-link" asp-page="/Owner/Seasons">Seasons</a>.</p>
+                            <div class="row g-3 pt-3" id="promo-dates" hidden="@(Model.Input.When != PromosModel.OwnDates)">
+                                <div class="col-sm-6">
+                                    <label class="form-label" asp-for="Input.StartsOn">First day</label>
+                                    <input class="form-control" asp-for="Input.StartsOn" type="date"/>
+                                    <span asp-validation-for="Input.StartsOn" class="text-danger small"></span>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" asp-for="Input.ExpiresOn">Last day</label>
+                                    <input class="form-control" asp-for="Input.ExpiresOn" type="date"/>
+                                    <span asp-validation-for="Input.ExpiresOn" class="text-danger small"></span>
+                                </div>
                             </div>
-                            <label class="form-label small mb-1" asp-for="Input.EmailBody" for="promo-email-body">Email message</label>
-                            <textarea class="form-control form-control-sm" asp-for="Input.EmailBody" id="promo-email-body" rows="6" maxlength="4000"></textarea>
-                            <div class="form-text">The parts in {{ }} fill themselves in: {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} (the last day it works).</div>
-                        </details>
-                        <button class="btn btn-outline-primary btn-sm mt-3" type="submit" asp-page-handler="SendTest">Send me a test first</button>
-                    </div>
-                </div>
-            }
+                        </div>
+                    </details>
 
-            <button class="btn btn-primary w-100" type="submit" data-promo-save>@saveText</button>
+                    <details class="ruled-card__row" open="@(Model.Input.OncePerCustomer || Model.Input.RecipientUserIds.Count > 0 || Model.HasError("RecipientUserIds"))">
+                        <summary class="fw-semibold">Who can use it <span class="fw-normal text-muted" id="promo-who-now">Everyone</span></summary>
+                        <div class="pt-3">
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" asp-for="Input.OncePerCustomer"/>
+                                <label class="form-check-label" asp-for="Input.OncePerCustomer">Once per customer</label>
+                            </div>
+                            <label class="form-label" for="promo-user-search">Only for these customers <span class="text-muted fw-normal">(optional)</span></label>
+                            <input type="search"
+                                   id="promo-user-search"
+                                   class="form-control"
+                                   placeholder="Type a name or email…"
+                                   autocomplete="off"/>
+                            <div id="promo-user-results" class="list-group mt-1" hidden></div>
+                            <div id="promo-selected-chips" class="d-flex flex-wrap gap-2 mt-2"></div>
+                            <div id="promo-hidden-inputs"></div>
+                            <span asp-validation-for="Input.RecipientUserIds" class="text-danger small d-block mt-1"></span>
+                        </div>
+                    </details>
+
+                    <div class="ruled-card__row" id="promo-main" hidden="@(Model.Input.RecipientUserIds.Count > 0)">
+                        <div class="ruled-card__head">
+                            <div>
+                                <label class="fw-semibold" asp-for="Input.IsAnnounced">Main promo, in the banner</label>
+                                <div class="small text-muted text-break">
+                                    Everyone sees it at the top of the site. Only one at a time.
+                                    @if (Model.OtherMain.Count > 0 && !Model.HasError("IsAnnounced"))
+                                    {
+                                        <span class="d-block">Taken: @string.Join("; ", Model.OtherMain.Select(p => $"{p.Code}, {PromosModel.Days(p)}")).</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" asp-for="Input.IsAnnounced" role="switch"/>
+                            </div>
+                        </div>
+                        <span asp-validation-for="Input.IsAnnounced" class="text-danger small d-block mt-1"></span>
+                    </div>
+
+                    @if (Model.CanEmail)
+                    {
+                        <div class="ruled-card__row">
+                            <div class="ruled-card__head">
+                                <div>
+                                    <label class="fw-semibold" for="promo-email-toggle">Email it to customers</label>
+                                    <div class="small text-muted" id="promo-email-hint">Goes to everyone who signed up for emails or has an account.</div>
+                                </div>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" asp-for="Input.SendEmail" role="switch" id="promo-email-toggle"/>
+                                </div>
+                            </div>
+
+                            <div id="promo-email-fields" class="mt-3 pt-3 border-top" hidden="@(!Model.Input.SendEmail)">
+                                <details open="@Model.HasError("EmailSubject", "EmailBody")">
+                                    <summary class="fw-semibold">Change the wording</summary>
+                                    <div class="my-2">
+                                        <label class="form-label" asp-for="Input.EmailSubject" for="promo-email-subject">Email subject</label>
+                                        <input class="form-control" asp-for="Input.EmailSubject" id="promo-email-subject" maxlength="200"/>
+                                    </div>
+                                    <label class="form-label" asp-for="Input.EmailBody" for="promo-email-body">Email message</label>
+                                    <textarea class="form-control" asp-for="Input.EmailBody" id="promo-email-body" rows="6" maxlength="4000"></textarea>
+                                    <div class="form-text">The parts in {{ }} fill themselves in: {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} (the last day it works).</div>
+                                </details>
+                                <button class="btn btn-outline-primary btn-sm mt-3" type="submit" asp-page-handler="SendTest">Send me a test first</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="save-bar">
+            <button class="btn btn-primary" type="submit" data-promo-save>@saveText</button>
             @if (editing)
             {
-                <a class="btn btn-link w-100 mt-2" asp-page="/Owner/Promos" asp-route-edit="">Cancel</a>
-            }
-        </form>
-    </div>
-
-    <div class="col-xl-7">
-        <div class="panel">
-            <h2 class="h4 mb-3">Your promos</h2>
-            @if (Model.Promos.Count == 0)
-            {
-                <p class="text-muted mb-0">No promos yet.</p>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0 stack-table">
-                        <thead>
-                        <tr>
-                            <th scope="col">Promo</th>
-                            <th scope="col">Status</th>
-                            <th scope="col"><span class="visually-hidden">Actions</span></th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        @foreach (PromoCode promo in Model.Promos)
-                        {
-                            string? finished = Model.Finished(promo);
-                            <tr>
-                                <td>
-                                    <code class="fw-bold fs-6 text-break">@promo.Code</code>
-                                    @if (promo.Season is { } season)
-                                    {
-                                        <span class="m-badge m-badge--outline-accent">@season.Name</span>
-                                    }
-                                    @if (promo.IsAnnounced && promo.IsActive && finished is null)
-                                    {
-                                        <strong class="small text-accent d-block">Main promo@(promo.StartsOn > Model.Today ? $" from {Format.Day(promo.StartsOn.Value)}" : ", in the banner now")</strong>
-                                    }
-                                    <div class="tabular-nums">
-                                        @promo.Offer
-                                        for @(promo.IsRestrictedToRecipients ? $"{promo.Recipients.Count} {(promo.Recipients.Count == 1 ? "customer" : "customers")}" : "everyone")
-                                        · used @(Model.Uses(promo) == 1 ? "once" : $"{Model.Uses(promo)} times")@(promo.MaxUses is { } max ? $" of {max}" : string.Empty)
-                                    </div>
-                                    @if (promo.StartsOn is not null || promo.ExpiresOn is not null)
-                                    {
-                                        <div class="small text-muted text-capitalize">@PromosModel.Days(promo)</div>
-                                    }
-                                    @if (OfferText.Terms(promo, Model.Bakes, null, withOffer: false) is { Length: > 0 } terms)
-                                    {
-                                        <div class="small text-muted">@terms</div>
-                                    }
-                                    @if (promo.EmailOn is { } emailDay && finished is null)
-                                    {
-                                        <div class="small text-muted">Its email goes out @(emailDay > Model.Today ? $"the morning of {Format.Day(emailDay)}{(promo.IsActive ? null : ", if it is turned on by then")}" : promo.IsActive ? "soon, once customers can order" : "once you turn it on")</div>
-                                    }
-                                    @if (Model.Results.GetValueOrDefault(promo.Code) is { } result)
-                                    {
-                                        <div class="small tabular-nums">Cost you @Format.Money(result.GivenCents) · brought in @Format.Money(result.PaidCents) from @result.Orders order@(result.Orders == 1 ? "" : "s")</div>
-                                    }
-                                </td>
-                                <td>
-                                    <span class="status-pill status-@(finished is not null ? "Expired" : promo.IsActive && !(promo.StartsOn > Model.Today) ? "Visible" : "Hidden")">@(finished ?? (promo.IsActive ? promo.StartsOn > Model.Today ? "Starts later" : "Active" : "Paused"))</span>
-                                </td>
-                                <td>
-                                    <div class="d-flex flex-wrap justify-content-md-end gap-1">
-                                    @if (finished is null && promo.EmailsUnsent > 0)
-                                    {
-                                        <form method="post" asp-page-handler="SendRest" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
-                                            <button class="btn btn-outline-primary btn-sm" type="submit" data-confirm="Email @promo.Code to the @(promo.EmailsUnsent == 1 ? "1 person" : $"{promo.EmailsUnsent} people") it didn't reach? Nobody gets it twice.">Send to the rest</button>
-                                        </form>
-                                    }
-                                    @if (finished is null)
-                                    {
-                                        <form method="post" asp-page-handler="Toggle" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
-                                            <button class="btn btn-outline-secondary btn-sm" type="submit">@(promo.IsActive ? "Pause" : "Turn on")</button>
-                                        </form>
-                                    }
-                                    <a class="btn btn-outline-secondary btn-sm" asp-page="/Owner/Promos" asp-route-edit="@promo.Id">@(finished == "Ended" ? "Run it again" : "Edit")</a>
-                                    <form method="post" asp-page-handler="Delete" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
-                                        <button class="btn btn-link btn-sm text-danger"
-                                                data-confirm="Delete @promo.Code? Orders that used it keep their price.">Delete</button>
-                                    </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
+                <a class="btn btn-outline-primary" asp-page="/Owner/Promos" asp-route-edit="">Cancel</a>
             }
         </div>
-    </div>
-</div>
+    </form>
+</details>
+
+<section class="panel" aria-labelledby="promos-heading">
+    <h2 class="h5 mb-3" id="promos-heading">Your promos</h2>
+    @if (Model.Promos.Count == 0)
+    {
+        <p class="text-muted mb-0">No promos yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 stack-table">
+                <thead>
+                <tr>
+                    <th scope="col">Promo</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (PromoCode promo in Model.Promos)
+                {
+                    string? finished = Model.Finished(promo);
+                    <tr>
+                        <td>
+                            <code class="fw-bold fs-6 text-break">@promo.Code</code>
+                            @if (promo.Season is { } season)
+                            {
+                                <span class="m-badge m-badge--outline-accent">@season.Name</span>
+                            }
+                            @if (promo.IsAnnounced && promo.IsActive && finished is null)
+                            {
+                                <strong class="small text-accent d-block">Main promo@(promo.StartsOn > Model.Today ? $" from {Format.Day(promo.StartsOn.Value)}" : ", in the banner now")</strong>
+                            }
+                            <div class="tabular-nums">
+                                @promo.Offer
+                                for @(promo.IsRestrictedToRecipients ? $"{promo.Recipients.Count} {(promo.Recipients.Count == 1 ? "customer" : "customers")}" : "everyone")
+                                · used @(Model.Uses(promo) == 1 ? "once" : $"{Model.Uses(promo)} times")@(promo.MaxUses is { } max ? $" of {max}" : string.Empty)
+                            </div>
+                            @if (promo.StartsOn is not null || promo.ExpiresOn is not null)
+                            {
+                                <div class="small text-muted text-capitalize">@PromosModel.Days(promo)</div>
+                            }
+                            @if (OfferText.Terms(promo, Model.Bakes, null, withOffer: false) is { Length: > 0 } terms)
+                            {
+                                <div class="small text-muted">@terms</div>
+                            }
+                            @if (promo.EmailOn is { } emailDay && finished is null)
+                            {
+                                <div class="small text-muted">Its email goes out @(emailDay > Model.Today ? $"the morning of {Format.Day(emailDay)}{(promo.IsActive ? null : ", if it is turned on by then")}" : promo.IsActive ? "soon, once customers can order" : "once you turn it on")</div>
+                            }
+                            @if (Model.Results.GetValueOrDefault(promo.Code) is { } result)
+                            {
+                                <div class="small tabular-nums">Cost you @Format.Money(result.GivenCents) · brought in @Format.Money(result.PaidCents) from @result.Orders order@(result.Orders == 1 ? "" : "s")</div>
+                            }
+                        </td>
+                        <td>
+                            <span class="status-pill status-@(finished is not null ? "Expired" : promo.IsActive && !(promo.StartsOn > Model.Today) ? "Visible" : "Hidden")">@(finished ?? (promo.IsActive ? promo.StartsOn > Model.Today ? "Starts later" : "Active" : "Paused"))</span>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap justify-content-md-end gap-1">
+                            @if (finished is null && promo.EmailsUnsent > 0)
+                            {
+                                <form method="post" asp-page-handler="SendRest" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
+                                    <button class="btn btn-outline-primary btn-sm" type="submit" data-confirm="Email @promo.Code to the @(promo.EmailsUnsent == 1 ? "1 person" : $"{promo.EmailsUnsent} people") it didn't reach? Nobody gets it twice.">Send to the rest</button>
+                                </form>
+                            }
+                            @if (finished is null)
+                            {
+                                <form method="post" asp-page-handler="Toggle" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
+                                    <button class="btn btn-outline-secondary btn-sm" type="submit">@(promo.IsActive ? "Pause" : "Turn on")</button>
+                                </form>
+                            }
+                            <a class="btn btn-outline-secondary btn-sm" asp-page="/Owner/Promos" asp-route-edit="@promo.Id">@(finished == "Ended" ? "Run it again" : "Edit")</a>
+                            <form method="post" asp-page-handler="Delete" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
+                                <button class="btn btn-outline-danger btn-sm"
+                                        data-confirm="Delete @promo.Code? Orders that used it keep their price.">Delete</button>
+                            </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
 
 @section Scripts {
     <script id="promo-data" type="application/json">@Json.Serialize(new

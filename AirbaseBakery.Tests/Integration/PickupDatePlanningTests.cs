@@ -117,27 +117,40 @@ public class PickupDatePlanningTests
     }
 
     [Test]
-    public async Task ABakeNeedsBothPhotosToJoinADateButStaysOnOneItIsAlreadyOn()
+    public async Task ABakeNeedsOnlyItsMainPhotoToJoinADate()
     {
         using var factory = new StoreFactory();
         int bare = await factory.SeedProductAsync("Custom Roll", 500, schedule: false, hasPhotos: false);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         string newDate = await owner.GetStringAsync(Wizard);
-        newDate.Should().Contain("Needs a photo and a photo from above first");
+        newDate.Should().Contain("Needs a photo first");
         SelectedIn(newDate, 0).Should().BeEmpty();
 
         using HttpResponseMessage refused = await owner.PostFormAsync(Wizard, Form(Today.AddDays(10), bare));
-        (await refused.Content.ReadAsStringAsync()).Should().Contain("Custom Roll needs a photo and a photo from above");
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("Custom Roll needs a photo before");
         (await factory.QueryDbAsync(db => db.PickupDays.CountAsync())).Should().Be(0);
 
         await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(p => p.SetProperty(x => x.ImagePath, "roll.png")));
-        (await owner.GetStringAsync("/Owner/Products")).Should().Contain("Needs a photo from above to go on a pickup date");
-
-        int day = await AddDateAsync(factory, Today.AddDays(10), bare);
-        Dictionary<string, string> form = Form(Today.AddDays(10), bare);
-        form["Input.Id"] = day.ToString();
-        (await owner.PostFormAsync($"{Wizard}/{day}", form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await owner.PostFormAsync(Wizard, Form(Today.AddDays(10), bare))).StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await factory.QueryDbAsync(db => db.PickupDayItems.SingleAsync())).ProductId.Should().Be(bare);
+    }
+
+    [TestCase("Base", true)]
+    [TestCase("12 Elm Road, Testham, IP1 1AA", false)]
+    public async Task APlaceWithoutAPostcodeSavesButWarnsAboutTheMapLink(string place, bool warned)
+    {
+        using var factory = new StoreFactory();
+        int rollId = await factory.SeedProductAsync("Classic Roll", 500, schedule: false);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        Dictionary<string, string> form = Form(Today.AddDays(10), rollId);
+        form["Input.Location"] = place;
+
+        (await owner.PostFormAsync(Wizard, form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        PickupDay saved = await factory.QueryDbAsync(db => db.PickupDays.SingleAsync());
+        saved.Location.Should().Be(place);
+        string warning = Regex.Match(await owner.GetStringAsync($"{Wizard}/{saved.Id}"), "<span[^>]*data-address-warning[^>]*>").Value;
+        warning.Contains(" hidden").Should().Be(!warned);
     }
 
     private static Dictionary<string, string> Form(DateOnly date, int productId) => new()

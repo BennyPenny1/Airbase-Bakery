@@ -155,7 +155,7 @@ public class OwnerSiteContentTests
         await factory.WithDbAsync(async db =>
         {
             // The pickup date page shows its email preview once there is something to bake.
-            db.Products.Add(new Product { Name = "Classic", PriceCents = 400, IsAvailable = true });
+            db.Products.Add(new Product { Name = "Classic", PriceCents = 400, IsAvailable = true, ImagePath = "roll.png" });
             await db.SaveChangesAsync();
         });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
@@ -243,16 +243,40 @@ public class OwnerSiteContentTests
     }
 
     [Test]
-    public async Task OwnerMovesACommonQuestionUp()
+    public async Task OwnerPutsTheCommonQuestionsInOrder()
     {
         using var factory = new StoreFactory();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        await owner.PostEmptyFormAsync(Editor, Editor + "?handler=MoveQuestionUp&id=3");
+        (await ReorderAsync(1, 5, 3, 2, 4)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await QuestionsAsync(factory)).Select(q => q.Id).Should().Equal(1, 5, 3, 2, 4);
 
-        await owner.PostEmptyFormAsync(Editor, Editor + "?handler=MoveQuestionUp&id=1");
-        (await QuestionsAsync(factory)).Select(q => q.Id).Should().Equal([1, 5, 3, 2, 4], "the first question can't go higher");
+        (await ReorderAsync(3, 1, 5)).StatusCode.Should().Be(HttpStatusCode.Conflict, "some are missing");
+        (await QuestionsAsync(factory)).Select(q => q.Id).Should().Equal(1, 5, 3, 2, 4);
+
+        Task<HttpResponseMessage> ReorderAsync(params int[] ids) => owner.PostFormAsync(
+            Editor, ids.Index().ToDictionary(x => $"ids[{x.Index}]", x => x.Item.ToString()), Editor + "?handler=ReorderQuestions");
+    }
+
+    [Test]
+    public async Task OwnerPutsTheContactChannelsInOrder()
+    {
+        const string page = "/Owner/Settings";
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.ContactChannels.RemoveRange(db.ContactChannels);
+            db.ContactChannels.AddRange(new[] { "Text", "Email", "Shop" }.Select((name, i) =>
+                new ContactChannelConfig { Name = name, ChannelType = ContactChannelTypes.Social, Value = "https://example.com/" + name, SortOrder = i }));
+            await db.SaveChangesAsync();
+        });
+        List<int> ids = await factory.QueryDbAsync(db => db.ContactChannels.OrderByDescending(c => c.SortOrder).Select(c => c.Id).ToListAsync());
+
+        (await owner.PostFormAsync(page, ids.Index().ToDictionary(x => $"ids[{x.Index}]", x => x.Item.ToString()), page + "?handler=ReorderChannels"))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await factory.QueryDbAsync(db => db.ContactChannels.OrderBy(c => c.SortOrder).Select(c => c.Name).ToListAsync())).Should().Equal("Shop", "Email", "Text");
     }
 
     [TestCase("", "An answer")]
@@ -278,7 +302,7 @@ public class OwnerSiteContentTests
         HttpClient customer = factory.CreateBrowser();
         await customer.RegisterAsync("customer@example.com");
 
-        foreach (string handler in new[] { "DeleteQuestion", "MoveQuestionUp", "Question" })
+        foreach (string handler in new[] { "DeleteQuestion", "ReorderQuestions", "Question" })
         {
             HttpResponseMessage response = await customer.PostFormAsync(
                 "/Contact",
@@ -306,20 +330,23 @@ public class OwnerSiteContentTests
     {
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
+        HttpClient customer = await factory.CreateAlertedCustomerBrowserAsync();
         var quote = new Dictionary<string, string>
             { ["input.Quote"] = "Delicious <rolls>!", ["input.Attribution"] = "Sam", };
 
         (await client.PostFormAsync(Editor, quote, Editor + "?handler=Testimonial")).Location()
             .Should()
             .Contain("#testimonials");
-        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Delicious &lt;rolls&gt;!", "quotes are HTML-encoded").And.Contain("Sam");
+        (await customer.GetStringAsync("/")).Should().Contain("Delicious &lt;rolls&gt;!", "quotes are HTML-encoded").And.Contain("Sam")
+            .And.NotContain("id=\"refills\"", "a review takes the place of the alerts");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("id=\"refills\"").And.NotContain("What customers say");
 
         int id = await factory.QueryDbAsync(db => db.Testimonials.Select(t => t.Id).SingleAsync());
         quote["input.Quote"] = "Even better warm.";
         await client.PostFormAsync(Editor, quote, Editor + $"?handler=Testimonial&id={id}");
-        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Even better warm.").And.NotContain("Delicious");
+        (await customer.GetStringAsync("/")).Should().Contain("Even better warm.").And.NotContain("Delicious");
 
         await client.PostEmptyFormAsync(Editor, Editor + $"?handler=DeleteTestimonial&id={id}");
-        (await factory.CreateBrowser().GetStringAsync("/")).Should().NotContain("What customers say");
+        (await customer.GetStringAsync("/")).Should().NotContain("What customers say");
     }
 }

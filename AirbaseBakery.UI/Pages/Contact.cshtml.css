@@ -158,16 +158,16 @@
     transform: translate(-50%, -50%) rotate(90deg);
 }
 
-.contact-faq-item[open] .contact-faq-plus {
+.contact-faq-item[open]:not(.is-closing) .contact-faq-plus {
     background: var(--color-secondary);
     rotate: 180deg;
 }
 
-.contact-faq-item[open] .contact-faq-plus::before {
+.contact-faq-item[open]:not(.is-closing) .contact-faq-plus::before {
     background: var(--color-surface);
 }
 
-.contact-faq-item[open] .contact-faq-plus::after {
+.contact-faq-item[open]:not(.is-closing) .contact-faq-plus::after {
     background: var(--color-surface);
     transform: translate(-50%, -50%) rotate(0deg);
     opacity: 0;
@@ -181,7 +181,7 @@
     color: var(--color-primary);
 }
 
-.contact-faq-item summary::before {
+.contact-faq-item summary::before,
+.contact-faq-item summary::after {
     content: none;
 }
-

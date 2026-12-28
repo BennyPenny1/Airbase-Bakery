@@ -10,7 +10,7 @@ public readonly record struct SeasonDates(DateOnly Start, DateOnly End)
 /// <param name="Key">Saved with bakes and settings, and names the visual effect. Don't change it once in use.</param>
 /// <param name="Name">What the owner sees.</param>
 /// <param name="Greeting">What the banner says.</param>
-/// <param name="DatesFrom">The run that starts in the given year.</param>
+/// <param name="DatesFrom">Its usual dates in the given year. <see cref="SeasonCalendar"/> has the ones the owner chose.</param>
 public sealed record Season(
     string Key,
     string Name,
@@ -22,11 +22,6 @@ public sealed record Season(
 
     /// <summary>What its message says, until the owner writes something else. The code and the button go under it.</summary>
     public string Message { get; init; } = "I hope your days are full of family, good company and something warm from the oven.\n\nWarmly,\nCarmen";
-
-    /// <summary>The run on now, or else the next one.</summary>
-    public SeasonDates CurrentOrNext(DateOnly today) =>
-        // Last year's run may still be going, such as New Year's on January 1.
-        Enumerable.Range(today.Year - 1, 3).Select(DatesFrom).First(dates => dates.End >= today);
 }
 
 /// <summary>
@@ -73,8 +68,6 @@ public static class Seasons
     ];
 
     public static Season? Find(string? key) => All.FirstOrDefault(season => season.Key == key);
-
-    public static Season? On(DateOnly date) => All.FirstOrDefault(season => season.CurrentOrNext(date).Contains(date));
 
     private static DateOnly Later(DateOnly a, DateOnly b) => a > b ? a : b;
 

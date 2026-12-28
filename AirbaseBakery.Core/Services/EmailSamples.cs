@@ -93,7 +93,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                     paid ? "An update about your order" : "Pickup orders are open",
                     paid
                         ? "This is where your message to customers with paid orders goes."
-                        : "Orders are now open! Quantities are limited for each flavor, so reserve yours before they're gone.",
+                        : "Orders are now open! Quantities are limited for each bake, so reserve yours before they're gone.",
                     Audience: paid ? CampaignAudiences.PaidCustomers : CampaignAudiences.Subscribers);
                 return PickupBroadcastService.Compose(
                     draft,
@@ -137,9 +137,9 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                     origin,
                     look);
             case "season":
-                Season season = Seasons.All.OrderBy(s => s.CurrentOrNext(calendar.Today).Start).First();
+                Season season = Seasons.All.OrderBy(s => SeasonCalendar.Usual.CurrentOrNext(s, calendar.Today).Start).First();
                 EmailDraft greeting = SeasonMessages.Draft(
-                    season, null, null, new PromoCode { Code = "SAMPLE10", PercentOff = 10, ExpiresOn = season.CurrentOrNext(calendar.Today).End }, []);
+                    season, null, null, new PromoCode { Code = "SAMPLE10", PercentOff = 10, ExpiresOn = SeasonCalendar.Usual.CurrentOrNext(season, calendar.Today).End }, []);
                 return PickupBroadcastService.Compose(
                     greeting, greeting.Subject, null, origin, new EmailRecipient(to, origin + "/Catalog", $"{origin}/Unsubscribe?token=preview", "sample"), look);
             case "password-reset":

@@ -25,7 +25,7 @@ public class OrderCreationTests
     {
         store = await InMemoryStore.CreateAsync();
         clock = new TestClock(new DateTimeOffset(2030, 3, 30, 23, 30, 0, TimeSpan.Zero));
-        roll = new Product { Name = "Roll", PriceCents = 425, UnitCostCents = 125, IsAvailable = true, };
+        roll = new Product { Name = "Roll", PriceCents = 425, UnitCostCents = 125, IsAvailable = true, ImagePath = "roll.png", };
         hidden = new Product { Name = "Hidden", PriceCents = 100, IsAvailable = false, };
         store.Db.Products.AddRange(roll, hidden);
         store.Db.BlockedDates.Add(new BlockedDate { Date = BlockedDate, });
@@ -82,7 +82,7 @@ public class OrderCreationTests
     {
         PickupDay day = await store.Db.PickupDays.Include(d => d.Items).SingleAsync(d => d.Date == OpenDate);
         day.MaxTotalRolls = 10;
-        var loaf = new Product { Name = "Loaf", PriceCents = 300, IsAvailable = true, };
+        var loaf = new Product { Name = "Loaf", PriceCents = 300, IsAvailable = true, ImagePath = "roll.png", };
         day.Items.Add(new PickupDayItem { Product = loaf, });
         await store.Db.SaveChangesAsync();
         await PlaceAsync(OpenDate, loaf, 9);
@@ -150,8 +150,8 @@ public class CartPricingTests
     [Test]
     public async Task TotalIsTheSumOfEveryLine()
     {
-        var roll = new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, };
-        var loaf = new Product { Name = "Loaf", PriceCents = 300, IsAvailable = true, };
+        var roll = new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, ImagePath = "roll.png", };
+        var loaf = new Product { Name = "Loaf", PriceCents = 300, IsAvailable = true, ImagePath = "roll.png", };
         store.Db.Products.AddRange(roll, loaf);
         await store.Db.SaveChangesAsync();
 
@@ -164,7 +164,7 @@ public class CartPricingTests
     [Test]
     public async Task QuantityIsCappedAtTheMaximumPerProduct()
     {
-        var roll = new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, };
+        var roll = new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, ImagePath = "roll.png", };
         store.Db.Products.Add(roll);
         await store.Db.SaveChangesAsync();
 
@@ -177,7 +177,7 @@ public class CartPricingTests
     [Test]
     public async Task UnavailableAndUnknownProductsAreFlaggedAndNotPriced()
     {
-        var roll = new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, };
+        var roll = new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, ImagePath = "roll.png", };
         var hidden = new Product { Name = "Hidden", PriceCents = 100, IsAvailable = false, };
         store.Db.Products.AddRange(roll, hidden);
         await store.Db.SaveChangesAsync();

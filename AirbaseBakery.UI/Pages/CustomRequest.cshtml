@@ -3,288 +3,284 @@
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
+@inject StoreCalendar Clock
 @model CustomRequestModel
 @{
     bool isDate = Model.IsCustomDateRequest;
-    ViewData["Title"] = isDate ? "Request a private pickup" : "Custom bake request";
-    ViewData["Description"] = "Request a custom bake, or a private pickup on a day of your own.";
+    ViewData["Title"] = isDate ? "Request a private pickup" : "Bake requests";
+    ViewData["Description"] = "Request a bake, or a private pickup on a day of your own.";
 }
 
-<div class="row g-4 g-lg-5 align-items-start">
-    <div class="col-lg-5">
-        <div class="custom-req-intro">
-            <p class="eyebrow">Requests</p>
-            <h1 class="m-text-2 mb-3" id="custom-request-heading">@(isDate ? "Request a private pickup" : "Custom bake request")</h1>
-            <p class="lead mb-3" id="intro-copy-lead">
-                @(isDate
-                    ? "Need something baked for a date that isn't on the pickup schedule? Let me know the day you're hoping for and what you'd like."
-                    : "Tell me which flavors and quantities you'd love to see on the next pickup date — plus any custom bake idea.")
-            </p>
-            <p class="mb-4" id="intro-copy-body">
-                @(isDate
-                    ? "Private pickups are subject to availability and may include an additional service fee, which will always be shown clearly in your quote before you pay."
-                    : "This is a request, not a confirmed order, and nothing is charged. Final flavors and quantities on the next pickup date may vary based on overall demand.")
-            </p>
+<div class="custom-req-intro">
+    <div>
+        <p class="eyebrow">Requests</p>
+        <h1 class="m-text-2 mb-3" id="custom-request-heading">@(isDate ? "Request a private pickup" : "Bake requests")</h1>
+        <div data-next-only hidden="@isDate">
+            <p class="lead mb-3">Tell me which bakes and quantities you'd want to see on the next pickup date, plus any custom bake ideas.</p>
+            <p class="mb-4">This isn't an order, and nothing is charged. The lineup on the next pickup date may vary.</p>
+        </div>
+        <div data-date-only hidden="@(!isDate)">
+            <p class="lead mb-3">Tell me the day you're hoping for and what you'd like.</p>
+            <p class="mb-4">There may be a service fee. You'll see the full price before you pay.@(Model.PrivateMinimum > 1 ? $" Smallest order: {Model.PrivateMinimum} bakes in all." : null)</p>
+        </div>
+    </div>
+    <div>
+        <details class="custom-req-steps mb-4">
+            <summary class="fw-bold">
+                <span data-next-only hidden="@isDate">How bake requests work</span>
+                <span data-date-only hidden="@(!isDate)">How private pickup requests work</span>
+            </summary>
+            <ol class="custom-req-step-list" data-date-only hidden="@(!isDate)">
+                <li>
+                    <span class="custom-req-step-num" aria-hidden="true">1</span>
+                    <span><strong>You choose.</strong> Pick your date and bakes, and add a custom bake if you'd like one.</span>
+                </li>
+                <li>
+                    <span class="custom-req-step-num" aria-hidden="true">2</span>
+                    <span><strong>I review it.</strong> If I can make it work, I'll email you a quote with the full price and a payment cutoff date.</span>
+                </li>
+                <li>
+                    <span class="custom-req-step-num" aria-hidden="true">3</span>
+                    <span><strong>You approve and pay.</strong> If it isn't paid by the cutoff date, the request is cancelled automatically.</span>
+                </li>
+                <li>
+                    <span class="custom-req-step-num" aria-hidden="true">4</span>
+                    <span><strong>I start baking.</strong> Your order is only prepared once it's paid.</span>
+                </li>
+            </ol>
+            <ol class="custom-req-step-list" data-next-only hidden="@isDate">
+                <li>
+                    <span class="custom-req-step-num" aria-hidden="true">1</span>
+                    <span><strong>You choose.</strong> Pick the bakes and amounts you'd like. If you describe a custom idea too, I'll email you about it.</span>
+                </li>
+                <li>
+                    <span class="custom-req-step-num" aria-hidden="true">2</span>
+                    <span><strong>I plan the lineup.</strong> Requests help me decide what to bake for the next pickup date.</span>
+                </li>
+                <li>
+                    <span class="custom-req-step-num" aria-hidden="true">3</span>
+                    <span><strong>You reserve.</strong> When the pickup date opens, order from the lineup as usual.</span>
+                </li>
+            </ol>
+        </details>
 
-            <details class="custom-req-steps mb-4">
-                <summary class="fw-bold">How requests work</summary>
-                <ol class="custom-req-step-list" id="steps-date" hidden="@(!isDate)">
-                    <li>
-                        <span class="custom-req-step-num" aria-hidden="true">1</span>
-                        <span><strong>You choose.</strong> Pick your date and flavors, and add a custom bake if you'd like one.</span>
-                    </li>
-                    <li>
-                        <span class="custom-req-step-num" aria-hidden="true">2</span>
-                        <span><strong>I review it.</strong> If I can make it work, I'll email you a quote with the full price and a payment cutoff date.</span>
-                    </li>
-                    <li>
-                        <span class="custom-req-step-num" aria-hidden="true">3</span>
-                        <span><strong>You approve and pay.</strong> If it isn't paid by the cutoff date, the request is cancelled automatically.</span>
-                    </li>
-                    <li>
-                        <span class="custom-req-step-num" aria-hidden="true">4</span>
-                        <span><strong>I start baking.</strong> Your order is only prepared once it's paid.</span>
-                    </li>
-                </ol>
-                <ol class="custom-req-step-list" id="steps-next" hidden="@isDate">
-                    <li>
-                        <span class="custom-req-step-num" aria-hidden="true">1</span>
-                        <span><strong>You choose.</strong> Pick the flavors and amounts you'd like. If you describe a custom idea too, I'll email you about it.</span>
-                    </li>
-                    <li>
-                        <span class="custom-req-step-num" aria-hidden="true">2</span>
-                        <span><strong>I plan the lineup.</strong> Requests help me decide what to bake for the next pickup date.</span>
-                    </li>
-                    <li>
-                        <span class="custom-req-step-num" aria-hidden="true">3</span>
-                        <span><strong>You reserve.</strong> When the pickup date opens, order from the lineup as usual.</span>
-                    </li>
-                </ol>
-            </details>
+        <div class="d-none d-lg-block">
+            <p class="small fw-bold mb-2">Prefer to chat first?</p>
+            <partial name="_ContactOptions"/>
+        </div>
+    </div>
+</div>
 
-            @if (User.Identity?.IsAuthenticated != true)
-            {
-                <p class="small mb-0 mb-lg-3">You're welcome to <a asp-area="Identity"
-                                                           asp-page="/Account/Login"
-                                                           asp-route-returnUrl="@(HttpContext.Request.Path + HttpContext.Request.QueryString)">sign in</a>, but it isn't required.</p>
-            }
-            <div class="d-none d-lg-block">
-                <p class="small fw-bold mb-2">Prefer to chat first?</p>
-                <partial name="_ContactOptions"/>
+<form method="post" enctype="multipart/form-data" class="custom-req-form-panel" id="custom-request-form">
+    <input type="hidden" asp-for="Reason"/>
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+    <fieldset class="mb-4">
+        <legend class="form-label fw-bold mb-2 fs-6">What are you requesting?</legend>
+        <div class="request-type-grid">
+            <div>
+                <input class="request-type-input"
+                       type="radio"
+                       id="req-type-catalog"
+                       name="Input.RequestType"
+                       value="@CustomRequestTypes.CatalogRequest"
+                       checked="@(!isDate)"/>
+                <label class="request-type-card h-100" for="req-type-catalog">
+                    <span class="request-type-header">
+                        <span class="d-inline-flex align-items-center gap-2">
+                            <icon name="clipboard-list" size="18"/>
+                            <span>Bake requests</span>
+                        </span>
+                        <span class="request-type-check" aria-hidden="true">
+                            <icon name="check" size="11"/>
+                        </span>
+                    </span>
+                    <span class="small">For the next pickup date.</span>
+                </label>
             </div>
+            <div>
+                <input class="request-type-input"
+                       type="radio"
+                       id="req-type-date"
+                       name="Input.RequestType"
+                       value="@CustomRequestTypes.CustomDate"
+                       checked="@isDate"/>
+                <label class="request-type-card h-100" for="req-type-date">
+                    <span class="request-type-header">
+                        <span class="d-inline-flex align-items-center gap-2">
+                            <icon name="calendar" size="18"/>
+                            <span>Private pickup</span>
+                        </span>
+                        <span class="request-type-check" aria-hidden="true">
+                            <icon name="check" size="11"/>
+                        </span>
+                    </span>
+                    <span class="small">On a day of your own.</span>
+                </label>
+            </div>
+        </div>
+    </fieldset>
+
+    @if (Model.SignedIn && Model.OpenUpcomingPickups.Count > 0)
+    {
+        <div class="mb-4" id="target-pickup-wrap" hidden="@isDate">
+            <label class="form-label" asp-for="Input.TargetPickupDayId">Which pickup is this for?</label>
+            <select class="form-select" asp-for="Input.TargetPickupDayId">
+                <option value="">Whichever comes next</option>
+                @foreach (PickupDaySnapshot drop in Model.OpenUpcomingPickups)
+                {
+                    <option value="@drop.PickupDay.Id">
+                        @Format.ShortDate(drop.PickupDay.Date)@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}")@(drop.IsSoldOut ? " (sold out)" : null)
+                    </option>
+                }
+            </select>
+        </div>
+    }
+
+    @if (Model.CatalogProducts.Count > 0)
+    {
+        <section id="catalog-picker-section" class="mb-4" aria-labelledby="catalog-picker-heading">
+            <h2 id="catalog-picker-heading" class="form-label fw-bold mb-2 fs-6">@(Model.SignedIn ? "Which bakes, and how many?" : "Bakes you can ask for")</h2>
+            <div class="catalog-req-list">
+                @for (int i = 0; i < Model.CatalogProducts.Count; i++)
+                {
+                    Product prod = Model.CatalogProducts[i];
+                    int existingQty = i < Model.Input.RequestedItems.Count ? Model.Input.RequestedItems[i].Quantity : 0;
+                    string? cover = prod.Images.OrderBy(img => img.SortOrder).ThenBy(img => img.Id).Select(img => img.ImagePath).FirstOrDefault() ?? prod.ImagePath;
+                    int step = Math.Max(1, prod.QuantityStep);
+                    <div class="catalog-req-row">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
+                            @if (cover is not null)
+                            {
+                                <img class="catalog-req-thumb" src="@MediaController.MediaUrl(cover, 160)" srcset="@MediaController.SrcSet(cover)" sizes="56px" alt="" width="56" height="42"/>
+                            }
+                            else
+                            {
+                                <span class="catalog-req-thumb d-inline-flex align-items-center justify-content-center"><icon name="brand-mark" size="28"/></span>
+                            }
+                            <div class="min-w-0">
+                                <div class="fw-bold text-break">@prod.Name</div>
+                                <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="(await Clock.GetSeasonsAsync()).LabelFor(prod, Model.Today)"/>
+                                <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents) each@(step > 1 ? $" · sets of {step}" : null)@if (prod.MinimumQuantity > step)
+                                    {<span data-date-only hidden="@(!isDate)"> · smallest order @prod.MinimumQuantity</span>}</div>
+                            </div>
+                        </div>
+                        @if (Model.SignedIn)
+                        {
+                        <div class="qty flex-shrink-0" data-qty>
+                            <input type="hidden" name="Input.RequestedItems[@i].ProductId" value="@prod.Id"/>
+                            <button type="button" data-step="-@step" aria-label="Fewer @prod.Name">&minus;</button>
+                            <input type="number"
+                                   name="Input.RequestedItems[@i].Quantity"
+                                   value="@existingQty"
+                                   min="0"
+                                   max="@CartLimits.RoundDown(500, step)"
+                                   step="@step"
+                                   data-date-smallest="@prod.MinimumQuantity"
+                                   data-smallest="@(isDate ? prod.MinimumQuantity : 0)"
+                                   inputmode="numeric"
+                                   aria-label="Requested quantity of @prod.Name"/>
+                            <button type="button" data-step="@step" aria-label="More @prod.Name">+</button>
+                        </div>
+                        }
+                    </div>
+                }
+            </div>
+            @if (Model.SignedIn && Model.PrivateMinimum > 1)
+            {
+                <p id="req-running-count" class="fw-bold tabular-nums text-end mt-2 mb-0" data-date-only data-needed="@Model.PrivateMinimum" role="status" hidden="@(!isDate)"></p>
+            }
+        </section>
+    }
+
+    @if (!Model.SignedIn)
+    {
+        <h2 class="m-text-4 mb-2">Sign in to send a request</h2>
+        <p class="mb-3">You need an account, so your request, price and messages stay in one place.</p>
+        <div class="d-flex flex-wrap gap-3">
+            <a class="m-btn m-btn--fill" data-request-sign-in asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="@Model.ReturnUrl"><span class="m-btn__label">Create an account</span></a>
+            <a class="m-btn-outline" data-request-sign-in asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a>
+        </div>
+    }
+    else
+    {
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Input.Name">Your name</label>
+            <input class="form-control" asp-for="Input.Name" maxlength="200" autocomplete="name" required/>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Input.Email">Email</label>
+            <input class="form-control"
+                   asp-for="Input.Email"
+                   type="email"
+                   maxlength="254"
+                   autocomplete="email"
+                   required/>
+            <div class="form-check mt-2" id="req-email-wrap" hidden="@isDate">
+                <input class="form-check-input" asp-for="Input.EmailWhenOpen"/>
+                <label class="form-check-label" asp-for="Input.EmailWhenOpen">Email me when ordering opens</label>
+            </div>
+        </div>
+        <div class="col-md-6" id="req-date-wrap" hidden="@(!isDate)">
+            <label class="form-label" asp-for="Input.ApproximateDate" for="req-date-input" id="req-date-label">Requested pickup date</label>
+            <input class="form-control"
+                   asp-for="Input.ApproximateDate"
+                   type="date"
+                   min="@Format.Iso(Model.Today)"
+                   id="req-date-input"
+                   required="@isDate"/>
+        </div>
+        <div class="col-12">
+            <label class="form-label" asp-for="Input.Description" for="req-desc-input" id="req-desc-label">
+                @(isDate ? "Custom bake or notes" : "Custom bake idea")
+            </label>
+            <textarea class="form-control"
+                      asp-for="Input.Description"
+                      id="req-desc-input"
+                      rows="4"
+                      maxlength="5000"
+                      placeholder="@(isDate ? "A custom bake or decoration, your preferred time, or event details" : "Want a custom bake or a twist on the lineup? Share your idea here.")"></textarea>
+            @if (Model.CatalogProducts.Any(p => p.QuantityStep > 1))
+            {
+                <div class="form-text">Want a different amount? Ask here.</div>
+            }
+            else if (Model.CatalogProducts.Any(p => p.MinimumQuantity > 1))
+            {
+                <div class="form-text" data-date-only hidden="@(!isDate)">Want a different amount? Ask here.</div>
+            }
+        </div>
+        @if (Model.PrivateMinimum > 1)
+        {
+            <div class="col-md-6" id="req-custom-count-wrap" hidden="@(!isDate)">
+                <label class="form-label" asp-for="Input.CustomQuantity">How many of your custom bake? <span class="fw-normal">(if you want one)</span></label>
+                <input class="form-control tabular-nums" asp-for="Input.CustomQuantity" type="number" min="0" max="500" inputmode="numeric"/>
+            </div>
+        }
+        <div class="col-12" id="req-photos-wrap" hidden="@(!isDate)">
+            <label class="form-label" asp-for="Input.Photos">
+                Inspiration photos <span class="fw-normal">(optional)</span></label>
+            <input class="form-control"
+                   asp-for="Input.Photos"
+                   type="file"
+                   multiple
+                   accept="image/png,image/jpeg"
+                   data-max-files="@CustomRequestModel.MaxPhotos"
+                   data-max-bytes="@Model.PhotoMaxBytes"
+                   data-preview-list="#inspoPreview"/>
+            <div id="inspoPreview" class="d-flex flex-wrap gap-2 mt-2"></div>
+            <div class="form-text">Attach up to @CustomRequestModel.MaxPhotos photos (PNG or JPEG, @Model.PhotoSizeLimit each). Only I can see them.</div>
+            <span asp-validation-for="Input.Photos" class="text-danger small"></span>
         </div>
     </div>
 
-    <div class="col-lg-7">
-        <form method="post" enctype="multipart/form-data" class="custom-req-form-panel" id="custom-request-form">
-            <input type="hidden" asp-for="Reason"/>
-            <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
-
-            <fieldset class="mb-4">
-                <legend class="form-label fw-bold mb-2 fs-6">What are you requesting?</legend>
-                <div class="request-type-grid">
-                    <div>
-                        <input class="request-type-input"
-                               type="radio"
-                               id="req-type-catalog"
-                               name="Input.RequestType"
-                               value="@CustomRequestTypes.CatalogRequest"
-                               checked="@(!isDate)"/>
-                        <label class="request-type-card h-100" for="req-type-catalog">
-                            <span class="request-type-header">
-                                <span class="d-inline-flex align-items-center gap-2">
-                                    <icon name="clipboard-list" size="18"/>
-                                    <span>Custom bake request</span>
-                                </span>
-                                <span class="request-type-check" aria-hidden="true">
-                                    <icon name="check" size="11"/>
-                                </span>
-                            </span>
-                            <span class="small">Tell me which flavors you'd like on the next pickup lineup, plus any custom bake ideas.</span>
-                        </label>
-                    </div>
-                    <div>
-                        <input class="request-type-input"
-                               type="radio"
-                               id="req-type-date"
-                               name="Input.RequestType"
-                               value="@CustomRequestTypes.CustomDate"
-                               checked="@isDate"/>
-                        <label class="request-type-card h-100" for="req-type-date">
-                            <span class="request-type-header">
-                                <span class="d-inline-flex align-items-center gap-2">
-                                    <icon name="calendar" size="18"/>
-                                    <span>Private pickup</span>
-                                </span>
-                                <span class="request-type-check" aria-hidden="true">
-                                    <icon name="check" size="11"/>
-                                </span>
-                            </span>
-                            <span class="small">Ask for a day of your own (may include a service fee).</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div id="next-order-disclaimer" class="request-type-note mt-3" hidden="@isDate">
-                    <strong>Heads up:</strong> This tells me what people are craving. Final flavors and quantities for the next pickup date may not match exactly.
-                </div>
-
-                <div id="custom-date-disclaimer" class="request-type-note request-type-note--fee mt-3" hidden="@(!isDate)">
-                    <strong>How private pickups work:</strong> This isn't a confirmed order until I approve it and you pay. They may include an <strong>extra service fee</strong>, always shown in your quote. Unpaid quotes cancel automatically after the <strong>payment cutoff date</strong>.
-                    @if (Model.PrivateMinimum > 1)
-                    {
-                        <p class="mt-2 mb-0"><strong>Smallest order: @Model.PrivateMinimum bakes</strong> in all. You can mix flavors.</p>
-                    }
-                </div>
-            </fieldset>
-
-            @if (Model.OpenUpcomingPickups.Count > 0)
-            {
-                <div class="mb-4" id="target-pickup-wrap" hidden="@isDate">
-                    <label class="form-label" asp-for="Input.TargetPickupDayId">Which pickup is this for?</label>
-                    <select class="form-select" asp-for="Input.TargetPickupDayId">
-                        <option value="">Whichever comes next</option>
-                        @foreach (PickupDaySnapshot drop in Model.OpenUpcomingPickups)
-                        {
-                            <option value="@drop.PickupDay.Id">
-                                @Format.ShortDate(drop.PickupDay.Date)@(string.IsNullOrWhiteSpace(drop.PickupDay.Title) ? "" : $" — {drop.PickupDay.Title}")@(drop.IsSoldOut ? " (sold out)" : null)
-                            </option>
-                        }
-                    </select>
-                </div>
-            }
-
-            @if (Model.CatalogProducts.Count > 0)
-            {
-                <section id="catalog-picker-section" class="mb-4" aria-labelledby="catalog-picker-heading">
-                    <h2 id="catalog-picker-heading" class="form-label fw-bold mb-2 fs-6">Which flavors, and how many?</h2>
-                    <div class="catalog-req-list">
-                        @for (int i = 0; i < Model.CatalogProducts.Count; i++)
-                        {
-                            Product prod = Model.CatalogProducts[i];
-                            int existingQty = i < Model.Input.RequestedItems.Count ? Model.Input.RequestedItems[i].Quantity : 0;
-                            string? cover = prod.Images.OrderBy(img => img.SortOrder).ThenBy(img => img.Id).Select(img => img.ImagePath).FirstOrDefault() ?? prod.ImagePath;
-                            int step = Math.Max(1, prod.QuantityStep);
-                            <div class="catalog-req-row">
-                                <input type="hidden" name="Input.RequestedItems[@i].ProductId" value="@prod.Id"/>
-                                <div class="d-flex align-items-center gap-3 min-w-0">
-                                    @if (cover is not null)
-                                    {
-                                        <img class="catalog-req-thumb" src="@MediaController.MediaUrl(cover, 160)" srcset="@MediaController.SrcSet(cover)" sizes="56px" alt="" width="56" height="42"/>
-                                    }
-                                    else
-                                    {
-                                        <span class="catalog-req-thumb d-inline-flex align-items-center justify-content-center"><icon name="brand-mark" size="28"/></span>
-                                    }
-                                    <div class="min-w-0">
-                                        <div class="fw-bold text-break">@prod.Name</div>
-                                        <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="prod.SeasonOn(Model.Today)"/>
-                                        <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents) each@(step > 1 ? $" · sets of {step}" : null)@if (prod.MinimumQuantity > step)
-                                            {<span data-date-only hidden="@(!isDate)"> · smallest order @prod.MinimumQuantity</span>}</div>
-                                    </div>
-                                </div>
-                                <div class="qty flex-shrink-0" data-qty>
-                                    <button type="button" data-step="-@step" aria-label="Fewer @prod.Name">&minus;</button>
-                                    <input type="number"
-                                           name="Input.RequestedItems[@i].Quantity"
-                                           value="@existingQty"
-                                           min="0"
-                                           max="@CartLimits.RoundDown(500, step)"
-                                           step="@step"
-                                           data-date-smallest="@prod.MinimumQuantity"
-                                           data-smallest="@(isDate ? prod.MinimumQuantity : 0)"
-                                           inputmode="numeric"
-                                           aria-label="Requested quantity of @prod.Name"/>
-                                    <button type="button" data-step="@step" aria-label="More @prod.Name">+</button>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                    @if (Model.PrivateMinimum > 1)
-                    {
-                        <p id="req-running-count" class="fw-bold tabular-nums text-end mt-2 mb-0" data-date-only data-needed="@Model.PrivateMinimum" role="status" hidden="@(!isDate)"></p>
-                    }
-                </section>
-            }
-
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label" asp-for="Input.Name">Your name</label>
-                    <input class="form-control" asp-for="Input.Name" maxlength="200" autocomplete="name" required/>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" asp-for="Input.Email">Email</label>
-                    <input class="form-control"
-                           asp-for="Input.Email"
-                           type="email"
-                           maxlength="254"
-                           autocomplete="email"
-                           required/>
-                    <div class="form-check mt-2" id="req-email-wrap" hidden="@isDate">
-                        <input class="form-check-input" asp-for="Input.EmailWhenOpen"/>
-                        <label class="form-check-label" asp-for="Input.EmailWhenOpen">Email me when ordering opens</label>
-                    </div>
-                </div>
-                <div class="col-md-6" id="req-date-wrap" hidden="@(!isDate)">
-                    <label class="form-label" asp-for="Input.ApproximateDate" for="req-date-input" id="req-date-label">Requested pickup date</label>
-                    <input class="form-control"
-                           asp-for="Input.ApproximateDate"
-                           type="date"
-                           min="@Format.Iso(Model.Today)"
-                           id="req-date-input"
-                           required="@isDate"/>
-                </div>
-                <div class="col-12">
-                    <label class="form-label" asp-for="Input.Description" for="req-desc-input" id="req-desc-label">
-                        @(isDate ? "Custom bake or notes" : "Custom bake idea")
-                    </label>
-                    <textarea class="form-control"
-                              asp-for="Input.Description"
-                              id="req-desc-input"
-                              rows="4"
-                              maxlength="5000"
-                              placeholder="@(isDate ? "A custom bake or decoration, your preferred time, or event details" : "Want a custom bake or a twist on the lineup? Share your idea here.")"></textarea>
-                    @if (Model.CatalogProducts.Any(p => p.QuantityStep > 1))
-                    {
-                        <div class="form-text">Want a different amount? Ask here.</div>
-                    }
-                    else if (Model.CatalogProducts.Any(p => p.MinimumQuantity > 1))
-                    {
-                        <div class="form-text" data-date-only hidden="@(!isDate)">Want a different amount? Ask here.</div>
-                    }
-                </div>
-                @if (Model.PrivateMinimum > 1)
-                {
-                    <div class="col-md-6" id="req-custom-count-wrap" hidden="@(!isDate)">
-                        <label class="form-label" asp-for="Input.CustomQuantity">How many of your custom bake? <span class="fw-normal">(if you want one)</span></label>
-                        <input class="form-control tabular-nums" asp-for="Input.CustomQuantity" type="number" min="0" max="500" inputmode="numeric"/>
-                    </div>
-                }
-                <div class="col-12" id="req-photos-wrap" hidden="@(!isDate)">
-                    <label class="form-label" asp-for="Input.Photos">
-                        Inspiration photos <span class="fw-normal">(optional)</span></label>
-                    <input class="form-control"
-                           asp-for="Input.Photos"
-                           type="file"
-                           multiple
-                           accept="image/png,image/jpeg"
-                           data-max-files="@CustomRequestModel.MaxPhotos"
-                           data-max-bytes="@Model.PhotoMaxBytes"
-                           data-preview-list="#inspoPreview"/>
-                    <div id="inspoPreview" class="d-flex flex-wrap gap-2 mt-2"></div>
-                    <div class="form-text">Attach up to @CustomRequestModel.MaxPhotos photos (PNG or JPEG, @Model.PhotoSizeLimit each). Only I can see them.</div>
-                    <span asp-validation-for="Input.Photos" class="text-danger small"></span>
-                </div>
-            </div>
-
-            <div class="mt-4">
-                <button class="m-btn m-btn--fill" type="submit">
-                    <span class="m-btn__label" id="req-submit-label">@(isDate ? "Send private pickup request" : "Send custom bake request")</span>
-                </button>
-            </div>
-        </form>
+    <div class="mt-4">
+        <button class="m-btn m-btn--fill" type="submit">
+            <span class="m-btn__label" id="req-submit-label">@(isDate ? "Send private pickup request" : "Send bake request")</span>
+        </button>
     </div>
-</div>
+    }
+</form>
 
 @section Scripts {
     <script src="~/js/custom-request.js" asp-append-version="true" defer></script>

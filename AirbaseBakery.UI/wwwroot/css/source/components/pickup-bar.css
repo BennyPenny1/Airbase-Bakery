@@ -74,12 +74,8 @@
     border-left: var(--hairline) solid var(--color-primary);
 }
 
-.pickup-bar__steps a:hover {
-    background: var(--color-surface-tint);
-}
-
 .pickup-bar__steps a[aria-current] {
-    background: var(--color-primary);
+    background-color: var(--color-primary);
     color: var(--color-surface);
 }
 
@@ -124,37 +120,29 @@
     text-align: right;
 }
 
-/* What customers wrote, under the bake it is about */
-.bake-notes {
-    display: grid;
-    gap: var(--sp-1);
-    margin: var(--sp-2) 0;
+/* What someone wrote about a bake: a line for each person, their name first. */
+.note-lines {
+    margin: 0;
     padding: 0;
     list-style: none;
-}
-
-.bake-notes > li {
-    justify-self: start;
-    padding: var(--sp-1) var(--sp-3);
-    border-left: 3px solid var(--color-secondary);
-    background: var(--color-surface-brass);
+    line-height: 1.6;
     overflow-wrap: anywhere;
 }
 
-.bake-notes ul {
-    margin: 0;
-    padding-left: 1.1rem;
+.note-lines strong {
+    margin-right: var(--sp-1);
+}
+
+.note-lines span + span::before {
+    content: "\00B7\0020";
 }
 
 /* Orders: the other lists, beside the title */
-.order-lists {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-2) var(--sp-5);
-    font-size: var(--text-sm);
+/* Only what mustn't be forgotten, above a date's orders. Nothing to say, no box. */
+.pickup-bar--notes:not(:has(*)) {
+    display: none;
 }
 
-.order-lists [aria-current] {
-    color: var(--color-secondary);
-    font-weight: 700;
+.pickup-bar--notes > :first-child {
+    border-top: 0;
 }

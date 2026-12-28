@@ -1,0 +1,5 @@
+@* The handle of a row that can be reordered, always the first thing on its left. The model is the row's name. See reorder.js. *@
+@model string
+@* Not a real button: Firefox can't drag one. *@
+<span class="drag-handle" data-drag hidden role="button" tabindex="0" title="Drag to reorder"
+      aria-label="Move @Model. Drag it, or press the arrow keys.">&#x2630;</span>

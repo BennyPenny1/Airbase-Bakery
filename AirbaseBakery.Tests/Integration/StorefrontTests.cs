@@ -14,7 +14,7 @@ public partial class StorefrontTests
     {
         using var factory = new StoreFactory();
         await factory.SeedProductAsync("Visible roll", 425);
-        await factory.SeedProductAsync("Hidden roll", 400, isAvailable: false);
+        await factory.SeedProductAsync("Hidden roll", 400, hasPhotos: false);
         await factory.SeedProductAsync("Unpriced roll", 0);
 
         string catalog = await factory.CreateBrowser().GetStringAsync("/Catalog");
@@ -24,7 +24,7 @@ public partial class StorefrontTests
             .And.Contain("$4.25")
             .And.NotContain("Hidden roll")
             .And.NotContain("Unpriced roll")
-            .And.Contain("Request a custom bake");
+            .And.Contain("Request a bake");
     }
 
     [Test]
@@ -33,7 +33,7 @@ public partial class StorefrontTests
         using var factory = new StoreFactory();
         await factory.WithDbAsync(async db =>
         {
-            var saleRoll = new Product { Name = "Sale roll", IsAvailable = true, PriceCents = 500, };
+            var saleRoll = new Product { Name = "Sale roll", IsAvailable = true, ImagePath = "roll.png", PriceCents = 500, };
             db.PickupDays.AddRange(
                 new PickupDay
                 {
@@ -68,7 +68,7 @@ public partial class StorefrontTests
 
         (await factory.CreateBrowser().GetStringAsync("/")).Should()
             .Contain("Maple pecan")
-            .And.Contain("Request a custom bake")
+            .And.Contain("Request a bake")
             .And.NotContain("Add to cart", "nothing can be ordered until a pickup date is open");
     }
 
@@ -78,7 +78,7 @@ public partial class StorefrontTests
         using var factory = new StoreFactory();
         await factory.SeedProductAsync("Roll", 400, schedule: false);
         HttpClient client = factory.CreateBrowser();
-        (await client.GetStringAsync("/Catalog")).Should().Contain("Request this flavor").And.NotContain("Add to cart").And.NotContain("Add a new bake");
+        (await client.GetStringAsync("/Catalog")).Should().Contain("Request this bake").And.NotContain("Add to cart").And.NotContain("Add a new bake");
     }
 
     [Test]
@@ -140,7 +140,7 @@ public partial class StorefrontTests
         using var factory = new StoreFactory();
         await factory.WithDbAsync(async db =>
         {
-            var roll = new Product { Name = "Classic roll", IsAvailable = true, PriceCents = 500, IsFavorite = isFavorite, };
+            var roll = new Product { Name = "Classic roll", IsAvailable = true, ImagePath = "roll.png", PriceCents = 500, IsFavorite = isFavorite, };
             db.Products.Add(roll);
             if (hasPickupDate)
             {

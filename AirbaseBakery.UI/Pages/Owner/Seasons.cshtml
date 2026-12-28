@@ -8,9 +8,11 @@
 <partial name="_OwnerNav"/>
 
 <section class="panel">
-    <form method="post" class="form-check form-switch mb-3" data-keep-place>
-        <input class="form-check-input" type="checkbox" role="switch" id="seasons-enabled" name="enabled" value="true" checked="@Model.LooksOn" data-submit-on-change/>
-        <label class="form-check-label fw-semibold" for="seasons-enabled">Dress up the site for seasons</label>
+    <form method="post" class="ruled-card__head mb-3" data-keep-place>
+        <label class="fw-semibold" for="seasons-enabled">Dress up the site for seasons</label>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="seasons-enabled" name="enabled" value="true" checked="@Model.LooksOn" data-submit-on-change/>
+        </div>
         <noscript><button type="submit" class="btn btn-outline-primary btn-sm ms-2">Save</button></noscript>
     </form>
     <div class="table-responsive">
@@ -22,13 +24,14 @@
                 <th scope="col">Look</th>
                 <th scope="col">Message</th>
                 <th scope="col">Discount</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
             </thead>
             <tbody>
             @foreach (SeasonsModel.Row row in Model.Rows)
             {
                 <tr>
-                    <td><a class="m-link fw-bold" asp-page="/Owner/Season" asp-route-key="@row.Season.Key">@row.Season.Name</a></td>
+                    <td class="fw-bold season-name">@row.Season.Name</td>
                     <td class="tabular-nums">
                         @Format.DateRange(row.Dates)
                         @if (row.Dates.Contains(Model.Today))
@@ -47,6 +50,9 @@
                         {
                             @:None
                         }
+                    </td>
+                    <td class="text-md-end season-edit">
+                        <a class="btn btn-outline-secondary btn-sm" asp-page="/Owner/Season" asp-route-key="@row.Season.Key" aria-label="Edit @row.Season.Name">Edit</a>
                     </td>
                 </tr>
             }

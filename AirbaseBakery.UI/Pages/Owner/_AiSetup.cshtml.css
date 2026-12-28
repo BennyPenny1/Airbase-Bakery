@@ -14,17 +14,12 @@
 }
 
 /* A dot like the one before the service, in place of the usual plus. */
-.ai-bar summary::before,
-.ai-bar__off::before {
+.ai-bar summary::before {
     content: "\00b7" / "";
     position: static;
     margin-right: 8px;
     color: var(--color-primary);
     font-weight: 400;
-}
-
-.ai-bar__change {
-    text-decoration: underline;
 }
 
 .ai-bar__off {
@@ -42,8 +37,7 @@
         flex-basis: 100%;
     }
 
-    .ai-bar summary::before,
-    .ai-bar details[open] ~ .ai-bar__off::before {
+    .ai-bar summary::before {
         content: none;
     }
 }

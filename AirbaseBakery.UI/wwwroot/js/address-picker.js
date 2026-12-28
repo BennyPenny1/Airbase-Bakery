@@ -109,6 +109,17 @@
         if (input.value.trim().length >= 3) timer = setTimeout(function () { search(input); }, 250);
     });
 
+    // A place without a postcode gets no map link, so say so once they're done typing, and stop as soon as it has one.
+    ["input", "change"].forEach(function (name) {
+        document.addEventListener(name, function (event) {
+            var input = event.target;
+            var warning = input.matches && input.matches("input") && input.parentElement.querySelector("[data-address-warning]");
+            if (!warning) return;
+            var fine = input.value.trim() === "" || new RegExp(warning.dataset.addressWarning, "i").test(input.value);
+            if (fine || name === "change") warning.hidden = fine;
+        });
+    });
+
     document.addEventListener("keydown", function (event) {
         if (!open || event.target !== open.input) return;
         var last = open.options.length - 1;

@@ -4,19 +4,15 @@
 @model RecipeCleanupModel
 @{
     ViewData["Title"] = "Clean up recipes";
+    ViewData["OwnerSubtitle"] = "Links typed-out recipes to the ones you've saved, merges doubles, and gives each ingredient one name. Nothing changes until you accept it.";
     ViewData["OwnerBackUrl"] = Url.Page("/Owner/Cookbook");
-    ViewData["OwnerBackText"] = "Cookbook";
+    ViewData["OwnerBackText"] = "Back to cookbook";
     static string UsedIn(RecipePart part) => part.Products.Count == 0 ? "Not used yet" : "Used in " + string.Join(", ", part.Products.Select(p => p.Name).Order());
     static string PriceOf(IngredientName name) => name.Known is { PackagePriceCents: { } cents, PackageAmount: { } amount, PackageUnit: { } unit }
         ? $"{Format.Money(cents)} for {Measures.ToMeasure(amount, unit)}"
         : "no price yet";
 }
-<header class="owner-page-header">
-    <div>
-        <h1 class="owner-page-title">Clean up recipes</h1>
-        <p class="owner-page-subtitle">Links typed-out recipes to the ones you've saved, merges doubles, and gives each ingredient one name. Nothing changes until you accept it.</p>
-    </div>
-</header>
+<partial name="_OwnerNav"/>
 
 @if (Model.Suggestions.Count == 0)
 {
@@ -48,7 +44,7 @@
                     <div class="cleanup__actions">
                         <button type="submit" class="btn btn-primary btn-sm" asp-page-handler="Accept">Link them</button>
                         <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/BakeRecipe" asp-route-id="@link.Bake.Id" asp-route-returnUrl="@Url.Page("/Owner/RecipeCleanup")">Edit</a>
-                        <button type="submit" class="btn btn-link btn-sm" asp-page-handler="Dismiss">Not the same</button>
+                        <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="Dismiss">Not the same</button>
                     </div>
                     break;
                 case MergeSuggestion merge:
@@ -62,7 +58,7 @@
                     <div class="cleanup__actions">
                         <button type="submit" class="btn btn-primary btn-sm" asp-page-handler="Accept">Keep @merge.Keep.Name</button>
                         <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="Accept" asp-route-keepOther="true">Keep @merge.Other.Name</button>
-                        <button type="submit" class="btn btn-link btn-sm" asp-page-handler="Dismiss">Not the same</button>
+                        <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="Dismiss">Not the same</button>
                     </div>
                     break;
                 case NameSuggestion name:
@@ -77,7 +73,7 @@
                     <div class="cleanup__actions">
                         <button type="submit" class="btn btn-primary btn-sm" asp-page-handler="Accept">Use @name.Keep.Name</button>
                         <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="Accept" asp-route-keepOther="true">Use @name.Other.Name</button>
-                        <button type="submit" class="btn btn-link btn-sm" asp-page-handler="Dismiss">Not the same</button>
+                        <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="Dismiss">Not the same</button>
                     </div>
                     break;
             }

@@ -7,6 +7,7 @@ using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,6 +39,10 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     public QuickPaymentInput QuickPayment { get; set; } = new();
 
     public DateOnly Today { get; private set; }
+
+    /// <summary>The dates the page covers, for the two date boxes, whichever way they were chosen.</summary>
+    public DateOnly? ShownFrom { get; private set; }
+    public DateOnly ShownTo { get; private set; }
     public string ActiveRangeLabel { get; private set; } = "All time";
 
     // Permanent lifetime totals (never filtered out)
@@ -72,13 +77,6 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     public List<Purchase> Purchases { get; private set; } = [];
     public List<ProductMargin> Products { get; private set; } = [];
 
-    /// <summary>How many popular bakes show at first.</summary>
-    public const int PopularShown = 5;
-
-    /// <summary>Bakes by rolls sold, most first.</summary>
-    public IReadOnlyList<ProductMargin> Popular =>
-        Products.Where(p => p.Units > 0).OrderByDescending(p => p.Units).ThenByDescending(p => p.RevenueCents).ThenBy(p => p.Name).ToList();
-
     /// <summary>The theme color itself, then a little lighter, a little darker, lighter still and darker still.</summary>
     private static readonly string[] FlowShades = ["100%, var(--color-surface)", "74%, var(--color-surface)", "72%, black", "50%, var(--color-surface)", "48%, black"];
 
@@ -98,7 +96,11 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     public List<LedgerEntry> Ledger { get; private set; } = [];
     public MoneyFlow Flow { get; private set; } = new([], [], string.Empty);
     public List<(int Id, string Name)> ProductChoices { get; private set; } = [];
-    public string ChartsJson { get; private set; } = "{}";
+    /// <summary>Sales and profit added up to the end of each day that had any.</summary>
+    public List<RunningDay> RunningTotal { get; } = [];
+
+    /// <summary>What finance-trends.js draws, in cents.</summary>
+    public string TrendsJson { get; private set; } = "{}";
 
     private sealed record SaleLine(
         int? ProductId,
@@ -114,6 +116,8 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         public long AvgUnitPriceCents => Units > 0 ? RevenueCents / Units : 0;
     }
 
+    public sealed record RunningDay(string Date, long Sales, long Kept);
+
     public sealed record MonthlyPnlRow(
         string MonthKey,
         string MonthLabel,
@@ -127,7 +131,6 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         long BakeCostsCents,
         long ExpensesCents,
         long NetProfitCents,
-        long CumulativeRevenueCents,
         long CumulativeNetCents)
     {
         public long PromoCostCents => DiscountsCents + GiftCostsCents - RewardCostsCents;
@@ -144,7 +147,8 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         string Counterparty,
         long AmountCents,
         long? CostCents,
-        int? DeleteId = null)
+        int? DeleteId = null,
+        ManualPayment? Payment = null)
     {
         public bool IsPurchase => Type == "Purchase";
     }
@@ -192,7 +196,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         public int? ProductId { get; set; }
 
         [Required]
-        [Range(1, 1000)]
+        [Range(1, 10000)]
         public int Quantity { get; set; } = 1;
 
         [StringLength(40)]
@@ -298,7 +302,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         });
         await db.SaveChangesAsync();
         TempData.Success($"Recorded {Format.Money(cents)} ({method}) payment.");
-        return RedirectToPage(null, null, new { range = Range, from = FormatIso(From), to = FormatIso(To) }, "ledger");
+        return BackToLedger();
     }
 
     public async Task<IActionResult> OnPostDeletePurchaseAsync(int id)
@@ -312,8 +316,45 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         db.Purchases.Remove(purchase);
         await db.SaveChangesAsync();
         TempData.Success("Cost deleted.");
-        return RedirectToPage(null, null, new { range = Range, from = FormatIso(From), to = FormatIso(To) }, "ledger");
+        return BackToLedger();
     }
+
+    public async Task<IActionResult> OnPostDeletePaymentAsync(int id)
+    {
+        ManualPayment? payment = await db.ManualPayments.FindAsync(id);
+        if (payment is not null)
+        {
+            db.ManualPayments.Remove(payment);
+            await db.SaveChangesAsync();
+            TempData.Success("Payment deleted.");
+        }
+
+        return BackToLedger();
+    }
+
+    /// <param name="unitCost">What one of them cost to make. Blank means unknown.</param>
+    public async Task<IActionResult> OnPostPaymentCostAsync(int id, decimal? unitCost)
+    {
+        ManualPayment? payment = await db.ManualPayments.FindAsync(id);
+        if (payment is null)
+        {
+            return NotFound();
+        }
+
+        if (!ModelState.TryGetValue(nameof(unitCost), out ModelStateEntry? entry) || entry.Errors.Count > 0 || unitCost is < 0 or > 100000)
+        {
+            TempData.Error("Enter a cost between $0 and $100,000, or leave it blank if unknown.");
+            return BackToLedger();
+        }
+
+        payment.UnitCostCents = unitCost is { } cost ? (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero) : null;
+        await db.SaveChangesAsync();
+        TempData.Success("Payment cost saved.");
+        return BackToLedger();
+    }
+
+    private RedirectToPageResult BackToLedger() =>
+        RedirectToPage(null, null, new { range = Range, from = FormatIso(From), to = FormatIso(To) }, "ledger");
 
     public async Task<IActionResult> OnGetExportLedgerCsvAsync()
     {
@@ -437,6 +478,14 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         LifetimeRollsSold = allPaidOrders.SelectMany(o => o.Bakes).Sum(i => i.Quantity) + allManual.Sum(p => p.Quantity);
         LifetimeTransactionCount = allPaidOrders.Count + allManual.Count + allPurchases.Count;
 
+        ShownTo = rangeEnd ?? Today;
+        ShownFrom = rangeStart ?? allPaidOrders.Select(o => calendar.DayOf(o.SoldAt))
+            .Concat(allManual.Select(p => p.Date))
+            .Concat(allPurchases.Select(p => p.Date))
+            .Where(d => d <= ShownTo)
+            .Select(d => (DateOnly?)d)
+            .Min();
+
         bool InRange(DateOnly d) =>
             (!rangeStart.HasValue || d >= rangeStart.Value) &&
             (!rangeEnd.HasValue || d <= rangeEnd.Value);
@@ -457,12 +506,15 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         {
             DateOnly orderDate = calendar.DayOf(order.SoldAt);
             long left = order.KeptCents;
-            for (int i = 0; i < order.Items.Count; i++)
+            // Money for a free bake that moved to a cheaper one goes to the bakes too.
+            List<OrderItem> sold = order.Items.Where(i => !i.IsOfferChange).ToList();
+            long soldCents = sold.Sum(i => i.GetLineTotalCents());
+            for (int i = 0; i < sold.Count; i++)
             {
-                OrderItem item = order.Items[i];
-                long share = i == order.Items.Count - 1 || order.SubtotalCents == 0
+                OrderItem item = sold[i];
+                long share = i == sold.Count - 1 || soldCents == 0
                     ? left
-                    : Math.Min(left, item.GetLineTotalCents() * order.KeptCents / order.SubtotalCents);
+                    : Math.Min(left, item.GetLineTotalCents() * order.KeptCents / soldCents);
                 left -= share;
                 saleLines.Add(new SaleLine(
                     item.ProductId,
@@ -485,9 +537,9 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
         OnlineRevenue = filteredOrders.Sum(o => o.KeptCents);
         RecordedRevenue = filteredManual.Sum(p => p.AmountCents);
-        PromoDiscounts = filteredOrders.Sum(o => o.DiscountCents);
+        PromoDiscounts = filteredOrders.Sum(o => o.DiscountCents - o.OfferChangeCents);
         GiftCosts = filteredOrders.Sum(o => (long)(o.GiftCostCents ?? 0));
-        RewardCosts = filteredOrders.Where(o => o.IsReward).Sum(o => o.PromoCostCents);
+        RewardCosts = filteredOrders.Sum(o => (o.IsReward ? o.PromoCostCents : 0) - o.RewardBackCents);
         OrderCount = filteredOrders.Count + filteredManual.Count;
         OrdersMissingCosts = filteredOrders.Count(o => o.IsMissingCost);
         PaymentsMissingCosts = filteredManual.Count(p => p.UnitCostCents is null);
@@ -500,8 +552,8 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 group.Sum(l => l.RevenueCents),
                 group.Sum(l => (long)(l.UnitCostCents ?? 0) * l.Quantity),
                 group.Count(l => l.UnitCostCents is null)))
-            .OrderBy(p => p.MissingCosts > 0)
-            .ThenByDescending(p => p.MarginCents)
+            .OrderByDescending(p => p.Units)
+            .ThenByDescending(p => p.RevenueCents)
             .ThenBy(p => p.Name)
             .ToList();
 
@@ -533,7 +585,6 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
         var usdCulture = CultureInfo.GetCultureInfo("en-US");
         var chronologicalPnl = new List<MonthlyPnlRow>();
-        long runningRev = 0;
         long runningNet = 0;
         foreach (string key in monthKeys)
         {
@@ -551,7 +602,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
             long onlineSales = mOrders.Sum(o => o.KeptCents);
             long manualSales = mManual.Sum(p => p.AmountCents);
-            long discounts = mOrders.Sum(o => o.DiscountCents);
+            long discounts = mOrders.Sum(o => o.DiscountCents - o.OfferChangeCents);
             long gifts = mOrders.Sum(o => (long)(o.GiftCostCents ?? 0));
             long bakeCosts =
                 mOrders.SelectMany(o => o.Bakes).Sum(i => (long)(i.UnitCostCents ?? 0) * i.Quantity) +
@@ -560,7 +611,6 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
             long net = onlineSales + manualSales - bakeCosts - otherExp - gifts;
             int rolls = mOrders.SelectMany(o => o.Bakes).Sum(i => i.Quantity) + mManual.Sum(p => p.Quantity);
 
-            runningRev += onlineSales + manualSales;
             runningNet += net;
 
             chronologicalPnl.Add(new MonthlyPnlRow(
@@ -572,11 +622,10 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 manualSales,
                 discounts,
                 gifts,
-                mOrders.Where(o => o.IsReward).Sum(o => o.PromoCostCents),
+                mOrders.Sum(o => (o.IsReward ? o.PromoCostCents : 0) - o.RewardBackCents),
                 bakeCosts,
                 otherExp,
                 net,
-                runningRev,
                 runningNet));
         }
 
@@ -587,7 +636,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         foreach (Order o in filteredOrders)
         {
             DateOnly d = calendar.DayOf(o.SoldAt);
-            string itemsDesc = string.Join(", ", o.Items.Select(i => $"{i.Quantity}× {i.ProductName}"));
+            string itemsDesc = string.Join(", ", o.Items.Select(i => i.IsOfferChange ? i.ProductName : $"{i.Quantity}× {i.ProductName}"));
             if (o.DiscountCents > 0)
             {
                 itemsDesc += $" ({o.PromoLabel} −{Format.Money(o.DiscountCents)})";
@@ -625,7 +674,8 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
                 mp.Customer ?? "Walk-in / Direct",
                 mp.AmountCents,
                 cost,
-                mp.Id));
+                mp.Id,
+                mp));
         }
 
         foreach (Purchase p in Purchases)
@@ -650,7 +700,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
         Ledger = ledger.OrderByDescending(x => x.Date).ThenBy(x => x.Type).ToList();
 
-        // Build the money flow, then the Chart.js payload
+        // Build the money flow, then the two graphs under it
         var channelTotals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         // At menu prices, so what promos took off can be shown as something it went on.
         if (OnlineRevenue + PromoDiscounts > 0)
@@ -684,21 +734,33 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
         Flow = MoneyFlow.Build(channelTotals, expenseByCategory);
 
-        var chartPayload = new
+        // Sales at menu prices, as in the money flow, so what promos took off counts as a cost.
+        var days = filteredOrders.Select(o => (Day: calendar.DayOf(o.SoldAt), Sales: o.KeptCents + (long)o.DiscountCents - o.OfferChangeCents, Kept: o.KeptCents - (long)(o.GiftCostCents ?? 0) - o.Bakes.Sum(i => (long)(i.UnitCostCents ?? 0) * i.Quantity)))
+            .Concat(filteredManual.Select(p => (Day: p.Date, Sales: (long)p.AmountCents, Kept: p.AmountCents - (long)(p.UnitCostCents ?? 0) * p.Quantity)))
+            .Concat(Purchases.Where(p => !p.IncludedInBakeCosts).Select(p => (Day: p.Date, Sales: 0L, Kept: -(long)p.AmountCents)))
+            .GroupBy(entry => entry.Day)
+            .OrderBy(day => day.Key);
+        long salesSoFar = 0;
+        long keptSoFar = 0;
+        foreach (var day in days)
         {
-            monthly = new
+            salesSoFar += day.Sum(entry => entry.Sales);
+            keptSoFar += day.Sum(entry => entry.Kept);
+            RunningTotal.Add(new RunningDay(Format.Iso(day.Key), salesSoFar, keptSoFar));
+        }
+
+        TrendsJson = JsonSerializer.Serialize(
+            new
             {
-                labels = chronologicalPnl.Select(m => m.MonthLabel).ToArray(),
-                onlineSales = chronologicalPnl.Select(m => Math.Round((m.OnlineSalesCents + m.DiscountsCents) / 100.0, 2)).ToArray(),
-                manualSales = chronologicalPnl.Select(m => Math.Round(m.ManualSalesCents / 100.0, 2)).ToArray(),
-                costs = chronologicalPnl.Select(m => Math.Round((m.BakeCostsCents + m.ExpensesCents) / 100.0, 2)).ToArray(),
-                promos = chronologicalPnl.Select(m => Math.Round(m.PromoCostCents / 100.0, 2)).ToArray(),
-                rewards = chronologicalPnl.Select(m => Math.Round(m.RewardCostsCents / 100.0, 2)).ToArray(),
-                netProfit = chronologicalPnl.Select(m => Math.Round(m.NetProfitCents / 100.0, 2)).ToArray(),
-                cumulativeRevenue = chronologicalPnl.Select(m => Math.Round(m.CumulativeRevenueCents / 100.0, 2)).ToArray(),
-                cumulativeNet = chronologicalPnl.Select(m => Math.Round(m.CumulativeNetCents / 100.0, 2)).ToArray(),
-            }
-        };
-        ChartsJson = JsonSerializer.Serialize(chartPayload);
+                months = chronologicalPnl.Select(m => new
+                {
+                    name = m.MonthLabel[..3],
+                    year = m.MonthLabel[4..],
+                    sales = m.TotalSalesCents + m.DiscountsCents,
+                    kept = m.NetProfitCents
+                }),
+                days = RunningTotal
+            },
+            JsonSerializerOptions.Web);
     }
 }

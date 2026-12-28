@@ -118,15 +118,23 @@
 
 /* A button that sits among links. */
 .link-button {
-    min-height: 32px;
+    position: relative;
     padding: 0;
     border: 0;
     background-color: transparent;
     color: inherit;
     font: inherit;
+    line-height: 1.5; /* keeps the line as close to the words as under a link */
     letter-spacing: inherit;
     text-align: start;
     text-transform: inherit;
+}
+
+/* Easier to tap, without moving the line away from the words. */
+.link-button::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
 }
 
 .push-box__state {
@@ -145,6 +153,25 @@
     gap: 12px;
     padding-block: 10px;
     border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+/* The title of a page that says how something went: paid, sent, unsubscribed. */
+.result-title {
+    font-family: var(--font-1);
+    font-size: clamp(1.75rem, 3.4vw, 2.6rem);
+    font-weight: 500;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+/* What someone ordered or asked for: "2 × Classic Roll", side by side. */
+.bakes-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--sp-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
 .notice-choices th:not([scope="row"]),

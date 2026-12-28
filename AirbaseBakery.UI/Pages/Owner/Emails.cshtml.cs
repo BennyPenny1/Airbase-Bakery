@@ -474,7 +474,7 @@ public class EmailsModel(
             : new SuggestedText(
                 $"Fresh cinnamon rolls open for pickup — {day}!",
                 string.IsNullOrWhiteSpace(pickup!.PickupDay.Title) ? $"{day} Bake Is Open" : pickup.PickupDay.Title,
-                $"Orders are now open for pickup on {day}! Quantities are limited for each flavor, so grab your box before they sell out.",
+                $"Orders are now open for pickup on {day}! Quantities are limited for each bake, so grab your box before they sell out.",
                 "Reserve yours");
     }
 

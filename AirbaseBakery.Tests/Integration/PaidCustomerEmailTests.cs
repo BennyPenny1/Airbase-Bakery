@@ -143,7 +143,7 @@ public class PaidCustomerEmailTests
         var day = new PickupDay
         {
             Date = date, IsPublished = true, OrderCutoffDate = cutoff ?? date.AddDays(-1),
-            Items = [new PickupDayItem { Product = new Product { Name = "Classic Roll", PriceCents = 500, IsAvailable = true } }]
+            Items = [new PickupDayItem { Product = new Product { Name = "Classic Roll", PriceCents = 500, IsAvailable = true, ImagePath = "roll.png" } }]
         };
         await factory.WithDbAsync(async db =>
         {

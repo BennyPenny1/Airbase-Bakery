@@ -17,8 +17,8 @@
 @if (Model.NewBackupCodes.Count > 0)
 {
     <section class="alert alert-warning" aria-labelledby="backup-heading" data-show-first>
-        <h3 id="backup-heading" class="h6">Save these backup codes now</h3>
-        <p class="small">Each one signs you in once if you lose your phone. They won't be shown again.</p>
+        <h3 id="backup-heading" class="alert__title">Save these backup codes now</h3>
+        <p>Each one signs you in once if you lose your phone. They won't be shown again.</p>
         <ul class="two-step-codes">
             @foreach (string code in Model.NewBackupCodes)
             {
@@ -62,7 +62,7 @@ else
                     <label class="form-label" for="two-step-code">6-digit code from the app</label>
                     <input class="form-control" id="two-step-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required/>
                 </div>
-                <button type="submit" class="btn btn-primary">Turn on</button>
+                <button type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Turn on</span></button>
             </form>
         </li>
     </ol>

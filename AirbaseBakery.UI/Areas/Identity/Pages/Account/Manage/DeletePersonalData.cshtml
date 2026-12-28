@@ -19,7 +19,7 @@
 @if (Model.UpcomingOrders > 0)
 {
     <div class="alert alert-warning" role="status">
-        You still have <strong>@Model.UpcomingOrders order@(Model.UpcomingOrders == 1 ? "" : "s")</strong> to pick up.
+        <strong class="alert__title">You still have @Model.UpcomingOrders order@(Model.UpcomingOrders == 1 ? "" : "s") to pick up.</strong>
         @(Model.UpcomingOrders == 1 ? "It" : "They") won't be canceled, but you won't be able to look @(Model.UpcomingOrders == 1 ? "it" : "them") up here.
         Save your confirmation email first.
     </div>
@@ -46,7 +46,7 @@
     </div>
 </div>
 
-<form method="post" class="account-form">
+<form method="post">
     <partial name="_PasswordField" model='("Password", "Type your password to confirm", "current-password", (string?)null)'/>
     <div class="d-flex flex-wrap gap-2">
         <button type="submit" class="btn btn-danger" data-confirm="Delete your account? This can't be undone.">Delete my account</button>

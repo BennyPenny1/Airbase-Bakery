@@ -30,7 +30,7 @@ public class SalePricingScheduleTests
         product = new Product
         {
             Name = "Roll", PriceCents = 500, SalePriceCents = 350, SaleStartDate = SaleDay, SaleEndDate = SaleDay,
-            IsAvailable = true,
+            IsAvailable = true, ImagePath = "roll.png",
         };
         store.Db.Products.Add(product);
         await store.Db.SaveChangesAsync();

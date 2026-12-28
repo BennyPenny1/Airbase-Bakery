@@ -1,16 +1,50 @@
 @using AirbaseBakery.Core.Models
 @model RecipeTextInput
-@* How to make it, and what to remember. Kitchen mode shows both. *@
+@* How to make it, and what to remember. Kitchen mode shows both. wwwroot/js/recipe-steps.js adds and removes the steps. *@
+@{
+    async Task Step(string? text)
+    {
+        <li class="step-row" data-step-row data-name="Step">
+            <partial name="Partials/_DragHandle" model='"step"'/>
+            <textarea class="form-control form-control-sm" name="Text.Steps" rows="1" maxlength="@RecipeText.StepsLimit" aria-label="Step" autocomplete="off">@text</textarea>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-step-remove aria-label="Remove step" title="Remove">
+                <icon name="trash" size="15"/>
+            </button>
+        </li>
+    }
+}
 <section class="panel mb-4" aria-label="Steps and notes">
-    <div class="mb-3">
-        <label class="form-label" for="recipe-steps">Steps <span class="text-muted fw-normal">(optional)</span></label>
-        <textarea class="form-control" id="recipe-steps" name="Text.Steps" rows="5" maxlength="@RecipeText.StepsLimit" placeholder="One step on each line">@Model.Steps</textarea>
-        <span class="text-danger small">@Html.ValidationMessage("Text.Steps")</span>
+    <div role="group" aria-labelledby="steps-label" data-steps>
+        @if (ViewData["PutTogether"] is true)
+        {
+            <h2 class="h5 mb-1" id="steps-label">Put it together</h2>
+            <p class="small text-muted mb-3">The steps once everything above is made.</p>
+        }
+        else
+        {
+            <span class="form-label d-block" id="steps-label">Steps <span class="text-muted fw-normal">(optional)</span></span>
+        }
+        <ol class="step-rows list-unstyled" data-reorder="" data-step-list>
+            @foreach (string? step in Model.Steps.DefaultIfEmpty())
+            {
+                await Step(step);
+            }
+        </ol>
+        @Html.ValidationMessage("Text.StepsText", new { @class = "text-danger small d-block mb-2" })
+        <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-step-add>
+            <icon name="plus" size="15"/>
+            <span>Add step</span>
+        </button>
+        <template data-step-template>
+            @{ await Step(null); }
+        </template>
     </div>
-    <div>
-        <label class="form-label" for="recipe-notes">Notes for next time <span class="text-muted fw-normal">(optional)</span></label>
-        <textarea class="form-control" id="recipe-notes" name="Text.Notes" rows="3" maxlength="@RecipeText.NotesLimit" placeholder="e.g. Needed 5 more minutes">@Model.Notes</textarea>
-        <span class="text-danger small">@Html.ValidationMessage("Text.Notes")</span>
-        <p class="small text-muted mt-2 mb-0">Customers never see the steps or notes.</p>
-    </div>
+    @if (ViewData["HideNotes"] is not true)
+    {
+        <div class="mt-4">
+            <label class="form-label" for="recipe-notes">Notes for next time <span class="text-muted fw-normal">(optional)</span></label>
+            <textarea class="form-control" id="recipe-notes" name="Text.Notes" rows="3" maxlength="@RecipeText.NotesLimit" placeholder="e.g. Needed 5 more minutes">@Model.Notes</textarea>
+            <span class="text-danger small">@Html.ValidationMessage("Text.Notes")</span>
+        </div>
+    }
 </section>

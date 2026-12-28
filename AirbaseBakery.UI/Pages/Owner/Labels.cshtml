@@ -29,7 +29,7 @@
 }
 
 <p class="d-print-none">
-    <button type="button" class="btn btn-link btn-sm p-0" data-labels-all>Untick all</button>
+    <button type="button" class="btn btn-outline-primary btn-sm" data-labels-all>Untick all</button>
 </p>
 
 <div class="box-orders">
@@ -42,7 +42,7 @@
                 <h2 class="h5 mb-0 text-break">@order.Customer <span class="text-muted">#@order.Order.Id</span></h2>
                 @if (Packing.Contents(order.Order).Sum(i => i.Quantity) > 1)
                 {
-                    <button type="button" class="btn btn-link btn-sm px-0" aria-expanded="false" data-boxes-open>@(isSplit ? "Change boxes" : "Split into boxes")</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" aria-expanded="false" data-boxes-open>@(isSplit ? "Change boxes" : "Split into boxes")</button>
                 }
             </div>
             @if (left.Length > 0)
@@ -61,19 +61,19 @@
                     <p class="small mb-0" role="status" data-packer-status></p>
                 </div>
                 <div class="packer__boxes" data-packer-boxes></div>
-                <div class="packer__actions">
+                <div>
                     <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-box-add>
                         <icon name="plus" size="15"/>
                         <span>Add a box</span>
                     </button>
-                    <span class="packer__save">
-                        @if (isSplit)
-                        {
-                            <button type="button" class="btn btn-link btn-sm" data-boxes-clear>Put it all in one box</button>
-                        }
-                        <button type="button" class="btn btn-outline-primary btn-sm" data-boxes-cancel>Cancel</button>
-                        <button type="submit" class="btn btn-primary btn-sm">Save boxes</button>
-                    </span>
+                </div>
+                <div class="packer__actions">
+                    <button type="submit" class="btn btn-primary btn-sm">Save boxes</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-boxes-cancel>Cancel</button>
+                    @if (isSplit)
+                    {
+                        <button type="button" class="btn btn-outline-primary btn-sm" data-boxes-clear>Put it all in one box</button>
+                    }
                 </div>
             </form>
 
@@ -84,7 +84,7 @@
                     string which = order.Boxes.Count > 1 ? $"Box {i + 1} of {order.Boxes.Count}" : string.Empty;
                     <li class="box-label">
                         <label class="box-label__pick d-print-none">
-                            <input type="checkbox" class="form-check-input" checked="@(Model.OnlyOrder is null || Model.OnlyOrder == order.Order.Id)" autocomplete="off" data-label-pick
+                            <input type="checkbox" class="form-check-input" checked="checked" autocomplete="off" data-label-pick
                                    aria-label="Print the label of @order.Customer@(which.Length > 0 ? ", " + which.ToLowerInvariant() : "")"/>
                             <span>Print</span>
                         </label>
@@ -128,7 +128,7 @@
     <section class="pack-box" data-box>
         <div class="pack-box__top">
             <h3 class="h6 mb-0" data-box-name></h3>
-            <button type="button" class="btn btn-link btn-sm text-danger p-0" data-box-remove>Remove</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-box-remove>Remove</button>
         </div>
         <ul class="packer__items list-unstyled mb-0" data-drop></ul>
         <div class="pack-box__add" data-box-adds></div>
@@ -136,6 +136,7 @@
 </template>
 <template id="pack-item">
     <li class="pack-item" data-item>
+        <span class="drag-handle" aria-hidden="true">&#x2630;</span>
         <span class="pack-item__name" data-item-name></span>
         <strong class="tabular-nums" data-item-count></strong>
         <span class="pack-item__steps" data-item-steps>

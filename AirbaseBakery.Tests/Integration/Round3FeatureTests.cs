@@ -39,7 +39,7 @@ public class Round3FeatureTests
         });
 
         string confirmHtml = await alice.GetStringAsync($"/Orders/Confirmation/{orderId}");
-        confirmHtml.Should().Contain($"Order #{orderId}").And.Contain("<svg").And.Contain("Show this at pickup");
+        confirmHtml.Should().Contain($"Order #{orderId}").And.Contain("<svg").And.Contain("Have this open at pickup");
 
         string code = await factory.QueryDbAsync(db => db.Orders.Where(o => o.Id == orderId).Select(o => o.ConfirmationCode!).SingleAsync());
         code.Should().StartWith("AB-");
@@ -52,6 +52,14 @@ public class Round3FeatureTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         string verifiedHtml = await owner.GetStringAsync($"/Owner/VerifyOrder?id={orderId}&code={Uri.EscapeDataString(code)}");
         verifiedHtml.Should().Contain("This is a real order").And.Contain("Alice Baker").And.Contain("This is a real order");
+
+        // Scanning the QR code fills in the box, so it reads as a search
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            Order order = await scope.ServiceProvider.GetRequiredService<AirbaseBakery.Core.Data.StoreDbContext>().Orders.Include(o => o.Items).SingleAsync(o => o.Id == orderId);
+            string scanned = await scope.ServiceProvider.GetRequiredService<OrderConfirmationService>().BuildVerificationUrlAsync(order, "https://localhost");
+            (await owner.GetStringAsync(new Uri(scanned).PathAndQuery)).Should().Contain($"name=\"code\" value=\"{code}\"");
+        }
 
         // Tampered code fails verification
         string tamperedHtml = await owner.GetStringAsync($"/Owner/VerifyOrder?id={orderId}&code=AB-ZZZZ-ZZZZ");
@@ -73,7 +81,7 @@ public class Round3FeatureTests
         // A picked-up order no longer asks for its code.
         (await alice.GetStringAsync($"/Orders/Confirmation/{orderId}")).Should()
             .Contain("Picked up. Thank you!")
-            .And.NotContain("Show this at pickup")
+            .And.NotContain("Have this open at pickup")
             .And.NotContain(code);
     }
 

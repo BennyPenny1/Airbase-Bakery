@@ -57,29 +57,6 @@
     color: var(--color-muted);
 }
 
-.owner-subnav .nav-link {
-    background: var(--color-surface);
-    border: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-    font-family: var(--font-2);
-    font-weight: 500;
-    font-size: 0.78rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    border-radius: 0px;
-    padding: 0.45rem 0.85rem;
-}
-
-.owner-subnav .nav-link:hover {
-    background: var(--color-surface-tint);
-}
-
-.owner-subnav .nav-link.active {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-    color: var(--color-surface);
-}
-
 .min-w-0 {
     min-width: 0 !important;
 }

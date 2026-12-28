@@ -1,9 +1,3 @@
-.checkout-lead {
-    font-family: var(--font-2);
-    font-size: var(--text-body-lg);
-    color: var(--color-muted);
-}
-
 .checkout-error-panel {
     max-width: 42rem;
 }

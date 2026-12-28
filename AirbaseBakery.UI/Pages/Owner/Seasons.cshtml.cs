@@ -33,11 +33,12 @@ public class SeasonsModel(StoreDbContext db, SeasonalTheme looks, SeasonMessages
     {
         (LooksOn, IReadOnlyList<string> off) = await looks.GetSwitchesAsync();
         DateOnly today = Today;
+        SeasonCalendar seasons = await calendar.GetSeasonsAsync();
         Dictionary<string, SeasonMessageState> states = await messages.StatesAsync();
         List<PromoCode> promos = await db.PromoCodes.AsNoTracking()
             .Where(p => p.SeasonKey != null && p.IsActive && p.ExpiresOn >= today).OrderByDescending(p => p.Id).ToListAsync();
         Rows = Seasons.All
-            .Select(s => new Row(s, s.CurrentOrNext(today), LooksOn && !off.Contains(s.Key), states[s.Key], promos.FirstOrDefault(p => p.SeasonKey == s.Key)))
+            .Select(s => new Row(s, seasons.CurrentOrNext(s, today), LooksOn && !off.Contains(s.Key), states[s.Key], promos.FirstOrDefault(p => p.SeasonKey == s.Key)))
             .OrderBy(r => r.Dates.Start)
             .ToList();
     }

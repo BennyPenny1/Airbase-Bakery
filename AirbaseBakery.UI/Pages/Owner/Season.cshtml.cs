@@ -22,12 +22,17 @@ public class SeasonModel(
     SiteThemeReader theme,
     IOptions<EmailOptions> emailOptions,
     StoreCalendar calendar,
+    SeasonArchive archive,
     TimeProvider clock) : PageModel
 {
     public Season Season { get; private set; } = null!;
 
     /// <summary>Its run now, or the next one.</summary>
     public SeasonDates Dates { get; private set; }
+
+    /// <summary>What that run would be if the owner hadn't changed it.</summary>
+    public SeasonDates UsualDates { get; private set; }
+    public DateOnly Today => calendar.Today;
     public bool LooksOn { get; private set; }
     public SeasonMessageState State { get; private set; }
     public List<Product> Bakes { get; private set; } = [];
@@ -37,7 +42,7 @@ public class SeasonModel(
     /// <summary>What a suggested code starts with, such as "CHRISTMAS".</summary>
     public string CodeStart => string.Concat(Season.Name.Where(char.IsAsciiLetterOrDigit)).ToUpperInvariant();
 
-    /// <summary>True when the season is on and its message could go out, so turning it on emails everyone right away.</summary>
+    /// <summary>True when its message could go out, so turning it on while the season is on emails everyone right away.</summary>
     public bool SendsOnSave { get; private set; }
 
     [BindProperty]
@@ -46,6 +51,8 @@ public class SeasonModel(
     public class SeasonInput : OfferInput
     {
         public bool LookOn { get; set; }
+        public DateOnly? FirstDay { get; set; }
+        public DateOnly? LastDay { get; set; }
         public bool HasDiscount { get; set; }
 
         [StringLength(40, ErrorMessage = "Code must be 40 characters or fewer.")]
@@ -64,7 +71,7 @@ public class SeasonModel(
 
     public async Task<IActionResult> OnGetAsync(string? key)
     {
-        if (!Find(key))
+        if (!await FindAsync(key))
         {
             return NotFound();
         }
@@ -72,6 +79,8 @@ public class SeasonModel(
         SeasonMessage message = await messages.GetAsync(Season.Key);
         Input = new SeasonInput
         {
+            FirstDay = Dates.Start,
+            LastDay = Dates.End,
             LookOn = !(await looks.GetSwitchesAsync()).DisabledSeasonKeys.Contains(Season.Key),
             MessageOn = message.IsOn,
             Subject = message.Subject ?? Season.Subject,
@@ -97,11 +106,13 @@ public class SeasonModel(
 
     private async Task<IActionResult> SaveAsync(string? key, bool sendAnyway)
     {
-        if (!Find(key))
+        if (!await FindAsync(key))
         {
             return NotFound();
         }
 
+        SeasonDates before = Dates;
+        await CheckDatesAsync();
         PromoCode? promo = await CheckDiscountAsync();
         if (!ModelState.IsValid)
         {
@@ -109,12 +120,18 @@ public class SeasonModel(
             return Page();
         }
 
+        if (Dates != before)
+        {
+            await calendar.SaveSeasonDatesAsync(Season, Dates);
+            await archive.FollowAsync();
+        }
+
         await looks.SetSeasonAsync(Season.Key, Input.LookOn);
         await SaveDiscountAsync(promo);
         await messages.SaveAsync(Season, Input.MessageOn, Input.Subject, Input.Body);
 
         string origin = SearchEngineController.Origin(Request);
-        CampaignSendResult? sent = Seasons.On(calendar.Today)?.Key != Season.Key ? null
+        CampaignSendResult? sent = (await calendar.GetSeasonsAsync()).On(calendar.Today)?.Key != Season.Key ? null
             : sendAnyway ? await messages.SendAnywayAsync(Season, origin)
             : await messages.SendDueAsync(origin, isMorning: true);
         if (sent is null)
@@ -140,7 +157,7 @@ public class SeasonModel(
     /// <summary>The message with what is on the page now, saved or not.</summary>
     public async Task<IActionResult> OnPostPreviewAsync(string? key)
     {
-        if (!Find(key))
+        if (!await FindAsync(key))
         {
             return NotFound();
         }
@@ -156,7 +173,7 @@ public class SeasonModel(
 
     public async Task<IActionResult> OnPostSendTestAsync(string? key)
     {
-        if (!Find(key))
+        if (!await FindAsync(key))
         {
             return NotFound();
         }
@@ -180,7 +197,7 @@ public class SeasonModel(
         return Page();
     }
 
-    private bool Find(string? key)
+    private async Task<bool> FindAsync(string? key)
     {
         if (Seasons.Find(key) is not { } season)
         {
@@ -188,8 +205,38 @@ public class SeasonModel(
         }
 
         Season = season;
-        Dates = season.CurrentOrNext(calendar.Today);
+        SeasonCalendar seasons = await calendar.GetSeasonsAsync();
+        Dates = seasons.CurrentOrNext(season, Today);
+        UsualDates = seasons.UsualFor(season, Today);
         return true;
+    }
+
+    /// <summary>Takes the typed dates, or says what is wrong with them.</summary>
+    private async Task CheckDatesAsync()
+    {
+        var typed = new SeasonDates(Input.FirstDay ?? Dates.Start, Input.LastDay ?? Dates.End);
+        if (typed == Dates)
+        {
+            return;
+        }
+
+        if (typed.End < typed.Start)
+        {
+            ModelState.AddModelError("Input.LastDay", "The last day must be on or after the first day.");
+        }
+        else if (Math.Abs(typed.Start.DayNumber - UsualDates.Start.DayNumber) > SeasonCalendar.MaxShift ||
+                 Math.Abs(typed.End.DayNumber - UsualDates.End.DayNumber) > SeasonCalendar.MaxShift)
+        {
+            ModelState.AddModelError("Input.LastDay", $"Choose dates closer to {Format.DateRange(UsualDates)}.");
+        }
+        else if ((await calendar.GetSeasonsAsync()) is var seasons && seasons.InTheWay(Season, typed) is { } other)
+        {
+            ModelState.AddModelError("Input.LastDay", $"{other.Name} is on then ({Format.DateRange(seasons.CurrentOrNext(other, typed.Start))}). Change its dates first.");
+        }
+        else
+        {
+            Dates = typed;
+        }
     }
 
     private IQueryable<PromoCode> Promos() => db.PromoCodes.Where(p => p.SeasonKey == Season.Key);

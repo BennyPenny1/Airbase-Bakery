@@ -22,8 +22,10 @@ public sealed partial record PickupPlace(string? Hours, string? Where, string? I
             ? $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(where.Trim())}"
             : null;
 
-    // A UK postcode, or a US state and ZIP code.
-    [GeneratedRegex(@"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b|\b[A-Z]{2} \d{5}\b", RegexOptions.IgnoreCase)]
+    /// <summary>What makes a place a full address: a UK postcode, or a US state and ZIP code. address-picker.js reads it too.</summary>
+    public const string PostcodePattern = @"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b|\b[A-Z]{2} \d{5}\b";
+
+    [GeneratedRegex(PostcodePattern, RegexOptions.IgnoreCase)]
     private static partial Regex Postcode();
 }
 

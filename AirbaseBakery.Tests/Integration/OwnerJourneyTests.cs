@@ -90,6 +90,28 @@ public class OwnerJourneyTests
     }
 
     [Test]
+    public async Task ABakeWithoutAPhotoCanGoOnARequest()
+    {
+        using StoreFactory factory = Create(new FakeEmail());
+        int plain = await factory.SeedProductAsync("Plain Roll", 500, hasPhotos: false);
+        await factory.WithDbAsync(async db =>
+        {
+            db.CustomRequests.Add(new CustomRequest { Name = "Gail", Email = "gail@example.com", Description = "Six plain rolls" });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync(Requests + "?reviewId=1")).Should().Contain("Plain Roll — $5.00 (archived)").And.NotContain("needs a photo");
+
+        await owner.PostFormAsync(Requests, new Dictionary<string, string>
+        {
+            ["QuoteInput.RequestId"] = "1", ["QuoteInput.ApprovedPickupDate"] = "2099-01-01",
+            ["QuoteInput.Lines[0].ProductId"] = plain.ToString(), ["QuoteInput.Lines[0].Quantity"] = "6", ["QuoteInput.Lines[0].UnitPrice"] = "5.00"
+        }, Requests + "?handler=ApproveQuote");
+
+        (await factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync())).Items.Single().ProductName.Should().Be("Plain Roll");
+    }
+
+    [Test]
     public async Task ChangingAPriceDoesNotBringBackABakeThatWasLeftOut()
     {
         using StoreFactory factory = Create(new FakeEmail());
@@ -286,7 +308,7 @@ public class OwnerJourneyTests
             db.CustomRequests.AddRange(Enumerable.Range(1, 25).Select(n => new CustomRequest { Name = "Bot", Email = $"bot{n}@example.com", Description = "x" }));
             await db.SaveChangesAsync();
         });
-        HttpClient guest = factory.CreateBrowser();
+        HttpClient guest = await factory.CreateCustomerBrowserAsync();
         for (int n = 0; n < 3; n++)
         {
             await RequestAsync(guest, "Gail", $"stranger{n}@example.com");
@@ -320,7 +342,7 @@ public class OwnerJourneyTests
     {
         var email = new FakeEmail();
         using StoreFactory factory = Create(email);
-        await RequestAsync(factory.CreateBrowser(), "Win big at evil.example", "stranger@example.com");
+        await RequestAsync(await factory.CreateCustomerBrowserAsync(), "Win big at evil.example", "stranger@example.com");
 
         var receipt = email.Sent.Should().ContainSingle(m => m.To == "stranger@example.com").Subject;
         (receipt.Subject + receipt.PlainText + receipt.Html).Should().NotContain("evil.example");

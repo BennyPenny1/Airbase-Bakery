@@ -71,41 +71,65 @@ public class Product
     /// <summary>Only sold in multiples of this: 2 means 2, 4, 6. <see cref="MinimumQuantity"/> is always one of them.</summary>
     public int QuantityStep { get; set; } = 1;
 
-    /// <summary>False when the owner archived it: only the owner sees it, and it can't be ordered.</summary>
+    /// <summary>
+    /// False while it is archived: customers don't see it in the catalog and can't request it. It still sells on the pickup
+    /// dates the owner puts it on. A seasonal bake is archived and brought back by <see cref="FollowSeason"/>.
+    /// </summary>
     public bool IsAvailable { get; set; }
+
+    /// <summary>Archived by the owner or its season, or because it has no photo: customers never see a bake without one.</summary>
+    public bool IsArchived => !IsAvailable || !HasPhoto;
+
+    public bool HasPhoto => !string.IsNullOrWhiteSpace(ImagePath);
 
     /// <summary>Cover photo: always the first of <see cref="Images"/> (kept in sync when photos change).</summary>
     public string? ImagePath { get; set; }
 
-    /// <summary>Top-down photo used in the circular frame on the homepage next pickup menu.</summary>
+    /// <summary>The photo from above for the circles on the homepage. Null shows the main photo there.</summary>
     [MaxLength(64)]
     public string? TopDownImagePath { get; set; }
 
-    /// <summary>The homepage lineup shows both, so a bake needs both before it can join a pickup date.</summary>
-    public bool HasLineupPhotos => !string.IsNullOrWhiteSpace(ImagePath) && !string.IsNullOrWhiteSpace(TopDownImagePath);
-
-    /// <summary>What is still missing, in words. Null when it has both photos.</summary>
-    public string? MissingLineupPhotos =>
-        HasLineupPhotos ? null
-        : !string.IsNullOrWhiteSpace(ImagePath) ? "a photo from above"
-        : !string.IsNullOrWhiteSpace(TopDownImagePath) ? "a photo"
-        : "a photo and a photo from above";
+    /// <summary>True when that is the main photo framed for the circle, so it goes when the main photo changes. The owner's own stays.</summary>
+    public bool TopDownIsMainPhoto { get; set; }
 
     public ProductType Type { get; set; }
 
-    /// <summary>Keys of the <see cref="Seasons"/> this bake is for; empty means all year. Out of season it only sells on the pickup dates the owner puts it on.</summary>
+    /// <summary>Keys of the <see cref="Seasons"/> this bake is for; empty means all year.</summary>
     public List<string> SeasonKeys { get; set; } = [];
 
     public bool IsSeasonal => SeasonKeys.Count > 0;
 
-    /// <summary>Whether <paramref name="date"/> falls in one of this bake's seasons; always true for a year-round bake.</summary>
-    public bool IsInSeason(DateOnly date) =>
-        !IsSeasonal || Seasons.On(date) is { } season && SeasonKeys.Contains(season.Key);
+    /// <summary>Whether its season was on when <see cref="FollowSeason"/> last looked. Null when it hasn't yet.</summary>
+    public bool? WasInSeason { get; set; }
 
-    /// <summary>The season this bake is labelled with on <paramref name="date"/>; null all year round or out of season.</summary>
-    public Season? SeasonOn(DateOnly date) => IsSeasonal && IsInSeason(date) ? Seasons.On(date) : null;
+    /// <summary>Archives a seasonal bake when its season ends and brings it back when one starts. What the owner chose in between stays.</summary>
+    public void FollowSeason(SeasonCalendar seasons, DateOnly today)
+    {
+        bool? now = IsSeasonal ? seasons.Includes(this, today) : null;
+        if (now == WasInSeason)
+        {
+            return;
+        }
 
-    public bool IsActiveInCatalog(DateOnly date) => IsAvailable && IsInSeason(date);
+        if (now is { } isOn)
+        {
+            // The first look never brings back one the owner archived.
+            IsAvailable = isOn && HasPhoto && (IsAvailable || WasInSeason is not null);
+        }
+
+        WasInSeason = now;
+    }
+
+    /// <summary>The owner's own choice, which stays until the season next starts or ends.</summary>
+    public void SetArchived(bool archived, SeasonCalendar seasons, DateOnly today)
+    {
+        IsAvailable = !archived;
+        WasInSeason = IsSeasonal ? seasons.Includes(this, today) : null;
+    }
+
+    /// <summary>Whether a new pickup date starts with it ticked: a seasonal bake in its season, any other unless it is archived.</summary>
+    public bool IsSuggestedFor(SeasonCalendar seasons, DateOnly date, DateOnly today) =>
+        seasons.Includes(this, date) && (IsAvailable || (IsSeasonal && !seasons.Includes(this, today)));
 
     /// <summary>Shown in the homepage "Customer favorites" section.</summary>
     public bool IsFavorite { get; set; }
@@ -127,6 +151,9 @@ public class Product
 
     /// <summary>The doughs, fillings and icings it is made of, on top of its own ingredients.</summary>
     public List<RecipePart> Parts { get; set; } = [];
+
+    /// <summary>The same <see cref="Parts"/>, with the note each one has for this bake.</summary>
+    public List<ProductRecipePart> PartLinks { get; set; } = [];
 
     /// <summary>How to put it together and bake it, one step on each line. Only the owner sees it.</summary>
     [MaxLength(RecipeText.StepsLimit)]
@@ -348,7 +375,7 @@ public class Order
     [NotMapped]
     public bool IsGuest => CustomerId.StartsWith(GuestPrefix, StringComparison.Ordinal);
 
-    /// <summary>The page with their pickup code. Guests need the key in it, because they can't sign in.</summary>
+    /// <summary>The page with their confirmation code. Guests need the key in it, because they can't sign in.</summary>
     public static string PassPath(int id, string? guestKey) =>
         $"/Orders/Confirmation/{id}" + (guestKey is null ? string.Empty : $"?key={guestKey}");
 
@@ -453,6 +480,21 @@ public class Order
 
     public long SubtotalCents => Items.Sum(x => x.GetLineTotalCents());
     public long TotalCents => Math.Max(0, SubtotalCents - DiscountCents);
+
+    /// <summary>
+    /// What this order paid because it added a bake that is cheaper than the free one on an earlier order for the same date.
+    /// It takes back part of that reward, so it isn't a sale.
+    /// </summary>
+    [NotMapped]
+    public long RewardChangeCents => Items.Where(i => i.IsRewardChange).Sum(i => i.GetLineTotalCents());
+
+    /// <summary>That, and what it paid to take the date's earlier promo or reward off and use another one.</summary>
+    [NotMapped]
+    public long OfferChangeCents => Items.Where(i => i.IsOfferChange).Sum(i => i.GetLineTotalCents());
+
+    /// <summary>The part of it that takes back a reward, which costs less then.</summary>
+    [NotMapped]
+    public long RewardBackCents => Items.Where(i => i.IsRewardChange || i.IsRewardBack).Sum(i => i.GetLineTotalCents());
 
     /// <summary>What the bakery still has of a paid order.</summary>
     public long KeptCents => Math.Max(0, TotalCents - RefundedCents);
@@ -584,6 +626,30 @@ public class OrderItem
     public bool IsFee { get; set; }
 
     public const string ServiceFeeName = "Private pickup service fee";
+
+    /// <summary>What a charge for a free bake that moved to a cheaper one starts with.</summary>
+    public const string RewardChangeName = "Free bake is now ";
+
+    /// <inheritdoc cref="Order.RewardChangeCents"/>
+    [NotMapped]
+    public bool IsRewardChange => IsChargeNamed(RewardChangeName);
+
+    /// <summary>What the charges for switching to another offer start with.</summary>
+    public const string RewardBackName = "Reward taken off: ";
+    public const string PromoBackName = "Promo taken off: ";
+
+    [NotMapped]
+    public bool IsRewardBack => IsChargeNamed(RewardBackName);
+
+    /// <summary>A charge that takes back some or all of an earlier offer, rather than a sale.</summary>
+    [NotMapped]
+    public bool IsOfferChange => IsRewardChange || IsRewardBack || IsChargeNamed(PromoBackName);
+
+    /// <summary>"4 × Classic Roll". A charge for a changed offer isn't something they get one of, so that is only its name.</summary>
+    [NotMapped]
+    public string Line => IsOfferChange ? ProductName : $"{Quantity} × {ProductName}";
+
+    private bool IsChargeNamed(string start) => IsFee && ProductId is null && ProductName.StartsWith(start, StringComparison.Ordinal);
 
     public long GetLineTotalCents() => LineTotalCents ?? (long)UnitPriceCents * Quantity;
 }

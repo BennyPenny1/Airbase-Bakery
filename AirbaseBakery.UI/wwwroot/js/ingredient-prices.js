@@ -24,8 +24,18 @@
             return true;
         }
 
+        // They can be spread over the pages, so the ones to check are shown together.
+        function showOnlyFilled() {
+            var filter = document.querySelector("#prices [data-grid-filter]");
+            if (!filter.querySelector("[value=receipt]")) filter.add(new Option("From your receipt", "receipt"));
+            document.querySelector("#prices [data-grid-search]").value = "";
+            document.querySelector("#prices [data-grid-search]").dispatchEvent(new Event("input"));
+            filter.value = "receipt";
+            filter.dispatchEvent(new Event("change"));
+        }
+
         function show(prices) {
-            var rows = Array.from(form.querySelectorAll("[data-price-row]"));
+            var rows = form.closest("[data-grid]").gridRows;
             var changed = new Set();
             prices.forEach(function (found) {
                 var row = rows.find(function (item) { return key(item.dataset.priceRow) === key(found.name); });
@@ -34,12 +44,16 @@
                 fill(row, "unit", found.unit);
                 changed.add(row);
             });
-            rows.forEach(function (row) { row.classList.toggle("is-filled", changed.has(row)); });
+            rows.forEach(function (row) {
+                row.classList.toggle("is-filled", changed.has(row));
+                row.dataset.kind = row.dataset.kind.replace(/\|?receipt/, "") + (changed.has(row) ? "|receipt" : "");
+            });
             if (!changed.size) {
                 status.textContent = "Nothing on that receipt matches your ingredients.";
                 return;
             }
             window.markUnsaved(form);
+            showOnlyFilled();
             status.textContent = "Filled in " + changed.size + (changed.size === 1 ? " price. Check it, then save." : " prices. Check them, then save.");
         }
 

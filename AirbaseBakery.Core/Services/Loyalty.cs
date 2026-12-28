@@ -231,7 +231,8 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             return false; // Not settled yet. Whoever settles it asks again.
         }
 
-        if (order is { IsReward: true, PaymentStatus: PaymentStatuses.Refunded })
+        await SyncSwitchAsync(db, order, now, cancellationToken);
+        if (order is { IsReward: true, PaymentStatus: PaymentStatuses.Refunded } && !await WasSwitchedAsync(db, order, cancellationToken))
         {
             await GiveRewardBackAsync(db, order, now, cancellationToken);
         }
@@ -261,6 +262,54 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         await SyncFirstOrderAsync(db, order, rules, isPaid && order.KeptCents > 0, cancellationToken); // a free order isn't one they paid for
         await db.SaveChangesAsync(cancellationToken);
         return earned.Points > 0;
+    }
+
+    /// <summary>
+    /// Gives back the points for a reward this order switched away from. Like earned points, they're ready after the pickup, so
+    /// nobody spends them and then cancels the switch, which takes them away again.
+    /// </summary>
+    private static async Task SyncSwitchAsync(StoreDbContext db, Order order, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!order.Items.Any(i => i.IsRewardBack))
+        {
+            return;
+        }
+
+        string key = $"switch:{order.Id}";
+        LoyaltyEntry? back = await db.LoyaltyEntries.SingleOrDefaultAsync(e => e.Key == key, cancellationToken);
+        if (back is null)
+        {
+            Order? old = await db.Orders.AsNoTracking()
+                .Where(o => o.Id < order.Id && o.CustomerId == order.CustomerId && o.PickupDate == order.PickupDate && !o.IsCustomOrder && o.IsReward &&
+                            (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding))
+                .OrderByDescending(o => o.Id).FirstOrDefaultAsync(cancellationToken);
+            int? points = old is null ? null
+                : await db.PromoCodes.Where(p => p.Code == old.PromoCode).Select(p => p.RewardPoints).FirstOrDefaultAsync(cancellationToken);
+            if (points is null or <= 0 || order.PaymentStatus != PaymentStatuses.Paid)
+            {
+                return;
+            }
+
+            back = new LoyaltyEntry
+            {
+                UserId = order.CustomerId, Key = key, Rate = points, Note = $"{old!.PromoName ?? "Reward"}, switched for another offer",
+                At = order.PaidAt ?? now, SpendableOn = await ReadyOnAsync(db, order, cancellationToken)
+            };
+            db.LoyaltyEntries.Add(back);
+        }
+
+        back.Points = order.PaymentStatus == PaymentStatuses.Paid ? back.Rate ?? 0 : 0;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Whether a later order already gives the points for this order's reward back.</summary>
+    private static async Task<bool> WasSwitchedAsync(StoreDbContext db, Order order, CancellationToken cancellationToken)
+    {
+        Order? next = await db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.Id > order.Id && o.CustomerId == order.CustomerId && o.PickupDate == order.PickupDate && !o.IsCustomOrder &&
+                        o.PromoCode != null && o.PaymentStatus == PaymentStatuses.Paid)
+            .OrderBy(o => o.Id).FirstOrDefaultAsync(cancellationToken);
+        return next?.Items.Any(i => i.IsRewardBack) == true;
     }
 
     /// <summary>The pickup day, or the day after when the order can still be cancelled then, so nobody spends points and then cancels.</summary>

@@ -201,8 +201,8 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
 
         if (ModelState.IsValid && !KeepOrders)
         {
-            PaidOnThoseDays = await db.Orders.CountAsync(o =>
-                o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= From!.Value && o.PickupDate <= to!.Value);
+            PaidOnThoseDays = (await Handover.DatesAsync(db.Orders.Where(o =>
+                o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= From!.Value && o.PickupDate <= to!.Value))).Count;
         }
 
         if (!ModelState.IsValid || PaidOnThoseDays > 0)

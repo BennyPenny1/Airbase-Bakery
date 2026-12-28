@@ -85,13 +85,13 @@
     font-size: 0.8rem;
     padding: 0.4rem 0.6rem;
     background: var(--color-surface-tint);
-    border-left: 2px solid var(--color-primary);
+    border: var(--hairline) solid var(--color-primary);
     color: var(--color-primary);
 }
 
 .bake-card .rolling-nudge.is-saving {
     background: var(--color-surface-brass);
-    border-left-color: var(--color-secondary);
+    border-color: var(--color-secondary);
     font-weight: 600;
 }
 
@@ -221,7 +221,7 @@
 
 .qty button {
     border: 0;
-    background: transparent;
+    background-color: transparent;
     width: 36px;
     height: 40px;
     font-family: var(--font-2);
@@ -229,11 +229,6 @@
     font-weight: 700;
     color: var(--color-primary);
     cursor: pointer;
-}
-
-.qty button:hover {
-    background: var(--color-primary);
-    color: var(--color-surface);
 }
 
 .qty input {
@@ -311,6 +306,13 @@
     height: 100%;
     object-fit: cover;
     display: block;
+}
+
+/* What a customer can do with an order: as many buttons as there are, side by side. */
+.order-card__do {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 0.5rem;
 }
 
 .summary-row {
@@ -472,16 +474,17 @@
     border-right: var(--hairline) solid var(--color-border-soft);
 }
 
+button.seg-btn {
+    border-width: 0 var(--hairline) 0 0;
+    background-color: transparent;
+}
+
 .seg-btn:last-child {
     border-right: 0;
 }
 
-.seg-btn:hover {
-    background: var(--color-surface-tint);
-}
-
 .seg-btn.active {
-    background: var(--color-primary);
+    background-color: var(--color-primary);
     color: var(--color-surface);
 }
 

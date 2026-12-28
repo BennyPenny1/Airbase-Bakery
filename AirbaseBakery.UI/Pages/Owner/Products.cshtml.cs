@@ -20,9 +20,6 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
     public Product? JustAdded { get; private set; }
     public DateOnly Today => calendar.Today;
 
-    /// <summary>Asked before archiving, for bakes on an upcoming pickup date.</summary>
-    public Dictionary<int, string> ArchiveQuestions { get; private set; } = [];
-
     public async Task OnGetAsync()
     {
         Products = await db.Products.AsNoTracking()
@@ -30,7 +27,6 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
             .ThenBy(p => p.Name)
             .ThenBy(p => p.Id)
             .ToListAsync();
-        ArchiveQuestions = await ArchiveWarning.ForAsync(db, Today);
         JustAdded = TempData[JustAddedKey] is int added ? Products.Find(p => p.Id == added) : null;
     }
 
@@ -66,12 +62,20 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
             return NotFound();
         }
 
-        product.IsAvailable = !product.IsAvailable;
+        if (!product.HasPhoto)
+        {
+            TempData.Error($"Add a photo of {product.Name} first. Then you can unarchive it.");
+            return RedirectToPage();
+        }
+
+        product.SetArchived(product.IsAvailable, await calendar.GetSeasonsAsync(), Today);
+        List<DateOnly> dates = await db.PickupDays.Where(d => d.Date >= Today && d.Items.Any(i => i.ProductId == id)).OrderBy(d => d.Date).Select(d => d.Date).ToListAsync();
         await db.SaveChangesAsync();
         TempData.Success(
             product.IsAvailable
-                ? $"{product.Name} is back. Customers can order it on the pickup dates it's on."
-                : $"{product.Name} is archived. Customers can't see or order it until you unarchive it.");
+                ? $"{product.Name} is back in the catalog, and customers can request it."
+                : $"{product.Name} is archived. Customers can't see it in the catalog or request it." +
+                  (dates.Count > 0 ? $" It's still for sale on {string.Join(", ", dates.Select(Format.ShortDate))}." : string.Empty));
         return RedirectToPage();
     }
 

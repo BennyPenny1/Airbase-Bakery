@@ -19,6 +19,10 @@ public class ImageUploadTests
         {
             await client.SignInAsOwnerAsync();
         }
+        else
+        {
+            await client.RegisterAsync("customer@example.com");
+        }
 
         (await client.GetStringAsync(path)).Should().Contain("32 bytes");
 

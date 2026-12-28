@@ -44,7 +44,7 @@
             </section>
         </div>
 
-        <details class="owner" @(Model.CodeRejected ? "open" : "")>
+        <details class="owner no-fold" @(Model.CodeRejected ? "open" : "")>
             <summary>Owner access</summary>
             <div class="owner-form-box">
                 <form asp-page="/Maintenance" method="post">

@@ -25,6 +25,9 @@ public class NewPartInput
     public int? RecipeMakes { get; set; } = RecipeForm.DefaultMakes;
     public List<RecipeIngredientInput> RecipeIngredients { get; set; } = [];
 
+    /// <summary>What is different about it in this bake.</summary>
+    public string? Note { get; set; }
+
     public bool IsEmpty => string.IsNullOrWhiteSpace(Name) && RecipeIngredients.All(r => string.IsNullOrWhiteSpace(r.Name) && r.Quantity is null);
 }
 
@@ -33,10 +36,11 @@ public class NewPartInput
 public sealed record RecipeEditorModel(
     IReadOnlyList<RecipeIngredientInput> Lines, int? Makes, IReadOnlyList<PantryItem> Known, bool CanReadPhotos, BakePartsModel? Bake = null);
 
-/// <param name="Saved">Every part there is.</param>
-/// <param name="Ticked">The ids of those this bake uses.</param>
+/// <param name="Saved">Every part there is, doughs first.</param>
+/// <param name="Chosen">The ids of those this bake uses.</param>
+/// <param name="Notes">The note each of those has for this bake.</param>
 /// <param name="Added">New ones, not saved yet.</param>
-public sealed record BakePartsModel(IReadOnlyList<RecipePart> Saved, IReadOnlyCollection<int> Ticked, IReadOnlyList<NewPartInput> Added);
+public sealed record BakePartsModel(IReadOnlyList<RecipePart> Saved, IReadOnlyCollection<int> Chosen, IReadOnlyDictionary<int, string?> Notes, IReadOnlyList<NewPartInput> Added);
 
 /// <summary>The rows of one recipe (_RecipeRows), whose boxes post under <paramref name="Prefix"/>.</summary>
 public sealed record RecipeRowsModel(string Prefix, IReadOnlyList<RecipeIngredientInput> Lines, int? Makes);

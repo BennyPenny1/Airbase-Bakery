@@ -58,6 +58,33 @@ public class DashboardAndLabelTests
     }
 
     [Test]
+    public async Task WhatACustomerAddsToAnOrderIsNotCountedAsAnotherOrder()
+    {
+        using var factory = new StoreFactory();
+        int roll = await factory.SeedProductAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.Orders.AddRange(new[] { "sam", "sam", "alex" }.Select(customer => new Order
+            {
+                CustomerId = customer,
+                PickupDate = StoreFactory.OpenPickupDate,
+                PaymentStatus = PaymentStatuses.Paid,
+                Items = [new OrderItem { ProductId = roll, ProductName = "Tally Roll", Quantity = 6, UnitPriceCents = 400 }]
+            }));
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        (await owner.GetStringAsync("/Owner")).Should()
+            .Contain("· 2 orders", "Sam's two payments are handed over as one order")
+            .And.NotContain("3 orders")
+            .And.Contain("18 ordered", "every roll still counts");
+        (await owner.GetStringAsync("/Owner/PickupDates")).Should()
+            .Contain("2 orders</strong>")
+            .And.NotContain("3 orders");
+    }
+
+    [Test]
     public async Task LabelsNameEachPaidOrderStillToCollect()
     {
         using StoreFactory factory = await WithOrdersAsync();
@@ -74,17 +101,14 @@ public class DashboardAndLabelTests
     }
 
     [Test]
-    public async Task PrintLabelTicksOnlyThatOrder()
+    public async Task PrintAllLabelsOpensThePrintWindow()
     {
         using StoreFactory factory = await WithOrdersAsync();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        int order = await factory.QueryDbAsync(db => db.Orders.Where(o => o.CustomerNotes == "Nut allergy").Select(o => o.Id).SingleAsync());
 
-        (await owner.GetStringAsync("/Owner/Orders")).Should().Contain($"/Owner/Labels?date=2099-01-01&amp;order={order}&amp;print=true");
-
-        string one = await owner.GetStringAsync($"{Labels}&order={order}&print=true");
-        System.Text.RegularExpressions.Regex.Count(one, "checked=\"checked\"").Should().Be(1);
-        one.Should().Contain("data-print-now=\"true\"");
+        (await owner.GetStringAsync("/Owner/Orders")).Should().NotContain("Print label");
+        (await owner.GetStringAsync("/Owner/Orders?pickupDate=2099-01-01")).Should().Contain("/Owner/Labels?date=2099-01-01&amp;print=true");
+        (await owner.GetStringAsync($"{Labels}&print=true")).Should().Contain("data-print-now=\"true\"");
         string all = await owner.GetStringAsync(Labels);
         System.Text.RegularExpressions.Regex.Count(all, "checked=\"checked\"").Should().Be(2);
         all.Should().Contain("data-print-now=\"false\"", "it only prints by itself when a print button brought her here");

@@ -108,7 +108,7 @@ public class SeasonTests
         using StoreFactory factory = On(2027, 10, 8);
         HttpClient customer = factory.CreateBrowser();
         await customer.RegisterAsync("customer@example.com", fullName: "Cam Customer");
-        var order = new Order { PickupDate = InHalloween, PaymentStatus = PaymentStatuses.Pending, };
+        var order = new Order { PickupDate = InHalloween, PaymentStatus = PaymentStatuses.Pending, CreatedAt = new DateTimeOffset(2027, 10, 8, 12, 0, 0, TimeSpan.Zero), };
         await factory.WithDbAsync(async db =>
         {
             order.CustomerId = (await db.Users.SingleAsync(u => u.Email == "customer@example.com")).Id;
@@ -260,6 +260,65 @@ public class SeasonTests
             });
     }
 
+    [Test]
+    public async Task ASeasonArchivesItsBakesAndBringsThemBackButTheOwnersChoiceStays()
+    {
+        var clock = new TestClock(new DateTimeOffset(2027, 10, 31, 12, 0, 0, TimeSpan.Zero));
+        using var factory = new StoreFactory(clock: clock);
+        int id = await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await IsShownAsync()).Should().BeTrue();
+
+        await GoToAsync(2027, 11, 1);
+        (await IsShownAsync()).Should().BeFalse("the season ended");
+        (await owner.GetStringAsync("/Owner/Products")).Should().Contain(">Archived<");
+
+        await owner.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
+        await GoToAsync(2027, 11, 5);
+        (await IsShownAsync()).Should().BeTrue("the owner brought it back");
+
+        await owner.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
+        await GoToAsync(2028, 10, 1);
+        (await IsShownAsync()).Should().BeTrue("its season is on again");
+
+        async Task<bool> IsShownAsync() => (await factory.CreateBrowser().GetStringAsync("/CustomRequest")).Contains("Pumpkin Roll");
+
+        async Task GoToAsync(int year, int month, int day)
+        {
+            clock.Now = new DateTimeOffset(year, month, day, 12, 0, 0, TimeSpan.Zero);
+            using IServiceScope scope = factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<SeasonArchive>().FollowAsync();
+        }
+    }
+
+    [Test]
+    public async Task TheOwnerChangesASeasonsDatesAndItsBakesFollow()
+    {
+        using StoreFactory factory = On(2027, 11, 2);
+        await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        HttpClient guest = factory.CreateBrowser();
+        const string page = "/Owner/Season?key=christmas";
+        (await guest.GetStringAsync("/CustomRequest")).Should().NotContain("Pumpkin Roll");
+
+        // The next run is in 2028 by now, so this makes it end on November 3 every year.
+        (await SaveAsync("halloween", "2028-10-01", "2028-11-03")).Should().Contain("Fourth of July").And.Contain("Halloween saved");
+        (await guest.GetStringAsync("/CustomRequest")).Should().Contain("Pumpkin Roll");
+        (await guest.GetStringAsync("/")).Should().Contain("Happy Halloween");
+
+        (await SaveAsync("christmas", "2027-11-20", "2027-12-26")).Should().Contain("Thanksgiving is on then");
+        (await SaveAsync("christmas", "2027-12-26", "2027-12-01")).Should().Contain("must be on or after the first day");
+        (await SaveAsync("christmas", "2029-12-01", "2029-12-26")).Should().Contain("Choose dates closer to");
+        (await owner.GetStringAsync(page)).Should().Contain("2027-11-26");
+
+        async Task<string> SaveAsync(string key, string first, string last)
+        {
+            string at = $"/Owner/Season?key={key}";
+            HttpResponseMessage answer = await owner.PostFormAsync(at, new Dictionary<string, string> { ["Input.LookOn"] = "true", ["Input.FirstDay"] = first, ["Input.LastDay"] = last }, at + "&handler=Save");
+            return WebUtility.HtmlDecode(answer.StatusCode == HttpStatusCode.Redirect ? await owner.GetStringAsync("/Owner/Seasons") : await answer.Content.ReadAsStringAsync());
+        }
+    }
+
     private static StoreFactory On(int year, int month, int day) =>
         new(clock: new TestClock(new DateTimeOffset(year, month, day, 12, 0, 0, TimeSpan.Zero)));
 
@@ -276,10 +335,13 @@ public class SeasonTests
 
     private static async Task<int> AddBakeAsync(StoreFactory factory, string name, params string[] seasonKeys)
     {
+        using IServiceScope scope = factory.Services.CreateScope();
+        DateOnly today = scope.ServiceProvider.GetRequiredService<StoreCalendar>().Today;
         var bake = new Product { Name = name, PriceCents = 500, IsAvailable = true, SeasonKeys = [.. seasonKeys], ImagePath = "roll.png", TopDownImagePath = "above.png", };
         await factory.WithDbAsync(async db =>
         {
             db.Products.Add(bake);
+            bake.FollowSeason(SeasonCalendar.Usual, today);
             await db.SaveChangesAsync();
         });
         return bake.Id;

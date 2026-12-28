@@ -26,11 +26,11 @@ public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar, PickupSche
 
         // Only dates in the season itself, and only while one of its bakes can still be bought.
         DateOnly today = calendar.Today;
-        SeasonDates run = season.CurrentOrNext(today);
+        SeasonDates run = (await calendar.GetSeasonsAsync(cancellationToken)).CurrentOrNext(season, today);
         List<DateOnly> candidates = await db.PickupDays
             .Where(d => d.IsPublished && !d.OrdersClosedManually && d.Date >= today &&
                         (d.OrderCutoffDate == null || d.OrderCutoffDate >= today) &&
-                        d.Items.Any(i => i.Product!.IsAvailable && i.Product.PriceCents > 0 && i.Product.SeasonKeys.Contains(season.Key)))
+                        d.Items.Any(i => i.Product!.ImagePath != null && i.Product.PriceCents > 0 && i.Product.SeasonKeys.Contains(season.Key)))
             .Where(d => d.Date >= run.Start && d.Date <= run.End)
             .OrderBy(d => d.Date)
             .Select(d => d.Date)
@@ -77,7 +77,7 @@ public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar, PickupSche
 
     private async Task<Season?> TodaysSeasonAsync(CancellationToken cancellationToken)
     {
-        if (Seasons.On(calendar.Today) is not { } season)
+        if ((await calendar.GetSeasonsAsync(cancellationToken)).On(calendar.Today) is not { } season)
         {
             return null;
         }

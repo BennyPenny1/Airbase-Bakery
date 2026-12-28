@@ -155,6 +155,28 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
         return client;
     }
 
+    /// <summary>A browser signed in to a new customer account, with its own address unless one is given.</summary>
+    public async Task<HttpClient> CreateCustomerBrowserAsync(string? email = null)
+    {
+        HttpClient client = CreateBrowser();
+        await client.RegisterAsync(email ?? $"{Guid.NewGuid():N}@example.com");
+        return client;
+    }
+
+    /// <summary>A signed-in customer who already gets pickup alerts, so the homepage shows them a review instead.</summary>
+    public async Task<HttpClient> CreateAlertedCustomerBrowserAsync()
+    {
+        string email = $"{Guid.NewGuid():N}@example.com";
+        HttpClient client = await CreateCustomerBrowserAsync(email);
+        await WithDbAsync(async db =>
+        {
+            await db.PickupSubscribers.Where(s => s.Email == email).ExecuteDeleteAsync();
+            db.PickupSubscribers.Add(new PickupSubscriber { Email = email, IsSubscribed = true, UnsubscribeToken = Guid.NewGuid().ToString("N") });
+            await db.SaveChangesAsync();
+        });
+        return client;
+    }
+
     /// <summary>Runs <paramref name="action"/> against the app's database in its own scope.</summary>
     public async Task WithDbAsync(Func<StoreDbContext, Task> action)
     {

@@ -4,16 +4,12 @@
 @model RecipeSplitModel
 @{
     ViewData["Title"] = "Split with AI";
+    ViewData["OwnerSubtitle"] = "Check that each ingredient is in the right part. The amounts stay as they are. Untick what you don't want, and change any name.";
     ViewData["OwnerBackUrl"] = Url.Page("/Owner/Cookbook");
-    ViewData["OwnerBackText"] = "Cookbook";
+    ViewData["OwnerBackText"] = "Back to cookbook";
     static string Text(RecipeLine line) => $"{Measures.ToMeasure(line.Quantity, line.Unit)} {line.Name}";
 }
-<header class="owner-page-header">
-    <div>
-        <h1 class="owner-page-title">Split with AI</h1>
-        <p class="owner-page-subtitle">Check that each ingredient is in the right part. The amounts stay as they are. Untick what you don't want, and change any name.</p>
-    </div>
-</header>
+<partial name="_OwnerNav"/>
 
 <form method="post" asp-page-handler="">
     <div class="splits">
@@ -53,7 +49,7 @@
             </section>
         }
     </div>
-    <div class="d-flex flex-wrap gap-2 mt-4">
+    <div class="save-bar">
         <button type="submit" class="btn btn-primary">Split the ticked ones</button>
         <a class="btn btn-outline-primary" asp-page="/Owner/Cookbook">Cancel</a>
     </div>

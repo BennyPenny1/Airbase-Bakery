@@ -192,14 +192,14 @@ public class CustomerJourneyTests
     public async Task SwitchingToANextOrderRequestIsRememberedWhenSomethingIsMissing()
     {
         using var factory = new StoreFactory();
-        using HttpResponseMessage response = await factory.CreateBrowser().PostFormAsync("/CustomRequest?reason=date", new Dictionary<string, string>
+        using HttpResponseMessage response = await (await factory.CreateCustomerBrowserAsync()).PostFormAsync("/CustomRequest?reason=date", new Dictionary<string, string>
         {
             ["Reason"] = "date", ["Input.RequestType"] = CustomRequestTypes.CatalogRequest,
             ["Input.Name"] = "Gail", ["Input.Email"] = "gail@example.com"
         });
 
         Text(await response.Content.ReadAsStringAsync()).Should()
-            .Contain("Send custom bake request").And.NotContain("Send private pickup request");
+            .Contain("Send bake request").And.NotContain("Send private pickup request");
     }
 
     [Test]

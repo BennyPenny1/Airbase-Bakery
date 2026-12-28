@@ -58,13 +58,33 @@ public class OwnerProductTests
             fields["Input.IsArchived"] = archive;
         }
 
-        await client.PostFormAsync("/Owner/ProductEdit", fields);
+        await client.PostMultipartAsync("/Owner/ProductEdit", fields, ("Input.NewMedia", await TestIcons.PngAsync(), "roll.png"));
 
         Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
         product.IsAvailable.Should().Be(shown);
         string list = await client.GetStringAsync("/Owner/Products");
         list.Should().Contain(product.Name, "the owner always sees it").And.Contain(shown ? ">Archive</button>" : ">Unarchive</button>");
         (await factory.CreateBrowser().GetStringAsync("/Catalog")).Contains(product.Name).Should().Be(shown);
+    }
+
+    [Test]
+    public async Task ABakeWithoutAPhotoStaysArchived()
+    {
+        using var factory = new StoreFactory();
+        HttpClient client = await factory.CreateOwnerBrowserAsync();
+        await client.PostFormAsync("/Owner/ProductEdit", SaleFields());
+
+        int id = await factory.QueryDbAsync(db => db.Products.Select(p => p.Id).SingleAsync());
+        (await client.GetStringAsync("/Owner/Products")).Should().Contain("Add a photo to unarchive it").And.MatchRegex("<button[^>]*disabled[^>]*>Unarchive</button>");
+        await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).IsAvailable.Should().BeFalse();
+
+        // One that was already showing before this rule
+        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.IsAvailable, true).SetProperty(p => p.IsFavorite, true)));
+        foreach (string page in new[] { "/", "/Catalog", "/CustomRequest" })
+        {
+            (await factory.CreateBrowser().GetStringAsync(page)).Should().NotContain("Sale roll", page);
+        }
     }
 
     [TestCase("1", "2", 2, 2)]
@@ -145,33 +165,23 @@ public class OwnerProductTests
         await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
 
         (await client.GetStringAsync("/Owner/Products")).Should().Contain("is archived");
-        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().NotContain("Fresh roll");
+        (await factory.CreateBrowser().GetStringAsync("/CustomRequest")).Should().NotContain("Fresh roll");
     }
 
     [Test]
-    public async Task ArchivingABakeOnAnUpcomingPickupDateAsksFirst()
+    public async Task AnArchivedBakeStillSellsOnTheDatesItIsOn()
     {
-        const string Question = "Archive Fresh roll? It&#x27;s on 1 pickup date&#xA;Thu, Jan 1";
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
         int id = await factory.SeedProductAsync("Fresh roll", 550);
 
-        (await client.GetStringAsync("/Owner/Products")).Should().Contain($"data-confirm=\"{Question}");
-        (await client.GetStringAsync($"/Owner/ProductEdit/{id}")).Should().Contain($"data-confirm-when-on=\"{Question}");
-
         await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
-        (await client.GetStringAsync("/Owner/Products")).Should().NotContain("Archive Fresh roll?", "bringing it back needs no question");
-        (await client.GetStringAsync($"/Owner/ProductEdit/{id}")).Should().NotContain("Archive Fresh roll?");
 
-        await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
-        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.Date, new DateOnly(2020, 1, 1))));
-        (await client.GetStringAsync("/Owner/Products")).Should().NotContain("Archive Fresh roll?", "a date that has passed doesn't matter");
+        System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Owner/Products")).Should().Contain("It's still for sale on Thu, Jan 1");
+        HttpClient customer = factory.CreateBrowser();
+        (await customer.GetStringAsync("/Catalog")).Should().Contain("Fresh roll");
+        (await customer.GetStringAsync("/CustomRequest")).Should().NotContain("Fresh roll");
     }
-
-    [Test]
-    public void TheArchiveQuestionNamesEveryDate() =>
-        ArchiveWarning.Ask("Smore", [new DateOnly(2027, 1, 2), new DateOnly(2027, 1, 9)])
-            .Should().Be("Archive Smore? It's on 2 pickup dates\nSat, Jan 2\nSat, Jan 9");
 
     [Test]
     public async Task DeletingAProductAlsoRemovesItsPhoto()
@@ -257,7 +267,7 @@ public class OwnerProductTests
         {
             db.Products.AddRange(
                 new[] { "Alpha bun", "Bravo bun", "Charlie bun", "Delta bun", }.Select(name =>
-                    new Product { Name = name, PriceCents = 450, IsAvailable = true, }));
+                    new Product { Name = name, PriceCents = 450, IsAvailable = true, ImagePath = "bun.png" }));
             await db.SaveChangesAsync();
         });
         List<Product> products = await factory.QueryDbAsync(db => db.Products.OrderBy(p => p.Name).ToListAsync());
@@ -292,8 +302,8 @@ public class OwnerProductTests
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
         List<Product> products = await SeedReorderedBunsAsync(factory, client);
-        Product echo = new() { Name = "Echo bun", IsAvailable = true, PriceCents = 450, MinimumQuantity = 1, DisplayOrder = 4 };
-        Product foxtrot = new() { Name = "Foxtrot bun", IsAvailable = true, PriceCents = 450, MinimumQuantity = 1, DisplayOrder = 5 };
+        Product echo = new() { Name = "Echo bun", IsAvailable = true, ImagePath = "bun.png", PriceCents = 450, MinimumQuantity = 1, DisplayOrder = 4 };
+        Product foxtrot = new() { Name = "Foxtrot bun", IsAvailable = true, ImagePath = "bun.png", PriceCents = 450, MinimumQuantity = 1, DisplayOrder = 5 };
         await factory.WithDbAsync(async db =>
         {
             db.Products.AddRange(echo, foxtrot);

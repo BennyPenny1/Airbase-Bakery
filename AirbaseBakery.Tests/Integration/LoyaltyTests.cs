@@ -102,7 +102,7 @@ public class LoyaltyTests
 
         await SetUpProgramAsync();
 
-        (await kim.GetStringAsync("/")).Should().Contain("Crumb Club");
+        (await kim.GetStringAsync("/")).Should().Contain("/Rewards").And.NotContain("Crumb Club", "the menu has room for one word");
         Text(await factory.CreateBrowser().GetStringAsync("/Rewards")).Should().Contain("Every $1 you spend earns 10 crumbs").And.Contain("Join for free");
     }
 
@@ -155,11 +155,11 @@ public class LoyaltyTests
 
         (await MineAsync()).TimesUsed.Should().Be(1);
         await kim.AddToCartAsync(roll, 3);
-        Text(await kim.GetStringAsync("/Cart")).Should().NotContain("A free roll");
+        Text(await kim.GetStringAsync("/Cart")).Should().NotContain("Use it").And.Contain("One offer per pickup date");
         Text(await (await CheckoutAsync(kim, mine.Code)).Content.ReadAsStringAsync()).Should().Contain("usage limit");
 
         string money = Text(await owner.GetStringAsync("/Owner/Financials"));
-        money.Should().Contain("Loyalty rewards").And.Contain("\"rewards\":[5]");
+        money.Should().Contain("Loyalty rewards").And.Contain("\"label\":\"Loyalty rewards\",\"cents\":500");
         money.Should().NotContain("\"name\":\"Promos & gifts\"");
         Text(await owner.GetStringAsync($"{Page}?tab=customers")).Should().Contain("took off $5.00");
         Text(await owner.GetStringAsync("/Owner/Promos")).Should().NotContain(mine.Code);
@@ -376,6 +376,139 @@ public class LoyaltyTests
         (await BalanceAsync(id)).Ready.Should().Be(25);
         Text(await kim.GetStringAsync("/Rewards")).Should().Contain("Cash at the gate");
         Text(await owner.GetStringAsync($"{Page}?tab=customers&search=kim&who={id}")).Should().Contain("Cash at the gate").And.Contain("kim@example.com");
+    }
+
+    /// <summary>Someone with points for three free rolls who already used one on Cookies ($8).</summary>
+    private async Task<(HttpClient Client, int Mini)> WithAFreeCookiesRollAsync()
+    {
+        await SetUpProgramAsync();
+        int cookies = await factory.SeedProductAsync("Cookies", 800);
+        int mini = await factory.SeedProductAsync("Mini Roll", 300);
+        (HttpClient kim, string id) = await CustomerAsync();
+        await GiveAsync(id, 180);
+        int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
+        await kim.AddToCartAsync(cookies, 2);
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date }, $"/Cart?handler=Reward&rewardId={reward}");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("Your cheapest bake is the free one: Cookies, $8.00");
+        (await CheckoutAsync(kim, (await MineAsync()).Code)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        await PayAsync(1, 800);
+        return (kim, mini);
+    }
+
+    private Task<Order> LastOrderAsync() => factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).OrderByDescending(o => o.Id).FirstAsync());
+
+    [Test]
+    public async Task AFreeRollMovesToACheaperBakeAddedLater()
+    {
+        (HttpClient kim, int mini) = await WithAFreeCookiesRollAsync();
+
+        await kim.AddToCartAsync(roll, 2);
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("That was Cookies at $8.00. You're adding Classic Roll at $5.00, so that one is free now and you pay the $3.00 difference.").And.Contain("$13.00");
+        await CheckoutAsync(kim);
+        Order second = await LastOrderAsync();
+        second.Should().Match<Order>(o => o.Id == 2 && o.TotalCents == 1300 && o.RewardChangeCents == 300 && !o.IsReward);
+        second.Bakes.Sum(i => i.Quantity).Should().Be(2, "the difference isn't something to bake");
+        await PayAsync(2, 1300);
+
+        // Only the rest of the way down the next time, and nothing for a bake that isn't cheaper.
+        await kim.AddToCartAsync(mini, 1);
+        await CheckoutAsync(kim);
+        (await LastOrderAsync()).Should().Match<Order>(o => o.Id == 3 && o.TotalCents == 500 && o.RewardChangeCents == 200);
+        await PayAsync(3, 500);
+        await kim.AddToCartAsync(roll, 1);
+        await CheckoutAsync(kim);
+        (await LastOrderAsync()).Should().Match<Order>(o => o.Id == 4 && o.TotalCents == 500 && o.RewardChangeCents == 0);
+
+        // Cancelling the cheap one gives its difference back, and adding it again charges the same again.
+        await PayAsync(4, 500);
+        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Refund&id=3");
+        await kim.AddToCartAsync(mini, 1);
+        await CheckoutAsync(kim);
+        (await LastOrderAsync()).Should().Match<Order>(o => o.TotalCents == 500 && o.RewardChangeCents == 200);
+    }
+
+    [Test]
+    public async Task APickupDateGetsOneOffer()
+    {
+        (HttpClient kim, _) = await WithAFreeCookiesRollAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "SAVE15", PercentOff = 15, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
+        await kim.AddToCartAsync(roll, 2);
+        string cart = Text(await kim.GetStringAsync("/Cart"));
+        cart.Should().Contain("One offer per pickup date").And.Contain("You already used A free roll for").And.NotContain("Use 60 crumbs").And.Contain("Switch to another code");
+
+        // Nor by sending the form anyway, and no points are spent on it.
+        await CheckoutAsync(kim, "SAVE15");
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date }, $"/Cart?handler=Reward&rewardId={reward}");
+        (await LastOrderAsync()).Id.Should().Be(1);
+        (await factory.QueryDbAsync(db => db.PromoCodes.CountAsync(p => p.RewardId != null))).Should().Be(1);
+
+        // A cancelled order gives the offer back.
+        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Refund&id=1");
+        await CheckoutAsync(kim, "SAVE15");
+        (await LastOrderAsync()).Should().Match<Order>(o => o.Id == 2 && o.DiscountCents == 150 && o.RewardChangeCents == 0);
+    }
+
+    [Test]
+    public async Task AnOfferCanBeSwitchedAndThePointsComeBackAfterPickup()
+    {
+        (HttpClient kim, _) = await WithAFreeCookiesRollAsync();
+        string id = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "kim@example.com").Select(u => u.Id).SingleAsync());
+        await factory.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "SAVE25", PercentOff = 25, CreatedAt = DateTimeOffset.UtcNow });
+            db.PromoCodes.Add(new PromoCode { Code = "HUGE", PercentOff = 90, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        LoyaltyBalance before = await BalanceAsync(id);
+        Task<HttpResponseMessage> SwitchAsync(string handler, string code) => kim.PostFormAsync(
+            "/Cart", new Dictionary<string, string> { ["PickupDate"] = Date, ["PromoCode"] = code, ["SwitchOffer"] = "true" }, $"/Cart?handler={handler}");
+
+        // 25% of all $26, and the free $8 roll is paid back: 10 + 8 - 6.50.
+        await kim.AddToCartAsync(roll, 2);
+        await SwitchAsync("Promo", "HUGE");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("more than you're adding now");
+        await SwitchAsync("Promo", "SAVE25");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("Reward taken off: A free roll").And.Contain("Your 60 crumbs come back after your pickup").And.Contain("$11.50");
+        await SwitchAsync("Checkout", "SAVE25");
+        (await LastOrderAsync()).Should().Match<Order>(o => o.Id == 2 && o.TotalCents == 1150 && o.DiscountCents == 650 && o.OfferChangeCents == 800 && !o.IsReward);
+        (await BalanceAsync(id)).Should().Be(before, "nothing is paid yet");
+        await PayAsync(2, 1150);
+        LoyaltyBalance after = await BalanceAsync(id);
+        after.Ready.Should().Be(before.Ready, "or they could spend them and cancel the switch");
+        after.Coming.Should().Be(before.Coming + 60 + 115);
+        Text(await kim.GetStringAsync("/Orders")).Should().Contain("Reward taken off: A free roll").And.NotContain("1 × Reward taken off", "it isn't something they get");
+
+        // The first order can't go back on its own, and cancelling the switch undoes all of it.
+        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Refund&id=1");
+        (await factory.QueryDbAsync(db => db.Orders.SingleAsync(o => o.Id == 1))).PaymentStatus.Should().Be(PaymentStatuses.Paid);
+        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Refund&id=2");
+        (await BalanceAsync(id)).Should().Be(before);
+        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Refund&id=1");
+        (await factory.QueryDbAsync(db => db.Orders.CountAsync(o => o.PaymentStatus == PaymentStatuses.Refunded))).Should().Be(2);
+        (await MineAsync()).TimesUsed.Should().Be(0);
+    }
+
+    [Test]
+    public async Task AFreeRollCountsWhatWasOrderedBefore()
+    {
+        await SetUpProgramAsync();
+        int cookies = await factory.SeedProductAsync("Cookies", 800);
+        (HttpClient kim, string id) = await CustomerAsync();
+        await GiveAsync(id, 60);
+        await kim.AddToCartAsync(roll, 2);
+        await CheckoutAsync(kim);
+        await PayAsync(1, 1000);
+        await kim.AddToCartAsync(cookies, 2);
+        int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date }, $"/Cart?handler=Reward&rewardId={reward}");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("Classic Roll, $5.00, from your earlier order");
+        await CheckoutAsync(kim, (await MineAsync()).Code);
+        (await LastOrderAsync()).Should().Match<Order>(o => o.IsReward && o.DiscountCents == 500 && o.TotalCents == 1100);
     }
 
     [Test]

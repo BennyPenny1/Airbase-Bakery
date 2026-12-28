@@ -1,0 +1,58 @@
+@* What mustn't be forgotten about a pickup date: private pickups, custom bakes not paid for yet, and orders left open. Goes inside a .pickup-bar. *@
+@using AirbaseBakery.UI.Infrastructure
+@model PickupRun
+@if (Model.Date is not { } current)
+{
+    return;
+}
+@{ string iso = Format.Iso(current.Date); }
+@if (Model.Private.Count + Model.UnpaidBakes.Count > 0)
+{
+    <div class="pickup-bar__split">
+        @if (Model.UsualPlace is not null || Model.UsualOrders > 0)
+        {
+            <ul>
+                <li>
+                    <strong class="tabular-nums">@(Model.UsualOrders == 0 ? "No orders" : Format.Count(Model.UsualOrders, "order"))</strong>
+                    <span>@Model.UsualPlace</span>
+                </li>
+                @foreach (RequestedPickup bake in Model.UnpaidBakes)
+                {
+                    <li>
+                        <strong>@bake.Name</strong>
+                        <span>Custom bake</span>
+                        <a class="m-link" asp-page="/Owner/CustomRequests" asp-route-tab="@CustomRequestsModel.TabQuoted" asp-fragment="request-@bake.RequestId">Not paid yet, so not counted</a>
+                    </li>
+                }
+            </ul>
+        }
+        @if (Model.Private.Count > 0)
+        {
+            <p class="pickup-bar__label">Private @(Model.Private.Count == 1 ? "pickup" : "pickups")</p>
+            <ul>
+                @foreach (RequestedPickup order in Model.Private)
+                {
+                    <li>
+                        <strong>@order.Name</strong>
+                        <span>@order.Place</span>
+                        @if (order.IsPaid)
+                        {
+                            <a class="m-link tabular-nums" asp-page="/Owner/Orders" asp-route-pickupDate="@iso" asp-fragment="order-@order.OrderId">@(order.IsDone ? "Done" : $"Order #{order.OrderId}")</a>
+                        }
+                        else
+                        {
+                            <a class="m-link" asp-page="/Owner/CustomRequests" asp-route-tab="@CustomRequestsModel.TabQuoted" asp-fragment="request-@order.RequestId">Not paid yet, so not counted</a>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+@if (Model.Overdue > 0 && current.Date >= Model.Today)
+{
+    <p class="pickup-bar__late">
+        @Format.Count(Model.Overdue, "order") from an earlier date @(Model.Overdue == 1 ? "is" : "are") still open.
+        <a class="m-link" asp-page="/Owner/Orders" asp-route-tab="@OrdersModel.Late">See @(Model.Overdue == 1 ? "it" : "them")</a>
+    </p>
+}

@@ -15,7 +15,6 @@
 }
 
 .kitchen {
-    max-width: 48rem;
     margin-bottom: var(--sp-6);
     overflow-wrap: anywhere;
 }
@@ -60,21 +59,50 @@
     margin: 0;
 }
 
-.kitchen__notes {
-    margin-bottom: var(--sp-4);
-    padding: var(--sp-3) var(--sp-4);
+/* The notes card: what customers asked for, then her own, with a line between. */
+.kitchen__notes:has(*) {
+    display: flex;
+    margin-bottom: var(--sp-5);
     border: var(--hairline) solid var(--color-primary);
-    background: var(--color-surface-tint);
-    font-size: 1.125rem;
+}
+
+.kitchen__notes > div {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: var(--sp-3) var(--sp-4);
+}
+
+.kitchen__notes > div + div {
+    border-left: 1px solid var(--color-border-soft);
+}
+
+@media (max-width: 991.98px) {
+    .kitchen__notes:has(*) {
+        flex-direction: column;
+    }
+
+    .kitchen__notes > div + div {
+        border-top: 1px solid var(--color-border-soft);
+        border-left: 0;
+    }
+}
+
+/* What goes in it on the left, what to do on the right. */
+@media (min-width: 992px) {
+    .kitchen__halves {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+        gap: var(--sp-10);
+    }
 }
 
 .kitchen__list {
     margin-bottom: var(--sp-5);
-    border-top: var(--hairline) solid var(--color-primary);
 }
 
-.kitchen__list li {
-    border-bottom: 1px solid var(--color-border-soft);
+.kitchen__list li + li {
+    border-top: 1px solid var(--color-border-soft);
 }
 
 .kitchen__list label {
@@ -109,7 +137,6 @@
 }
 
 .kitchen-bar {
-    max-width: 48rem;
     justify-content: space-between;
 }
 

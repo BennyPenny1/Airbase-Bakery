@@ -5,18 +5,10 @@
 @{
     ViewData["Title"] = "Catalog";
     ViewData["OwnerSubtitle"] = "Everything you bake. You choose what to sell when you add a pickup date.";
+    ViewData["OwnerPrimaryActionUrl"] = Url.Page("/Owner/ProductEdit", new { id = (int?)null });
+    ViewData["OwnerPrimaryActionText"] = "Add a bake";
 }
 <partial name="_OwnerNav"/>
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <p class="text-muted small mb-0">@Model.Products.Count bake@(Model.Products.Count == 1 ? "" : "s") · @Model.FavoriteCount of @BakeFavorites.Limit homepage favorites</p>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" asp-page="/Owner/ProductEdit">
-            <icon name="plus" size="15"/>
-            <span>Add a bake</span>
-        </a>
-    </div>
-</div>
 
 @if (Model.JustAdded is { } justAdded)
 {
@@ -27,16 +19,16 @@
         }
         <div class="me-auto min-w-0">
             <h2 class="h5 mb-1 text-break">&#10004; @justAdded.Name is in your catalog</h2>
-            <p class="small mb-0">@(justAdded.MissingLineupPhotos is { } missing ? $"Before it can go on a pickup date, it needs {missing}." : "Next, put it on a pickup date so customers can order it.")</p>
+            <p class="small mb-0">@(justAdded.HasPhoto ? "Next, put it on a pickup date so customers can order it." : "Before it can go on a pickup date, it needs a photo.")</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            @if (justAdded.HasLineupPhotos)
+            @if (justAdded.HasPhoto)
             {
                 <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDates">Go to pickup dates</a>
             }
             else
             {
-                <a class="btn btn-primary btn-sm" asp-page="/Owner/ProductEdit" asp-route-id="@justAdded.Id" asp-fragment="bake-photos">Add photos</a>
+                <a class="btn btn-primary btn-sm" asp-page="/Owner/ProductEdit" asp-route-id="@justAdded.Id" asp-fragment="bake-photos">Add a photo</a>
             }
             <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/ProductEdit">Add another bake</a>
         </div>
@@ -56,39 +48,38 @@ else
     @if (Model.Products.Count > 1)
     {
         <form id="bake-order-form" method="post" asp-page-handler="Reorder"></form>
-        <p class="text-muted small mb-1">Drag <span aria-hidden="true">&#x2630;</span> to change the order customers see. <span id="bake-order-status" class="fw-semibold" role="status"></span></p>
     }
 
-    <p class="text-muted small mb-3">Archive hides a bake from customers everywhere, requests too, until you unarchive it. Seasonal bakes hide by themselves out of season, except on pickup dates you put them on.</p>
-
-    <div class="owner-table table-responsive">
+    <section class="panel" aria-label="Your bakes">
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-3 small">
+        <details>
+            <summary>What archived means</summary>
+            <p class="text-measure mt-2 mb-0">Hidden from the catalog and requests. You can still put it on a pickup date or an order. Seasonal bakes archive when their season ends and come back when it starts.</p>
+        </details>
+        <span class="text-muted tabular-nums">@Format.Count(Model.Products.Count, "bake") · @Model.FavoriteCount of @BakeFavorites.Limit homepage favorites</span>
+    </div>
+    <div class="table-responsive">
         <table class="table align-middle mb-0 stack-table">
             <thead>
             <tr>
                 @if (Model.Products.Count > 1)
                 {
-                    <th scope="col" data-bake-order-control hidden>Order</th>
+                    <th scope="col" data-reorder-control hidden>Order</th>
                 }
                 <th scope="col">Bake</th>
                 <th scope="col">Price</th>
                 <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
             </thead>
-            <tbody id="bake-order-list">
+            <tbody data-reorder="bake-order-form">
             @foreach (Product product in Model.Products)
             {
-                <tr data-bake-name="@product.Name" class="@(product.Id == Model.JustAdded?.Id ? "is-just-added" : null)">
+                <tr data-name="@product.Name" class="@(product.Id == Model.JustAdded?.Id ? "is-just-added" : null)">
                     @if (Model.Products.Count > 1)
                     {
-                        <td class="bake-order-cell" data-bake-order-control hidden>
+                        <td class="bake-order-cell" data-reorder-control hidden>
                             <input type="hidden" form="bake-order-form" name="bakeIds" value="@product.Id"/>
-                            @* Not a real button: Firefox can't drag one. *@
-                            <span data-bake-drag
-                                  class="bake-reorder-handle"
-                                  role="button"
-                                  tabindex="0"
-                                  aria-label="Move @product.Name. Drag it, or press the up and down arrow keys."
-                                  title="Drag to reorder">&#x2630;</span>
+                            <partial name="Partials/_DragHandle" model="product.Name"/>
                         </td>
                     }
                     <td class="bake-name-cell">
@@ -108,33 +99,27 @@ else
                                 </div>
                             }
                             <div class="min-w-0">
-                                <a class="fw-bold text-decoration-none d-block text-break"
-                                   asp-page="/Owner/ProductEdit"
-                                   asp-route-id="@product.Id">@product.Name</a>
-                                @if (!product.IsAvailable)
+                                <div class="fw-bold text-break">@product.Name</div>
+                                @if (product.IsArchived)
                                 {
                                     <span class="status-pill status-Hidden">Archived</span>
-                                }
-                                else if (!product.IsInSeason(Model.Today))
-                                {
-                                    <span class="status-pill status-Hidden">Out of season</span>
-                                }
-                                @if (product.MissingLineupPhotos is { } missingPhotos)
-                                {
-                                    <span class="small text-muted d-block">Needs @missingPhotos to go on a pickup date</span>
-                                }
-                                @if (product.Id == Model.JustAdded?.Id)
-                                {
-                                    <span class="m-badge m-badge--outline-accent">Just added</span>
                                 }
                                 @foreach (string seasonKey in product.SeasonKeys)
                                 {
                                     <span class="m-badge m-badge--outline-accent">@(Seasons.Find(seasonKey)?.Name ?? seasonKey)</span>
                                 }
+                                @if (!product.HasPhoto)
+                                {
+                                    <span class="small text-muted d-block">Add a photo to unarchive it</span>
+                                }
+                                @if (product.Id == Model.JustAdded?.Id)
+                                {
+                                    <span class="m-badge m-badge--outline-accent">Just added</span>
+                                }
                             </div>
                         </div>
                     </td>
-                    <td class="tabular-nums text-nowrap">
+                    <td class="bake-price tabular-nums text-nowrap">
                         <div class="fw-semibold">@Format.Money(product.PriceCents)<span class="text-muted fw-normal small"> each</span></div>
                         @if (product.RollingPriceStartQuantity is >= 1 &&
                              product.RollingAdditionalPriceCents is > 0 &&
@@ -143,7 +128,7 @@ else
                             <div class="small text-muted">then @Format.Money(product.RollingAdditionalPriceCents.Value) after @product.RollingPriceStartQuantity</div>
                         }
                     </td>
-                    <td class="text-end bake-actions">
+                    <td class="text-md-end bake-actions">
                         <form method="post" asp-page-handler="Favorite" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
                             <button class="btn btn-sm d-inline-flex align-items-center gap-1 @(product.IsFavorite ? "btn-accent" : "btn-outline-secondary")"
                                     aria-pressed="@(product.IsFavorite ? "true" : "false")"
@@ -154,12 +139,13 @@ else
                         </form>
                         <a class="btn btn-outline-primary btn-sm"
                            asp-page="/Owner/ProductEdit"
-                           asp-route-id="@product.Id">Edit</a>
+                           asp-route-id="@product.Id"
+                           aria-label="Edit @product.Name">Edit</a>
                         <form method="post" asp-page-handler="Toggle" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
-                            <button class="btn btn-outline-secondary btn-sm bake-archive" data-confirm="@Model.ArchiveQuestions.GetValueOrDefault(product.Id)" aria-label="@(product.IsAvailable ? "Archive" : "Unarchive") @product.Name">@(product.IsAvailable ? "Archive" : "Unarchive")</button>
+                            <button class="btn btn-outline-secondary btn-sm bake-archive" disabled="@(!product.HasPhoto)" aria-label="@(product.IsArchived ? "Unarchive" : "Archive") @product.Name">@(product.IsArchived ? "Unarchive" : "Archive")</button>
                         </form>
                         <form method="post" asp-page-handler="Delete" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
-                            <button class="btn btn-link btn-sm text-danger px-1"
+                            <button class="btn btn-outline-danger btn-sm"
                                     aria-label="Delete @product.Name"
                                     data-confirm="Delete @product.Name? Past orders stay. If you might bake it again, choose Archive instead.">Delete</button>
                         </form>
@@ -169,9 +155,10 @@ else
             </tbody>
         </table>
     </div>
+    </section>
 }
 
 @section Scripts {
     <script src="~/lib/sortablejs/Sortable.min.js"></script>
-    <script src="~/js/bake-order.js" asp-append-version="true"></script>
+    <script src="~/js/reorder.js" asp-append-version="true"></script>
 }

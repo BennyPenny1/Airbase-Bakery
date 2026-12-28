@@ -48,7 +48,7 @@ public class DatabaseMigrationTests
     {
         await using InMemoryStore store = await InMemoryStore.CreateAsync();
 
-        store.Db.Products.Add(new Product { Name = "Fresh roll", PriceCents = 425, IsAvailable = true, });
+        store.Db.Products.Add(new Product { Name = "Fresh roll", PriceCents = 425, IsAvailable = true, ImagePath = "roll.png", });
         await store.Db.SaveChangesAsync();
 
         (await store.Db.Products.AsNoTracking().SingleAsync()).Name.Should().Be("Fresh roll");
@@ -71,6 +71,7 @@ public class DatabaseMigrationTests
             INSERT INTO Products (Name, Description, PriceCents, MinimumQuantity, IsAvailable, IsFavorite, SeasonKeys)
             VALUES ('Existing roll', '', 425, 1, 1, 0, '[]');
             INSERT INTO CommonQuestions (Id, Question, Answer, SortOrder) VALUES (5, 'Do you ship?', 'No.', 5);
+            UPDATE CommonQuestions SET Answer = 'My own words about flavors.' WHERE Id = 1;
             """);
 
         await db.Database.MigrateAsync();
@@ -81,6 +82,10 @@ public class DatabaseMigrationTests
         product.PriceCents.Should().Be(425);
         (await db.CommonQuestions.OrderBy(q => q.SortOrder).Select(q => q.Question).ToListAsync()).Should()
             .HaveCount(6).And.HaveElementAt(1, "Can I cancel and get a refund?").And.HaveElementAt(5, "Do you ship?");
+        (await db.CommonQuestions.SingleAsync(q => q.Id == 1)).Answer.Should().Be("My own words about flavors.", "the owner wrote it");
+        CommonQuestion reworded = await db.CommonQuestions.SingleAsync(q => q.Id == 2);
+        (reworded.Question + reworded.Answer).Should().NotContain("flavor").And.NotContain("custom order").And.Contain("private pickup request");
+        (await db.CommonQuestions.SingleAsync(q => q.Question.StartsWith("Can I cancel"))).Answer.Should().Contain("For a custom bake, send me a message");
     }
 
     [Test]

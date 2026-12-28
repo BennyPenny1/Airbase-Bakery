@@ -302,7 +302,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
             if (item.IsSoldOut)
             {
-                return $"{item.Product.Name} is sold out for {pickupDate:MMMM d}.";
+                return $"Sorry, someone beat you to the last {item.Product.Name} for {pickupDate:MMMM d}. You haven't been charged.";
             }
 
             if (item.Item.MaxPerOrder is > 0 && qty > item.Item.MaxPerOrder.Value)
@@ -323,9 +323,9 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
     private IQueryable<PickupDay> OpenToCustomers(IQueryable<PickupDay> days) =>
         days.Where(d => d.IsPublished && !db.BlockedDates.Any(b => b.Date == d.Date));
 
-    /// <summary>Customers never see or order a flavor that is archived or not priced, even on a scheduled date. One that is out of season is there because the owner chose it, so it sells like any other.</summary>
+    /// <summary>Customers never see a bake without a photo or a price. An archived one is there because the owner chose it, so it sells like any other.</summary>
     private static void RemoveUnavailableFlavors(PickupDay day) =>
-        day.Items = day.Items.Where(i => i.Product.IsAvailable && i.Product.PriceCents > 0).ToList();
+        day.Items = day.Items.Where(i => i.Product.HasPhoto && i.Product.PriceCents > 0).ToList();
 
     private async Task<List<PickupDaySnapshot>> BuildSnapshotsAsync(
         List<PickupDay> days,
@@ -339,14 +339,12 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         DateOnly today = calendar.Today;
         List<DateOnly> dates = days.Select(d => d.Date).Distinct().ToList();
 
-        var paidOrders = await db.Orders.AsNoTracking()
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && !o.IsCustomOrder && dates.Contains(o.PickupDate))
-            .Select(o => new { o.PickupDate, o.Id })
-            .ToListAsync(cancellationToken);
-
-        Dictionary<DateOnly, int> orderCountsByDate = paidOrders
-            .GroupBy(o => o.PickupDate)
-            .ToDictionary(g => g.Key, g => g.Count());
+        // What a customer added later is part of the same order, as in the orders list.
+        Dictionary<DateOnly, int> orderCountsByDate = (await Handover.DatesAsync(
+                db.Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid && !o.IsCustomOrder && dates.Contains(o.PickupDate)),
+                cancellationToken))
+            .CountBy(d => d)
+            .ToDictionary();
 
         var reservedLines = await db.OrderItems.AsNoTracking()
             .Where(i => (i.Order.PaymentStatus == PaymentStatuses.Paid ||
@@ -388,20 +386,8 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 {
                     int reserved = reservedByDateAndProduct.GetValueOrDefault((day.Date, item.ProductId));
                     int? flavorRemaining = item.StockLimit is > 0 ? Math.Max(0, item.StockLimit.Value - reserved) : null;
-                    int? remaining = (dayRemainingRolls, flavorRemaining) switch
-                    {
-                        (int d, int f) => Math.Min(d, f),
-                        (int d, null) => d,
-                        (null, int f) => f,
-                        _ => null
-                    };
-                    int? effectiveCap = (day.MaxTotalRolls is > 0 ? day.MaxTotalRolls : null, item.StockLimit is > 0 ? item.StockLimit : null) switch
-                    {
-                        (int dCap, int fCap) => Math.Min(dCap, fCap),
-                        (int dCap, null) => dCap,
-                        (null, int fCap) => fCap,
-                        _ => null
-                    };
+                    int? remaining = Fewer(dayRemainingRolls, flavorRemaining);
+                    int? effectiveCap = Fewer(day.MaxTotalRolls is > 0 ? day.MaxTotalRolls : null, item.StockLimit is > 0 ? item.StockLimit : null);
                     int perOrderCap = item.MaxPerOrder is > 0
                         ? Math.Min(item.MaxPerOrder.Value, CartLimits.MaxQuantityPerProduct)
                         : CartLimits.MaxQuantityPerProduct;
@@ -429,5 +415,8 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         }
 
         return result;
+
+        // No limit on one side leaves the other.
+        static int? Fewer(int? a, int? b) => a is null ? b : b is null ? a : Math.Min(a.Value, b.Value);
     }
 }

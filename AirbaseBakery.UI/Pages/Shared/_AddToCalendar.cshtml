@@ -1,0 +1,10 @@
+@model string
+@* The model is the address of the page's calendar file. With google=true it goes to Google Calendar instead, so nothing downloads. *@
+@{ string? wide = ViewData["Wide"] is true ? "w-100" : null; }
+<div class="dropdown @wide">
+    <button type="button" class="m-btn-outline dropdown-toggle @wide" data-bs-toggle="dropdown" aria-expanded="false">Add to calendar</button>
+    <div class="dropdown-menu @wide">
+        <a class="dropdown-item" href="@Model@(Model.Contains('?') ? "&" : "?")google=true" target="_blank" rel="noopener">Google Calendar</a>
+        <a class="dropdown-item" href="@Model" hx-boost="false">Apple or Outlook</a>
+    </div>
+</div>

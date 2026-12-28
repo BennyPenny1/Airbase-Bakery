@@ -42,7 +42,7 @@
                 @* site.js shows it, unless this message was already closed. *@
                 <div class="nav__reply" data-reply="@reply.Id" role="status" hidden>
                     <a class="nav__reply-link" asp-area="" asp-page="/Messages/Thread" asp-route-token="@reply.Token">
-                        <strong>New message from Airbase Bakery</strong>
+                        <strong><span class="m-link">New message from Airbase Bakery</span></strong>
                         <span class="nav__reply-topic">@reply.Topic</span>
                         <span class="nav__reply-text">@reply.Body</span>
                     </a>

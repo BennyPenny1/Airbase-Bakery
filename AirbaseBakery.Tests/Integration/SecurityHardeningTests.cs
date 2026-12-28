@@ -38,7 +38,7 @@ public class SecurityHardeningTests
         string[] pages =
         [
             "/", "/Catalog", "/Cart", "/Contact", "/About", "/CustomRequest", "/Orders", "/Owner", "/Owner/Orders", "/Owner/Calendar",
-            "/Owner/PickupDates", "/Owner/PickupDateWizard", "/Owner/Planner", "/Owner/Kitchen?date=2099-01-01", "/Owner/Cookbook", "/Owner/RecipeCleanup", "/Owner/IngredientPrices", "/Owner/RecipePart", "/Owner/AiSetup", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Promos",
+            "/Owner/PickupDates", "/Owner/PickupDateWizard", "/Owner/Planner", "/Owner/Kitchen?bake=1", "/Owner/Cookbook", "/Owner/RecipeCleanup", "/Owner/IngredientPrices", "/Owner/RecipePart", "/Owner/AiSetup", "/Owner/Products", "/Owner/ProductEdit", "/Owner/Promos",
             "/Owner/CustomRequests", "/Owner/Emails", "/Owner/Financials", "/Owner/Theme", "/Owner/Seasons", "/Owner/Season?key=christmas", "/Owner/SiteContent", "/Owner/Settings",
             "/Identity/Account/Manage", "/Identity/Account/Manage/TwoStep"
         ];
@@ -129,7 +129,7 @@ public class SecurityHardeningTests
     public async Task CustomRequestRateLimiterBlocksExcessiveSubmissions()
     {
         using var factory = new StoreFactory();
-        HttpClient client = factory.CreateBrowser();
+        HttpClient client = await factory.CreateCustomerBrowserAsync();
 
         for (int i = 0; i < 20; i++)
         {
@@ -160,7 +160,7 @@ public class SecurityHardeningTests
     public async Task CustomRequestRejectsMailtoInjectionCharactersInEmail()
     {
         using var factory = new StoreFactory();
-        HttpClient client = factory.CreateBrowser();
+        HttpClient client = await factory.CreateCustomerBrowserAsync();
 
         using HttpResponseMessage response = await client.PostFormAsync(
             "/CustomRequest",
@@ -179,7 +179,7 @@ public class SecurityHardeningTests
     public async Task OwnerCanDeleteCustomRequestAndRemoveItsStoredImages()
     {
         using var factory = new StoreFactory();
-        HttpClient guest = factory.CreateBrowser();
+        HttpClient guest = await factory.CreateCustomerBrowserAsync();
 
         byte[] png = await TestIcons.PngAsync();
         using HttpResponseMessage submit = await guest.PostMultipartAsync(
@@ -358,5 +358,8 @@ public class SecurityHardeningTests
         using HttpResponseMessage response = await factory.CreateBrowser().GetAsync("/no-such-page");
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.Content.ReadAsStringAsync()).Should().Contain("Page not found").And.NotContain("Something went wrong");
+
+        await factory.SeedProductAsync("Classic Roll", 500);
+        (await (await factory.CreateBrowser().GetAsync("/no-such-page")).Content.ReadAsStringAsync()).Should().Contain("/media/above.png?w=480", "a bake from above is the zero of 404");
     }
 }

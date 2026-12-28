@@ -96,9 +96,8 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
     }
 
     /// <summary>One customer's pickup, for the "Add to calendar" button on their confirmation.</summary>
-    public static string BuildPickup(Order order, PickupPlace place, string? confirmationCode, DateTimeOffset now)
+    public static string BuildPickup(Order order, PickupPlace place, string orderUrl, DateTimeOffset now)
     {
-        string items = string.Join(", ", order.Bakes.Select(i => $"{i.Quantity}× {i.ProductName}").Concat(order.GiftName is { } gift ? [$"free gift: {gift}"] : []));
         var ics = new StringBuilder();
         void Line(string text) => ics.Append(Fold(text)).Append("\r\n");
 
@@ -111,14 +110,47 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
             $"pickup-{order.Id}@airbasebakery",
             now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'"),
             order.PickupDate,
-            place.Hours is null || hours is not null ? "Airbase Bakery pickup" : $"Airbase Bakery pickup, {place.Hours}",
-            $"Order #{order.Id}: {items}" + (place.Where is null ? string.Empty : $"\nWhere: {place.Where}") + (string.IsNullOrWhiteSpace(confirmationCode) ? string.Empty : $"\nConfirmation code: {confirmationCode}"),
+            PickupTitle(place, hours is not null),
+            PickupDetails(order, place, orderUrl),
             "TRANSPARENT",
             hours,
             place.Where);
         Line("END:VCALENDAR");
         return ics.ToString();
     }
+
+    /// <summary>
+    /// The same pickup as a filled-in page at Google Calendar.
+    /// </summary>
+    public static string GooglePickupUrl(Order order, PickupPlace place, string orderUrl, string? timeZoneId)
+    {
+        (TimeOnly Start, TimeOnly End)? hours = ReadHours(place.Hours);
+        string dates = hours is { } open
+            ? $"{order.PickupDate:yyyyMMdd}T{open.Start:HHmmss}/{order.PickupDate:yyyyMMdd}T{open.End:HHmmss}"
+            : $"{order.PickupDate:yyyyMMdd}/{order.PickupDate.AddDays(1):yyyyMMdd}";
+        string url = "https://calendar.google.com/calendar/render?action=TEMPLATE" +
+                     $"&text={Uri.EscapeDataString(PickupTitle(place, hours is not null))}&dates={dates}" +
+                     $"&details={Uri.EscapeDataString(PickupDetails(order, place, orderUrl))}";
+        if (!string.IsNullOrWhiteSpace(place.Where))
+        {
+            url += $"&location={Uri.EscapeDataString(place.Where)}";
+        }
+
+        // Without it, Google would read the hours by the customer's own clock.
+        return string.IsNullOrWhiteSpace(timeZoneId) ? url : $"{url}&ctz={Uri.EscapeDataString(timeZoneId)}";
+    }
+
+    /// <summary>What the entry says, the same in every calendar. The address isn't here, because an entry has its own place for it.</summary>
+    private static string PickupDetails(Order order, PickupPlace place, string orderUrl) =>
+        $"Order #{order.Id}: {Bakes(order)}" +
+        (string.IsNullOrWhiteSpace(place.Instructions) ? string.Empty : $"\n\n{place.Instructions.Trim()}") +
+        $"\n\nHave this open at pickup:\n{orderUrl}";
+
+    private static string PickupTitle(PickupPlace place, bool hasTimes) =>
+        place.Hours is null || hasTimes ? "Airbase Bakery pickup" : $"Airbase Bakery pickup, {place.Hours}";
+
+    private static string Bakes(Order order) =>
+        string.Join(", ", order.Bakes.Select(i => $"{i.Quantity}× {i.ProductName}").Concat(order.GiftName is { } gift ? [$"free gift: {gift}"] : []));
 
     /// <summary>"9:00 AM – 11:00 AM" as times. Null when it was written another way, and then the whole day is used.</summary>
     private static (TimeOnly Start, TimeOnly End)? ReadHours(string? hours)

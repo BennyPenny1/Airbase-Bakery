@@ -27,6 +27,7 @@ public class CookbookModel(StoreDbContext db, RecipeCleanup cleanup, RecipeSplit
         List<Product> bakes = await db.Products.AsNoTracking()
             .Include(p => p.RecipeIngredients)
             .Include(p => p.Parts)
+            .Include(p => p.PartLinks)
             .AsSplitQuery()
             .OrderBy(p => p.Name)
             .ToListAsync(cancellationToken);

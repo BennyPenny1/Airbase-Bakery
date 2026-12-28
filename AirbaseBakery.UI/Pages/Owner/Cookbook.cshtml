@@ -24,7 +24,7 @@
         <h2 class="cookbook-tidy__title">Clean up</h2>
         @if (Model.Cleanups > 0)
         {
-            <p class="mb-0"><a asp-page="/Owner/RecipeCleanup">See @Format.Count(Model.Cleanups, "suggestion")</a></p>
+            <p class="mb-0"><a class="btn btn-outline-primary btn-sm" asp-page="/Owner/RecipeCleanup">See @Format.Count(Model.Cleanups, "suggestion")</a></p>
         }
         else
         {
@@ -34,12 +34,12 @@
     <details class="cookbook-tidy__side">
         <summary>
             <span class="cookbook-tidy__title">Split with AI</span>
-            <span class="text-muted">@(!Model.HasAi ? "The AI helper is off" : Model.LongRecipes == 0 ? "No long recipes" : Format.Count(Model.LongRecipes, "long recipe"))</span>
+            <span class="text-muted">@(!Model.HasAi ? "The AI helper is off" : Model.LongRecipes == 0 ? "Nothing to split" : $"{Format.Count(Model.LongRecipes, "recipe")} to split")</span>
         </summary>
-        <p>Suggests which ingredients in a long recipe are the dough, filling, icing or topping, so other bakes can use them too. You check it before anything is saved.</p>
+        <p>For bakes with 5 or more ingredients in one list. It suggests which are the dough, filling, icing or topping, so other bakes can use them too. You check it before anything is saved.</p>
         @if (!Model.HasAi)
         {
-            <p class="mb-0"><a asp-page="/Owner/AiSetup">Turn on the AI helper</a> first.</p>
+            <p class="mb-0"><a class="m-link" asp-page="/Owner/AiSetup">Turn on the AI helper</a> first.</p>
         }
         else if (Model.LongRecipes > 0)
         {
@@ -105,7 +105,7 @@
         </summary>
         @if (Model.Bakes.Count == 0)
         {
-            <p class="text-muted mb-0">Bakes from your <a asp-page="/Owner/Products">catalog</a> show up here.</p>
+            <p class="text-muted mb-0">Bakes from your <a class="m-link" asp-page="/Owner/Products">catalog</a> show up here.</p>
         }
         @foreach (IGrouping<ProductType, Product> type in Model.Bakes)
         {
@@ -129,7 +129,8 @@
                                 <ul class="recipe-card__parts list-unstyled mb-0">
                                     @foreach (RecipePart part in bake.Parts.OrderBy(p => RecipePartKinds.OrderOf(p.Kind)).ThenBy(p => p.Name))
                                     {
-                                        <li><span>@part.Kind</span> <a href="#recipe-@part.Id">@part.Name</a></li>
+                                        string? note = bake.PartLinks.First(l => l.PartsId == part.Id).Note;
+                                        <li><span>@part.Kind</span> <div><a class="m-link" href="#recipe-@part.Id">@part.Name</a>@if (note is not null) {<text> </text><em class="small">@note</em>}</div></li>
                                     }
                                 </ul>
                             }

@@ -5,16 +5,21 @@
     margin: 0;
 }
 
+/* The photo, then Adjust and Remove side by side under it, as quiet as a caption. */
 .photo-tile {
     position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
     border-radius: var(--radius-none);
     overflow: hidden;
     background: var(--color-surface-tint);
-    cursor: grab;
     border: var(--hairline) solid var(--color-primary);
 }
 
 .photo-tile img {
+    order: -2;
+    grid-column: 1 / -1;
     width: 100%;
     height: auto;
     aspect-ratio: 4 / 3;
@@ -30,10 +35,10 @@
 .photo-tile .tile-badges {
     position: absolute;
     top: var(--sp-2);
-    left: var(--sp-2);
+    right: var(--sp-2);
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: flex-end;
     gap: var(--sp-1);
     pointer-events: none;
 }
@@ -56,67 +61,47 @@
 
 .photo-tile .drag-handle {
     position: absolute;
-    top: var(--sp-1);
-    right: var(--sp-2);
-    padding: 0 var(--sp-1);
+    z-index: 1;
+    top: 0;
+    left: 0;
     background: var(--color-primary);
     color: var(--color-surface);
 }
 
-.photo-tile .adjust {
-    display: block;
-    width: calc(100% - 2 * var(--sp-2));
-    margin: var(--sp-2) var(--sp-2) 0;
-    padding: var(--sp-1) var(--sp-2);
-    border: var(--hairline) solid var(--color-primary);
+.photo-tile .adjust,
+.photo-tile .remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-top: var(--hairline) solid var(--color-border-soft);
     border-radius: var(--radius-none);
-    background: var(--color-surface);
-    color: var(--color-primary);
+    background-color: transparent;
+    color: var(--color-muted);
     font-family: var(--font-2);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    font-size: var(--text-label);
-    font-weight: 700;
+    font-size: var(--text-xs);
     cursor: pointer;
-}
-
-.photo-tile .adjust:hover {
-    background: var(--color-primary);
-    color: var(--color-surface);
 }
 
 .photo-tile .adjust:focus-visible {
     outline: 3px solid var(--color-secondary);
-    outline-offset: 2px;
+    outline-offset: -3px;
 }
 
 .photo-tile .photo-framer__cut {
-    margin: var(--sp-2) var(--sp-2) 0;
+    order: -1;
+    grid-column: 1 / -1;
+    margin: var(--sp-2);
 }
 
 .photo-tile .remove {
-    display: block;
-    margin: var(--sp-2);
-    padding: var(--sp-1) var(--sp-2);
-    border: 2px solid var(--color-error);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-brass);
-    color: var(--color-error);
-    font-family: var(--font-2);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    font-size: var(--text-label);
-    font-weight: 700;
-    text-align: center;
-    cursor: pointer;
-    user-select: none;
+    --rise: var(--color-error);
     position: relative;
-    transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.photo-tile .remove:hover {
-    background: var(--color-error);
-    color: var(--color-surface);
+    border-left: var(--hairline) solid var(--color-border-soft);
+    color: var(--color-error);
+    user-select: none;
 }
 
 .photo-tile .remove input {
@@ -129,7 +114,7 @@
 
 .photo-tile .remove:has(input:focus-visible) {
     outline: 3px solid var(--color-secondary);
-    outline-offset: 2px;
+    outline-offset: -3px;
 }
 
 .photo-tile .remove .undo-label {
@@ -137,9 +122,9 @@
 }
 
 .photo-tile .remove:has(input:checked) {
-    border-color: var(--color-primary);
+    --rise: var(--color-primary);
     color: var(--color-surface);
-    background: var(--color-secondary);
+    background-color: var(--color-secondary);
 }
 
 .photo-tile .remove:has(input:checked) .remove-label {
@@ -152,10 +137,6 @@
 
 .photo-tile:has(.remove input:checked) img {
     opacity: 0.35;
-}
-
-.sorting-ghost {
-    opacity: 0.4;
 }
 
 .photo-tile .new-badge {

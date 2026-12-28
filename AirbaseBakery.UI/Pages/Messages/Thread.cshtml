@@ -41,7 +41,7 @@
         <label class="form-label" asp-for="Body">@(started ? "Your reply" : "What would you like to ask?")</label>
         <textarea class="form-control" asp-for="Body" rows="4" maxlength="@ConversationMessage.MaxLength" required></textarea>
         <span asp-validation-for="Body" class="text-danger small"></span>
-        <button type="submit" class="btn btn-primary mt-3">Send</button>
+        <button type="submit" class="m-btn m-btn--fill mt-3"><span class="m-btn__label">Send</span></button>
     </form>
     @if (!Model.IsMine && started)
     {

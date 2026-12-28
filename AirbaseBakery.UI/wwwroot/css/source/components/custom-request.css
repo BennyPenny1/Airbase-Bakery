@@ -3,7 +3,21 @@
     background: var(--color-surface-tint);
     border: var(--hairline) solid var(--color-primary);
     border-radius: var(--radius-none);
+    display: grid;
+    align-items: center;
+    gap: var(--sp-5) var(--sp-10);
+    margin-bottom: var(--sp-5);
     padding: clamp(22px, 3.5vw, 36px);
+}
+
+.custom-req-intro p:last-child {
+    margin-bottom: 0;
+}
+
+@media (min-width: 992px) {
+    .custom-req-intro {
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    }
 }
 
 .custom-req-steps {
@@ -129,20 +143,6 @@
     color: var(--color-surface);
 }
 
-.request-type-note {
-    border: var(--hairline) solid var(--color-primary);
-    padding: var(--sp-3) var(--sp-4);
-    background: var(--color-surface-brass);
-    color: var(--color-primary);
-    font-size: 0.875rem;
-    line-height: 1.5;
-}
-
-.request-type-note--fee {
-    border-color: var(--color-secondary);
-    background: var(--color-surface-tint);
-}
-
 .catalog-req-list {
     display: flex;
     flex-direction: column;
@@ -186,6 +186,6 @@
     }
 
     .catalog-req-row > .qty {
-        margin-left: 64px;
+        margin-left: calc(56px + 2 * var(--hairline) + 1rem); /* under the name, past the photo */
     }
 }

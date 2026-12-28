@@ -36,7 +36,7 @@
                 else
                 {
                     <a class="m-btn-2" asp-page="/CustomRequest" asp-route-reason="catalog">
-                        <span class="m-btn-2__label">Request a custom bake</span>
+                        <span class="m-btn-2__label">Request a bake</span>
                     </a>
                 }
             </div>
@@ -103,17 +103,17 @@
                     <dd class="m-text-6">@(string.IsNullOrWhiteSpace(nextDrop?.PickupDay.Location) ? Model.StoreConfig.CommonPickupLocation : nextDrop.PickupDay.Location)</dd>
                 </div>
                 <div>
-                    <dt class="m-text-4">Available flavors</dt>
+                    <dt class="m-text-4">Available bakes</dt>
                     <dd class="m-text-6">
                         @if (nextDrop is not null)
                         {
                             @if (nextDrop.TotalRemaining is int rem)
                             {
-                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · @rem left</text>
+                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "bake" : "bakes") · @rem left</text>
                             }
                             else
                             {
-                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "flavor" : "flavors") · Open for orders</text>
+                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "bake" : "bakes") · Open for orders</text>
                             }
                         }
                         else
@@ -121,8 +121,8 @@
                             @(Model.TotalLineupCount switch
                             {
                                 0 => "By request",
-                                1 => "1 flavor in our catalog",
-                                int count => $"{count} flavors in our catalog"
+                                1 => "1 bake in our catalog",
+                                int count => $"{count} bakes in our catalog"
                             })
                         }
                     </dd>
@@ -140,7 +140,7 @@
                         }
                         else
                         {
-                            <a class="m-link" asp-page="/CustomRequest" asp-route-reason="next-order">Request a custom bake</a>
+                            <a class="m-link" asp-page="/CustomRequest" asp-route-reason="next-order">Request a bake</a>
                         }
                     </dd>
                 </div>
@@ -170,7 +170,7 @@
             @if (showRequestMode)
             {
                 <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-                    <span class="m-btn__label">Request a custom bake</span>
+                    <span class="m-btn__label">Request a bake</span>
                 </a>
             }
             else if (nextDrop is not null)
@@ -271,7 +271,7 @@
         @if (Model.HasMoreRolls)
         {
             <div class="beans__more">
-                <p class="m-text-3 mb-0 tabular-nums">Showing @Model.TrayRolls.Count of @Model.TotalLineupCount flavors</p>
+                <p class="m-text-3 mb-0 tabular-nums">Showing @Model.TrayRolls.Count of @Model.TotalLineupCount bakes</p>
                 <a class="m-btn-outline" asp-page="/Catalog" asp-route-date="@nextDateIso">
                     See full lineup &rarr;
                 </a>
@@ -281,10 +281,10 @@
     else
     {
         <div class="beans__empty">
-            <p class="m-text mb-3">Our next pickup lineup is being prepared. Request a custom bake@(askForAlerts ? " or sign up for alerts below" : string.Empty).</p>
+            <p class="m-text mb-3">Our next pickup lineup is being prepared. Request a bake@(askForAlerts ? " or sign up for alerts below" : string.Empty).</p>
             <div class="d-flex flex-wrap gap-3">
                 <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-                    <span class="m-btn__label">Request a custom bake</span>
+                    <span class="m-btn__label">Request a bake</span>
                 </a>
                 <a class="m-btn-outline" asp-page="/Catalog">Browse catalog</a>
             </div>
@@ -366,12 +366,10 @@
     </div>
 </section>
 
-<!-- Band 4: Drop Alerts / Next Bake Updates (Surface Parchment Ground) -->
-@if (askForAlerts || Model.Testimonials.Count > 0)
+<!-- Band 4: Drop Alerts, or one review for a customer who already gets them (Surface Parchment Ground) -->
+@if (askForAlerts)
 {
-<section id="refills" class="refills" aria-label="@(askForAlerts ? "Pickup alerts" : "Reviews")">
-    @if (askForAlerts)
-    {
+<section id="refills" class="refills" aria-label="Pickup alerts">
     <div class="refills__top">
         <div class="refills__copy">
             <h2 id="alerts-heading" class="lockup lockup--left" data-8b-motion="lockup">
@@ -431,26 +429,24 @@
             <stamp word-for="Copy.DropAlertsStampWord" top-for="Copy.DropAlertsStampTop" bottom-for="Copy.DropAlertsStampBottom"/>
         </div>
     </div>
-    }
-
-    @if (Model.Testimonials.Count > 0)
-    {
-        <div class="ld-reviews">
-            <h3 class="m-text-3 mb-3">What customers say</h3>
-            <ul class="ld-reviews__list">
-                @foreach (Testimonial testimonial in Model.Testimonials)
-                {
-                    <li class="ld-reviews__item" data-8b-motion="rule">
-                        <blockquote class="m-text-6 mb-1 text-break">&ldquo;@testimonial.Quote&rdquo;</blockquote>
-                        @if (!string.IsNullOrWhiteSpace(testimonial.Attribution))
-                        {
-                            <p class="m-text-3 mb-0 text-break">@testimonial.Attribution</p>
-                        }
-                    </li>
-                }
-            </ul>
-        </div>
-    }
+</section>
+}
+else if (Model.Review is { } review)
+{
+<section class="ld-review" aria-labelledby="review-heading">
+    <h2 id="review-heading" class="visually-hidden">What customers say</h2>
+    <div class="ld-review__line" aria-hidden="true">
+        <span class="ld-review__rule" data-8b-motion="rule"></span>
+        <span class="ld-review__mark" data-8b-motion="stamp">&ldquo;</span>
+        <span class="ld-review__rule" data-8b-motion="rule"></span>
+    </div>
+    <figure class="ld-review__words" data-8b-motion="lockup">
+        <blockquote class="ld-review__quote text-break @(review.Quote.Length > 200 ? "is-long" : null)">@review.Quote</blockquote>
+        @if (!string.IsNullOrWhiteSpace(review.Attribution))
+        {
+            <figcaption class="m-text-3 text-break">@review.Attribution</figcaption>
+        }
+    </figure>
 </section>
 }
 

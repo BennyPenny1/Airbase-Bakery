@@ -10,27 +10,27 @@ public class OrderExtrasTests
 {
     private const string Email = "again@example.com";
 
-    [Test]
-    public async Task OrderAgainFillsTheCartWithWhatIsAvailable()
+    [TestCase(FulfillmentStatuses.Pending, true)]
+    [TestCase(FulfillmentStatuses.NoShow, true)]
+    [TestCase(FulfillmentStatuses.Collected, false)]
+    public async Task APickedUpOrderOffersOnlyItsConfirmationAndAReview(string status, bool canAsk)
     {
         using var factory = new StoreFactory();
         int classic = await factory.SeedProductAsync("Classic", 500);
-        int gone = await factory.SeedProductAsync("Retired", 500, schedule: false);
         HttpClient client = factory.CreateBrowser();
         await client.RegisterAsync(Email);
-        int orderId = await SeedOrderAsync(factory, PaymentStatuses.Paid, (classic, "Classic", 3), (gone, "Retired", 2));
+        int orderId = await SeedOrderAsync(factory, PaymentStatuses.Paid, (classic, "Classic", 3));
+        await factory.WithDbAsync(db => db.Orders.Where(o => o.Id == orderId).ExecuteUpdateAsync(o => o.SetProperty(x => x.FulfillmentStatus, status)));
 
-        using HttpResponseMessage response = await client.PostEmptyFormAsync("/Orders", $"/Orders?handler=OrderAgain&id={orderId}");
+        string html = await client.GetStringAsync("/Orders");
 
-        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        response.Location().Should().Be("/Cart");
-        string cart = await client.GetStringAsync("/Cart");
-        cart.Should().Contain("Classic").And.Contain("Retired").And.Contain("$15.00");
-        cart.Should().Contain("on this pickup date");
+        html.Should().Contain("View confirmation").And.NotContain("Order again");
+        html.Contains("Ask a question").Should().Be(canAsk);
+        html.Contains("Leave a review").Should().Be(!canAsk);
     }
 
     [Test]
-    public async Task CustomersCannotReuseSomeoneElsesOrder()
+    public async Task CustomersCannotGetTheCalendarFileOfSomeoneElsesOrder()
     {
         using var factory = new StoreFactory();
         int classic = await factory.SeedProductAsync("Classic", 500);
@@ -40,8 +40,6 @@ public class OrderExtrasTests
         HttpClient other = factory.CreateBrowser();
         await other.RegisterAsync("other@example.com");
 
-        using HttpResponseMessage again = await other.PostEmptyFormAsync("/Orders", $"/Orders?handler=OrderAgain&id={orderId}");
-        again.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using HttpResponseMessage calendar = await other.GetAsync($"/Orders/Confirmation/{orderId}?handler=Calendar");
         calendar.StatusCode.Should().NotBe(HttpStatusCode.OK);
     }
@@ -60,6 +58,61 @@ public class OrderExtrasTests
         response.Content.Headers.ContentType!.MediaType.Should().Be("text/calendar");
         (await response.Content.ReadAsStringAsync()).Should()
             .Contain("DTSTART;VALUE=DATE:20990101").And.Contain("Classic").And.Contain("END:VCALENDAR");
+    }
+
+    [Test]
+    public async Task MyOrdersShowsTenOnAPage()
+    {
+        using var factory = new StoreFactory();
+        int classic = await factory.SeedProductAsync("Classic", 500);
+        HttpClient client = factory.CreateBrowser();
+        await client.RegisterAsync(Email);
+        for (int i = 0; i < 10; i++)
+        {
+            await SeedOrderAsync(factory, PaymentStatuses.Paid, (classic, "Classic", 1));
+        }
+
+        (await client.GetStringAsync("/Orders")).Should().NotContain("data-grid__pager", "they all fit");
+        await SeedOrderAsync(factory, PaymentStatuses.Paid, (classic, "Classic", 1));
+
+        string first = await client.GetStringAsync("/Orders");
+        first.Split("<article").Should().HaveCount(11);
+        first.Should().Contain("1–10 of 11").And.Contain("Page 1 of 2").And.Contain("?pg=2");
+        string last = await client.GetStringAsync("/Orders?pg=99");
+        last.Split("<article").Should().HaveCount(2);
+        last.Should().Contain("11–11 of 11").And.Contain("?pg=1").And.NotContain("?pg=3");
+    }
+
+    [Test]
+    public async Task PastOrdersStartUnderTheirOwnHeading()
+    {
+        const string heading = ">Past orders</h2>";
+        using var factory = new StoreFactory();
+        int classic = await factory.SeedProductAsync("Classic", 500);
+        HttpClient client = factory.CreateBrowser();
+        await client.RegisterAsync(Email);
+        int upcoming = await SeedOrderAsync(factory, PaymentStatuses.Paid, (classic, "Classic", 1));
+        (await client.GetStringAsync("/Orders")).Should().NotContain(heading, "nothing is over yet");
+
+        int refunded = await SeedOrderAsync(factory, PaymentStatuses.Refunded, (classic, "Classic", 1));
+        string both = await client.GetStringAsync("/Orders");
+        both.Split(heading).Should().HaveCount(2);
+        both.IndexOf(heading, StringComparison.Ordinal).Should()
+            .BeGreaterThan(both.IndexOf($"Order #{upcoming}<", StringComparison.Ordinal))
+            .And.BeLessThan(both.IndexOf($"Order #{refunded}<", StringComparison.Ordinal));
+
+        for (int i = 0; i < 9; i++)
+        {
+            await SeedOrderAsync(factory, PaymentStatuses.Refunded, (classic, "Classic", 1));
+        }
+
+        string later = await client.GetStringAsync("/Orders?pg=2");
+        later.Split("<article").Should().HaveCount(2);
+        later.IndexOf(heading, StringComparison.Ordinal).Should().BeInRange(0, later.IndexOf("<article", StringComparison.Ordinal));
+
+        await factory.WithDbAsync(db => db.Orders.Where(o => o.Id == upcoming)
+            .ExecuteUpdateAsync(o => o.SetProperty(x => x.FulfillmentStatus, FulfillmentStatuses.Collected)));
+        (await client.GetStringAsync("/Orders")).Should().NotContain(heading, "every order is over");
     }
 
     [Test]

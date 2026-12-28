@@ -5,6 +5,7 @@
 @using AirbaseBakery.UI.Controllers
 @model CatalogModel
 @inject AirbaseBakery.UI.Infrastructure.AlertsPrompt Alerts
+@inject StoreCalendar Clock
 @{
     ViewData["OrdersPaused"] = Model.OrdersPaused;
     ViewData["Title"] = "Order";
@@ -34,9 +35,9 @@
 @if (Model.OrdersPaused)
 {
     <div class="alert alert-warning mb-4" role="status">
-        <strong>Online ordering is currently paused.</strong>
-        <span class="ms-1">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</span>
-        <div class="mt-2"><a class="m-link fw-bold" asp-page="/CustomRequest" asp-route-reason="catalog">Request a custom bake</a></div>
+        <strong class="alert__title">Online ordering is currently paused.</strong>
+        <span>@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</span>
+        <div class="mt-2"><a class="m-link fw-bold" asp-page="/CustomRequest" asp-route-reason="catalog">Request a bake</a></div>
     </div>
 }
 
@@ -57,14 +58,14 @@
 
 @if (Model.UpcomingPickups.Count == 0)
 {
-    <section class="panel catalog-empty text-center py-5 mb-4">
-        <icon name="calendar" size="36" class="mb-3" />
+    <section class="panel ld-card text-center py-5 mb-4">
+        <icon name="brand-wings" class="d-block mx-auto mb-3" size="150"/>
         <h2 class="h3 mb-2">No pickup date scheduled yet</h2>
-        <p class="text-muted mx-auto mb-4 text-measure">
-            Request a custom bake, or get an email when a new date opens.
+        <p class="mx-auto mb-4 text-measure">
+            Request a bake, or get an email when a new date opens.
         </p>
-        <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
-            <span class="m-btn__label">Request a custom bake</span>
+        <a class="m-btn align-self-center" asp-page="/CustomRequest" asp-route-reason="catalog">
+            <span class="m-btn__label">Request a bake</span>
         </a>
     </section>
 
@@ -88,7 +89,7 @@
                                     <icon name="brand-mark" class="placeholder-mark"/>
                                 }
                                 <div class="bake-card-badges">
-                                    <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="product.SeasonOn(Model.Today)"/>
+                                    <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="(await Clock.GetSeasonsAsync()).LabelFor(product, Model.Today)"/>
                                     @if (product.IsFavorite)
                                     {
                                         <span class="bake-pill bake-pill-fav">
@@ -116,7 +117,7 @@
                                 }
                                 <div class="mt-auto pt-2">
                                     <a class="m-btn m-btn--block" asp-page="/CustomRequest" asp-route-reason="catalog" asp-route-productId="@product.Id">
-                                        <span class="m-btn__label">Request this flavor</span>
+                                        <span class="m-btn__label">Request this bake</span>
                                     </a>
                                 </div>
                             </div>
@@ -205,15 +206,6 @@ else
                 </a>
             }
         </div>
-
-        @if (!string.IsNullOrWhiteSpace(selected.PickupDay.Location))
-        {
-            <div class="alert alert-info mb-4">
-                <strong>Pick up at @selected.PickupDay.Location</strong>
-                <partial name="_MapLink" model="selected.PickupDay.Location"/>
-                <span class="d-block small mt-1 preserve-linebreaks">@selected.PickupDay.Instructions</span>
-            </div>
-        }
     </section>
 
     <!-- STEP 2: Choose Rolls for Selected Pickup Date -->
@@ -225,18 +217,10 @@ else
             </div>
         </div>
 
-        @if (Model.OtherCartDates.Count > 0)
-        {
-            <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-                <span>Your cart also has bakes for <strong>@string.Join(" and ", Model.OtherCartDates.Select(Format.Date))</strong>. Bakes you add here are for <strong>@Format.Date(selected.PickupDay.Date)</strong> and will be a separate order.</span>
-                <a class="m-btn-outline btn-sm" asp-page="/Cart">View cart</a>
-            </div>
-        }
-
         @if (selected.IsSoldOut && nextOpen is not null)
         {
             <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-                <span><strong>@Format.Date(selected.PickupDay.Date) is sold out.</strong> You can still order for @Format.Date(nextOpen.PickupDay.Date).</span>
+                <span><strong class="alert__title">@Format.Date(selected.PickupDay.Date) is sold out.</strong> You can still order for @Format.Date(nextOpen.PickupDay.Date).</span>
                 <a class="m-btn" asp-page="/Catalog" asp-route-date="@Format.Iso(nextOpen.PickupDay.Date)" asp-fragment="step1-heading"><span class="m-btn__label">See @Format.Day(nextOpen.PickupDay.Date)</span></a>
             </div>
         }
@@ -254,9 +238,9 @@ else
             <article class="request-card">
                 <icon name="custom-roll" size="40"/>
                 <div>
-                    <h3>Custom bake request</h3>
+                    <h3>Bake requests</h3>
                     <p>Want something that isn't on this date? Ask, and I might bake it next.</p>
-                    <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request a custom bake</a>
+                    <a class="m-btn-outline" asp-page="/CustomRequest" asp-route-reason="catalog">Request a bake</a>
                 </div>
             </article>
             @if (nextOpen is not null)

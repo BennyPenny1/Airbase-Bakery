@@ -1,0 +1,19 @@
+@* Model: how many rows there are. Hidden when there are too few to need a second page. *@
+@using AirbaseBakery.UI.Infrastructure
+@model int
+<div class="data-grid__pager" data-grid-pager hidden="@(Model <= DataGrid.PageSize)">
+    <span class="tabular-nums" data-grid-count role="status">1–@Math.Min(DataGrid.PageSize, Model) of @Model.ToString("N0")</span>
+    <label class="data-grid__size">Show
+        <select class="form-select form-select-sm tabular-nums" data-grid-size autocomplete="off" aria-label="Rows on a page">
+            @foreach (int size in DataGrid.PageSizes)
+            {
+                <option>@size</option>
+            }
+        </select>
+    </label>
+    <div class="data-grid__turn" role="group" aria-label="Pages">
+        <button type="button" class="is-back" data-turn="back" aria-label="Previous page"><icon name="chevron-right" size="16"/></button>
+        <span class="data-grid__page tabular-nums" data-grid-page>Page 1 of @(Math.Max(1, (Model + DataGrid.PageSize - 1) / DataGrid.PageSize))</span>
+        <button type="button" data-turn="next" aria-label="Next page"><icon name="chevron-right" size="16"/></button>
+    </div>
+</div>

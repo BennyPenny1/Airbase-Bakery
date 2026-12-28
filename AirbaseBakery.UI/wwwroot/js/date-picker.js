@@ -176,7 +176,7 @@
 
             var clearBtn = document.createElement("button");
             clearBtn.type = "button";
-            clearBtn.className = "ld-dp-action";
+            clearBtn.className = "m-link ld-dp-action";
             clearBtn.textContent = "Clear";
             clearBtn.addEventListener("click", function (e) {
                 e.stopPropagation();
@@ -189,7 +189,7 @@
 
             var todayBtn = document.createElement("button");
             todayBtn.type = "button";
-            todayBtn.className = "ld-dp-action";
+            todayBtn.className = "m-link ld-dp-action";
             todayBtn.textContent = "Today";
             todayBtn.addEventListener("click", function (e) {
                 e.stopPropagation();

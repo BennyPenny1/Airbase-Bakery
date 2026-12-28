@@ -13,7 +13,7 @@ public class CustomRequestTests
     {
         using var factory = new StoreFactory();
 
-        using HttpResponseMessage response = await factory.CreateBrowser()
+        using HttpResponseMessage response = await (await factory.CreateCustomerBrowserAsync())
             .PostFormAsync(
                 "/CustomRequest",
                 new Dictionary<string, string>
@@ -24,11 +24,35 @@ public class CustomRequestTests
     }
 
     [Test]
-    public async Task GuestCanSendARequestAndCannotForgeACustomerId()
+    public async Task GuestsSeeTheOptionsButNeedAnAccountToSend()
+    {
+        using var factory = new StoreFactory();
+        await factory.SeedProductAsync("Classic Roll", 500);
+        HttpClient guest = factory.CreateBrowser();
+
+        (await guest.GetStringAsync("/CustomRequest?reason=date")).Should().Contain("Private pickup").And.Contain("Classic Roll")
+            .And.Contain("Sign in to send a request").And.Contain("Create an account").And.Contain("returnUrl=%2FCustomRequest%3Freason%3Ddate")
+            .And.NotContain("Input.Description").And.NotContain("req-submit-label");
+
+        foreach (string type in new[] { CustomRequestTypes.CustomDate, CustomRequestTypes.CatalogRequest, CustomRequestTypes.CustomBake })
+        {
+            using HttpResponseMessage response = await guest.PostFormAsync("/CustomRequest", new Dictionary<string, string>
+            {
+                ["Input.RequestType"] = type, ["Input.Name"] = "Guest", ["Input.Email"] = "guest@example.com",
+                ["Input.Description"] = "Cake", ["Input.ApproximateDate"] = "2099-01-02"
+            });
+            response.Location().Should().StartWith("/Identity/Account/Login?returnUrl=%2FCustomRequest");
+        }
+
+        (await factory.QueryDbAsync(async db => await db.CustomRequests.CountAsync() + await db.NextOrderRequests.CountAsync())).Should().Be(0);
+    }
+
+    [Test]
+    public async Task ACustomerCannotForgeACustomerId()
     {
         using var factory = new StoreFactory();
 
-        using HttpResponseMessage response = await factory.CreateBrowser()
+        using HttpResponseMessage response = await (await factory.CreateCustomerBrowserAsync())
             .PostFormAsync(
                 "/CustomRequest",
                 new Dictionary<string, string>
@@ -39,7 +63,7 @@ public class CustomRequestTests
 
         response.Location().Should().StartWith("/CustomRequestSent?conversation=");
         CustomRequest saved = await factory.QueryDbAsync(db => db.CustomRequests.SingleAsync());
-        saved.CustomerId.Should().BeNull();
+        saved.CustomerId.Should().NotBeNullOrEmpty().And.NotBe("forged");
         saved.ApproximateDate.Should().Be(new DateOnly(2030, 1, 2));
     }
 

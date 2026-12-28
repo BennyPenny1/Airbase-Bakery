@@ -1,6 +1,7 @@
 @page
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
+@using AirbaseBakery.UI.Infrastructure
 @model AirbaseBakery.UI.Pages.Owner.IngredientPricesModel
 @{
     ViewData["Title"] = "Ingredient prices";
@@ -10,10 +11,62 @@
 <partial name="_OwnerNav"/>
 @if (!ViewData.ModelState.IsValid)
 {
-    <div class="alert alert-danger mb-4" role="alert">Not saved yet. Fix the parts marked in red, then save again.</div>
+    <div class="alert alert-danger mb-4" role="alert"><strong class="alert__title">Not saved yet.</strong> Fix the parts marked in red, then save again.</div>
 }
 
-<section class="panel" aria-labelledby="prices-heading">
+@{
+    async Task PriceRow(int i)
+    {
+        IngredientPricesModel.PriceInput row = Model.Prices[i];
+        <tr class="price-row" data-price-row="@row.Name" data-name="@row.Name" data-aisle="@row.Category" data-price="@IngredientPricesModel.Number(row.Price, "0.00")"
+            data-words="@row.Name @row.Category" data-kind="@(row.Price is null ? "none" : "")">
+            <th scope="row" class="price-name">
+                <strong class="text-break">@row.Name</strong>
+                <input type="hidden" name="Prices[@i].Name" value="@row.Name"/>
+                @if (row.CantCompareWith is not null)
+                {
+                    <div class="small text-danger">Recipes use @row.CantCompareWith, so this price can't be used. Try another unit.</div>
+                }
+            </th>
+            <td class="price-aisle">
+                <label class="price-label" for="aisle-@i">Aisle</label>
+                <select class="form-select form-select-sm" id="aisle-@i" name="Prices[@i].Category">
+                    @foreach (string category in IngredientCategories.All)
+                    {
+                        <option value="@category" selected="@(category == row.Category)">@category</option>
+                    }
+                </select>
+            </td>
+            <td>
+                <label class="price-label" for="amount-@i">Package</label>
+                <input class="form-control form-control-sm tabular-nums" id="amount-@i" name="Prices[@i].Amount" type="number" step="any" min="0.001" max="100000"
+                       inputmode="decimal" value="@IngredientPricesModel.Number(row.Amount, "0.###")" data-price-field="amount"/>
+                <span asp-validation-for="Prices[i].Amount" class="text-danger small"></span>
+            </td>
+            <td>
+                <label class="price-label" for="unit-@i">Unit</label>
+                <select class="form-select form-select-sm" id="unit-@i" name="Prices[@i].Unit" data-price-field="unit">
+                    <option value=""></option>
+                    @foreach (string unit in Measures.Units)
+                    {
+                        <option value="@unit" selected="@(unit == row.Unit)">@unit</option>
+                    }
+                </select>
+                <span asp-validation-for="Prices[i].Unit" class="text-danger small"></span>
+            </td>
+            <td>
+                <label class="price-label" for="price-@i">Price</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">$</span>
+                    <input class="form-control tabular-nums" id="price-@i" name="Prices[@i].Price" type="number" step="0.01" min="0" max="1000"
+                           inputmode="decimal" value="@IngredientPricesModel.Number(row.Price, "0.00")" data-price-field="price"/>
+                </div>
+                <span asp-validation-for="Prices[i].Price" class="text-danger small"></span>
+            </td>
+        </tr>
+    }
+}
+<section class="panel" id="prices" data-grid aria-labelledby="prices-heading">
     @if (Model.Prices.Count == 0)
     {
         <h2 id="prices-heading" class="h5 mb-1">What you pay</h2>
@@ -22,11 +75,16 @@
     }
     else
     {
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="data-grid__bar mb-3">
             <h2 id="prices-heading" class="h5 mb-0">What you pay</h2>
+            <select class="form-select form-select-sm" data-grid-filter autocomplete="off" aria-label="Show only some ingredients">
+                <option value="">All ingredients</option>
+                <option value="none">No price yet</option>
+            </select>
+            <input type="search" class="form-control form-control-sm" data-grid-search autocomplete="off" placeholder="Search" aria-label="Search ingredients"/>
             @if (Model.CanReadPhotos)
             {
-                <button type="button" class="btn btn-outline-primary" data-receipt-pick>Fill in from a receipt with AI</button>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-receipt-pick>Fill in from a receipt with AI</button>
                 <input type="file" accept="image/jpeg,image/png" aria-label="Receipt photo" data-receipt-photo hidden/>
             }
             else
@@ -37,67 +95,44 @@
         <p class="receipt-status mb-3" role="status" data-receipt-status></p>
 
         <form method="post" id="prices-form" data-prices-form data-warn-unsaved>
-            <div class="price-row price-head" aria-hidden="true">
-                <span>Ingredient</span>
-                <span>Aisle</span>
-                <span>Package</span>
-                <span>Unit</span>
-                <span>Price</span>
+            <div class="table-responsive">
+                <table class="table mb-0 price-table" data-page-size="@DataGrid.PageSize">
+                    <thead>
+                    <tr>
+                        <partial name="Partials/_GridHead" model='new GridHead("name", "Ingredient", Chosen: true, Rising: true)'/>
+                        <partial name="Partials/_GridHead" model='new GridHead("aisle", "Aisle", "price-table__aisle")'/>
+                        <th scope="col" class="price-table__amount">Package</th>
+                        <th scope="col" class="price-table__unit">Unit</th>
+                        <partial name="Partials/_GridHead" model='new GridHead("price", "Price", "price-table__price", BiggestFirst: true)'/>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @for (int i = 0; i < Math.Min(DataGrid.PageSize, Model.Prices.Count); i++)
+                    {
+                        await PriceRow(i);
+                    }
+                    </tbody>
+                </table>
             </div>
-            @for (int i = 0; i < Model.Prices.Count; i++)
-            {
-                IngredientPricesModel.PriceInput row = Model.Prices[i];
-                <div class="price-row" role="group" aria-label="@row.Name" data-price-row="@row.Name">
-                    <div class="price-name">
-                        <strong class="text-break">@row.Name</strong>
-                        <input type="hidden" name="Prices[@i].Name" value="@row.Name"/>
-                        @if (row.CantCompareWith is not null)
-                        {
-                            <div class="small text-danger">Recipes use @row.CantCompareWith, so this price can't be used. Try another unit.</div>
-                        }
-                    </div>
-                    <div class="price-aisle">
-                        <label class="price-label" for="aisle-@i">Aisle</label>
-                        <select class="form-select form-select-sm" id="aisle-@i" name="Prices[@i].Category">
-                            @foreach (string category in IngredientCategories.All)
-                            {
-                                <option value="@category" selected="@(category == row.Category)">@category</option>
-                            }
-                        </select>
-                    </div>
-                    <div>
-                        <label class="price-label" for="amount-@i">Package</label>
-                        <input class="form-control form-control-sm tabular-nums" id="amount-@i" name="Prices[@i].Amount" type="number" step="any" min="0.001" max="100000"
-                               inputmode="decimal" value="@IngredientPricesModel.Number(row.Amount, "0.###")" data-price-field="amount"/>
-                        <span asp-validation-for="Prices[i].Amount" class="text-danger small"></span>
-                    </div>
-                    <div>
-                        <label class="price-label" for="unit-@i">Unit</label>
-                        <select class="form-select form-select-sm" id="unit-@i" name="Prices[@i].Unit" data-price-field="unit">
-                            <option value=""></option>
-                            @foreach (string unit in Measures.Units)
-                            {
-                                <option value="@unit" selected="@(unit == row.Unit)">@unit</option>
-                            }
-                        </select>
-                        <span asp-validation-for="Prices[i].Unit" class="text-danger small"></span>
-                    </div>
-                    <div>
-                        <label class="price-label" for="price-@i">Price</label>
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text">$</span>
-                            <input class="form-control tabular-nums" id="price-@i" name="Prices[@i].Price" type="number" step="0.01" min="0" max="1000"
-                                   inputmode="decimal" value="@IngredientPricesModel.Number(row.Price, "0.00")" data-price-field="price"/>
-                        </div>
-                        <span asp-validation-for="Prices[i].Price" class="text-danger small"></span>
-                    </div>
-                </div>
-            }
-            <button type="submit" class="btn btn-primary mt-4">Save prices</button>
+            <template data-grid-older>
+                <table>
+                    <tbody>
+                    @for (int i = DataGrid.PageSize; i < Model.Prices.Count; i++)
+                    {
+                        await PriceRow(i);
+                    }
+                    </tbody>
+                </table>
+            </template>
+            <partial name="Partials/_GridPager" model="Model.Prices.Count"/>
+            <div class="save-bar">
+                <button type="submit" class="btn btn-primary">Save prices</button>
+            </div>
         </form>
     }
 </section>
 
 @section Scripts {
+    <script src="~/js/data-grid.js" asp-append-version="true"></script>
     <script src="~/js/ingredient-prices.js" asp-append-version="true" defer></script>
 }

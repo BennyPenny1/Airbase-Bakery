@@ -118,6 +118,19 @@ public sealed class StripeRefunds(
             }
         }
 
+        // A later order for the date paid back some of this one's offer, so the amounts only add up in this order.
+        if (!order.IsMoneyGone && !order.IsCustomOrder)
+        {
+            List<Order> later = await db.Orders.AsNoTracking().Include(o => o.Items)
+                .Where(o => o.Id > order.Id && o.CustomerId == order.CustomerId && o.PickupDate == order.PickupDate && !o.IsCustomOrder &&
+                            (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding))
+                .OrderByDescending(o => o.Id).ToListAsync(cancellationToken);
+            if (later.FirstOrDefault(o => o.OfferChangeCents > 0) is { } changed)
+            {
+                return new RefundResult(false, $"Order #{changed.Id} changed the offer on this one. Cancel #{changed.Id} first, then this one.");
+            }
+        }
+
         string? cleanReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         if (cleanReason?.Length > MaxReasonLength)
         {

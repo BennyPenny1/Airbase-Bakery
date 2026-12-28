@@ -25,6 +25,24 @@
 }
 
 @font-face {
+    font-family: "Brygada 1918";
+    font-style: italic;
+    font-weight: 400 600;
+    font-display: swap;
+    src: url("../fonts/brygada-1918-latin-ext-italic.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Brygada 1918";
+    font-style: italic;
+    font-weight: 400 600;
+    font-display: swap;
+    src: url("../fonts/brygada-1918-latin-italic.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
     font-family: "Instrument Sans";
     font-style: normal;
     font-weight: 600 700;
@@ -131,7 +149,9 @@
     --color-border-soft: color-mix(in srgb, var(--color-primary) 26%, var(--color-surface));
     --color-scrim: color-mix(in srgb, var(--color-primary) 58%, transparent);
     --color-error: #8C2D2D;
-    --color-error-bg: color-mix(in srgb, #8C2D2D 8%, var(--color-surface));
+    --color-error-bg: color-mix(in srgb, var(--color-error) 8%, var(--color-surface));
+    /* Money that went out, and any amount below zero */
+    --color-cost: var(--color-error);
 
     /* Locked Typography (Little Drum — 3 families max) */
     --font-1: "Brygada 1918", "Brygada 1918 Fallback", Georgia, serif;
@@ -266,6 +286,7 @@ html:root {
 
 /* Primary outlined brass button — fills from bottom on hover */
 .m-btn {
+    --rise: var(--color-secondary);
     position: relative;
     display: inline-flex;
     white-space: nowrap;
@@ -276,7 +297,7 @@ html:root {
     padding: 0.55rem 1rem 0.5rem;
     border: var(--hairline) solid var(--color-secondary);
     border-radius: var(--radius-none);
-    background: transparent;
+    background-color: transparent;
     color: var(--color-secondary);
     font-family: var(--font-2);
     font-size: 0.9375rem;
@@ -286,20 +307,6 @@ html:root {
     text-transform: uppercase;
     text-decoration: none;
     cursor: pointer;
-    isolation: isolate;
-    overflow: hidden;
-    transition: opacity 0.2s ease, border-color 0.2s ease;
-}
-
-.m-btn::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--color-secondary);
-    transform: scaleY(0);
-    transform-origin: 50% 100%;
-    transition: transform 0.45s cubic-bezier(0.6, 0, 0.2, 1);
 }
 
 .m-btn__label {
@@ -308,21 +315,6 @@ html:root {
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
-    transition: color 0.3s ease;
-}
-
-@media (hover: hover) {
-    .m-btn:hover:not(:disabled):not(.is-disabled)::before {
-        transform: scaleY(1);
-    }
-
-    .m-btn:hover:not(:disabled):not(.is-disabled) {
-        color: var(--color-surface);
-    }
-
-    .m-btn:hover:not(:disabled):not(.is-disabled) .m-btn__label {
-        color: var(--color-surface);
-    }
 }
 
 .m-btn:focus-visible {
@@ -339,12 +331,9 @@ html:root {
 
 /* The one step that matters most on a page, such as paying. */
 .m-btn--fill {
-    background: var(--color-secondary);
+    background-color: var(--color-secondary);
     color: var(--color-surface);
-}
-
-.m-btn--fill::before {
-    background: var(--color-primary);
+    --rise: var(--color-primary);
 }
 
 .m-btn--block {
@@ -354,6 +343,8 @@ html:root {
 
 /* Light outlined button for dark (primary / secondary) grounds */
 .m-btn-2 {
+    --rise: var(--color-surface);
+    --rise-ink: var(--color-primary);
     position: relative;
     display: inline-flex;
     white-space: nowrap;
@@ -364,7 +355,7 @@ html:root {
     padding: 0.55rem 1rem 0.5rem;
     border: var(--hairline) solid currentColor;
     border-radius: var(--radius-none);
-    background: transparent;
+    background-color: transparent;
     color: var(--color-surface);
     font-family: var(--font-2);
     font-size: 0.9375rem;
@@ -374,19 +365,6 @@ html:root {
     text-transform: uppercase;
     text-decoration: none;
     cursor: pointer;
-    isolation: isolate;
-    overflow: hidden;
-}
-
-.m-btn-2::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--color-surface);
-    transform: scaleY(0);
-    transform-origin: 50% 100%;
-    transition: transform 0.45s cubic-bezier(0.6, 0, 0.2, 1);
 }
 
 .m-btn-2__label {
@@ -395,21 +373,6 @@ html:root {
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
-    transition: color 0.3s ease;
-}
-
-@media (hover: hover) {
-    .m-btn-2:hover:not(:disabled):not(.is-disabled)::before {
-        transform: scaleY(1);
-    }
-
-    .m-btn-2:hover:not(:disabled):not(.is-disabled) {
-        color: var(--color-primary);
-    }
-
-    .m-btn-2:hover:not(:disabled):not(.is-disabled) .m-btn-2__label {
-        color: var(--color-primary);
-    }
 }
 
 .m-btn-2:focus-visible {
@@ -436,7 +399,7 @@ html:root {
     padding: 0.55rem 1rem 0.5rem;
     border: var(--hairline) solid var(--color-primary);
     border-radius: var(--radius-none);
-    background: transparent;
+    background-color: transparent;
     color: var(--color-primary);
     font-family: var(--font-2);
     font-size: 0.9375rem;
@@ -446,30 +409,6 @@ html:root {
     text-transform: uppercase;
     text-decoration: none;
     cursor: pointer;
-    isolation: isolate;
-    overflow: hidden;
-    transition: color 0.3s ease, background-color 0.3s ease;
-}
-
-.m-btn-outline::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--color-primary);
-    transform: scaleY(0);
-    transform-origin: 50% 100%;
-    transition: transform 0.45s cubic-bezier(0.6, 0, 0.2, 1);
-}
-
-@media (hover: hover) {
-    .m-btn-outline:hover:not(:disabled):not(.is-disabled)::before {
-        transform: scaleY(1);
-    }
-
-    .m-btn-outline:hover:not(:disabled):not(.is-disabled) {
-        color: var(--color-surface);
-    }
 }
 
 .m-btn-outline:focus-visible {
@@ -484,20 +423,57 @@ html:root {
     pointer-events: none;
 }
 
-/* Underlined hairline link */
-.m-link {
-    color: inherit;
-    text-decoration: none;
-    background-image: linear-gradient(currentColor, currentColor);
+/* Every square button: on hover its second color rises from the bottom. A button names its colors with --rise and
+   --rise-ink (navy and cream unless it says otherwise), sets its own with background-color, never the `background`
+   shorthand, and is listed here. */
+:is(.m-btn, .m-btn-2, .m-btn-outline, .btn:not(.btn-link), .seg-btn, .chip, .qty button, .data-grid__turn button,
+    .pickup-bar__steps a, .pack-item__step, .cart-quick-add-btn, .photo-tile .adjust, .photo-tile .remove, .row-delete,
+    .ld-dp-nav-btn, .ld-inline-bar-btn, .ld-inline-save-btn, .ld-inline-cancel-btn, .season-switch, .owner-photo-edit-link,
+    .bake-calendar .fc-button) {
+    background-image: linear-gradient(var(--rise, var(--color-primary)) 0 0);
     background-repeat: no-repeat;
-    background-position: 100% 100%;
-    background-size: 100% var(--hairline);
-    padding-bottom: 0.15em;
-    transition: background-size 0.45s cubic-bezier(0.6, 0, 0.2, 1), color 0.25s ease;
+    background-position: 50% 100%;
+    background-size: 100% 0;
+    transition: background-size 0.45s cubic-bezier(0.6, 0, 0.2, 1), color 0.3s ease, border-color 0.3s ease, opacity 0.2s ease;
 }
 
 @media (hover: hover) {
-    .m-link:hover {
+    :is(.m-btn, .m-btn-2, .m-btn-outline, .btn:not(.btn-link), .seg-btn, .chip, .qty button, .data-grid__turn button,
+        .pickup-bar__steps a, .pack-item__step, .cart-quick-add-btn, .photo-tile .adjust, .photo-tile .remove, .row-delete,
+        .ld-dp-nav-btn, .ld-inline-bar-btn, .ld-inline-save-btn, .ld-inline-cancel-btn, .season-switch, .owner-photo-edit-link,
+        .bake-calendar .fc-button):hover:not(:disabled, .disabled, .is-disabled, [aria-disabled="true"]) {
+        background-size: 100% 100%;
+        border-color: var(--rise, var(--color-primary));
+        color: var(--rise-ink, var(--color-surface));
+    }
+
+    /* Bootstrap would switch the color underneath at once. */
+    .btn:hover:not(.active, .show, :active) {
+        background-color: var(--bs-btn-bg);
+    }
+}
+
+/* Every text link, and every button that looks like one: a hairline under the words that slips away on hover, then
+   draws itself back in. In a link that is a whole row, put it on the words; the row then moves it. */
+.m-link {
+    color: inherit;
+    padding-bottom: 0.15em;
+}
+
+.m-link,
+.btn.btn-link {
+    text-decoration: none;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-position: 100% var(--line-y, 100%);
+    background-size: 100% var(--hairline);
+    transition: background-size 0.45s cubic-bezier(0.6, 0, 0.2, 1), color 0.25s ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .m-link:hover,
+    a:hover .m-link,
+    .btn.btn-link:hover {
         background-size: 0% var(--hairline);
         animation: m-link-draw 0.5s cubic-bezier(0.6, 0, 0.2, 1) 0.45s forwards;
     }
@@ -505,11 +481,11 @@ html:root {
 
 @keyframes m-link-draw {
     from {
-        background-position: 0 100%;
+        background-position: 0 var(--line-y, 100%);
         background-size: 0% var(--hairline);
     }
     to {
-        background-position: 0 100%;
+        background-position: 0 var(--line-y, 100%);
         background-size: 100% var(--hairline);
     }
 }

@@ -125,7 +125,7 @@ Three colours do all the work, and the page never adds a fourth.
 - **Cream `#FBF6EC` (`--color-surface`, `--color-on-primary`, `--color-on-secondary`)**: the paper ground of the site, plus text and rules on navy and cinnamon, and the hover fill of light buttons.
 - **Cinnamon `#A34E24` (`--color-secondary`)**: kicker labels, outlined buttons, highlight figures, the ground of the 4-step ordering section, the active cinnamon roll row, and the active sidebar navigation link.
 
-Sections alternate cream, navy and cinnamon, so scrolling reads as a stack of ruled bakery tickets. Minimal system error styling is reserved strictly for form validation errors and destructive alerts.
+Sections alternate cream, navy and cinnamon, so scrolling reads as a stack of ruled bakery tickets. Red has two jobs and a token for each: `--color-error` for form errors and destructive alerts, and `--color-cost` for money that went out or fell below zero. Cinnamon never means a cost.
 
 ## Typography
 
@@ -141,6 +141,21 @@ Storefront sections run full width with no centered container; other pages and t
 
 Tables sit in `.table-responsive`, which scrolls sideways inside its own box. Add `.stack-table` to a table whose rows should wrap on phones instead, so the buttons at the end stay in view.
 
+A long list of cards, such as My orders, shows 10 a page too, with `Partials/_ListPager` across the bottom.
+
+A table that can grow long, or that is worth sorting, is a **data grid**: 10 rows a page, with "Page 2 of 6" between a back and a next button and a quiet "Show 10" beside it to see more at once, sorted by clicking a heading. "Every sale and cost" on Financials, the testimonials, All orders, ingredient prices, and the two lists on Notifications are the examples. To make one:
+
+1. Wrap it in `<section data-grid id="...">` and give the table `data-page-size="@DataGrid.PageSize"`. Rows past the first page go in `<template data-grid-older>`. Load `data-grid.js` on the page.
+2. Make each sortable heading with `Partials/_GridHead`, and give every row its value as `data-{key}`, blank when it isn't known. Put `Partials/_GridPager` under the table.
+   A list that starts from the smallest, or from what still has to be done, has its chosen heading `Rising`. A link to one row (`#order-12`) opens the page it is on.
+3. If it helps, add a `[data-grid-filter]` select and a `[data-grid-search]` box in a `.data-grid__bar` above.
+4. Rows can hold boxes to type in, with one form around the table and one Save: it sends every page. Give those rows `data-words` for the search.
+5. If comparing sizes matters, put a `.data-grid__measure` bar under each row's name, with `DataGrid.BarWidth`. It follows the column the table is sorted by.
+
+The sorted heading and the biggest bar are cinnamon, the other bars navy, and that column's numbers are bold. Write money and percentages with `DataGrid.Amount` and `DataGrid.Percent`: below zero they get a minus and turn red. A cost column uses `DataGrid.Cost`, so money that went out always looks that way, and costs are red in the month graph too. Nothing else in the table competes with them. Don't add a dropdown that sorts too, or a choice the page already offers, such as the dates.
+
+Views of one page are switched with `.segmented-control`, joined boxes with the open one filled in navy, even when there are only two. To switch between a graph and a table in one card, use its buttons with `data-views`, `data-view-button` and `data-view` (see "Month by month" on Financials). Links and separate buttons are for going somewhere or doing something. Two things that don't belong together get their own pages instead of a switch.
+
 ## Elevation & Depth
 
 There are no shadows. Depth comes from color fields that change from section to section, sticky layers and offset outlines.
@@ -155,15 +170,33 @@ There is no animation library. All of it is in `wwwroot/css/motion.css`: heading
 
 The homepage lineup follows the middle of the screen and nothing else: no hover, no focus. The picture is `position: sticky` with its center on that line, docks at the first and last rows, and makes one turn while it travels between them. The row crossing the line is lit with a deeper ground, a cinnamon name and a heavy rule. Photos are a stack in roll order; the script opens every photo up to the current one, so each opens over the one before it and closes again on the way back. Rows are never shorter than the docked picture.
 
+Small movements, such as underlines, button fills and fold-outs, use `cubic-bezier(0.6, 0, 0.2, 1)` for 0.35 to 0.45 seconds. Color changes take 0.2 to 0.3 seconds with a plain `ease`.
+
+The homepage asks people to turn on pickup alerts. A customer who already gets them sees one approved review there instead, picked at random: a cinnamon quotation mark breaking a hairline, and the quote centered under it in Brygada italic.
+
 With reduced motion on, nothing moves and every section shows its finished layout. Browsers without scroll-driven animations skip those scenes only.
 
 ## Components
 
 - **`.m-btn`**: transparent with a cinnamon border and text; a cinnamon fill rises on hover. **`.m-btn-2`** is the cream version for dark grounds, **`.m-btn-outline`** the navy one. Forms and owner tools use Bootstrap's `.btn`, restyled in `components/buttons.css`. One filled button per task: the thing to click next.
+- **Every square button fills the same way.** On hover its second color rises from the bottom in 0.45 seconds. The effect is written once, in `tokens.css`. Start from `.btn` or `.m-btn`; a button with its own look is added to that list, sets its colors with `background-color` and names the hover ones with `--rise` and `--rise-ink`. Navy turns cinnamon, cinnamon turns navy, an outline fills with its own color, and delete turns red. Never write a separate hover color.
 - **Dropdowns**: a plain `<select class="form-select">`. Its open list is styled once in `components/forms.css` (Chrome and Edge; other browsers show their own list), so pages never style options.
 - **Photo uploads** in owner tools add `data-frame="4/3"` (the shape the site shows it in), which opens the shared framing popup (`photo-framer.js`). A photo keeps that one shape at every screen size, on the site, in previews and in emails: where space is short, make the whole photo smaller, never give it another `aspect-ratio`, `max-height` or fixed height. A list of photos to reuse adds `data-frame-into="#file-input"`, so a photo from elsewhere is framed for its new place. **Sliders** are `.form-range`, styled in `components/forms.css`.
+- **Fold-outs** (every `<details>`, from `components/fold.css` and `site.js`): a cinnamon `+` before the words. In 0.35 seconds, on the site's own curve, it turns into a `–` while the rest slides open and fades in, and back again when it shuts. With reduced motion on, it opens at once. Leave its room on the left, and don't underline the words. Only a button or a "Change" link inside a sentence goes without, with `class="no-fold"`. The contact page questions keep their round plus on the right. When only one of a set should be open, such as the pickup dates in the cart, give them the same `data-one-open`. A navy bar can be the summary; its plus is then the surface color.
+- **A list she types** (a recipe's steps, `_RecipeText`): a numbered row for each, with the `☰` handle on the left, a box that grows with the text, a trash button, and "+ Add step" underneath. Enter starts the next row, and a pasted list becomes one row a line. Never one big box that counts lines.
+- **Reordering**: drag and drop, and nothing else. Whatever can be put in another order has a `☰` handle (`Partials/_DragHandle`) as the first thing on its left, on phones too. Never add up and down arrows, or "Move up" buttons. Put `data-reorder` on the list and load `Sortable.min.js` and `reorder.js`; it saves after each move. Never explain it on the page: everyone knows the handle. It also works with the arrow keys for people who can't drag.
+- **Notices** (`.alert`, from `components/status.css`): a tinted box with a 1.5px border in the same color, no icon and no side stripe. `.alert-info` (navy) is good to know, `.alert-warning` (cinnamon) needs attention, `.alert-danger` (red) went wrong. Start with a short `<strong class="alert__title">` in that color; the rest is navy, and one short sentence can go without a title. Use one only for something that matters right now. Don't put how something works in a notice, or say again what the page already says.
+- **`.ruled-card`** (`components/ruled-card.css`): one bordered card for a long owner form, such as a bake or a season. Hairlines divide it into `__row`s, and into `__halves` with two `__cell`s that carry about as much each, so neither side runs on alone. A setting that turns on or off is a `__head`: its name and a few words on the left, its switch on the right. The same head works in a plain panel, so every switch looks alike.
+- **`.save-bar`**: a hairline with the button that saves on the left, at the end of an owner form. Cancel, or a short note, comes after it.
+- **Finishing a task**: on shop pages, the button that sends or saves is `.m-btn .m-btn--fill` (cinnamon). In the owner tools it is `.btn-primary` (navy).
+- **Nothing here yet**: `.panel .ld-card`, centered, with the wings, one heading, one sentence and at most a button or two (`.align-self-center`, so it doesn't stretch).
+- **How it went** (paid, sent, unsubscribed): the title is `.result-title`.
+- **`.bakes-line`**: the bakes someone ordered or asked for, on one line as plain text, never as badges.
+- **Codes** (`<code>`): in the site's own font, never monospace.
 - **Icon buttons**: pills for the bag and Menu; a circle of navy rises on hover.
 - **Menu links**: small uppercase labels with an underline that draws; the current page is cinnamon and bold.
+- **Link or button**: two things are fixed, on owner and customer pages alike. What takes you to another section of the menu is a text link. What does something, such as Remove or Delete, is a button: `btn btn-outline-danger btn-sm` for those two, `btn btn-outline-primary btn-sm` for the other small ones. One that repeats on every row of a list, such as Have it on the shopping list, or that is only a small extra, such as Adjust this photo, uses the quiet outline, `btn btn-outline-secondary btn-quiet btn-sm`. Everything between, such as going somewhere in the same section or on the same page, is a judgment call, not a rule: lean toward a link, and use a button where a link doesn't look right. Both are fine, so don't change one to the other just to match this line. Already settled: in a table, the name is plain text and Edit is a button at the end of the row; Leave a review and the jump buttons on Content & photos are buttons.
+- **Text links** (`.m-link`, written once in `tokens.css`): the words keep their color, with a 1.5px line under them. On hover the line slips away to nothing, then draws itself back in. Never use it, or `.btn-link`, for a button that does something. A link in a row with buttons is `m-link small link-tap`, which makes it as easy to tap as they are. In a link that is a whole row, put `.m-link` on its name. No page gives a link an underline or a hover color of its own.
 - **`.status-pill`** with `.status-{Status}`: one short state, such as Paid or Ready.
 - **`<stamp>`**: one word in a ruled box inside a ring.
 

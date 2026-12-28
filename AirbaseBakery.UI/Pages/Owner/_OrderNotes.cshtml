@@ -1,0 +1,22 @@
+@using AirbaseBakery.Core.Models
+@model Order
+@* What the customer wrote on one order: a line for each bake, then the one for everything. *@
+@if (Model.AllNotes is not null)
+{
+    <ul class="note-lines small" aria-label="Customer notes">
+        @foreach (OrderItem item in Model.Bakes.Where(i => i.Notes.Any()))
+        {
+            <li>
+                <strong>@item.ProductName</strong>
+                @foreach (var note in item.Notes)
+                {
+                    <span>@(note.Quantity < item.Quantity ? $"{note.Quantity} of them: " : null)@note.Text</span>
+                }
+            </li>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.CustomerNotes))
+        {
+            <li><strong>Whole order</strong> <span class="preserve-linebreaks">@Model.CustomerNotes</span></li>
+        }
+    </ul>
+}

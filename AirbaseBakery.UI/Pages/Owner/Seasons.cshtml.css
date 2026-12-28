@@ -1,0 +1,14 @@
+/* On a phone each season is its name with Edit across from it, and the rest below. */
+@media (max-width: 767.98px) {
+    .season-name {
+        flex: 1 1 60%;
+    }
+
+    .season-name ~ td {
+        order: 2;
+    }
+
+    .season-name ~ .season-edit {
+        order: 1;
+    }
+}

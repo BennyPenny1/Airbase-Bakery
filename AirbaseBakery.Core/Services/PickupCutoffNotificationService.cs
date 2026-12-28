@@ -67,9 +67,9 @@ public sealed class PickupCutoffNotificationService(
         TimeProvider clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
         DateOnly today = calendar.Today;
+        await TryAsync("follow the seasons", () => scope.ServiceProvider.GetRequiredService<SeasonArchive>().FollowAsync(cancellationToken));
         await TryAsync("confirm missed payments", () => scope.ServiceProvider.GetRequiredService<StripeWebhook>().ConfirmMissedPaymentsAsync(cancellationToken));
         await TryAsync("finish refunds", () => scope.ServiceProvider.GetRequiredService<StripeRefunds>().FinishInterruptedAsync(cancellationToken));
-        await TryAsync("release holds", () => scope.ServiceProvider.GetRequiredService<CheckoutHolds>().ReleaseAbandonedAsync(cancellationToken));
         await TryAsync("expire prices", () => CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken));
         await TryAsync("remove old requests", () => scope.ServiceProvider.GetRequiredService<AccountData>().RemoveOldRequestsAsync(cancellationToken));
         await TryAsync("retry emails", () => notifications.RetryUnsentConfirmationsAsync(today, publicOrigin, cancellationToken));

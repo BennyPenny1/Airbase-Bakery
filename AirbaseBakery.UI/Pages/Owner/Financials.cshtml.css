@@ -55,7 +55,8 @@
     opacity: 0.35;
 }
 
-.finance-flow ::deep .flow-tip {
+.finance-flow ::deep .flow-tip,
+.finance-trend ::deep .flow-tip {
     position: absolute;
     top: 0;
     left: 0;
@@ -67,7 +68,8 @@
     pointer-events: none;
 }
 
-.finance-flow ::deep .flow-tip strong {
+.finance-flow ::deep .flow-tip strong,
+.finance-trend ::deep .flow-tip strong {
     display: block;
     font-variant-numeric: lining-nums;
 }
@@ -77,6 +79,125 @@
     .finance-flow ::deep .flow-node {
         transition: fill-opacity 0.15s, opacity 0.15s;
     }
+
+    .finance-trend ::deep .trend-column {
+        transition: opacity 0.15s;
+    }
+}
+
+/* The two graphs under the picture, drawn by finance-trends.js in the same way and the same colors. */
+.finance-trend {
+    position: relative;
+    min-height: 18rem;
+    background: var(--color-surface);
+    font-family: var(--font-2);
+    font-size: var(--text-xs);
+    forced-color-adjust: none;
+}
+
+.finance-trend ::deep svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+}
+
+.finance-trend ::deep text {
+    fill: var(--color-on-surface);
+    font-variant-numeric: lining-nums;
+}
+
+.finance-trend ::deep .trend-faint {
+    fill: var(--color-muted);
+}
+
+.finance-trend ::deep .trend-strong {
+    font-weight: 700;
+}
+
+/* Below zero, as in the tables */
+.finance-trend ::deep .trend-negative {
+    fill: var(--color-cost);
+}
+
+.finance-trend ::deep .trend-line {
+    stroke: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+}
+
+.finance-trend ::deep .trend-zero {
+    stroke: var(--color-muted);
+}
+
+.finance-trend ::deep .trend-sales {
+    fill: var(--color-primary);
+}
+
+.finance-trend ::deep .trend-costs {
+    fill: var(--color-cost);
+}
+
+.finance-trend ::deep .is-lit .trend-column:not(.is-on) {
+    opacity: 0.35;
+}
+
+.finance-trend ::deep .trend-path {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 2.5px;
+    stroke-linejoin: round;
+}
+
+.finance-trend ::deep .trend-path-kept {
+    stroke: var(--color-secondary);
+}
+
+.finance-trend ::deep .trend-wash {
+    fill: var(--color-secondary);
+    fill-opacity: 0.14;
+}
+
+.finance-trend ::deep .trend-guide {
+    stroke: var(--color-muted);
+}
+
+.finance-trend ::deep .trend-dot {
+    fill: var(--color-primary);
+    stroke: var(--color-surface);
+    stroke-width: 2px;
+}
+
+.finance-trend ::deep .trend-dot-kept {
+    fill: var(--color-secondary);
+}
+
+.finance-trend ::deep .trend-tip span {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    font-variant-numeric: lining-nums;
+}
+
+.finance-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-4);
+    margin: 0 0 var(--sp-3);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-xs);
+}
+
+.finance-key li::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    background: var(--color-cost);
+    forced-color-adjust: none;
+}
+
+.finance-key .finance-key__sales::before {
+    background: var(--color-primary);
 }
 
 .lifetime-strip {
@@ -156,11 +277,6 @@
     }
 }
 
-.chart-box {
-    position: relative;
-    height: 320px;
-}
-
 .chart-empty {
     min-height: 170px;
     display: flex;
@@ -170,7 +286,7 @@
     padding: var(--sp-6);
     border-radius: var(--radius-none);
     background: var(--color-surface-tint);
-    border: 2px dashed var(--color-border-soft);
+    border: var(--hairline) solid var(--color-primary);
     color: var(--color-muted);
     font-family: var(--font-2);
     font-size: var(--text-sm);
@@ -187,49 +303,12 @@
     order: 1;
 }
 
-.finance-wide th[scope="row"] {
-    min-width: 9rem;
+#products th[scope="row"] {
+    width: 58%;
 }
 
-.popular-bakes {
-    display: grid;
-    gap: 14px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: place;
-}
-
-.popular-bakes li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: 4px 16px;
-    counter-increment: place;
-}
-
-.popular-bakes__name::before {
-    content: counter(place) ". ";
-    color: var(--color-muted);
-}
-
-.popular-bakes__name {
-    min-width: 0;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.popular-bakes__count {
-    font-size: 0.9rem;
-}
-
-.popular-bakes__bar {
-    grid-column: 1 / -1;
-    min-width: 2px;
-    height: 8px;
-    background: var(--color-primary);
-}
-
-.popular-bakes li:first-child .popular-bakes__bar {
-    background: var(--color-secondary);
+@media (min-width: 768px) {
+    #products th[scope="row"] {
+        width: 34%;
+    }
 }

@@ -77,7 +77,6 @@ public class PickupDateWizardModel(
 
     /// <summary>The bakes that can go on a lineup. Archived ones never sell, so they are left out.</summary>
     public List<Product> CatalogProducts { get; private set; } = [];
-    public bool AllArchived { get; private set; }
     public List<PhotoChoice> AvailablePhotos { get; private set; } = [];
     public List<DateOnly> ExistingDates { get; private set; } = [];
     public List<int> ExistingIds { get; private set; } = [];
@@ -238,7 +237,7 @@ public class PickupDateWizardModel(
         else
         {
             await FillFromLastDateAsync(copy, date);
-            HashSet<int> withoutPhotos = [.. CatalogProducts.Where(NeedsPhotos).Select(p => p.Id)];
+            HashSet<int> withoutPhotos = [.. CatalogProducts.Where(p => !p.HasPhoto).Select(p => p.Id)];
             Input.Products.Where(p => withoutPhotos.Contains(p.ProductId)).ToList().ForEach(p => p.Selected = false);
         }
 
@@ -247,7 +246,7 @@ public class PickupDateWizardModel(
             string dayStr = $"{Format.Weekday(d)}, {Format.MonthDay(d)}";
             Input.EmailSubject = $"Fresh cinnamon rolls open for pickup — {dayStr}!";
             Input.EmailHeadline = $"{dayStr} Bake Is Open";
-            Input.EmailBody = "I'm warming up the oven for our next pickup! Quantities are limited for each flavor, so reserve your box early.";
+            Input.EmailBody = "I'm warming up the oven for our next pickup! Quantities are limited for each bake, so reserve your box early.";
         }
 
         return Page();
@@ -275,7 +274,7 @@ public class PickupDateWizardModel(
         {
             Input.Location = await db.StoreSettings.Select(s => s.CommonPickupLocation).FirstOrDefaultAsync();
             Input.Instructions = await db.SiteCopy.Select(c => c.PickupInstructions).FirstOrDefaultAsync();
-            Input.Products = CatalogProducts.Select(p => NewSelection(p, p.IsActiveInCatalog(date))).ToList();
+            Input.Products = CatalogProducts.Select(p => NewSelection(p, p.IsSuggestedFor(seasonDates, date, Today))).ToList();
             return;
         }
 
@@ -287,8 +286,8 @@ public class PickupDateWizardModel(
         foreach (ProductSelectionInput selection in Input.Products)
         {
             Product product = CatalogProducts.First(p => p.Id == selection.ProductId);
-            // A bake that has just come into season joins on its own; one that is hidden or out of season drops off.
-            selection.Selected = product.IsActiveInCatalog(date) && (selection.Selected || product.IsSeasonal);
+            // A bake that has just come into season joins on its own; one that is archived or out of season drops off.
+            selection.Selected = product.IsSuggestedFor(seasonDates, date, Today) && (selection.Selected || product.IsSeasonal);
         }
 
         DateOnly NotBeforeToday(DateOnly day) => day < Today ? Today : day;
@@ -314,15 +313,14 @@ public class PickupDateWizardModel(
         return day;
     }
 
+    private SeasonCalendar seasonDates = SeasonCalendar.Usual;
+
     private bool IsFree(DateOnly date) => !ExistingDates.Contains(date) && !DaysOff.Contains(date);
 
     /// <summary>The date being edited as it is saved now, and the bakes on it. They stay when they go out of season.</summary>
     public DateOnly? SavedDate { get; private set; }
 
     public HashSet<int> SavedProductIds { get; private set; } = [];
-
-    /// <summary>A bake without its photos can't join a date. One that is already on this date stays, because people may have ordered it.</summary>
-    public bool NeedsPhotos(Product product) => !product.HasLineupPhotos && !SavedProductIds.Contains(product.Id);
 
     private static ProductSelectionInput NewSelection(Product product, bool selected) => new()
     {
@@ -414,7 +412,7 @@ public class PickupDateWizardModel(
                 // Orders belong to a day, so moving the date would strand them on the old one.
                 int paid = oldDate == Input.Date
                     ? 0
-                    : await db.Orders.CountAsync(o => o.PickupDate == oldDate && o.PaymentStatus == PaymentStatuses.Paid);
+                    : (await Handover.DatesAsync(db.Orders.Where(o => o.PickupDate == oldDate && o.PaymentStatus == PaymentStatuses.Paid))).Count;
                 if (paid > 0)
                 {
                     ModelState.AddModelError(
@@ -465,9 +463,9 @@ public class PickupDateWizardModel(
         foreach (ProductSelectionInput sel in selectedItems)
         {
             Product product = catalogById[sel.ProductId];
-            if (NeedsPhotos(product))
+            if (!product.HasPhoto)
             {
-                ModelState.AddModelError(string.Empty, $"{product.Name} needs {product.MissingLineupPhotos} before it can go on a pickup date. Add it in the catalog.");
+                ModelState.AddModelError(string.Empty, $"{product.Name} needs a photo before it can go on a pickup date. Add it in the catalog.");
             }
 
             if (sel.StockLimit is <= 0)
@@ -566,7 +564,7 @@ public class PickupDateWizardModel(
         if (Input.Id is int existingId)
         {
             pickupDay = await db.PickupDays.Include(d => d.Items).FirstAsync(d => d.Id == existingId);
-            // An archived bake isn't on the form. It keeps its place for when it comes back.
+            // A bake without a price isn't on the form. It keeps its place for when it comes back.
             foreach (PickupDayItem item in pickupDay.Items.Where(i => catalogById.ContainsKey(i.ProductId)).ToList())
             {
                 pickupDay.Items.Remove(item);
@@ -591,7 +589,7 @@ public class PickupDateWizardModel(
             (pickupDay, successMsg) = AddDates(selectedItems, catalogById, (await calendar.GetOrderPauseAsync()).IsPaused);
         }
 
-        List<string> outOfSeason = selectedItems.Select(i => catalogById[i.ProductId]).Where(p => !p.IsInSeason(pickupDay.Date)).Select(p => p.Name).ToList();
+        List<string> outOfSeason = selectedItems.Select(i => catalogById[i.ProductId]).Where(p => !seasonDates.Includes(p, pickupDay.Date)).Select(p => p.Name).ToList();
         if (outOfSeason.Count > 0)
         {
             successMsg += $" Out of season that day, so sold without a season label: {string.Join(", ", outOfSeason)}.";
@@ -630,7 +628,7 @@ public class PickupDateWizardModel(
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now));
             if (cleared > 0)
             {
-                successMsg += $" {Format.Count(cleared, "custom bake request")} cleared.";
+                successMsg += $" {Format.Count(cleared, "bake request")} cleared.";
             }
         }
 
@@ -693,7 +691,7 @@ public class PickupDateWizardModel(
         {
             DateOnly date = Input.Date!.Value.AddDays(week * 7);
             List<ProductSelectionInput> lineup = items
-                .Where(i => catalog[i.ProductId].IsInSeason(date) || !catalog[i.ProductId].IsInSeason(Input.Date!.Value))
+                .Where(i => seasonDates.Includes(catalog[i.ProductId], date) || !seasonDates.Includes(catalog[i.ProductId], Input.Date!.Value))
                 .ToList();
             if (week > 0 && (!IsFree(date) || lineup.Count == 0))
             {
@@ -762,12 +760,10 @@ public class PickupDateWizardModel(
     {
         Today = calendar.Today;
         CatalogProducts = await db.Products.AsNoTracking()
-            .Where(p => p.PriceCents > 0 && p.IsAvailable)
+            .Where(p => p.PriceCents > 0)
             .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
             .ThenBy(p => p.Name)
             .ToListAsync();
-
-        AllArchived = CatalogProducts.Count == 0 && await db.Products.AnyAsync(p => p.PriceCents > 0);
 
         var existing = await db.PickupDays.AsNoTracking()
             .Where(d => d.Date >= Today && (!editingId.HasValue || d.Id != editingId.Value))
@@ -792,11 +788,12 @@ public class PickupDateWizardModel(
             .Where(day => day.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday && IsFree(day))
             .Take(6)
             .ToList();
+        seasonDates = await calendar.GetSeasonsAsync();
         SeasonRanges = Seasons.All
             .SelectMany(season =>
             {
-                SeasonDates next = season.CurrentOrNext(Today);
-                return new[] { next, season.CurrentOrNext(next.End.AddDays(1)) }.Select(dates => (dates.Start, dates.End, season.Key));
+                SeasonDates next = seasonDates.CurrentOrNext(season, Today);
+                return new[] { next, seasonDates.CurrentOrNext(season, next.End.AddDays(1)) }.Select(dates => (dates.Start, dates.End, season.Key));
             })
             .ToList();
 

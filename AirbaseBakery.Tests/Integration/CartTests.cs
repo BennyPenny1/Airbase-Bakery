@@ -137,7 +137,7 @@ public class CartTests
     {
         using var factory = new StoreFactory();
         await factory.SeedProductAsync(); // the catalog only renders its add-to-cart form when something is on sale
-        int hiddenId = await factory.SeedProductAsync("Secret roll", 500, isAvailable: false);
+        int hiddenId = await factory.SeedProductAsync("Secret roll", 500, hasPhotos: false);
         HttpClient client = factory.CreateBrowser();
 
         await client.AddToCartAsync(hiddenId, 1);

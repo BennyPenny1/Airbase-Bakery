@@ -205,7 +205,7 @@
     flex-wrap: nowrap;
     min-height: 60px;
     padding: var(--sp-2);
-    border: 2px dashed var(--color-border-soft);
+    border: var(--hairline) solid var(--color-primary);
 }
 
 .pack-box .packer__items:empty::before {
@@ -222,7 +222,7 @@
 .pack-box__add {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--sp-1) var(--sp-2);
+    gap: var(--sp-2);
 }
 
 .pack-item {
@@ -230,11 +230,17 @@
     align-items: center;
     gap: var(--sp-2);
     min-height: 40px;
-    padding: 4px 8px 4px 12px;
+    padding: 4px 8px 4px 0;
     background: var(--color-surface);
     border: var(--hairline) solid var(--color-primary);
     cursor: grab;
     user-select: none;
+}
+
+.pack-item .drag-handle {
+    width: 36px;
+    height: 32px;
+    margin-right: calc(-1 * var(--sp-2));
 }
 
 .pack-item__name {
@@ -256,7 +262,7 @@
 .pack-item__step {
     width: 32px;
     height: 32px;
-    background: none;
+    background-color: transparent;
     border: var(--hairline) solid var(--color-primary);
     color: var(--color-primary);
     font-size: 1.1rem;
@@ -267,12 +273,10 @@
     opacity: 0.35;
 }
 
-.packer__actions,
-.packer__save {
+.packer__actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--sp-2);
 }
 

@@ -6,33 +6,39 @@
 }
 <partial name="_OwnerNav"/>
 
-<section class="needs-you mb-4" aria-labelledby="needs-you-heading">
-    <h2 id="needs-you-heading" class="h4 mb-2">@(Model.Waiting.Count > 0 ? "Needs you now" : "Nothing is waiting for you")</h2>
-    @if (Model.Waiting.Count > 0)
-    {
-        <ul class="needs-you__list">
+@if (Model.Waiting.Count > 0)
+{
+    <details class="needs-you mb-4">
+        <summary class="needs-you__bar">
+            <span class="needs-you__title">Needs you now</span>
+            <span class="needs-you__short tabular-nums">
+                @foreach (IndexModel.NeedsYou item in Model.Waiting)
+                {
+                    <span>@item.Topic <strong>@item.Count</strong></span>
+                }
+            </span>
+        </summary>
+        <ul class="needs-you__list @(Model.Waiting.Count is 5 or 6 ? "is-threes" : null)">
             @foreach (IndexModel.NeedsYou item in Model.Waiting)
             {
-                <li>
-                    <a class="needs-you__row" href="@item.Url">
-                        <strong class="needs-you__count tabular-nums">@item.Count</strong>
-                        <span>@(item.Count == 1 ? item.One : item.Many)</span>
-                        <span class="needs-you__action">@item.Action &rarr;</span>
-                    </a>
+                <li class="needs-you__item">
+                    <p class="needs-you__topic">@item.Topic</p>
+                    <p class="needs-you__what"><strong class="needs-you__count tabular-nums">@item.Count</strong> @item.What</p>
+                    <a class="m-link small" href="@item.Url">@item.Action</a>
                 </li>
             }
         </ul>
-    }
-    else
-    {
-        <p class="text-muted mb-0">Messages, requests and orders that need you will show up here.</p>
-    }
-</section>
+    </details>
+}
+else
+{
+    <p class="needs-you needs-you__bar mb-4">Nothing is waiting for you</p>
+}
 
 @if (Model.StripeTestMode)
 {
     <div class="alert alert-info mb-4">
-        <strong>Stripe test mode:</strong> checkout works, but no real money is taken. Switch to live keys when you're ready to sell.
+        <strong class="alert__title">Stripe test mode</strong> Checkout works, but no real money is taken. Switch to live keys when you're ready to sell.
     </div>
 }
 
@@ -78,8 +84,8 @@
             }
             <div class="next-bake__actions">
                 <a class="btn btn-primary btn-sm" asp-page="/Owner/Planner" asp-route-date="@date">Bake list</a>
-                <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Orders" asp-route-pickupDate="@date">See orders</a>
-                <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/Labels" asp-route-date="@date">Box labels</a>
+                <a class="m-link small link-tap" asp-page="/Owner/Orders" asp-route-pickupDate="@date">See orders</a>
+                <a class="m-link small link-tap" asp-page="/Owner/Labels" asp-route-date="@date">Box labels</a>
             </div>
         </div>
     </section>
@@ -112,7 +118,7 @@
                     else
                     {
                         <div>
-                            <a class="setup-step__link" href="@step.Url">@step.Title</a>
+                            <a class="m-link setup-step__link" href="@step.Url">@step.Title</a>
                             <div class="small text-muted">@step.Why</div>
                         </div>
                     }
@@ -146,7 +152,7 @@
 <section class="panel" aria-labelledby="upcoming-pickups-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 id="upcoming-pickups-heading" class="h5 mb-0">Upcoming pickup dates</h2>
-        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDates">Manage all</a>
+        <a class="m-link small" asp-page="/Owner/PickupDates">All pickup dates</a>
     </div>
 
     @if (Model.UpcomingPickups.Count == 0)
@@ -159,14 +165,12 @@
     }
     else
     {
-        <div class="d-flex flex-column gap-2">
+        <div class="owner-pickup-list">
             @foreach (PickupDaySnapshot drop in Model.UpcomingPickups)
             {
                 int pctSold = drop.TotalStockLimit is > 0 ? Math.Clamp((int)Math.Round(drop.TotalReserved * 100.0 / drop.TotalStockLimit.Value), 0, 100) : 0;
-                <a class="owner-pickup-row"
-                   asp-page="/Owner/PickupDateWizard"
-                   asp-route-id="@drop.PickupDay.Id">
-                    <div>
+                <div class="owner-pickup-row">
+                    <div class="owner-pickup-row__main">
                         <div class="d-flex align-items-center gap-2">
                             <span class="fw-bold">@Format.LongDate(drop.PickupDay.Date)</span>
                             @{
@@ -201,7 +205,14 @@
                             <div class="small text-muted">No limit</div>
                         }
                     </div>
-                </a>
+                    <div class="owner-pickup-links small">
+                        @if (drop.AllPaidOrders > 0)
+                        {
+                            <a class="m-link" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)" aria-label="See orders for @Format.LongDate(drop.PickupDay.Date)">See orders</a>
+                        }
+                        <a class="m-link" asp-page="/Owner/PickupDateWizard" asp-route-id="@drop.PickupDay.Id" aria-label="Edit @Format.LongDate(drop.PickupDay.Date)">Edit</a>
+                    </div>
+                </div>
             }
         </div>
     }

@@ -50,17 +50,17 @@ public class SecurityAuditTests
             db.PickupSubscribers.Add(new PickupSubscriber { Email = "kim@example.com", UnsubscribeToken = "kims-link", IsSubscribed = false, UnsubscribedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         });
-        HttpClient browser = factory.CreateBrowser();
+        HttpClient browser = await factory.CreateCustomerBrowserAsync();
 
         await browser.PostFormAsync("/CustomRequest?reason=catalog", new Dictionary<string, string>
         {
             ["Input.Reason"] = "catalog", ["Input.Name"] = "Kim", ["Input.Email"] = "kim@example.com", ["Input.Description"] = "Pecan rolls", ["Input.EmailWhenOpen"] = "true"
         });
-        (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync())).IsSubscribed.Should().BeFalse();
+        (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync(s => s.Email == "kim@example.com"))).IsSubscribed.Should().BeFalse();
         email.Sent.Should().ContainSingle(m => m.To == "kim@example.com" && m.Html!.Contains("kims-link"));
 
         await browser.PostEmptyFormAsync("/Unsubscribe?token=kims-link&again=true", "/Unsubscribe?handler=Again&token=kims-link");
-        (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync())).IsSubscribed.Should().BeTrue();
+        (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync(s => s.Email == "kim@example.com"))).IsSubscribed.Should().BeTrue();
     }
 
     [Test]

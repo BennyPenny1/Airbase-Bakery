@@ -199,20 +199,10 @@
 }
 
 #nav .nav__view-as {
-    padding: 0.45rem 0 0.2rem;
-    background: none;
-    border: 0;
-    border-bottom: var(--hairline) solid currentColor;
-    color: var(--color-primary);
-    font: inherit;
+    margin-top: 0.45rem;
     font-size: 0.8rem;
     font-weight: 600;
     white-space: nowrap;
-    cursor: pointer;
-}
-
-#nav .nav__view-as:hover {
-    color: var(--color-secondary);
 }
 
 #nav .nav__group-label {
@@ -290,10 +280,6 @@
     color: inherit;
     font-size: 0.9375rem;
     text-decoration: none;
-}
-
-#nav .nav__reply-link:hover strong {
-    text-decoration: underline;
 }
 
 #nav .nav__reply-topic {
@@ -408,7 +394,7 @@
     }
 
     #nav .nav__view-as {
-        padding-top: 0.75rem;
+        margin-top: 0.75rem;
         font-size: 1.05rem;
     }
 

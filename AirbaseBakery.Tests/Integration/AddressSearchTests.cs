@@ -58,6 +58,7 @@ public class AddressSearchTests
     [TestCase("1 Main St, Dover, DE 19901, United States", true)]
     [TestCase("St. Edmund / near main gate", false)]
     [TestCase("Base housing, 12 Elm Road", false)]
+    [TestCase("Base", false)]
     [TestCase(null, false)]
     public void OnlyAFullAddressGetsAMapLink(string? place, bool linked) =>
         (PickupPlace.MapUrl(place) is not null).Should().Be(linked);

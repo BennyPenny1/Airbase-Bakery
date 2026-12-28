@@ -53,9 +53,7 @@
 
 .club-card ::deep .club-card__link {
     align-self: center;
-    color: inherit;
     font-weight: 700;
-    text-underline-offset: 0.25em;
 }
 
 .club-list,

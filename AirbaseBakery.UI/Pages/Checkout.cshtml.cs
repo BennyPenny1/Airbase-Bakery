@@ -16,6 +16,7 @@ public class CheckoutModel(
     StripePaymentIntents stripe,
     IOptions<StripeOptions> stripeOptions,
     GuestCustomer guest,
+    CheckoutHolds holds,
     ILogger<CheckoutModel> logger) : PageModel
 {
     public Order Order { get; private set; } = null!;
@@ -44,6 +45,12 @@ public class CheckoutModel(
 
         if (order.PaymentStatus != PaymentStatuses.Pending)
         {
+            return RedirectToPage("/CheckoutResult", new { orderId, });
+        }
+
+        if (!order.IsCustomOrder && holds.HasRunOut(order))
+        {
+            await holds.ReleaseAbandonedAsync(cancellationToken);
             return RedirectToPage("/CheckoutResult", new { orderId, });
         }
 

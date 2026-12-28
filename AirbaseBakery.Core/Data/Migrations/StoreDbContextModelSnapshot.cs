@@ -90,15 +90,15 @@ namespace AirbaseBakery.Core.Data.Migrations
                         new
                         {
                             Id = 1,
-                            Answer = "I bake for scheduled pickup dates. Choose your preferred date on the Order page to see which flavors are available and how many rolls remain.",
+                            Answer = "I bake for scheduled pickup dates. Choose your preferred date on the Order page to see what I'm baking and how many are left.",
                             Question = "How do pickup dates work?",
                             SortOrder = 1
                         },
                         new
                         {
                             Id = 2,
-                            Answer = "Yes! Use the custom order form to share your date, headcount, flavors, and inspiration photos. Squadron breakfasts, baby showers, and holidays are always welcome.",
-                            Question = "Do you offer custom flavors or large event trays?",
+                            Answer = "Yes! Send me a private pickup request with your date, headcount, bakes, and inspiration photos. Squadron breakfasts, baby showers, and holidays are always welcome.",
+                            Question = "Do you make custom bakes or large event trays?",
                             SortOrder = 2
                         },
                         new
@@ -1261,12 +1261,18 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("TopDownIsMainPhoto")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("UnitCostCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("WasInSeason")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
@@ -1339,6 +1345,25 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.HasIndex("ProductId");
 
                     b.ToTable("ProductIngredients");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.ProductRecipePart", b =>
+                {
+                    b.Property<int>("PartsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ProductsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("PartsId", "ProductsId");
+
+                    b.HasIndex("ProductsId");
+
+                    b.ToTable("ProductRecipeParts", (string)null);
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.PromoCode", b =>
@@ -1733,6 +1758,23 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.HasKey("SeasonKey");
 
                     b.ToTable("SeasonMessages");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.SeasonShift", b =>
+                {
+                    b.Property<string>("SeasonKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EndDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("StartDays")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("SeasonKey");
+
+                    b.ToTable("SeasonShifts");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.SentReminder", b =>
@@ -2384,21 +2426,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("ProductRecipePart", b =>
-                {
-                    b.Property<int>("PartsId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("ProductsId")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("PartsId", "ProductsId");
-
-                    b.HasIndex("ProductsId");
-
-                    b.ToTable("ProductRecipeParts", (string)null);
-                });
-
             modelBuilder.Entity("AirbaseBakery.Core.Models.Conversation", b =>
                 {
                     b.HasOne("AirbaseBakery.Core.Models.CustomRequest", "CustomRequest")
@@ -2573,6 +2600,25 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.ProductRecipePart", b =>
+                {
+                    b.HasOne("AirbaseBakery.Core.Models.RecipePart", "Part")
+                        .WithMany()
+                        .HasForeignKey("PartsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AirbaseBakery.Core.Models.Product", "Bake")
+                        .WithMany("PartLinks")
+                        .HasForeignKey("ProductsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Bake");
+
+                    b.Navigation("Part");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.PromoCodeRecipient", b =>
                 {
                     b.HasOne("AirbaseBakery.Core.Models.PromoCode", "PromoCode")
@@ -2681,21 +2727,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("ProductRecipePart", b =>
-                {
-                    b.HasOne("AirbaseBakery.Core.Models.RecipePart", null)
-                        .WithMany()
-                        .HasForeignKey("PartsId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("AirbaseBakery.Core.Models.Product", null)
-                        .WithMany()
-                        .HasForeignKey("ProductsId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("AirbaseBakery.Core.Models.Conversation", b =>
                 {
                     b.Navigation("Messages");
@@ -2731,6 +2762,8 @@ namespace AirbaseBakery.Core.Data.Migrations
             modelBuilder.Entity("AirbaseBakery.Core.Models.Product", b =>
                 {
                     b.Navigation("Images");
+
+                    b.Navigation("PartLinks");
 
                     b.Navigation("RecipeIngredients");
                 });

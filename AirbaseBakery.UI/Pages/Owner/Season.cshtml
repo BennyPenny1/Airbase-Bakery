@@ -5,118 +5,170 @@
 @{
     Season season = Model.Season;
     ViewData["Title"] = season.Name;
-    ViewData["OwnerSubtitle"] = Format.DateRange(Model.Dates);
     ViewData["OwnerBackUrl"] = Url.Page("/Owner/Seasons");
     ViewData["OwnerBackText"] = "Back to seasons";
 }
 <partial name="_OwnerNav"/>
 
 <form method="post" asp-page-handler="Save" asp-route-key="@season.Key" id="season-form" data-warn-unsaved
-      data-preview="@Url.Page("/Owner/Season", "Preview", new { key = season.Key })" data-code="@Model.CodeStart" class="row g-4 align-items-start">
+      data-preview="@Url.Page("/Owner/Season", "Preview", new { key = season.Key })" data-code="@Model.CodeStart" data-today="@Format.Iso(Model.Today)">
     @* Enter in a text box presses the first button in the form, so that is the main save. *@
     <button type="submit" hidden data-season-save>Save</button>
-    <div class="col-lg-6">
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-        <section class="panel mb-4">
-            <div class="form-check form-switch mb-0">
-                <input class="form-check-input" asp-for="Input.LookOn" role="switch"/>
-                <label class="form-check-label h5 mb-0" asp-for="Input.LookOn">Look</label>
-            </div>
-            <p class="small text-muted mt-2 mb-0">
-                "@season.Greeting" in the banner, the border, and @(SeasonEffects.Find(season.Key)?.Name) on the homepage.
-                <a asp-page="/Index" asp-route-season="@season.Key">See it</a>
-            </p>
-            @if (!Model.LooksOn)
-            {
-                <p class="small mt-2 mb-0">Seasons are turned off for the whole site on <a asp-page="/Owner/Seasons">Seasons</a>.</p>
-            }
-        </section>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
-        <section class="panel mb-4">
-            <div class="form-check form-switch mb-0">
-                <input class="form-check-input" asp-for="Input.HasDiscount" role="switch"/>
-                <label class="form-check-label h5 mb-0" asp-for="Input.HasDiscount">Discount</label>
+    <div class="ruled-card">
+        @* The banner and border as customers see them. season.js keeps the offer up to date. *@
+        <div class="season-look" id="season-look" aria-hidden="true">
+            <div class="announcement">
+                <span>@season.Greeting</span>
+                <span id="season-offer" hidden></span>
             </div>
-            <p class="small text-muted mt-2 mb-0">The main promo for the whole season, in the banner.</p>
-            <span asp-validation-for="Input.HasDiscount" class="text-danger small d-block mt-1"></span>
-            <div id="season-discount" class="pt-3 mt-3 border-top" hidden="@(!Model.Input.HasDiscount)">
-                <partial name="_OfferFields" model="@(new OfferFields("Input", Model.Bakes, Model.Input))"/>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Input.Code">Code</label>
-                    <input class="form-control text-uppercase" asp-for="Input.Code" maxlength="40"/>
-                    <span asp-validation-for="Input.Code" class="text-danger small"></span>
+            <partial name="/Pages/Shared/Partials/_SeasonBorder.cshtml" model="season.Key"/>
+        </div>
+
+        <section class="ruled-card__row">
+            <div class="ruled-card__head">
+                <div>
+                    <label class="h5 mb-1" asp-for="Input.LookOn">Look</label>
+                    <p class="small text-muted mb-0">
+                        The banner, the border, and @(SeasonEffects.Find(season.Key)?.Name) on the homepage.
+                        <a class="m-link" asp-page="/Index" asp-route-season="@season.Key">See it</a>
+                    </p>
+                    @if (!Model.LooksOn)
+                    {
+                        <p class="small mt-2 mb-0">Seasons are turned off for the whole site on <a class="m-link" asp-page="/Owner/Seasons">Seasons</a>.</p>
+                    }
                 </div>
-                <div class="form-check">
-                    <input class="form-check-input" asp-for="Input.OncePerCustomer"/>
-                    <label class="form-check-label" asp-for="Input.OncePerCustomer">Once per customer</label>
+                <div class="form-check form-switch m-0">
+                    <input class="form-check-input" asp-for="Input.LookOn" role="switch"/>
                 </div>
             </div>
         </section>
 
-        <section class="panel mb-4" id="message">
-            <div class="form-check form-switch mb-0">
-                <input class="form-check-input" asp-for="Input.MessageOn" role="switch"/>
-                <label class="form-check-label h5 mb-0" asp-for="Input.MessageOn">Message</label>
-            </div>
-            <p class="small text-muted mt-2 mb-0">
-                @switch (Model.State)
-                {
-                    case SeasonMessageState.Sent:
-                        @:Already sent this season. See <a asp-page="/Owner/Emails" asp-fragment="sent">what you've sent</a>.
-                        break;
-                    case SeasonMessageState.WaitingForPickup:
-                        @:Waiting. It goes out once customers can order for a pickup date.
-                        break;
-                    case SeasonMessageState.WaitingForShop:
-                        @:Waiting. It goes out once the shop is open.
-                        break;
-                    default:
-                        @:Goes to everyone who signed up or has an account, on the first morning customers can order.
-                        break;
-                }
-            </p>
-            <div id="season-message" class="pt-3 mt-3 border-top" hidden="@(!Model.Input.MessageOn)">
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Input.Subject">Subject</label>
-                    <input class="form-control" asp-for="Input.Subject" maxlength="200"/>
-                    <span asp-validation-for="Input.Subject" class="text-danger small"></span>
+        <section class="ruled-card__row">
+            <div class="ruled-card__head season-dates-row">
+                <div>
+                    <h2 class="h5 mb-1">Dates</h2>
+                    <p class="small text-muted mb-0">Repeats every year.</p>
+                    <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-usual-start="@Format.Iso(Model.UsualDates.Start)" data-usual-end="@Format.Iso(Model.UsualDates.End)" hidden>Use the usual dates</button>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" asp-for="Input.Body">Message</label>
-                    <textarea class="form-control" asp-for="Input.Body" rows="6" maxlength="4000"></textarea>
-                    <span asp-validation-for="Input.Body" class="text-danger small"></span>
+                <div class="season-dates">
+                    <div>
+                        <label class="form-label" asp-for="Input.FirstDay">First day</label>
+                        <input class="form-control" asp-for="Input.FirstDay" type="date" required/>
+                    </div>
+                    <div>
+                        <label class="form-label" asp-for="Input.LastDay">Last day</label>
+                        <input class="form-control" asp-for="Input.LastDay" type="date" required/>
+                    </div>
+                    <span asp-validation-for="Input.FirstDay" class="season-dates__problem text-danger small"></span>
+                    <span asp-validation-for="Input.LastDay" class="season-dates__problem text-danger small"></span>
                 </div>
-                <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="SendTest" formnovalidate>Send me a test</button>
-                @if (Model.State == SeasonMessageState.WaitingForPickup)
-                {
-                    <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="SendAnyway"
-                            data-confirm="Save and email everyone now? Nothing can be ordered, so it leaves out the code and links to requests.">Send anyway</button>
-                }
             </div>
         </section>
 
-        <button type="submit" class="btn btn-primary w-100" data-season-save data-sends-now="@(Model.SendsOnSave ? "true" : null)">Save</button>
+        <section class="ruled-card__row">
+            <div class="ruled-card__head">
+                <div>
+                    <label class="h5 mb-1" asp-for="Input.HasDiscount">Discount</label>
+                    <p class="small text-muted mb-0">The main promo for the whole season, in the banner.</p>
+                    <span asp-validation-for="Input.HasDiscount" class="text-danger small d-block"></span>
+                </div>
+                <div class="form-check form-switch m-0">
+                    <input class="form-check-input" asp-for="Input.HasDiscount" role="switch"/>
+                </div>
+            </div>
+            <div id="season-discount" class="season-row__body" hidden="@(!Model.Input.HasDiscount)">
+                <div>
+                    <partial name="_OfferFields" model="@(new OfferFields("Input", Model.Bakes, Model.Input))"/>
+                </div>
+                <div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Input.Code">Code</label>
+                        <input class="form-control text-uppercase" asp-for="Input.Code" maxlength="40"/>
+                        <span asp-validation-for="Input.Code" class="text-danger small"></span>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" asp-for="Input.OncePerCustomer"/>
+                        <label class="form-check-label" asp-for="Input.OncePerCustomer">Once per customer</label>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="ruled-card__row" id="message">
+            <div class="ruled-card__head">
+                <div>
+                    <label class="h5 mb-1" asp-for="Input.MessageOn">Message</label>
+                    <p class="small text-muted mb-0">
+                        @switch (Model.State)
+                        {
+                            case SeasonMessageState.Sent:
+                                @:Already sent this season. See <a class="m-link" asp-page="/Owner/Emails" asp-fragment="sent">what you've sent</a>.
+                                break;
+                            case SeasonMessageState.WaitingForPickup:
+                                @:Waiting. It goes out once customers can order for a pickup date.
+                                break;
+                            case SeasonMessageState.WaitingForShop:
+                                @:Waiting. It goes out once the shop is open.
+                                break;
+                            default:
+                                @:Goes to everyone who signed up or has an account, on the first morning customers can order.
+                                break;
+                        }
+                    </p>
+                </div>
+                <div class="form-check form-switch m-0">
+                    <input class="form-check-input" asp-for="Input.MessageOn" role="switch"/>
+                </div>
+            </div>
+            <div id="season-message" class="season-row__body" hidden="@(!Model.Input.MessageOn)">
+                <div class="season-message">
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Input.Subject">Subject</label>
+                        <input class="form-control" asp-for="Input.Subject" maxlength="200"/>
+                        <span asp-validation-for="Input.Subject" class="text-danger small"></span>
+                    </div>
+                    <div class="season-message__body mb-3">
+                        <label class="form-label" asp-for="Input.Body">Message</label>
+                        <textarea class="form-control" asp-for="Input.Body" rows="10" maxlength="4000"></textarea>
+                        <span asp-validation-for="Input.Body" class="text-danger small"></span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="SendTest" formnovalidate>Send me a test</button>
+                    @if (Model.State == SeasonMessageState.WaitingForPickup)
+                    {
+                        <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="SendAnyway"
+                                data-confirm="Save and email everyone now? Nothing can be ordered, so it leaves out the code and links to requests.">Send anyway</button>
+                    }
+                    </div>
+                    @if (Model.PhonesConfigured)
+                    {
+                        <div class="phone-notice mt-4">
+                            <img src="@Model.AppIconUrl" alt="" width="40" height="40"/>
+                            <div>
+                                <strong class="d-block" id="season-phone-title"></strong>
+                                <p class="small" id="season-phone-body"></p>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div>
+                    <div class="season-email__top">
+                        <span class="form-label mb-0">Email</span>
+                        <div class="segmented-control" role="group" aria-label="Preview width">
+                            <button type="button" class="seg-btn active" data-width="wide">Computer</button>
+                            <button type="button" class="seg-btn" data-width="phone">Phone</button>
+                        </div>
+                    </div>
+                    <iframe id="season-email" title="The email" sandbox="allow-same-origin" class="season-email"></iframe>
+                </div>
+            </div>
+        </section>
     </div>
 
-    <div class="col-lg-6 season-preview" id="season-preview" hidden="@(!Model.Input.MessageOn)">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <h2 class="h5 mb-0">What they get</h2>
-            <div class="btn-group btn-group-sm" role="group" aria-label="Preview width">
-                <button type="button" class="btn btn-outline-secondary active" data-width="wide">Computer</button>
-                <button type="button" class="btn btn-outline-secondary" data-width="phone">Phone</button>
-            </div>
-        </div>
-        <iframe id="season-email" title="The email" sandbox="allow-same-origin" class="season-preview__email"></iframe>
-        @if (Model.PhonesConfigured)
-        {
-            <div class="phone-notice mt-4">
-                <img src="@Model.AppIconUrl" alt="" width="40" height="40"/>
-                <div>
-                    <strong class="d-block" id="season-phone-title"></strong>
-                    <p class="small" id="season-phone-body"></p>
-                </div>
-            </div>
-        }
+    <div class="save-bar">
+        <button type="submit" class="btn btn-primary" data-season-save data-sends-now="@(Model.SendsOnSave ? "true" : null)">Save</button>
     </div>
 </form>
 

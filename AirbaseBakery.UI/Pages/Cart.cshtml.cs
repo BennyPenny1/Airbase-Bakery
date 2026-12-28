@@ -5,6 +5,7 @@ using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 
@@ -48,6 +49,10 @@ public class CartModel(
     [StringLength(40, ErrorMessage = "Promo code must be 40 characters or fewer.")]
     public string? PromoCode { get; set; }
 
+    /// <summary>They asked to replace the offer this date already has. Never assumed, because it costs what the old one took off.</summary>
+    [BindProperty]
+    public bool SwitchOffer { get; set; }
+
     [BindProperty]
     [StringLength(500, ErrorMessage = "Order notes must be 500 characters or fewer.")]
     public string? CustomerNotes { get; set; }
@@ -67,6 +72,9 @@ public class CartModel(
         public string? Text { get; set; }
     }
 
+    /// <summary>They started paying for something in this cart, and the hold ran out before they finished.</summary>
+    public bool CheckoutTimedOut { get; private set; }
+
     /// <summary>Asked only of someone who isn't signed in.</summary>
     [BindProperty]
     public string? GuestName { get; set; }
@@ -81,6 +89,10 @@ public class CartModel(
     /// <summary>The offer on each date's order and what it takes off, or why the typed code doesn't work.</summary>
     public Dictionary<DateOnly, AppliedPromo> Promos { get; } = [];
 
+    /// <summary>Everything they already ordered for each date, and what a cheaper bake does to its free one.</summary>
+    public Dictionary<DateOnly, DateOrders> Earlier { get; } = [];
+    public Dictionary<DateOnly, RewardChange> RewardChanges { get; } = [];
+
     public LoyaltyProgram Club { get; private set; } = new();
     public LoyaltyBalance Points { get; private set; } = LoyaltyBalance.None;
 
@@ -94,15 +106,32 @@ public class CartModel(
     /// <param name="Code">What they typed, or null when they typed nothing.</param>
     /// <param name="AddProductId">The free bake to put in the cart to get the offer, when this date has it.</param>
     public sealed record AppliedPromo(
-        string? Code, long DiscountCents, string? Problem = null, string? Label = null, string? Gift = null, string? Hint = null, int? AddProductId = null, string? OnlyFor = null);
+        string? Code, long DiscountCents, string? Problem = null, string? Label = null, string? Gift = null, string? Hint = null, int? AddProductId = null, string? OnlyFor = null, string? Why = null, OfferSwitch? Switch = null);
 
-    public long TotalFor(CartPickup pickup) => pickup.Summary.TotalCents - (Promos.GetValueOrDefault(pickup.Date)?.DiscountCents ?? 0);
+    public long TotalFor(CartPickup pickup) =>
+        pickup.Summary.TotalCents + (Promos.GetValueOrDefault(pickup.Date)?.Switch?.Cents ?? RewardChanges.GetValueOrDefault(pickup.Date)?.Cents ?? 0) - (Promos.GetValueOrDefault(pickup.Date)?.DiscountCents ?? 0);
 
+    /// <summary>With several dates, the one that is open: the last one they did something with, or the first.</summary>
+    public DateOnly? OpenDate => Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate)?.Date
+                                 ?? Cart.Pickups.FirstOrDefault(p => p.Date.DayNumber == lastOpen)?.Date
+                                 ?? Cart.Pickups.FirstOrDefault()?.Date;
+
+    private int? lastOpen; // a day number, because TempData reads a date in a string back as something else
+    private const string OpenKey = "cart-open-date";
     private const string ProblemKey = "cart-promo-problem";
+
+    public override void OnPageHandlerExecuted(PageHandlerExecutedContext context)
+    {
+        if (context.Result is not (null or PageResult) && PickupDate is { } date)
+        {
+            TempData[OpenKey] = date.DayNumber;
+        }
+    }
 
     public async Task OnGetAsync()
     {
         await LoadAsync();
+        lastOpen = TempData[OpenKey] as int?;
         if (TempData[ProblemKey] is string[] { Length: 3 } said)
         {
             foreach (DateOnly date in Promos.Keys.Where(d => Format.Iso(d) == said[0]).ToList())
@@ -125,7 +154,7 @@ public class CartModel(
                        ?? (await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false)).FirstOrDefault(d => d.IsOrderable)?.PickupDay.Date;
         if (pickupDate is null)
         {
-            TempData.Error("No pickup date is open right now. You can request a custom bake instead.");
+            TempData.Error("No pickup date is open right now. You can request a bake instead.");
         }
         else if (pickupDate is { } targetDate)
         {
@@ -183,6 +212,7 @@ public class CartModel(
         if (moving is not null && ChoicesFor(moving, current).Any(d => d.PickupDay.Date == newDate))
         {
             cart.Move(pickupDate, newDate, cart.Read(pickupDate));
+            PickupDate = newDate;
             TempData.Success($"Moved to {Format.LongDate(newDate)}.");
             return RedirectToPage(null, null, null, $"pickup-{Format.Iso(newDate)}");
         }
@@ -195,8 +225,10 @@ public class CartModel(
     }
 
     /// <summary>Shows what a promo code takes off before anything is ordered. It is checked again at checkout.</summary>
-    public async Task<IActionResult> OnPostPromoAsync()
+    /// <param name="keep">Goes back to the offer the date already has.</param>
+    public async Task<IActionResult> OnPostPromoAsync(bool keep = false)
     {
+        PromoCode = keep ? null : PromoCode;
         await LoadAsync();
         CartPickup? pickup = Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate);
         if (pickup is null)
@@ -212,7 +244,7 @@ public class CartModel(
         }
         else if (ModelState.IsValid)
         {
-            await ApplyPromoAsync(pickup, PromoCode);
+            await ApplyPromoAsync(pickup, PromoCode, switchOffer: SwitchOffer);
             KeepOnOneDate(pickup.Date);
         }
         else
@@ -291,7 +323,7 @@ public class CartModel(
             cart.SetPromo(pickup.Date, null);
             Promos[pickup.Date] = new AppliedPromo(null, 0);
         }
-        else if (!await ApplyPromoAsync(pickup, PromoCode, details?.Email) || Promos[pickup.Date] is { DiscountCents: 0, Gift: null })
+        else if (!await ApplyPromoAsync(pickup, PromoCode, details?.Email, SwitchOffer) || Promos[pickup.Date] is { DiscountCents: 0, Gift: null })
         {
             return Page(); // The reason is shown at the box, with nothing ordered yet.
         }
@@ -319,7 +351,8 @@ public class CartModel(
                 CustomerNotes,
                 PromoCode,
                 guest: details,
-                itemNotes: ItemNotes.Select(n => (n.ProductId, new ItemNote(n.Quantity ?? 0, n.Text ?? string.Empty))).ToList());
+                itemNotes: ItemNotes.Select(n => (n.ProductId, new ItemNote(n.Quantity ?? 0, n.Text ?? string.Empty))).ToList(),
+                switchOffer: SwitchOffer);
             if (order.TotalCents == 0)
             {
                 await payments.ConfirmFreeAsync(order.Id);
@@ -404,13 +437,28 @@ public class CartModel(
             {
                 Already[together[0].PickupDate] = Handover.Merge(together);
             }
+
+            // Only the newest try for each date: a checkout they started again isn't news.
+            var tries = await db.Orders.AsNoTracking()
+                .Where(o => o.CustomerId == customer && dates.Contains(o.PickupDate) && !o.IsCustomOrder)
+                .Select(o => new { o.Id, o.PickupDate, o.PaymentStatus, o.CreatedAt, HadPayment = o.StripePaymentIntentId != null })
+                .ToListAsync();
+            CheckoutTimedOut = tries.GroupBy(o => o.PickupDate).Select(g => g.MaxBy(o => o.Id)!)
+                .Any(o => o.PaymentStatus == PaymentStatuses.Expired && o.HadPayment && o.CreatedAt > DateTimeOffset.UtcNow.AddDays(-1));
         }
 
+        var promotions = new Promotions(db, calendar);
         foreach (CartPickup pickup in Cart.Pickups)
         {
+            DateOrders earlier = Earlier[pickup.Date] = await promotions.OnDateAsync(guest.CustomerId, pickup.Date);
+            if (await promotions.RewardChangeAsync(earlier, pickup.Summary) is { } change)
+            {
+                RewardChanges[pickup.Date] = change;
+            }
+
             if (cart.PromoFor(pickup.Date) is { } code)
             {
-                await ApplyPromoAsync(pickup, code);
+                await ApplyPromoAsync(pickup, code, switchOffer: true); // it was only kept if they asked for that
             }
             else
             {
@@ -436,14 +484,28 @@ public class CartModel(
         // Looked at first, so nobody spends points on something that does nothing for this cart.
         var trial = new PromoCode();
         trial.CopyOffer(reward);
-        PromoOffer offer = Promotions.Price(trial, pickup.Summary);
-        // Nor on two free rolls when the cart has one.
-        string? problem = !offer.Applies || reward.Kind == PromoKinds.FreeBake && offer.Hint is not null ? offer.Hint : null;
+        DateOrders earlier = Earlier[pickup.Date];
+        bool isSwitch = SwitchOffer && earlier.CanSwitch;
+        PromoOffer offer;
+        try
+        {
+            offer = isSwitch ? await new Promotions(db, calendar).PriceSwitchAsync(trial, pickup.Summary, earlier)
+                : Promotions.Price(trial, pickup.Summary, earlier.Lines);
+        }
+        catch (ArgumentException ex)
+        {
+            Promos[pickup.Date] = Promos[pickup.Date] with { Problem = ex.Message };
+            return ShowCart(pickup.Date);
+        }
+
+        // Nor on a second offer for the date, or two free rolls when the cart has one.
+        string? problem = earlier.Taken is { } taken && !isSwitch ? taken
+            : !offer.Applies || reward.Kind == PromoKinds.FreeBake && offer.Hint is not null ? offer.Hint : null;
         try
         {
             if (problem is null)
             {
-                await ApplyPromoAsync(pickup, (await loyalty.ClaimAsync(account, rewardId)).Code);
+                await ApplyPromoAsync(pickup, (await loyalty.ClaimAsync(account, rewardId)).Code, switchOffer: isSwitch);
                 await LoadRewardsAsync();
                 KeepOnOneDate(pickup.Date);
             }
@@ -480,12 +542,12 @@ public class CartModel(
     }
 
     /// <summary>Works out the discount again each time, because the amount, the code or who is signed in may have changed.</summary>
-    private async Task<bool> ApplyPromoAsync(CartPickup pickup, string typed, string? email = null)
+    private async Task<bool> ApplyPromoAsync(CartPickup pickup, string typed, string? email = null, bool switchOffer = false)
     {
         string code = typed.Trim().ToUpperInvariant();
         try
         {
-            await ShowAsync(pickup, await new Promotions(db, calendar).CheckCodeAsync(guest.CustomerId, email, code, pickup.Summary), code);
+            await ShowAsync(pickup, await new Promotions(db, calendar).CheckCodeAsync(guest.CustomerId, email, code, pickup.Summary, pickup.Date, Earlier[pickup.Date], switchOffer: switchOffer), code);
             cart.SetPromo(pickup.Date, code); // Also when it takes nothing off yet, so it works once they add what's missing.
             return true;
         }
@@ -508,7 +570,7 @@ public class CartModel(
             : offer.Hint;
         Promos[pickup.Date] = new AppliedPromo(
             code, offer.DiscountCents, null, PickupOrders.NameOnOrder(offer.Promo) ?? $"Promo ({offer.Promo.Code})", offer.Gift, hint, canAdd ? gift : null,
-            offer.Promo.OnlyFor(await db.Products.AsNoTracking().Where(p => offer.Promo.BakeIds.Contains(p.Id)).ToListAsync()));
+            offer.Promo.OnlyFor(await db.Products.AsNoTracking().Where(p => offer.Promo.BakeIds.Contains(p.Id)).ToListAsync()), offer.Why, offer.Switch);
     }
 
     private static bool HasEverything(PickupDaySnapshot day, CartSummary cart) =>

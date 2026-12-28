@@ -5,32 +5,39 @@
     padding: var(--sp-6) var(--sp-4);
     border-radius: 0px;
     background: var(--color-surface-tint);
-    border: var(--hairline) dashed var(--color-border-soft);
+    border: var(--hairline) solid var(--color-primary);
 }
 
-::deep .owner-pickup-row {
+.owner-pickup-list {
+    border-top: var(--hairline) solid var(--color-primary);
+}
+
+.owner-pickup-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.owner-pickup-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-4);
-    padding: var(--sp-4);
-    border-radius: 0px;
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
-    text-decoration: none;
-    color: var(--color-primary);
-    transition: background-color 0.2s ease;
+    padding: var(--sp-4) 0;
+    border-bottom: var(--hairline) solid var(--color-border-soft);
 }
 
-::deep .owner-pickup-row:hover {
-    background: var(--color-surface-brass);
-    color: var(--color-primary);
+.owner-pickup-row__main {
+    flex: 1 1 20rem;
+    min-width: 0;
 }
 
-::deep .owner-pickup-row:focus-visible {
-    outline: 2px solid var(--color-secondary);
-    outline-offset: 2px;
+/* Always as wide, so the bars line up when a date has no orders to see. */
+.owner-pickup-links {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--sp-4);
+    min-width: 8.5rem;
 }
 
 .owner-pickup-progress {
@@ -104,7 +111,8 @@
 .next-bake__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    align-items: center;
+    gap: var(--sp-3) var(--sp-4);
     margin-top: 18px;
 }
 
@@ -156,37 +164,110 @@
         width: 100%;
         text-align: left;
     }
+
+    .owner-pickup-links {
+        justify-content: flex-start;
+    }
 }
 
+.needs-you {
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.needs-you__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-1) var(--sp-5);
+    padding: var(--sp-3) var(--sp-5);
+}
+
+summary.needs-you__bar {
+    padding-left: calc(var(--sp-5) + 1.35em);
+}
+
+/* The plus stays level with the words when the counts wrap below them. */
+summary.needs-you__bar::before,
+summary.needs-you__bar::after {
+    top: calc(var(--sp-3) + 0.8em);
+    left: var(--sp-5);
+}
+
+.needs-you__title {
+    font-weight: 600;
+}
+
+.needs-you__short {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-5);
+    color: var(--color-muted);
+    font-size: 0.875rem;
+}
+
+.needs-you__short strong {
+    margin-left: var(--sp-1);
+    color: var(--color-secondary);
+}
+
+/* Open, the list below says it all. */
+.needs-you[open] .needs-you__short {
+    display: none;
+}
+
+/* The gaps show the card's ink, so they're the lines between the items however they wrap. A short last row stretches to fill. */
 .needs-you__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--hairline);
     margin: 0;
-    padding: 0;
-    border-top: var(--hairline) solid var(--color-primary);
+    padding: var(--hairline) 0 0;
+    background: var(--color-primary);
     list-style: none;
 }
 
-.needs-you__row {
-    display: grid;
-    grid-template-columns: 2.5rem 1fr auto;
-    align-items: baseline;
-    gap: 14px;
-    padding: 12px 4px;
-    border-bottom: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-    text-decoration: none;
+.needs-you__item {
+    display: flex;
+    flex: 1 1 22%;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 200px;
+    padding: var(--sp-5);
+    background: var(--color-surface);
+}
+
+.is-threes .needs-you__item {
+    flex-basis: 30%;
+}
+
+.needs-you__topic {
+    margin: 0 0 var(--sp-2);
+    color: var(--color-muted);
+    font-size: 0.875rem;
+}
+
+.needs-you__what {
+    margin: 0 0 var(--sp-4);
 }
 
 .needs-you__count {
+    margin-right: var(--sp-1);
     color: var(--color-secondary);
-    font-size: 1.4rem;
+    font-family: var(--font-1);
+    font-size: 2rem;
+    font-weight: 500;
     line-height: 1;
 }
 
-.needs-you__action {
-    font-weight: 700;
-    white-space: nowrap;
+.needs-you__item ::deep .m-link {
+    margin-top: auto;
 }
 
-.needs-you__row:hover .needs-you__action {
-    text-decoration: underline;
+@media (max-width: 575.98px) {
+    .needs-you__item {
+        flex-basis: 40%;
+        min-width: 0;
+        padding: var(--sp-4);
+    }
 }

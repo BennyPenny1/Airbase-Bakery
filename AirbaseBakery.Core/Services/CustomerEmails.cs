@@ -26,14 +26,14 @@ public static partial class CustomerEmails
         string? earned = null,
         int? addedTo = null)
     {
-        string? together = addedTo is { } earlier ? $"It's added to your order #{earlier}. The same pickup code is for everything." : null;
+        string? together = addedTo is { } earlier ? $"It's added to your order #{earlier}. The same confirmation code is for everything." : null;
         string greeting = string.IsNullOrWhiteSpace(customerName) ? "Hi there," : $"Hi {customerName},";
 
         var text = new List<string>
         {
             greeting,
             $"Thank you! Your Airbase Bakery order #{order.Id} is confirmed.",
-            $"PICKUP CODE: {code}\n(Save this email and show your pickup code at pickup as proof of purchase.)",
+            $"CONFIRMATION CODE: {code}\n(Save this email and show your confirmation code at pickup as proof of purchase.)",
             $"Pickup: {When(order, place)}",
             PricedItems(order)
         };
@@ -58,7 +58,7 @@ public static partial class CustomerEmails
         text.Add($"Total paid: {Money(order.TotalCents)}");
         string html = EmailLayout.Paragraph($"{greeting} thank you for your order! {(order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")}") +
                       (together is null ? null : EmailLayout.Paragraph(together)) +
-                      EmailLayout.Code("Pickup code", code, "Save this email and show the code at pickup as proof of purchase.") +
+                      EmailLayout.Code("Confirmation code", code, "Save this email and show the code at pickup as proof of purchase.") +
                       EmailLayout.Note("Pickup", When(order, place)) +
                       EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));
         AddDirections(text, ref html, place);
@@ -164,7 +164,7 @@ public static partial class CustomerEmails
         string kind = request.RequestType switch
         {
             CustomRequestTypes.CustomDate => "private pickup",
-            CustomRequestTypes.CatalogRequest => "custom bake",
+            CustomRequestTypes.CatalogRequest => "bake",
             _ => "custom bake"
         };
         string pickup = LongDate(order.PickupDate) +
@@ -348,16 +348,16 @@ public static partial class CustomerEmails
         {
             intro,
             $"Pickup: {When(order, place)}",
-            "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {x.Quantity} x {x.ProductName}"))
+            "Items:\n" + string.Join("\n", order.Items.Where(x => !x.IsOfferChange).Select(x => $"- {x.Quantity} x {x.ProductName}"))
         };
         string html = EmailLayout.Paragraph(intro) +
                       EmailLayout.Note("Pickup", When(order, place)) +
-                      EmailLayout.Table(order.Items.Select(x => (x.ProductName, $"× {x.Quantity}")));
+                      EmailLayout.Table(order.Items.Where(x => !x.IsOfferChange).Select(x => (x.ProductName, $"× {x.Quantity}")));
         AddDirections(text, ref html, place);
         if (orderUrl is not null)
         {
-            text.Add($"Your pickup code:\n{orderUrl}");
-            html += EmailLayout.Button(orderUrl, "Show my pickup code");
+            text.Add($"Your confirmation code:\n{orderUrl}");
+            html += EmailLayout.Button(orderUrl, "Show my confirmation code");
         }
 
         if (settingsUrl is not null)
@@ -390,10 +390,10 @@ public static partial class CustomerEmails
     }
 
     private static string PricedItems(Order order) =>
-        "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {x.Quantity} x {x.ProductName} — {Money(x.GetLineTotalCents())}"));
+        "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {(x.IsOfferChange ? x.ProductName : $"{x.Quantity} x {x.ProductName}")} — {Money(x.GetLineTotalCents())}"));
 
     private static List<(string, string)> ItemRows(Order order) =>
-        order.Items.Select(x => ($"{x.Quantity} × {x.ProductName}", Money(x.GetLineTotalCents()))).ToList();
+        order.Items.Select(x => (x.Line, Money(x.GetLineTotalCents()))).ToList();
 
     private static string LongDate(DateOnly date) => date.ToString("dddd, MMMM d, yyyy", Us);
 

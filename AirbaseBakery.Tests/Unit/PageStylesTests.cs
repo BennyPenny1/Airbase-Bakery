@@ -10,6 +10,16 @@ public class PageStylesTests
     /// Following a link swaps only the page's body, so styles in its head are missing until a refresh.
     /// </summary>
     [Test]
+    public void ThingsArePutInOrderByDraggingNotWithArrows()
+    {
+        string pages = Path.Combine(SourceTree.Website(), "Pages");
+        Directory.EnumerateFiles(pages, "*.cshtml", SearchOption.AllDirectories)
+            .Where(file => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(file), @"&[ud]arr;|[↑↓▲▼]|>\s*Move (up|down)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            .Select(Path.GetFileName)
+            .Should().BeEmpty("DESIGN.md: reordering is a handle on the left and drag and drop, nothing else");
+    }
+
+    [Test]
     public void NoPageKeepsStylesInItsHead()
     {
         string pages = Path.Combine(SourceTree.Website(), "Pages");

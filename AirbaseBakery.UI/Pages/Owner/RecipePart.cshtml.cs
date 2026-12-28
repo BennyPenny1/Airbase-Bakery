@@ -58,7 +58,7 @@ public class RecipePartModel(StoreDbContext db, Pantry pantry, RecipeReader read
 
         (List<RecipeIngredientInput> rows, int makes) = RecipeForm.Rows(part.Lines);
         Input = new PartInput { Kind = part.Kind, Name = part.Name, RecipeIngredients = rows, RecipeMakes = makes };
-        Text = new RecipeTextInput { Steps = part.Steps, Notes = part.Notes };
+        Text = RecipeTextInput.From(part.Steps, part.Notes);
         if (id is null && RecipePartKinds.All.Contains(kind ?? string.Empty))
         {
             Input.Kind = kind;
@@ -70,7 +70,7 @@ public class RecipePartModel(StoreDbContext db, Pantry pantry, RecipeReader read
             (rows, makes) = RecipeForm.Rows(original.Lines);
             string name = original.Name[..Math.Min(original.Name.Length, RecipePart.NameLimit - 5)];
             Input = new PartInput { Kind = original.Kind, Name = $"{name} copy", RecipeIngredients = rows, RecipeMakes = makes };
-            Text = new RecipeTextInput { Steps = original.Steps, Notes = original.Notes };
+            Text = RecipeTextInput.From(original.Steps, original.Notes);
         }
 
         return await ShowAsync();
@@ -98,7 +98,7 @@ public class RecipePartModel(StoreDbContext db, Pantry pantry, RecipeReader read
 
         part.Name = name;
         part.Kind = RecipePartKinds.All.Contains(Input.Kind ?? string.Empty) ? Input.Kind! : RecipePartKinds.Dough;
-        (part.Steps, part.Notes) = (Text.Steps.TrimToNull(), Text.Notes.TrimToNull());
+        (part.Steps, part.Notes) = (Text.StepsText, Text.Notes.TrimToNull());
         bool hasNewIngredients = !lines.Select(l => l.Name).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(part.Lines.Select(l => l.Name));
         db.RemoveRange(part.Lines);
         part.Lines.Clear();

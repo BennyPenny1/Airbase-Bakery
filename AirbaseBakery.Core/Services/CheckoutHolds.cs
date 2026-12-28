@@ -1,4 +1,3 @@
-using System.Globalization;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using Microsoft.EntityFrameworkCore;
@@ -11,11 +10,11 @@ namespace AirbaseBakery.Core.Services;
 /// </summary>
 public sealed class CheckoutHolds(StoreDbContext db, StripePaymentIntents stripe, TimeProvider clock)
 {
-    public static readonly TimeSpan HoldTime = TimeSpan.FromMinutes(30);
+    public const int HoldMinutes = 20;
+    public static readonly TimeSpan HoldTime = TimeSpan.FromMinutes(HoldMinutes);
 
-    /// <summary>The time of day an unpaid order's rolls go back on sale, for showing the customer.</summary>
-    public static string HeldUntil(Order order, StoreCalendar calendar) =>
-        calendar.Local(order.CreatedAt + HoldTime).ToString("h:mm tt", CultureInfo.InvariantCulture);
+    /// <summary>Whether the time to pay is over. The order may not have been released yet.</summary>
+    public bool HasRunOut(Order order) => order.CreatedAt + HoldTime <= clock.GetUtcNow();
 
     /// <returns>An order that is already being paid, so it must not be bought a second time.</returns>
     public async Task<Order?> ReleaseForCustomerAsync(string customerId, CancellationToken cancellationToken = default) =>

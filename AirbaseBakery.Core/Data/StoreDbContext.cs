@@ -40,6 +40,7 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<PickupReminderChoice> PickupReminderChoices => Set<PickupReminderChoice>();
     public DbSet<SentReminder> SentReminders => Set<SentReminder>();
     public DbSet<SeasonMessage> SeasonMessages => Set<SeasonMessage>();
+    public DbSet<SeasonShift> SeasonShifts => Set<SeasonShift>();
     public DbSet<EmailCampaign> EmailCampaigns => Set<EmailCampaign>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
@@ -176,7 +177,10 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<ProductIngredient>().HasIndex(x => x.ProductId);
 
         builder.Entity<RecipePart>().HasMany(x => x.Lines).WithOne(x => x.Part).HasForeignKey(x => x.PartId).OnDelete(DeleteBehavior.Cascade);
-        builder.Entity<RecipePart>().HasMany(x => x.Products).WithMany(x => x.Parts).UsingEntity(join => join.ToTable("ProductRecipeParts"));
+        builder.Entity<RecipePart>().HasMany(x => x.Products).WithMany(x => x.Parts).UsingEntity<ProductRecipePart>(
+            link => link.HasOne(x => x.Bake).WithMany(x => x.PartLinks).HasForeignKey(x => x.ProductsId),
+            link => link.HasOne(x => x.Part).WithMany().HasForeignKey(x => x.PartsId),
+            link => link.ToTable("ProductRecipeParts").HasKey(x => new { x.PartsId, x.ProductsId }));
         builder.Entity<RecipePartIngredient>().Property(x => x.Quantity).HasPrecision(10, 3);
         builder.Entity<PantryItem>().HasIndex(x => x.Name).IsUnique();
         builder.Entity<DismissedCleanup>().HasIndex(x => x.Key).IsUnique();

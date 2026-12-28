@@ -1,0 +1,64 @@
+/* Fold-outs: every <details>. The plus turns into a minus while the rest slides open; site.js moves the height.
+   A button or a "Change" link inside a sentence takes class="no-fold". */
+summary {
+    position: relative;
+    padding-left: 1.35em;
+    list-style: none;
+    cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+    display: none;
+}
+
+details:not(.no-fold) > summary::before,
+details:not(.no-fold) > summary::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0.1em;
+    width: 0.65em;
+    height: 2px;
+    margin-top: -1px;
+    background: var(--color-secondary);
+    transition: transform 0.35s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+details:not(.no-fold) > summary::after {
+    transform: rotate(90deg);
+}
+
+details[open]:not(.no-fold):not(.is-closing) > summary::before {
+    transform: rotate(180deg);
+}
+
+details[open]:not(.no-fold):not(.is-closing) > summary::after {
+    transform: rotate(0deg);
+}
+
+details.is-opening,
+details.is-closing {
+    overflow: hidden;
+}
+
+details.is-opening > :not(summary) {
+    animation: fold-in 0.35s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+
+details.is-closing > :not(summary) {
+    animation: fold-out 0.35s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+
+@keyframes fold-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes fold-out {
+    to {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}

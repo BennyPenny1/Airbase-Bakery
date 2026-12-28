@@ -82,7 +82,7 @@ public sealed class LiveCartService(
             if (summary.IsEmpty)
             {
                 cart.Replace(date, new Dictionary<int, int>());
-                cart.AddNotice($"Sorry, the bakes you picked are gone for {Format.Date(now)}.");
+                cart.AddNotice(Gone(day, wanted, []) ?? $"Sorry, the bakes you picked are gone for {Format.Date(now)}.");
                 changed = true;
                 continue;
             }
@@ -103,17 +103,32 @@ public sealed class LiveCartService(
 
             if (amountsChanged)
             {
-                bool soldOut = summary.UnavailableProductIds.Count > 0 ||
-                               summary.Lines.Any(l => l.RemainingStock < wanted.GetValueOrDefault(l.ProductId));
-                cart.AddNotice(soldOut
-                    ? $"Some bakes sold out for {Format.Date(now)}, so there are fewer than you picked."
-                    : $"An amount for {Format.Date(now)} changed to fit the limit for that bake.");
+                cart.AddNotice(Gone(day, wanted, summary.Lines) ??
+                    (summary.UnavailableProductIds.Count > 0
+                    ? $"Some bakes are no longer on sale for {Format.Date(now)}, so they were taken out of your cart."
+                    : $"An amount for {Format.Date(now)} changed to fit the limit for that bake."));
             }
 
             pickups.Add(new CartPickup(day, summary));
         }
 
         return new LiveCart(pickups.OrderBy(p => p.Date).ToList(), upcoming, changed);
+    }
+
+    /// <summary>Which bakes other customers got first, by name. Null when that isn't why the cart changed.</summary>
+    private static string? Gone(PickupDaySnapshot day, IReadOnlyDictionary<int, int> wanted, IReadOnlyList<CartLine> kept)
+    {
+        string date = Format.Date(day.PickupDay.Date);
+        var said = new List<string>();
+        string sold = string.Join(" and ", day.Items.Where(i => i.IsSoldOut && wanted.ContainsKey(i.Product.Id)).Select(i => i.Product.Name));
+        if (sold.Length > 0)
+        {
+            said.Add($"Sorry, someone beat you to the last {sold} for {date}.");
+        }
+
+        said.AddRange(kept.Where(l => l.RemainingStock < wanted.GetValueOrDefault(l.ProductId))
+            .Select(l => $"Sorry, someone beat you to some of the {l.Name}. Only {l.Quantity} left for {date}."));
+        return said.Count == 0 ? null : string.Join(" ", said.Append("Your cart is updated, and you haven't been charged."));
     }
 
     /// <summary>Paid orders leave the cart even when the customer closed the page before seeing it, so they can't be bought twice.</summary>

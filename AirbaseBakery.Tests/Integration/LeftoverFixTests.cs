@@ -57,6 +57,9 @@ public class LeftoverFixTests
         (await factory.QueryDbAsync(db => db.NextOrderRequests.Select(r => r.Name).ToListAsync())).Should().Equal("Sent 11");
     }
 
+    private static IEnumerable<bool> OpenDates(string cart) =>
+        System.Text.RegularExpressions.Regex.Matches(cart, "<details[^>]*class=\"cart-pickup\"[^>]*>").Select(m => m.Value.Contains(" open"));
+
     [Test]
     public async Task EachPickupDateIsItsOwnOrderWithItsOwnPlace()
     {
@@ -72,6 +75,9 @@ public class LeftoverFixTests
         cart.Should().Contain("Pickup 1 of 2").And.Contain("Front gate").And.Contain("Look for the blue car.")
             .And.Contain("Pickup 2 of 2").And.Contain("Chapel car park").And.Contain("By the oak tree.")
             .And.Contain("$8.00").And.Contain("$12.00");
+        OpenDates(cart).Should().Equal([false, true], "the date they last added to is open");
+        await customer.PostFormAsync("/Cart", new Dictionary<string, string> { ["pickupDate"] = "2099-01-01", ["productId"] = $"{roll}", ["quantity"] = "2" }, "/Cart?handler=Update");
+        OpenDates(await customer.GetStringAsync("/Cart")).Should().Equal([true, false], "changing a date's bakes keeps it open");
 
         (await customer.CheckoutAsync("2099-01-08")).Location().Should().StartWith("/Checkout?orderId=");
         Order order = await factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync());

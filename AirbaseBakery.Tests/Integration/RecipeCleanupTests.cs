@@ -100,7 +100,7 @@ public class RecipeCleanupTests
         await factory.WithDbAsync(async db =>
         {
             Product bake = await db.Products.Include(p => p.Parts).SingleAsync();
-            bake.Parts.Add(await db.RecipeParts.SingleAsync(p => p.Name == "Plain dough"));
+            bake.PartLinks.Add(new ProductRecipePart { Part = await db.RecipeParts.SingleAsync(p => p.Name == "Plain dough"), Note = "Roll it thinner" });
             await db.SaveChangesAsync();
         });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
@@ -111,6 +111,7 @@ public class RecipeCleanupTests
 
         (await factory.QueryDbAsync(db => db.RecipeParts.Select(p => p.Name).ToListAsync())).Should().Equal(kept);
         (await factory.QueryDbAsync(db => db.Products.Include(p => p.Parts).SingleAsync())).Parts.Should().ContainSingle(p => p.Name == kept);
+        (await factory.QueryDbAsync(db => db.Set<ProductRecipePart>().SingleAsync())).Note.Should().Be("Roll it thinner", "the bake's own note moves along");
     }
 
     [Test]

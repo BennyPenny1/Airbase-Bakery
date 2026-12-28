@@ -47,10 +47,9 @@
     bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase) ||
                          path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
     bool isOrders = path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase);
-    bool isOneDate = isOrders && string.IsNullOrEmpty(Context.Request.Query["tab"]);
-    string? prepare = isOneDate ? "page" : CurrentExact("/Owner/Planner", "/Owner/Kitchen", "/Owner/Labels", "/Owner/VerifyOrder", "/Owner/AiSetup");
+    string? prepare = CurrentExact("/Owner/Planner", "/Owner/Kitchen", "/Owner/Labels", "/Owner/VerifyOrder", "/Owner/AiSetup");
     string? cookbook = new[] { "/Owner/Cookbook", "/Owner/RecipePart", "/Owner/BakeRecipe", "/Owner/IngredientPrices", "/Owner/RecipeCleanup", "/Owner/RecipeSplit" }.Select(Current).FirstOrDefault(c => c is not null);
-    string? allOrders = isOrders && !isOneDate ? "page" : null;
+    string? allOrders = isOrders ? "page" : null;
     bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase);
     bool isMessages = path.StartsWith("/Owner/Messages", StringComparison.OrdinalIgnoreCase);
     bool isBakes = path.Equals("/Owner/Products", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/Owner/ProductEdit", StringComparison.OrdinalIgnoreCase);
@@ -141,14 +140,14 @@
             <p class="nav__note m-text-4" data-add-to-phone-spot hidden><button type="button" class="m-link link-button" data-add-to-phone>Add to your phone</button></p>
             @if (isClosed)
             {
-                <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Settings">The site is closed</a></p>
+                <p class="nav__note m-text-4"><a class="m-link nav__paused" asp-area="" asp-page="/Owner/Settings">The site is closed</a></p>
             }
             else if (isPaused)
             {
-                <p class="nav__note m-text-4"><a class="nav__paused" asp-area="" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">Ordering is paused</a></p>
+                <p class="nav__note m-text-4"><a class="m-link nav__paused" asp-area="" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">Ordering is paused</a></p>
             }
             <form method="post" action="~/customer-view/start" asp-antiforgery="true" hx-boost="false">
-                <button type="submit" class="nav__view-as">See site as customer <span aria-hidden="true">&rarr;</span></button>
+                <button type="submit" class="m-link link-button nav__view-as">See site as customer <span aria-hidden="true">&rarr;</span></button>
             </form>
         </div>
     </nav>
@@ -179,7 +178,7 @@ else
             <li><a class="m-link m-text-4" asp-area="" asp-page="/Contact" aria-current="@Current("/Contact")">Contact</a></li>
             @if (club.IsOn)
             {
-                <li><a class="m-link m-text-4 text-break" asp-area="" asp-page="/Rewards" aria-current="@Current("/Rewards")">@club.Name</a></li>
+                <li><a class="m-link m-text-4" asp-area="" asp-page="/Rewards" aria-current="@Current("/Rewards")">Rewards</a></li>
             }
             @if (isCustomer)
             {

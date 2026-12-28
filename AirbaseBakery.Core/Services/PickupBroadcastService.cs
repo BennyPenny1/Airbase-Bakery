@@ -384,7 +384,7 @@ public class PickupBroadcastService(
             campaign.CtaLabel, campaign.IncludeMenu, campaign.IncludePickupInfo, campaign.Audience, SeasonKey: campaign.SeasonKey);
         if (campaign.SeasonKey is not null)
         {
-            if (Seasons.On(calendar.Today)?.Key != campaign.SeasonKey)
+            if ((await calendar.GetSeasonsAsync(cancellationToken)).On(calendar.Today)?.Key != campaign.SeasonKey)
             {
                 return null; // Nobody wants a Christmas greeting in January.
             }

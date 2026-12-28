@@ -502,8 +502,13 @@ public class LaunchAuditTests
     public void CalendarEntryHasTheHoursAndThePlace(string hours, string start, string other)
     {
         Order order = NewOrder();
-        string ics = CalendarFeed.BuildPickup(order, new PickupPlace(hours, "12 Elm Road, base housing"), "ABC", DateTimeOffset.UtcNow);
+        string ics = CalendarFeed.BuildPickup(order, new PickupPlace(hours, "12 Elm Road, base housing", "Park by the steps."), "https://a.example/o/1", DateTimeOffset.UtcNow);
         ics.Should().Contain(start).And.Contain(other).And.Contain("LOCATION:12 Elm Road\\, base housing");
+        ics = ics.Replace("\r\n ", string.Empty);
+        ics.Should().Contain("Park by the steps.").And.Contain("https://a.example/o/1");
+        ics.Split("12 Elm Road").Should().HaveCount(2, "the address is said once");
+        Uri.UnescapeDataString(CalendarFeed.GooglePickupUrl(order, new PickupPlace(hours, "12 Elm Road", "Park by the steps."), "https://a.example/o/1", null))
+            .Should().Contain("Park by the steps.").And.Contain("https://a.example/o/1").And.Contain("location=12 Elm Road");
     }
 
     [Test]
@@ -942,7 +947,7 @@ public class LaunchAuditTests
     {
         using var factory = new StoreFactory();
         int id = await factory.SeedProductAsync();
-        HttpClient visitor = factory.CreateBrowser();
+        HttpClient visitor = await factory.CreateCustomerBrowserAsync();
         await visitor.PostFormAsync("/CustomRequest", new Dictionary<string, string>
         {
             ["Input.RequestType"] = CustomRequestTypes.CatalogRequest, ["Input.Name"] = "Sam", ["Input.Email"] = "sam@example.com",

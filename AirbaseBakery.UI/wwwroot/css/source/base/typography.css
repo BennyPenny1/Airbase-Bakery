@@ -84,6 +84,14 @@ td.text-end {
     white-space: normal;
 }
 
+/* Confirmation and promo codes, in the site's own font. */
+code {
+    color: inherit;
+    font-family: var(--font-2);
+    font-size: inherit;
+    letter-spacing: 0.04em;
+}
+
 /* Tables whose rows wrap on phones, so the buttons at the end never slide out of view. */
 @media (max-width: 767.98px) {
     .stack-table thead {

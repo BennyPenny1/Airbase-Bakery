@@ -24,7 +24,7 @@
 
 .bake-row {
     display: grid;
-    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    grid-template-columns: 3.5rem 12rem minmax(0, 1fr) auto;
     align-items: baseline;
     gap: var(--sp-1) var(--sp-3);
     padding: var(--sp-4) 0;
@@ -53,29 +53,59 @@
     color: var(--color-muted);
 }
 
+/* What customers wrote, beside the bake. */
+.bake-row__notes {
+    grid-column: 3;
+    font-size: var(--text-sm);
+}
+
 .bake-row__side {
+    grid-column: 4;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--sp-1) var(--sp-4);
 }
 
-.planner-warning-bar {
-    padding: var(--sp-3) var(--sp-4);
-    border-radius: var(--radius-none);
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-    font-family: var(--font-2);
-    font-size: var(--text-sm);
-}
-
 .planner-empty-grocery {
     padding: var(--sp-6) var(--sp-5);
     border-radius: var(--radius-none);
     background: var(--color-surface-tint);
-    border: 2px dashed var(--color-border-soft);
+    border: var(--hairline) solid var(--color-primary);
     text-align: center;
+}
+
+/* Put it together: the same rows, with a box to tick. */
+.finish-row {
+    grid-template-columns: auto 2.25rem minmax(0, 1fr) auto;
+    scroll-margin-top: 90px;
+}
+
+.finish-row .finish-row__check {
+    align-self: start;
+    margin: 0.2rem 0 0;
+}
+
+.finish-row label {
+    cursor: pointer;
+}
+
+.finish-row__steps {
+    margin-top: var(--sp-1);
+}
+
+.finish-row__steps ol {
+    margin: var(--sp-2) 0 0;
+    padding-left: var(--sp-5);
+}
+
+.finish-row__steps li {
+    padding: var(--sp-1) 0;
+}
+
+.finish-row.is-checked .bake-row__count,
+.finish-row.is-checked .bake-row__name {
+    opacity: 0.55;
 }
 
 .ticket-grid {
@@ -86,38 +116,57 @@
 }
 
 .ticket {
+    scroll-margin-top: 90px;
     border: var(--hairline) solid var(--color-primary);
     background: var(--color-surface-tint);
 }
 
+/* The name and how much, level with the amounts below; under it, what it is for. */
 .ticket-top {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--sp-3);
-    padding: var(--sp-3) var(--sp-4);
-    border-bottom: 2px dashed var(--color-primary);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--sp-1) var(--sp-3);
+    padding: var(--sp-4);
     cursor: pointer;
 }
 
-.ticket-kind {
-    display: block;
-    font-size: var(--text-xs);
-    color: var(--color-muted);
+.ticket-top .form-check-input {
+    align-self: start;
+    margin: 1px 0 0;
 }
 
 .ticket-name {
-    display: block;
+    font-family: var(--font-1);
+    font-size: 1.1rem;
+    line-height: 1.2;
     color: var(--color-primary);
     overflow-wrap: anywhere;
 }
 
 .ticket-count {
-    display: block;
-    margin-top: var(--sp-1);
-    font-family: var(--font-1);
-    font-size: 22px;
-    line-height: 1.1;
     color: var(--color-primary);
+    white-space: nowrap;
+}
+
+.ticket-kind {
+    grid-column: 2 / -1;
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+}
+
+.ticket-top + * {
+    border-top: var(--hairline) solid var(--color-primary);
+}
+
+/* What is different for one bake, before anything is weighed out. */
+.ticket-notes {
+    margin: 0;
+    padding: var(--sp-2) var(--sp-4);
+    border-bottom: 1px solid var(--color-border-soft);
+    background: var(--color-surface-brass);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
 }
 
 .ticket-lines li {
@@ -136,21 +185,20 @@
     white-space: nowrap;
 }
 
-.ticket-for {
-    margin: 0;
-    padding: var(--sp-2) var(--sp-4) var(--sp-3);
-    border-top: 1px solid var(--color-border-soft);
-    font-size: var(--text-xs);
-    color: var(--color-muted);
+/* A row of its own, as wide as the card. */
+.ticket ::deep .ticket-kitchen {
+    display: flex;
+    justify-content: center;
+    border-width: var(--hairline) 0 0;
 }
 
+.ticket.is-checked .ticket-notes,
 .ticket.is-checked .ticket-lines,
-.ticket.is-checked .ticket-for {
+.ticket.is-checked ::deep .ticket-kitchen {
     display: none;
 }
 
 .ticket.is-checked .ticket-top {
-    border-bottom: 0;
     opacity: 0.55;
 }
 
@@ -176,7 +224,7 @@
     gap: var(--sp-2);
     padding: var(--sp-3) var(--sp-4);
     background: var(--color-surface-tint);
-    border-bottom: 2px solid var(--color-primary);
+    border-bottom: var(--hairline) solid var(--color-primary);
 }
 
 .grocery-item-list li {
@@ -251,7 +299,7 @@
 .grocery-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
+    align-items: center;
 }
 
 .grocery-row .grocery-item-breakdown {
@@ -259,14 +307,7 @@
 }
 
 .grocery-have {
-    min-height: 44px;
-    padding: 0 var(--sp-4) 0 0;
-    color: var(--color-muted);
-    font-size: var(--text-xs);
-}
-
-.grocery-have:hover {
-    color: var(--color-secondary);
+    margin: var(--sp-1) var(--sp-4) var(--sp-1) 0;
 }
 
 .grocery-item-needed {
@@ -278,10 +319,6 @@
     margin-top: var(--sp-5);
     padding-top: var(--sp-3);
     border-top: var(--hairline) solid var(--color-primary);
-}
-
-.grocery-at-home .grocery-row {
-    align-items: center;
 }
 
 .grocery-home-item {
@@ -343,8 +380,38 @@
     }
 }
 
+/* No room beside the name: what customers wrote goes under it. */
+@media (max-width: 991.98px) {
+    .bake-row {
+        grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    }
+
+    .bake-row__side {
+        grid-column: 3;
+    }
+
+    .bake-row__notes {
+        grid-column: 2 / -1;
+        grid-row: 2;
+    }
+
+    .finish-row {
+        grid-template-columns: auto 2.25rem minmax(0, 1fr) auto;
+    }
+
+    .finish-row .bake-row__side {
+        grid-column: 4;
+    }
+}
+
 /* Phones: the name and the number to bake stay side by side, with the rest underneath. */
 @media (max-width: 575.98px) {
+    /* The amount goes under the name, so a long one isn't broken up. */
+    .grocery-item-main {
+        flex-direction: column;
+        gap: 0;
+    }
+
     .bake-row {
         grid-template-columns: 2.75rem minmax(0, 1fr);
     }
@@ -352,5 +419,13 @@
     .bake-row__side {
         grid-column: 2;
         justify-content: flex-start;
+    }
+
+    .finish-row {
+        grid-template-columns: auto 2.25rem minmax(0, 1fr);
+    }
+
+    .finish-row .bake-row__side {
+        grid-column: 3;
     }
 }

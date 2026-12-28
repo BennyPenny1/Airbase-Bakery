@@ -36,7 +36,7 @@ public class BakeRecipeModel(StoreDbContext db, BakeRecipes recipes, AiHelper ai
         }
 
         BakeRecipes.Fill(Input, bake);
-        Text = new RecipeTextInput { Steps = bake.RecipeSteps, Notes = bake.RecipeNotes };
+        Text = RecipeTextInput.From(bake.RecipeSteps, bake.RecipeNotes);
         return await ShowAsync();
     }
 
@@ -54,7 +54,7 @@ public class BakeRecipeModel(StoreDbContext db, BakeRecipes recipes, AiHelper ai
         }
 
         bool checkAllergens = recipes.Apply(bake, recipe);
-        (bake.RecipeSteps, bake.RecipeNotes) = (Text.Steps.TrimToNull(), Text.Notes.TrimToNull());
+        (bake.RecipeSteps, bake.RecipeNotes) = (Text.StepsText, Text.Notes.TrimToNull());
         await db.SaveChangesAsync();
         await recipes.LearnAsync(recipe);
         TempData.Success($"The recipe of {bake.Name} was saved." + (checkAllergens ? " Its ingredients changed, so check its allergens." : string.Empty));

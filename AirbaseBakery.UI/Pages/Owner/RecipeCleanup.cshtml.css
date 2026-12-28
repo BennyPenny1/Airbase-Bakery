@@ -1,7 +1,8 @@
 .cleanups {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    align-items: start;
     gap: var(--sp-5);
-    max-width: 44rem;
 }
 
 .cleanup {

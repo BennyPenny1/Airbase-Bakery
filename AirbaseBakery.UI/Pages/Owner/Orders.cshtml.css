@@ -15,8 +15,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-2) var(--sp-4);
-    padding-bottom: var(--sp-2);
-    border-bottom: var(--hairline) solid var(--color-primary);
+    margin-bottom: var(--sp-3);
 }
 
 /* The orders, one row each: who, what, and what to do next */
@@ -31,62 +30,37 @@
     gap: var(--sp-2);
 }
 
-.order-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+.order-group__do {
     align-items: center;
-    gap: var(--sp-2) var(--sp-6);
-    padding: var(--sp-4) 0 var(--sp-2);
-    border-bottom: var(--hairline) solid var(--color-border-soft);
+    column-gap: var(--sp-4);
+}
+
+.order-row {
     scroll-margin-top: 90px;
     break-inside: avoid;
 }
 
+.order-row > * {
+    padding-block: var(--sp-3);
+}
+
 .order-row__main {
-    display: grid;
-    gap: var(--sp-1);
-}
-
-.order-row__name {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--sp-1) var(--sp-3);
-    margin: 0;
-    font-size: var(--text-h3);
-}
-
-.order-row__number {
-    color: var(--color-muted);
-    font-family: var(--font-2);
-    font-size: var(--text-sm);
+    width: 50%;
     font-weight: 400;
 }
 
-.order-row__bakes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--sp-5);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+.order-row__name {
+    margin-right: var(--sp-2);
+    font-weight: 700;
 }
 
-.order-row--done .order-row__bakes {
+.order-row__do {
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.order-row--done .bakes-line {
     color: var(--color-muted);
-}
-
-.order-row__note {
-    justify-self: start;
-    margin: var(--sp-1) 0 0;
-    padding: var(--sp-1) var(--sp-3);
-    border-left: 3px solid var(--color-secondary);
-    background: var(--color-surface-brass);
-}
-
-.order-row__alert,
-.order-row__more {
-    grid-column: 1 / -1;
 }
 
 .order-row__alert {
@@ -95,6 +69,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-2);
+    margin-top: var(--sp-2);
     padding: var(--sp-2) var(--sp-3);
     border: var(--hairline) solid var(--color-secondary);
     background: var(--color-surface-brass);
@@ -113,6 +88,27 @@
     padding: var(--sp-2) 0 var(--sp-3);
 }
 
+/* What was added later is paid for on its own, so each payment has its own prices and refund */
+.order-row__payment {
+    display: grid;
+    gap: var(--sp-3);
+}
+
+.order-row__payment + .order-row__payment {
+    padding-top: var(--sp-3);
+    border-top: var(--hairline) solid var(--color-primary);
+}
+
+.order-row__payment-name {
+    margin: 0;
+    font-size: var(--text-body);
+}
+
+.order-row__anchor {
+    position: absolute;
+    scroll-margin-top: 90px;
+}
+
 .order-row__prices {
     width: 100%;
 }
@@ -123,13 +119,39 @@
 }
 
 .order-row__prices td:last-child {
-    font-variant-numeric: tabular-nums;
     text-align: right;
 }
 
+/* On a phone the status and buttons go under the order, so its details get the whole width. */
 @media (max-width: 767.98px) {
+    .order-table > thead > tr {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .order-table,
+    .order-table > thead,
+    .order-table > tbody,
+    .order-row,
+    .order-row > th,
+    .order-row > .order-row__status {
+        display: block;
+        width: auto;
+    }
+
     .order-row {
-        grid-template-columns: minmax(0, 1fr);
+        padding-block: var(--sp-3);
+        border-bottom: var(--hairline) solid var(--color-border-soft);
+    }
+
+    .order-row > * {
+        padding-block: 0;
+        border-bottom: 0;
+    }
+
+    .order-row__do {
+        justify-content: flex-start;
+        margin-top: var(--sp-2);
     }
 }
 
@@ -141,15 +163,25 @@
     background: var(--color-error-bg);
 }
 
-.payment-cost__change {
-    text-decoration: underline;
+/* Every order, or one pickup date's */
+.order-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-3) var(--sp-5);
+    margin-bottom: var(--sp-4);
 }
 
-/* The usual plus would read as "add this" in the middle of a sum. */
-.payment-cost > summary {
-    padding-left: 0;
+.order-filter ::deep form {
+    flex: 1 1 18rem;
 }
 
-.payment-cost > summary::before {
-    content: none;
+.order-filter ::deep .order-filter__find {
+    flex-grow: 2;
+}
+
+.order-filter__sum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-4);
+    margin-bottom: var(--sp-5);
 }
