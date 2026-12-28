@@ -40,7 +40,7 @@ public class OrderCreationTests
         }
 
         await store.Db.SaveChangesAsync();
-        orders = new PickupOrders(store.Db, new StoreCalendar(store.Db, clock), new CartPricing(store.Db), clock);
+        orders = new PickupOrders(store.Db, new StoreCalendar(store.Db, clock), new CartPricing(store.Db), new Promotions(store.Db, new StoreCalendar(store.Db, clock)), clock);
     }
 
     [TearDown]

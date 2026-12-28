@@ -91,7 +91,7 @@ public class SalePricingScheduleTests
         };
         store.Db.PickupDays.Add(day);
         await store.Db.SaveChangesAsync();
-        var orders = new PickupOrders(store.Db, calendar, new CartPricing(store.Db, calendar), clock);
+        var orders = new PickupOrders(store.Db, calendar, new CartPricing(store.Db, calendar), new Promotions(store.Db, calendar), clock);
 
         Order order = await orders.CreateAsync(
             "customer",

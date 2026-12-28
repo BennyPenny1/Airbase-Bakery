@@ -80,7 +80,7 @@ public static class Handover
             RefundedCents = orders.Sum(o => o.RefundedCents),
             RefundedBy = first.RefundedBy,
             Items = orders.SelectMany(o => o.Items)
-                .GroupBy(i => (i.ProductId, i.ProductName, i.IsFee))
+                .GroupBy(i => (i.ProductId, i.ProductName, i.IsFee, i.Charge))
                 .Select(g => new OrderItem
                 {
                     Id = g.First().Id,
@@ -88,6 +88,7 @@ public static class Handover
                     ProductId = g.Key.ProductId,
                     ProductName = g.Key.ProductName,
                     IsFee = g.Key.IsFee,
+                    Charge = g.Key.Charge,
                     UnitPriceCents = g.First().UnitPriceCents,
                     UnitCostCents = g.First().UnitCostCents,
                     Quantity = g.Sum(i => i.Quantity),

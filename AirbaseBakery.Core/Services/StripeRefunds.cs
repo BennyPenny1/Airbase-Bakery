@@ -20,6 +20,7 @@ public sealed class StripeRefunds(
     IOptions<StripeOptions> stripeOptions,
     StoreCalendar calendar,
     CheckoutHolds holds,
+    Promotions promotions,
     OrderNotifications notifications,
     TimeProvider clock,
     ILogger<StripeRefunds> logger)
@@ -138,7 +139,7 @@ public sealed class StripeRefunds(
         // Atomic lock so concurrent requests cannot double-refund the same order.
         int claimed;
         // No order can start in between, or it would be priced with this one still there.
-        await PickupOrders.StockGate.WaitAsync(cancellationToken);
+        await StockGate.WaitAsync(cancellationToken);
         try
         {
             if (sharesOffer && await WhyNotYetAsync(order, cancellationToken) is { } why)
@@ -157,7 +158,7 @@ public sealed class StripeRefunds(
         }
         finally
         {
-            PickupOrders.StockGate.Release();
+            StockGate.Release();
         }
 
         if (claimed == 0)
@@ -172,7 +173,7 @@ public sealed class StripeRefunds(
     /// <summary>Checkouts for the same date that aren't paid yet, and whose offer was worked out with this order.</summary>
     private IQueryable<Order> PricedWith(Order order) => db.Orders.Where(o =>
         o.CustomerId == order.CustomerId && o.PickupDate == order.PickupDate && !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Pending &&
-        (o.PromoCode != null || o.Items.Any(i => i.IsFee)));
+        (o.PromoCode != null || o.Items.Any(i => i.Charge != null)));
 
     /// <summary>
     /// Why another order has to be cancelled before this one, or null. Everything for a date shares one offer, so its orders only
@@ -199,7 +200,7 @@ public sealed class StripeRefunds(
             return $"Order #{changed.Id} changed the offer on this one. Cancel #{changed.Id} first, then this one.";
         }
 
-        return await new Promotions(db, calendar).IsRewardRightAsync(new DateOrders(order.PickupDate, rest), cancellationToken)
+        return await promotions.IsRewardRightAsync(new DateOrders(order.PickupDate, rest), cancellationToken)
             ? null
             : $"Which bake is free depends on this order. Cancel #{newest.Id} first, then this one.";
     }

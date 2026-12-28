@@ -40,7 +40,7 @@
                 <p class="club-card__balance"><strong class="tabular-nums">@Model.Balance.Ready.ToString("N0")</strong> @(Model.Balance.Ready == 1 ? club.PointName : club.PointsName)</p>
                 @if (next is not null)
                 {
-                    <p class="club-card__lead">@(toGo > 0 ? $"Next: {next.DisplayName}, {toGo:N0} to go" : $"Enough for: {(next.Stacks ? next.Named(Model.Balance.Ready / Math.Max(1, next.Points)) : next.DisplayName)}")</p>
+                    <p class="club-card__lead">@(toGo > 0 ? $"Next: {next.DisplayName}, {toGo:N0} to go" : $"Enough for: {next.Named(Model.Balance.Ready / Math.Max(1, next.Points))}")</p>
                 }
                 @if (Model.Balance.Coming > 0)
                 {
@@ -93,22 +93,17 @@
         <ul class="club-list">
             @foreach (LoyaltyReward reward in Model.Rewards)
             {
-                bool usedUp = Model.UsedUp.Contains(reward.Id);
                 int missing = reward.Points - Model.Balance.Ready;
                 <li>
                     <div class="club-list__cost tabular-nums"><strong>@reward.Points.ToString("N0")</strong><span>@(reward.Points == 1 ? club.PointName : club.PointsName)</span></div>
                     <div class="min-w-0">
                         <h3 class="club-list__name">@reward.DisplayName</h3>
-                        <p class="mb-0">@OfferText.Terms(reward, Model.Bakes)@(reward.GoodForDays is { } days ? $" Use it within {days} days." : null)</p>
+                        <p class="mb-0">@OfferText.Terms(reward, Model.Bakes)</p>
                     </div>
                     @if (Model.SignedIn)
                     {
                         <div class="club-list__do">
-                            @if (usedUp)
-                            {
-                                <span>You've had this one</span>
-                            }
-                            else if (missing > 0)
+                            @if (missing > 0)
                             {
                                 <span class="tabular-nums">@missing.ToString("N0") to go</span>
                             }

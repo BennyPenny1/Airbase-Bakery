@@ -151,11 +151,11 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         return RedirectToPage(new { tab = SetupTab });
     }
 
-    /// <summary>There is one reward, a free roll. Anyone who already took a different one can still use it.</summary>
+    /// <summary>There is one reward, a free roll.</summary>
     private async Task SaveRewardAsync(int points, CancellationToken cancellationToken)
     {
         List<LoyaltyReward> saved = await db.LoyaltyRewards.ToListAsync(cancellationToken);
-        LoyaltyReward? roll = saved.FirstOrDefault(r => r is { Kind: PromoKinds.FreeBake, FreeQuantity: 1, BakeIds.Count: 0, MinimumCents: null, IsActive: true });
+        LoyaltyReward? roll = saved.FirstOrDefault(r => r is { Kind: PromoKinds.FreeBake, FreeQuantity: 1, BakeIds.Count: 0, MinimumCents: null });
         if (roll is null)
         {
             db.LoyaltyRewards.Add(roll = new LoyaltyReward { FreeQuantity = 1, Title = LoyaltyReward.FreeRoll });
@@ -232,7 +232,7 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && db.LoyaltyEntries.Any(e => e.OrderId == o.Id)).ToListAsync(cancellationToken);
         // A free roll that moved to a cheaper bake cost less than it first took off.
         long changes = (await db.Orders.AsNoTracking().Include(o => o.Items)
-            .Where(o => !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Paid && o.Items.Any(i => i.IsFee)).ToListAsync(cancellationToken)).Sum(o => o.RewardBackCents);
+            .Where(o => !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Paid && o.Items.Any(i => i.Charge != null)).ToListAsync(cancellationToken)).Sum(o => o.RewardBackCents);
         // Several free rolls on one order are on one code.
         Dictionary<string, int> together = await db.PromoCodes.AsNoTracking().Where(p => p.RewardId != null && p.BuyQuantity == null && p.FreeQuantity > 1)
             .ToDictionaryAsync(p => p.Code, p => p.FreeQuantity!.Value, cancellationToken);

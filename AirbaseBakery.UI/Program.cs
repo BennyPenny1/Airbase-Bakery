@@ -109,6 +109,7 @@ builder.Services.AddScoped<AlertSignups>();
 builder.Services.AddScoped<AlertsPrompt>();
 builder.Services.AddScoped<GuestCustomer>();
 builder.Services.AddScoped<LiveCartService>();
+builder.Services.AddScoped<CartOffers>();
 builder.Services.AddScoped<Attention>();
 builder.Services.AddScoped<PickupRuns>();
 builder.Services.AddOptions<BrandingOptions>()

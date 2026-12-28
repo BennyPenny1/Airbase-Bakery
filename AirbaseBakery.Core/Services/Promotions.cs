@@ -10,27 +10,32 @@ namespace AirbaseBakery.Core.Services;
 /// <param name="Gift">Something to pack that isn't in the cart.</param>
 /// <param name="Hint">What to do to get it, or to get more of it. For the customer.</param>
 /// <param name="Why">Which bake is free and why. For the customer.</param>
-/// <param name="Switch">The earlier offer this one replaces.</param>
-public sealed record PromoOffer(PromoCode Promo, long DiscountCents = 0, string? Gift = null, string? Hint = null, string? Why = null, OfferSwitch? Switch = null)
+/// <param name="Switch">What it costs to take off the earlier offer this one replaces.</param>
+public sealed record PromoOffer(PromoCode Promo, long DiscountCents = 0, string? Gift = null, string? Hint = null, string? Why = null, OfferCharge? Switch = null)
 {
     public bool Applies => DiscountCents > 0 || Gift is not null;
     public long ValueCents => DiscountCents + (Gift is null ? 0 : Promo.GiftCostCents ?? 0);
 }
 
-/// <summary>What a cart pays extra because it moves a free bake that was already given to a cheaper one.</summary>
+/// <summary>What a cart pays back of an earlier offer for its pickup date.</summary>
+/// <param name="Kind">One of <see cref="OfferCharges"/>.</param>
 /// <param name="Name">What it's called on the order.</param>
 /// <param name="Why">For the customer.</param>
-public sealed record RewardChange(long Cents, string Name, string Why);
+public sealed record OfferCharge(string Kind, long Cents, string Name, string Why);
 
-/// <summary>An offer that is taken off an earlier order, to use another one for the date.</summary>
-/// <param name="Cents">What it took off, which is paid again.</param>
-/// <param name="Name">What the charge is called on the order.</param>
-/// <param name="Why">For the customer.</param>
-public sealed record OfferSwitch(long Cents, string Name, string Why);
+/// <summary>What a cart comes to for one pickup date. The catalog, the cart and the order all use this.</summary>
+/// <param name="Offer">What the code does, which can be nothing yet. Null without a code.</param>
+/// <param name="Charge">What it pays back of an earlier offer for the date.</param>
+public sealed record OfferQuote(long CartCents, PromoOffer? Offer, OfferCharge? Charge)
+{
+    public long TotalCents => CartCents + (Charge?.Cents ?? 0) - (Offer?.DiscountCents ?? 0);
+}
 
 /// <summary>What a customer already ordered for a pickup date. Everything for one date counts as one order, however many times they paid.</summary>
 public sealed class DateOrders(DateOnly date, IReadOnlyList<Order> orders)
 {
+    public DateOnly Date => date;
+
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
     /// <summary>The order that used this date's one promo or reward, or null when it's still free to use. After a switch, the last one.</summary>
@@ -64,6 +69,8 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
     public const long SmallestChargeCents = 50;
 
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    private const string RewardMovedName = "Free bake is now ";
 
     /// <summary>What a promo gives for this cart, without looking at who is asking.</summary>
     /// <param name="earlier">What they already ordered for the same date. A free bake is the cheapest of that and the cart together.</param>
@@ -175,7 +182,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
     /// What the cart pays because it has a cheaper bake than the one that was free on an earlier order for the date, or null.
     /// Without this, someone could get an expensive bake free and then order the cheap ones.
     /// </summary>
-    public async Task<RewardChange?> RewardChangeAsync(DateOrders earlier, CartSummary cart, CancellationToken cancellationToken = default)
+    private async Task<OfferCharge?> RewardMovedAsync(DateOrders earlier, CartSummary cart, CancellationToken cancellationToken = default)
     {
         if (earlier.RewardCents <= 0 || cart.IsEmpty)
         {
@@ -205,10 +212,11 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         }
 
         return free > 1
-            ? new RewardChange(change, $"{OrderItem.RewardChangeName}a cheaper one", $"Free bakes are always the cheapest ones you order for a pickup date. You're adding cheaper ones, so those are free now and you pay the {Dollars(change)} difference.")
-            : new RewardChange(
+            ? new OfferCharge(OfferCharges.RewardMoved, change, $"{RewardMovedName}a cheaper one", $"Free bakes are always the cheapest ones you order for a pickup date. You're adding cheaper ones, so those are free now and you pay the {Dollars(change)} difference.")
+            : new OfferCharge(
+                OfferCharges.RewardMoved,
                 change,
-                $"{OrderItem.RewardChangeName}{(after[0].Name.Length > 60 ? "a cheaper one" : after[0].Name)}",
+                $"{RewardMovedName}{(after[0].Name.Length > 60 ? "a cheaper one" : after[0].Name)}",
                 $"A free bake is always the cheapest one you order for a pickup date. That was {before[0].Name} at {Dollars(was)}. You're adding {after[0].Name} at {Dollars(after[0].Price)}, so that one is free now and you pay the {Dollars(change)} difference.");
     }
 
@@ -269,9 +277,10 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             : string.Empty;
         return offer with
         {
-            Switch = new OfferSwitch(
+            Switch = new OfferCharge(
+                old.IsReward ? OfferCharges.RewardBack : OfferCharges.PromoBack,
                 earlier.OfferCents,
-                (old.IsReward ? OrderItem.RewardBackName : OrderItem.PromoBackName) + (name.Length > 100 ? name[..100] : name),
+                (old.IsReward ? "Reward taken off: " : "Promo taken off: ") + (name.Length > 100 ? name[..100] : name),
                 $"Each pickup date gets one offer. The new one covers everything you ordered for this date, so you pay back the {Dollars(earlier.OfferCents)} the old one took off.{back}")
         };
     }
@@ -368,24 +377,32 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
 
     public static string TooMany(int most) => $"You can use {most} free {(most == 1 ? "roll" : "rolls")} on this order.";
 
+    /// <summary>What a cart comes to. An order gets the same answer when it is placed, so nobody pays anything else than they saw.</summary>
+    /// <param name="email">A guest's address, once they've typed it.</param>
+    /// <param name="code">Null or blank for none.</param>
+    /// <param name="earlier">What they already ordered for the date.</param>
+    /// <param name="switchOffer">They asked to replace the offer the date already has.</param>
+    /// <exception cref="ArgumentException">The code can't be used. The message is for the customer.</exception>
+    public async Task<OfferQuote> QuoteAsync(
+        string? customerId, string? email, string? code, CartSummary cart, DateOrders earlier, bool switchOffer = false, CancellationToken cancellationToken = default)
+    {
+        PromoOffer? offer = string.IsNullOrWhiteSpace(code)
+            ? null
+            : await CheckCodeAsync(customerId, email, code, cart, earlier.Date, earlier, cancellationToken, switchOffer);
+        return new OfferQuote(cart.TotalCents, offer, offer?.Switch ?? await RewardMovedAsync(earlier, cart, cancellationToken));
+    }
+
     /// <summary>What a date's cart comes to, with its code if that works. The cart page says why it doesn't.</summary>
     public async Task<long> TotalAsync(string? customerId, string? code, CartSummary cart, DateOnly date, CancellationToken cancellationToken = default)
     {
         DateOrders earlier = await OnDateAsync(customerId, date, cancellationToken);
-        long total = cart.TotalCents + ((await RewardChangeAsync(earlier, cart, cancellationToken))?.Cents ?? 0);
         try
         {
-            if (code is null)
-            {
-                return total;
-            }
-
-            PromoOffer offer = await CheckCodeAsync(customerId, null, code, cart, date, earlier, cancellationToken, switchOffer: true);
-            return (offer.Switch is { } old ? cart.TotalCents + old.Cents : total) - offer.DiscountCents;
+            return (await QuoteAsync(customerId, null, code, cart, earlier, switchOffer: true, cancellationToken)).TotalCents;
         }
         catch (ArgumentException)
         {
-            return total;
+            return (await QuoteAsync(customerId, null, null, cart, earlier, cancellationToken: cancellationToken)).TotalCents;
         }
     }
 
@@ -485,7 +502,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
                       (lower != null && db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower))) &&
                      // They switched to another offer, which can't be undone once the pickup is over.
                      !(o.PickupDate < today && db.Orders.Any(n => n.Id > o.Id && n.CustomerId == o.CustomerId && n.PickupDate == o.PickupDate &&
-                         n.PaymentStatus == PaymentStatuses.Paid && n.Items.Any(i => i.IsFee && i.ProductName.StartsWith(OrderItem.PromoBackName)))))
+                         n.PaymentStatus == PaymentStatuses.Paid && n.Items.Any(i => i.Charge == OfferCharges.PromoBack))))
                 .Select(o => o.CreatedAt)
                 .ToListAsync(cancellationToken);
             if (uses.Any(at => at >= since))

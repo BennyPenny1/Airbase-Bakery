@@ -17,8 +17,6 @@ public class RewardsModel(Loyalty loyalty, StoreDbContext db, StoreCalendar cale
     public List<PromoCode> Unused { get; private set; } = [];
     public List<LoyaltyEntry> History { get; private set; } = [];
 
-    /// <summary>Rewards they already had as often as they can.</summary>
-    public HashSet<int> UsedUp { get; private set; } = [];
     public List<Product> Bakes { get; private set; } = [];
     public DateOnly Today => calendar.Today;
     public bool SignedIn => guest.AccountId is not null;
@@ -26,15 +24,12 @@ public class RewardsModel(Loyalty loyalty, StoreDbContext db, StoreCalendar cale
 
     /// <summary>The cheapest reward they don't have the points for yet, or the last one they could get.</summary>
     public LoyaltyReward? Next =>
-        Open.FirstOrDefault(r => r.Points > Balance.Ready) ?? Open.LastOrDefault();
-
-    /// <summary>What there is to save up for: not what they have already or can't have again.</summary>
-    private IEnumerable<LoyaltyReward> Open => Rewards.Where(r => !UsedUp.Contains(r.Id) && (r.Stacks || Unused.All(u => u.RewardId != r.Id)));
+        Rewards.FirstOrDefault(r => r.Points > Balance.Ready) ?? Rewards.LastOrDefault();
 
     /// <summary>What they have ready, with free rolls counted together, and the last one, which is the one to change back.</summary>
     public IEnumerable<(string Name, PromoCode Last)> Ready =>
-        Unused.GroupBy(u => Rewards.FirstOrDefault(r => r.Stacks && r.Matches(u)) is { } reward ? $"reward-{reward.Id}" : u.Code)
-            .Select(g => (Rewards.FirstOrDefault(r => r.Stacks && r.Matches(g.First())) is { } reward ? reward.Named(g.Sum(reward.CountIn)) : g.First().DisplayName, g.Last()));
+        Unused.GroupBy(u => Rewards.FirstOrDefault(r => r.Id == u.RewardId))
+            .SelectMany(g => g.Key is { } reward ? [(reward.Named(g.Sum(reward.CountIn)), g.Last())] : g.Select(u => (u.DisplayName, u))); // the program is off
 
     /// <summary>How far they are, from 0 to 100.</summary>
     public int Percent => Next is { Points: > 0 } next ? (int)Math.Clamp(Balance.Ready * 100L / next.Points, 0, 100) : 0;
@@ -57,7 +52,6 @@ public class RewardsModel(Loyalty loyalty, StoreDbContext db, StoreCalendar cale
         if (guest.AccountId is { } user)
         {
             Balance = await loyalty.BalanceAsync(user, cancellationToken);
-            UsedUp = await loyalty.UsedUpAsync(user, Rewards, cancellationToken);
             History = await db.LoyaltyEntries.AsNoTracking().Where(e => e.UserId == user && e.Points != 0)
                 .OrderByDescending(e => e.Id).Take(50).ToListAsync(cancellationToken);
         }

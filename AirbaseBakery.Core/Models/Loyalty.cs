@@ -37,24 +37,16 @@ public class LoyaltyProgram
     public int PointsFor(long cents) => (int)Math.Clamp(cents * PointsPerDollar / 100, 0, int.MaxValue);
 }
 
-/// <summary>What customers get for points, a free roll. Taking one makes a promo code only they can use, once.</summary>
+/// <summary>
+/// What customers get for points, a free roll. Taking one makes a promo code only they can use, once. They can be saved up and
+/// used together on one order, on one code that covers all of them.
+/// </summary>
 public class LoyaltyReward : OfferRules
 {
     public const int UsualPoints = 250;
 
     public int Id { get; set; }
     public int Points { get; set; }
-    public bool IsActive { get; set; } = true;
-
-    /// <summary>How long they have to use it. Null means as long as they like.</summary>
-    public int? GoodForDays { get; set; }
-
-    /// <summary>How often one customer can get it. Null means any number of times.</summary>
-    public int? MaxPerCustomer { get; set; }
-
-    /// <summary>Free bakes can be saved up and used together on one order, on one code that covers all of them.</summary>
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public bool Stacks => Kind == PromoKinds.FreeBake;
 
     /// <summary>What several are called, such as "Free rolls".</summary>
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
@@ -66,22 +58,18 @@ public class LoyaltyReward : OfferRules
     public string Named(int count) => count == 1 ? DisplayName : Title == FreeRoll ? $"{count} free rolls" : $"{count} × {DisplayName}";
 
     /// <summary>How many of this reward a code covers.</summary>
-    public int CountIn(PromoCode code) => Stacks ? Math.Max(1, (code.FreeQuantity ?? 1) / Math.Max(1, FreeQuantity ?? 1)) : 1;
+    public int CountIn(PromoCode code) => Math.Max(1, (code.FreeQuantity ?? 1) / Math.Max(1, FreeQuantity ?? 1));
 
     /// <summary>Makes a code cover this many.</summary>
     public void PutOn(PromoCode code, int count)
     {
         code.CopyOffer(this);
-        if (Stacks && count > 1)
+        if (count > 1)
         {
             code.Title = Named(count);
             code.FreeQuantity = Math.Max(1, FreeQuantity ?? 1) * count;
         }
     }
-
-    /// <summary>Whether a code they already have can be used as this reward. The owner may have changed what it is for since.</summary>
-    public bool Matches(PromoCode code) =>
-        code.RewardId == Id && (!Stacks || code.Kind == PromoKinds.FreeBake && code.MinimumCents == MinimumCents && code.BakeIds.Order().SequenceEqual(BakeIds.Order()));
 }
 
 /// <summary>Points someone got or spent. Their balance is what these add up to.</summary>

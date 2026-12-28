@@ -9,7 +9,7 @@ namespace AirbaseBakery.UI.Infrastructure;
 public sealed record MainPromo(PromoCode Promo, List<Product> Bakes);
 
 /// <summary>The main promo this request shows. The owner sees a season's promo while previewing that season.</summary>
-public sealed class MainPromoReader(StoreDbContext db, StoreCalendar calendar, PickupScheduleService schedule, StorefrontSeasonReader seasons)
+public sealed class MainPromoReader(StoreDbContext db, Promotions promotions, PickupScheduleService schedule, StorefrontSeasonReader seasons)
 {
     private Task<MainPromo?>? promo;
 
@@ -19,7 +19,7 @@ public sealed class MainPromoReader(StoreDbContext db, StoreCalendar calendar, P
     private async Task<MainPromo?> ReadAsync()
     {
         string? preview = seasons.Preview?.Key;
-        if (await new Promotions(db, calendar).MainAsync(preview) is not { } main || 
+        if (await promotions.MainAsync(preview) is not { } main ||
             preview is null && !(await schedule.IsTakingOrdersAsync() && await schedule.CanUseAsync(main)))
         {
             return null;

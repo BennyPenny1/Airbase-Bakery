@@ -16,6 +16,7 @@ public class CatalogModel(
     StoreCalendar calendar,
     PickupScheduleService schedule,
     LiveCartService liveCart,
+    Promotions promotions,
     CartCookie cartCookie,
     GuestCustomer guest,
     MainPromoReader mainPromo,
@@ -62,7 +63,6 @@ public class CatalogModel(
 
         // Loaded first: it tells the schedule who is shopping, so their own held rolls still show as available.
         Cart = await liveCart.GetAsync();
-        var promotions = new Promotions(db, calendar);
         foreach (CartPickup pickup in Cart.Pickups)
         {
             CartTotalCents += await promotions.TotalAsync(guest.CustomerId, cartCookie.PromoFor(pickup.Date), pickup.Summary, pickup.Date);

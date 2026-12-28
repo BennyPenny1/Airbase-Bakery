@@ -51,7 +51,7 @@ public class LoyaltyTests
             ("RewardPoints", "60"), ("CountCustomOrders", "true"), .. more
         ]);
 
-    /// <summary>Swaps the free roll for another kind, which the rest of the site can handle too.</summary>
+    /// <summary>Swaps the free roll for one with other points or rules.</summary>
     private Task UseRewardAsync(LoyaltyReward reward) => factory.WithDbAsync(async db =>
     {
         await db.LoyaltyRewards.ExecuteDeleteAsync();
@@ -169,7 +169,7 @@ public class LoyaltyTests
     public async Task TwoCheckoutsAtOnceCantShareAReward()
     {
         await SetUpProgramAsync();
-        await UseRewardAsync(new LoyaltyReward { AmountOffCents = 500, Points = 50 });
+        await UseRewardAsync(new LoyaltyReward { FreeQuantity = 1, Points = 50 });
         (_, string id) = await CustomerAsync();
         await GiveAsync(id, 50);
         int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
@@ -188,7 +188,7 @@ public class LoyaltyTests
     public async Task ARewardCantGoIntoAnOrderAndBackIntoPointsAtOnce()
     {
         await SetUpProgramAsync();
-        await UseRewardAsync(new LoyaltyReward { AmountOffCents = 500, Points = 50 });
+        await UseRewardAsync(new LoyaltyReward { FreeQuantity = 1, Points = 50 });
         (_, string id) = await CustomerAsync();
         await GiveAsync(id, 50);
         int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
@@ -277,7 +277,7 @@ public class LoyaltyTests
     public async Task ARefundedOrderGivesTheRewardBackOnce()
     {
         await SetUpProgramAsync();
-        await UseRewardAsync(new LoyaltyReward { AmountOffCents = 500, Points = 50 });
+        await UseRewardAsync(new LoyaltyReward { FreeQuantity = 1, Points = 50 });
         (HttpClient kim, string id) = await CustomerAsync();
         await GiveAsync(id, 50);
         await kim.AddToCartAsync(roll, 2);
@@ -304,7 +304,7 @@ public class LoyaltyTests
     public async Task PointsAreNotSpentOnARewardThatDoesNothingForTheCart()
     {
         await SetUpProgramAsync();
-        await UseRewardAsync(new LoyaltyReward { AmountOffCents = 500, MinimumCents = 3000, Points = 50 });
+        await UseRewardAsync(new LoyaltyReward { FreeQuantity = 1, MinimumCents = 3000, Points = 50 });
         (HttpClient kim, string id) = await CustomerAsync();
         await GiveAsync(id, 50);
         await kim.AddToCartAsync(roll, 2);
@@ -320,7 +320,7 @@ public class LoyaltyTests
     public async Task PointsCantBeSpentTwiceAndUnusedRewardsTurnBackIntoPoints()
     {
         await SetUpProgramAsync();
-        await UseRewardAsync(new LoyaltyReward { PercentOff = 10, Points = 50 });
+        await UseRewardAsync(new LoyaltyReward { FreeQuantity = 1, Points = 50 });
         (HttpClient kim, string id) = await CustomerAsync();
         await GiveAsync(id, 60);
         int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
@@ -340,20 +340,6 @@ public class LoyaltyTests
         await kim.PostEmptyFormAsync("/Rewards", $"/Rewards?handler=Return&id={mine.Id}");
         (await BalanceAsync(id)).Ready.Should().Be(60);
         (await factory.QueryDbAsync(db => db.PromoCodes.AnyAsync())).Should().BeFalse();
-    }
-
-    [Test]
-    public async Task ALimitPerCustomerHolds()
-    {
-        await SetUpProgramAsync();
-        await UseRewardAsync(new LoyaltyReward { PercentOff = 10, MaxPerCustomer = 1, Points = 10 });
-        (HttpClient kim, string id) = await CustomerAsync();
-        await GiveAsync(id, 100);
-        int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
-        await kim.PostEmptyFormAsync("/Rewards", $"/Rewards?handler=Claim&id={reward}");
-        await kim.PostEmptyFormAsync("/Rewards", $"/Rewards?handler=Claim&id={reward}");
-        (await BalanceAsync(id)).Ready.Should().Be(90);
-        Text(await kim.GetStringAsync("/Rewards")).Should().Contain("You've had this one");
     }
 
     [Test]

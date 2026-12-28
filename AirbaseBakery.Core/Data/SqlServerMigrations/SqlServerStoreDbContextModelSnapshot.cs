@@ -687,16 +687,7 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<int?>("GiftProductId")
                         .HasColumnType("int");
 
-                    b.Property<int?>("GoodForDays")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
                     b.Property<int?>("MaxFree")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("MaxPerCustomer")
                         .HasColumnType("int");
 
                     b.Property<int?>("MinimumCents")
@@ -979,6 +970,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Charge")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<bool>("IsFee")
                         .HasColumnType("bit");

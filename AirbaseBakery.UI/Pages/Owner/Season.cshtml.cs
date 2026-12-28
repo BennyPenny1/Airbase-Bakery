@@ -18,6 +18,7 @@ public class SeasonModel(
     SeasonalTheme looks,
     SeasonMessages messages,
     PickupBroadcastService broadcast,
+    Promotions promotions,
     PhoneNotices phones,
     SiteThemeReader theme,
     IOptions<EmailOptions> emailOptions,
@@ -282,7 +283,7 @@ public class SeasonModel(
             ModelState.AddModelError("Input.Code", $"{TypedCode} is already another promo's code.");
         }
 
-        if (await new Promotions(db, calendar).InTheWayAsync(Season.Key, Dates.Start, Dates.End) is { } other)
+        if (await promotions.InTheWayAsync(Season.Key, Dates.Start, Dates.End) is { } other)
         {
             ModelState.AddModelError("Input.HasDiscount", PromosModel.InTheWay(other));
         }

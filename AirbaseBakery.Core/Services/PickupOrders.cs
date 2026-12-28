@@ -7,12 +7,8 @@ using AirbaseBakery.Core.Models;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>Creates pending pickup orders with server-side price snapshots.</summary>
-public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing pricing, TimeProvider clock)
+public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing pricing, Promotions promotions, TimeProvider clock)
 {
-    // Checking stock and saving the order must happen as one step, or two people could both get the last rolls.
-    /// <summary>Also held while points and rewards change hands, so a reward can't go into an order and back into points at once.</summary>
-    internal static readonly SemaphoreSlim StockGate = new(1);
-
     /// <summary>Throws <see cref="ArgumentException"/> with a customer-facing message when the order is not allowed.</summary>
     public async Task<Order> CreateAsync(
         string customerId,
@@ -113,17 +109,15 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
             throw new ArgumentException("Order total is too large.");
         }
 
-        var promotions = new Promotions(db, calendar);
         DateOrders earlier = await promotions.OnDateAsync(customerId, pickupDate, cancellationToken);
-        PromoOffer? offer = string.IsNullOrWhiteSpace(promoCode)
-            ? null
-            : await promotions.CheckCodeAsync(customerId, guest?.Email, promoCode, cart, pickupDate, earlier, cancellationToken, switchOffer);
+        OfferQuote quote = await promotions.QuoteAsync(customerId, guest?.Email, promoCode, cart, earlier, switchOffer, cancellationToken);
+        PromoOffer? offer = quote.Offer;
         if (offer is { Applies: false })
         {
             throw new ArgumentException(offer.Hint);
         }
 
-        if (guest is not null && offer is not null && offer.DiscountCents == cart.TotalCents + (offer.Switch?.Cents ?? 0))
+        if (guest is not null && offer is not null && quote.TotalCents == 0)
         {
             // Nothing is charged, so there's no card to stop someone from doing this over and over.
             throw new ArgumentException("This order is free. Please sign in or make an account to place it.");
@@ -167,13 +161,12 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                 })
                 .ToList()
         };
-        if (offer?.Switch is { } old)
+        if (quote.Charge is { } charge)
         {
-            order.Items.Add(new OrderItem { ProductName = old.Name, UnitPriceCents = (int)old.Cents, Quantity = 1, LineTotalCents = old.Cents, IsFee = true });
-        }
-        else if (await promotions.RewardChangeAsync(earlier, cart, cancellationToken) is { } change)
-        {
-            order.Items.Add(new OrderItem { ProductName = change.Name, UnitPriceCents = (int)change.Cents, Quantity = 1, LineTotalCents = change.Cents, IsFee = true });
+            order.Items.Add(new OrderItem
+            {
+                ProductName = charge.Name, UnitPriceCents = (int)charge.Cents, Quantity = 1, LineTotalCents = charge.Cents, IsFee = true, Charge = charge.Kind
+            });
         }
 
         db.Orders.Add(order);

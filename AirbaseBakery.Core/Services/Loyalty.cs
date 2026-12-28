@@ -72,7 +72,7 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             calendar.Today);
 
     public async Task<List<LoyaltyReward>> RewardsAsync(CancellationToken cancellationToken = default) =>
-        await db.LoyaltyRewards.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Points).ThenBy(r => r.Id).ToListAsync(cancellationToken);
+        await db.LoyaltyRewards.AsNoTracking().OrderBy(r => r.Points).ThenBy(r => r.Id).ToListAsync(cancellationToken);
 
     /// <summary>Rewards this customer took and hasn't used. They keep working when the program is turned off.</summary>
     public async Task<List<PromoCode>> UnusedAsync(string userId, CancellationToken cancellationToken = default)
@@ -95,16 +95,11 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
     private async Task<PromoCode> BuyAsync(string userId, int rewardId, int count, CancellationToken cancellationToken)
     {
         LoyaltyProgram rules = await ProgramAsync(cancellationToken);
-        LoyaltyReward? reward = await db.LoyaltyRewards.AsNoTracking().FirstOrDefaultAsync(r => r.Id == rewardId && r.IsActive, cancellationToken);
+        LoyaltyReward? reward = await db.LoyaltyRewards.AsNoTracking().FirstOrDefaultAsync(r => r.Id == rewardId, cancellationToken);
         string? email = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);
         if (!rules.IsOn || reward is null || email is null)
         {
             throw new ArgumentException("That reward isn't available any more.");
-        }
-
-        if (reward.MaxPerCustomer is { } most && await TimesTakenAsync(userId, reward, cancellationToken) + count > most)
-        {
-            throw new ArgumentException($"You've already had {reward.DisplayName}.");
         }
 
         LoyaltyBalance balance = await BalanceAsync(userId, cancellationToken);
@@ -116,7 +111,6 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
 
         PromoCode promo = NewCode(reward, count, userId, email);
         promo.RewardPoints = (int)price;
-        promo.ExpiresOn = reward.GoodForDays is { } days ? calendar.Today.AddDays(days) : null;
         db.PromoCodes.Add(promo);
         db.LoyaltyEntries.Add(Entry(userId, -(int)price, $"claim:{promo.Code}", reward.Named(count)));
         await db.SaveChangesAsync(cancellationToken);
@@ -149,15 +143,15 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         string userId, int rewardId, int count, IReadOnlyCollection<string>? leave = null, bool canSpend = true, CancellationToken cancellationToken = default) =>
         OneAtATimeAsync(async () =>
         {
-            LoyaltyReward reward = await db.LoyaltyRewards.AsNoTracking().FirstOrDefaultAsync(r => r.Id == rewardId && r.IsActive, cancellationToken)
+            LoyaltyReward reward = await db.LoyaltyRewards.AsNoTracking().FirstOrDefaultAsync(r => r.Id == rewardId, cancellationToken)
                                    ?? throw new ArgumentException("That reward isn't available any more.");
-            count = reward.Stacks ? Math.Clamp(count, 1, 100) : 1;
+            count = Math.Clamp(count, 1, 100);
             // One in an order that is being paid stays as it is.
             List<PromoCode> codes = (await db.PromoCodes.Include(p => p.Recipients).Where(IsUnused(userId))
                     .Where(p => p.RewardId == rewardId && !db.Orders.Any(o =>
                         o.PromoCode == p.Code && o.PaymentStatus != PaymentStatuses.Expired && o.PaymentStatus != PaymentStatuses.Refunded))
                     .OrderBy(p => p.Id).ToListAsync(cancellationToken))
-                .Where(p => reward.Matches(p) && leave?.Contains(p.Code) != true).ToList();
+                .Where(p => leave?.Contains(p.Code) != true).ToList();
             int have = codes.Sum(reward.CountIn);
             if (have < count)
             {
@@ -171,13 +165,12 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             }
 
             PromoCode one = codes[0];
-            if (!reward.Stacks || codes.Count == 1 && have == count)
+            if (codes.Count == 1 && have == count)
             {
                 return one;
             }
 
             int points = codes.Sum(p => p.RewardPoints ?? 0);
-            DateOnly? lastDay = codes.Min(p => p.ExpiresOn);
             int share = (int)((long)points * count / have);
             Set(one, count, share);
             db.PromoCodes.RemoveRange(codes.Skip(have > count ? 2 : 1));
@@ -198,7 +191,6 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             {
                 reward.PutOn(code, number);
                 code.RewardPoints = worth;
-                code.ExpiresOn = lastDay;
             }
         }, cancellationToken);
 
@@ -228,26 +220,6 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             await db.SaveChangesAsync(cancellationToken);
             return promo;
         }, cancellationToken);
-
-    /// <summary>How often they took a reward and kept it.</summary>
-    public async Task<int> TimesTakenAsync(string userId, LoyaltyReward reward, CancellationToken cancellationToken = default) =>
-        (await db.PromoCodes.AsNoTracking().Where(p => p.RewardId == reward.Id && p.Recipients.Any(r => r.UserId == userId)).ToListAsync(cancellationToken))
-        .Sum(reward.CountIn);
-
-    /// <summary>Rewards by id that this customer can't have again.</summary>
-    public async Task<HashSet<int>> UsedUpAsync(string userId, IEnumerable<LoyaltyReward> rewards, CancellationToken cancellationToken = default)
-    {
-        var used = new HashSet<int>();
-        foreach (LoyaltyReward reward in rewards.Where(r => r.MaxPerCustomer is not null))
-        {
-            if (await TimesTakenAsync(userId, reward, cancellationToken) >= reward.MaxPerCustomer)
-            {
-                used.Add(reward.Id);
-            }
-        }
-
-        return used;
-    }
 
     /// <summary>Points the owner gives or takes by hand, such as for a cash sale.</summary>
     public async Task GiveAsync(string userId, int points, string note, CancellationToken cancellationToken = default)
@@ -456,22 +428,13 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         // Counted from the orders, so doing this twice can't give it back twice.
         int used = await db.Orders.CountAsync(
             o => o.PromoCode == promo.Code && (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding), cancellationToken);
-        if (used < promo.TimesUsed && promo.ExpiresOn is { } last)
-        {
-            // It may have run out while the order was waiting. Two weeks is time for another order. Someone who cancels
-            // while it is still good gets no more time, or cancelling over and over would keep it good forever.
-            DateOnly today = DateOnly.FromDateTime(now.UtcDateTime);
-            bool hasTime = last >= (order.RefundedBy == StripeRefunds.ByCustomer ? today : today.AddDays(14));
-            promo.ExpiresOn = hasTime ? last : today.AddDays(14);
-        }
-
         promo.TimesUsed = used;
     }
 
     private async Task<T> OneAtATimeAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
     {
         // One at a time, so two quick clicks can't spend the same points twice.
-        await PickupOrders.StockGate.WaitAsync(cancellationToken);
+        await StockGate.WaitAsync(cancellationToken);
         try
         {
             return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
@@ -485,7 +448,7 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         }
         finally
         {
-            PickupOrders.StockGate.Release();
+            StockGate.Release();
         }
     }
 }

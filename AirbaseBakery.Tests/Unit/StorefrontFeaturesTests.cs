@@ -37,7 +37,7 @@ public class StorefrontFeaturesTests
 
         var calendar = new StoreCalendar(db, TimeProvider.System);
         var pricing = new CartPricing(db, calendar);
-        var orders = new PickupOrders(db, calendar, pricing, TimeProvider.System);
+        var orders = new PickupOrders(db, calendar, pricing, new Promotions(db, calendar), TimeProvider.System);
 
         var product = new Product { Name = "Classic Roll", PriceCents = 450, IsAvailable = true, ImagePath = "roll.png", MinimumQuantity = 1 };
         db.Products.Add(product);
@@ -63,7 +63,7 @@ public class StorefrontFeaturesTests
 
         var calendar = new StoreCalendar(db, TimeProvider.System);
         var pricing = new CartPricing(db, calendar);
-        var orders = new PickupOrders(db, calendar, pricing, TimeProvider.System);
+        var orders = new PickupOrders(db, calendar, pricing, new Promotions(db, calendar), TimeProvider.System);
 
         var product = new Product { Name = "Classic Roll", PriceCents = 500, IsAvailable = true, ImagePath = "roll.png", MinimumQuantity = 1 };
         db.PickupDays.Add(new PickupDay

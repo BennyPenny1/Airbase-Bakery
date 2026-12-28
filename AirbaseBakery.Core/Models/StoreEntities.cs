@@ -627,31 +627,37 @@ public class OrderItem
 
     public const string ServiceFeeName = "Private pickup service fee";
 
-    /// <summary>What a charge for a free bake that moved to a cheaper one starts with.</summary>
-    public const string RewardChangeName = "Free bake is now ";
+    /// <summary>One of <see cref="OfferCharges"/> on a charge that takes back some or all of an earlier offer. Null on anything else.</summary>
+    [MaxLength(20)]
+    public string? Charge { get; set; }
 
     /// <inheritdoc cref="Order.RewardChangeCents"/>
     [NotMapped]
-    public bool IsRewardChange => IsChargeNamed(RewardChangeName);
-
-    /// <summary>What the charges for switching to another offer start with.</summary>
-    public const string RewardBackName = "Reward taken off: ";
-    public const string PromoBackName = "Promo taken off: ";
+    public bool IsRewardChange => Charge == OfferCharges.RewardMoved;
 
     [NotMapped]
-    public bool IsRewardBack => IsChargeNamed(RewardBackName);
+    public bool IsRewardBack => Charge == OfferCharges.RewardBack;
 
     /// <summary>A charge that takes back some or all of an earlier offer, rather than a sale.</summary>
     [NotMapped]
-    public bool IsOfferChange => IsRewardChange || IsRewardBack || IsChargeNamed(PromoBackName);
+    public bool IsOfferChange => Charge is not null;
 
     /// <summary>"4 × Classic Roll". A charge for a changed offer isn't something they get one of, so that is only its name.</summary>
     [NotMapped]
     public string Line => IsOfferChange ? ProductName : $"{Quantity} × {ProductName}";
 
-    private bool IsChargeNamed(string start) => IsFee && ProductId is null && ProductName.StartsWith(start, StringComparison.Ordinal);
-
     public long GetLineTotalCents() => LineTotalCents ?? (long)UnitPriceCents * Quantity;
+}
+
+/// <summary>Why an order pays back an earlier offer for its pickup date.</summary>
+public static class OfferCharges
+{
+    /// <summary>The free bake moved to a cheaper one, so part of the reward goes back.</summary>
+    public const string RewardMoved = "RewardMoved";
+
+    /// <summary>The date's reward or promo was replaced by another offer.</summary>
+    public const string RewardBack = "RewardBack";
+    public const string PromoBack = "PromoBack";
 }
 
 public static class CustomRequestTypes

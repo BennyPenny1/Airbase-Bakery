@@ -650,16 +650,7 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<int?>("GiftProductId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("GoodForDays")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int?>("MaxFree")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("MaxPerCustomer")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("MinimumCents")
@@ -931,6 +922,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Charge")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("IsFee")
                         .HasColumnType("INTEGER");

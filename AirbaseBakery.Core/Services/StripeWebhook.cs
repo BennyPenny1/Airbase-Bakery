@@ -82,57 +82,19 @@ public class StripeWebhook(
                 return;
             }
 
-            int attempts = 0;
-            await db.Database.CreateExecutionStrategy()
-                .ExecuteAsync(async () =>
+            await OnceAsync(
+                stripeEvent.Id,
+                async () =>
                 {
-                    StartOver(ref attempts);
-                    await using IDbContextTransaction tx = await db.Database.BeginTransactionAsync(cancellationToken);
-                    if (await db.StripeEvents.AnyAsync(x => x.Id == stripeEvent.Id, cancellationToken))
+                    Order? order = await db.Orders.FirstOrDefaultAsync(o => o.StripePaymentIntentId == charge.PaymentIntentId, cancellationToken);
+                    if (order is not null)
                     {
-                        return;
+                        await ApplyRefundAsync(order, charge, cancellationToken);
                     }
 
-                    Order? refundedOrder = await db.Orders
-                        .FirstOrDefaultAsync(o => o.StripePaymentIntentId == charge.PaymentIntentId, cancellationToken);
-                    if (refundedOrder is { PaymentStatus: PaymentStatuses.Pending } || (charge.Refunded && refundedOrder is { PaymentStatus: PaymentStatuses.Expired }))
-                    {
-                        // Stripe sends it again later, by which time the payment has been recorded.
-                        throw new InvalidOperationException("The refund arrived before its payment.");
-                    }
-
-                    if (refundedOrder is { PaymentStatus: PaymentStatuses.Refunding } && charge.Refunded)
-                    {
-                        // The site started this refund, and whoever finishes it also emails everyone. This only
-                        // remembers that the money really went back, in case Stripe's answer to the site got lost.
-                        refundedOrder.RefundedAt = clock.GetUtcNow();
-                    }
-                    else if (refundedOrder is { PaymentStatus: PaymentStatuses.Paid } && charge.Refunded)
-                    {
-                        refundedOrder.PaymentStatus = PaymentStatuses.Refunded;
-                        refundedOrder.RefundedAt ??= clock.GetUtcNow();
-                        refundedOrder.RefundedCents = charge.AmountRefunded > 0 ? charge.AmountRefunded : refundedOrder.TotalCents;
-                        refundedOrder.RefundedBy ??= "Stripe";
-                        if (await db.CustomRequests.FirstOrDefaultAsync(r => r.OrderId == refundedOrder.Id, cancellationToken) is { } request)
-                        {
-                            request.Status = CustomRequestStatuses.Refunded;
-                        }
-                    }
-                    else if (refundedOrder is { PaymentStatus: PaymentStatuses.Paid })
-                    {
-                        // Part of it, so the order still stands. Stripe's messages can arrive out of order, and the total only grows.
-                        refundedOrder.RefundedCents = Math.Max(refundedOrder.RefundedCents, charge.AmountRefunded);
-                    }
-
-                    db.StripeEvents.Add(new StripeEvent { Id = stripeEvent.Id });
-                    await db.SaveChangesAsync(cancellationToken);
-                    if (refundedOrder is not null)
-                    {
-                        await Loyalty.SyncOrderAsync(db, refundedOrder.Id, clock.GetUtcNow(), cancellationToken);
-                    }
-
-                    await tx.CommitAsync(cancellationToken);
-                });
+                    return order;
+                },
+                cancellationToken);
             return;
         }
 
@@ -202,42 +164,65 @@ public class StripeWebhook(
     /// </summary>
     private async Task RecordLostDisputeAsync(Dispute dispute, CancellationToken cancellationToken)
     {
-        string key = $"lost-{dispute.Id}";
-        int attempts = 0;
-        await db.Database.CreateExecutionStrategy()
-            .ExecuteAsync(async () =>
-            {
-                StartOver(ref attempts);
-                await using IDbContextTransaction tx = await db.Database.BeginTransactionAsync(cancellationToken);
-                if (string.IsNullOrWhiteSpace(dispute.PaymentIntentId) || await db.StripeEvents.AnyAsync(x => x.Id == key, cancellationToken))
-                {
-                    return;
-                }
+        if (string.IsNullOrWhiteSpace(dispute.PaymentIntentId))
+        {
+            return;
+        }
 
+        await OnceAsync(
+            $"lost-{dispute.Id}",
+            async () =>
+            {
                 Order? order = await db.Orders.Include(o => o.Items)
                     .FirstOrDefaultAsync(o => o.StripePaymentIntentId == dispute.PaymentIntentId, cancellationToken);
-                if (order is null)
-                {
-                    return;
-                }
-
-                if (order.PaymentStatus is not (PaymentStatuses.Paid or PaymentStatuses.Refunded))
+                if (order is not null && order.PaymentStatus is not (PaymentStatuses.Paid or PaymentStatuses.Refunded))
                 {
                     // Stripe sends it again later, by which time the payment or refund has settled.
                     throw new InvalidOperationException($"Order {order.Id} was not settled when its dispute was lost.");
                 }
 
-                if (order.PaymentStatus == PaymentStatuses.Paid)
+                if (order is { PaymentStatus: PaymentStatuses.Paid })
                 {
                     order.RefundedCents = Math.Min(order.TotalCents, order.RefundedCents + dispute.Amount);
                     order.RefundedBy = StripeRefunds.ByBank;
                 }
 
-                db.StripeEvents.Add(new StripeEvent { Id = key });
-                await db.SaveChangesAsync(cancellationToken);
-                await Loyalty.SyncOrderAsync(db, order.Id, clock.GetUtcNow(), cancellationToken);
-                await tx.CommitAsync(cancellationToken);
-            });
+                return order;
+            },
+            cancellationToken);
+    }
+
+    /// <summary>Money went back in Stripe: all of it, which ends the order, or a part.</summary>
+    private async Task ApplyRefundAsync(Order order, Charge charge, CancellationToken cancellationToken)
+    {
+        if (order.PaymentStatus == PaymentStatuses.Pending || (charge.Refunded && order.PaymentStatus == PaymentStatuses.Expired))
+        {
+            // Stripe sends it again later, by which time the payment has been recorded.
+            throw new InvalidOperationException("The refund arrived before its payment.");
+        }
+
+        if (order.PaymentStatus == PaymentStatuses.Refunding && charge.Refunded)
+        {
+            // The site started this refund, and whoever finishes it also emails everyone. This only
+            // remembers that the money really went back, in case Stripe's answer to the site got lost.
+            order.RefundedAt = clock.GetUtcNow();
+        }
+        else if (order.PaymentStatus == PaymentStatuses.Paid && charge.Refunded)
+        {
+            order.PaymentStatus = PaymentStatuses.Refunded;
+            order.RefundedAt ??= clock.GetUtcNow();
+            order.RefundedCents = charge.AmountRefunded > 0 ? charge.AmountRefunded : order.TotalCents;
+            order.RefundedBy ??= "Stripe";
+            if (await db.CustomRequests.FirstOrDefaultAsync(r => r.OrderId == order.Id, cancellationToken) is { } request)
+            {
+                request.Status = CustomRequestStatuses.Refunded;
+            }
+        }
+        else if (order.PaymentStatus == PaymentStatuses.Paid)
+        {
+            // Part of it, so the order still stands. Stripe's messages can arrive out of order, and the total only grows.
+            order.RefundedCents = Math.Max(order.RefundedCents, charge.AmountRefunded);
+        }
     }
 
     /// <summary>Tells the owner about a dispute, how it ended, or a refund that bounced.</summary>
@@ -327,60 +312,46 @@ public class StripeWebhook(
 
     private async Task RecordAsync(Func<Task<Order?>> find, Action<Order> apply, string eventId, CancellationToken cancellationToken)
     {
-        // The execution strategy retries transient Azure SQL failures; the whole transaction is the retry unit.
-        int attempts = 0;
-        Order? order = await db.Database.CreateExecutionStrategy()
-            .ExecuteAsync(async () =>
+        bool isNew = false;
+        Order? order = await OnceAsync(
+            eventId,
+            async () =>
             {
-                StartOver(ref attempts);
-                await using IDbContextTransaction transaction =
-                    await db.Database.BeginTransactionAsync(cancellationToken);
-                if (await db.StripeEvents.AnyAsync(x => x.Id == eventId, cancellationToken))
+                isNew = false;
+                if (await find() is not { } found)
                 {
                     return null;
                 }
 
-                if (await find() is not { } order)
+                bool wasPaid = found.PaymentStatus == PaymentStatuses.Paid;
+                apply(found);
+                isNew = !wasPaid && found.PaymentStatus == PaymentStatuses.Paid;
+                if (!isNew)
                 {
-                    return null;
+                    return found;
                 }
 
-                bool wasPaid = order.PaymentStatus == PaymentStatuses.Paid;
-                apply(order);
-                if (!wasPaid && order.PaymentStatus == PaymentStatuses.Paid)
+                found.PaidAt = clock.GetUtcNow();
+                if (found.CustomRequestId is { } requestId &&
+                    await db.CustomRequests.FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken) is { } request)
                 {
-                    order.PaidAt = clock.GetUtcNow();
+                    request.Status = CustomRequestStatuses.Paid;
+                    request.CustomerRespondedAt ??= clock.GetUtcNow();
                 }
 
-                if (!wasPaid && order.PaymentStatus == PaymentStatuses.Paid && order.CustomRequestId is { } reqId)
+                if (!string.IsNullOrWhiteSpace(found.PromoCode))
                 {
-                    CustomRequest? customReq = await db.CustomRequests
-                        .FirstOrDefaultAsync(r => r.Id == reqId, cancellationToken);
-                    if (customReq is not null)
-                    {
-                        customReq.Status = CustomRequestStatuses.Paid;
-                        customReq.CustomerRespondedAt ??= clock.GetUtcNow();
-                    }
+                    await db.PromoCodes.Where(x => x.Code == found.PromoCode)
+                        .ExecuteUpdateAsync(s => s.SetProperty(p => p.TimesUsed, p => p.TimesUsed + 1), cancellationToken);
                 }
 
-                db.StripeEvents.Add(new StripeEvent { Id = eventId, });
-                await db.SaveChangesAsync(cancellationToken);
-
-                if (!wasPaid &&
-                    order.PaymentStatus == PaymentStatuses.Paid &&
-                    !string.IsNullOrWhiteSpace(order.PromoCode))
-                {
-                    await db.PromoCodes
-                        .Where(x => x.Code == order.PromoCode)
-                        .ExecuteUpdateAsync(
-                            setters => setters.SetProperty(p => p.TimesUsed, p => p.TimesUsed + 1),
-                            cancellationToken);
-                }
-
-                await Loyalty.SyncOrderAsync(db, order.Id, clock.GetUtcNow(), cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return wasPaid ? null : order; // whoever recorded it first also sends the emails
-            });
+                return found;
+            },
+            cancellationToken);
+        if (!isNew)
+        {
+            return; // whoever recorded it first also sends the emails
+        }
 
         // Tells the owner in the ways they chose. Normal orders start out as nothing at all.
         if (order is { PaymentStatus: PaymentStatuses.Paid, NotificationSentAt: null, })
@@ -404,14 +375,34 @@ public class StripeWebhook(
         }
     }
 
-
-    /// <summary>A second attempt must not save what the first one had already lined up.</summary>
-    private void StartOver(ref int attempts)
+    /// <summary>
+    /// Changes an order for something that happened in Stripe, together with its points. Stripe can say the same thing several
+    /// times, so it is remembered by its key and only counts once.
+    /// </summary>
+    /// <param name="change">Gives back the changed order, or null when there is none and nothing should be remembered.</param>
+    private Task<Order?> OnceAsync(string key, Func<Task<Order?>> change, CancellationToken cancellationToken)
     {
-        if (attempts++ > 0)
+        // The execution strategy retries transient Azure SQL failures; the whole transaction is the retry unit.
+        int attempts = 0;
+        return db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
-            db.ChangeTracker.Clear();
-        }
+            if (attempts++ > 0)
+            {
+                db.ChangeTracker.Clear(); // a second attempt must not save what the first one had already lined up
+            }
+
+            await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            if (await db.StripeEvents.AnyAsync(x => x.Id == key, cancellationToken) || await change() is not { } order)
+            {
+                return null;
+            }
+
+            db.StripeEvents.Add(new StripeEvent { Id = key });
+            await db.SaveChangesAsync(cancellationToken);
+            await Loyalty.SyncOrderAsync(db, order.Id, clock.GetUtcNow(), cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return order;
+        });
     }
 
     private static void Apply(Order order, string type, PaymentIntent paymentIntent)

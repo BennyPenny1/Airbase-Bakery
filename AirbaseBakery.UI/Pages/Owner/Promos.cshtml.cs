@@ -17,6 +17,7 @@ public class PromosModel(
     StoreDbContext db,
     OrderNotifications notifications,
     PromoMailing mailing,
+    Promotions promotions,
     IOptions<EmailOptions> emailOptions,
     StoreCalendar calendar,
     TimeProvider clock) : PageModel
@@ -435,7 +436,7 @@ public class PromosModel(
         Need(Input.ExpiresOn < Input.StartsOn, nameof(Input.ExpiresOn), "The last day is before the first day.");
         Input.IsAnnounced = Input.IsAnnounced && Input.RecipientUserIds.Count == 0;
         if (Input.IsAnnounced && existing?.IsActive != false && !HasError(nameof(Input.StartsOn), nameof(Input.ExpiresOn)) &&
-            await new Promotions(db, calendar).InTheWayAsync(existing?.Id ?? 0, Input.StartsOn, Input.ExpiresOn) is { } other)
+            await promotions.InTheWayAsync(existing?.Id ?? 0, Input.StartsOn, Input.ExpiresOn) is { } other)
         {
             ModelState.AddModelError("Input.IsAnnounced", InTheWay(other));
         }
@@ -478,7 +479,7 @@ public class PromosModel(
         }
 
         if (promo is { IsActive: false, IsAnnounced: true } &&
-            await new Promotions(db, calendar).InTheWayAsync(promo.Id, promo.StartsOn, promo.ExpiresOn) is { } other)
+            await promotions.InTheWayAsync(promo.Id, promo.StartsOn, promo.ExpiresOn) is { } other)
         {
             TempData.Error(InTheWay(other));
             return RedirectToPage();
