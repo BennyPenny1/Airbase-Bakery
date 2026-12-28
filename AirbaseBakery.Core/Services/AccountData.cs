@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>What a customer's account holds about them: a copy to take away, and removing it for good.</summary>
-public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, StripePaymentIntents stripe, CheckoutHolds holds, TimeProvider clock)
+public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, CustomRequestExpiry quotes, CheckoutHolds holds, TimeProvider clock)
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items, string? Notes);
 
@@ -63,12 +63,13 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         db.Testimonials.Where(t => db.Orders.Any(o => o.Id == t.OrderId && o.CustomerId == userId));
 
     /// <summary>Paid orders the customer hasn't picked up yet, so they aren't surprised after deleting.</summary>
-    public Task<int> UpcomingOrdersAsync(IdentityUser user, CancellationToken cancellationToken = default)
+    public async Task<int> UpcomingOrdersAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
         DateOnly today = calendar.Today;
-        return db.Orders.CountAsync(
-            o => o.CustomerId == user.Id && o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= today,
-            cancellationToken);
+        return (await Handover.DatesAsync(
+            db.Orders.Where(o => o.CustomerId == user.Id && o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= today &&
+                                 FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)),
+            cancellationToken)).Count;
     }
 
     public const string StillPaying = "StillPaying";
@@ -82,7 +83,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         foreach (CustomRequest quoted in await db.CustomRequests.AsNoTracking().Include(r => r.Order)
                      .Where(r => r.CustomerId == user.Id && r.Status == CustomRequestStatuses.Quoted).ToListAsync(cancellationToken))
         {
-            await CustomRequestExpiry.CancelUnpaidAsync(db, stripe, quoted, CustomRequestStatuses.Expired, clock.GetUtcNow(), cancellationToken);
+            await quotes.CancelUnpaidAsync(quoted, CustomRequestStatuses.Expired, cancellationToken);
         }
 
         if (await db.Orders.AnyAsync(

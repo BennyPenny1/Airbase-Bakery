@@ -9,12 +9,12 @@ namespace AirbaseBakery.Core.Services;
 
 /// <summary>
 /// Runs everything that happens by itself, every 15 minutes: retries, promo and season emails, and pickup reminders.
-/// It also checks for published pickup dates whose ordering window has closed and sends the owner
+/// It also checks for published pickup dates whose ordering window has closed, and sends the owner
 /// a single final baking-summary notification (idempotent via PickupDay.CutoffNotificationSentAt).
 /// </summary>
-public sealed class PickupCutoffNotificationService(
+public sealed class StoreTimer(
     IServiceScopeFactory scopeFactory,
-    ILogger<PickupCutoffNotificationService> logger) : BackgroundService
+    ILogger<StoreTimer> logger) : BackgroundService
 {
     private static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(15);
 
@@ -62,15 +62,13 @@ public sealed class PickupCutoffNotificationService(
         StoreDbContext db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
         StoreCalendar calendar = scope.ServiceProvider.GetRequiredService<StoreCalendar>();
         OrderNotifications notifications = scope.ServiceProvider.GetRequiredService<OrderNotifications>();
-        StripePaymentIntents stripe = scope.ServiceProvider.GetRequiredService<StripePaymentIntents>();
         string? publicOrigin = scope.ServiceProvider.GetRequiredService<IOptions<StripeOptions>>().Value.PublicOrigin;
-        TimeProvider clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
         DateOnly today = calendar.Today;
         await TryAsync("follow the seasons", () => scope.ServiceProvider.GetRequiredService<SeasonArchive>().FollowAsync(cancellationToken));
         await TryAsync("confirm missed payments", () => scope.ServiceProvider.GetRequiredService<StripeWebhook>().ConfirmMissedPaymentsAsync(cancellationToken));
         await TryAsync("finish refunds", () => scope.ServiceProvider.GetRequiredService<StripeRefunds>().FinishInterruptedAsync(cancellationToken));
-        await TryAsync("expire prices", () => CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken));
+        await TryAsync("expire prices", () => scope.ServiceProvider.GetRequiredService<CustomRequestExpiry>().ExpirePastDueQuotesAsync(cancellationToken));
         await TryAsync("remove old requests", () => scope.ServiceProvider.GetRequiredService<AccountData>().RemoveOldRequestsAsync(cancellationToken));
         await TryAsync("retry emails", () => notifications.RetryUnsentConfirmationsAsync(today, publicOrigin, cancellationToken));
 
@@ -91,7 +89,7 @@ public sealed class PickupCutoffNotificationService(
 
         foreach (int id in closedIds)
         {
-            await notifications.SendPickupCutoffSummaryAsync(id, cancellationToken: cancellationToken);
+            await notifications.SendPickupCutoffSummaryAsync(id, publicOrigin is null ? null : $"{publicOrigin.TrimEnd('/')}/Owner/Planner?pickupDayId={id}", cancellationToken);
         }
 
         // One job failing must not stop the others until the next round.

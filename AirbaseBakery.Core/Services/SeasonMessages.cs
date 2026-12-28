@@ -28,7 +28,7 @@ public sealed class SeasonMessages(
     PickupBroadcastService broadcast,
     PickupScheduleService schedule,
     StoreCalendar calendar,
-    StoreConfigReader config,
+    ShopStatus shop,
     TimeProvider clock)
 {
     /// <summary>As the owner set it up, or off with the built-in words.</summary>
@@ -80,7 +80,7 @@ public sealed class SeasonMessages(
             states[season.Key] = message?.SentForRun == run.Start ? SeasonMessageState.Sent
                 : message is not { IsOn: true } ? SeasonMessageState.Off
                 : !run.Contains(calendar.Today) ? SeasonMessageState.Planned
-                : await IsShopClosedAsync(cancellationToken) ? SeasonMessageState.WaitingForShop
+                : await shop.WhyClosedAsync(cancellationToken) is not null ? SeasonMessageState.WaitingForShop
                 : await schedule.IsTakingOrdersAsync(cancellationToken) ? SeasonMessageState.Next
                 : SeasonMessageState.WaitingForPickup;
         }
@@ -91,7 +91,7 @@ public sealed class SeasonMessages(
     /// <summary>Whether turning the message on would send it right away, if the season is on.</summary>
     public async Task<bool> WouldSendAsync(Season season, CancellationToken cancellationToken = default) =>
         (await GetAsync(season.Key, cancellationToken)).SentForRun != await StartAsync(season, cancellationToken) &&
-        !await IsShopClosedAsync(cancellationToken) && await schedule.IsTakingOrdersAsync(cancellationToken);
+        await shop.IsTakingOrdersAsync(cancellationToken);
 
     private async Task<DateOnly> StartAsync(Season season, CancellationToken cancellationToken) =>
         (await calendar.GetSeasonsAsync(cancellationToken)).CurrentOrNext(season, calendar.Today).Start;
@@ -104,7 +104,7 @@ public sealed class SeasonMessages(
         if (string.IsNullOrWhiteSpace(siteOrigin) || (await calendar.GetSeasonsAsync(cancellationToken)).On(calendar.Today) is not { } season ||
             !isMorning && calendar.Local(clock.GetUtcNow()).Hour < PromoMailing.Hour ||
             !await db.SeasonMessages.AnyAsync(m => m.SeasonKey == season.Key && m.IsOn, cancellationToken) ||
-            await IsShopClosedAsync(cancellationToken) || !await schedule.IsTakingOrdersAsync(cancellationToken))
+            !await shop.IsTakingOrdersAsync(cancellationToken))
         {
             return null;
         }
@@ -114,7 +114,7 @@ public sealed class SeasonMessages(
 
     /// <summary>Sends the greeting although nothing can be ordered: without the code, and with a button to custom orders.</summary>
     public async Task<CampaignSendResult?> SendAnywayAsync(Season season, string siteOrigin, CancellationToken cancellationToken = default) =>
-        !(await calendar.GetSeasonsAsync(cancellationToken)).CurrentOrNext(season, calendar.Today).Contains(calendar.Today) || await IsShopClosedAsync(cancellationToken)
+        !(await calendar.GetSeasonsAsync(cancellationToken)).CurrentOrNext(season, calendar.Today).Contains(calendar.Today) || await shop.WhyClosedAsync(cancellationToken) is not null
             ? null
             : await SendAsync(season, siteOrigin, await schedule.IsTakingOrdersAsync(cancellationToken), cancellationToken);
 
@@ -136,7 +136,4 @@ public sealed class SeasonMessages(
         // Everyone gets it even if the page that started it is closed.
         return await broadcast.SendCampaignAsync(Draft(season, message.Subject, message.Body, promo, bakes, canOrder), siteOrigin, CancellationToken.None);
     }
-
-    private async Task<bool> IsShopClosedAsync(CancellationToken cancellationToken) =>
-        (await calendar.GetOrderPauseAsync(cancellationToken)).IsPaused || (await config.GetAsync(cancellationToken)).MaintenanceEnabled;
 }

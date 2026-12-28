@@ -151,7 +151,7 @@ else
                                 {
                                     <span class="status-pill status-SoldOut">Sale</span>
                                 }
-                                @if (line.RemainingStock is int rem && rem <= 6)
+                                @if (line is { IsLowStock: true, RemainingStock: { } rem })
                                 {
                                     <span class="status-pill status-LowStock">Only @rem left</span>
                                 }

@@ -26,7 +26,7 @@ public class CustomRequestsModel(
     OrderNotifications notifications,
     StoreCalendar calendar,
     ImageUploads images,
-    StripePaymentIntents stripe,
+    CustomRequestExpiry quotes,
     TimeProvider clock) : PageModel
 {
     public const string TabNew = "new";
@@ -37,7 +37,7 @@ public class CustomRequestsModel(
     public const int MaxQuoteRows = 5;
     public const int MaxQuoteLines = 50;
 
-    /// <summary>Always leaves spare rows, however many flavors the customer asked for.</summary>
+    /// <summary>Always leaves spare rows, however many bakes the customer asked for.</summary>
     public int QuoteRowCount => Math.Max(MaxQuoteRows, QuoteInput.Lines.Count(l => l.ProductId.HasValue || !string.IsNullOrWhiteSpace(l.NotABake)) + 2);
 
     [BindProperty(SupportsGet = true)]
@@ -110,7 +110,7 @@ public class CustomRequestsModel(
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
+        await quotes.ExpirePastDueQuotesAsync(cancellationToken);
         await ResolveActiveTabAsync(cancellationToken);
         await LoadAsync(cancellationToken);
 
@@ -515,42 +515,25 @@ public class CustomRequestsModel(
     /// <summary>Takes back an unpaid price so a new one can be set.</summary>
     public async Task<IActionResult> OnPostChangePriceAsync(int requestId, CancellationToken cancellationToken)
     {
-        CustomRequest? req = await db.CustomRequests.Include(r => r.Order)
+        CustomRequest? req = await db.CustomRequests.AsNoTracking().Include(r => r.Order)
             .FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
         if (req is null)
         {
             return NotFound();
         }
 
-        if (CanPriceAgain(req.Status))
-        {
-            req.Status = CustomRequestStatuses.New;
-            req.OrderId = null;
-            req.QuoteToken = null;
-            req.HandledAt = null;
-            await db.SaveChangesAsync(cancellationToken);
-            return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
-        }
-
-        if (req.Status != CustomRequestStatuses.Quoted)
+        if (req.Status != CustomRequestStatuses.Quoted && !CanPriceAgain(req.Status))
         {
             return RedirectToPage(new { tab = TabForStatus(req.Status), reviewId = req.Id }); // a second click, or they just answered
         }
 
-        // Stripe may have told us already that the payment was cancelled. Then there is nothing left to cancel.
-        if (req.Order is not { PaymentStatus: PaymentStatuses.Pending or PaymentStatuses.Expired } order ||
-            order.PaymentStatus == PaymentStatuses.Pending && !await stripe.TryCancelAsync(order, CancellationToken.None))
+        if (req.Status == CustomRequestStatuses.Quoted && !await quotes.CancelUnpaidAsync(req, CustomRequestStatuses.Expired, CancellationToken.None))
         {
             TempData.Error("They're already paying, so the price can't change now.");
             return RedirectToPage(new { tab = TabQuoted });
         }
 
-        order.PaymentStatus = PaymentStatuses.Expired;
-        req.Status = CustomRequestStatuses.New;
-        req.OrderId = null;
-        req.QuoteToken = null;
-        req.HandledAt = null;
-        await db.SaveChangesAsync(CancellationToken.None); // the payment is cancelled, so this has to follow
+        await quotes.StartOverAsync(req.Id, CancellationToken.None); // the payment is cancelled, so this has to follow
         return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
     }
 
@@ -585,7 +568,7 @@ public class CustomRequestsModel(
         return RedirectToPage(new { tab = TabTally });
     }
 
-    /// <summary>Archives one person's flavor request.</summary>
+    /// <summary>Archives one person's bake request.</summary>
     public async Task<IActionResult> OnPostArchiveAsync(int id, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
@@ -614,15 +597,10 @@ public class CustomRequestsModel(
         }
 
         List<string> imagePaths = req.Images.Select(i => i.ImagePath).ToList();
-        if (req.Order is { PaymentStatus: PaymentStatuses.Pending })
+        if (req.Order is { PaymentStatus: PaymentStatuses.Pending } && !await quotes.CancelUnpaidAsync(req, CustomRequestStatuses.Expired, CancellationToken.None))
         {
-            if (!await stripe.TryCancelAsync(req.Order, CancellationToken.None))
-            {
-                TempData.Error("A payment for this request is already going through, so it can't be deleted yet.");
-                return RedirectToPage(new { tab = NormalizeTab(tab) });
-            }
-
-            req.Order.PaymentStatus = PaymentStatuses.Expired;
+            TempData.Error("A payment for this request is already going through, so it can't be deleted yet.");
+            return RedirectToPage(new { tab = NormalizeTab(tab) });
         }
 
         db.CustomRequests.Remove(req);

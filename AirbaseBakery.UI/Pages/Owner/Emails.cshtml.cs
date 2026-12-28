@@ -20,7 +20,6 @@ namespace AirbaseBakery.UI.Pages.Owner;
 public class EmailsModel(
     StoreDbContext db,
     PickupScheduleService schedule,
-    StoreCalendar calendar,
     PickupBroadcastService broadcast,
     EmailSamples samples,
     SiteThemeReader theme,
@@ -176,16 +175,9 @@ public class EmailsModel(
         TryValidateModel(Compose, nameof(Compose));
         await LoadAsync();
         RequirePickupForPaidCustomers();
-        if (Compose.Audience == CampaignAudiences.Subscribers &&
-            UpcomingPickups.FirstOrDefault(p => p.PickupDay.Id == Compose.PickupDayId) is { IsOrderable: false } closed)
+        if (ModelState.IsValid && await broadcast.WhyNotAsync(BuildDraft()) is { } why)
         {
-            ModelState.AddModelError(
-                "Compose.PickupDayId",
-                $"Nobody can order for {Format.LongDate(closed.PickupDay.Date)} right now, so this email would send everyone to a closed date. Open it first, or choose another date.");
-        }
-        else if (Compose.Audience == CampaignAudiences.Subscribers && Compose.PickupDayId is not null && (await calendar.GetOrderPauseAsync()).IsPaused)
-        {
-            ModelState.AddModelError("Compose.PickupDayId", "Orders are paused, so nobody could order from this email. Start orders again first.");
+            ModelState.AddModelError("Compose.PickupDayId", $"It can't go out yet, because {why}.");
         }
 
         await SaveHeroUploadAsync();
@@ -238,7 +230,7 @@ public class EmailsModel(
         CampaignSendResult? result = await broadcast.SendRestAsync(id, SearchEngineController.Origin(Request));
         if (result is null)
         {
-            TempData.Error("Nothing was sent. That email is already going out, or nobody can order for its pickup date any more.");
+            TempData.Error("Nothing was sent. That email is already going out, or nobody can order for its pickup date right now.");
         }
         else if (!result.EmailConfigured)
         {

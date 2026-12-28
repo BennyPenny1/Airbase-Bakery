@@ -61,6 +61,7 @@ public class PickupBroadcastService(
     EmailBrand brand,
     PhoneNotices phones,
     StoreCalendar calendar,
+    ShopStatus shop,
     TimeProvider clock,
     ILogger<PickupBroadcastService> logger)
 {
@@ -393,9 +394,9 @@ public class PickupBroadcastService(
         }
 
         PickupDaySnapshot? pickupDay = draft.PickupDayId is { } dayId ? await schedule.GetPickupDayByIdAsync(dayId, cancellationToken) : null;
-        if (draft.IsForPaidCustomers ? pickupDay is null : pickupDay is { IsOrderable: false })
+        if (draft.IsForPaidCustomers ? pickupDay is null : await WhyNotAsync(draft, pickupDay, cancellationToken) is not null)
         {
-            return null; // Nobody to send it to, or nothing left to order.
+            return null; // Nobody to send it to, or nothing they could order.
         }
 
         // Only one click gets to send it.
@@ -419,6 +420,13 @@ public class PickupBroadcastService(
         await DeliverAsync(campaign, draft, pickupDay, cleanOrigin, rest, cancellationToken);
         return new CampaignSendResult(campaign, true);
     }
+
+    /// <summary>Why an announcement can't go out now, in words that follow "because". Without a date it can be about anything, so it always can.</summary>
+    public async Task<string?> WhyNotAsync(EmailDraft draft, CancellationToken cancellationToken = default) => await WhyNotAsync(
+        draft, draft.PickupDayId is { } id ? await schedule.GetPickupDayByIdAsync(id, cancellationToken) : null, cancellationToken);
+
+    private async Task<string?> WhyNotAsync(EmailDraft draft, PickupDaySnapshot? pickupDay, CancellationToken cancellationToken) =>
+        draft.IsForPaidCustomers || pickupDay is null ? null : await shop.WhyNotAsync(pickupDay.PickupDay.Date, cancellationToken);
 
     private async Task<List<EmailRecipient>> GetRecipientsAsync(
         EmailDraft draft, PickupDaySnapshot? pickupDay, string origin, CancellationToken cancellationToken)

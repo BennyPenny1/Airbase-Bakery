@@ -28,12 +28,6 @@ public class OrderNotifications(
     PhoneNotices phones,
     ILogger<OrderNotifications> logger)
 {
-    /// <summary>
-    /// With this many requests unanswered, new ones stop sending email, so someone flooding the form can't use it to
-    /// write to strangers or use up the day's email. The owner is told once that this has happened.
-    /// </summary>
-    private const int MostWaiting = 25;
-
     public async Task SendAsync(int orderId, CancellationToken cancellationToken = default)
     {
         Order order = await db.Orders.Include(x => x.Items).SingleAsync(x => x.Id == orderId, cancellationToken);
@@ -95,13 +89,13 @@ public class OrderNotifications(
         }
 
         int ahead = await WaitingBeforeAsync(customRequestId, cancellationToken);
-        if (ahead >= MostWaiting)
+        if (ahead >= OwnerNotices.MostWaiting)
         {
-            return ahead == MostWaiting && await TellOwnerAsync(
+            return ahead == OwnerNotices.MostWaiting && await TellOwnerAsync(
                 OwnerNotices.Request,
                 "/Owner/CustomRequests",
                 "Lots of requests are waiting",
-                $"More than {MostWaiting} requests are waiting for you, so you won't hear about each new one until you catch up." +
+                $"More than {OwnerNotices.MostWaiting} requests are waiting for you, so you won't hear about each new one until you catch up." +
                 (string.IsNullOrWhiteSpace(adminUrl) ? string.Empty : $"\n\nAnswer them:\n{adminUrl}"),
                 cancellationToken);
         }
@@ -115,7 +109,7 @@ public class OrderNotifications(
         var parts = new List<string>
         {
             $"New {kindLabel} from {req.Name} ({req.Email})",
-            req.ApproximateDate is { } d ? $"Requested date: {d:dddd, MMMM d, yyyy}" : "Requested date: flexible",
+            req.ApproximateDate is { } d ? $"Requested date: {Format.LongDate(d)}" : "Requested date: flexible",
             $"Details:\n{req.Description}"
         };
         if (!string.IsNullOrWhiteSpace(adminUrl))
@@ -123,37 +117,18 @@ public class OrderNotifications(
             parts.Add($"Set a price or ask a question:\n{adminUrl}");
         }
 
-        await phones.ToOwnerAsync(
-            OwnerNotices.Request, new PhoneNotice($"New {kindLabel}", $"{req.Name}: {req.Description}", "/Owner/CustomRequests"));
-        if (!(await phones.ChoiceAsync(OwnerNotices.Request, cancellationToken)).Email)
-        {
-            return true;
-        }
-
-        string? ownerEmail = options.Value.Owner;
-        if (string.IsNullOrWhiteSpace(ownerEmail))
-        {
-            return false;
-        }
-
-        try
-        {
-            await email.SendAsync(
-                new EmailMessage(ownerEmail, $"New {kindLabel} from {req.Name}", string.Join("\n\n", parts)),
-                cancellationToken);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to notify owner of custom request {RequestId}", customRequestId);
-            return false;
-        }
+        return await TellOwnerAsync(
+            OwnerNotices.Request,
+            $"New {kindLabel} from {req.Name}",
+            string.Join("\n\n", parts),
+            new PhoneNotice($"New {kindLabel}", $"{req.Name}: {req.Description}", "/Owner/CustomRequests"),
+            cancellationToken);
     }
 
     /// <summary>Lets the customer know their request arrived, with a link to add to it.</summary>
     public async Task SendRequestReceivedAsync(CustomRequest request, string conversationUrl, CancellationToken cancellationToken = default)
     {
-        if (await WaitingBeforeAsync(request.Id, cancellationToken) >= MostWaiting)
+        if (await WaitingBeforeAsync(request.Id, cancellationToken) >= OwnerNotices.MostWaiting)
         {
             return;
         }
@@ -198,7 +173,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.CustomOrderApproved(req, req.Order, quoteUrl, await brand.GetLookAsync(cancellationToken)),
+                CustomerEmails.CustomOrderApproved(req, req.Order, quoteUrl, await places.FindAsync(req.Order, cancellationToken), await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             return true;
         }
@@ -288,7 +263,7 @@ public class OrderNotifications(
         long totalRevenue = paidOrders.Sum(o => o.KeptCents);
         var parts = new List<string>
         {
-            $"Ordering is now closed for {day.Date:dddd, MMMM d, yyyy}" +
+            $"Ordering is now closed for {Format.LongDate(day.Date)}" +
             (!string.IsNullOrWhiteSpace(day.Title) ? $" ({day.Title})" : string.Empty) + ".",
             $"Final count: {count} paid order{(count == 1 ? "" : "s")} · {toBake} · {Format.Money(totalRevenue)}"
         };
@@ -313,7 +288,7 @@ public class OrderNotifications(
             if (byEmail)
             {
                 await email.SendAsync(
-                    new EmailMessage(ownerEmail!, $"Orders closed for {day.Date:MMMM d} — final bake counts ready", string.Join("\n\n", parts)) { OnlyOnce = $"closed-{day.Id}" },
+                    new EmailMessage(ownerEmail!, $"Orders closed for {Format.MonthDay(day.Date)} — final bake counts ready", string.Join("\n\n", parts)) { OnlyOnce = $"closed-{day.Id}" },
                     cancellationToken);
             }
 
@@ -350,11 +325,14 @@ public class OrderNotifications(
     /// <summary>Tells the owner something changed that affects what they bake.</summary>
     /// <param name="path">The page a notification on their phone opens.</param>
     /// <returns>False only when an email they want couldn't be sent.</returns>
-    public async Task<bool> TellOwnerAsync(
-        OwnerNotice kind, string path, string subject, string message, CancellationToken cancellationToken = default)
-    {
+    public Task<bool> TellOwnerAsync(
+        OwnerNotice kind, string path, string subject, string message, CancellationToken cancellationToken = default) =>
         // The tag keeps a second try from ringing up a second notification.
-        await phones.ToOwnerAsync(kind, new PhoneNotice(subject, message.Split("\n\n")[0], path, subject));
+        TellOwnerAsync(kind, subject, message, new PhoneNotice(subject, message.Split("\n\n")[0], path, subject), cancellationToken);
+
+    private async Task<bool> TellOwnerAsync(OwnerNotice kind, string subject, string message, PhoneNotice notice, CancellationToken cancellationToken)
+    {
+        await phones.ToOwnerAsync(kind, notice);
         if (!(await phones.ChoiceAsync(kind, cancellationToken)).Email)
         {
             return true;
@@ -407,7 +385,7 @@ public class OrderNotifications(
             OwnerNotices.Payment,
             "/Owner/Orders",
             $"Order #{order.Id}: the customer cancelled, but the refund failed",
-            $"The customer cancelled order #{order.Id} for {order.PickupDate:dddd, MMMM d}, but Stripe refused the refund. It is still a paid order. " +
+            $"The customer cancelled order #{order.Id} for {Format.WeekdayAndDay(order.PickupDate)}, but Stripe refused the refund. It is still a paid order. " +
             "Try the refund again on the Orders page, or send the money another way. " +
             (told ? "The customer has been told that you'll sort it out." : "The customer doesn't know yet, so please tell them."),
             cancellationToken);
@@ -448,18 +426,22 @@ public class OrderNotifications(
         }
     }
 
-    /// <summary>Emails everyone still to collect on a day whose hours, place or instructions changed.</summary>
-    /// <returns>How many were told, out of how many.</returns>
-    public async Task<(int Told, int Orders)> SendPickupChangedAsync(DateOnly date, CancellationToken cancellationToken = default)
-    {
-        List<Order> orders = await db.Orders
+    /// <summary>What is still to be handed over at a day's own time or place, so a change to those matters. What someone picks up at once is one entry.</summary>
+    public async Task<List<List<Order>>> AffectedByPickupChangeAsync(DateOnly date, CancellationToken cancellationToken = default) =>
+        Handover.Group(await db.Orders.AsNoTracking()
             .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
             // A custom order with its own time and place isn't affected.
             .Where(o => !db.CustomRequests.Any(r => r.Id == o.CustomRequestId && r.ApprovedPickupWindow != null && r.ApprovedPickupWindow != "" && r.ApprovedPickupLocation != null && r.ApprovedPickupLocation != ""))
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken));
+
+    /// <summary>Emails everyone still to collect on a day whose hours, place or instructions changed.</summary>
+    /// <returns>How many were told, out of how many.</returns>
+    public async Task<(int Told, int Customers)> SendPickupChangedAsync(DateOnly date, CancellationToken cancellationToken = default)
+    {
+        List<List<Order>> affected = await AffectedByPickupChangeAsync(date, cancellationToken);
         EmailLook look = await brand.GetLookAsync(cancellationToken);
         var messages = new List<EmailMessage>();
-        foreach (Order order in orders)
+        foreach (Order order in affected.Select(together => together[0]))
         {
             (string? customerEmail, _, _) = await ResolveCustomerAsync(order, cancellationToken);
             if (!string.IsNullOrWhiteSpace(customerEmail))
@@ -468,12 +450,12 @@ public class OrderNotifications(
             }
         }
 
-        await phones.ToOrdersAsync(orders.Select(o => o.Id).ToList(), new PhoneNotice(
+        await phones.ToOrdersAsync(affected.SelectMany(together => together).Select(o => o.Id).ToList(), new PhoneNotice(
             "Your pickup details changed", $"{Format.WeekdayAndDay(date)}. Tap to see the new details.", "/Orders", $"pickup-{date:yyyy-MM-dd}"));
 
         if (messages.Count == 0)
         {
-            return (0, orders.Count);
+            return (0, affected.Count);
         }
 
         IReadOnlyList<EmailDeliveryException?> failures = await email.SendAllAsync(messages, cancellationToken);
@@ -482,7 +464,7 @@ public class OrderNotifications(
             logger.LogError(failure, "A pickup change email for {Date} could not be sent", date);
         }
 
-        return (failures.Count(f => f is null), orders.Count);
+        return (failures.Count(f => f is null), affected.Count);
     }
 
     /// <summary>Reminds a customer that their pickup is coming up. Returns true if the email went out.</summary>
@@ -600,6 +582,7 @@ public class OrderNotifications(
         List<int> unsent = await db.Orders.AsNoTracking()
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid &&
                         o.CustomerConfirmationSentAt == null &&
+                        FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) &&
                         o.PickupDate >= today)
             .OrderBy(o => o.Id)
             .Select(o => o.Id)

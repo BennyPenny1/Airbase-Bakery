@@ -4,16 +4,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Core.Services;
 
-/// <summary>Cancels priced custom requests nobody paid for in time, and tells the owner once for each.</summary>
-public static class CustomRequestExpiry
+/// <summary>Closes prices nobody paid: on time, or because the customer or the owner changed their mind. Nothing else may.</summary>
+public sealed class CustomRequestExpiry(
+    StoreDbContext db,
+    StoreCalendar calendar,
+    StripePaymentIntents stripe,
+    OrderNotifications notifications,
+    TimeProvider clock)
 {
-    public static async Task<int> ExpirePastDueQuotesAsync(
-        StoreDbContext db,
-        StoreCalendar calendar,
-        StripePaymentIntents stripe,
-        OrderNotifications notifications,
-        TimeProvider clock,
-        CancellationToken cancellationToken = default)
+    /// <summary>Cancels every price whose time to pay ran out, and tells the owner once for each.</summary>
+    public async Task<int> ExpirePastDueQuotesAsync(CancellationToken cancellationToken = default)
     {
         DateOnly today = calendar.Today;
         List<CustomRequest> overdue = await db.CustomRequests.AsNoTracking()
@@ -24,11 +24,10 @@ public static class CustomRequestExpiry
             .ToListAsync(cancellationToken);
 
         int expired = 0;
-        DateTimeOffset now = clock.GetUtcNow();
         foreach (CustomRequest req in overdue)
         {
             // Several pages and the timer all check this, so only the one that really changes the request goes on to email.
-            if (!await CancelUnpaidAsync(db, stripe, req, CustomRequestStatuses.Expired, now, cancellationToken))
+            if (!await CancelUnpaidAsync(req, CustomRequestStatuses.Expired, cancellationToken))
             {
                 continue;
             }
@@ -39,7 +38,7 @@ public static class CustomRequestExpiry
                 OwnerNotices.CustomLost,
                 "/Owner/CustomRequests",
                 $"{req.Name} didn't pay in time",
-                $"{req.Name} ({req.Email}) didn't pay by {req.PaymentCutoffDate:dddd, MMMM d}, so their request is cancelled. There's nothing to bake.",
+                $"{req.Name} ({req.Email}) didn't pay by {Format.WeekdayAndDay(req.PaymentCutoffDate!.Value)}, so their request is cancelled. There's nothing to bake.",
                 CancellationToken.None);
         }
 
@@ -48,16 +47,12 @@ public static class CustomRequestExpiry
 
     /// <summary>
     /// Closes a priced request nobody has paid for, and its Stripe payment. Needs its order loaded. False when it is
-    /// paid, being paid right now, or already closed by someone else.
+    /// paid, being paid right now, or already closed by someone else. It is written straight to the database, so a request
+    /// that was loaded to be changed has to be loaded again.
     /// </summary>
-    public static async Task<bool> CancelUnpaidAsync(
-        StoreDbContext db,
-        StripePaymentIntents stripe,
-        CustomRequest request,
-        string newStatus,
-        DateTimeOffset now,
-        CancellationToken cancellationToken = default)
+    public async Task<bool> CancelUnpaidAsync(CustomRequest request, string newStatus, CancellationToken cancellationToken = default)
     {
+        DateTimeOffset now = clock.GetUtcNow();
         if (request.Order is { PaymentStatus: PaymentStatuses.Pending } order)
         {
             // Close the Stripe payment first so an open checkout tab can't pay for a cancelled request.
@@ -81,4 +76,13 @@ public static class CustomRequestExpiry
         return await stillQuoted.ExecuteUpdateAsync(
             s => s.SetProperty(r => r.Status, newStatus).SetProperty(r => r.HandledAt, r => r.HandledAt ?? now), cancellationToken) > 0;
     }
+
+    /// <summary>Puts a closed request back with the new ones, so it can get another price.</summary>
+    public Task StartOverAsync(int requestId, CancellationToken cancellationToken = default) =>
+        db.CustomRequests.Where(r => r.Id == requestId).ExecuteUpdateAsync(
+            s => s.SetProperty(r => r.Status, CustomRequestStatuses.New)
+                .SetProperty(r => r.OrderId, (int?)null)
+                .SetProperty(r => r.QuoteToken, (string?)null)
+                .SetProperty(r => r.HandledAt, (DateTimeOffset?)null),
+            cancellationToken);
 }

@@ -300,7 +300,7 @@ public sealed class StripeRefunds(
                 OwnerNotices.Cancelled,
                 "/Owner/Orders",
                 $"Order #{order.Id} was cancelled",
-                $"The customer cancelled order #{order.Id} for {order.PickupDate:dddd, MMMM d}{(order.TotalCents == 0 ? ". It was free, so nothing was paid back." : " and got their money back.")}\n\nDon't bake:\n" +
+                $"The customer cancelled order #{order.Id} for {Format.WeekdayAndDay(order.PickupDate)}{(order.TotalCents == 0 ? ". It was free, so nothing was paid back." : " and got their money back.")}\n\nDon't bake:\n" +
                 string.Join("\n", order.Bakes.Select(i => $"- {i.Quantity} x {i.ProductName}")),
                 cancellationToken);
         }

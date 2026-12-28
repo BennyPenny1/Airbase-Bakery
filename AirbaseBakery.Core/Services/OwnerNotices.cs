@@ -8,6 +8,12 @@ public sealed record OwnerNotice(string Key, string When, string What, bool Star
 /// <summary>Everything the owner can hear about, in the order the Notifications page lists it.</summary>
 public static class OwnerNotices
 {
+    /// <summary>
+    /// With this many messages or requests unanswered, new ones stop sending news, so someone flooding a form can't use it to
+    /// write to strangers or use up the day's email. The owner is told once that this has happened.
+    /// </summary>
+    public const int MostWaiting = 25;
+
     public static readonly OwnerNotice Message = new("message", "Someone sends you a message", "Once, then no more about that conversation until you reply.");
     public static readonly OwnerNotice Request = new("request", "Someone asks for something", "Custom bakes and private pickups.");
     public static readonly OwnerNotice Review = new("review", "Someone leaves a review", "It isn't on your site until you approve it.");

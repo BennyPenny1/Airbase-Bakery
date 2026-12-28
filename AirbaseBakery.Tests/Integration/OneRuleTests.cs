@@ -1,0 +1,249 @@
+using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
+using AirbaseBakery.Tests.TestSupport;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace AirbaseBakery.Tests.Integration;
+
+/// <summary>Rules that several pages and emails follow, so they have to give the same answer everywhere.</summary>
+[Category("Integration")]
+public class OneRuleTests
+{
+    private static readonly DateOnly Day = StoreFactory.OpenPickupDate;
+    private FakeEmail email = null!;
+    private StoreFactory factory = null!;
+    private int roll, dayId;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        email = new FakeEmail();
+        factory = new StoreFactory(new Dictionary<string, string?> { ["Email:Owner"] = "baker@example.com", ["Stripe:PublicOrigin"] = "https://shop.example" }, emailDelivery: email);
+        roll = await factory.SeedProductAsync();
+        dayId = await factory.QueryDbAsync(db => db.PickupDays.Select(d => d.Id).SingleAsync());
+    }
+
+    [TearDown]
+    public void TearDown() => factory.Dispose();
+
+    private async Task<T> UseAsync<TService, T>(Func<TService, Task<T>> work) where TService : notnull
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        return await work(scope.ServiceProvider.GetRequiredService<TService>());
+    }
+
+    private Task SettingsAsync(Action<StoreSettings> change) => factory.WithDbAsync(async db =>
+    {
+        change(await db.SettingsForEditAsync());
+        await db.SaveChangesAsync();
+    });
+
+    private Task ShutAsync(string how) => how switch
+    {
+        "sign" => SettingsAsync(s => s.MaintenanceEnabled = true),
+        "pause" => SettingsAsync(s => s.OrdersPaused = true),
+        _ => factory.WithDbAsync(async db =>
+        {
+            db.BlockedDates.Add(new BlockedDate { Date = Day });
+            await db.SaveChangesAsync();
+        })
+    };
+
+    private Task SubscribeAsync() => factory.WithDbAsync(async db =>
+    {
+        db.PickupSubscribers.Add(new PickupSubscriber { Email = "p1@example.com", UnsubscribeToken = "t1" });
+        await db.SaveChangesAsync();
+    });
+
+    /// <summary>Kim's orders for the day, all handed over at once.</summary>
+    private async Task<string> KimOrdersAsync(int orders, string progress = FulfillmentStatuses.Pending)
+    {
+        await factory.CreateBrowser().RegisterAsync("kim@example.com");
+        string kim = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "kim@example.com").Select(u => u.Id).SingleAsync());
+        await factory.WithDbAsync(async db =>
+        {
+            db.Orders.AddRange(Enumerable.Range(0, orders).Select(_ => new Order
+            {
+                CustomerId = kim, PickupDate = Day, PaymentStatus = PaymentStatuses.Paid, FulfillmentStatus = progress, CreatedAt = DateTimeOffset.UtcNow,
+                Items = [new OrderItem { ProductId = roll, ProductName = "Classic roll", Quantity = 2, UnitPriceCents = 425 }]
+            }));
+            await db.SaveChangesAsync();
+        });
+        email.Sent.Clear();
+        return kim;
+    }
+
+    [TestCase("sign", "the closed sign is up")]
+    [TestCase("pause", "orders are paused")]
+    [TestCase("day off", "nobody can order for Thursday, January 1")]
+    public async Task NobodyIsEmailedAboutADateTheyCannotOrderFor(string how, string why)
+    {
+        await SubscribeAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.EmailCampaigns.Add(new EmailCampaign
+            {
+                Subject = "Earlier", MessageBody = "Open", PickupDayId = dayId, Audience = CampaignAudiences.Subscribers,
+                Status = CampaignStatuses.Failed, RecipientCount = 1, CreatedAt = DateTimeOffset.UtcNow.AddHours(-1)
+            });
+            await db.SaveChangesAsync();
+        });
+        await ShutAsync(how);
+        int unfinished = await factory.QueryDbAsync(db => db.EmailCampaigns.Select(c => c.Id).SingleAsync());
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+
+        using HttpResponseMessage answer = await owner.PostFormAsync("/Owner/Emails", new Dictionary<string, string>
+        {
+            ["Compose.Subject"] = "Open!", ["Compose.MessageBody"] = "Orders are open.", ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.PickupDayId"] = dayId.ToString()
+        }, "/Owner/Emails?handler=SendCampaign");
+        CampaignSendResult? rest = await UseAsync<PickupBroadcastService, CampaignSendResult?>(b => b.SendRestAsync(unfinished, "https://x"));
+
+        (await answer.Content.ReadAsStringAsync()).Should().Contain(why);
+        rest.Should().BeNull();
+        email.Sent.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task AnUnfinishedPromoEmailWaitsWhileNobodyCanOrder()
+    {
+        await SubscribeAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "TEN", PercentOff = 10, EmailSubject = "Hi", EmailBody = "Ten off", EmailsUnsent = 1 });
+            await db.SaveChangesAsync();
+        });
+        int id = await factory.QueryDbAsync(db => db.PromoCodes.Select(p => p.Id).SingleAsync());
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+
+        await ShutAsync("sign");
+        await owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler=SendRest&id={id}");
+        email.Sent.Should().BeEmpty();
+        await SettingsAsync(s => s.MaintenanceEnabled = false);
+        await owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler=SendRest&id={id}");
+
+        email.Sent.Should().Contain(m => m.To == "p1@example.com");
+    }
+
+    [Test]
+    public async Task WhatACustomerAddedLaterCountsOnceAndGetsOneEmail()
+    {
+        string kim = await KimOrdersAsync(2);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        (await owner.GetStringAsync($"/Owner/PickupDateWizard?id={dayId}")).Should().Contain("email the 1 customer ");
+        (await owner.GetStringAsync("/Owner/Calendar?handler=Events&start=2099-01-01T00:00:00Z&end=2099-01-31T00:00:00Z")).Should().Contain("\"1 order\"");
+        (await UpcomingAsync(kim)).Should().Be(1);
+        (await UseAsync<OrderNotifications, (int, int)>(n => n.SendPickupChangedAsync(Day))).Should().Be((1, 1));
+        email.Sent.Should().ContainSingle(m => m.To == "kim@example.com");
+    }
+
+    [Test]
+    public async Task WhatWasPickedUpIsNoLongerWaiting()
+    {
+        string kim = await KimOrdersAsync(1, FulfillmentStatuses.Collected);
+
+        (await UpcomingAsync(kim)).Should().Be(0);
+        await UseAsync<OrderNotifications, bool>(async n =>
+        {
+            await n.RetryUnsentConfirmationsAsync(Day, "https://x");
+            return true;
+        });
+
+        email.Sent.Should().BeEmpty("they have it already, so it needs no confirmation");
+    }
+
+    private Task<int> UpcomingAsync(string userId) => UseAsync<AccountData, int>(a => a.UpcomingOrdersAsync(new IdentityUser { Id = userId }));
+
+    private Task<CustomRequest> QuoteAsync() => factory.QueryDbAsync(async db =>
+    {
+        var order = new Order
+        {
+            CustomerId = "guest:1", IsCustomOrder = true, PickupDate = Day, PaymentStatus = PaymentStatuses.Pending, CreatedAt = DateTimeOffset.UtcNow,
+            Items = [new OrderItem { ProductName = "Cake", Quantity = 1, UnitPriceCents = 5000 }]
+        };
+        var request = new CustomRequest
+        {
+            Name = "Sam", Email = "sam@example.com", Description = "Cake", RequestType = CustomRequestTypes.CustomBake, Status = CustomRequestStatuses.Quoted,
+            QuoteToken = "tok", Order = order, CreatedAt = DateTimeOffset.UtcNow
+        };
+        db.CustomRequests.Add(request);
+        await db.SaveChangesAsync();
+        order.CustomRequestId = request.Id;
+        await db.SaveChangesAsync();
+        return await db.CustomRequests.AsNoTracking().Include(r => r.Order).SingleAsync();
+    });
+
+    [TestCase(CustomRequestStatuses.RejectedByCustomer)]
+    [TestCase(CustomRequestStatuses.Expired)]
+    public async Task APaymentThatLandsWhileAPriceIsClosedWins(string status)
+    {
+        CustomRequest loadedBefore = await QuoteAsync();
+        await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Paid)));
+
+        (await UseAsync<CustomRequestExpiry, bool>(q => q.CancelUnpaidAsync(loadedBefore, status))).Should().BeFalse();
+
+        CustomRequest now = await factory.QueryDbAsync(db => db.CustomRequests.Include(r => r.Order).SingleAsync());
+        (now.Status, now.Order!.PaymentStatus).Should().Be((CustomRequestStatuses.Paid, PaymentStatuses.Paid));
+    }
+
+    [Test]
+    public async Task APriceCanBeDeclinedAndThenSetAgain()
+    {
+        CustomRequest request = await QuoteAsync();
+        await factory.CreateBrowser().PostEmptyFormAsync("/CustomOrder/tok", "/CustomOrder/tok?handler=DeclineQuote");
+        CustomRequest declined = await factory.QueryDbAsync(db => db.CustomRequests.Include(r => r.Order).SingleAsync());
+        (declined.Status, declined.Order!.PaymentStatus).Should().Be((CustomRequestStatuses.RejectedByCustomer, PaymentStatuses.Expired));
+        declined.CustomerRespondedAt.Should().NotBeNull();
+
+        await (await factory.CreateOwnerBrowserAsync()).PostEmptyFormAsync("/Owner/CustomRequests", $"/Owner/CustomRequests?handler=ChangePrice&requestId={request.Id}");
+
+        CustomRequest again = await factory.QueryDbAsync(db => db.CustomRequests.SingleAsync());
+        (again.Status, again.OrderId, again.QuoteToken, again.HandledAt).Should().Be((CustomRequestStatuses.New, null, null, null));
+    }
+
+    [Test]
+    public async Task ThePriceEmailSaysWhereToPickItUp()
+    {
+        CustomRequest request = await QuoteAsync();
+
+        await UseAsync<OrderNotifications, bool>(n => n.SendCustomQuoteToCustomerAsync(request.Id, "https://x"));
+
+        string text = email.Sent.Single(m => m.To == "sam@example.com").PlainText;
+        text.Should().Contain("Front gate").And.Contain("Look for the blue car.");
+    }
+
+    [Test]
+    public async Task TheFinalCountLinksToWhatToMake()
+    {
+        await KimOrdersAsync(1);
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.OrdersClosedManually, true)));
+
+        await new StoreTimer(factory.Services.GetRequiredService<IServiceScopeFactory>(), factory.Services.GetRequiredService<ILogger<StoreTimer>>()).CheckClosedWindowsAsync();
+
+        email.Sent.Single(m => m.Subject.StartsWith("Orders closed")).PlainText.Should().Contain($"https://shop.example/Owner/Planner?pickupDayId={dayId}");
+    }
+
+    [Test]
+    public async Task TheCartSaysSoldNearlyOutWhenTheMenuDoes()
+    {
+        await factory.WithDbAsync(async db =>
+        {
+            await db.PickupDayItems.ExecuteUpdateAsync(s => s.SetProperty(i => i.StockLimit, 100));
+            db.Orders.Add(new Order
+            {
+                CustomerId = "someone", PickupDate = Day, PaymentStatus = PaymentStatuses.Paid, CreatedAt = DateTimeOffset.UtcNow,
+                Items = [new OrderItem { ProductId = roll, ProductName = "Classic roll", Quantity = 80, UnitPriceCents = 425 }]
+            });
+            await db.SaveChangesAsync();
+        });
+        HttpClient customer = factory.CreateBrowser();
+        await customer.AddToCartAsync(roll, 2);
+
+        (await customer.GetStringAsync("/Cart")).Should().Contain("Only 20 left");
+    }
+}

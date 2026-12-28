@@ -17,6 +17,7 @@ public class PickupDateWizardModel(
     StoreDbContext db,
     StoreCalendar calendar,
     PickupBroadcastService broadcast,
+    ShopStatus shop,
     ImageUploads images,
     OrderNotifications notifications,
     TimeProvider clock) : PageModel
@@ -591,10 +592,9 @@ public class PickupDateWizardModel(
             }
         }
 
-        if (Input.SendAnnouncement && pickupDay.IsPublished &&
-            await new PickupScheduleService(db, calendar).GetPickupDayAsync(pickupDay.Date) is not { IsOrderable: true } || Input.SendAnnouncement && pickupDay.IsPublished && (await calendar.GetOrderPauseAsync()).IsPaused)
+        if (Input.SendAnnouncement && pickupDay.IsPublished && await shop.WhyNotAsync(pickupDay.Date) is { } why)
         {
-            TempData.Error(successMsg + " The email wasn't sent, because nobody can order for that date right now.");
+            TempData.Error(successMsg + $" The email wasn't sent, because {why}.");
         }
         else if (Input.SendAnnouncement && pickupDay.IsPublished)
         {
@@ -735,10 +735,8 @@ public class PickupDateWizardModel(
 
         if (editingId is { } editing)
         {
-            PaidOrders = await db.Orders.CountAsync(o =>
-                o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) &&
-                db.PickupDays.Any(d => d.Id == editing && d.Date == o.PickupDate));
             SavedDate = await db.PickupDays.Where(d => d.Id == editing).Select(d => (DateOnly?)d.Date).FirstOrDefaultAsync();
+            PaidOrders = SavedDate is { } saved ? (await notifications.AffectedByPickupChangeAsync(saved)).Count : 0;
             SavedProductIds = [.. await db.PickupDayItems.Where(i => i.PickupDayId == editing).Select(i => i.ProductId).ToListAsync()];
         }
 

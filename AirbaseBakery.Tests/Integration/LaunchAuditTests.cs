@@ -30,9 +30,9 @@ public class LaunchAuditTests
     }
 
     private static Task RunTimerAsync(StoreFactory factory) =>
-        new PickupCutoffNotificationService(
+        new StoreTimer(
             factory.Services.GetRequiredService<IServiceScopeFactory>(),
-            factory.Services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<PickupCutoffNotificationService>>()).CheckClosedWindowsAsync();
+            factory.Services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<StoreTimer>>()).CheckClosedWindowsAsync();
 
     private static Order NewOrder(string status = PaymentStatuses.Paid, string? intent = null, DateOnly? day = null, params OrderItem[] items) => new()
     {
@@ -305,7 +305,7 @@ public class LaunchAuditTests
             ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.PickupDayId"] = dayId.ToString()
         }, "/Owner/Emails?handler=SendCampaign");
 
-        (await response.Content.ReadAsStringAsync()).Should().Contain("closed date");
+        (await response.Content.ReadAsStringAsync()).Should().Contain("nobody can order for");
         email.Sent.Should().BeEmpty();
     }
 
@@ -527,6 +527,7 @@ public class LaunchAuditTests
     {
         var email = new FakeEmail();
         using var factory = new StoreFactory(emailDelivery: email);
+        await factory.SeedProductAsync(); // a code only goes out while something can be ordered
         await factory.WithDbAsync(async db =>
         {
             db.PickupSubscribers.AddRange(Enumerable.Range(1, 5).Select(i => new PickupSubscriber { Email = $"p{i}@example.com", UnsubscribeToken = $"t{i}" }));

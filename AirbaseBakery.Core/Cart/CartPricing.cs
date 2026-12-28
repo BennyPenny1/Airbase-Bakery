@@ -20,6 +20,9 @@ public sealed record CartLine(
     int? MaxPerOrder = null,
     int QuantityStep = 1)
 {
+    /// <inheritdoc cref="PickupDayItemSnapshot.IsLowStock"/>
+    public bool IsLowStock { get; init; }
+
     public long LineTotalCents => ExplicitLineTotalCents ?? (long)UnitPriceCents * Quantity;
 
     /// <summary>What each one costs, so extras at a lower price count as the cheaper ones. Adds up to the line's total.</summary>
@@ -157,7 +160,10 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
                         item.IsOnSale ? item.Product.PriceCents : null,
                         item.RemainingStock,
                         item.Item.MaxPerOrder,
-                        item.Product.QuantityStep));
+                        item.Product.QuantityStep)
+                    {
+                        IsLowStock = item.IsLowStock
+                    });
                 }
 
                 scheduledLines.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));

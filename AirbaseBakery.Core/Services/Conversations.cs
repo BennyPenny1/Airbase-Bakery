@@ -21,9 +21,6 @@ public sealed class Conversations(
     TimeProvider clock,
     ILogger<Conversations> logger)
 {
-    /// <summary>With more customers waiting than this, the owner is told so once and gets no email for each new one.</summary>
-    private const int MostWaiting = 25;
-
     public async Task<Conversation> StartAsync(
         string name, string address, string topic, string? customerId, CancellationToken cancellationToken = default) =>
         await AddAsync(new Conversation { Name = name, Email = address, Topic = topic, CustomerId = customerId }, cancellationToken);
@@ -130,10 +127,14 @@ public sealed class Conversations(
         }
 
         int waiting = await db.Conversations.CountAsync(c => c.NeedsReply, cancellationToken);
-        if (startsWaiting && waiting <= MostWaiting)
+        bool isFull = waiting == OwnerNotices.MostWaiting + 1; // the one that says it's getting quiet
+        const string full = "Lots of messages are waiting";
+        string fullText = $"More than {OwnerNotices.MostWaiting} customers are waiting for a reply, so you won't hear about each new message until you catch up.";
+        if (startsWaiting && (isFull || waiting <= OwnerNotices.MostWaiting))
         {
-            await phones.ToOwnerAsync(
-                OwnerNotices.Message, new PhoneNotice($"Message from {conversation.Name}", body, $"/Owner/Messages/{conversation.Id}"));
+            await phones.ToOwnerAsync(OwnerNotices.Message, isFull
+                ? new PhoneNotice(full, fullText, "/Owner/Messages")
+                : new PhoneNotice($"Message from {conversation.Name}", body, $"/Owner/Messages/{conversation.Id}"));
         }
 
         if (string.IsNullOrWhiteSpace(options.Value.Owner) || !(await phones.ChoiceAsync(OwnerNotices.Message, cancellationToken)).Email)
@@ -142,14 +143,13 @@ public sealed class Conversations(
         }
 
         bool sent = true;
-        if (waiting == MostWaiting + 1)
+        if (isFull)
         {
             sent = await SendAsync(
-                new EmailMessage(options.Value.Owner, "Lots of messages are waiting",
-                    $"More than {MostWaiting} customers are waiting for a reply, so you won't hear about each new message until you catch up.\n\nRead them:\n{ownerUrl}"),
+                new EmailMessage(options.Value.Owner, full, $"{fullText}\n\nRead them:\n{ownerUrl}"),
                 conversation, cancellationToken);
         }
-        else if (waiting <= MostWaiting)
+        else if (waiting <= OwnerNotices.MostWaiting)
         {
             sent = await SendAsync(
                 CustomerEmails.MessageForOwner(conversation, body.Trim(), options.Value.Owner, ownerUrl, await brand.GetLookAsync(cancellationToken)),

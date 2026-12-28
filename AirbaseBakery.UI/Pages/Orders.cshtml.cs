@@ -14,10 +14,9 @@ namespace AirbaseBakery.UI.Pages;
 public class OrdersModel(
     StoreDbContext db,
     StoreCalendar calendar,
-    OrderNotifications notifications,
     TimeProvider clock,
     StripeRefunds stripeRefunds,
-    StripePaymentIntents stripe,
+    CustomRequestExpiry quotes,
     OrderConfirmationService confirmations,
     PickupReminders reminders) : PageModel
 {
@@ -65,7 +64,7 @@ public class OrdersModel(
             return;
         }
 
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
+        await quotes.ExpirePastDueQuotesAsync(cancellationToken);
 
         Orders = (await db.Orders
                 .Include(o => o.Items)

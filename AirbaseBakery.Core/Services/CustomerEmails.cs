@@ -156,7 +156,7 @@ public static partial class CustomerEmails
     }
 
     /// <summary>The request must have its order and items loaded.</summary>
-    public static EmailMessage CustomOrderApproved(CustomRequest request, Order order, string quoteUrl, EmailLook look)
+    public static EmailMessage CustomOrderApproved(CustomRequest request, Order order, string quoteUrl, PickupPlace place, EmailLook look)
     {
         string kind = request.RequestType switch
         {
@@ -164,19 +164,18 @@ public static partial class CustomerEmails
             CustomRequestTypes.CatalogRequest => "bake",
             _ => "custom bake"
         };
-        string pickup = Format.LongDate(order.PickupDate) +
-                        (string.IsNullOrWhiteSpace(request.ApprovedPickupWindow) ? string.Empty : $" ({request.ApprovedPickupWindow})");
         string approved = $"Great news — your {kind} request has been approved!";
         var text = new List<string>
         {
             $"Hi {request.Name},",
             approved,
-            $"Pickup date: {pickup}",
+            PickupText(order, place),
             $"{PricedItems(order)}\nTotal: {Format.Money(order.TotalCents)}"
         };
         string html = EmailLayout.Paragraph($"Hi {request.Name},\n{approved}") +
-                      EmailLayout.Note("Pickup date", pickup) +
+                      PickupNote("Pickup", order, place) +
                       EmailLayout.Table(ItemRows(order), ("Total", Format.Money(order.TotalCents)));
+        AddInstructions(text, ref html, place);
         if (!string.IsNullOrWhiteSpace(request.OwnerResponse))
         {
             text.Add($"Note from Airbase Bakery:\n{request.OwnerResponse}");

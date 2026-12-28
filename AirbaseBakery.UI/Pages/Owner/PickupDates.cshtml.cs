@@ -16,8 +16,7 @@ public class PickupDatesModel(
     OrderNotifications notifications,
     CheckoutHolds holds,
     StripeRefunds refunds,
-    StripePaymentIntents stripe,
-    TimeProvider clock) : PageModel
+    CustomRequestExpiry quotes) : PageModel
 {
     public DateOnly Today { get; private set; }
     public List<PickupDaySnapshot> Upcoming { get; private set; } = [];
@@ -126,7 +125,7 @@ public class PickupDatesModel(
     {
         PickupDaySnapshot? snapshot = await new PickupScheduleService(db, calendar).GetPickupDayByIdAsync(day.Id);
         string text = snapshot is null ? "Hidden" : (await PickupDateStatus.LoadAsync(calendar)).Of(snapshot).Text;
-        return text == "Taking orders" ? null : char.ToLowerInvariant(text[0]) + text[1..];
+        return text == PickupDateStatus.Open ? null : char.ToLowerInvariant(text[0]) + text[1..];
     }
 
     /// <summary>Takes a day off the website and gives everyone who paid for it their money back.</summary>
@@ -156,7 +155,7 @@ public class PickupDatesModel(
         string? note = reason.TrimToNull();
         foreach (CustomRequest request in await UnpaidQuotes(date).AsNoTracking().Include(r => r.Order).OrderBy(r => r.Id).ToListAsync())
         {
-            if (!await CustomRequestExpiry.CancelUnpaidAsync(db, stripe, request, CustomRequestStatuses.Declined, clock.GetUtcNow()))
+            if (!await quotes.CancelUnpaidAsync(request, CustomRequestStatuses.Declined))
             {
                 if (await db.CustomRequests.AnyAsync(r => r.Id == request.Id && r.Status == CustomRequestStatuses.Quoted))
                 {

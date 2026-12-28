@@ -56,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<SeasonalTheme>();
         services.AddScoped<CalendarFeed>();
         services.AddScoped<PickupScheduleService>();
+        services.AddScoped<ShopStatus>();
         services.AddScoped<CheckoutHolds>();
         services.AddScoped<SeasonArchive>();
         services.AddScoped<PickupBroadcastService>();
@@ -68,6 +69,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PickupPlaces>();
         services.AddScoped<Conversations>();
         services.AddScoped<AccountData>();
+        services.AddScoped<CustomRequestExpiry>();
         services.AddScoped<EmailBrand>();
         services.AddScoped<EmailSamples>();
         services.AddScoped<OrderNotifications>();
@@ -77,7 +79,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<OrderProgress>();
         services.AddScoped<StripeRefunds>();
         services.AddScoped<StripeWebhook>();
-        services.AddHostedService<PickupCutoffNotificationService>();
+        services.AddHostedService<StoreTimer>();
         services.AddHostedService<CheckoutHoldTimer>();
         services.AddHttpClient(StripeClients.HttpClientName);
         services.AddSingleton<StripeClients>();

@@ -75,21 +75,20 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
                 display = "background"
             });
 
-        Dictionary<DateOnly, int> orders = await db.Orders.AsNoTracking()
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= from && o.PickupDate < to)
-            .GroupBy(o => o.PickupDate)
-            .ToDictionaryAsync(g => g.Key, g => g.Count());
+        Dictionary<DateOnly, int> orders = (await Handover.DatesAsync(
+                db.Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= from && o.PickupDate < to)))
+            .CountBy(date => date)
+            .ToDictionary();
         Dictionary<DateOnly, int> dates = await db.PickupDays.AsNoTracking()
             .Where(d => d.Date >= from && d.Date < to)
             .ToDictionaryAsync(d => d.Date, d => d.Id);
         var pickups = orders.Keys.Union(dates.Keys).Order().Select(day =>
         {
             int count = orders.GetValueOrDefault(day);
-            string label = count == 1 ? "1 order" : $"{count} orders";
             return new
             {
                 id = "pickups-" + Format.Iso(day),
-                title = label,
+                title = Format.Count(count, "order"),
                 start = Format.Iso(day),
                 allDay = true,
                 url = Url.Page("/Owner/Orders", new { pickupDate = Format.Iso(day) }),

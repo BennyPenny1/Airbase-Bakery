@@ -28,6 +28,7 @@ public class CustomOrderModel(
     PickupPlaces places,
     StoreConfigReader store,
     StripeWebhook payments,
+    CustomRequestExpiry quotes,
     ILogger<CustomOrderModel> logger) : PageModel
 {
     public string Token { get; private set; } = string.Empty;
@@ -87,7 +88,7 @@ public class CustomOrderModel(
             return NotFound();
         }
 
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
+        await quotes.ExpirePastDueQuotesAsync(cancellationToken);
 
         CustomRequest? req = await db.CustomRequests
             .Include(r => r.Order)
@@ -171,9 +172,9 @@ public class CustomOrderModel(
             return NotFound();
         }
 
-        await CustomRequestExpiry.ExpirePastDueQuotesAsync(db, calendar, stripe, notifications, clock, cancellationToken);
+        await quotes.ExpirePastDueQuotesAsync(cancellationToken);
 
-        CustomRequest? req = await db.CustomRequests
+        CustomRequest? req = await db.CustomRequests.AsNoTracking()
             .Include(r => r.Order)
             .FirstOrDefaultAsync(r => r.QuoteToken == token, cancellationToken);
         if (req?.Order is null)
@@ -187,22 +188,20 @@ public class CustomOrderModel(
             return RedirectToPage("/CustomOrder", new { token });
         }
 
-        if (!await stripe.TryCancelAsync(req.Order, CancellationToken.None)) // from here on it is finished, even if they leave
+        if (!await quotes.CancelUnpaidAsync(req, CustomRequestStatuses.RejectedByCustomer, CancellationToken.None)) // from here on it is finished, even if they leave
         {
             TempData.Error("A payment for this order is already going through, so it can't be declined here. Please message me for help.");
             return RedirectToPage("/CustomOrder", new { token });
         }
 
-        req.Status = CustomRequestStatuses.RejectedByCustomer;
-        req.CustomerRespondedAt = clock.GetUtcNow();
-        req.Order.PaymentStatus = PaymentStatuses.Expired;
-        await db.SaveChangesAsync(CancellationToken.None);
+        DateTimeOffset now = clock.GetUtcNow();
+        await db.CustomRequests.Where(r => r.Id == req.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.CustomerRespondedAt, now), CancellationToken.None);
 
         await notifications.TellOwnerAsync(
             OwnerNotices.CustomLost,
             "/Owner/CustomRequests",
             $"{req.Name} said no to the price",
-            $"{req.Name} ({req.Email}) turned down the price for {req.Order.PickupDate:dddd, MMMM d}. There's nothing to bake.",
+            $"{req.Name} ({req.Email}) turned down the price for {Format.WeekdayAndDay(req.Order.PickupDate)}. There's nothing to bake.",
             CancellationToken.None);
 
         return RedirectToPage("/CustomOrder", new { token });

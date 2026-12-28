@@ -5,6 +5,8 @@ namespace AirbaseBakery.UI.Infrastructure;
 /// <summary>The one thing the owner needs to know about a pickup date, said the same way on every admin page.</summary>
 public sealed class PickupDateStatus
 {
+    public const string Open = "Taking orders";
+
     private readonly HashSet<DateOnly> daysOff;
     private readonly bool ordersPaused;
 
@@ -26,6 +28,6 @@ public sealed class PickupDateStatus
         { IsOrderCutoffPassed: true } => ("Orders closed", "status-Collected"),
         { IsSoldOut: true } => ("Sold out", "status-SoldOut"),
         _ when ordersPaused => ("Orders are paused", "status-SoldOut"),
-        _ => ("Taking orders", "status-Published")
+        _ => (Open, "status-Published")
     };
 }

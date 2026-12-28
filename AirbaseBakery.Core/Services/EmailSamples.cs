@@ -123,7 +123,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
             case "custom-approved":
                 request.OwnerResponse = "Your note to the customer appears here.";
                 request.PaymentCutoffDate = pickup.AddDays(-3);
-                return CustomerEmails.CustomOrderApproved(request, order, origin + SamplePath, look);
+                return CustomerEmails.CustomOrderApproved(request, order, origin + SamplePath, SamplePlace, look);
             case "custom-declined":
                 request.OwnerResponse = "Your note to the customer appears here.";
                 return CustomerEmails.CustomOrderDeclined(request, look);

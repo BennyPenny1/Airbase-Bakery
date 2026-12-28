@@ -17,6 +17,7 @@ public class PromosModel(
     StoreDbContext db,
     OrderNotifications notifications,
     PromoMailing mailing,
+    ShopStatus shop,
     Promotions promotions,
     IOptions<EmailOptions> emailOptions,
     StoreCalendar calendar,
@@ -282,7 +283,7 @@ public class PromosModel(
             bool wanted = Input.SendEmail && !(promo.ExpiresOn < Today);
             (promo.EmailSubject, promo.EmailBody) = wanted ? EmailText(promo) : (null, null);
             // Until something can be ordered it waits for the morning one can be, like any other promo email.
-            sendNow = wanted && promo.IsActive && !(promo.StartsOn > Today) && await mailing.CanSendNowAsync(cancellationToken);
+            sendNow = wanted && promo.IsActive && !(promo.StartsOn > Today) && await shop.IsTakingOrdersAsync(cancellationToken);
             promo.EmailOn = !wanted || sendNow ? null : promo.StartsOn > Today ? promo.StartsOn : Today;
             if (hadEnded)
             {
@@ -352,6 +353,12 @@ public class PromosModel(
         if (promo is not { EmailsUnsent: > 0, IsActive: true })
         {
             TempData.Error("There is nobody left to email, or the code is paused.");
+            return RedirectToPage();
+        }
+
+        if (!await shop.IsTakingOrdersAsync())
+        {
+            TempData.Error("Nobody can order right now, so the code wouldn't work. Send it once you're open again.");
             return RedirectToPage();
         }
 

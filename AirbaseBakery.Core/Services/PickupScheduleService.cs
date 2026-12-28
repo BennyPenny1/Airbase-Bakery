@@ -266,7 +266,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         if (snapshot.IsOrderCutoffPassed)
         {
-            return $"Ordering for {pickupDate:dddd, MMMM d} has closed. Please choose another pickup date.";
+            return $"Ordering for {Format.WeekdayAndDay(pickupDate)} has closed. Please choose another pickup date.";
         }
 
         if (snapshot.PickupDay.MaxTotalRolls is > 0)
@@ -276,8 +276,8 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             if (requestedTotalRolls > dayRemaining)
             {
                 return dayRemaining == 0
-                    ? $"Pickup for {pickupDate:dddd, MMMM d} is sold out. Please choose another pickup date."
-                    : $"Only {dayRemaining} left in total for {pickupDate:MMMM d}.";
+                    ? $"Pickup for {Format.WeekdayAndDay(pickupDate)} is sold out. Please choose another pickup date."
+                    : $"Only {dayRemaining} left in total for {Format.MonthDay(pickupDate)}.";
             }
         }
 
@@ -302,17 +302,17 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
             if (item.IsSoldOut)
             {
-                return $"Sorry, someone beat you to the last {item.Product.Name} for {pickupDate:MMMM d}. You haven't been charged.";
+                return $"Sorry, someone beat you to the last {item.Product.Name} for {Format.MonthDay(pickupDate)}. You haven't been charged.";
             }
 
             if (item.Item.MaxPerOrder is > 0 && qty > item.Item.MaxPerOrder.Value)
             {
-                return $"{item.Product.Name} is limited to {BakeCount.Of(item.Item.MaxPerOrder.Value, item.Product.Type)} per order on {pickupDate:MMMM d}.";
+                return $"{item.Product.Name} is limited to {BakeCount.Of(item.Item.MaxPerOrder.Value, item.Product.Type)} per order on {Format.MonthDay(pickupDate)}.";
             }
 
             if (item.RemainingStock is int rem && qty > rem)
             {
-                return $"Only {BakeCount.Of(rem, item.Product.Type)} of {item.Product.Name} left for {pickupDate:MMMM d}.";
+                return $"Only {BakeCount.Of(rem, item.Product.Type)} of {item.Product.Name} left for {Format.MonthDay(pickupDate)}.";
             }
         }
 
