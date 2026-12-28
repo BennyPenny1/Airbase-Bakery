@@ -1,0 +1,19 @@
+.email-preview__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--sp-2);
+}
+
+.email-preview {
+    display: block;
+    width: 100%;
+    height: 40rem;
+    margin: 0 auto;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface);
+}
+
+.email-preview.is-phone {
+    max-width: 375px;
+}

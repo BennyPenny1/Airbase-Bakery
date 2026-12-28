@@ -206,6 +206,35 @@ public class OneRuleTests
         (again.Status, again.OrderId, again.QuoteToken, again.HandledAt).Should().Be((CustomRequestStatuses.New, null, null, null));
     }
 
+    /// <summary>What she sees while writing is what arrives, on both pages that announce a date.</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TheEmailPreviewShowsWhatTheEmailWillSay(bool newDate)
+    {
+        await SubscribeAsync();
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.PickupWindow, "9:00 AM – 11:00 AM").SetProperty(d => d.OrderCutoffDate, Day.AddDays(-2))));
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        using HttpResponseMessage answer = newDate
+            ? await owner.PostFormAsync("/Owner/PickupDateWizard", new Dictionary<string, string>
+            {
+                ["Input.Date"] = "2099-01-08", ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "11:00", ["Input.OrderCutoffDate"] = "2099-01-06",
+                ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Look for the blue car.", ["Input.EmailSubject"] = "Open!", ["Input.EmailBody"] = "Come by.",
+                ["Input.EmailIncludeMenu"] = "true", ["Input.EmailIncludePickupInfo"] = "true",
+                ["Input.Products[0].ProductId"] = roll.ToString(), ["Input.Products[0].Selected"] = "true", ["Input.Products[0].StockLimit"] = "24", ["Input.Products[0].MaxPerOrder"] = "6"
+            }, "/Owner/PickupDateWizard?handler=Preview")
+            : await owner.PostFormAsync("/Owner/Emails", new Dictionary<string, string>
+            {
+                ["Compose.Subject"] = "Open!", ["Compose.MessageBody"] = "Come by.", ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.PickupDayId"] = dayId.ToString(),
+                ["Compose.IncludeMenu"] = "true", ["Compose.IncludePickupInfo"] = "true"
+            }, "/Owner/Emails?handler=Preview");
+
+        string html = System.Net.WebUtility.HtmlDecode(System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("html").GetString()!);
+        html.Should().Contain("Come by.").And.Contain("Front gate").And.Contain("Look for the blue car.").And.Contain("Orders close").And.Contain("Classic roll").And.Contain("pickup date alerts");
+        html.Should().Contain(newDate ? "24 available · max 6/order" : "Available");
+        (await factory.QueryDbAsync(db => db.PickupDays.CountAsync())).Should().Be(1, "looking saves nothing");
+    }
+
     [Test]
     public async Task ThePriceEmailSaysWhereToPickItUp()
     {

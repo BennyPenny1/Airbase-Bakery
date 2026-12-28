@@ -6,14 +6,11 @@
     const message = document.getElementById('Input_MessageOn');
     const code = document.getElementById('Input_Code');
     const value = document.getElementById('Input_Value');
-    const email = document.getElementById('season-email');
     const firstDay = document.getElementById('Input_FirstDay');
     const lastDay = document.getElementById('Input_LastDay');
     const usual = form.querySelector('[data-usual-start]');
     let suggested = '';
     let isTyping = false; // an emptied box stays empty until they leave it
-    let wait = null;
-    let latest = 0;
 
     function sync() {
         const fields = document.getElementById('season-discount');
@@ -61,46 +58,8 @@
         sync();
     });
 
-    async function preview() {
-        if (!message.checked) return;
-        const mine = ++latest;
-        try {
-            const answer = await fetch(form.dataset.preview, { method: 'POST', body: new FormData(form) });
-            if (!answer.ok || answer.redirected) return;
-            const shown = await answer.json();
-            if (mine !== latest) return;
-            email.srcdoc = shown.html;
-            const title = document.getElementById('season-phone-title');
-            if (title) {
-                title.textContent = shown.phoneTitle;
-                document.getElementById('season-phone-body').textContent = shown.phoneBody;
-            }
-        } catch {
-            // It stays as it was until the next change.
-        }
-    }
-
-    // As tall as the email, so there is one scrollbar and not two.
-    email.addEventListener('load', () => {
-        const page = email.contentDocument?.documentElement;
-        if (page && email.offsetParent) {
-            email.style.height = '0';
-            email.style.height = `${page.scrollHeight + 4}px`;
-        }
-    });
-
-    document.querySelectorAll('[data-width]').forEach(button => button.addEventListener('click', () => {
-        document.querySelectorAll('[data-width]').forEach(b => b.classList.toggle('active', b === button));
-        email.classList.toggle('is-phone', button.dataset.width === 'phone');
-        preview();
-    }));
-
     code.addEventListener('input', () => suggested = null);
-    ['input', 'change'].forEach(kind => form.addEventListener(kind, () => {
-        sync();
-        clearTimeout(wait);
-        wait = setTimeout(preview, 300);
-    }));
+    ['input', 'change'].forEach(kind => form.addEventListener(kind, sync));
     sync();
-    preview();
+    window.emailPreview(form, () => message.checked);
 })();

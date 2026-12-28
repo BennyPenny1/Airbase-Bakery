@@ -144,24 +144,11 @@
                     </div>
                     @if (Model.PhonesConfigured)
                     {
-                        <div class="phone-notice mt-4">
-                            <img src="@Model.AppIconUrl" alt="" width="40" height="40"/>
-                            <div>
-                                <strong class="d-block" id="season-phone-title"></strong>
-                                <p class="small" id="season-phone-body"></p>
-                            </div>
-                        </div>
+                        <div class="mt-4"><partial name="_PhonePreview" model="Model.AppIconUrl"/></div>
                     }
                 </div>
                 <div>
-                    <div class="season-email__top">
-                        <span class="form-label mb-0">Email</span>
-                        <div class="segmented-control" role="group" aria-label="Preview width">
-                            <button type="button" class="seg-btn active" data-width="wide">Computer</button>
-                            <button type="button" class="seg-btn" data-width="phone">Phone</button>
-                        </div>
-                    </div>
-                    <iframe id="season-email" title="The email" sandbox="allow-same-origin" class="season-email"></iframe>
+                    <partial name="_EmailPreview"/>
                 </div>
             </div>
         </section>
@@ -174,5 +161,6 @@
 
 @section Scripts {
     <script src="~/js/offer-fields.js" asp-append-version="true" defer></script>
+    <script src="~/js/email-preview.js" asp-append-version="true" defer></script>
     <script src="~/js/season.js" asp-append-version="true" defer></script>
 }

@@ -29,7 +29,7 @@ public class PickupDateWizardModel(
 
     /// <summary>The bakes that can go on a lineup. Archived ones never sell, so they are left out.</summary>
     public List<Product> CatalogProducts { get; private set; } = [];
-    public List<PhotoChoice> AvailablePhotos { get; private set; } = [];
+    public EmailPhotos Photos => EmailPhotos.Of(nameof(Input), Input.SelectedHeroImage, CatalogProducts);
     public List<DateOnly> ExistingDates { get; private set; } = [];
     public List<int> ExistingIds { get; private set; } = [];
     public List<DateOnly> DaysOff { get; private set; } = [];
@@ -51,8 +51,6 @@ public class PickupDateWizardModel(
 
     /// <summary>People who already paid for the day being edited and still have to collect.</summary>
     public int PaidOrders { get; private set; }
-
-    public sealed record PhotoChoice(string ImagePath, string Label);
 
     public class WizardInput
     {
@@ -193,10 +191,9 @@ public class PickupDateWizardModel(
 
         if (string.IsNullOrWhiteSpace(Input.EmailSubject) && Input.Date is { } d)
         {
-            string dayStr = $"{Format.Weekday(d)}, {Format.MonthDay(d)}";
-            Input.EmailSubject = $"Fresh cinnamon rolls open for pickup — {dayStr}!";
-            Input.EmailHeadline = $"{dayStr} Bake Is Open";
-            Input.EmailBody = "I'm warming up the oven for our next pickup! Quantities are limited for each bake, so reserve your box early.";
+            Input.EmailSubject = Announcement.For(Announcement.Subject, d);
+            Input.EmailHeadline = Announcement.For(Announcement.Headline, d);
+            Input.EmailBody = Announcement.Message;
         }
 
         return Page();
@@ -408,10 +405,7 @@ public class PickupDateWizardModel(
         }
 
         Dictionary<int, Product> catalogById = CatalogProducts.ToDictionary(p => p.Id);
-        List<ProductSelectionInput> selectedItems = Input.Products
-            .Where(p => p.Selected && catalogById.ContainsKey(p.ProductId))
-            .DistinctBy(p => p.ProductId)
-            .ToList();
+        List<ProductSelectionInput> selectedItems = Selected(catalogById);
 
         if (selectedItems.Count == 0)
         {
@@ -598,38 +592,15 @@ public class PickupDateWizardModel(
         }
         else if (Input.SendAnnouncement && pickupDay.IsPublished)
         {
-            string? heroPath = uploadedHeroPath ?? Input.SelectedHeroImage.TrimToNull();
-            string origin = SearchEngineController.Origin(Request);
-            var draft = new EmailDraft(
-                Subject: Input.EmailSubject!.Trim(),
-                Headline: Input.EmailHeadline.TrimToNull() ?? Input.EmailSubject.Trim(),
-                MessageBody: Input.EmailBody ?? string.Empty,
-                PickupDayId: pickupDay.Id,
-                HeroImagePath: heroPath,
-                CtaLabel: Input.EmailCtaLabel.TrimToNull() ?? "Reserve yours",
-                IncludeMenu: Input.EmailIncludeMenu,
-                IncludePickupInfo: Input.EmailIncludePickupInfo);
-
-            CampaignSendResult result = await broadcast.SendCampaignAsync(draft, origin);
-            if (!result.EmailConfigured)
+            Input.SelectedHeroImage = uploadedHeroPath ?? Input.SelectedHeroImage;
+            CampaignSendResult result = await broadcast.SendCampaignAsync(BuildDraft() with { PickupDayId = pickupDay.Id }, SearchEngineController.Origin(Request));
+            if (result.IsDone || result.Campaign.RecipientCount == 0)
             {
-                TempData.Success(successMsg + " Email isn't set up yet, so the announcement was saved in Notifications instead of sent.");
-            }
-            else if (result.Campaign.RecipientCount == 0 && result.Campaign.PhoneCount > 0)
-            {
-                TempData.Success(successMsg + $" It went to {Format.Count(result.Campaign.PhoneCount.Value, "phone")}. Nobody has signed up for emails yet.");
-            }
-            else if (result.Campaign.RecipientCount == 0)
-            {
-                TempData.Success(successMsg + " No active subscribers yet, so no emails were sent.");
-            }
-            else if (result.Campaign.FailedCount > 0)
-            {
-                TempData.Error(successMsg + $" The email reached {result.Campaign.SentCount} of {result.Campaign.RecipientCount} subscribers. Send it to the rest from Notifications.");
+                TempData.Success($"{successMsg} {result.InWords}");
             }
             else
             {
-                TempData.Success(successMsg + $" Announcement emailed to {result.Campaign.SentCount} subscriber{(result.Campaign.SentCount == 1 ? "" : "s")}!");
+                TempData.Error($"{successMsg} {result.InWords}");
             }
         }
         else
@@ -639,6 +610,37 @@ public class PickupDateWizardModel(
 
         return RedirectToPage("/Owner/PickupDates");
     }
+
+    /// <summary>The announcement with what is on the page now, saved or not.</summary>
+    public async Task<IActionResult> OnPostPreviewAsync()
+    {
+        await LoadContextAsync(Input.Id);
+        PickupDaySnapshot? planned = null;
+        if (Input.Date is { } date)
+        {
+            Dictionary<int, Product> catalog = CatalogProducts.ToDictionary(p => p.Id);
+            var day = new PickupDay();
+            Apply(day, date, Selected(catalog), catalog);
+            day.Items.ForEach(item => item.Product = catalog[item.ProductId]);
+            planned = await new PickupScheduleService(db, calendar).PlannedAsync(day);
+        }
+
+        return new JsonResult(await broadcast.PreviewAsync(BuildDraft(), SearchEngineController.Origin(Request), planned));
+    }
+
+    private List<ProductSelectionInput> Selected(Dictionary<int, Product> catalog) => Input.Products
+        .Where(p => p.Selected && catalog.ContainsKey(p.ProductId))
+        .DistinctBy(p => p.ProductId)
+        .ToList();
+
+    private EmailDraft BuildDraft() => new(
+        Subject: Input.EmailSubject?.Trim() ?? string.Empty,
+        Headline: Input.EmailHeadline.TrimToNull() ?? Input.EmailSubject?.Trim() ?? string.Empty,
+        MessageBody: Input.EmailBody ?? string.Empty,
+        HeroImagePath: Input.SelectedHeroImage.TrimToNull(),
+        CtaLabel: Input.EmailCtaLabel.TrimToNull(),
+        IncludeMenu: Input.EmailIncludeMenu,
+        IncludePickupInfo: Input.EmailIncludePickupInfo);
 
     /// <summary>Adds the chosen day and any weekly repeats, leaving out weeks that are taken, off, or have nothing to sell. A bake whose season ends drops off; one the owner added out of season stays.</summary>
     private async Task<(PickupDay First, string Message)> AddDatesAsync(List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
@@ -695,8 +697,8 @@ public class PickupDateWizardModel(
         }
 
         day.MaxTotalRolls = Input.MaxTotalRolls;
-        day.Location = Input.Location!.Trim();
-        day.Instructions = Input.Instructions!.Trim();
+        day.Location = Input.Location?.Trim() ?? string.Empty;
+        day.Instructions = Input.Instructions?.Trim() ?? string.Empty;
         day.IsPublished = Input.IsPublished;
         for (int i = 0; i < items.Count; i++)
         {
@@ -781,13 +783,5 @@ public class PickupDateWizardModel(
             .OrderByDescending(x => x.TotalRolls)
             .ThenBy(x => x.ProductName)
             .ToList();
-
-        var photos = new List<PhotoChoice>();
-        foreach (Product p in CatalogProducts.Where(p => !string.IsNullOrWhiteSpace(p.ImagePath)))
-        {
-            photos.Add(new PhotoChoice(p.ImagePath!, p.Name));
-        }
-
-        AvailablePhotos = photos;
     }
 }

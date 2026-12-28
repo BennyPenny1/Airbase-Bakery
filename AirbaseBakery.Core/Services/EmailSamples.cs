@@ -93,7 +93,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                     paid ? "An update about your order" : "Pickup orders are open",
                     paid
                         ? "This is where your message to customers with paid orders goes."
-                        : "Orders are now open! Quantities are limited for each bake, so reserve yours before they're gone.",
+                        : Announcement.Message,
                     Audience: paid ? CampaignAudiences.PaidCustomers : CampaignAudiences.Subscribers);
                 return PickupBroadcastService.Compose(
                     draft,

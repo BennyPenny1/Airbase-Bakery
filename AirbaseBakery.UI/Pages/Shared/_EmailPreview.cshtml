@@ -1,0 +1,9 @@
+@* The email being written, as it will arrive. email-preview.js fills it in from the form's data-preview address. *@
+<div class="email-preview__top">
+    <span class="form-label mb-0">Email</span>
+    <div class="segmented-control" role="group" aria-label="Preview width">
+        <button type="button" class="seg-btn active" data-email-width="wide">Computer</button>
+        <button type="button" class="seg-btn" data-email-width="phone">Phone</button>
+    </div>
+</div>
+<iframe title="The email" sandbox="allow-same-origin" class="email-preview" data-email-preview></iframe>

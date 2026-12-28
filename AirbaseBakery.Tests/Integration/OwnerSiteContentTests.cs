@@ -166,10 +166,16 @@ public class OwnerSiteContentTests
             string[] pages =
             [
                 EmailLayout.Render(look, "Hello", "<p>Hi</p>"),
-                await owner.GetStringAsync("/Owner/Emails"),
-                await owner.GetStringAsync("/Owner/PickupDateWizard"),
+                await PreviewAsync("/Owner/Emails"),
+                await PreviewAsync("/Owner/PickupDateWizard"),
             ];
             return [.. pages.Select(p => System.Net.WebUtility.HtmlDecode(p)!)];
+        }
+
+        async Task<string> PreviewAsync(string page)
+        {
+            using HttpResponseMessage answer = await owner.PostEmptyFormAsync(page, page + "?handler=Preview");
+            return System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("html").GetString()!;
         }
 
         (await EverywhereAsync()).Should().OnlyContain(p => p.Contains(builtIn));

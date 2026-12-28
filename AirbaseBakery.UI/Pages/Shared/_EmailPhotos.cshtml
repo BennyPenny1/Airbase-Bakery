@@ -1,0 +1,24 @@
+@using AirbaseBakery.UI.Controllers
+@using AirbaseBakery.UI.Infrastructure
+@model EmailPhotos
+@* The photo at the top of an email: one of her bakes, or a new one. email-preview.js runs it. *@
+<div class="mb-3">
+    <label class="form-label" for="email-photo-upload">Photo <span class="text-muted fw-normal">(optional)</span></label>
+    <input type="hidden" name="@(Model.Prefix).SelectedHeroImage" value="@Model.Selected" id="email-photo-chosen"/>
+    @if (Model.Choices.Count > 0)
+    {
+        <div class="email-photos mb-2">
+            <button type="button" class="email-photo @(string.IsNullOrEmpty(Model.Selected) ? "is-active" : null)" data-email-photo="">
+                <span class="small fw-semibold">None</span>
+            </button>
+            @foreach (PhotoChoice photo in Model.Choices)
+            {
+                <button type="button" class="email-photo @(Model.Selected == photo.ImagePath ? "is-active" : null)" data-email-photo="@photo.ImagePath" title="@photo.Label">
+                    <img src="@MediaController.MediaUrl(photo.ImagePath, 160)" alt="@photo.Label" loading="lazy"/>
+                </button>
+            }
+        </div>
+    }
+    <input class="form-control" name="@(Model.Prefix).UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="email-photo-upload" data-frame="16/9" data-puts-back="#email-photo-chosen, [data-email-photo]"/>
+    @Html.ValidationMessage(Model.Prefix + ".UploadedHeroImage", new { @class = "text-danger small" })
+</div>

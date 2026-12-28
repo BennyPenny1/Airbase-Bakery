@@ -5,17 +5,10 @@
 @using AirbaseBakery.UI.Infrastructure
 @inject AirbaseBakery.Core.Services.StoreCalendar Clock
 @model AirbaseBakery.UI.Pages.Owner.EmailsModel
-@inject EmailBrand Brand
 @{
     ViewData["Title"] = "Notifications";
     ViewData["OwnerSubtitle"] = "Write to your customers, and choose what the site tells you.";
     bool forPaidCustomers = Model.Compose.Audience == CampaignAudiences.PaidCustomers;
-    var photos = Model.AvailablePhotos.Take(8).ToList();
-    if (Model.Compose.SelectedHeroImage is { Length: > 0 } chosenPhoto && photos.All(p => p.ImagePath != chosenPhoto))
-    {
-        photos.Insert(0, new PickupDateWizardModel.PhotoChoice(chosenPhoto, "Your photo"));
-    }
-    string? heroUrl = string.IsNullOrEmpty(Model.Compose.SelectedHeroImage) ? null : MediaController.MediaUrl(Model.Compose.SelectedHeroImage, 960);
     string recipients = !forPaidCustomers
         ? Model.SubscriberRecipients
         : Model.Compose.PickupDayId is { } dayId && Model.PaidRecipients.TryGetValue(dayId, out string? paid)
@@ -90,7 +83,7 @@
 }
 
 <!-- Visual Email Builder + Live Preview -->
-<form method="post" enctype="multipart/form-data" id="email-studio-form" data-warn-unsaved class="row g-4 mb-4">
+<form method="post" enctype="multipart/form-data" id="email-studio-form" data-warn-unsaved data-preview="@Url.Page("/Owner/Emails", "Preview")" class="row g-4 mb-4">
     <div class="col-lg-6">
         <div class="panel h-100">
             <h2 class="h5 mb-1">Write your message</h2>
@@ -140,31 +133,7 @@
                 <span asp-validation-for="Compose.MessageBody" class="text-danger small"></span>
             </div>
 
-            <div class="mb-3">
-                <label class="form-label" for="studio-hero-upload">Photo <span class="text-muted fw-normal">(optional)</span></label>
-                <input type="hidden" asp-for="Compose.SelectedHeroImage" id="studio-hero-selected"/>
-                @if (photos.Count > 0)
-                {
-                    <div class="studio-photo-grid mb-2">
-                        <button type="button" class="studio-photo-btn @(string.IsNullOrEmpty(Model.Compose.SelectedHeroImage) ? "is-active" : string.Empty)"
-                                data-studio-hero="" data-studio-hero-url="">
-                            <span class="small fw-semibold">None</span>
-                        </button>
-                        @foreach (var photo in photos)
-                        {
-                            <button type="button"
-                                    class="studio-photo-btn @(Model.Compose.SelectedHeroImage == photo.ImagePath ? "is-active" : string.Empty)"
-                                    data-studio-hero="@photo.ImagePath"
-                                    data-studio-hero-url="@MediaController.MediaUrl(photo.ImagePath, 960)"
-                                    title="@photo.Label">
-                                <img src="@MediaController.MediaUrl(photo.ImagePath, 160)" alt="@photo.Label" loading="lazy"/>
-                            </button>
-                        }
-                    </div>
-                }
-                <input class="form-control" asp-for="Compose.UploadedHeroImage" type="file" aria-label="Choose a photo" accept="image/png,image/jpeg" id="studio-hero-upload" data-frame="16/9" data-puts-back="#studio-prev-hero, #studio-hero-selected, [data-studio-hero]"/>
-                <span asp-validation-for="Compose.UploadedHeroImage" class="text-danger small"></span>
-            </div>
+            <partial name="_EmailPhotos" model="Model.Photos"/>
 
             <div class="row g-2 mb-4">
                 <div class="col-sm-6">
@@ -213,58 +182,13 @@
 
     <div class="col-lg-6">
         <div class="studio-preview-wrap">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="small fw-semibold text-muted">What they'll see</span>
-                <div class="segmented-control" role="group" aria-label="Preview width">
-                    <button type="button" class="seg-btn active" data-preview-width="desktop">Computer</button>
-                    <button type="button" class="seg-btn" data-preview-width="mobile">Phone</button>
-                </div>
-            </div>
             <p class="small text-muted mb-2">The logo comes from <a class="m-link" asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; logos</a>, and the tagline from <a class="m-link" asp-page="/Owner/SiteContent" asp-fragment="copy-shared">Content &amp; photos</a>.</p>
-            <div class="studio-preview-shell" id="studio-preview-shell">
-                <div class="studio-preview-subject">
-                    <span class="text-muted">Subject:</span> <strong id="studio-prev-subject">@Model.Compose.Subject</strong>
-                </div>
-                <div class="studio-preview-card">
-                    <div class="studio-preview-header">
-                        <img class="studio-preview-logo" src="@(Model.LogoUrl ?? EmailBrand.LogoPath)" alt="" width="52" height="52"/>
-                        <div>
-                            <div class="display-font fs-5 fw-bold text-white">Airbase Bakery</div>
-                            <div class="studio-preview-tagline">@await Brand.GetTaglineAsync()</div>
-                        </div>
-                    </div>
-                    <img id="studio-prev-hero" class="studio-preview-hero" src="@heroUrl" alt="" hidden="@(heroUrl is null)"/>
-                    <div class="p-4">
-                        <h3 class="h5 mb-2" id="studio-prev-headline">@Model.Compose.Headline</h3>
-                        <div id="studio-prev-pickup" class="studio-preview-pickup mb-3" hidden>
-                            <div class="studio-preview-pickup-label">Pickup date</div>
-                            <div class="fw-bold" id="studio-prev-date"></div>
-                            <div class="small text-muted" id="studio-prev-window"></div>
-                        </div>
-                        <p class="small preserve-linebreaks mb-3" id="studio-prev-body">@Model.Compose.MessageBody</p>
-                        <div id="studio-prev-menu-wrap" class="mb-3" hidden>
-                            <div class="small fw-bold mb-2">On the lineup</div>
-                            <div id="studio-prev-menu" class="d-flex flex-column gap-1 small"></div>
-                        </div>
-                        <span class="btn btn-primary btn-sm pe-none" id="studio-prev-cta">@Model.Compose.CtaLabel</span>
-                    </div>
-                    <div class="studio-preview-footer">
-                        <span data-studio-audience="@CampaignAudiences.Subscribers" hidden="@forPaidCustomers">You're receiving this because you signed up for Airbase Bakery pickup alerts · Unsubscribe</span>
-                        <span data-studio-audience="@CampaignAudiences.PaidCustomers" hidden="@(!forPaidCustomers)">You're receiving this because you have a paid Airbase Bakery order for this pickup date</span>
-                    </div>
-                </div>
-            </div>
+            <partial name="_EmailPreview"/>
             @if (Model.PhonesConfigured)
             {
                 <div class="mt-4" id="studio-phone-preview" hidden="@(!Model.Compose.AlsoPhones)">
-                    <p class="small fw-semibold text-muted mb-2">On their phone</p>
-                    <div class="phone-notice">
-                        <img src="@Model.AppIconUrl" alt="" width="40" height="40"/>
-                        <div>
-                            <strong class="d-block" id="studio-phone-title">@Model.Compose.Subject</strong>
-                            <p class="small" id="studio-phone-body">@Model.Compose.MessageBody</p>
-                        </div>
-                    </div>
+                    <p class="form-label">On their phone</p>
+                    <partial name="_PhonePreview" model="Model.AppIconUrl"/>
                 </div>
             }
         </div>
@@ -403,6 +327,7 @@
 <script id="studio-data" type="application/json">@Html.Raw(Model.StudioJson)</script>
 
 @section Scripts {
+    <script src="~/js/email-preview.js" asp-append-version="true"></script>
     <script src="~/js/email-studio.js" asp-append-version="true"></script>
     <script src="~/js/data-grid.js" asp-append-version="true" defer></script>
 }

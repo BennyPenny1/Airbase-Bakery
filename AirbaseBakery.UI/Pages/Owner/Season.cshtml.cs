@@ -139,17 +139,13 @@ public class SeasonModel(
         {
             TempData.Success($"{Season.Name} saved.");
         }
-        else if (!sent.EmailConfigured)
+        else if (sent.IsDone)
         {
-            TempData.Error($"{Season.Name} saved, but its message wasn't sent: email isn't set up yet. Ask whoever looks after the site to connect it.");
-        }
-        else if (sent.Campaign.FailedCount > 0)
-        {
-            TempData.Error($"{Season.Name} saved. Its message reached {sent.Campaign.SentCount} of {sent.Campaign.RecipientCount}. You can send it to the rest from Notifications. {sent.Campaign.ErrorSummary}");
+            TempData.Success($"{Season.Name} saved. {sent.InWords}");
         }
         else
         {
-            TempData.Success($"{Season.Name} saved, and its message went to {Format.Count(sent.Campaign.SentCount, "customer")}.");
+            TempData.Error($"{Season.Name} saved. {sent.InWords}");
         }
 
         return RedirectToPage(new { key = Season.Key });
@@ -163,13 +159,7 @@ public class SeasonModel(
             return NotFound();
         }
 
-        EmailDraft draft = await DraftAsync();
-        return new JsonResult(new
-        {
-            html = await broadcast.PreviewAsync(draft, SearchEngineController.Origin(Request)),
-            phoneTitle = draft.Subject,
-            phoneBody = PickupBroadcastService.PhoneText(draft)
-        });
+        return new JsonResult(await broadcast.PreviewAsync(await DraftAsync(), SearchEngineController.Origin(Request)));
     }
 
     public async Task<IActionResult> OnPostSendTestAsync(string? key)

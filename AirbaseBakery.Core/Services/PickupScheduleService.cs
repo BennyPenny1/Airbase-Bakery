@@ -327,6 +327,10 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
     private static void RemoveUnavailableFlavors(PickupDay day) =>
         day.Items = day.Items.Where(i => i.Product.PriceCents > 0).ToList();
 
+    /// <summary>A date as it would be with this setup, before it is saved. Its items need their products.</summary>
+    public async Task<PickupDaySnapshot> PlannedAsync(PickupDay day, CancellationToken cancellationToken = default) =>
+        (await BuildSnapshotsAsync([day], cancellationToken))[0];
+
     private async Task<List<PickupDaySnapshot>> BuildSnapshotsAsync(
         List<PickupDay> days,
         CancellationToken cancellationToken)

@@ -1,9 +1,9 @@
 @page "{id:int?}"
 @using System.Globalization
 @using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
 @model AirbaseBakery.UI.Pages.Owner.PickupDateWizardModel
-@inject AirbaseBakery.Core.Services.EmailBrand Brand
 @{
     ViewData["Title"] = Model.IsEditing ? "Edit pickup date" : "Add a pickup date";
     Dictionary<int, Product> catalogById = Model.CatalogProducts.ToDictionary(p => p.Id);
@@ -37,7 +37,7 @@
     return;
 }
 
-<form method="post" enctype="multipart/form-data" id="pickup-wizard-form" data-warn-unsaved>
+<form method="post" enctype="multipart/form-data" id="pickup-wizard-form" data-warn-unsaved data-preview="@Url.Page("/Owner/PickupDateWizard", "Preview")">
     <input type="hidden" asp-for="Input.Id"/>
     <div asp-validation-summary="All" class="alert alert-danger mb-4" role="alert"></div>
 
@@ -303,12 +303,12 @@
         <div class="col-lg-6">
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.EmailSubject" for="wiz-email-subject">Subject</label>
-                <input class="form-control" asp-for="Input.EmailSubject" id="wiz-email-subject" placeholder="Fresh cinnamon rolls open for pickup!"/>
+                <input class="form-control" asp-for="Input.EmailSubject" id="wiz-email-subject" data-says="@Announcement.Subject"/>
                 <span asp-validation-for="Input.EmailSubject" class="text-danger small"></span>
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.EmailHeadline" for="wiz-email-headline">Big heading</label>
-                <input class="form-control" asp-for="Input.EmailHeadline" id="wiz-email-headline" placeholder="Saturday Morning Bake Is Open"/>
+                <input class="form-control" asp-for="Input.EmailHeadline" id="wiz-email-headline" data-says="@Announcement.Headline"/>
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.EmailBody" for="wiz-email-body">Your message</label>
@@ -316,32 +316,7 @@
                           placeholder="Share what's special about this bake, featured bakes, or a friendly note..."></textarea>
             </div>
 
-            <div class="mb-3">
-                <label class="form-label">Photo <span class="text-muted fw-normal">(optional)</span></label>
-                <input type="hidden" asp-for="Input.SelectedHeroImage" id="wiz-hero-selected"/>
-                @if (Model.AvailablePhotos.Count > 0)
-                {
-                    <div class="photo-choice-grid mb-2">
-                        <button type="button" class="photo-choice-btn @(string.IsNullOrEmpty(Model.Input.SelectedHeroImage) ? "is-active" : string.Empty)"
-                                data-hero-pick="" data-hero-url="">
-                            <span class="small fw-semibold">No photo</span>
-                        </button>
-                        @foreach (var photo in Model.AvailablePhotos.Take(8))
-                        {
-                            <button type="button"
-                                    class="photo-choice-btn @(Model.Input.SelectedHeroImage == photo.ImagePath ? "is-active" : string.Empty)"
-                                    data-hero-pick="@photo.ImagePath"
-                                    data-hero-url="@MediaController.MediaUrl(photo.ImagePath, 960)"
-                                    title="@photo.Label">
-                                <img src="@MediaController.MediaUrl(photo.ImagePath, 160)" alt="@photo.Label" loading="lazy"/>
-                            </button>
-                        }
-                    </div>
-                }
-                <label class="form-label small text-muted" asp-for="Input.UploadedHeroImage" for="wiz-hero-upload">Or use a new photo</label>
-                <input class="form-control form-control-sm" asp-for="Input.UploadedHeroImage" type="file" accept="image/png,image/jpeg" id="wiz-hero-upload" data-frame="16/9" data-puts-back="#preview-hero-img, #wiz-hero-selected, [data-hero-pick]"/>
-                <span asp-validation-for="Input.UploadedHeroImage" class="text-danger small"></span>
-            </div>
+            <partial name="_EmailPhotos" model="Model.Photos"/>
 
             <div class="row g-2 mb-3">
                 <div class="col-sm-6">
@@ -361,37 +336,8 @@
             </div>
         </div>
 
-        <!-- Live Email Preview -->
         <div class="col-lg-6">
-            <div class="email-preview-frame">
-                <div class="email-preview-chrome">
-                    <div class="small text-muted">Subject: <strong class="text-body" id="preview-subject">@Model.Input.EmailSubject</strong></div>
-                </div>
-                <div class="email-preview-canvas">
-                    <div class="email-preview-header">
-                        <div class="display-font fs-5 fw-bold text-white">Airbase Bakery</div>
-                        <div class="email-preview-tagline">@await Brand.GetTaglineAsync()</div>
-                    </div>
-                    <img id="preview-hero-img" class="email-preview-hero" alt="" hidden/>
-                    <div class="email-preview-body">
-                        <h3 class="h5 mb-2" id="preview-headline">@Model.Input.EmailHeadline</h3>
-                        <div class="email-preview-pickup-box mb-3" id="preview-pickup-box">
-                            <div class="email-preview-pickup-label">Pickup date</div>
-                            <div class="fw-bold" id="preview-date-line"></div>
-                            <div class="small text-muted" id="preview-window-line"></div>
-                        </div>
-                        <p class="small preserve-linebreaks mb-3" id="preview-body">@Model.Input.EmailBody</p>
-                        <div id="preview-menu-block" class="mb-3">
-                            <div class="small fw-bold mb-2">On the lineup</div>
-                            <div id="preview-menu-list" class="d-flex flex-column gap-1 small"></div>
-                        </div>
-                        <span class="btn btn-primary btn-sm pe-none" id="preview-cta">@Model.Input.EmailCtaLabel</span>
-                    </div>
-                    <div class="email-preview-footer">
-                        You're receiving this because you signed up for Airbase Bakery pickup alerts · Unsubscribe
-                    </div>
-                </div>
-            </div>
+            <partial name="_EmailPreview"/>
         </div>
     </div>
         </details>
@@ -446,5 +392,6 @@
 @section Scripts {
     <script src="~/lib/fullcalendar/index.global.min.js"></script>
     <script src="~/js/address-picker.js" asp-append-version="true"></script>
+    <script src="~/js/email-preview.js" asp-append-version="true"></script>
     <script src="~/js/pickup-wizard.js" asp-append-version="true"></script>
 }

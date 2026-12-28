@@ -48,7 +48,42 @@ public sealed record EmailRecipient(string Email, string ActionUrl, string? Unsu
 }
 
 /// <param name="AlreadySent">The same email went out moments ago, so nothing was sent this time.</param>
-public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfigured, bool AlreadySent = false);
+public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfigured, bool AlreadySent = false)
+{
+    /// <summary>It went out, or at least nothing is left for the owner to do about it.</summary>
+    public bool IsDone => AlreadySent || EmailConfigured && Campaign.FailedCount == 0 && (Campaign.RecipientCount > 0 || Campaign.PhoneCount > 0);
+
+    /// <summary>What happened, for the owner.</summary>
+    public string InWords
+    {
+        get
+        {
+            const string nobody = "Nobody has signed up for emails yet.";
+            string phones = Campaign.PhoneCount is > 0 and var seen ? $"{seen} {(seen == 1 ? "person" : "people")}" : string.Empty;
+            return !EmailConfigured ? "Nothing was sent: email isn't set up yet. Ask whoever looks after the site to connect it."
+                : AlreadySent ? "That email just went out, so it wasn't sent again."
+                : Campaign.RecipientCount == 0
+                    ? phones.Length > 0 ? $"Sent to {phones} on their phone. {nobody}"
+                    : Campaign.Audience == CampaignAudiences.PaidCustomers ? "Nobody has a paid order for that pickup date." : nobody
+                : Campaign.FailedCount > 0
+                    ? $"The email reached {Campaign.SentCount} of {Campaign.RecipientCount}. You can send it to the rest from Notifications. {Campaign.ErrorSummary}"
+                : $"Emailed {Campaign.SentCount} {(Campaign.SentCount == 1 ? "person" : "people")}.{(phones.Length > 0 ? $" {phones} also got it on their phone." : null)}";
+        }
+    }
+}
+
+/// <summary>An email being written, as it will arrive.</summary>
+public sealed record EmailPreview(string Html, string PhoneTitle, string PhoneBody);
+
+/// <summary>What the announcement of a new pickup date says until the owner changes it. {day} is the day it's for.</summary>
+public static class Announcement
+{
+    public const string Subject = "Fresh cinnamon rolls open for pickup — {day}!";
+    public const string Headline = "{day} Bake Is Open";
+    public const string Message = "I'm warming up the oven for our next pickup! Quantities are limited for each bake, so reserve your box early.";
+
+    public static string For(string words, DateOnly day) => words.Replace("{day}", Format.WeekdayAndDay(day));
+}
 
 /// <summary>
 /// Manages pickup-date notification subscribers, composes rich HTML/plain-text pickup drop emails,
@@ -262,12 +297,16 @@ public class PickupBroadcastService(
     }
 
     /// <summary>The finished email, for the owner to look at. Its pictures come from the site it is shown on.</summary>
-    public async Task<string> PreviewAsync(EmailDraft draft, string origin, CancellationToken cancellationToken = default)
+    /// <param name="pickupDay">The date it is about, when that isn't saved yet.</param>
+    public async Task<EmailPreview> PreviewAsync(EmailDraft draft, string origin, PickupDaySnapshot? pickupDay = null, CancellationToken cancellationToken = default)
     {
+        pickupDay ??= draft.PickupDayId is { } id ? await schedule.GetPickupDayByIdAsync(id, cancellationToken) : null;
         EmailLook look = await brand.GetLookAsync(cancellationToken);
-        return Compose(
-            draft, draft.Subject, null, origin.TrimEnd('/'), new EmailRecipient(string.Empty, "#", "#", "preview"),
+        string html = Compose(
+            draft, draft.Subject, pickupDay, origin.TrimEnd('/'),
+            new EmailRecipient(string.Empty, "#", draft.IsForPaidCustomers ? null : "#", "preview"),
             look with { LogoUrl = EmailBrand.LogoPath }).Html!;
+        return new EmailPreview(html, draft.Subject, PhoneText(draft));
     }
 
     public async Task<CampaignSendResult> SendCampaignAsync(
@@ -352,7 +391,7 @@ public class PickupBroadcastService(
             : phones.ToCustomersAsync(new PhoneNotice(draft.Subject, PhoneText(draft), ShopUrl(string.Empty, draft, pickupDay)));
 
     /// <summary>A code matters more than the greeting where only a line or two fits.</summary>
-    public static string PhoneText(EmailDraft draft) =>
+    private static string PhoneText(EmailDraft draft) =>
         draft.Promo is { } promo ? CustomerEmails.PromoSummary(promo, draft.PromoBakes ?? []) : draft.MessageBody;
 
     private static readonly TimeSpan JustNow = TimeSpan.FromMinutes(5);

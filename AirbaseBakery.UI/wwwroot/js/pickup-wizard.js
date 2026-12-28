@@ -37,6 +37,7 @@
         const daysOff = new Set(list(board.dataset.off));
         const seasons = list(board.dataset.seasons).map((range) => range.split("/"));
         const buttonText = byId("wiz-submit-label").textContent;
+        let showEmail = null;
 
         // The browser ignores <noscript>, but a page swapped in by htmx can still hold its date field.
         board.querySelector("noscript")?.remove();
@@ -44,10 +45,8 @@
 
         // Wording that follows the chosen day for as long as it still says what the site wrote.
         const longDay = (iso) => words(iso, {weekday: "long", month: "long", day: "numeric"});
-        const wording = {
-            "wiz-email-subject": (iso) => `Fresh cinnamon rolls open for pickup — ${longDay(iso)}!`,
-            "wiz-email-headline": (iso) => `${longDay(iso)} Bake Is Open`
-        };
+        const wording = {};
+        form.querySelectorAll("[data-says]").forEach((box) => wording[box.id] = (iso) => box.dataset.says.replace("{day}", longDay(iso)));
         if (!editing) wording["wiz-title"] = (iso) => `${words(iso, {weekday: "long"})} Bake`;
 
         // The deadlines keep their distance from the pickup day until the owner sets one.
@@ -151,7 +150,7 @@
             find("cap-warning").hidden = !tooMany;
             find("cap-warning").textContent = tooMany ? `You can only make ${total} that day, so ${total} is the most this can sell.` : "";
             find("note").textContent = [limit && `${limit} max`, goodSale && `${money.format(sale / 100)} sale`].filter(Boolean).join(" · ");
-            return {selected, limit, name: card.dataset.productName, regular, price: goodSale ? sale : regular, most: wholeNumber(find("max"))};
+            return {selected, limit, name: card.dataset.productName};
         }
 
         function refresh() {
@@ -183,28 +182,7 @@
             form.querySelectorAll("[data-pick-date]").forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.pickDate === iso));
             form.querySelectorAll("[data-total]").forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.total === totalInput.value));
             paintDays();
-            previewEmail(iso, hours, lineup);
-        }
-
-        function previewEmail(iso, hours, lineup) {
-            byId("preview-subject").textContent = byId("wiz-email-subject").value || "(No subject)";
-            byId("preview-headline").textContent = byId("wiz-email-headline").value || byId("wiz-email-subject").value;
-            byId("preview-body").textContent = byId("wiz-email-body").value;
-            byId("preview-cta").textContent = byId("wiz-email-cta").value || "Reserve yours";
-            byId("preview-pickup-box").hidden = !byId("wiz-inc-info").checked;
-            byId("preview-date-line").textContent = byId("wiz-selected-date-label").textContent;
-            byId("preview-window-line").textContent = hours;
-            byId("preview-menu-block").hidden = !byId("wiz-inc-menu").checked || lineup.length === 0;
-            byId("preview-menu-list").replaceChildren(...lineup.map((bake) => {
-                const row = document.createElement("div");
-                row.className = "d-flex justify-content-between py-1 border-bottom";
-                const name = document.createElement("strong");
-                name.textContent = bake.name + (bake.most ? ` (up to ${bake.most} each)` : "");
-                const price = document.createElement("span");
-                price.textContent = money.format(bake.price / 100) + (bake.price < bake.regular ? " · on sale" : "");
-                row.append(name, price);
-                return row;
-            }));
+            showEmail?.();
         }
 
         function paintDays() {
@@ -215,13 +193,6 @@
                 cell.classList.toggle("is-pickable", free);
                 if (free) cell.tabIndex = 0;
             });
-        }
-
-        function showPhoto(url) {
-            const photo = byId("preview-hero-img");
-            photo.hidden = !url;
-            if (url) photo.src = url;
-            else photo.removeAttribute("src");
         }
 
         form.addEventListener("click", (event) => {
@@ -236,20 +207,6 @@
                 refresh();
                 window.markUnsaved(form);
             }
-            const photo = event.target.closest("[data-hero-pick]");
-            if (photo) {
-                byId("wiz-hero-selected").value = photo.dataset.heroPick;
-                form.querySelectorAll("[data-hero-pick]").forEach((b) => b.classList.toggle("is-active", b === photo));
-                // An uploaded photo would otherwise still be the one that's sent.
-                byId("wiz-hero-upload").value = "";
-                byId("wiz-hero-upload").dispatchEvent(new CustomEvent("photo-cleared", {bubbles: true}));
-                showPhoto(photo.dataset.heroUrl);
-            }
-        });
-        byId("wiz-hero-upload").addEventListener("change", (event) => {
-            if (!event.target.files[0]) return;
-            showPhoto(URL.createObjectURL(event.target.files[0]));
-            form.querySelectorAll("[data-hero-pick]").forEach((b) => b.classList.remove("is-active"));
         });
         board.addEventListener("keydown", (event) => {
             const cell = event.target.closest(".fc-daygrid-day");
@@ -280,6 +237,7 @@
         calendar?.render();
         if (dateInput.value) followSeason(dateInput.value, true);
         refresh();
+        showEmail = window.emailPreview(form, () => byId("wiz-send-email").checked && byId("wiz-email-builder").open);
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

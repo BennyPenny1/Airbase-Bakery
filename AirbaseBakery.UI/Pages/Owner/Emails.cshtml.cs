@@ -36,12 +36,12 @@ public class EmailsModel(
     public List<PickupDaySnapshot> UpcomingPickups { get; private set; } = [];
     public List<PickupSubscriber> Subscribers { get; private set; } = [];
     public List<EmailCampaign> Campaigns { get; private set; } = [];
-    public List<PickupDateWizardModel.PhotoChoice> AvailablePhotos { get; private set; } = [];
+    public EmailPhotos Photos => EmailPhotos.Of(nameof(Compose), Compose.SelectedHeroImage, bakes);
+    private List<Product> bakes = [];
     public int ActiveSubscriberCount => Subscribers.Count(s => s.IsSubscribed);
     public bool EmailConfigured => broadcast.IsEmailConfigured;
     /// <summary>Where tests and samples go: the bakery inbox, or the signed-in owner when none is set.</summary>
     public string OwnerEmail { get; private set; } = string.Empty;
-    public string? LogoUrl { get; private set; }
     public string? AppIconUrl { get; private set; }
     public bool PhonesConfigured => phones.IsConfigured;
 
@@ -52,8 +52,6 @@ public class EmailsModel(
 
     /// <summary>Who a paid-customer email would reach, by pickup day id.</summary>
     public Dictionary<int, string> PaidRecipients { get; private set; } = [];
-
-    private static readonly CultureInfo EnglishDates = CultureInfo.GetCultureInfo("en-US");
 
     private sealed record SuggestedText(string Subject, string Headline, string Body, string Cta);
 
@@ -132,6 +130,10 @@ public class EmailsModel(
         Compose.CtaLabel = suggested.Cta;
     }
 
+    /// <summary>The email with what is on the page now.</summary>
+    public async Task<IActionResult> OnPostPreviewAsync() =>
+        new JsonResult(await broadcast.PreviewAsync(BuildDraft(), SearchEngineController.Origin(Request)));
+
     public async Task<IActionResult> OnPostSendTestAsync()
     {
         ModelState.Clear();
@@ -190,35 +192,17 @@ public class EmailsModel(
         string origin = SearchEngineController.Origin(Request);
         CampaignSendResult result = await broadcast.SendCampaignAsync(draft, origin);
 
-        string noun = draft.IsForPaidCustomers ? "customer" : "subscriber";
-        if (!result.EmailConfigured)
+        if (result.IsDone)
         {
-            TempData.Error("Nothing was sent: email isn't set up yet. Ask whoever looks after the site to connect it.");
-            return Page();
-        }
-        else if (result.AlreadySent)
-        {
-            TempData.Success("That email just went out, so it wasn't sent again.");
-        }
-        else if (result.Campaign.RecipientCount == 0 && result.Campaign.PhoneCount > 0)
-        {
-            TempData.Success($"Sent to {People(result.Campaign.PhoneCount.Value)} on their phone. Nobody has signed up for emails yet.");
-        }
-        else if (result.Campaign.RecipientCount == 0)
-        {
-            TempData.Error(draft.IsForPaidCustomers
-                ? "Nobody has a paid order for that pickup date."
-                : "Nobody has signed up for emails yet.");
-            return Page();
-        }
-        else if (result.Campaign.FailedCount > 0)
-        {
-            TempData.Error($"Sent to {result.Campaign.SentCount} of {result.Campaign.RecipientCount} {noun}s ({result.Campaign.FailedCount} failed). {result.Campaign.ErrorSummary}");
+            TempData.Success(result.InWords);
         }
         else
         {
-            TempData.Success($"Email sent to all {result.Campaign.SentCount} {noun}{(result.Campaign.SentCount == 1 ? "" : "s")}!" +
-                             (result.Campaign.PhoneCount > 0 ? $" {People(result.Campaign.PhoneCount.Value)} also got it on their phone." : null));
+            TempData.Error(result.InWords);
+            if (!result.EmailConfigured || result.Campaign.RecipientCount == 0)
+            {
+                return Page(); // nobody got it, so what was written stays
+            }
         }
 
         return RedirectToPage();
@@ -328,9 +312,9 @@ public class EmailsModel(
     }
 
     private EmailDraft BuildDraft() => new(
-        Subject: Compose.Subject.Trim(),
-        Headline: Compose.Headline.TrimToNull() ?? Compose.Subject.Trim(),
-        MessageBody: Compose.MessageBody.Trim(),
+        Subject: Compose.Subject?.Trim() ?? string.Empty,
+        Headline: Compose.Headline.TrimToNull() ?? Compose.Subject?.Trim() ?? string.Empty,
+        MessageBody: Compose.MessageBody?.Trim() ?? string.Empty,
         PickupDayId: Compose.PickupDayId,
         HeroImagePath: Compose.SelectedHeroImage.TrimToNull(),
         CtaLabel: Compose.CtaLabel.TrimToNull(),
@@ -362,7 +346,6 @@ public class EmailsModel(
     {
         OwnerEmail = OwnInbox();
         ResolvedTheme look = await theme.GetAsync();
-        LogoUrl = look.LogoUrl;
         AppIconUrl = look.AppIconUrl(192);
         UpcomingPickups = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true);
         // Paid customers can still be written to after their pickup date has passed.
@@ -382,14 +365,7 @@ public class EmailsModel(
             .OrderByDescending(c => c.Id)
             .ToListAsync();
 
-        var photos = new List<PickupDateWizardModel.PhotoChoice>();
-        List<Product> products = await db.Products.AsNoTracking().Where(p => p.ImagePath != null).OrderBy(p => p.Name).ToListAsync();
-        foreach (Product p in products)
-        {
-            photos.Add(new PickupDateWizardModel.PhotoChoice(p.ImagePath!, p.Name));
-        }
-
-        AvailablePhotos = photos;
+        bakes = await db.Products.AsNoTracking().Where(p => p.ImagePath != null).OrderBy(p => p.Name).ToListAsync();
 
         List<DateOnly> dates = UpcomingPickups.Select(p => p.PickupDay.Date).ToList();
         Dictionary<DateOnly, int> paidCustomers = await broadcast.CountPaidCustomersAsync(dates);
@@ -418,22 +394,10 @@ public class EmailsModel(
                     p => p.PickupDay.Id.ToString(CultureInfo.InvariantCulture),
                     p => new
                     {
-                        dateLong = p.PickupDay.Date.ToString("dddd, MMMM d, yyyy", EnglishDates),
-                        window = p.PickupDay.PickupWindow ?? "Free local pickup",
                         paidCustomers = PaidRecipients[p.PickupDay.Id],
                         phones = People(paidPhones[p.PickupDay.Id]),
                         hasPaidCustomers = paidCustomers.ContainsKey(p.PickupDay.Date),
-                        suggested = SuggestForEachAudience(p),
-                        items = p.Items.Select(i => new
-                        {
-                            name = i.Product.Name,
-                            regularCents = i.Product.PriceCents,
-                            effectiveCents = i.EffectiveUnitPriceCents,
-                            isOnSale = i.IsOnSale,
-                            soldOut = i.IsSoldOut,
-                            remaining = i.RemainingStock,
-                            maxPerOrder = i.Item.MaxPerOrder
-                        }).ToArray()
+                        suggested = SuggestForEachAudience(p)
                     })
             },
             JsonSerializerOptions.Web);
@@ -447,26 +411,25 @@ public class EmailsModel(
     /// <summary>Starting text the owner can change. The message to paid customers is left for the owner to write.</summary>
     private static SuggestedText Suggest(string audience, PickupDaySnapshot? pickup)
     {
-        string? day = pickup?.PickupDay.Date.ToString("dddd, MMMM d", EnglishDates);
         if (audience == CampaignAudiences.PaidCustomers)
         {
             return new SuggestedText(
-                day is null ? "About your Airbase Bakery order" : $"About your pickup on {day}",
+                pickup is null ? "About your Airbase Bakery order" : $"About your pickup on {Format.WeekdayAndDay(pickup.PickupDay.Date)}",
                 "An update about your order",
                 string.Empty,
                 "View my order");
         }
 
-        return day is null
+        return pickup is null
             ? new SuggestedText(
                 "Fresh cinnamon rolls from Airbase Bakery",
                 "Something warm is coming out of the oven",
                 "Thank you for being part of our Airbase Bakery family! Here's what's baking next.",
                 "Reserve yours")
             : new SuggestedText(
-                $"Fresh cinnamon rolls open for pickup — {day}!",
-                string.IsNullOrWhiteSpace(pickup!.PickupDay.Title) ? $"{day} Bake Is Open" : pickup.PickupDay.Title,
-                $"Orders are now open for pickup on {day}! Quantities are limited for each bake, so grab your box before they sell out.",
+                Announcement.For(Announcement.Subject, pickup.PickupDay.Date),
+                Announcement.For(Announcement.Headline, pickup.PickupDay.Date),
+                Announcement.Message,
                 "Reserve yours");
     }
 
