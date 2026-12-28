@@ -365,7 +365,7 @@ public class OrderNotifications(
         }
 
         bool told = false;
-        (string? customerEmail, _, _) = await ResolveCustomerAsync(order, cancellationToken);
+        string? customerEmail = (await ResolveCustomerAsync(order, cancellationToken)).Email;
         if (!string.IsNullOrWhiteSpace(customerEmail))
         {
             try
@@ -402,7 +402,7 @@ public class OrderNotifications(
             return false;
         }
 
-        (string? customerEmail, _, _) = await ResolveCustomerAsync(order, cancellationToken);
+        string? customerEmail = (await ResolveCustomerAsync(order, cancellationToken)).Email;
         if (string.IsNullOrWhiteSpace(customerEmail))
         {
             return false;
@@ -429,7 +429,7 @@ public class OrderNotifications(
     /// <summary>What is still to be handed over at a day's own time or place, so a change to those matters. What someone picks up at once is one entry.</summary>
     public async Task<List<List<Order>>> AffectedByPickupChangeAsync(DateOnly date, CancellationToken cancellationToken = default) =>
         Handover.Group(await db.Orders.AsNoTracking()
-            .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
+            .ToHandOver().Where(o => o.PickupDate == date)
             // A custom order with its own time and place isn't affected.
             .Where(o => !db.CustomRequests.Any(r => r.Id == o.CustomRequestId && r.ApprovedPickupWindow != null && r.ApprovedPickupWindow != "" && r.ApprovedPickupLocation != null && r.ApprovedPickupLocation != ""))
             .ToListAsync(cancellationToken));
@@ -443,7 +443,7 @@ public class OrderNotifications(
         var messages = new List<EmailMessage>();
         foreach (Order order in affected.Select(together => together[0]))
         {
-            (string? customerEmail, _, _) = await ResolveCustomerAsync(order, cancellationToken);
+            string? customerEmail = (await ResolveCustomerAsync(order, cancellationToken)).Email;
             if (!string.IsNullOrWhiteSpace(customerEmail))
             {
                 messages.Add(CustomerEmails.PickupChanged(order, customerEmail, await places.FindAsync(order, cancellationToken), look));
@@ -484,7 +484,7 @@ public class OrderNotifications(
         }
 
         order = Handover.Merge(await Handover.WithAsync(db, order, cancellationToken));
-        (string? customerEmail, _, string? guestPath) = await ResolveCustomerAsync(order, cancellationToken);
+        (_, string? customerEmail, string? guestPath) = await ResolveCustomerAsync(order, cancellationToken);
         if (string.IsNullOrWhiteSpace(customerEmail))
         {
             return false;
@@ -529,7 +529,7 @@ public class OrderNotifications(
             return false;
         }
 
-        (string? customerEmail, string? customerName, string? guestPath) = await ResolveCustomerAsync(order, cancellationToken);
+        (string? customerName, string? customerEmail, string? guestPath) = await ResolveCustomerAsync(order, cancellationToken);
         if (string.IsNullOrWhiteSpace(customerEmail))
         {
             return false;
@@ -580,10 +580,7 @@ public class OrderNotifications(
         }
 
         List<int> unsent = await db.Orders.AsNoTracking()
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid &&
-                        o.CustomerConfirmationSentAt == null &&
-                        FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) &&
-                        o.PickupDate >= today)
+            .ToHandOver().Where(o => o.CustomerConfirmationSentAt == null && o.PickupDate >= today)
             .OrderBy(o => o.Id)
             .Select(o => o.Id)
             .Take(50)
@@ -606,35 +603,10 @@ public class OrderNotifications(
     }
 
     /// <summary>Finds who to email. Guests have no account: their order or custom request holds the details, and they get a private link.</summary>
-    private async Task<(string? Email, string? Name, string? GuestPath)> ResolveCustomerAsync(
-        Order order,
-        CancellationToken cancellationToken)
+    private async Task<(string? Name, string? Email, string? GuestPath)> ResolveCustomerAsync(Order order, CancellationToken cancellationToken)
     {
-        string? accountEmail = await db.Users.AsNoTracking()
-            .Where(u => u.Id == order.CustomerId)
-            .Select(u => u.Email)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (!string.IsNullOrWhiteSpace(accountEmail))
-        {
-            string? name = await db.CustomerProfiles.AsNoTracking()
-                .Where(p => p.UserId == order.CustomerId)
-                .Select(p => p.FullName)
-                .FirstOrDefaultAsync(cancellationToken);
-            return (accountEmail, name, null);
-        }
-
-        if (order.GuestEmail is not null)
-        {
-            return (order.GuestEmail, order.GuestName, Order.PassPath(order.Id, order.GuestKey));
-        }
-
-        var guest = order.CustomRequestId is { } requestId
-            ? await db.CustomRequests.AsNoTracking()
-                .Where(r => r.Id == requestId)
-                .Select(r => new { r.Email, r.Name, r.QuoteToken })
-                .FirstOrDefaultAsync(cancellationToken)
-            : null;
-        return (guest?.Email, guest?.Name, guest?.QuoteToken is { } token ? $"/CustomOrder/{Uri.EscapeDataString(token)}" : null);
+        (OrderCustomer customer, string? guestPath) = (await new OrderCustomers(db).FindWithLinksAsync([order], cancellationToken))[order.Id];
+        return (customer.Name, customer.Email, guestPath);
     }
 
     /// <summary>Sends a promo code email. Recipients with an unsubscribe token get a one-click opt-out link.</summary>

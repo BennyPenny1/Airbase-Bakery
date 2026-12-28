@@ -71,7 +71,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard">Plan a pickup date</a>
-                @if (Model.TallyRequests.Count > 0)
+                @if (Model.Tally.Waiting.Count > 0)
                 {
                     <form method="post" asp-page-handler="ArchiveTally">
                         <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Archive every bake request on this page?">Archive all</button>
@@ -80,7 +80,7 @@
             </div>
         </div>
 
-        @if (Model.TallySummary.Count > 0)
+        @if (Model.Tally.Wanted.Count > 0)
         {
             <div class="table-responsive mb-4">
                 <table class="table table-sm align-middle mb-0 tabular-nums">
@@ -92,12 +92,12 @@
                     </tr>
                     </thead>
                     <tbody>
-                    @foreach (var row in Model.TallySummary)
+                    @foreach (var row in Model.Tally.Wanted)
                     {
                         <tr>
-                            <th scope="row">@row.ProductName</th>
-                            <td class="text-end fw-bold">@row.TotalRolls</td>
-                            <td class="text-end">@row.RequesterCount</td>
+                            <th scope="row">@row.Name</th>
+                            <td class="text-end fw-bold">@row.Quantity</td>
+                            <td class="text-end">@row.People</td>
                         </tr>
                     }
                     </tbody>
@@ -105,14 +105,14 @@
             </div>
         }
 
-        @if (Model.TallyRequests.Count == 0)
+        @if (Model.Tally.Waiting.Count == 0)
         {
             <p class="text-muted text-center py-4 mb-0">No bake requests right now.</p>
         }
         else
         {
             <div class="d-flex flex-column gap-2">
-                @foreach (var tr in Model.TallyRequests)
+                @foreach (var tr in Model.Tally.Waiting)
                 {
                     <article class="p-3 border surface-tint">
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">

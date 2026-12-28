@@ -91,14 +91,14 @@ public class CustomRequestModel(
         Input.RequestedItems = CatalogProducts.Select(p => new RequestedItemInput
         {
             ProductId = p.Id,
-            Quantity = ProductId == p.Id ? Math.Max(1, p.MinimumQuantity) : 0
+            Quantity = ProductId == p.Id ? p.SmallestOrder : 0
         }).ToList();
 
         if (SignedIn)
         {
             if (string.IsNullOrWhiteSpace(Input.Email))
             {
-                Input.Email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
+                Input.Email = User.Email() ?? string.Empty;
             }
             string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!string.IsNullOrWhiteSpace(userId) && string.IsNullOrWhiteSpace(Input.Name))
@@ -199,90 +199,98 @@ public class CustomRequestModel(
             }
         }
 
-        if (resolvedType == CustomRequestTypes.CatalogRequest)
+        return resolvedType == CustomRequestTypes.CatalogRequest
+            ? await SaveBakeRequestAsync(pickedItems, trimmedDescription)
+            : await SaveForPriceAsync(resolvedType, pickedItems, trimmedDescription);
+    }
+
+    /// <summary>Which bakes they'd like next. Counted with everyone else's.</summary>
+    private async Task<IActionResult> SaveBakeRequestAsync(
+        List<(Product Product, int Qty)> pickedItems, string trimmedDescription)
+    {
+        if (pickedItems.Count == 0 && string.IsNullOrWhiteSpace(trimmedDescription))
         {
-            if (pickedItems.Count == 0 && string.IsNullOrWhiteSpace(trimmedDescription))
-            {
-                ModelState.AddModelError(
-                    "Input.Description",
-                    NothingAsked);
-            }
+            ModelState.AddModelError(
+                "Input.Description",
+                NothingAsked);
+        }
 
-            if (!ModelState.IsValid)
-            {
-                return Page();
-            }
+        if (!ModelState.IsValid)
+        {
+            return Page();
+        }
 
-            int? validTargetId = null;
-            PickupDaySnapshot? targetPickup = null;
-            if (Input.TargetPickupDayId is { } tid)
-            {
-                targetPickup = OpenUpcomingPickups.FirstOrDefault(p => p.PickupDay.Id == tid);
-                validTargetId = targetPickup?.PickupDay.Id;
-            }
+        int? validTargetId = null;
+        PickupDaySnapshot? targetPickup = null;
+        if (Input.TargetPickupDayId is { } tid)
+        {
+            targetPickup = OpenUpcomingPickups.FirstOrDefault(p => p.PickupDay.Id == tid);
+            validTargetId = targetPickup?.PickupDay.Id;
+        }
 
-            DateTimeOffset now = clock.GetUtcNow();
-            string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var tally = new NextOrderRequest
+        DateTimeOffset now = clock.GetUtcNow();
+        string? customerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var tally = new NextOrderRequest
+        {
+            CustomerId = customerId,
+            Name = Input.Name.Trim(),
+            Email = Input.Email.Trim(),
+            TargetPickupDayId = validTargetId,
+            CustomBakeNotes = string.IsNullOrWhiteSpace(trimmedDescription) ? null : trimmedDescription,
+            CreatedAt = now,
+            Items = pickedItems.Select(x => new NextOrderRequestItem
+            {
+                ProductId = x.Product.Id,
+                Quantity = x.Qty
+            }).ToList()
+        };
+        if (pickedItems.Count > 0)
+        {
+            db.NextOrderRequests.Add(tally);
+        }
+
+        // A typed idea needs an answer, so it also becomes a request the owner can price or reply to.
+        CustomRequest? linkedCustom = null;
+        if (!string.IsNullOrWhiteSpace(trimmedDescription))
+        {
+            linkedCustom = new CustomRequest
             {
                 CustomerId = customerId,
                 Name = Input.Name.Trim(),
                 Email = Input.Email.Trim(),
+                ApproximateDate = targetPickup?.PickupDay.Date,
                 TargetPickupDayId = validTargetId,
-                CustomBakeNotes = string.IsNullOrWhiteSpace(trimmedDescription) ? null : trimmedDescription,
-                CreatedAt = now,
-                Items = pickedItems.Select(x => new NextOrderRequestItem
-                {
-                    ProductId = x.Product.Id,
-                    Quantity = x.Qty
-                }).ToList()
+                Description = Describe(pickedItems, 0, trimmedDescription),
+                RequestedItems = Asked(pickedItems),
+                RequestType = CustomRequestTypes.CustomBake,
+                Status = CustomRequestStatuses.New,
+                CreatedAt = now
             };
-            if (pickedItems.Count > 0)
-            {
-                db.NextOrderRequests.Add(tally);
-            }
-
-            // A typed idea needs an answer, so it also becomes a request the owner can price or reply to.
-            CustomRequest? linkedCustom = null;
-            if (!string.IsNullOrWhiteSpace(trimmedDescription))
-            {
-                linkedCustom = new CustomRequest
-                {
-                    CustomerId = customerId,
-                    Name = Input.Name.Trim(),
-                    Email = Input.Email.Trim(),
-                    ApproximateDate = targetPickup?.PickupDay.Date,
-                    TargetPickupDayId = validTargetId,
-                    Description = pickedItems.Count > 0
-                        ? $"Requested for {(targetPickup is null ? "the next" : targetPickup.PickupDay.Date.ToString("MMM d", CultureInfo.InvariantCulture))} pickup:\n" +
-                          string.Join("\n", pickedItems.Select(x => $"- {x.Qty} x {x.Product.Name}")) +
-                          $"\n\nCustom bake note:\n{trimmedDescription}"
-                        : trimmedDescription,
-                    RequestType = CustomRequestTypes.CustomBake,
-                    Status = CustomRequestStatuses.New,
-                    CreatedAt = now
-                };
-                db.CustomRequests.Add(linkedCustom);
-            }
-
-            await db.SaveChangesAsync();
-
-            if (Input.EmailWhenOpen)
-            {
-                if (!await signups.AddAsync(tally.Email, customerId, Url))
-                {
-                    TempData.Success(AlertSignups.CheckEmail);
-                }
-            }
-
-            if (linkedCustom is not null)
-            {
-                return await SentAsync(linkedCustom);
-            }
-
-            return RedirectToPage("/CustomRequestSent", new { mode = "tally" });
+            db.CustomRequests.Add(linkedCustom);
         }
 
+        await db.SaveChangesAsync();
+
+        if (Input.EmailWhenOpen)
+        {
+            if (!await signups.AddAsync(tally.Email, customerId, Url))
+            {
+                TempData.Success(AlertSignups.CheckEmail);
+            }
+        }
+
+        if (linkedCustom is not null)
+        {
+            return await SentAsync(linkedCustom);
+        }
+
+        return RedirectToPage("/CustomRequestSent", new { mode = "tally" });
+    }
+
+    /// <summary>A private pickup, or a custom bake with photos. Someone has to answer it with a price.</summary>
+    private async Task<IActionResult> SaveForPriceAsync(
+        string resolvedType, List<(Product Product, int Qty)> pickedItems, string trimmedDescription)
+    {
         int customQuantity = PrivateMinimum > 1 && resolvedType == CustomRequestTypes.CustomDate ? Math.Max(0, Input.CustomQuantity ?? 0) : 0;
 
         // CustomDate (free-flowing private pickup date with optional service fee) OR backwards-compatible CustomBake POST
@@ -352,43 +360,39 @@ public class CustomRequestModel(
             }
         }
 
-        string finalDescription = trimmedDescription;
-        if (pickedItems.Count > 0 || customQuantity > 0)
-        {
-            List<string> asked = pickedItems.Select(x => $"- {x.Qty} x {x.Product.Name}").ToList();
-            if (customQuantity > 0)
-            {
-                asked.Add($"- {customQuantity} x {CustomBakeLine}");
-            }
-
-            string summaryBlock = BakesHeading + string.Join("\n", asked);
-            finalDescription = string.IsNullOrWhiteSpace(trimmedDescription)
-                ? summaryBlock
-                : $"{summaryBlock}{NotesHeading}{trimmedDescription}";
-        }
-
         var request = new CustomRequest
         {
             CustomerId = User.FindFirstValue(ClaimTypes.NameIdentifier),
             Name = Input.Name.Trim(),
             Email = Input.Email.Trim(),
             ApproximateDate = Input.ApproximateDate,
-            Description = finalDescription,
+            Description = Describe(pickedItems, customQuantity, trimmedDescription),
             RequestType = resolvedType,
             Status = CustomRequestStatuses.New,
             CreatedAt = clock.GetUtcNow(),
             Images = saved.Select(name => new CustomRequestImage { ImagePath = name, }).ToList(),
-            RequestedItems = pickedItems.Select(x => new CustomRequestItem
-            {
-                ProductId = x.Product.Id,
-                Quantity = x.Qty
-            }).ToList()
+            RequestedItems = Asked(pickedItems)
         };
 
         db.CustomRequests.Add(request);
         await db.SaveChangesAsync();
 
         return await SentAsync(request);
+    }
+
+    private static List<CustomRequestItem> Asked(List<(Product Product, int Qty)> picked) =>
+        picked.Select(x => new CustomRequestItem { ProductId = x.Product.Id, Quantity = x.Qty }).ToList();
+
+    /// <summary>The whole request in words, for the owner and the emails.</summary>
+    private static string Describe(List<(Product Product, int Qty)> picked, int customQuantity, string note)
+    {
+        List<string> asked = picked.Select(x => $"- {x.Qty} x {x.Product.Name}").ToList();
+        if (customQuantity > 0)
+        {
+            asked.Add($"- {customQuantity} x {CustomBakeLine}");
+        }
+
+        return asked.Count == 0 ? note : BakesHeading + string.Join("\n", asked) + (note.Length == 0 ? string.Empty : NotesHeading + note);
     }
 
     /// <summary>
@@ -411,10 +415,8 @@ public class CustomRequestModel(
         PrivateMinimum = await calendar.GetPrivateMinimumAsync();
         CatalogProducts = await db.Products.AsNoTracking()
             .Include(p => p.Images)
-            .Where(p => p.IsAvailable && p.ImagePath != null && p.PriceCents > 0)
-            .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-            .ThenBy(p => p.Name)
-            .ThenBy(p => p.Id)
+            .InShop()
+            .InMenuOrder()
             .ToListAsync();
 
         List<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);

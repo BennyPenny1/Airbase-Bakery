@@ -12,8 +12,6 @@ public sealed record OrderConfirmationToken(string VerificationCode, string Sign
 public sealed record OrderVerificationResult(
     bool IsAuthentic,
     Order? Order,
-    string? CustomerName,
-    string? CustomerEmail,
     string? VerificationCode,
     string? FailureReason);
 
@@ -67,12 +65,12 @@ public sealed class OrderConfirmationService(StoreDbContext db)
 
         if (order is null)
         {
-            return new OrderVerificationResult(false, null, null, null, null, $"Order #{orderId} was not found.");
+            return new OrderVerificationResult(false, null, null, $"Order #{orderId} was not found.");
         }
 
         if (string.IsNullOrWhiteSpace(sigOrCode))
         {
-            return new OrderVerificationResult(false, order, null, null, null, "No verification code or signature was provided.");
+            return new OrderVerificationResult(false, order, null, "No verification code or signature was provided.");
         }
 
         byte[] secret = await GetOrCreateSecretAsync(cancellationToken);
@@ -90,27 +88,16 @@ public sealed class OrderConfirmationService(StoreDbContext db)
                                Encoding.ASCII.GetBytes(normalizedCode),
                                Encoding.ASCII.GetBytes(expected.VerificationCode));
 
-        string? customerEmail = await db.Users.AsNoTracking()
-            .Where(u => u.Id == order.CustomerId)
-            .Select(u => u.Email)
-            .FirstOrDefaultAsync(cancellationToken);
-        string? customerName = await db.CustomerProfiles.AsNoTracking()
-            .Where(p => p.UserId == order.CustomerId)
-            .Select(p => p.FullName)
-            .FirstOrDefaultAsync(cancellationToken);
-
         if (!sigMatches && !codeMatches)
         {
             return new OrderVerificationResult(
                 false,
                 order,
-                customerName,
-                customerEmail,
                 null,
                 "The confirmation code or QR signature does not match this order. This confirmation may be invalid or tampered with.");
         }
 
-        return new OrderVerificationResult(true, order, customerName, customerEmail, expected.VerificationCode, null);
+        return new OrderVerificationResult(true, order, expected.VerificationCode, null);
     }
 
     public async Task<OrderVerificationResult> VerifyByCodeAsync(string code, CancellationToken cancellationToken = default)
@@ -121,7 +108,7 @@ public sealed class OrderConfirmationService(StoreDbContext db)
             .FirstOrDefaultAsync(o => o.ConfirmationCode == normalized, cancellationToken);
         if (order is null)
         {
-            return new OrderVerificationResult(false, null, null, null, null, "No order matched that confirmation code.");
+            return new OrderVerificationResult(false, null, null, "No order matched that confirmation code.");
         }
 
         return await VerifyAsync(order.Id, normalized, cancellationToken);

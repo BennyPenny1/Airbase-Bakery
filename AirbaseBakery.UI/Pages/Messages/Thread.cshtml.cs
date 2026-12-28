@@ -38,7 +38,7 @@ public class ThreadModel(StoreDbContext db, Conversations conversations, IOption
 
         // Written before they had an account. They have its private link and its address, so it's theirs to keep there.
         if (Conversation.CustomerId is null &&
-            string.Equals(Conversation.Email, User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
+            string.Equals(Conversation.Email, User.Email(), StringComparison.OrdinalIgnoreCase))
         {
             Conversation.CustomerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         }

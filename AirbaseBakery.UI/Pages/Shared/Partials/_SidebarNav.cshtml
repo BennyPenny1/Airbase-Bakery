@@ -60,7 +60,7 @@
     bool isClosed = false;
     try
     {
-        toPrepare = (await AirbaseBakery.Core.Services.Handover.DatesAsync(Db.Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)))).Count;
+        toPrepare = (await AirbaseBakery.Core.Services.Handover.DatesAsync(Db.Orders.ToHandOver())).Count;
         waiting = await Attention.GetAsync();
         (isPaused, _) = await Calendar.GetOrderPauseAsync();
         isClosed = (await StoreConfig.GetAsync()).MaintenanceEnabled;

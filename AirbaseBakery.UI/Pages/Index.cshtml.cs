@@ -62,7 +62,7 @@ public class IndexModel(
         // Owner-picked favorites (active & within seasonal range); fall back to available bakes with photos first.
         List<Product> activeShop = await db.Products.AsNoTracking()
             .Include(p => p.Images)
-            .Where(p => p.IsAvailable && p.ImagePath != null && p.PriceCents > 0)
+            .InShop()
             .ToListAsync();
 
         Featured = activeShop.Where(p => p.IsFavorite)
@@ -110,7 +110,7 @@ public class IndexModel(
                     item.IsOnSale ? item.Product.PriceCents : null,
                     item.IsOnSale,
                     item.IsSoldOut || !NextPickup.IsOrderable,
-                    Math.Max(1, item.Product.MinimumQuantity),
+                    item.Product.SmallestOrder,
                     pickupIso,
                     seasons.LabelFor(item.Product, NextPickup.PickupDay.Date));
             }).ToList();
@@ -143,7 +143,7 @@ public class IndexModel(
                     onSale ? product.PriceCents : null,
                     onSale,
                     false,
-                    Math.Max(1, product.MinimumQuantity),
+                    product.SmallestOrder,
                     null,
                     seasons.LabelFor(product, today));
             }).ToList();

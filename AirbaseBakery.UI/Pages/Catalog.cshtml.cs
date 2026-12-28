@@ -55,10 +55,8 @@ public class CatalogModel(
         // Always load active catalog products for request mode or unscheduled storefront.
         Products = await db.Products.AsNoTracking()
             .Include(p => p.Images)
-            .Where(p => p.IsAvailable && p.ImagePath != null && p.PriceCents > 0)
-            .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-            .ThenBy(p => p.Name)
-            .ThenBy(p => p.Id)
+            .InShop()
+            .InMenuOrder()
             .ToListAsync();
 
         // Loaded first: it tells the schedule who is shopping, so their own held rolls still show as available.

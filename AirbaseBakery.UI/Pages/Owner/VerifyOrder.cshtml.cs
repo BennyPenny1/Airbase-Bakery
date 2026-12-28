@@ -93,7 +93,7 @@ public class VerifyOrderModel(
             .OrderByDescending(g => FulfillmentStatuses.Open.Contains(g[0].FulfillmentStatus)).ToList();
         if (found.Count == 0)
         {
-            Result = new OrderVerificationResult(false, null, null, null, null, "Check the code or the name and try again.");
+            Result = new OrderVerificationResult(false, null, null, "Check the code or the name and try again.");
             return;
         }
 

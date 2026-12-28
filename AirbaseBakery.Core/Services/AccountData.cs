@@ -67,8 +67,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
     {
         DateOnly today = calendar.Today;
         return (await Handover.DatesAsync(
-            db.Orders.Where(o => o.CustomerId == user.Id && o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= today &&
-                                 FulfillmentStatuses.Open.Contains(o.FulfillmentStatus)),
+            db.Orders.ToHandOver().Where(o => o.CustomerId == user.Id && o.PickupDate >= today),
             cancellationToken)).Count;
     }
 

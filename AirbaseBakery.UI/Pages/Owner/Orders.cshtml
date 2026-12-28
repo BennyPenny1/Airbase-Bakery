@@ -297,7 +297,7 @@
 @foreach (IGrouping<DateOnly?, List<Order>> group in Model.Rows.GroupBy(row => Model.Tab is OrdersModel.All or OrdersModel.NoCost || Model.PickupDate is not null ? (DateOnly?)null : row[0].PickupDate))
 {
     DateOnly? groupDay = group.Key ?? Model.PickupDate;
-    int open = groupDay is null ? 0 : group.Count(row => row[0].PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(row[0].FulfillmentStatus));
+    int open = groupDay is null ? 0 : group.Count(row => row[0].IsToHandOver);
     List<List<Order>> rows = [.. group];
     bool byStatus = Model.PickupDate is not null; // what is left to hand over, then by name
     bool newestFirst = showDate;

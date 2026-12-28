@@ -94,20 +94,15 @@ public static class CartLimits
             .ToDictionary(x => x.Key, x => Math.Min(x.Value, MaxQuantityPerProduct));
 }
 
-/// <summary>Prices cart contents against the current catalog or a scheduled pickup day. Prices always come from the database, never the client.</summary>
+/// <summary>Prices cart contents for a pickup date. Prices always come from the database, never the client.</summary>
 public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
 {
     /// <inheritdoc cref="PickupScheduleService.CurrentCustomerId"/>
     public string? CurrentCustomerId { get; set; }
 
-    public Task<CartSummary> PriceAsync(
-        IReadOnlyDictionary<int, int> quantities,
-        CancellationToken cancellationToken = default) =>
-        PriceAsync(quantities, pickupDate: null, cancellationToken);
-
     public async Task<CartSummary> PriceAsync(
         IReadOnlyDictionary<int, int> quantities,
-        DateOnly? pickupDate,
+        DateOnly pickupDate,
         CancellationToken cancellationToken = default)
     {
         Dictionary<int, int> wanted = CartLimits.Normalize(quantities);
@@ -116,88 +111,48 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
             return new CartSummary([], []);
         }
 
-        StoreCalendar resolvedCalendar = calendar ?? new StoreCalendar(db, TimeProvider.System);
-        var ids = wanted.Keys.ToList();
-
-        if (pickupDate is { } scheduledDate)
+        var schedule = new PickupScheduleService(db, calendar ?? new StoreCalendar(db, TimeProvider.System)) { CurrentCustomerId = CurrentCustomerId };
+        PickupDaySnapshot? day = await schedule.GetPickupDayAsync(pickupDate, includeUnpublished: false, cancellationToken);
+        Dictionary<int, PickupDayItemSnapshot> offered = day?.Items.Where(i => i.Product.PriceCents > 0).ToDictionary(i => i.Product.Id) ?? [];
+        var lines = new List<CartLine>();
+        var unavailable = new List<int>();
+        foreach ((int productId, int asked) in wanted)
         {
-            var scheduleService = new PickupScheduleService(db, resolvedCalendar) { CurrentCustomerId = CurrentCustomerId };
-            PickupDaySnapshot? day = await scheduleService.GetPickupDayAsync(scheduledDate, includeUnpublished: false, cancellationToken);
-            if (day is not null)
+            if (!offered.TryGetValue(productId, out PickupDayItemSnapshot? item) || item.IsSoldOut)
             {
-                Dictionary<int, PickupDayItemSnapshot> dayItems = day.Items
-                    .Where(i => i.Product.PriceCents > 0)
-                    .ToDictionary(i => i.Product.Id);
-
-                var scheduledLines = new List<CartLine>();
-                var scheduledUnavailable = new List<int>();
-                foreach (int productId in ids)
-                {
-                    if (!dayItems.TryGetValue(productId, out PickupDayItemSnapshot? item) || item.IsSoldOut)
-                    {
-                        scheduledUnavailable.Add(productId);
-                        continue;
-                    }
-
-                    int minimum = Math.Clamp(item.Product.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
-                    int qty = CartLimits.RoundUp(Math.Max(wanted[productId], minimum), item.Product.QuantityStep);
-                    if (item.MaxOrderableQuantity > 0)
-                    {
-                        qty = Math.Min(qty, item.MaxOrderableQuantity);
-                    }
-
-                    bool hasRolling = item.HasRollingPricing;
-                    scheduledLines.Add(new CartLine(
-                        item.Product.Id,
-                        item.Product.Name,
-                        item.Product.ImagePath,
-                        item.EffectiveUnitPriceCents,
-                        qty,
-                        minimum,
-                        item.CalculateLineTotalCents(qty),
-                        hasRolling ? item.EffectiveRollingStartQuantity : null,
-                        hasRolling ? item.EffectiveRollingAdditionalPriceCents : null,
-                        item.IsOnSale ? item.Product.PriceCents : null,
-                        item.RemainingStock,
-                        item.Item.MaxPerOrder,
-                        item.Product.QuantityStep)
-                    {
-                        IsLowStock = item.IsLowStock
-                    });
-                }
-
-                scheduledLines.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-                return new CartSummary(scheduledLines, scheduledUnavailable);
+                unavailable.Add(productId);
+                continue;
             }
+
+            // Less than the smallest order is raised to it, and to a full set.
+            int minimum = item.Product.SmallestOrder;
+            int quantity = CartLimits.RoundUp(Math.Max(asked, minimum), item.Product.QuantityStep);
+            if (item.MaxOrderableQuantity > 0)
+            {
+                quantity = Math.Min(quantity, item.MaxOrderableQuantity);
+            }
+
+            bool hasRolling = item.HasRollingPricing;
+            lines.Add(new CartLine(
+                item.Product.Id,
+                item.Product.Name,
+                item.Product.ImagePath,
+                item.EffectiveUnitPriceCents,
+                quantity,
+                minimum,
+                item.CalculateLineTotalCents(quantity),
+                hasRolling ? item.EffectiveRollingStartQuantity : null,
+                hasRolling ? item.EffectiveRollingAdditionalPriceCents : null,
+                item.IsOnSale ? item.Product.PriceCents : null,
+                item.RemainingStock,
+                item.Item.MaxPerOrder,
+                item.Product.QuantityStep)
+            {
+                IsLowStock = item.IsLowStock
+            });
         }
 
-        DateOnly today = resolvedCalendar.Today;
-        List<Product> products = await db.Products.AsNoTracking()
-            .Where(x => ids.Contains(x.Id) && x.IsAvailable && x.ImagePath != null && x.PriceCents > 0)
-            .OrderBy(x => x.Name)
-            .ToListAsync(cancellationToken);
-        // Quantities below a flavour's minimum order are raised to it, and to a full set.
-        var lines = products.Select(x =>
-            {
-                int minimum = Math.Clamp(x.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
-                int qty = Math.Min(CartLimits.RoundUp(Math.Max(wanted[x.Id], minimum), x.QuantityStep), CartLimits.RoundDown(CartLimits.MaxQuantityPerProduct, x.QuantityStep));
-                bool onSale = x.IsSaleActive(today);
-                bool hasRolling = x.HasRollingPricing(today);
-                return new CartLine(
-                    x.Id,
-                    x.Name,
-                    x.ImagePath,
-                    x.GetPriceCents(today),
-                    qty,
-                    minimum,
-                    x.CalculateLineTotalCents(qty, today),
-                    hasRolling ? x.RollingPriceStartQuantity : null,
-                    hasRolling ? x.RollingAdditionalPriceCents : null,
-                    onSale ? x.PriceCents : null,
-                    QuantityStep: x.QuantityStep);
-            })
-            .ToList();
-        var unavailable = ids.Except(products.Select(x => x.Id)).ToList();
+        lines.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         return new CartSummary(lines, unavailable);
     }
 }

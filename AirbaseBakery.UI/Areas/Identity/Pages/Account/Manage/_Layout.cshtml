@@ -1,3 +1,4 @@
+@using AirbaseBakery.UI.Infrastructure
 @using System.Security.Claims
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.ViewModels
@@ -10,7 +11,7 @@
         Layout = "/Areas/Identity/Pages/_Layout.cshtml";
 
     bool isOwner = User.IsInRole(AirbaseBakery.Core.Security.Roles.Owner);
-    string userEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
+    string userEmail = User.Email() ?? string.Empty;
     bool alertsOn = !string.IsNullOrWhiteSpace(userEmail) && await Broadcast.IsSubscribedAsync(userEmail);
 }
 

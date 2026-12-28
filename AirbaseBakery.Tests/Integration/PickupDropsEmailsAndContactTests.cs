@@ -1209,7 +1209,10 @@ public class PickupDropsEmailsAndContactTests
             .Contain("Bake requests")
             .And.Contain("Classic Roll (6)")
             .And.Contain("6 requested");
-
+        int idea = await factory.QueryDbAsync(db => db.CustomRequests.Select(r => r.Id).SingleAsync());
+        (await owner.GetStringAsync($"/Owner/CustomRequests?reviewId={idea}")).Should()
+            .Contain($"<option value=\"{classicId}\" selected", "the price form starts with the bakes they picked")
+            .And.Contain($"<option value=\"{mapleId}\" selected");
 
         // Publishing a new pickup date archives the tally when ClearNextOrderTally is true
         DateOnly dropDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(8);

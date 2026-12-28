@@ -65,14 +65,6 @@
     border-top: var(--hairline) solid var(--color-border-soft);
 }
 
-.checkout-receipt__instructions {
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: var(--radius-none);
-    padding: var(--sp-3) var(--sp-4);
-    color: var(--color-primary);
-}
-
 .checkout-poll-box {
     display: inline-flex;
     align-items: center;

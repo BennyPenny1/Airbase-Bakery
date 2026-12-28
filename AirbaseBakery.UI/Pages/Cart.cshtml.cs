@@ -144,7 +144,7 @@ public class CartModel(
             {
                 int currentInCart = cart.Read(targetDate).GetValueOrDefault(productId);
                 int clampedAdd = Math.Clamp(quantity, 1, CartLimits.MaxQuantityPerProduct);
-                int wantedTotal = CartLimits.RoundUp(Math.Max(currentInCart + clampedAdd, item.Product.MinimumQuantity), item.Product.QuantityStep);
+                int wantedTotal = CartLimits.RoundUp(Math.Max(currentInCart + clampedAdd, item.Product.SmallestOrder), item.Product.QuantityStep);
                 int desiredTotal = Math.Min(wantedTotal, item.MaxOrderableQuantity);
                 if (desiredTotal <= currentInCart)
                 {
@@ -398,8 +398,7 @@ public class CartModel(
         {
             List<DateOnly> dates = Cart.Pickups.Select(p => p.Date).ToList();
             List<Order> paid = await db.Orders.AsNoTracking().Include(o => o.Items)
-                .Where(o => o.CustomerId == customer && dates.Contains(o.PickupDate) && !o.IsCustomOrder &&
-                            o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
+                .ToHandOver().Where(o => o.CustomerId == customer && dates.Contains(o.PickupDate) && !o.IsCustomOrder)
                 .ToListAsync();
             foreach (List<Order> together in Handover.Group(paid))
             {

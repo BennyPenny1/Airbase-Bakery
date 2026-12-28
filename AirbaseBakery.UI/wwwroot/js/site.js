@@ -517,7 +517,7 @@
             nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Saving " + formatUsd(savingsCents) + " (" + formatUsd(avgCents) + " each)";
         } else if (qty === threshold) {
             nudge.classList.remove("is-saving");
-            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add " + step + " more for just " + formatUsd(extraCents * step) + " (save " + formatUsd((baseCents - extraCents) * step) + ")";
+            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add " + step + " more for " + formatUsd(extraCents * step) + " (save " + formatUsd((baseCents - extraCents) * step) + ")";
         } else {
             var toUnlock = Math.ceil((threshold - qty + 1) / step) * step;
             nudge.classList.remove("is-saving");

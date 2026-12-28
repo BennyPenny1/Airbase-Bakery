@@ -138,13 +138,13 @@
             <span class="text-muted small" id="wizard-capacity-summary" aria-live="polite"></span>
         </div>
 
-        @if (Model.ActiveDemandRequests.Count > 0)
+        @if (Model.Requests.Waiting.Count > 0)
         {
             <div class="alert alert-info mb-3">
                 <strong class="alert__title">Bake requests</strong>
-                @Model.ActiveDemandRequests.Count @(Model.ActiveDemandRequests.Count == 1 ? "customer has" : "customers have") asked for
-                @string.Join(", ", Model.DemandSummary.Select(d => $"{d.ProductName} ({d.TotalRolls})")).
-                @foreach (NextOrderRequest request in Model.ActiveDemandRequests.Where(r => !string.IsNullOrWhiteSpace(r.CustomBakeNotes)).Take(6))
+                @Model.Requests.Waiting.Count @(Model.Requests.Waiting.Count == 1 ? "customer has" : "customers have") asked for
+                @string.Join(", ", Model.Requests.Wanted.Select(w => $"{w.Name} ({w.Quantity})")).
+                @foreach (NextOrderRequest request in Model.Requests.Waiting.Where(r => !string.IsNullOrWhiteSpace(r.CustomBakeNotes)).Take(6))
                 {
                     <div class="mt-1">Custom bake for @request.Name: “@request.CustomBakeNotes”</div>
                 }
@@ -184,9 +184,9 @@
                         <span class="min-w-0">
                             <strong class="d-block">@product.Name</strong>
                             <span class="small text-muted">@Format.Money(product.PriceCents) each</span>
-                            @if (Model.DemandByProductId.TryGetValue(product.Id, out var demand))
+                            @if (Model.Requests.Wanted.FirstOrDefault(w => w.ProductId == product.Id) is { } wanted)
                             {
-                                <span class="small text-accent fw-semibold"> · @demand.TotalRolls requested</span>
+                                <span class="small text-accent fw-semibold"> · @wanted.Quantity requested</span>
                             }
                             @if (product is { IsArchived: true, IsSeasonal: false })
                             {

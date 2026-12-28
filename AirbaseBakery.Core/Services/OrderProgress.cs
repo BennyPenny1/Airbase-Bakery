@@ -34,10 +34,7 @@ public sealed class OrderProgress(StoreDbContext db, StoreCalendar calendar, Tim
     {
         DateOnly today = calendar.Today;
         var candidates = await db.Orders.AsNoTracking()
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid &&
-                        o.PickupDate >= today &&
-                        FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) &&
-                        o.CustomerConfirmationSentAt == null)
+            .ToHandOver().Where(o => o.PickupDate >= today && o.CustomerConfirmationSentAt == null)
             .Select(o => new { o.Id, o.CreatedAt })
             .ToListAsync(cancellationToken);
         DateTimeOffset cutoff = clock.GetUtcNow() - ConfirmationGrace; // compared here: SQLite can't compare these times

@@ -18,6 +18,11 @@ public sealed record OrderCustomer(string? Name, string? Email)
 public sealed class OrderCustomers(StoreDbContext db)
 {
     public async Task<Dictionary<int, OrderCustomer>> FindAsync(
+        IReadOnlyCollection<Order> orders, CancellationToken cancellationToken = default) =>
+        (await FindWithLinksAsync(orders, cancellationToken)).ToDictionary(found => found.Key, found => found.Value.Customer);
+
+    /// <summary>With the private page of everyone without an account. Null for those who can sign in.</summary>
+    public async Task<Dictionary<int, (OrderCustomer Customer, string? GuestPath)>> FindWithLinksAsync(
         IReadOnlyCollection<Order> orders, CancellationToken cancellationToken = default)
     {
         List<string> accountIds = orders.Select(o => o.CustomerId).Where(id => id.Length > 0).Distinct().ToList();
@@ -28,17 +33,18 @@ public sealed class OrderCustomers(StoreDbContext db)
         Dictionary<string, string> names = await db.CustomerProfiles.AsNoTracking()
             .Where(p => accountIds.Contains(p.UserId))
             .ToDictionaryAsync(p => p.UserId, p => p.FullName, cancellationToken);
-        Dictionary<int, OrderCustomer> guests = await db.CustomRequests.AsNoTracking()
+        var guests = await db.CustomRequests.AsNoTracking()
             .Where(r => requestIds.Contains(r.Id))
-            .ToDictionaryAsync(r => r.Id, r => new OrderCustomer(r.Name, r.Email), cancellationToken);
+            .ToDictionaryAsync(r => r.Id, r => (Customer: new OrderCustomer(r.Name, r.Email), Path: r.QuoteToken is null ? null : CustomRequest.PayPath(r.QuoteToken)), cancellationToken);
 
         return orders.ToDictionary(o => o.Id, o =>
         {
-            OrderCustomer guest = o.CustomRequestId is { } id ? guests.GetValueOrDefault(id, OrderCustomer.Unknown) : new OrderCustomer(o.GuestName, o.GuestEmail);
+            (OrderCustomer guest, string? path) = o.CustomRequestId is { } id
+                ? guests.GetValueOrDefault(id, (OrderCustomer.Unknown, null))
+                : (new OrderCustomer(o.GuestName, o.GuestEmail), Order.PassPath(o.Id, o.GuestKey));
             string? name = names.GetValueOrDefault(o.CustomerId);
-            return new OrderCustomer(
-                string.IsNullOrWhiteSpace(name) ? guest.Name : name,
-                emails.GetValueOrDefault(o.CustomerId) ?? guest.Email);
+            string? email = emails.GetValueOrDefault(o.CustomerId).TrimToNull();
+            return (new OrderCustomer(string.IsNullOrWhiteSpace(name) ? guest.Name : name, email ?? guest.Email.TrimToNull()), email is null ? path : null);
         });
     }
 }

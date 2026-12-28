@@ -65,7 +65,7 @@ public class ContactModel(
     {
         if (User.Identity?.IsAuthenticated == true && string.IsNullOrWhiteSpace(Input.Email))
         {
-            Input.Email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity.Name ?? string.Empty;
+            Input.Email = User.Email() ?? string.Empty;
             string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             Input.Name = await db.CustomerProfiles.AsNoTracking()
                 .Where(p => p.UserId == userId)

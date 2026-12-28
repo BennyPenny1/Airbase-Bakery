@@ -554,33 +554,15 @@ public class PickupBroadcastService(
         IReadOnlyCollection<DateOnly> pickupDates,
         CancellationToken cancellationToken)
     {
-        var orders = await db.Orders.AsNoTracking()
+        List<Order> orders = await db.Orders.AsNoTracking()
             .Where(o => pickupDates.Contains(o.PickupDate) && o.PaymentStatus == PaymentStatuses.Paid)
             .OrderBy(o => o.Id)
-            .Select(o => new
-            {
-                o.Id,
-                o.PickupDate,
-                o.GuestEmail,
-                o.GuestKey,
-                AccountEmail = db.Users.Where(u => u.Id == o.CustomerId).Select(u => u.Email).FirstOrDefault(),
-                Guest = db.CustomRequests.Where(r => r.Id == o.CustomRequestId)
-                    .Select(r => new { r.Email, r.QuoteToken })
-                    .FirstOrDefault()
-            })
             .ToListAsync(cancellationToken);
+        Dictionary<int, (OrderCustomer Customer, string? GuestPath)> customers = await new OrderCustomers(db).FindWithLinksAsync(orders, cancellationToken);
 
         // Guests have no account to sign in to, so they get the private page for their order.
         return orders
-            .Select(o => !string.IsNullOrWhiteSpace(o.AccountEmail)
-                ? new PaidCustomer(o.PickupDate, o.AccountEmail.Trim(), "/Orders", o.Id)
-                : o.GuestEmail is not null
-                ? new PaidCustomer(o.PickupDate, o.GuestEmail, Order.PassPath(o.Id, o.GuestKey), o.Id)
-                : new PaidCustomer(
-                    o.PickupDate,
-                    o.Guest?.Email.Trim() ?? string.Empty,
-                    o.Guest?.QuoteToken is { } token ? $"/CustomOrder/{Uri.EscapeDataString(token)}" : "/Orders",
-                    o.Id))
+            .Select(o => new PaidCustomer(o.PickupDate, customers[o.Id].Customer.Email ?? string.Empty, customers[o.Id].GuestPath ?? "/Orders", o.Id))
             .Where(c => c.Email.Length > 0)
             .DistinctBy(c => (c.PickupDate, NormalizeEmail(c.Email)))
             .ToList();

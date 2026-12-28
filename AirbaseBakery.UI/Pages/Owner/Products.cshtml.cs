@@ -23,9 +23,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
     public async Task OnGetAsync()
     {
         Products = await db.Products.AsNoTracking()
-            .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-            .ThenBy(p => p.Name)
-            .ThenBy(p => p.Id)
+            .InMenuOrder()
             .ToListAsync();
         JustAdded = TempData[JustAddedKey] is int added ? Products.Find(p => p.Id == added) : null;
     }

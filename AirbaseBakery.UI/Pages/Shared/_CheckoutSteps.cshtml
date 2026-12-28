@@ -1,0 +1,29 @@
+@model int
+@* Where someone is on the way to paying: 2 is the cart, 3 is payment. Steps they finished are links back. *@
+@{
+    (string Name, string Path)[] steps = [("Pick date & bakes", "/Catalog"), ("Review cart", "/Cart"), ("Payment", "/Checkout")];
+}
+<nav class="checkout-steps" aria-label="Checkout progress">
+    @for (int step = 1; step <= steps.Length; step++)
+    {
+        (string name, string path) = steps[step - 1];
+        if (step > 1)
+        {
+            <icon name="chevron-right" size="14"/>
+        }
+        if (step < Model)
+        {
+            <a class="checkout-step is-done text-decoration-none" asp-page="@path">
+                <span class="checkout-step-num"><icon name="check" size="12"/></span>
+                <span>@name</span>
+            </a>
+        }
+        else
+        {
+            <span class="checkout-step @(step == Model ? "is-active" : null)" aria-current="@(step == Model ? "step" : null)">
+                <span class="checkout-step-num">@step</span>
+                <span>@name</span>
+            </span>
+        }
+    }
+</nav>

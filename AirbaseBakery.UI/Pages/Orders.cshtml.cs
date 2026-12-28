@@ -119,7 +119,7 @@ public class OrdersModel(
             .OrderBy(r => r.Id)
             .ToListAsync(cancellationToken);
 
-        HasPickup = Orders.Any(o => o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus) && o.PickupDate >= calendar.Today);
+        HasPickup = Orders.Any(o => o.IsToHandOver && o.PickupDate >= calendar.Today);
         ReminderTimes = HasPickup ? PickupReminders.Describe(await reminders.ChoiceAsync(customerId, cancellationToken)) : null;
     }
 

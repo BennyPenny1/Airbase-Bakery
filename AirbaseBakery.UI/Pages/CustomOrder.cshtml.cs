@@ -256,32 +256,13 @@ public class CustomOrderModel(
         }
 
         // The link may have been forwarded, or the owner may be looking: only the address it was sent to gets the order.
-        string? signedInEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity.Name;
+        string? signedInEmail = User.Email();
         if (!string.Equals(signedInEmail?.Trim(), req.Email.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        bool changed = false;
-        if (order.CustomerId.StartsWith("guest:", StringComparison.OrdinalIgnoreCase))
-        {
-            order.CustomerId = signedInUserId;
-            changed = true;
-        }
-
-        if (string.IsNullOrWhiteSpace(req.CustomerId))
-        {
-            req.CustomerId = signedInUserId;
-            changed = true;
-        }
-
-        if (changed)
-        {
-            await db.Conversations.Where(c => c.CustomRequestId == req.Id && c.CustomerId == null)
-                .ExecuteUpdateAsync(c => c.SetProperty(x => x.CustomerId, signedInUserId), cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-            await Loyalty.SyncOrderAsync(db, order.Id, DateTimeOffset.UtcNow, cancellationToken);
-        }
+        await GuestOrders.JoinAsync(db, order, req, signedInUserId, cancellationToken);
     }
 
     private async Task LoadStripePaymentIntentAsync(string token, CancellationToken cancellationToken)

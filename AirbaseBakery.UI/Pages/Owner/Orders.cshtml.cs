@@ -125,8 +125,7 @@ public class OrdersModel(
             {
                 // A checkout nobody paid for isn't an order.
                 All => Matching(query.Where(x => x.PaymentStatus == PaymentStatuses.Paid || x.PaymentStatus == PaymentStatuses.Refunding || x.PaymentStatus == PaymentStatuses.Refunded)).OrderByDescending(x => x.Id),
-                Late => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid &&
-                                         FulfillmentStatuses.Open.Contains(x.FulfillmentStatus) && x.PickupDate < Today)
+                Late => query.ToHandOver().Where(x => x.PickupDate < Today)
                     .OrderBy(x => x.PickupDate).ThenBy(x => x.Id),
                 NoCost => query.Where(x => x.PaymentStatus == PaymentStatuses.Paid && x.Items.Any(i => !i.IsFee && i.UnitCostCents == null))
                     .OrderByDescending(x => x.Id),

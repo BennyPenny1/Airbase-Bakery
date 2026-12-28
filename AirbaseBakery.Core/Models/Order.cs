@@ -52,6 +52,10 @@ public class Order
     [NotMapped]
     public bool IsGuest => CustomerId.StartsWith(GuestPrefix, StringComparison.Ordinal);
 
+    /// <summary>Paid, and not picked up yet.</summary>
+    [NotMapped]
+    public bool IsToHandOver => PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(FulfillmentStatus);
+
     /// <summary>The page with their confirmation code. Guests need the key in it, because they can't sign in.</summary>
     public static string PassPath(int id, string? guestKey) =>
         $"/Orders/Confirmation/{id}" + (guestKey is null ? string.Empty : $"?key={guestKey}");

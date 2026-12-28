@@ -99,5 +99,5 @@ public class LabelsModel(
 
     private IQueryable<Order> ToLabel(DateOnly date) => db.Orders
         .Include(o => o.Items)
-        .Where(o => o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
+        .ToHandOver().Where(o => o.PickupDate == date);
 }

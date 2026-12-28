@@ -20,6 +20,12 @@ public static class PickupHours
     public static string? Between(string? start, string? end) =>
         TryRead(start, out TimeOnly from) && TryRead(end, out TimeOnly until) ? $"{Label(from)} – {Label(until)}" : null;
 
+    public const string EndsTooSoon = "Pickup has to end after it starts.";
+
+    /// <summary>False when either isn't a time.</summary>
+    public static bool EndTooSoon(string? start, string? end) =>
+        TryRead(start, out TimeOnly from) && TryRead(end, out TimeOnly until) && until <= from;
+
     /// <summary>The start and end of saved hours. Mornings, 9 to 12, when they can't be read.</summary>
     public static (string Start, string End) Parse(string? window)
     {

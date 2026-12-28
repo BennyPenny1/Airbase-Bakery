@@ -55,7 +55,7 @@ public class CheckoutModel(
         }
 
         Order = order;
-        CustomerEmail = order.GuestEmail ?? User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
+        CustomerEmail = order.GuestEmail ?? User.Email() ?? string.Empty;
         var productIds = order.Items.Where(x => x.ProductId.HasValue).Select(x => x.ProductId!.Value).ToList();
         ImagePaths = await db.Products.AsNoTracking()
             .Where(x => productIds.Contains(x.Id))

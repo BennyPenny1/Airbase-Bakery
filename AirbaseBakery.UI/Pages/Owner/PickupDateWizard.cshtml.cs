@@ -45,9 +45,7 @@ public class PickupDateWizardModel(
     public int SubscriberCount { get; private set; }
     public bool EmailConfigured => broadcast.IsEmailConfigured;
     public bool IsEditing => Input.Id.HasValue;
-    public List<NextOrderRequest> ActiveDemandRequests { get; private set; } = [];
-    public Dictionary<int, (int TotalRolls, int RequesterCount)> DemandByProductId { get; private set; } = [];
-    public List<(string ProductName, int TotalRolls, int RequesterCount)> DemandSummary { get; private set; } = [];
+    public BakeRequests Requests { get; private set; } = new([], []);
 
     /// <summary>People who already paid for the day being edited and still have to collect.</summary>
     public int PaidOrders { get; private set; }
@@ -397,11 +395,9 @@ public class PickupDateWizardModel(
             }
         }
 
-        if (TimeOnly.TryParseExact(Input.StartTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly st) &&
-            TimeOnly.TryParseExact(Input.EndTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly et) &&
-            et <= st)
+        if (PickupHours.EndTooSoon(Input.StartTime, Input.EndTime))
         {
-            ModelState.AddModelError("Input.EndTime", "Pickup has to end after it starts.");
+            ModelState.AddModelError("Input.EndTime", PickupHours.EndsTooSoon);
         }
 
         Dictionary<int, Product> catalogById = CatalogProducts.ToDictionary(p => p.Id);
@@ -577,8 +573,7 @@ public class PickupDateWizardModel(
         if (!IsEditing && pickupDay.IsPublished && Input.ClearNextOrderTally)
         {
             DateTimeOffset now = clock.GetUtcNow();
-            int cleared = await db.NextOrderRequests
-                .Where(r => r.ArchivedAt == null && r.TargetPickupDayId == null)
+            int cleared = await BakeRequests.ForNextDate(db)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.ArchivedAt, now));
             if (cleared > 0)
             {
@@ -723,8 +718,7 @@ public class PickupDateWizardModel(
         Today = calendar.Today;
         CatalogProducts = await db.Products.AsNoTracking()
             .Where(p => p.PriceCents > 0)
-            .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-            .ThenBy(p => p.Name)
+            .InMenuOrder()
             .ToListAsync();
 
         var existing = await db.PickupDays.AsNoTracking()
@@ -759,29 +753,6 @@ public class PickupDateWizardModel(
 
         SubscriberCount = await broadcast.GetActiveSubscriberCountAsync();
 
-        ActiveDemandRequests = await db.NextOrderRequests.AsNoTracking()
-            .Include(r => r.Items)
-            .ThenInclude(i => i.Product)
-            .Where(r => r.ArchivedAt == null && r.TargetPickupDayId == null)
-            .OrderByDescending(r => r.Id)
-            .ToListAsync();
-
-        var demandDict = new Dictionary<int, (int TotalRolls, int RequesterCount)>();
-        var demandNames = new Dictionary<int, string>();
-        foreach (NextOrderRequest req in ActiveDemandRequests)
-        {
-            foreach (NextOrderRequestItem item in req.Items)
-            {
-                (int rolls, int count) = demandDict.GetValueOrDefault(item.ProductId);
-                demandDict[item.ProductId] = (rolls + item.Quantity, count + 1);
-                demandNames[item.ProductId] = item.Product.Name;
-            }
-        }
-        DemandByProductId = demandDict;
-        DemandSummary = demandDict
-            .Select(kv => (ProductName: demandNames[kv.Key], TotalRolls: kv.Value.TotalRolls, RequesterCount: kv.Value.RequesterCount))
-            .OrderByDescending(x => x.TotalRolls)
-            .ThenBy(x => x.ProductName)
-            .ToList();
+        Requests = await BakeRequests.ForNextDateAsync(db);
     }
 }

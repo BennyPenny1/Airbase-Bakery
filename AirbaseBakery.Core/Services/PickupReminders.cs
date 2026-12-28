@@ -53,8 +53,7 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
         DateTime now = calendar.Local(clock.GetUtcNow()).DateTime;
         DateOnly today = DateOnly.FromDateTime(now), last = today.AddDays(PickupReminderChoice.MostDaysBefore);
         List<Order> orders = await db.Orders.AsNoTracking()
-            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= today && o.PickupDate <= last &&
-                        FulfillmentStatuses.Open.Contains(o.FulfillmentStatus))
+            .ToHandOver().Where(o => o.PickupDate >= today && o.PickupDate <= last)
             .OrderBy(o => o.Id)
             .ToListAsync(cancellationToken);
         if (orders.Count == 0)

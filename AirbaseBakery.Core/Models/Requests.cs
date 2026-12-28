@@ -66,6 +66,9 @@ public class CustomRequest
     [MaxLength(64)]
     public string? QuoteToken { get; set; }
 
+    /// <summary>The private page where they see the price and pay.</summary>
+    public static string PayPath(string quoteToken) => $"/CustomOrder/{Uri.EscapeDataString(quoteToken)}";
+
     /// <summary>Optional extra service fee in cents attached when quoting a private custom pickup date.</summary>
     public int? ServiceFeeCents { get; set; }
 

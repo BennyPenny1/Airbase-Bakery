@@ -32,7 +32,6 @@
 .status-Visible,
 .status-Sent,
 .status-Published,
-.status-InStock,
 .status-Completed {
     background: var(--color-primary);
     color: var(--color-surface);

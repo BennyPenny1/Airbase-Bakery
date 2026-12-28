@@ -44,39 +44,37 @@ public class SalePricingScheduleTests
             ? new StoreCalendar(store.Db, clock)
             : new StoreCalendar(store.Db, clock, MsOptions.Create(new StoreOptions { TimeZoneId = timeZoneId, }));
 
-    private async Task<long> PriceOneAsync(StoreCalendar calendar) =>
-        (await new CartPricing(store.Db, calendar).PriceAsync(new Dictionary<int, int> { [product.Id] = 1, }))
-        .TotalCents;
+    private int PriceOne(StoreCalendar calendar) => product.GetPriceCents(calendar.Today);
 
     [Test]
-    public async Task SaleAppliesOnceTheStoreTimeZoneReachesTheSaleDate()
+    public void SaleAppliesOnceTheStoreTimeZoneReachesTheSaleDate()
     {
         StoreCalendar london = Calendar();
 
         london.Today.Should().Be(SaleDay);
-        (await PriceOneAsync(london)).Should().Be(350);
+        PriceOne(london).Should().Be(350);
     }
 
     [Test]
-    public async Task SaleWaitsForTheStoreTimeZoneEvenWhenUtcHasReachedTheSaleDate()
+    public void SaleWaitsForTheStoreTimeZoneEvenWhenUtcHasReachedTheSaleDate()
     {
         StoreCalendar newYork = Calendar("America/New_York");
 
         newYork.Today.Should().Be(new DateOnly(2030, 6, 1));
-        (await PriceOneAsync(newYork)).Should().Be(500);
+        PriceOne(newYork).Should().Be(500);
 
         clock.Now = clock.Now.AddHours(5);
 
         newYork.Today.Should().Be(SaleDay);
-        (await PriceOneAsync(newYork)).Should().Be(350);
+        PriceOne(newYork).Should().Be(350);
     }
 
     [Test]
-    public async Task SaleEndsAfterItsLastDay()
+    public void SaleEndsAfterItsLastDay()
     {
         clock.Now = clock.Now.AddDays(1);
 
-        (await PriceOneAsync(Calendar())).Should().Be(500);
+        PriceOne(Calendar()).Should().Be(500);
     }
 
     [Test]

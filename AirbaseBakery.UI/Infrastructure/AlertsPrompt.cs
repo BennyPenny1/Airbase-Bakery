@@ -19,6 +19,6 @@ public sealed class AlertsPrompt(PhoneNotices phones, PickupBroadcastService bro
 
         return phones.IsConfigured
             ? (await phones.DevicesAsync(userId, cancellationToken)).Count == 0
-            : !await broadcast.IsSubscribedAsync(user.FindFirstValue(ClaimTypes.Email) ?? user.Identity?.Name, cancellationToken);
+            : !await broadcast.IsSubscribedAsync(user.Email(), cancellationToken);
     }
 }

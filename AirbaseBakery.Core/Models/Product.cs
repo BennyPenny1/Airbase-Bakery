@@ -1,3 +1,5 @@
+using AirbaseBakery.Core.Cart;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel.DataAnnotations;
 
 namespace AirbaseBakery.Core.Models;
@@ -36,36 +38,14 @@ public class Product
     /// <summary>Discounted price in cents for each additional roll after <see cref="RollingPriceStartQuantity"/>.</summary>
     public int? RollingAdditionalPriceCents { get; set; }
 
-    public bool HasRollingPricing(DateOnly date) =>
-        RollingPriceStartQuantity is >= 1 &&
-        RollingAdditionalPriceCents is > 0 &&
-        RollingAdditionalPriceCents < GetPriceCents(date);
-
-    public long CalculateLineTotalCents(int quantity, DateOnly date)
-    {
-        if (quantity <= 0)
-        {
-            return 0;
-        }
-
-        int basePrice = GetPriceCents(date);
-        if (!HasRollingPricing(date) || quantity <= RollingPriceStartQuantity!.Value)
-        {
-            return (long)basePrice * quantity;
-        }
-
-        int baseQty = RollingPriceStartQuantity.Value;
-        int extraQty = quantity - baseQty;
-        return (long)basePrice * baseQty + (long)RollingAdditionalPriceCents!.Value * extraQty;
-    }
-
-    public long CalculateSavingsCents(int quantity, DateOnly date) =>
-        Math.Max(0, (long)GetPriceCents(date) * Math.Max(0, quantity) - CalculateLineTotalCents(quantity, date));
-
     public int? UnitCostCents { get; set; }
 
     /// <summary>Fewest rolls of this flavour a customer can order (at least 1).</summary>
     public int MinimumQuantity { get; set; } = 1;
+
+    /// <summary><see cref="MinimumQuantity"/>, always an amount a cart can hold.</summary>
+    [NotMapped]
+    public int SmallestOrder => Math.Clamp(MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
 
     /// <summary>Only sold in multiples of this: 2 means 2, 4, 6. <see cref="MinimumQuantity"/> is always one of them.</summary>
     public int QuantityStep { get; set; } = 1;

@@ -67,8 +67,7 @@ public class CustomRequestsModel(
     public int QuotedCount { get; private set; }
     public int PaidCount { get; private set; }
     public int ClosedCount { get; private set; }
-    public List<NextOrderRequest> TallyRequests { get; private set; } = [];
-    public List<(string ProductName, int TotalRolls, int RequesterCount)> TallySummary { get; private set; } = [];
+    public BakeRequests Tally { get; private set; } = new([], []);
 
     public class CatalogBakeInput
     {
@@ -85,7 +84,6 @@ public class CustomRequestsModel(
         public DateOnly? ApprovedPickupDate { get; set; }
         public string? StartTime { get; set; } = "10:00";
         public string? EndTime { get; set; } = "12:00";
-        public string? ApprovedPickupWindow { get; set; }
 
         [StringLength(200)]
         public string? Location { get; set; }
@@ -216,36 +214,89 @@ public class CustomRequestsModel(
             return RedirectToPage(new { tab = TabForStatus(req.Status) });
         }
 
+        await CheckQuotePickupAsync(cancellationToken);
+        if (QuoteInput.OwnerResponse.TrimToNull() is { Length: > 2000 })
+        {
+            ModelState.AddModelError("QuoteInput.OwnerResponse", "Message must be 2,000 characters or fewer.");
+        }
+
+        List<OrderItem> orderItems = await ReadQuoteItemsAsync(cancellationToken);
+
+        if (!ModelState.IsValid)
+        {
+            Tab = TabNew;
+            ReviewId = req.Id;
+            await ResolveActiveTabAsync(cancellationToken);
+            await LoadAsync(cancellationToken);
+            PadQuoteLines();
+            CatalogInput = new CatalogBakeInput { RequestId = req.Id };
+            return Page();
+        }
+
+        DateTimeOffset now = clock.GetUtcNow();
+        string customerId = !string.IsNullOrWhiteSpace(req.CustomerId)
+            ? req.CustomerId
+            : Order.GuestPrefix + req.Email.Trim().ToLowerInvariant();
+
+        var order = new Order
+        {
+            CustomerId = customerId,
+            PickupDate = QuoteInput.ApprovedPickupDate!.Value,
+            CreatedAt = now,
+            PaymentStatus = PaymentStatuses.Pending,
+            FulfillmentStatus = FulfillmentStatuses.Pending,
+            IsCustomOrder = true,
+            CustomRequestId = req.Id,
+            CustomerNotes = Clip(req.Description.TrimToNull(), 4000),
+            Items = orderItems
+        };
+
+        string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+        req.Status = CustomRequestStatuses.Quoted;
+        req.Order = order;
+        req.ApprovedPickupDate = QuoteInput.ApprovedPickupDate!.Value;
+        req.ApprovedPickupWindow = PickupHours.Between(QuoteInput.StartTime, QuoteInput.EndTime);
+        req.ApprovedPickupLocation = QuoteInput.Location.TrimToNull();
+        req.ApprovedPickupInstructions = QuoteInput.Instructions.TrimToNull();
+        req.ServiceFeeCents = orderItems.Find(i => i.ProductName == OrderItem.ServiceFeeName && i.IsFee)?.UnitPriceCents;
+        req.PaymentCutoffDate = QuoteInput.PaymentCutoffDate;
+        req.OwnerResponse = QuoteInput.OwnerResponse.TrimToNull();
+        req.QuotedAt = now;
+        req.QuoteToken = token;
+        req.HandledAt = now;
+        if (!await SaveQuoteAsync(req, cancellationToken))
+        {
+            return RedirectToPage(new { tab = TabQuoted });
+        }
+
+        db.ChangeTracker.AcceptAllChanges();
+        string quoteUrl = GetQuoteUrl(token);
+        bool emailed = await notifications.SendCustomQuoteToCustomerAsync(req.Id, quoteUrl, CancellationToken.None); // saved, so it goes out even if she closed the page
+
+        TellAboutQuote(emailed, req, order);
+
+        // To this customer's card, or the first payment link on the page would be someone else's.
+        return RedirectToPage(null, null, new { tab = TabQuoted }, $"request-{req.Id}");
+    }
+
+    /// <summary>The day, hours and place they pick up, and by when they have to pay.</summary>
+    private async Task CheckQuotePickupAsync(CancellationToken cancellationToken)
+    {
         if (QuoteInput.ApprovedPickupDate is null)
         {
             ModelState.AddModelError("QuoteInput.ApprovedPickupDate", "Choose an approved pickup date.");
         }
 
-        string? resolvedWindow = QuoteInput.ApprovedPickupWindow.TrimToNull();
-        if (resolvedWindow is null)
+        if (PickupHours.EndTooSoon(QuoteInput.StartTime, QuoteInput.EndTime))
         {
-            if (TimeOnly.TryParseExact(QuoteInput.StartTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly st) &&
-                TimeOnly.TryParseExact(QuoteInput.EndTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly et) &&
-                et <= st)
-            {
-                ModelState.AddModelError("QuoteInput.EndTime", "Pickup end time must be after start time.");
-            }
-            else
-            {
-                resolvedWindow = PickupHours.Between(QuoteInput.StartTime, QuoteInput.EndTime);
-            }
-        }
-        else if (resolvedWindow.Length > 120)
-        {
-            ModelState.AddModelError("QuoteInput.ApprovedPickupWindow", "Pickup window must be 120 characters or fewer.");
+            ModelState.AddModelError("QuoteInput.EndTime", PickupHours.EndsTooSoon);
         }
 
         // On one of the bakery's own dates the place is already known.
-        string? place = QuoteInput.Location.TrimToNull();
-        string? instructions = QuoteInput.Instructions.TrimToNull();
+        (string? place, string? instructions) = (QuoteInput.Location.TrimToNull(), QuoteInput.Instructions.TrimToNull());
         if ((place is null || instructions is null) && QuoteInput.ApprovedPickupDate is { } day)
         {
-            bool isPickupDate = await db.PickupDays.AnyAsync(d => d.Date == day);
+            bool isPickupDate = await db.PickupDays.AnyAsync(d => d.Date == day, cancellationToken);
             if (place is null && !isPickupDate)
             {
                 ModelState.AddModelError("QuoteInput.Location", $"{Format.LongDate(day)} isn't one of your pickup dates, so say where they pick up.");
@@ -284,13 +335,11 @@ public class CustomRequestsModel(
                 ModelState.AddModelError("QuoteInput.PaymentCutoffDate", "Pay by has to be on or before the pickup date.");
             }
         }
+    }
 
-        string? ownerResponse = QuoteInput.OwnerResponse.TrimToNull();
-        if (ownerResponse is { Length: > 2000 })
-        {
-            ModelState.AddModelError("QuoteInput.OwnerResponse", "Message must be 2,000 characters or fewer.");
-        }
-
+    /// <summary>What goes on the order: the bakes, anything else, and the service fee.</summary>
+    private async Task<List<OrderItem>> ReadQuoteItemsAsync(CancellationToken cancellationToken)
+    {
         List<QuoteLineInput> rawLines = (QuoteInput.Lines ?? [])
             .Take(MaxQuoteLines)
             .Where(l => l.ProductId.HasValue || l.NotABake.TrimToNull() is not null || l.Quantity.HasValue || l.UnitPrice.HasValue)
@@ -311,7 +360,7 @@ public class CustomRequestsModel(
             .Where(p => requestedProductIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, cancellationToken);
 
-        var orderItems = new List<OrderItem>();
+        var items = new List<OrderItem>();
         for (int idx = 0; idx < rawLines.Count; idx++)
         {
             QuoteLineInput line = rawLines[idx];
@@ -348,7 +397,7 @@ public class CustomRequestsModel(
 
             int unitPriceCents = Format.Cents(effectivePrice);
             int qty = line.Quantity.Value;
-            orderItems.Add(new OrderItem
+            items.Add(new OrderItem
             {
                 ProductId = product?.Id,
                 ProductName = itemName,
@@ -360,7 +409,6 @@ public class CustomRequestsModel(
             });
         }
 
-        int? serviceFeeCents = null;
         if (QuoteInput.ServiceFee is { } rawFee && rawFee != 0m)
         {
             if (rawFee < 0m || rawFee > 10000m)
@@ -369,69 +417,31 @@ public class CustomRequestsModel(
             }
             else
             {
-                serviceFeeCents = Format.Cents(rawFee);
-                orderItems.Add(new OrderItem
+                int cents = Format.Cents(rawFee);
+                items.Add(new OrderItem
                 {
                     ProductId = null,
                     ProductName = OrderItem.ServiceFeeName,
                     Quantity = 1,
-                    UnitPriceCents = serviceFeeCents.Value,
-                    LineTotalCents = serviceFeeCents.Value,
+                    UnitPriceCents = cents,
+                    LineTotalCents = cents,
                     UnitCostCents = null,
                     IsFee = true
                 });
             }
         }
 
-        if (orderItems.Sum(i => i.GetLineTotalCents()) < 50 && ModelState.IsValid)
+        if (items.Sum(i => i.GetLineTotalCents()) < 50 && ModelState.IsValid)
         {
             ModelState.AddModelError("QuoteInput.Lines", "Total order amount must be at least $0.50.");
         }
 
-        if (!ModelState.IsValid)
-        {
-            Tab = TabNew;
-            ReviewId = req.Id;
-            await ResolveActiveTabAsync(cancellationToken);
-            await LoadAsync(cancellationToken);
-            PadQuoteLines();
-            CatalogInput = new CatalogBakeInput { RequestId = req.Id };
-            return Page();
-        }
+        return items;
+    }
 
-        DateTimeOffset now = clock.GetUtcNow();
-        string customerId = !string.IsNullOrWhiteSpace(req.CustomerId)
-            ? req.CustomerId
-            : "guest:" + req.Email.Trim().ToLowerInvariant();
-
-        var order = new Order
-        {
-            CustomerId = customerId,
-            PickupDate = QuoteInput.ApprovedPickupDate!.Value,
-            CreatedAt = now,
-            PaymentStatus = PaymentStatuses.Pending,
-            FulfillmentStatus = FulfillmentStatuses.Pending,
-            IsCustomOrder = true,
-            CustomRequestId = req.Id,
-            CustomerNotes = Clip(req.Description.TrimToNull(), 4000),
-            Items = orderItems
-        };
-
-        string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-        req.Status = CustomRequestStatuses.Quoted;
-        req.Order = order;
-        req.ApprovedPickupDate = QuoteInput.ApprovedPickupDate!.Value;
-        req.ApprovedPickupWindow = resolvedWindow;
-        req.ApprovedPickupLocation = place;
-        req.ApprovedPickupInstructions = instructions;
-        req.ServiceFeeCents = serviceFeeCents;
-        req.PaymentCutoffDate = QuoteInput.PaymentCutoffDate;
-        req.OwnerResponse = ownerResponse;
-        req.QuotedAt = now;
-        req.QuoteToken = token;
-        req.HandledAt = now;
-        // The order and the request are saved together, and only once however often the button is pressed.
-        bool saved = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+    /// <summary>The order and the request are saved together, and only once however often the button is pressed.</summary>
+    private Task<bool> SaveQuoteAsync(CustomRequest req, CancellationToken cancellationToken) =>
+        db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
             await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             if (await db.CustomRequests.Where(r => r.Id == req.Id && r.Status == CustomRequestStatuses.New)
@@ -444,20 +454,6 @@ public class CustomRequestsModel(
             await transaction.CommitAsync(cancellationToken);
             return true;
         });
-        if (!saved)
-        {
-            return RedirectToPage(new { tab = TabQuoted });
-        }
-
-        db.ChangeTracker.AcceptAllChanges();
-        string quoteUrl = GetQuoteUrl(token);
-        bool emailed = await notifications.SendCustomQuoteToCustomerAsync(req.Id, quoteUrl, CancellationToken.None); // saved, so it goes out even if she closed the page
-
-        TellAboutQuote(emailed, req, order);
-
-        // To this customer's card, or the first payment link on the page would be someone else's.
-        return RedirectToPage(null, null, new { tab = TabQuoted }, $"request-{req.Id}");
-    }
 
     public async Task<IActionResult> OnPostDeclineAsync(
         int requestId,
@@ -674,24 +670,7 @@ public class CustomRequestsModel(
 
         if (ActiveTab == TabTally)
         {
-            TallyRequests = await db.NextOrderRequests.AsNoTracking()
-                .Include(r => r.Items)
-                .ThenInclude(i => i.Product)
-                .Include(r => r.TargetPickupDay)
-                .Where(r => r.ArchivedAt == null)
-                .OrderByDescending(r => r.Id)
-                .ToListAsync(cancellationToken);
-
-            TallySummary = TallyRequests
-                .SelectMany(r => r.Items)
-                .GroupBy(i => i.Product.Name)
-                .Select(g => (
-                    ProductName: g.Key,
-                    TotalRolls: g.Sum(x => x.Quantity),
-                    RequesterCount: g.Select(x => x.NextOrderRequestId).Distinct().Count()))
-                .OrderByDescending(x => x.TotalRolls)
-                .ThenBy(x => x.ProductName)
-                .ToList();
+            Tally = await BakeRequests.AllAsync(db, cancellationToken);
         }
 
         IQueryable<CustomRequest> query = db.CustomRequests.AsNoTracking()

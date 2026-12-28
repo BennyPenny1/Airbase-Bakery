@@ -8,22 +8,7 @@
 
 @if (Model.Cart.Pickups.Count > 0)
 {
-    <nav class="checkout-steps" aria-label="Checkout progress">
-        <a class="checkout-step is-done text-decoration-none" asp-page="/Catalog">
-            <span class="checkout-step-num"><icon name="check" size="12"/></span>
-            <span>Pick date &amp; bakes</span>
-        </a>
-        <icon name="chevron-right" size="14"/>
-        <span class="checkout-step is-active" aria-current="step">
-            <span class="checkout-step-num">2</span>
-            <span>Review cart</span>
-        </span>
-        <icon name="chevron-right" size="14"/>
-        <span class="checkout-step">
-            <span class="checkout-step-num">3</span>
-            <span>Payment</span>
-        </span>
-    </nav>
+    <partial name="_CheckoutSteps" model="2"/>
 }
 
 <h1 class="m-text-2 mb-4">Your cart</h1>

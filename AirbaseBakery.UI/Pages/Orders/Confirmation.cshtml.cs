@@ -228,19 +228,14 @@ public class ConfirmationModel(
     /// </summary>
     private async Task JoinAccountAsync(Order order, CancellationToken cancellationToken)
     {
-        string? email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name;
+        string? email = User.Email();
         if (!order.IsGuest || order.PaymentStatus == PaymentStatuses.Refunding || guest.AccountId is not { } account ||
             !string.Equals(email?.Trim(), order.GuestEmail, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        order.CustomerId = account;
-        order.GuestName = order.GuestEmail = null; // from now on the account says who they are
-        await db.SaveChangesAsync(cancellationToken);
-        await db.Conversations.Where(c => c.OrderId == order.Id && c.CustomerId == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.CustomerId, account), cancellationToken);
-        await Loyalty.SyncOrderAsync(db, order.Id, DateTimeOffset.UtcNow, cancellationToken);
+        await GuestOrders.JoinAsync(db, order, null, account, cancellationToken);
         Key = null;
     }
 }

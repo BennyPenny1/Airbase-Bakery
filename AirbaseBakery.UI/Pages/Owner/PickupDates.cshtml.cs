@@ -33,8 +33,7 @@ public class PickupDatesModel(
 
     public sealed record CallOffPlan(DateOnly Date, int Orders, long Cents, int Unpaid);
 
-    public int NextOrderTallyCount { get; private set; }
-    public List<(string ProductName, int TotalRolls, int RequesterCount)> DemandSummary { get; private set; } = [];
+    public BakeRequests Requests { get; private set; } = new([], []);
 
     public PickupDateStatus Status { get; private set; } = null!;
 
@@ -54,18 +53,7 @@ public class PickupDatesModel(
         Upcoming = all.Where(d => d.PickupDay.Date >= Today).OrderBy(d => d.PickupDay.Date).ToList();
         Past = all.Where(d => d.PickupDay.Date < Today).OrderByDescending(d => d.PickupDay.Date).ToList();
 
-        List<NextOrderRequest> tally = await db.NextOrderRequests.AsNoTracking()
-            .Include(r => r.Items)
-            .ThenInclude(i => i.Product)
-            .Where(r => r.ArchivedAt == null && r.TargetPickupDayId == null)
-            .ToListAsync();
-        NextOrderTallyCount = tally.Count;
-        DemandSummary = tally.SelectMany(r => r.Items)
-            .GroupBy(i => i.Product.Name)
-            .Select(g => (ProductName: g.Key, TotalRolls: g.Sum(x => x.Quantity), RequesterCount: g.Select(x => x.NextOrderRequestId).Distinct().Count()))
-            .OrderByDescending(x => x.TotalRolls)
-            .ThenBy(x => x.ProductName)
-            .ToList();
+        Requests = await BakeRequests.ForNextDateAsync(db);
     }
 
     public async Task<IActionResult> OnPostToggleOrdersClosedAsync(int id, bool? closed = null)
@@ -231,8 +219,7 @@ public class PickupDatesModel(
     private IQueryable<CustomRequest> UnpaidQuotes(DateOnly date) => db.CustomRequests.Where(r =>
         r.Status == CustomRequestStatuses.Quoted && r.Order!.PickupDate == date && r.Order.PaymentStatus == PaymentStatuses.Pending);
 
-    private IQueryable<Order> ToRefund(DateOnly date) => db.Orders.Where(o =>
-        o.PickupDate == date && o.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(o.FulfillmentStatus));
+    private IQueryable<Order> ToRefund(DateOnly date) => db.Orders.ToHandOver().Where(o => o.PickupDate == date);
 
     public async Task<IActionResult> OnPostTogglePublishAsync(int id, bool? show = null)
     {

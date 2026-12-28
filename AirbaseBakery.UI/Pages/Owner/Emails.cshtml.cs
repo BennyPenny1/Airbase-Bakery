@@ -300,7 +300,7 @@ public class EmailsModel(
 
     private string OwnInbox() => emailOptions.Value.Owner is { Length: > 0 } inbox
         ? inbox
-        : User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name ?? string.Empty;
+        : User.Email() ?? string.Empty;
 
     private void RequirePickupForPaidCustomers()
     {

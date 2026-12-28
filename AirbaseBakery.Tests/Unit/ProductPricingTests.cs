@@ -1,3 +1,4 @@
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.Core.Models;
 
 namespace AirbaseBakery.Tests;
@@ -69,6 +70,9 @@ public class ProductPricingTests
         product.GetPriceCents(Start).Should().Be(500);
     }
 
+    private static PickupDayItemSnapshot OnADay(Product product) =>
+        new(new PickupDayItem { Product = product }, product, product.GetPriceCents(Start), product.IsSaleActive(Start), 0, null, null, 100);
+
     private static Product WithRollingPricing(int priceCents = 500, int startQty = 4, int extraCents = 350) =>
         new()
         {
@@ -90,9 +94,9 @@ public class ProductPricingTests
     {
         Product product = WithRollingPricing();
 
-        product.HasRollingPricing(Start).Should().BeTrue();
-        product.CalculateLineTotalCents(quantity, Start).Should().Be(expectedTotal);
-        product.CalculateSavingsCents(quantity, Start).Should().Be(expectedSavings);
+        OnADay(product).HasRollingPricing.Should().BeTrue();
+        OnADay(product).CalculateLineTotalCents(quantity).Should().Be(expectedTotal);
+        OnADay(product).CalculateSavingsCents(quantity).Should().Be(expectedSavings);
     }
 
     [TestCase(null, 350)]
@@ -112,9 +116,9 @@ public class ProductPricingTests
             RollingAdditionalPriceCents = extraCents,
         };
 
-        product.HasRollingPricing(Start).Should().BeFalse();
-        product.CalculateLineTotalCents(6, Start).Should().Be(3000);
-        product.CalculateSavingsCents(6, Start).Should().Be(0);
+        OnADay(product).HasRollingPricing.Should().BeFalse();
+        OnADay(product).CalculateLineTotalCents(6).Should().Be(3000);
+        OnADay(product).CalculateSavingsCents(6).Should().Be(0);
     }
 
     [Test]
@@ -126,15 +130,15 @@ public class ProductPricingTests
         product.SaleEndDate = End;
 
         // Active sale ($4.00) still above rolling extra ($3.50): 4 * 400 + 2 * 350 = 2300, saving 100 vs 6 * 400.
-        product.HasRollingPricing(Start).Should().BeTrue();
-        product.CalculateLineTotalCents(6, Start).Should().Be(2300);
-        product.CalculateSavingsCents(6, Start).Should().Be(100);
+        OnADay(product).HasRollingPricing.Should().BeTrue();
+        OnADay(product).CalculateLineTotalCents(6).Should().Be(2300);
+        OnADay(product).CalculateSavingsCents(6).Should().Be(100);
 
         // If sale price ($3.00) is lower than rolling extra ($3.50), rolling pricing does not apply.
         product.SalePriceCents = 300;
-        product.HasRollingPricing(Start).Should().BeFalse();
-        product.CalculateLineTotalCents(6, Start).Should().Be(1800);
-        product.CalculateSavingsCents(6, Start).Should().Be(0);
+        OnADay(product).HasRollingPricing.Should().BeFalse();
+        OnADay(product).CalculateLineTotalCents(6).Should().Be(1800);
+        OnADay(product).CalculateSavingsCents(6).Should().Be(0);
     }
 
     [Test]

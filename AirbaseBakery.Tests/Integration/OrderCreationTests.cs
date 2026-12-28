@@ -147,16 +147,24 @@ public class CartPricingTests
     [TearDown]
     public async Task TearDown() => await store.DisposeAsync();
 
+    private static readonly DateOnly Day = new(2099, 1, 2);
+
+    private async Task OnADayAsync(params Product[] bakes)
+    {
+        store.Db.PickupDays.Add(new PickupDay { Date = Day, IsPublished = true, Items = [.. bakes.Select(b => new PickupDayItem { Product = b })] });
+        await store.Db.SaveChangesAsync();
+    }
+
     [Test]
     public async Task TotalIsTheSumOfEveryLine()
     {
         var roll = new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, ImagePath = "roll.png", };
         var loaf = new Product { Name = "Loaf", PriceCents = 300, IsAvailable = true, ImagePath = "roll.png", };
         store.Db.Products.AddRange(roll, loaf);
-        await store.Db.SaveChangesAsync();
+        await OnADayAsync(roll, loaf);
 
         CartSummary summary = await new CartPricing(store.Db).PriceAsync(
-            new Dictionary<int, int> { [roll.Id] = 2, [loaf.Id] = 3, });
+            new Dictionary<int, int> { [roll.Id] = 2, [loaf.Id] = 3, }, Day);
 
         summary.TotalCents.Should().Be(2 * 425 + 3 * 300);
     }
@@ -166,9 +174,9 @@ public class CartPricingTests
     {
         var roll = new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, ImagePath = "roll.png", };
         store.Db.Products.Add(roll);
-        await store.Db.SaveChangesAsync();
+        await OnADayAsync(roll);
 
-        CartSummary summary = await new CartPricing(store.Db).PriceAsync(new Dictionary<int, int> { [roll.Id] = 500, });
+        CartSummary summary = await new CartPricing(store.Db).PriceAsync(new Dictionary<int, int> { [roll.Id] = 500, }, Day);
 
         summary.Lines.Should().ContainSingle().Which.Quantity.Should().Be(CartLimits.MaxQuantityPerProduct);
         summary.TotalCents.Should().Be(CartLimits.MaxQuantityPerProduct * 425);
@@ -180,11 +188,11 @@ public class CartPricingTests
         var roll = new Product { Name = "Roll", PriceCents = 425, IsAvailable = true, ImagePath = "roll.png", };
         var hidden = new Product { Name = "Hidden", PriceCents = 100, IsAvailable = false, };
         store.Db.Products.AddRange(roll, hidden);
-        await store.Db.SaveChangesAsync();
+        await OnADayAsync(roll);
         const int unknownId = 9999;
 
         CartSummary summary = await new CartPricing(store.Db).PriceAsync(
-            new Dictionary<int, int> { [roll.Id] = 1, [hidden.Id] = 1, [unknownId] = 1, });
+            new Dictionary<int, int> { [roll.Id] = 1, [hidden.Id] = 1, [unknownId] = 1, }, Day);
 
         summary.Lines.Should().ContainSingle().Which.ProductId.Should().Be(roll.Id);
         summary.UnavailableProductIds.Should().BeEquivalentTo([hidden.Id, unknownId,]);
