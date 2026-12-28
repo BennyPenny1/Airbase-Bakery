@@ -147,7 +147,7 @@ public class LoyaltyTests
         Text(await (await CheckoutAsync(lee, mine.Code)).Content.ReadAsStringAsync()).Should().Contain("reserved for specific customers");
 
         await kim.AddToCartAsync(roll, 3);
-        Text(await kim.GetStringAsync("/Cart")).Should().Contain("Your rewards").And.Contain("Use it");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("Promos & rewards").And.Contain("1 saved");
         (await CheckoutAsync(kim, mine.Code)).StatusCode.Should().Be(HttpStatusCode.Redirect);
         Order order = await factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync());
         order.Should().Match<Order>(o => o.IsReward && o.DiscountCents == 500 && o.TotalCents == 1000 && o.PromoName == "A free roll");
@@ -155,7 +155,7 @@ public class LoyaltyTests
 
         (await MineAsync()).TimesUsed.Should().Be(1);
         await kim.AddToCartAsync(roll, 3);
-        Text(await kim.GetStringAsync("/Cart")).Should().NotContain("Use it").And.Contain("One offer per pickup date");
+        Text(await kim.GetStringAsync("/Cart")).Should().NotContain("1 saved").And.Contain("One offer per pickup date");
         Text(await (await CheckoutAsync(kim, mine.Code)).Content.ReadAsStringAsync()).Should().Contain("usage limit");
 
         string money = Text(await owner.GetStringAsync("/Owner/Financials"));
@@ -285,7 +285,7 @@ public class LoyaltyTests
 
         // In one press from the cart.
         await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date }, $"/Cart?handler=Reward&rewardId={reward}");
-        Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$5.00").And.Contain("Take it off");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("−$5.00").And.Contain("name=\"count\" value=\"1\"");
         PromoCode mine = await MineAsync();
         await CheckoutAsync(kim, mine.Code);
         await PayAsync(1, 500);
@@ -397,6 +397,126 @@ public class LoyaltyTests
 
     private Task<Order> LastOrderAsync() => factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).OrderByDescending(o => o.Id).FirstAsync());
 
+    private Task<HttpResponseMessage> UseAsync(HttpClient client, int count, string date = Date, bool switchOffer = false) =>
+        client.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = date, ["SwitchOffer"] = switchOffer ? "true" : "false" }, $"/Cart?handler=Reward&rewardId=1&count={count}");
+
+    private Task<List<PromoCode>> AllMineAsync() => factory.QueryDbAsync(db => db.PromoCodes.Where(p => p.RewardId != null).OrderBy(p => p.Id).ToListAsync());
+
+    [Test]
+    public async Task FreeRollsAreSavedUpAndUsedTogetherOnOneOrder()
+    {
+        await SetUpProgramAsync();
+        (HttpClient kim, string id) = await CustomerAsync();
+        await GiveAsync(id, 190);
+        await kim.PostEmptyFormAsync("/Rewards", "/Rewards?handler=Claim&id=1");
+        await kim.PostEmptyFormAsync("/Rewards", "/Rewards?handler=Claim&id=1");
+        Text(await kim.GetStringAsync("/Rewards")).Should().Contain("2 free rolls");
+        await kim.AddToCartAsync(roll, 4);
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("2 saved, then 60 crumbs each");
+
+        // Two saved ones and one more for points, all on one code.
+        await UseAsync(kim, 3);
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("3 free rolls").And.Contain("−$15.00");
+        (await BalanceAsync(id)).Ready.Should().Be(10);
+        PromoCode three = (await AllMineAsync()).Single();
+        three.Should().Match<PromoCode>(p => p.FreeQuantity == 3 && p.RewardPoints == 180);
+        await CheckoutAsync(kim, three.Code);
+        (await LastOrderAsync()).Should().Match<Order>(o => o.IsReward && o.DiscountCents == 1500 && o.TotalCents == 500 && o.PromoName == "3 free rolls");
+        await PayAsync(1, 500);
+        Text(await owner.GetStringAsync($"{Page}?tab=customers")).Should().MatchRegex(@"Rewards used</dt><dd[^>]*>3 <small[^>]*>took off \$15\.00");
+
+        // Cancelled, all three come back, and they can be used apart. No points are lost on the way.
+        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Refund&id=1");
+        await kim.AddToCartAsync(roll, 4);
+        await UseAsync(kim, 1);
+        (await AllMineAsync()).Select(p => (p.FreeQuantity, p.RewardPoints)).Should().Equal((1, 60), (2, 120));
+        foreach (PromoCode mine in await AllMineAsync())
+        {
+            await kim.PostEmptyFormAsync("/Rewards", $"/Rewards?handler=Return&id={mine.Id}");
+        }
+
+        (await BalanceAsync(id)).Ready.Should().Be(190);
+    }
+
+    [Test]
+    public async Task FreeRollsAreNeverWastedOrPaidForTwice()
+    {
+        await SetUpProgramAsync();
+        (HttpClient kim, string id) = await CustomerAsync();
+        await GiveAsync(id, 200);
+        await kim.AddToCartAsync(roll, 2);
+        await UseAsync(kim, 3);
+        (await BalanceAsync(id)).Ready.Should().Be(80, "two bakes can only use two");
+
+        // One bake less: one goes back to being saved.
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["pickupDate"] = Date, ["productId"] = $"{roll}", ["quantity"] = "1" }, "/Cart?handler=Update");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("2 saved").And.Contain("name=\"count\" value=\"1\"");
+        (await AllMineAsync()).Select(p => p.FreeQuantity).Should().Equal(1, 1);
+
+        // In a checkout they left, then changed their mind in the cart.
+        await kim.AddToCartAsync(roll, 3);
+        await CheckoutAsync(kim, (await AllMineAsync())[0].Code);
+        await UseAsync(kim, 2);
+        (await BalanceAsync(id)).Ready.Should().Be(80);
+        (await AllMineAsync()).Select(p => p.FreeQuantity).Should().Equal(2);
+        (await LastOrderAsync()).PaymentStatus.Should().Be(PaymentStatuses.Expired);
+
+        // None takes them off, and they stay theirs.
+        await UseAsync(kim, 0);
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("name=\"count\" value=\"0\"").And.Contain("2 saved");
+    }
+
+    [Test]
+    public async Task TwoPressesAtOnceCantUseAFreeRollTwice()
+    {
+        await SetUpProgramAsync();
+        (_, string id) = await CustomerAsync();
+        await GiveAsync(id, 120);
+        using IServiceScope a = factory.Services.CreateScope(), b = factory.Services.CreateScope();
+        await Task.WhenAll(
+            Task.Run(() => a.ServiceProvider.GetRequiredService<Loyalty>().TakeAsync(id, 1, 2)),
+            Task.Run(() => b.ServiceProvider.GetRequiredService<Loyalty>().TakeAsync(id, 1, 2)));
+
+        (await AllMineAsync()).Sum(p => p.FreeQuantity).Should().Be(2);
+        (await BalanceAsync(id)).Ready.Should().Be(0);
+        await FluentActions.Awaiting(() => a.ServiceProvider.GetRequiredService<Loyalty>().TakeAsync(id, 1, 3)).Should().ThrowAsync<ArgumentException>().WithMessage("You need 60 crumbs more*");
+    }
+
+    [Test]
+    public async Task AFreeRollCanBecomeTwoWhenAddingToAnOrder()
+    {
+        await SetUpProgramAsync();
+        (HttpClient kim, string id) = await CustomerAsync();
+        await GiveAsync(id, 180);
+        await kim.AddToCartAsync(roll, 2);
+        await UseAsync(kim, 1);
+        await CheckoutAsync(kim, (await AllMineAsync())[0].Code);
+        await PayAsync(1, 500);
+
+        await kim.AddToCartAsync(roll, 2);
+        await UseAsync(kim, 2, switchOffer: true);
+        await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date, ["PromoCode"] = (await AllMineAsync())[1].Code, ["SwitchOffer"] = "true" }, "/Cart?handler=Checkout");
+        (await LastOrderAsync()).Should().Match<Order>(o => o.Id == 2 && o.DiscountCents == 1000 && o.TotalCents == 500);
+    }
+
+    [Test]
+    public async Task ARefundMakesRoomOnALimitedCode()
+    {
+        await factory.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(new PromoCode { Code = "FIRST1", PercentOff = 10, MaxUses = 1, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        (HttpClient kim, _) = await CustomerAsync();
+        await kim.AddToCartAsync(roll, 2);
+        await CheckoutAsync(kim, "FIRST1");
+        await PayAsync(1, 900);
+        (await factory.QueryDbAsync(db => db.PromoCodes.SingleAsync())).TimesUsed.Should().Be(1);
+
+        await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Refund&id=1");
+        (await factory.QueryDbAsync(db => db.PromoCodes.SingleAsync())).TimesUsed.Should().Be(0);
+    }
+
     [Test]
     public async Task AFreeRollMovesToACheaperBakeAddedLater()
     {
@@ -439,7 +559,7 @@ public class LoyaltyTests
         int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
         await kim.AddToCartAsync(roll, 2);
         string cart = Text(await kim.GetStringAsync("/Cart"));
-        cart.Should().Contain("One offer per pickup date").And.Contain("You already used A free roll for").And.NotContain("Use 60 crumbs").And.Contain("Switch to another code");
+        cart.Should().Contain("One offer per pickup date").And.Contain("You already used A free roll for").And.Contain("Switch to another offer");
 
         // Nor by sending the form anyway, and no points are spent on it.
         await CheckoutAsync(kim, "SAVE15");

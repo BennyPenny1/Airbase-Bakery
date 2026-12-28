@@ -40,7 +40,7 @@
                 <p class="club-card__balance"><strong class="tabular-nums">@Model.Balance.Ready.ToString("N0")</strong> @(Model.Balance.Ready == 1 ? club.PointName : club.PointsName)</p>
                 @if (next is not null)
                 {
-                    <p class="club-card__lead">@(toGo > 0 ? $"Next: {next.DisplayName}, {toGo:N0} to go" : $"Enough for: {next.DisplayName}")</p>
+                    <p class="club-card__lead">@(toGo > 0 ? $"Next: {next.DisplayName}, {toGo:N0} to go" : $"Enough for: {(next.Stacks ? next.Named(Model.Balance.Ready / Math.Max(1, next.Points)) : next.DisplayName)}")</p>
                 }
                 @if (Model.Balance.Coming > 0)
                 {
@@ -64,11 +64,11 @@
     <section class="mb-5" aria-labelledby="mine-heading">
         <h2 id="mine-heading" class="h3 mb-3">Ready to use</h2>
         <ul class="club-list">
-            @foreach (PromoCode mine in Model.Unused)
+            @foreach ((string name, PromoCode mine) in Model.Ready)
             {
                 <li class="club-ticket">
                     <div class="min-w-0">
-                        <h3 class="club-list__name">@mine.DisplayName</h3>
+                        <h3 class="club-list__name">@name</h3>
                         <p class="mb-0">@OfferText.Terms(mine, Model.Bakes, Model.Today)</p>
                     </div>
                     <div class="club-list__do">

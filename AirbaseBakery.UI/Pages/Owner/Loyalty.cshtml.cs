@@ -158,7 +158,7 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         LoyaltyReward? roll = saved.FirstOrDefault(r => r is { Kind: PromoKinds.FreeBake, FreeQuantity: 1, BakeIds.Count: 0, MinimumCents: null, IsActive: true });
         if (roll is null)
         {
-            db.LoyaltyRewards.Add(roll = new LoyaltyReward { FreeQuantity = 1, Title = "A free roll" });
+            db.LoyaltyRewards.Add(roll = new LoyaltyReward { FreeQuantity = 1, Title = LoyaltyReward.FreeRoll });
         }
 
         roll.Points = points;
@@ -233,10 +233,13 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         // A free roll that moved to a cheaper bake cost less than it first took off.
         long changes = (await db.Orders.AsNoTracking().Include(o => o.Items)
             .Where(o => !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Paid && o.Items.Any(i => i.IsFee)).ToListAsync(cancellationToken)).Sum(o => o.RewardBackCents);
+        // Several free rolls on one order are on one code.
+        Dictionary<string, int> together = await db.PromoCodes.AsNoTracking().Where(p => p.RewardId != null && p.BuyQuantity == null && p.FreeQuantity > 1)
+            .ToDictionaryAsync(p => p.Code, p => p.FreeQuantity!.Value, cancellationToken);
         Now = new Totals(
             balances.Values.Count(b => b.Ready + b.Coming > 0),
             balances.Values.Sum(b => (long)b.Ready + b.Coming),
-            used.Count,
+            used.Sum(o => o.PromoCode is { } code ? together.GetValueOrDefault(code, 1) : 1),
             used.Sum(o => o.PromoCostCents) - changes,
             counted.Sum(o => o.KeptCents));
 

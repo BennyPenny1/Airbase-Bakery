@@ -29,7 +29,12 @@ public class RewardsModel(Loyalty loyalty, StoreDbContext db, StoreCalendar cale
         Open.FirstOrDefault(r => r.Points > Balance.Ready) ?? Open.LastOrDefault();
 
     /// <summary>What there is to save up for: not what they have already or can't have again.</summary>
-    private IEnumerable<LoyaltyReward> Open => Rewards.Where(r => !UsedUp.Contains(r.Id) && Unused.All(u => u.RewardId != r.Id));
+    private IEnumerable<LoyaltyReward> Open => Rewards.Where(r => !UsedUp.Contains(r.Id) && (r.Stacks || Unused.All(u => u.RewardId != r.Id)));
+
+    /// <summary>What they have ready, with free rolls counted together, and the last one, which is the one to change back.</summary>
+    public IEnumerable<(string Name, PromoCode Last)> Ready =>
+        Unused.GroupBy(u => Rewards.FirstOrDefault(r => r.Stacks && r.Matches(u)) is { } reward ? $"reward-{reward.Id}" : u.Code)
+            .Select(g => (Rewards.FirstOrDefault(r => r.Stacks && r.Matches(g.First())) is { } reward ? reward.Named(g.Sum(reward.CountIn)) : g.First().DisplayName, g.Last()));
 
     /// <summary>How far they are, from 0 to 100.</summary>
     public int Percent => Next is { Points: > 0 } next ? (int)Math.Clamp(Balance.Ready * 100L / next.Points, 0, 100) : 0;

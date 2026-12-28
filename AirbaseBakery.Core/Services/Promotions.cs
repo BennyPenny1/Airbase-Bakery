@@ -144,7 +144,16 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         return Off(promo, cart, Math.Min(prices.Take(count).Sum(), cart.TotalCents)) with { Hint = hint };
     }
 
-    private static List<CartLine> Eligible(PromoCode promo, IEnumerable<CartLine> lines) =>
+    /// <summary>How many free bakes this order can use without wasting one: never more than there are, or more than the cart comes to.</summary>
+    /// <param name="earlier">What they already ordered for the same date.</param>
+    public static int MostFree(OfferRules offer, CartSummary cart, IReadOnlyList<CartLine>? earlier = null)
+    {
+        long left = cart.TotalCents;
+        List<long> prices = Eligible(offer, cart.Lines).Concat(Eligible(offer, earlier ?? [])).SelectMany(l => l.UnitPrices()).Order().ToList();
+        return Math.Max(Math.Min(1, prices.Count), prices.TakeWhile(p => (left -= p) >= 0).Count());
+    }
+
+    private static List<CartLine> Eligible(OfferRules promo, IEnumerable<CartLine> lines) =>
         lines.Where(l => promo.BakeIds.Count == 0 || promo.BakeIds.Contains(l.ProductId)).ToList();
 
     private static List<(long Price, string Name)> Cheapest(IEnumerable<CartLine> lines) =>
@@ -344,8 +353,16 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             throw new ArgumentException($"Each pickup date gets one code or reward, and you already used one for {date.ToString("MMMM d", Us)}.");
         }
 
+        if (promo is { RewardId: not null, Kind: PromoKinds.FreeBake, FreeQuantity: > 1 } &&
+            MostFree(promo, cart, earlier.Lines) is > 0 and var most && most < promo.FreeQuantity)
+        {
+            throw new ArgumentException(TooMany(most)); // or the others would be used up for nothing
+        }
+
         return isSwitch ? await PriceSwitchAsync(promo, cart, earlier, cancellationToken) : Price(promo, cart, earlier.Lines);
     }
+
+    public static string TooMany(int most) => $"You can use {most} free {(most == 1 ? "roll" : "rolls")} on this order.";
 
     /// <summary>What a date's cart comes to, with its code if that works. The cart page says why it doesn't.</summary>
     public async Task<long> TotalAsync(string? customerId, string? code, CartSummary cart, DateOnly date, CancellationToken cancellationToken = default)

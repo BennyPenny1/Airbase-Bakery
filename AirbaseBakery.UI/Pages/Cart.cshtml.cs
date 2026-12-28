@@ -99,8 +99,42 @@ public class CartModel(
     /// <summary>Rewards they have and can use on one of these orders.</summary>
     public List<PromoCode> MyRewards { get; private set; } = [];
 
-    /// <summary>Rewards they have the points for.</summary>
-    public List<LoyaltyReward> CanGet { get; private set; } = [];
+    private List<LoyaltyReward> rewards = [];
+    private Dictionary<int, int> leftToGet = []; // for rewards with a limit per customer
+
+    /// <summary>A reward as one order's row shows it.</summary>
+    /// <param name="Have">How many they have already, without the ones on other orders in the cart.</param>
+    /// <param name="CanBuy">How many more they have the points for.</param>
+    /// <param name="Most">The most this order can use.</param>
+    /// <param name="On">How many are on this order now.</param>
+    public sealed record RewardRow(LoyaltyReward Reward, int Have, int CanBuy, int Most, int On);
+
+    /// <summary>The rewards they can use on this order.</summary>
+    public List<RewardRow> RewardsFor(CartPickup pickup)
+    {
+        HashSet<string> elsewhere = OnOtherDates(pickup.Date);
+        string? code = Promos.GetValueOrDefault(pickup.Date) is { Problem: null } promo ? promo.Code : null;
+        var rows = new List<RewardRow>();
+        foreach (LoyaltyReward reward in rewards)
+        {
+            List<PromoCode> mine = MyRewards.Where(m => reward.Matches(m) && !elsewhere.Contains(m.Code)).ToList();
+            int have = mine.Sum(reward.CountIn);
+            int canBuy = Club.IsOn ? Math.Min(Points.Ready / Math.Max(1, reward.Points), leftToGet.GetValueOrDefault(reward.Id, int.MaxValue)) : 0;
+            int most = reward.Stacks ? Math.Max(1, Promotions.MostFree(reward, pickup.Summary, Earlier.GetValueOrDefault(pickup.Date)?.Lines)) : 1;
+            most = (int)Math.Min(most, (long)have + canBuy);
+            if (most > 0)
+            {
+                rows.Add(new RewardRow(reward, have, canBuy, most, mine.FirstOrDefault(m => m.Code == code) is { } on ? reward.CountIn(on) : 0));
+            }
+        }
+
+        return rows;
+    }
+
+    /// <summary>Rewards they got before the owner changed what there is. Those still work, one at a time.</summary>
+    public IEnumerable<PromoCode> OldRewards => MyRewards.Where(m => !rewards.Any(r => r.Matches(m)));
+
+    private HashSet<string> OnOtherDates(DateOnly date) => cart.Dates.Where(d => d != date).Select(cart.PromoFor).OfType<string>().ToHashSet();
     public bool SignedIn => guest.AccountId is not null;
 
     /// <param name="Code">What they typed, or null when they typed nothing.</param>
@@ -464,6 +498,7 @@ public class CartModel(
 
             if (cart.PromoFor(pickup.Date) is { } code)
             {
+                code = await FitAsync(pickup, code);
                 await ApplyPromoAsync(pickup, code, switchOffer: true); // it was only kept if they asked for that
             }
             else
@@ -473,8 +508,30 @@ public class CartModel(
         }
     }
 
-    /// <summary>Gets a reward for points and puts it on this order in one go.</summary>
-    public async Task<IActionResult> OnPostRewardAsync(int rewardId)
+    /// <summary>With fewer bakes in the cart than free ones, the ones too many go back to being saved.</summary>
+    private async Task<string> FitAsync(CartPickup pickup, string code)
+    {
+        if (guest.AccountId is not { } account || MyRewards.FirstOrDefault(m => m.Code == code) is not { } mine ||
+            rewards.FirstOrDefault(r => r.Stacks && r.Matches(mine)) is not { } reward ||
+            Promotions.MostFree(reward, pickup.Summary, Earlier[pickup.Date].Lines) is var most && (most == 0 || most >= reward.CountIn(mine)))
+        {
+            return code;
+        }
+
+        try
+        {
+            string fits = (await loyalty.TakeAsync(account, reward.Id, most, OnOtherDates(pickup.Date), canSpend: false)).Code;
+            await LoadRewardsAsync();
+            return fits;
+        }
+        catch (ArgumentException)
+        {
+            return code; // It's in a checkout. The cart says how many this order can use.
+        }
+    }
+
+    /// <summary>Puts this many of a reward on an order: the ones they have first, then for points. None takes it off.</summary>
+    public async Task<IActionResult> OnPostRewardAsync(int rewardId, int count = 1)
     {
         await LoadAsync();
         if (guest.AccountId is not { } account)
@@ -482,38 +539,50 @@ public class CartModel(
             return Challenge();
         }
 
-        if (Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate) is not { } pickup || CanGet.FirstOrDefault(r => r.Id == rewardId) is not { } reward)
+        if (Cart.Pickups.FirstOrDefault(p => p.Date == PickupDate) is not { } pickup || RewardsFor(pickup).FirstOrDefault(r => r.Reward.Id == rewardId) is not { } row)
         {
             return ShowCart();
         }
 
-        // Looked at first, so nobody spends points on something that does nothing for this cart.
-        var trial = new PromoCode();
-        trial.CopyOffer(reward);
-        DateOrders earlier = Earlier[pickup.Date];
-        bool isSwitch = SwitchOffer && earlier.CanSwitch;
-        PromoOffer offer;
-        try
+        count = Math.Clamp(count, 0, row.Most);
+        if (count == 0)
         {
-            offer = isSwitch ? await new Promotions(db, calendar).PriceSwitchAsync(trial, pickup.Summary, earlier)
-                : Promotions.Price(trial, pickup.Summary, earlier.Lines);
-        }
-        catch (ArgumentException ex)
-        {
-            Promos[pickup.Date] = Promos[pickup.Date] with { Problem = ex.Message };
+            if (row.On > 0)
+            {
+                cart.SetPromo(pickup.Date, null);
+                Promos[pickup.Date] = new AppliedPromo(null, 0);
+            }
+
             return ShowCart(pickup.Date);
         }
 
-        // Nor on a second offer for the date, or two free rolls when the cart has one.
-        string? problem = earlier.Taken is { } taken && !isSwitch ? taken
-            : !offer.Applies || reward.Kind == PromoKinds.FreeBake && offer.Hint is not null ? offer.Hint : null;
+        // Looked at first, so nobody spends points on something that does nothing for this cart.
+        var trial = new PromoCode();
+        row.Reward.PutOn(trial, count);
+        DateOrders earlier = Earlier[pickup.Date];
+        bool isSwitch = SwitchOffer && earlier.CanSwitch;
+        string? problem = earlier.Taken is { } taken && !isSwitch ? taken : null;
         try
         {
             if (problem is null)
             {
-                await ApplyPromoAsync(pickup, (await loyalty.ClaimAsync(account, rewardId)).Code, switchOffer: isSwitch);
+                PromoOffer offer = isSwitch ? await new Promotions(db, calendar).PriceSwitchAsync(trial, pickup.Summary, earlier)
+                    : Promotions.Price(trial, pickup.Summary, earlier.Lines);
+                problem = offer.Applies ? null : offer.Hint;
+            }
+
+            if (problem is null)
+            {
+                // One in a checkout they didn't finish is free again first, or they'd pay points for another.
+                List<string> codes = MyRewards.Select(m => m.Code).ToList();
+                if (await db.Orders.AnyAsync(o => o.CustomerId == account && o.PaymentStatus == PaymentStatuses.Pending && codes.Contains(o.PromoCode!)) &&
+                    await holds.ReleaseForCustomerAsync(account) is { } beingPaid)
+                {
+                    return RedirectToPage("/CheckoutResult", new { orderId = beingPaid.Id });
+                }
+
+                await ApplyPromoAsync(pickup, (await loyalty.TakeAsync(account, rewardId, count, OnOtherDates(pickup.Date))).Code, switchOffer: isSwitch);
                 await LoadRewardsAsync();
-                KeepOnOneDate(pickup.Date);
             }
         }
         catch (ArgumentException ex)
@@ -538,12 +607,15 @@ public class CartModel(
         }
 
         MyRewards = await loyalty.UnusedAsync(account);
+        rewards = await loyalty.RewardsAsync();
         if (Club.IsOn)
         {
             Points = await loyalty.BalanceAsync(account);
-            List<LoyaltyReward> rewards = await loyalty.RewardsAsync();
-            HashSet<int> usedUp = await loyalty.UsedUpAsync(account, rewards);
-            CanGet = rewards.Where(r => r.Points <= Points.Ready && !usedUp.Contains(r.Id) && MyRewards.All(m => m.RewardId != r.Id)).ToList();
+            leftToGet = [];
+            foreach (LoyaltyReward reward in rewards.Where(r => r.MaxPerCustomer is not null))
+            {
+                leftToGet[reward.Id] = Math.Max(0, reward.MaxPerCustomer!.Value - await loyalty.TimesTakenAsync(account, reward));
+            }
         }
     }
 

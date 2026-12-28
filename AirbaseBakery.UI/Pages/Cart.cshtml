@@ -290,38 +290,6 @@ else
                         }
                     </div>
                 }
-                @if ((taken is null || canSwitch) && Model.MyRewards.Count + Model.CanGet.Count > 0)
-                {
-                    <section class="cart-rewards mt-3" aria-label="Your rewards">
-                        <h3 class="cart-rewards__title">Your rewards</h3>
-                        <ul>
-                            @foreach (PromoCode mine in Model.MyRewards)
-                            {
-                                bool isOn = promo?.Code == mine.Code && promo.Problem is null;
-                                <li>
-                                    <span class="text-break">@mine.DisplayName</span>
-                                    <form method="post" asp-page-handler="Promo" data-keep-place>
-                                        <input type="hidden" name="PickupDate" value="@iso"/>
-                                        <input type="hidden" name="PromoCode" value="@(isOn ? null : mine.Code)"/>
-                                        <input type="hidden" name="SwitchOffer" value="@(taken is null ? "false" : "true")"/>
-                                        <button type="submit" class="cart-quick-add-btn">@(isOn ? "Take it off" : taken is null ? "Use it" : "Switch to it")</button>
-                                    </form>
-                                </li>
-                            }
-                            @foreach (LoyaltyReward reward in Model.CanGet)
-                            {
-                                <li>
-                                    <span class="text-break">@reward.DisplayName</span>
-                                    <form method="post" asp-page-handler="Reward" asp-route-rewardId="@reward.Id" data-keep-place>
-                                        <input type="hidden" name="PickupDate" value="@iso"/>
-                                        <input type="hidden" name="SwitchOffer" value="@(taken is null ? "false" : "true")"/>
-                                        <button type="submit" class="cart-quick-add-btn">@(taken is null ? "Use" : "Switch for") @Model.Club.Points(reward.Points)</button>
-                                    </form>
-                                </li>
-                            }
-                        </ul>
-                    </section>
-                }
                     <a class="m-link fw-bold d-inline-block mt-3" asp-page="/Catalog" asp-route-date="@iso">Add more for @Format.Day(pickup.Date)</a>
                     <div class="cart-extras">
                         @if (!Model.OrdersPaused)
@@ -353,6 +321,48 @@ else
                 <div class="cart-pickup__pay">
                     @if (!Model.OrdersPaused)
                     {
+                        List<CartModel.RewardRow> rows = taken is null || canSwitch ? Model.RewardsFor(pickup) : [];
+                        List<PromoCode> old = taken is null || canSwitch ? Model.OldRewards.ToList() : [];
+                        bool hasRewards = rows.Count + old.Count > 0;
+                        bool rewardOn = promo is { Problem: null, Code: { } used } && Model.MyRewards.Any(m => m.Code == used);
+                        async Task RewardsAsync()
+                        {
+                            <ul class="cart-rewards" aria-label="Your rewards">
+                                @foreach (CartModel.RewardRow row in rows)
+                                {
+                                    string price = Model.Club.Points(row.Reward.Points);
+                                    <li>
+                                        <span class="text-break">
+                                            <strong>@(row.Reward.Stacks ? row.Reward.Plural : row.Reward.DisplayName)</strong>
+                                            <small class="d-block tabular-nums">@(row.Have == 0 ? $"{price} each" : row.CanBuy > 0 ? $"{row.Have} saved, then {price} each" : $"{row.Have} saved")</small>
+                                        </span>
+                                        <form method="post" asp-page-handler="Reward" asp-route-rewardId="@row.Reward.Id" data-autosubmit data-keep-place>
+                                            <input type="hidden" name="PickupDate" value="@iso"/>
+                                            <input type="hidden" name="SwitchOffer" value="@(taken is null ? "false" : "true")"/>
+                                            <div class="qty" data-qty>
+                                                <button type="button" data-step="-1" aria-label="Use one less" disabled="@(row.On == 0)">−</button>
+                                                <input type="number" name="count" value="@row.On" min="0" max="@row.Most" inputmode="numeric" aria-label="How many to use: @row.Reward.DisplayName"/>
+                                                <button type="button" data-step="1" aria-label="Use one more" disabled="@(row.On >= row.Most)">+</button>
+                                            </div>
+                                            <noscript><button type="submit" class="btn btn-outline-primary btn-sm mt-2">Use</button></noscript>
+                                        </form>
+                                    </li>
+                                }
+                                @foreach (PromoCode mine in old)
+                                {
+                                    bool isOn = promo?.Code == mine.Code && promo.Problem is null;
+                                    <li>
+                                        <strong class="text-break">@mine.DisplayName</strong>
+                                        <form method="post" asp-page-handler="Promo" data-keep-place>
+                                            <input type="hidden" name="PickupDate" value="@iso"/>
+                                            <input type="hidden" name="PromoCode" value="@(isOn ? null : mine.Code)"/>
+                                            <input type="hidden" name="SwitchOffer" value="@(taken is null ? "false" : "true")"/>
+                                            <button type="submit" class="cart-quick-add-btn">@(isOn ? "Take it off" : "Use it")</button>
+                                        </form>
+                                    </li>
+                                }
+                            </ul>
+                        }
                         if (taken is not null)
                         {
                             <div class="alert alert-info mb-3">
@@ -365,6 +375,10 @@ else
                                     {
                                         <p class="mb-2 tabular-nums">This costs <strong>@Format.Money(more) more</strong> than keeping the old one.</p>
                                     }
+                                    if (rewardOn)
+                                    {
+                                        await RewardsAsync();
+                                    }
                                     <input type="hidden" form="order-@iso" name="PromoCode" value="@promo.Code"/>
                                     <input type="hidden" form="order-@iso" name="SwitchOffer" value="true"/>
                                     <button type="submit" form="order-@iso" class="btn btn-outline-primary btn-sm" asp-page-handler="Promo" asp-route-keep="true" formnovalidate>Keep the old one</button>
@@ -372,8 +386,12 @@ else
                                 else if (canSwitch)
                                 {
                                     <details class="small mt-2" open="@(promo?.Problem is not null)">
-                                        <summary>Switch to another code</summary>
+                                        <summary>Switch to another offer</summary>
                                         <p class="my-2">The new one covers everything you ordered for this date. You pay back what the old one took off.</p>
+                                        @if (hasRewards)
+                                        {
+                                            await RewardsAsync();
+                                        }
                                         <div class="input-group">
                                             <input form="order-@iso" class="form-control text-uppercase" name="PromoCode" maxlength="40" value="@promo?.Code" placeholder="Enter code" aria-label="Code to switch to"/>
                                             <button type="submit" form="order-@iso" class="btn btn-outline-primary" name="SwitchOffer" value="true" asp-page-handler="Promo" formnovalidate>Switch</button>
@@ -388,13 +406,25 @@ else
                         }
                         else
                         {
-                        <details class="cart-promo" data-open-filled open="@(promo?.Code is not null || promo?.Problem is not null)">
-                            <summary>Promo code</summary>
+                        <details class="cart-promo" data-open-filled open="@(hasRewards || promo?.Code is not null || promo?.Problem is not null)">
+                            <summary>@(hasRewards ? "Promos & rewards" : "Promo code")</summary>
+                            <div>
+                            @if (hasRewards)
+                            {
+                                await RewardsAsync();
+                            }
+                            @if (rewardOn)
+                            {
+                                <input type="hidden" form="order-@iso" name="PromoCode" value="@promo!.Code"/>
+                            }
+                            else
+                            {
                             <div class="input-group">
                                 <input form="order-@iso" class="form-control text-uppercase" id="promo-@iso" name="PromoCode" aria-label="Promo code" data-keep="promo-@iso" data-refused="@(promo?.Problem is not null ? "true" : null)" maxlength="40"
                                        value="@(promo?.Code ?? (posted ? Model.PromoCode : null))" placeholder="Enter code"/>
                                 <button type="submit" form="order-@iso" class="btn btn-outline-primary" asp-page-handler="Promo" formnovalidate>Apply</button>
                             </div>
+                            }
                             @if (promo?.Problem is { } problem)
                             {
                                 <div class="text-danger small mt-1 field-validation-error" role="alert">@problem</div>
@@ -407,6 +437,7 @@ else
                             {
                                 <div class="small mt-1" role="status">Your code takes nothing off yet. Take it out to order without it.</div>
                             }
+                            </div>
                         </details>
                         }
                     }
