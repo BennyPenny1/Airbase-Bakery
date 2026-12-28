@@ -15,8 +15,8 @@ public sealed record PickupDayItemSnapshot(
     int? EffectiveCap,
     int MaxOrderableQuantity)
 {
-    /// <summary>Fewer left than the smallest order counts too, because nobody could buy those.</summary>
-    public bool IsSoldOut => RemainingStock < Math.Clamp(Product.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
+    /// <summary>Fewer left, or fewer for each customer, than the smallest order counts too, because nobody could buy those.</summary>
+    public bool IsSoldOut => Math.Clamp(Product.MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct) is var least && (RemainingStock < least || Item.MaxPerOrder < least);
     public bool IsLowStock => !IsSoldOut && RemainingStock is > 0 && (RemainingStock.Value <= 6 || (EffectiveCap is > 0 && RemainingStock.Value * 4 <= EffectiveCap.Value));
     public int PercentRemaining => EffectiveCap is not > 0 ? 100 : Math.Clamp((int)Math.Round((RemainingStock ?? EffectiveCap.Value) * 100.0 / EffectiveCap.Value), 0, 100);
 

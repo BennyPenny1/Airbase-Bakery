@@ -88,7 +88,7 @@
         bool isOpen = isPaid && FulfillmentStatuses.Open.Contains(order.FulfillmentStatus);
         bool refundFailed = payments.Any(p => p.Id == refundOrder);
         bool fixCost = Model.Tab == OrdersModel.NoCost && payments.Any(p => p.IsMissingCost);
-        <tr class="order-row @(isOpen ? null : "order-row--done")" id="order-@order.Id" data-order="@order.Id" data-customer="@customer.Label" data-date="@order.PickupDate.DayNumber" data-total="@order.TotalCents" data-status="@OrdersModel.StatusPlace(order)">
+        <tr class="order-row @(isOpen ? null : "order-row--done")" id="order-@order.Id" data-order="@(showDate ? payments.Max(p => p.Id) : order.Id)" data-customer="@customer.Label" data-date="@order.PickupDate.DayNumber" data-total="@order.TotalCents" data-status="@OrdersModel.StatusPlace(order)">
             <td class="d-none d-md-table-cell text-nowrap">@string.Join(" + ", payments.Select(p => $"#{p.Id}"))</td>
             <th scope="row" class="order-row__main">
                     @foreach (Order later in payments.Skip(1))

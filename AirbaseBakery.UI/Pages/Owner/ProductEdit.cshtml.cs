@@ -434,14 +434,19 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         bool needsPhoto = product.IsAvailable && !product.HasPhoto;
         product.IsAvailable &= product.HasPhoto;
         bool wasAvailable = product.IsAvailable;
+        bool wokeUp = false;
         if (choseArchive)
         {
             product.SetArchived(!product.IsAvailable, await calendar.GetSeasonsAsync(), Today);
         }
         else if (newSeasons || firstPhoto)
         {
+            SeasonCalendar seasons = await calendar.GetSeasonsAsync();
+            // Its season archived it, and that is no longer a reason.
+            wokeUp = product.WasInSeason == false && !product.IsAvailable && product.HasPhoto && (!product.IsSeasonal || seasons.Includes(product, Today));
+            product.IsAvailable |= wokeUp;
             product.WasInSeason = null; // as if it were new, so it starts out archived out of season
-            product.FollowSeason(await calendar.GetSeasonsAsync(), Today);
+            product.FollowSeason(seasons, Today);
         }
 
         bool outOfSeason = wasAvailable && !product.IsAvailable;
@@ -485,7 +490,12 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         }
         else
         {
+            List<DateOnly> tooFew = await db.PickupDays
+                .Where(d => d.Date >= Today && d.Items.Any(i => i.ProductId == product.Id && (i.MaxPerOrder < product.MinimumQuantity || i.StockLimit < product.MinimumQuantity)))
+                .OrderBy(d => d.Date).Select(d => d.Date).ToListAsync();
             TempData.Success($"{product.Name} was saved." +
+                (wokeUp ? " It's no longer archived." : string.Empty) +
+                (tooFew.Count > 0 ? $" Nobody can buy it on {string.Join(", ", tooFew.Select(Format.ShortDate))}, because its limit there is less than the smallest order." : string.Empty) +
                 (needsPhoto ? " It's archived until it has a photo." : string.Empty) +
                 (firstPhoto && product.IsAvailable ? " It has a photo now, so it's no longer archived." : string.Empty) +
                 (outOfSeason ? " It's out of season, so it's archived for now." : string.Empty) +

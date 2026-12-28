@@ -123,6 +123,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
             return RedirectToPage();
         }
 
+        List<DateOnly> dates = await db.PickupDays.Where(d => d.Date >= Today && d.Items.Any(i => i.ProductId == id)).OrderBy(d => d.Date).Select(d => d.Date).ToListAsync();
         db.Products.Remove(product);
         await db.SaveChangesAsync();
         // Past orders keep their own copy of the name and price, so deleting a listing never changes order history.
@@ -130,7 +131,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
             db,
             product.Images.Select(i => i.ImagePath).Append(product.ImagePath).Append(product.TopDownImagePath));
 
-        TempData.Success($"{product.Name} was deleted.");
+        TempData.Success($"{product.Name} was deleted." + (dates.Count > 0 ? $" It's off the lineup for {string.Join(", ", dates.Select(Format.ShortDate))}." : string.Empty));
         return RedirectToPage();
     }
 }

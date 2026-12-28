@@ -26,6 +26,19 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
     public const string OwnerPassword = "OwnerPassword123!";
     public const string CustomerPassword = "Customer123!";
 
+    /// <summary>
+    /// An empty store with every migration applied, copied for each test because applying them is slow. The app still
+    /// looks for missing ones when it starts, and tests with a database file apply them all.
+    /// </summary>
+    private static readonly Lazy<SqliteConnection> Migrated = new(() =>
+    {
+        var empty = new SqliteConnection("Data Source=:memory:");
+        empty.Open();
+        using var db = new StoreDbContext(new DbContextOptionsBuilder<StoreDbContext>().UseSqlite(empty).Options);
+        db.Database.Migrate();
+        return empty;
+    });
+
     private readonly SqliteConnection? connection;
     private readonly Dictionary<string, string?> settings;
     private readonly HttpMessageHandler? stripeHandler;
@@ -102,7 +115,15 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             builder.UseSetting(key, value ?? string.Empty);
         }
 
-        connection?.Open();
+        if (connection is not null)
+        {
+            connection.Open();
+            lock (Migrated)
+            {
+                Migrated.Value.BackupDatabase(connection);
+            }
+        }
+
         builder.ConfigureServices(services =>
         {
             if (connection is not null)

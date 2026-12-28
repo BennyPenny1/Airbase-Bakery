@@ -392,7 +392,7 @@
             <div class="row g-3">
                 <div class="col-sm-6">
                     <label class="form-label" asp-for="Input.Date"></label>
-                    <input class="form-control" asp-for="Input.Date" type="date" max="@Format.Iso(Model.Today)" required/>
+                    <input class="form-control" asp-for="Input.Date" type="date" min="@Format.Iso(FinancialsModel.FirstDate)" max="@Format.Iso(Model.Today)" required/>
                     <span class="text-danger small" asp-validation-for="Input.Date"></span>
                 </div>
                 <div class="col-sm-6">
@@ -442,7 +442,7 @@
             <div class="row g-3">
                 <div class="col-sm-6">
                     <label class="form-label" asp-for="QuickPayment.Date"></label>
-                    <input class="form-control" asp-for="QuickPayment.Date" type="date" max="@Format.Iso(Model.Today)" required/>
+                    <input class="form-control" asp-for="QuickPayment.Date" type="date" min="@Format.Iso(FinancialsModel.FirstDate)" max="@Format.Iso(Model.Today)" required/>
                     <span class="text-danger small" asp-validation-for="QuickPayment.Date"></span>
                 </div>
                 <div class="col-sm-6">

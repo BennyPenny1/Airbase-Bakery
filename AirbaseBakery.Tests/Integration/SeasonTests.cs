@@ -209,7 +209,7 @@ public class SeasonTests
         var orders = scope.ServiceProvider.GetRequiredService<PickupOrders>();
         var cart = new Dictionary<int, int> { [pumpkin] = 1, };
         (await orders.CreateAsync("customer", InHalloween, cart)).Items.Should().ContainSingle();
-        (await orders.CreateAsync("customer", AfterHalloween, cart)).Items.Should().ContainSingle();
+        (await orders.CreateAsync("another customer", AfterHalloween, cart)).Items.Should().ContainSingle();
     }
 
     [Test]

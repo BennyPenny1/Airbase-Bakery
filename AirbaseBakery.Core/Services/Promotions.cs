@@ -212,6 +212,20 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
                 $"A free bake is always the cheapest one you order for a pickup date. That was {before[0].Name} at {Dollars(was)}. You're adding {after[0].Name} at {Dollars(after[0].Price)}, so that one is free now and you pay the {Dollars(change)} difference.");
     }
 
+    /// <summary>Whether the free bakes on a date's orders are the cheapest ones, which can change when one of its orders is cancelled.</summary>
+    public async Task<bool> IsRewardRightAsync(DateOrders orders, CancellationToken cancellationToken = default)
+    {
+        if (orders.RewardCents <= 0)
+        {
+            return true;
+        }
+
+        string? code = orders.WithOffer!.PromoCode;
+        PromoCode? promo = await db.PromoCodes.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code, cancellationToken);
+        return promo?.Kind != PromoKinds.FreeBake ||
+               Math.Abs(orders.RewardCents - Cheapest(Eligible(promo, orders.Lines)).Take(Math.Max(1, promo.FreeQuantity ?? 1)).Sum(x => x.Price)) < SmallestChargeCents;
+    }
+
     /// <summary>
     /// What another offer gives when it replaces the one this date has. It covers everything ordered for the date, and the old
     /// one is paid back. It can't take off more than the cart comes to, because that would mean paying money out.
@@ -262,35 +276,25 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         };
     }
 
-    /// <summary>Whether someone with this email already used an offer for the date, such as a guest who checks out again.</summary>
-    /// <param name="switchingId">The customer who is switching, whose own orders don't count.</param>
-    private async Task<bool> EmailUsedOfferAsync(string? address, DateOnly date, string? switchingId, CancellationToken cancellationToken)
+    /// <summary>Why someone with this email can't use an offer for the date, such as a guest who checks out again. Null when they can.</summary>
+    /// <param name="isSwitch">They are switching offers, so their own orders don't count.</param>
+    public async Task<string?> WhyEmailUsedAsync(string? customerId, string? email, DateOnly date, bool isSwitch, CancellationToken cancellationToken = default)
     {
+        string? address = await AddressAsync(customerId, email, cancellationToken);
         if (string.IsNullOrWhiteSpace(address))
         {
-            return false;
+            return null;
         }
 
+        string? switchingId = isSwitch ? customerId : null;
         string lower = address.Trim().ToLowerInvariant();
-        return await db.Orders.AnyAsync(
+        bool used = await db.Orders.AnyAsync(
             o => o.PickupDate == date && !o.IsCustomOrder && o.PromoCode != null && (switchingId == null || o.CustomerId != switchingId) &&
                  (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding) &&
                  ((o.GuestEmail != null && o.GuestEmail.ToLower() == lower) ||
                   db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower)),
             cancellationToken);
-    }
-
-    /// <summary>
-    /// Whether another checkout for this date that isn't paid yet could end up with a second offer, or with a free bake that isn't
-    /// the cheapest. Starting checkout closes the earlier one, so this is for two opened at the same moment.
-    /// </summary>
-    public async Task<bool> ClashesWithCheckoutAsync(PromoCode? promo, string customerId, DateOnly date, CancellationToken cancellationToken = default)
-    {
-        bool hasOffer = promo is not null, isReward = promo?.RewardId is not null;
-        return await db.Orders.AnyAsync(
-            o => o.CustomerId == customerId && o.PickupDate == date && !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Pending &&
-                 (isReward || o.IsReward || (hasOffer && o.PromoCode != null)),
-            cancellationToken);
+        return used ? $"Each pickup date gets one code or reward, and you already used one for {date.ToString("MMMM d", Us)}." : null;
     }
 
     private static PromoOffer PriceGift(PromoCode promo, CartSummary cart)
@@ -348,9 +352,9 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             throw new ArgumentException(taken);
         }
 
-        if (await EmailUsedOfferAsync(await AddressAsync(customerId, email, cancellationToken), date, isSwitch ? customerId : null, cancellationToken))
+        if (await WhyEmailUsedAsync(customerId, email, date, isSwitch, cancellationToken) is { } used)
         {
-            throw new ArgumentException($"Each pickup date gets one code or reward, and you already used one for {date.ToString("MMMM d", Us)}.");
+            throw new ArgumentException(used);
         }
 
         if (promo is { RewardId: not null, Kind: PromoKinds.FreeBake, FreeQuantity: > 1 } &&
@@ -415,15 +419,6 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
                 .ToListAsync(cancellationToken))
             .OrderBy(p => p.StartsOn ?? DateOnly.MinValue).ThenBy(p => p.Id).ToList();
     }
-
-    /// <summary>
-    /// Whether a limited promo is in another checkout of the same customer that isn't paid yet. Starting checkout closes
-    /// their earlier one, so this is for two opened at the same moment, which could otherwise both be paid. It goes by the
-    /// customer and not by a typed email, or anyone could block someone else's offer by typing theirs.
-    /// </summary>
-    public async Task<bool> IsInAnotherCheckoutAsync(PromoCode promo, string customerId, CancellationToken cancellationToken = default) =>
-        (promo.MaxUses is > 0 || promo.OncePerCustomer) &&
-        await db.Orders.AnyAsync(o => o.PromoCode == promo.Code && o.PaymentStatus == PaymentStatuses.Pending && o.CustomerId == customerId, cancellationToken);
 
     private static bool IsGuest(string? customerId) => customerId is null || customerId.StartsWith(Order.GuestPrefix, StringComparison.Ordinal);
 

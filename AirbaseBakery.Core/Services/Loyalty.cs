@@ -23,7 +23,7 @@ public sealed record LoyaltyBalance(int Ready, int Coming, DateOnly? ExpiresOn)
     {
         int total = 0, coming = 0;
         DateOnly? last = null;
-        foreach (LoyaltyEntry entry in entries.Where(e => e.Points != 0).OrderBy(e => e.SpendableOn).ThenBy(e => e.Id))
+        foreach (LoyaltyEntry entry in entries.Where(e => e.Points != 0).OrderBy(e => e.SpendableOn).ThenByDescending(KeepsAlive).ThenBy(e => e.Id))
         {
             if (entry.SpendableOn > today)
             {
@@ -37,15 +37,18 @@ public sealed record LoyaltyBalance(int Ready, int Coming, DateOnly? ExpiresOn)
             }
 
             total += entry.Points;
-            if (last is null || entry.Points > 0 && (entry.OrderId is not null || entry.Key is null))
+            if (last is null || KeepsAlive(entry))
             {
-                last = entry.SpendableOn; // Taking a reward and giving it back doesn't keep points alive.
+                last = entry.SpendableOn;
             }
         }
 
         DateOnly? expires = expireAfterMonths is { } after && total > 0 ? last?.AddMonths(after) : null;
         return expires < today ? new LoyaltyBalance(0, coming, null) : new LoyaltyBalance(Math.Max(0, total), coming, expires) { Owed = Math.Max(0, -total) };
     }
+
+    /// <summary>Taking a reward and giving it back doesn't keep points from running out.</summary>
+    private static bool KeepsAlive(LoyaltyEntry entry) => entry.Points > 0 && (entry.OrderId is not null || entry.Key is null);
 }
 
 /// <summary>Points for paid orders, and the rewards they buy. A reward is a promo code only its customer can use, once.</summary>

@@ -177,7 +177,8 @@ public class PickupDatesModel(
 
         int refunded = 0;
         var notRefunded = new List<(int Id, string Why)>();
-        foreach (int id in await ToRefund(date).OrderBy(o => o.Id).Select(o => o.Id).ToListAsync())
+        // The newest first, because an earlier one can't go while a later one changed its offer.
+        foreach (int id in await ToRefund(date).OrderByDescending(o => o.Id).Select(o => o.Id).ToListAsync())
         {
             RefundResult result = await refunds.RefundOrderAsync(id, StripeRefunds.ByOwner, reason);
             refunded += result.Succeeded ? 1 : 0;

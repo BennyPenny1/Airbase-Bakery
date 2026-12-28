@@ -95,7 +95,7 @@ public class StripeWebhook(
 
                     Order? refundedOrder = await db.Orders
                         .FirstOrDefaultAsync(o => o.StripePaymentIntentId == charge.PaymentIntentId, cancellationToken);
-                    if (charge.Refunded && refundedOrder is { PaymentStatus: PaymentStatuses.Pending or PaymentStatuses.Expired })
+                    if (refundedOrder is { PaymentStatus: PaymentStatuses.Pending } || (charge.Refunded && refundedOrder is { PaymentStatus: PaymentStatuses.Expired }))
                     {
                         // Stripe sends it again later, by which time the payment has been recorded.
                         throw new InvalidOperationException("The refund arrived before its payment.");

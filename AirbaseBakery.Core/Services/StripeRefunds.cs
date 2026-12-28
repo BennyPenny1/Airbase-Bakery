@@ -19,6 +19,7 @@ public sealed class StripeRefunds(
     StripeClients clients,
     IOptions<StripeOptions> stripeOptions,
     StoreCalendar calendar,
+    CheckoutHolds holds,
     OrderNotifications notifications,
     TimeProvider clock,
     ILogger<StripeRefunds> logger)
@@ -118,17 +119,11 @@ public sealed class StripeRefunds(
             }
         }
 
-        // A later order for the date paid back some of this one's offer, so the amounts only add up in this order.
-        if (!order.IsMoneyGone && !order.IsCustomOrder)
+        bool sharesOffer = !order.IsMoneyGone && !order.IsCustomOrder;
+        if (sharesOffer && await PricedWith(order).AnyAsync(cancellationToken) &&
+            await holds.ReleaseForCustomerAsync(order.CustomerId, order.PickupDate, cancellationToken) is { } beingPaid)
         {
-            List<Order> later = await db.Orders.AsNoTracking().Include(o => o.Items)
-                .Where(o => o.Id > order.Id && o.CustomerId == order.CustomerId && o.PickupDate == order.PickupDate && !o.IsCustomOrder &&
-                            (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding))
-                .OrderByDescending(o => o.Id).ToListAsync(cancellationToken);
-            if (later.FirstOrDefault(o => o.OfferChangeCents > 0) is { } changed)
-            {
-                return new RefundResult(false, $"Order #{changed.Id} changed the offer on this one. Cancel #{changed.Id} first, then this one.");
-            }
+            return new RefundResult(false, $"Order #{beingPaid.Id} is being paid for right now, and its price depends on this one. Please try again in a minute.");
         }
 
         string? cleanReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
@@ -141,14 +136,30 @@ public sealed class StripeRefunds(
         string claimedBy = !isCustomer && order.RefundedBy == ByBank && order.RefundedCents >= order.TotalCents ? ByBank : refundedBy;
         DateTimeOffset startedAt = clock.GetUtcNow();
         // Atomic lock so concurrent requests cannot double-refund the same order.
-        int claimed = await db.Orders
-            .Where(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid)
-            .ExecuteUpdateAsync(
-                s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Refunding)
-                    .SetProperty(o => o.RefundStartedAt, startedAt)
-                    .SetProperty(o => o.RefundedBy, claimedBy)
-                    .SetProperty(o => o.RefundReason, cleanReason),
-                cancellationToken);
+        int claimed;
+        // No order can start in between, or it would be priced with this one still there.
+        await PickupOrders.StockGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (sharesOffer && await WhyNotYetAsync(order, cancellationToken) is { } why)
+            {
+                return new RefundResult(false, why);
+            }
+
+            claimed = await db.Orders
+                .Where(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid)
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Refunding)
+                        .SetProperty(o => o.RefundStartedAt, startedAt)
+                        .SetProperty(o => o.RefundedBy, claimedBy)
+                        .SetProperty(o => o.RefundReason, cleanReason),
+                    cancellationToken);
+        }
+        finally
+        {
+            PickupOrders.StockGate.Release();
+        }
+
         if (claimed == 0)
         {
             return new RefundResult(false, "This order has already been refunded or is currently being processed.");
@@ -156,6 +167,41 @@ public sealed class StripeRefunds(
 
         // From here on, leaving the page must not stop halfway: the money may already be on its way back.
         return await SendBackAsync(order, refundedBy, CancellationToken.None);
+    }
+
+    /// <summary>Checkouts for the same date that aren't paid yet, and whose offer was worked out with this order.</summary>
+    private IQueryable<Order> PricedWith(Order order) => db.Orders.Where(o =>
+        o.CustomerId == order.CustomerId && o.PickupDate == order.PickupDate && !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Pending &&
+        (o.PromoCode != null || o.Items.Any(i => i.IsFee)));
+
+    /// <summary>
+    /// Why another order has to be cancelled before this one, or null. Everything for a date shares one offer, so its orders only
+    /// add up when the newest goes first.
+    /// </summary>
+    private async Task<string?> WhyNotYetAsync(Order order, CancellationToken cancellationToken)
+    {
+        if (await PricedWith(order).AnyAsync(cancellationToken))
+        {
+            return "Another order for this pickup date was just started, and its price depends on this one. Please try again.";
+        }
+
+        List<Order> rest = await db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.Id != order.Id && o.CustomerId == order.CustomerId && o.PickupDate == order.PickupDate && !o.IsCustomOrder &&
+                        (o.PaymentStatus == PaymentStatuses.Paid || o.PaymentStatus == PaymentStatuses.Refunding))
+            .OrderBy(o => o.Id).ToListAsync(cancellationToken);
+        if (rest.LastOrDefault(o => o.Id > order.Id) is not { } newest)
+        {
+            return null;
+        }
+
+        if (rest.LastOrDefault(o => o.Id > order.Id && o.OfferChangeCents > 0) is { } changed)
+        {
+            return $"Order #{changed.Id} changed the offer on this one. Cancel #{changed.Id} first, then this one.";
+        }
+
+        return await new Promotions(db, calendar).IsRewardRightAsync(new DateOrders(order.PickupDate, rest), cancellationToken)
+            ? null
+            : $"Which bake is free depends on this order. Cancel #{newest.Id} first, then this one.";
     }
 
     /// <summary>Asks Stripe to send the money back for an order already marked as Refunding.</summary>

@@ -561,12 +561,13 @@ public class CartModel(
         row.Reward.PutOn(trial, count);
         DateOrders earlier = Earlier[pickup.Date];
         bool isSwitch = SwitchOffer && earlier.CanSwitch;
-        string? problem = earlier.Taken is { } taken && !isSwitch ? taken : null;
+        var promotions = new Promotions(db, calendar);
+        string? problem = earlier.Taken is { } taken && !isSwitch ? taken : await promotions.WhyEmailUsedAsync(account, null, pickup.Date, isSwitch);
         try
         {
             if (problem is null)
             {
-                PromoOffer offer = isSwitch ? await new Promotions(db, calendar).PriceSwitchAsync(trial, pickup.Summary, earlier)
+                PromoOffer offer = isSwitch ? await promotions.PriceSwitchAsync(trial, pickup.Summary, earlier)
                     : Promotions.Price(trial, pickup.Summary, earlier.Lines);
                 problem = offer.Applies ? null : offer.Hint;
             }

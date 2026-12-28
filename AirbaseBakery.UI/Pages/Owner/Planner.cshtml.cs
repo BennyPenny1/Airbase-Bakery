@@ -99,14 +99,18 @@ public class PlannerModel(
             return FormatQuantity(value);
         }
 
-        decimal quarters = Math.Ceiling(Math.Round(value * 4m, 2));
+        decimal quarters = Quarters(value);
         decimal whole = Math.Floor(quarters / 4m);
         string part = (int)(quarters % 4m) switch { 1 => "¼", 2 => "½", 3 => "¾", _ => string.Empty };
         return whole == 0m ? part : $"{whole:0} {part}".TrimEnd();
     }
 
     /// <summary>The amount with its unit, as it's said: "1 cup", "2 ½ cups", and just "3" for eggs.</summary>
-    public static string AmountToBuy(decimal value, string unit) => $"{FormatToBuy(value, unit)} {Measures.UnitFor(value, unit)}".TrimEnd();
+    public static string AmountToBuy(decimal value, string unit) =>
+        $"{FormatToBuy(value, unit)} {Measures.UnitFor(Measures.Tidy(unit) == "cups" ? Quarters(value) / 4m : value, unit)}".TrimEnd();
+
+    /// <summary>Rounded up, and never nothing.</summary>
+    private static decimal Quarters(decimal value) => Math.Max(1m, Math.Ceiling(Math.Round(value * 4m, 2)));
 
     public static string FormatQuantity(decimal value)
     {

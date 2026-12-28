@@ -38,7 +38,9 @@
         document.getElementById('season-look').classList.toggle('is-off', !look.checked);
 
         usual.hidden = firstDay.value === usual.dataset.usualStart && lastDay.value === usual.dataset.usualEnd;
-        const isOn = firstDay.value <= form.dataset.today && lastDay.value >= form.dataset.today;
+        // Changing next year's dates moves this year's too, so it can be on now either way.
+        const today = form.dataset.today;
+        const isOn = [today, `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`].some(day => firstDay.value <= day && lastDay.value >= day);
         form.querySelectorAll('[data-sends-now="true"]').forEach(button => {
             const sends = message.checked && isOn;
             button.textContent = sends ? 'Save and send it now' : 'Save';

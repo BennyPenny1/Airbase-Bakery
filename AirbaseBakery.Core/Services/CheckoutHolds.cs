@@ -16,11 +16,15 @@ public sealed class CheckoutHolds(StoreDbContext db, StripePaymentIntents stripe
     /// <summary>Whether the time to pay is over. The order may not have been released yet.</summary>
     public bool HasRunOut(Order order) => order.CreatedAt + HoldTime <= clock.GetUtcNow();
 
+    public Task<Order?> ReleaseForCustomerAsync(string customerId, CancellationToken cancellationToken = default) =>
+        ReleaseForCustomerAsync(customerId, null, cancellationToken);
+
+    /// <param name="date">Only checkouts for this pickup date. Null for all of them.</param>
     /// <returns>An order that is already being paid, so it must not be bought a second time.</returns>
-    public async Task<Order?> ReleaseForCustomerAsync(string customerId, CancellationToken cancellationToken = default) =>
+    public async Task<Order?> ReleaseForCustomerAsync(string customerId, DateOnly? date, CancellationToken cancellationToken = default) =>
         await ReleaseAsync(
             await db.Orders
-                .Where(o => o.CustomerId == customerId && o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder)
+                .Where(o => o.CustomerId == customerId && o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder && (date == null || o.PickupDate == date))
                 .ToListAsync(cancellationToken),
             cancellationToken);
 

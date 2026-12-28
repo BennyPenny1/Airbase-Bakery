@@ -212,6 +212,9 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         public string? Note { get; set; }
     }
 
+    /// <summary>An earlier year is a typing mistake, and the graphs would show every month since.</summary>
+    public static readonly DateOnly FirstDate = new(2000, 1, 1);
+
     public async Task OnGetAsync()
     {
         Input.Date = calendar.Today;
@@ -223,7 +226,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     {
         ModelState.Clear();
         TryValidateModel(Input, nameof(Input));
-        if (Input.Date > calendar.Today)
+        if (Input.Date > calendar.Today || Input.Date < FirstDate)
         {
             ModelState.AddModelError("Input.Date", "Enter the date you made the purchase.");
         }
@@ -273,6 +276,10 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         if (QuickPayment.Date > calendar.Today)
         {
             ModelState.AddModelError("QuickPayment.Date", "Payment date can't be in the future.");
+        }
+        else if (QuickPayment.Date < FirstDate)
+        {
+            ModelState.AddModelError("QuickPayment.Date", "Check the year.");
         }
 
         if (!ModelState.IsValid)
@@ -702,10 +709,13 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
 
         // Build the money flow, then the two graphs under it
         var channelTotals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-        // At menu prices, so what promos took off can be shown as something it went on.
-        if (OnlineRevenue + PromoDiscounts > 0)
+        // At menu prices, so what promos took off can be shown as something it went on. When more offers were paid back
+        // than given, that is money that came in.
+        long promosAndGifts = PromoDiscounts + GiftCosts - RewardCosts;
+        long online = OnlineRevenue + PromoDiscounts - Math.Min(0, promosAndGifts) - Math.Min(0, RewardCosts);
+        if (online > 0)
         {
-            channelTotals["Online (Stripe)"] = OnlineRevenue + PromoDiscounts;
+            channelTotals["Online (Stripe)"] = online;
         }
         foreach (ManualPayment mp in filteredManual)
         {
@@ -718,9 +728,9 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
         {
             expenseByCategory["Baking costs"] = BakeCosts;
         }
-        if (PromoDiscounts + GiftCosts - RewardCosts > 0)
+        if (promosAndGifts > 0)
         {
-            expenseByCategory["Promos & gifts"] = PromoDiscounts + GiftCosts - RewardCosts;
+            expenseByCategory["Promos & gifts"] = promosAndGifts;
         }
         if (RewardCosts > 0)
         {

@@ -87,10 +87,10 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
             (shift.StartDays, shift.EndDays) = (dates.Start.DayNumber - usual.Start.DayNumber, dates.End.DayNumber - usual.End.DayNumber);
         }
 
-        // It is still the same run, so its message must not go out a second time.
-        if (await db.SeasonMessages.SingleOrDefaultAsync(m => m.SeasonKey == season.Key && m.SentForRun == oldStart, cancellationToken) is { } sent)
+        // Every year's run moves, also the last one that was sent, so its message must not go out a second time.
+        if (await db.SeasonMessages.SingleOrDefaultAsync(m => m.SeasonKey == season.Key && m.SentForRun != null, cancellationToken) is { } sent)
         {
-            sent.SentForRun = dates.Start;
+            sent.SentForRun = sent.SentForRun!.Value.AddDays(dates.Start.DayNumber - oldStart.DayNumber);
         }
 
         await db.SaveChangesAsync(cancellationToken);

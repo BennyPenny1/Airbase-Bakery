@@ -51,7 +51,7 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
         public string BasedLocation { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Enter your most common pickup location.")]
-        [StringLength(300)]
+        [StringLength(200)] // as long as a pickup date's own place
         public string CommonPickupLocation { get; set; } = string.Empty;
 
         [StringLength(400)]

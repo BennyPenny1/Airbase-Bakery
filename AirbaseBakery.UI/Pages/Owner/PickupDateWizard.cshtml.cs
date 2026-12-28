@@ -315,6 +315,9 @@ public class PickupDateWizardModel(
 
     private bool IsFree(DateOnly date) => !ExistingDates.Contains(date) && !DaysOff.Contains(date);
 
+    /// <summary>A later year is a typing mistake.</summary>
+    private const int LastYear = 2100;
+
     /// <summary>The date being edited as it is saved now, and the bakes on it. They stay when they go out of season.</summary>
     public DateOnly? SavedDate { get; private set; }
 
@@ -382,9 +385,13 @@ public class PickupDateWizardModel(
         }
         else
         {
-            if (!IsEditing && Input.Date.Value < Today)
+            if (Input.Date != SavedDate && Input.Date.Value < Today)
             {
                 ModelState.AddModelError("Input.Date", "Pickup date cannot be in the past.");
+            }
+            else if (Input.Date.Value.Year > LastYear)
+            {
+                ModelState.AddModelError("Input.Date", "Check the year.");
             }
 
             bool duplicate = await db.PickupDays.AnyAsync(d =>
@@ -451,6 +458,7 @@ public class PickupDateWizardModel(
         Dictionary<int, Product> catalogById = CatalogProducts.ToDictionary(p => p.Id);
         List<ProductSelectionInput> selectedItems = Input.Products
             .Where(p => p.Selected && catalogById.ContainsKey(p.ProductId))
+            .DistinctBy(p => p.ProductId)
             .ToList();
 
         if (selectedItems.Count == 0)
@@ -579,7 +587,7 @@ public class PickupDateWizardModel(
         }
         else
         {
-            (pickupDay, successMsg) = AddDates(selectedItems, catalogById, (await calendar.GetOrderPauseAsync()).IsPaused);
+            (pickupDay, successMsg) = await AddDatesAsync(selectedItems, catalogById);
         }
 
         List<string> outOfSeason = selectedItems.Select(i => catalogById[i.ProductId]).Where(p => !seasonDates.Includes(p, pickupDay.Date)).Select(p => p.Name).ToList();
@@ -599,10 +607,17 @@ public class PickupDateWizardModel(
         }
 
         await db.SaveChangesAsync();
-        if (IsEditing && pickupDay.MaxTotalRolls is { } most &&
-            (await new PickupScheduleService(db, calendar).GetPickupDayAsync(pickupDay.Date, includeUnpublished: true))?.TotalReserved is { } sold && sold > most)
+        if (IsEditing && await new PickupScheduleService(db, calendar).GetPickupDayAsync(pickupDay.Date, includeUnpublished: true) is { } sold)
         {
-            successMsg += $" {sold} are already sold, so nobody else can order.";
+            if (sold.TotalReserved > pickupDay.MaxTotalRolls)
+            {
+                successMsg += $" {sold.TotalReserved} are already sold, so nobody else can order.";
+            }
+
+            foreach (PickupDayItemSnapshot over in sold.Items.Where(i => i.ReservedQuantity > i.Item.StockLimit))
+            {
+                successMsg += $" {over.Product.Name}: {over.ReservedQuantity} are already sold, more than its limit.";
+            }
         }
 
         if (detailsChanged && Input.TellCustomers && PaidOrders > 0)
@@ -675,7 +690,7 @@ public class PickupDateWizardModel(
     }
 
     /// <summary>Adds the chosen day and any weekly repeats, leaving out weeks that are taken, off, or have nothing to sell. A bake whose season ends drops off; one the owner added out of season stays.</summary>
-    private (PickupDay First, string Message) AddDates(List<ProductSelectionInput> items, Dictionary<int, Product> catalog, bool isPaused)
+    private async Task<(PickupDay First, string Message)> AddDatesAsync(List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
     {
         PickupDay? first = null;
         var opened = new List<DateOnly>();
@@ -699,7 +714,11 @@ public class PickupDateWizardModel(
             opened.Add(date);
         }
 
-        string verb = Input.IsPublished ? isPaused ? "is saved, and opens once you stop pausing orders" : "is open for orders" : "is saved but hidden";
+        await db.SaveChangesAsync();
+        string verb = !Input.IsPublished ? "is saved but hidden"
+            : (await calendar.GetOrderPauseAsync()).IsPaused ? "is saved, and opens once you stop pausing orders"
+            : await PickupDatesModel.StatusNowAsync(db, calendar, first!) is { } problem ? $"is saved, but nobody can order for it yet: {problem}"
+            : "is open for orders";
         string message = opened.Count == 1
             ? $"{Format.LongDate(opened[0])} {verb}."
             : $"{opened.Count} pickup dates added: {string.Join(", ", opened.Select(Format.Day))}.";

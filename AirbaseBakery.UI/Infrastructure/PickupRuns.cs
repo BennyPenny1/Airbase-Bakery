@@ -117,10 +117,11 @@ public sealed class PickupRuns(StoreDbContext db, StoreCalendar calendar, OrderC
         List<Order> found = await orders.Where(o => o.PickupDate == date).OrderBy(o => o.Id).ToListAsync(cancellationToken);
         Dictionary<int, OrderCustomer> people = await customers.FindAsync(found, cancellationToken);
         Dictionary<int, string> kinds = await RequestNames.OfAsync(db, found, cancellationToken);
+        Dictionary<int, PickupPlace> handovers = await places.FindAsync(found, cancellationToken);
         var list = new List<RequestedPickup>();
         foreach (Order order in found)
         {
-            PickupPlace handover = await places.FindAsync(order, cancellationToken);
+            PickupPlace handover = handovers[order.Id];
             string place = PlaceText(handover.Hours, handover.Where);
             list.Add(new RequestedPickup(
                 order.Id, order.CustomRequestId, people[order.Id].Label,

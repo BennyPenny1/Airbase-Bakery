@@ -32,24 +32,35 @@ public sealed partial record PickupPlace(string? Hours, string? Where, string? I
 /// <summary>Answers "what time, where and how?" for an order, the same way on every page and in every email.</summary>
 public sealed class PickupPlaces(StoreDbContext db, StoreConfigReader store, StoreCalendar calendar)
 {
-    public async Task<PickupPlace> FindAsync(Order order, CancellationToken cancellationToken = default)
+    public async Task<PickupPlace> FindAsync(Order order, CancellationToken cancellationToken = default) =>
+        (await FindAsync([order], cancellationToken))[order.Id];
+
+    /// <summary>The same for many orders, by order number.</summary>
+    public async Task<Dictionary<int, PickupPlace>> FindAsync(IReadOnlyCollection<Order> orders, CancellationToken cancellationToken = default)
     {
+        List<int> requestIds = orders.Select(o => o.CustomRequestId).OfType<int>().Distinct().ToList();
+        List<DateOnly> dates = orders.Select(o => o.PickupDate).Distinct().ToList();
         // A custom order can have its own hours and place.
-        PickupPlace? own = order.CustomRequestId is { } requestId
-            ? await db.CustomRequests.Where(r => r.Id == requestId)
-                .Select(r => new PickupPlace(r.ApprovedPickupWindow, r.ApprovedPickupLocation, r.ApprovedPickupInstructions))
-                .FirstOrDefaultAsync(cancellationToken)
-            : null;
-        var day = await db.PickupDays.Where(d => d.Date == order.PickupDate)
-            .Select(d => new { Hours = d.PickupWindow, Where = d.Location, d.Instructions, d.FreeRefundDeadlineDate })
-            .FirstOrDefaultAsync(cancellationToken);
-        string? where = First(own?.Where, day?.Where);
-        return new PickupPlace(
-            First(own?.Hours, day?.Hours),
-            where ?? First((await store.GetAsync()).CommonPickupLocation), // only when the date itself is gone
-            // Directions to the usual place would be wrong for an order handed over somewhere else.
-            string.IsNullOrWhiteSpace(own?.Where) ? First(own?.Instructions, day?.Instructions) : First(own.Instructions),
-            order.IsCustomOrder ? null : PickupPlace.CancelRuleFor(day?.FreeRefundDeadlineDate, calendar.Today));
+        Dictionary<int, PickupPlace> requested = requestIds.Count == 0 ? [] : await db.CustomRequests.Where(r => requestIds.Contains(r.Id))
+            .Select(r => new { r.Id, Place = new PickupPlace(r.ApprovedPickupWindow, r.ApprovedPickupLocation, r.ApprovedPickupInstructions, null) })
+            .ToDictionaryAsync(r => r.Id, r => r.Place, cancellationToken);
+        var days = await db.PickupDays.Where(d => dates.Contains(d.Date))
+            .Select(d => new { d.Date, Hours = d.PickupWindow, Where = d.Location, d.Instructions, d.FreeRefundDeadlineDate })
+            .ToDictionaryAsync(d => d.Date, cancellationToken);
+        var places = new Dictionary<int, PickupPlace>();
+        foreach (Order order in orders)
+        {
+            PickupPlace? own = order.CustomRequestId is { } requestId ? requested.GetValueOrDefault(requestId) : null;
+            var day = days.GetValueOrDefault(order.PickupDate);
+            places[order.Id] = new PickupPlace(
+                First(own?.Hours, day?.Hours),
+                First(own?.Where, day?.Where) ?? First((await store.GetAsync()).CommonPickupLocation), // only when the date itself is gone
+                // Directions to the usual place would be wrong for an order handed over somewhere else.
+                string.IsNullOrWhiteSpace(own?.Where) ? First(own?.Instructions, day?.Instructions) : First(own.Instructions),
+                order.IsCustomOrder ? null : PickupPlace.CancelRuleFor(day?.FreeRefundDeadlineDate, calendar.Today));
+        }
+
+        return places;
     }
 
     private static string? First(params string?[] options) => options.FirstOrDefault(o => !string.IsNullOrWhiteSpace(o));

@@ -78,6 +78,13 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                 $"Choose between 1 and {CartLimits.MaxQuantityPerProduct} of at least one available product.");
         }
 
+        // Starting checkout closes their earlier one first, so this is for two started at the same moment. Both could be paid,
+        // each priced as if the other weren't there.
+        if (await db.Orders.AnyAsync(o => o.CustomerId == customerId && o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder, cancellationToken))
+        {
+            throw new ArgumentException("You have another checkout open. Finish that one, or try again to start over.");
+        }
+
         (bool ordersPaused, string? pausedMessage) = await calendar.GetOrderPauseAsync(cancellationToken);
         if (ordersPaused)
         {
@@ -114,16 +121,6 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         if (offer is { Applies: false })
         {
             throw new ArgumentException(offer.Hint);
-        }
-
-        if (offer is not null && await promotions.IsInAnotherCheckoutAsync(offer.Promo, customerId, cancellationToken))
-        {
-            throw new ArgumentException($"{offer.Promo.DisplayName} is in another checkout you started. Finish that one, or try again in {CheckoutHolds.HoldMinutes} minutes.");
-        }
-
-        if (await promotions.ClashesWithCheckoutAsync(offer?.Promo, customerId, pickupDate, cancellationToken))
-        {
-            throw new ArgumentException($"You have another checkout open for this pickup date, and each date gets one code or reward. Finish that one, or try again in {CheckoutHolds.HoldMinutes} minutes.");
         }
 
         if (guest is not null && offer is not null && offer.DiscountCents == cart.TotalCents + (offer.Switch?.Cents ?? 0))
