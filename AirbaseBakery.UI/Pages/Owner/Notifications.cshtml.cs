@@ -47,11 +47,7 @@ public class NotificationsModel(StoreDbContext db, PhoneNotices phones, IOptions
 
     public async Task<IActionResult> OnPostAsync()
     {
-        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync();
-        if (settings is null)
-        {
-            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = StoreCalendar.DefaultNoticeDays });
-        }
+        StoreSettings settings = await db.SettingsForEditAsync();
 
         settings.OwnerEmailNotices = Known(Email);
         if (PhonesConfigured) // otherwise the boxes are switched off, and would all count as unticked

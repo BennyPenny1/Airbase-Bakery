@@ -83,7 +83,7 @@ public class IngredientPricesModel(StoreDbContext db, Pantry pantry, RecipeReade
             bool priced = input.Amount is not null;
             item.PackageAmount = priced ? Math.Round(input.Amount!.Value, 3) : null;
             item.PackageUnit = priced ? Measures.Tidy(input.Unit) : null;
-            item.PackagePriceCents = priced ? (int)Math.Round(input.Price!.Value * 100m, MidpointRounding.AwayFromZero) : null;
+            item.PackagePriceCents = priced ? Format.Cents(input.Price!.Value) : null;
             if (item.Id == 0)
             {
                 db.PantryItems.Add(item);

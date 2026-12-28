@@ -1,33 +1,4 @@
 /* Forms & Account layout — Little Drum 1.5px hairline inputs, 0px square corners */
-/* Little Drum standalone text input atom (matches .m-btn height & 1.5px hairline) */
-.m-field {
-    font-family: var(--font-2);
-    font-size: 1rem;
-    line-height: 1.2;
-    height: 2.75rem;
-    min-height: 2.75rem;
-    padding: 0.55rem 0.85rem;
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: 0px;
-    background-color: var(--color-surface);
-    color: var(--color-primary);
-    box-shadow: none;
-    box-sizing: border-box;
-}
-
-.m-field::placeholder {
-    color: var(--color-muted);
-    opacity: 0.85;
-}
-
-.m-field:focus {
-    background-color: var(--color-surface);
-    border-color: var(--color-secondary);
-    outline: 2px solid var(--color-secondary);
-    outline-offset: 2px;
-    box-shadow: none;
-}
-
 .form-control,
 .form-select {
     font-family: var(--font-2);
@@ -357,8 +328,6 @@ textarea,
 .form-control,
 .pickup-date-rail,
 .table-responsive,
-.studio-people,
-.modal-body,
 dialog {
     scrollbar-width: thin;
     scrollbar-color: var(--color-primary) var(--color-surface-tint);
@@ -368,8 +337,6 @@ textarea::-webkit-scrollbar,
 .form-control::-webkit-scrollbar,
 .pickup-date-rail::-webkit-scrollbar,
 .table-responsive::-webkit-scrollbar,
-.studio-people::-webkit-scrollbar,
-.modal-body::-webkit-scrollbar,
 dialog::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -379,8 +346,6 @@ textarea::-webkit-scrollbar-track,
 .form-control::-webkit-scrollbar-track,
 .pickup-date-rail::-webkit-scrollbar-track,
 .table-responsive::-webkit-scrollbar-track,
-.studio-people::-webkit-scrollbar-track,
-.modal-body::-webkit-scrollbar-track,
 dialog::-webkit-scrollbar-track {
     background: var(--color-surface-tint);
     border-left: 1px solid var(--color-border-soft);
@@ -390,8 +355,6 @@ textarea::-webkit-scrollbar-thumb,
 .form-control::-webkit-scrollbar-thumb,
 .pickup-date-rail::-webkit-scrollbar-thumb,
 .table-responsive::-webkit-scrollbar-thumb,
-.studio-people::-webkit-scrollbar-thumb,
-.modal-body::-webkit-scrollbar-thumb,
 dialog::-webkit-scrollbar-thumb {
     background: var(--color-primary);
     border: 2px solid var(--color-surface-tint);
@@ -402,8 +365,6 @@ textarea::-webkit-scrollbar-thumb:hover,
 .form-control::-webkit-scrollbar-thumb:hover,
 .pickup-date-rail::-webkit-scrollbar-thumb:hover,
 .table-responsive::-webkit-scrollbar-thumb:hover,
-.studio-people::-webkit-scrollbar-thumb:hover,
-.modal-body::-webkit-scrollbar-thumb:hover,
 dialog::-webkit-scrollbar-thumb:hover {
     background: var(--color-secondary);
 }

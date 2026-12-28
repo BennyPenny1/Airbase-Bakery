@@ -33,8 +33,6 @@ public sealed class StripeRefunds(
     /// <summary>The customer's bank took the money back after a dispute.</summary>
     public const string ByBank = "Bank";
     private const int MaxReasonLength = 500;
-    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
-
     /// <summary>
     /// Returns true if a customer is allowed to self-refund this order without owner approval:
     /// order is Paid, not a custom order, not picked up yet,
@@ -310,7 +308,7 @@ public sealed class StripeRefunds(
         return new RefundResult(
             true,
             (order.IsMoneyGone ? $"Order #{order.Id} is cancelled. The customer already has their money back." :
-                order.TotalCents == 0 ? $"Order #{order.Id} is cancelled. It was free, so nothing was paid back." : $"Order #{order.Id} has been refunded ({(sentBack / 100m).ToString("C", Us)}).") +
+                order.TotalCents == 0 ? $"Order #{order.Id} is cancelled. It was free, so nothing was paid back." : $"Order #{order.Id} has been refunded ({Format.Money(sentBack)}).") +
             (emailed || isCustomer ? string.Empty : " The refund email didn't send, so please let them know yourself."),
             stripeRefundId,
             emailed);

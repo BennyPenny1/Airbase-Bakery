@@ -223,27 +223,7 @@
                         {
                             <div class="alert alert-danger mb-3" role="alert"><strong class="alert__title">Your payment didn't go through.</strong> You haven't been charged. Please try again.</div>
                         }
-                        <form id="checkout-form"
-                              data-publishable-key="@Model.PublishableKey"
-                              data-client-secret="@Model.ClientSecret"
-                              data-return-url="@Model.ReturnUrl"
-                              data-customer-email="@Model.CustomerEmail">
-                            <div id="payment-element" aria-label="Payment details"></div>
-                            <div id="payment-message"
-                                 class="alert alert-danger mt-3 d-none"
-                                 role="alert"
-                                 aria-live="polite"></div>
-                            <button id="submit-payment"
-                                    type="submit"
-                                    class="m-btn m-btn--fill m-btn--block mt-4 tabular-nums"
-                                    disabled>
-                                <span class="m-btn__label">Pay &amp; confirm @Format.Money(Model.Order.TotalCents)</span>
-                            </button>
-                        </form>
-                        <div class="custom-trust mt-3 d-inline-flex align-items-center justify-content-center gap-2 w-100">
-                            <icon name="lock" size="15"/>
-                            <span>Encrypted payment &middot; Powered by Stripe</span>
-                        </div>
+                        <partial name="_PaymentForm" model="@(new PaymentForm(Model.PublishableKey, Model.ClientSecret, Model.ReturnUrl, Model.CustomerEmail, $"Pay & confirm {Format.Money(Model.Order.TotalCents)}"))"/>
                     }
 
                     <hr class="custom-divider my-4"/>

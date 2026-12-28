@@ -78,14 +78,14 @@
                 <label class="form-label" for="wiz-start-time">Customers pick up between</label>
                 <div class="time-range">
                     <select class="form-select" asp-for="Input.StartTime" id="wiz-start-time" aria-label="Pickup starts">
-                        @foreach (var slot in PickupDateWizardModel.SlotsIncluding(Model.Input.StartTime))
+                        @foreach (var slot in PickupHours.Choices(Model.Input.StartTime))
                         {
                             <option value="@slot.Value">@slot.Label</option>
                         }
                     </select>
                     <span aria-hidden="true">and</span>
                     <select class="form-select" asp-for="Input.EndTime" id="wiz-end-time" aria-label="Pickup ends">
-                        @foreach (var slot in PickupDateWizardModel.SlotsIncluding(Model.Input.EndTime))
+                        @foreach (var slot in PickupHours.Choices(Model.Input.EndTime))
                         {
                             <option value="@slot.Value">@slot.Label</option>
                         }

@@ -181,10 +181,8 @@ public class CustomRequestsModel(
         {
             Name = name,
             Description = description,
-            PriceCents = (int)Math.Round(CatalogInput.StandardPrice!.Value * 100m, MidpointRounding.AwayFromZero),
-            UnitCostCents = CatalogInput.BakeCost is { } cost
-                ? (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero)
-                : null,
+            PriceCents = Format.Cents(CatalogInput.StandardPrice!.Value),
+            UnitCostCents = Format.Cents(CatalogInput.BakeCost),
             CostFromRecipe = CatalogInput.BakeCost is null,
             MinimumQuantity = 1,
             IsAvailable = false,
@@ -234,7 +232,7 @@ public class CustomRequestsModel(
             }
             else
             {
-                resolvedWindow = PickupDateWizardModel.FormatWindow(QuoteInput.StartTime, QuoteInput.EndTime, null);
+                resolvedWindow = PickupHours.Between(QuoteInput.StartTime, QuoteInput.EndTime);
             }
         }
         else if (resolvedWindow.Length > 120)
@@ -348,7 +346,7 @@ public class CustomRequestsModel(
                 continue;
             }
 
-            int unitPriceCents = (int)Math.Round(effectivePrice * 100m, MidpointRounding.AwayFromZero);
+            int unitPriceCents = Format.Cents(effectivePrice);
             int qty = line.Quantity.Value;
             orderItems.Add(new OrderItem
             {
@@ -371,7 +369,7 @@ public class CustomRequestsModel(
             }
             else
             {
-                serviceFeeCents = (int)Math.Round(rawFee * 100m, MidpointRounding.AwayFromZero);
+                serviceFeeCents = Format.Cents(rawFee);
                 orderItems.Add(new OrderItem
                 {
                     ProductId = null,
@@ -804,13 +802,13 @@ public class CustomRequestsModel(
             string? hours = await db.PickupDays.Where(d => d.Date == QuoteInput.ApprovedPickupDate).Select(d => d.PickupWindow).FirstOrDefaultAsync(cancellationToken);
             if (hours is not null)
             {
-                (QuoteInput.StartTime, QuoteInput.EndTime) = PickupDateWizardModel.ParseWindow(hours);
+                (QuoteInput.StartTime, QuoteInput.EndTime) = PickupHours.Parse(hours);
             }
 
             return;
         }
 
-        (string start, string end) = PickupDateWizardModel.ParseWindow(req.ApprovedPickupWindow);
+        (string start, string end) = PickupHours.Parse(req.ApprovedPickupWindow);
         QuoteInput.ApprovedPickupDate = previous.PickupDate;
         QuoteInput.StartTime = start;
         QuoteInput.EndTime = end;

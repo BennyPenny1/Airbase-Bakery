@@ -103,11 +103,10 @@ public abstract class OfferInput
     /// <summary>Copies the form onto an offer. What belongs to another kind is left empty.</summary>
     public async Task CopyToAsync(PromoCode offer, StoreDbContext db)
     {
-        static int? Cents(decimal? dollars) => dollars is { } d ? (int)Math.Round(d * 100m, MidpointRounding.AwayFromZero) : null;
         bool isGift = DiscountType == PromoKinds.Gift, isBuyGet = DiscountType == PromoKinds.BuyGet;
         offer.PercentOff = DiscountType == PromoKinds.Percent ? (int?)Value : null;
-        offer.AmountOffCents = DiscountType == PromoKinds.Amount ? Cents(Value) : null;
-        offer.MoreSteps = DiscountType == PromoKinds.Amount ? Steps.Select(s => new PromoStep(Cents(s.Spend)!.Value, Cents(s.Off)!.Value)).ToList() : [];
+        offer.AmountOffCents = DiscountType == PromoKinds.Amount ? Format.Cents(Value) : null;
+        offer.MoreSteps = DiscountType == PromoKinds.Amount ? Steps.Select(s => new PromoStep(Format.Cents(s.Spend)!.Value, Format.Cents(s.Off)!.Value)).ToList() : [];
         offer.BuyQuantity = isBuyGet ? BuyQuantity : null;
         offer.FreeQuantity = isBuyGet ? FreeQuantity : null;
         offer.MaxFree = isBuyGet ? MaxFree : null;
@@ -115,9 +114,9 @@ public abstract class OfferInput
         offer.GiftName = !isGift ? null
             : GiftProductId is { } bake ? await db.Products.Where(p => p.Id == bake).Select(p => p.Name).SingleAsync()
             : GiftName!.Trim();
-        offer.GiftCostCents = isGift && GiftProductId is null ? Cents(GiftCost) : null;
+        offer.GiftCostCents = isGift && GiftProductId is null ? Format.Cents(GiftCost) : null;
         offer.BakeIds = isGift ? [] : BakeIds.Distinct().ToList();
-        offer.MinimumCents = DiscountType is PromoKinds.Amount or PromoKinds.Gift ? Cents(Minimum) : null;
+        offer.MinimumCents = DiscountType is PromoKinds.Amount or PromoKinds.Gift ? Format.Cents(Minimum) : null;
         offer.Title = null; // Promos go by their code.
     }
 

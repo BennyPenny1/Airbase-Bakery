@@ -154,12 +154,7 @@ public class SiteContentModel(
 
         if (privacyLastUpdated is { } updated)
         {
-            StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync();
-            if (settings is null)
-            {
-                settings = new StoreSettings { MinimumNoticeDays = StoreCalendar.DefaultNoticeDays };
-                db.StoreSettings.Add(settings);
-            }
+            StoreSettings settings = await db.SettingsForEditAsync();
 
             settings.PrivacyLastUpdated = updated;
         }

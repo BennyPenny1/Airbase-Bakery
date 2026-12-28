@@ -67,8 +67,8 @@
 
 .chat-list__row.is-waiting {
     background: var(--color-surface-tint);
-    box-shadow: inset 4px 0 0 var(--color-secondary);
-    padding-left: 20px;
+    border-left: 4px solid var(--color-secondary);
+    padding-left: 16px;
 }
 
 .chat-list__top {

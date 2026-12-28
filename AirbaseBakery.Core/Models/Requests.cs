@@ -1,0 +1,140 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace AirbaseBakery.Core.Models;
+
+public static class CustomRequestTypes
+{
+    public const string CustomBake = "CustomBake";
+    public const string CustomDate = "CustomDate";
+    public const string CatalogRequest = "CatalogRequest";
+}
+
+public static class CustomRequestStatuses
+{
+    public const string New = "New";
+    public const string Quoted = "Quoted";
+    public const string Paid = "Paid";
+    public const string Completed = "Completed";
+    public const string Declined = "Declined";
+    public const string RejectedByCustomer = "RejectedByCustomer";
+    public const string Expired = "Expired";
+    public const string Refunded = "Refunded";
+}
+
+public class CustomRequest
+{
+    public int Id { get; set; }
+    public string? CustomerId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public DateOnly? ApproximateDate { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+
+    [MaxLength(32)]
+    public string RequestType { get; set; } = CustomRequestTypes.CustomBake;
+
+    [MaxLength(32)]
+    public string Status { get; set; } = CustomRequestStatuses.New;
+
+    [MaxLength(2000)]
+    public string? OwnerResponse { get; set; }
+
+    public DateOnly? ApprovedPickupDate { get; set; }
+
+    [MaxLength(120)]
+    public string? ApprovedPickupWindow { get; set; }
+
+    /// <summary>Only when this order is handed over somewhere other than the pickup date's own place.</summary>
+    [MaxLength(200)]
+    public string? ApprovedPickupLocation { get; set; }
+
+    [MaxLength(1000)]
+    public string? ApprovedPickupInstructions { get; set; }
+
+    /// <summary>Catalog product created or linked when approving a custom bake request.</summary>
+    public int? CatalogProductId { get; set; }
+
+    /// <summary>Fixed-price order built by the owner for the customer to pay upon approval.</summary>
+    public int? OrderId { get; set; }
+    public Order? Order { get; set; }
+
+    public DateTimeOffset? QuotedAt { get; set; }
+    public DateTimeOffset? CustomerRespondedAt { get; set; }
+
+    /// <summary>Secure token for direct checkout/response link emailed to the customer.</summary>
+    [MaxLength(64)]
+    public string? QuoteToken { get; set; }
+
+    /// <summary>Optional extra service fee in cents attached when quoting a private custom pickup date.</summary>
+    public int? ServiceFeeCents { get; set; }
+
+    /// <summary>Optional pickup day this custom bake request is targeting.</summary>
+    public int? TargetPickupDayId { get; set; }
+
+    /// <summary>Last calendar day the customer may pay an approved quote before it cancels automatically.</summary>
+    public DateOnly? PaymentCutoffDate { get; set; }
+
+    /// <summary>Set when the owner marks the request as dealt with.</summary>
+    public DateTimeOffset? HandledAt { get; set; }
+
+    public List<CustomRequestImage> Images { get; set; } = [];
+    public List<CustomRequestItem> RequestedItems { get; set; } = [];
+}
+
+/// <summary>A catalog flavor and quantity requested as part of a custom pickup date request.</summary>
+public class CustomRequestItem
+{
+    public int Id { get; set; }
+    public int CustomRequestId { get; set; }
+    public CustomRequest CustomRequest { get; set; } = null!;
+    public int ProductId { get; set; }
+    public Product Product { get; set; } = null!;
+    public int Quantity { get; set; }
+}
+
+/// <summary>Inspiration photo attached to a custom request. Only the owner can view these.</summary>
+public class CustomRequestImage
+{
+    public int Id { get; set; }
+    public int CustomRequestId { get; set; }
+
+    [Required]
+    [MaxLength(64)]
+    public string ImagePath { get; set; } = string.Empty;
+}
+
+/// <summary>A customer's demand tally / wishlist request for the next pickup date (or a custom bake idea for a scheduled pickup).</summary>
+public class NextOrderRequest
+{
+    public int Id { get; set; }
+    public string? CustomerId { get; set; }
+
+    [Required, MaxLength(200)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required, MaxLength(254)]
+    public string Email { get; set; } = string.Empty;
+
+    /// <summary>Null = demand tally for the next unscheduled pickup; set = linked to a specific upcoming pickup date.</summary>
+    public int? TargetPickupDayId { get; set; }
+    public PickupDay? TargetPickupDay { get; set; }
+
+    [MaxLength(5000)]
+    public string? CustomBakeNotes { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ArchivedAt { get; set; }
+
+    public List<NextOrderRequestItem> Items { get; set; } = [];
+}
+
+public class NextOrderRequestItem
+{
+    public int Id { get; set; }
+    public int NextOrderRequestId { get; set; }
+    public NextOrderRequest NextOrderRequest { get; set; } = null!;
+    public int ProductId { get; set; }
+    public Product Product { get; set; } = null!;
+    public int Quantity { get; set; }
+}

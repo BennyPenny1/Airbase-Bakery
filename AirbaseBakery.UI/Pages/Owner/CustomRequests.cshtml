@@ -590,14 +590,14 @@ else
                                             <label class="form-label small fw-semibold" for="q-start-@req.Id">Pickup hours</label>
                                             <div class="quote-time-range">
                                                 <select class="form-select" id="q-start-@req.Id" name="QuoteInput.StartTime" aria-label="Pickup from">
-                                                    @foreach (var slot in PickupDateWizardModel.TimeSlots)
+                                                    @foreach (var slot in PickupHours.Choices(Model.QuoteInput.StartTime))
                                                     {
                                                         <option value="@slot.Value" selected="@(Model.QuoteInput.StartTime == slot.Value)">@slot.Label</option>
                                                     }
                                                 </select>
                                                 <span class="small text-muted fw-semibold">to</span>
                                                 <select class="form-select" id="q-end-@req.Id" name="QuoteInput.EndTime" aria-label="Pickup until">
-                                                    @foreach (var slot in PickupDateWizardModel.TimeSlots)
+                                                    @foreach (var slot in PickupHours.Choices(Model.QuoteInput.EndTime))
                                                     {
                                                         <option value="@slot.Value" selected="@(Model.QuoteInput.EndTime == slot.Value)">@slot.Label</option>
                                                     }

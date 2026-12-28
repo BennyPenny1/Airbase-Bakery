@@ -1,5 +1,4 @@
 using System.Globalization;
-using AirbaseBakery.UI.Pages.Owner;
 
 namespace AirbaseBakery.UI.Infrastructure;
 
@@ -19,6 +18,21 @@ public sealed record MoneyFlow(IReadOnlyList<MoneyFlow.Node> Nodes, IReadOnlyLis
 
     /// <summary>Money moving between two nodes, given by their place in <see cref="Nodes"/>.</summary>
     public sealed record Link(int From, int To, long Cents, string Amount, string Share);
+
+    /// <summary>The theme color itself, then a little lighter, a little darker, lighter still and darker still.</summary>
+    private static readonly string[] Shades = ["100%, var(--color-surface)", "74%, var(--color-surface)", "72%, black", "50%, var(--color-surface)", "48%, black"];
+
+    /// <summary>
+    /// Colors take turns between the theme's main and accent color, each time in another shade. Profit has the
+    /// plain accent to itself. There are at most 8 kinds of money on a side, so no two share a color.
+    /// </summary>
+    public static string ColorFor(int index, bool besideProfit = false)
+    {
+        bool isAccent = index % 2 == 1;
+        int turn = index / 2;
+        int shade = isAccent && besideProfit ? 1 + turn % (Shades.Length - 1) : turn % Shades.Length;
+        return $"color-mix(in srgb, var(--color-{(isAccent ? "secondary" : "primary")}) {Shades[shade]})";
+    }
 
     public static MoneyFlow Build(IEnumerable<KeyValuePair<string, long>> salesByMethod, IEnumerable<KeyValuePair<string, long>> costsByKind)
     {
@@ -42,7 +56,7 @@ public sealed record MoneyFlow(IReadOnlyList<MoneyFlow.Node> Nodes, IReadOnlyLis
 
         for (int i = 0; i < methods.Count; i++)
         {
-            Add(methods[i].Key, methods[i].Value, FinancialsModel.FlowColor(i));
+            Add(methods[i].Key, methods[i].Value, ColorFor(i));
         }
 
         int salesNode = -1;
@@ -65,7 +79,7 @@ public sealed record MoneyFlow(IReadOnlyList<MoneyFlow.Node> Nodes, IReadOnlyLis
         {
             // One kind of cost needs no total in front of it.
             int costsNode = kinds.Count == 1
-                ? Add(kinds[0].Key, costs, FinancialsModel.FlowColor(0, besideProfit: true))
+                ? Add(kinds[0].Key, costs, ColorFor(0, besideProfit: true))
                 : Add(Costs, costs, "var(--color-muted)", fold: !isLoss);
             if (sales > 0)
             {
@@ -79,7 +93,7 @@ public sealed record MoneyFlow(IReadOnlyList<MoneyFlow.Node> Nodes, IReadOnlyLis
 
             for (int i = 0; kinds.Count > 1 && i < kinds.Count; i++)
             {
-                Join(costsNode, Add(kinds[i].Key, kinds[i].Value, FinancialsModel.FlowColor(i, besideProfit: true)), kinds[i].Value);
+                Join(costsNode, Add(kinds[i].Key, kinds[i].Value, ColorFor(i, besideProfit: true)), kinds[i].Value);
             }
         }
 

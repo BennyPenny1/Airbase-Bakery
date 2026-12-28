@@ -65,11 +65,7 @@ public class SeasonalTheme(StoreDbContext db, StoreCalendar calendar, PickupSche
 
     private async Task SaveAsync(Action<StoreSettings> change, CancellationToken cancellationToken)
     {
-        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
-        if (settings is null)
-        {
-            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = StoreCalendar.DefaultNoticeDays, });
-        }
+        StoreSettings settings = await db.SettingsForEditAsync(cancellationToken);
 
         change(settings);
         await db.SaveChangesAsync(cancellationToken);

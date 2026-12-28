@@ -124,7 +124,7 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
             return await NotSavedAsync(Location);
         }
 
-        StoreSettings settings = await GetOrCreateSettingsAsync();
+        StoreSettings settings = await db.SettingsForEditAsync();
         settings.BasedLocation = Location.BasedLocation.Trim();
         settings.CommonPickupLocation = Location.CommonPickupLocation.Trim();
         settings.LocationAddress = Location.LocationAddress.TrimToNull();
@@ -155,7 +155,7 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
             return await NotSavedAsync(Maintenance);
         }
 
-        StoreSettings settings = await GetOrCreateSettingsAsync();
+        StoreSettings settings = await db.SettingsForEditAsync();
         settings.MaintenanceEnabled = Maintenance.Enabled;
         if (Maintenance.BackDate is { } d)
         {
@@ -175,7 +175,7 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
 
     public async Task<IActionResult> OnPostVisitorLinkAsync(bool on)
     {
-        StoreSettings settings = await GetOrCreateSettingsAsync();
+        StoreSettings settings = await db.SettingsForEditAsync();
         bool replaced = settings.VisitorPassToken is not null;
         settings.VisitorPassToken = on ? VisitorPass.NewToken() : null;
         await db.SaveChangesAsync();
@@ -385,17 +385,5 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
         }
 
         await db.SaveChangesAsync();
-    }
-
-    private async Task<StoreSettings> GetOrCreateSettingsAsync()
-    {
-        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync();
-        if (settings is null)
-        {
-            settings = new StoreSettings { MinimumNoticeDays = StoreCalendar.DefaultNoticeDays };
-            db.StoreSettings.Add(settings);
-        }
-
-        return settings;
     }
 }

@@ -272,15 +272,15 @@ public class OwnerFinanceTests
     [Test]
     public void FlowColorsTakeTurnsAndLeaveTheFullAccentToProfit()
     {
-        FinancialsModel.FlowColor(0).Should().Contain("primary) 100%");
-        FinancialsModel.FlowColor(1).Should().Contain("secondary) 100%");
-        FinancialsModel.FlowColor(2).Should().Contain("primary)").And.Contain("surface", "it gets lighter first");
-        FinancialsModel.FlowColor(4).Should().Contain("primary)").And.Contain("black", "then darker");
+        MoneyFlow.ColorFor(0).Should().Contain("primary) 100%");
+        MoneyFlow.ColorFor(1).Should().Contain("secondary) 100%");
+        MoneyFlow.ColorFor(2).Should().Contain("primary)").And.Contain("surface", "it gets lighter first");
+        MoneyFlow.ColorFor(4).Should().Contain("primary)").And.Contain("black", "then darker");
 
         // Online sales or baking costs, plus every type the owner can choose.
-        Enumerable.Range(0, PaymentMethods.All.Count + 1).Select(i => FinancialsModel.FlowColor(i)).Should().OnlyHaveUniqueItems();
-        Enumerable.Range(0, PurchaseCategories.All.Count + 1).Select(i => FinancialsModel.FlowColor(i, besideProfit: true)).Should()
-            .OnlyHaveUniqueItems().And.NotContain(FinancialsModel.FlowColor(1), "that one is for profit");
+        Enumerable.Range(0, PaymentMethods.All.Count + 1).Select(i => MoneyFlow.ColorFor(i)).Should().OnlyHaveUniqueItems();
+        Enumerable.Range(0, PurchaseCategories.All.Count + 1).Select(i => MoneyFlow.ColorFor(i, besideProfit: true)).Should()
+            .OnlyHaveUniqueItems().And.NotContain(MoneyFlow.ColorFor(1), "that one is for profit");
     }
 
     [Test]

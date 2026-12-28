@@ -1,14 +1,19 @@
 using System.Globalization;
 using AirbaseBakery.Core.Models;
 
-namespace AirbaseBakery.UI.Infrastructure;
+namespace AirbaseBakery.Core;
 
-/// <summary>How prices and dates are written on every page: American style, whatever computer the site runs on.</summary>
+/// <summary>How prices and dates are written on every page and in every email: American style, whatever computer the site runs on.</summary>
 public static class Format
 {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
     public static string Money(long cents) => (cents / 100m).ToString("C", Us);
+
+    /// <summary>What the owner typed in dollars, in whole cents.</summary>
+    public static int Cents(decimal dollars) => (int)Math.Round(dollars * 100m, MidpointRounding.AwayFromZero);
+
+    public static int? Cents(decimal? dollars) => dollars is { } typed ? Cents(typed) : null;
 
     /// <summary>Jan 2</summary>
     public static string Day(DateOnly date) => date.ToString("MMM d", Us);
@@ -18,6 +23,9 @@ public static class Format
 
     /// <summary>Saturday</summary>
     public static string Weekday(DateOnly date) => date.ToString("dddd", Us);
+
+    /// <summary>Saturday, January 2</summary>
+    public static string WeekdayAndDay(DateOnly date) => date.ToString("dddd, MMMM d", Us);
 
     /// <summary>Sat, Jan 2</summary>
     public static string ShortDate(DateOnly date) => date.ToString("ddd, MMM d", Us);
@@ -35,6 +43,7 @@ public static class Format
     public static string FullDate(DateOnly date) => date.ToString("MMMM d, yyyy", Us);
 
     public static string DateRange(SeasonDates dates) => $"{Day(dates.Start)} – {dates.End.ToString("MMM d, yyyy", Us)}";
+
     /// <summary>"1 roll", "2 rolls".</summary>
     public static string Count(int number, string thing) => $"{number} {thing}{(number == 1 ? string.Empty : "s")}";
 

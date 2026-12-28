@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Services;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -52,6 +53,18 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<DismissedCleanup> DismissedCleanups => Set<DismissedCleanup>();
     public DbSet<AiSettings> AiSettings => Set<AiSettings>();
     public DbSet<ContactChannelConfig> ContactChannels => Set<ContactChannelConfig>();
+
+    /// <summary>The store's one row of settings, to change and then save. A new store gets it here.</summary>
+    public async Task<StoreSettings> SettingsForEditAsync(CancellationToken cancellationToken = default)
+    {
+        StoreSettings? settings = await StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
+        if (settings is null)
+        {
+            StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = StoreCalendar.DefaultNoticeDays });
+        }
+
+        return settings;
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
@@ -13,7 +12,7 @@ public sealed partial record PickupPlace(string? Hours, string? Where, string? I
     /// <summary>What customers are told before and after paying, so the last day to cancel is never a surprise.</summary>
     public static string CancelRuleFor(DateOnly? lastDay, DateOnly today) =>
         lastDay is { } day && today <= day
-            ? $"Cancel by {day.ToString("dddd, MMMM d", CultureInfo.GetCultureInfo("en-US"))} for a full refund. After that, all orders are final."
+            ? $"Cancel by {Format.WeekdayAndDay(day)} for a full refund. After that, all orders are final."
             : "All orders for this pickup date are final.";
 
     /// <summary>A map link for a full address. Null for a loose description ("by the main gate"), which a map would get wrong.</summary>

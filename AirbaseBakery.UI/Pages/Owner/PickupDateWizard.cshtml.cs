@@ -22,55 +22,6 @@ public class PickupDateWizardModel(
     TimeProvider clock) : PageModel
 {
     private const int DefaultCutoffGap = 2;
-    public static readonly IReadOnlyList<(string Value, string Label)> TimeSlots = BuildTimeSlots();
-
-    /// <summary>The half-hour choices, plus the saved time when it falls between them.</summary>
-    public static IEnumerable<(string Value, string Label)> SlotsIncluding(string? time) =>
-        TimeSlots.Any(slot => slot.Value == time) ||
-        !TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly saved)
-            ? TimeSlots
-            : TimeSlots.Append((time!, saved.ToString("h:mm tt", CultureInfo.GetCultureInfo("en-US")))).OrderBy(slot => slot.Item1);
-
-    private static List<(string Value, string Label)> BuildTimeSlots()
-    {
-        var list = new List<(string, string)>();
-        var culture = CultureInfo.GetCultureInfo("en-US");
-        for (int mins = 6 * 60; mins <= 21 * 60; mins += 30)
-        {
-            var t = new TimeOnly(mins / 60, mins % 60);
-            list.Add((t.ToString("HH:mm", CultureInfo.InvariantCulture), t.ToString("h:mm tt", culture)));
-        }
-
-        return list;
-    }
-
-    public static string? FormatWindow(string? startTime, string? endTime, string? fallback)
-    {
-        var culture = CultureInfo.GetCultureInfo("en-US");
-        if (TimeOnly.TryParseExact(startTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly s) &&
-            TimeOnly.TryParseExact(endTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly e))
-        {
-            return $"{s.ToString("h:mm tt", culture)} – {e.ToString("h:mm tt", culture)}";
-        }
-
-        return string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
-    }
-
-    public static (string Start, string End) ParseWindow(string? window)
-    {
-        if (!string.IsNullOrWhiteSpace(window))
-        {
-            string[] parts = window.Split(['–', '-', '—'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 2 &&
-                TimeOnly.TryParse(parts[0], CultureInfo.GetCultureInfo("en-US"), out TimeOnly s) &&
-                TimeOnly.TryParse(parts[1], CultureInfo.GetCultureInfo("en-US"), out TimeOnly e))
-            {
-                return (s.ToString("HH:mm", CultureInfo.InvariantCulture), e.ToString("HH:mm", CultureInfo.InvariantCulture));
-            }
-        }
-
-        return ("09:00", "12:00");
-    }
 
     [BindProperty]
     public WizardInput Input { get; set; } = new();
@@ -215,7 +166,7 @@ public class PickupDateWizardModel(
                 return NotFound();
             }
 
-            (string start, string end) = ParseWindow(existing.PickupWindow);
+            (string start, string end) = PickupHours.Parse(existing.PickupWindow);
             Input.Id = existing.Id;
             Input.Date = existing.Date;
             Input.Title = existing.Title;
@@ -276,7 +227,7 @@ public class PickupDateWizardModel(
             return;
         }
 
-        (Input.StartTime, Input.EndTime) = ParseWindow(CopiedFrom.PickupWindow);
+        (Input.StartTime, Input.EndTime) = PickupHours.Parse(CopiedFrom.PickupWindow);
         Input.MaxTotalRolls = CopiedFrom.MaxTotalRolls;
         Input.Location = CopiedFrom.Location;
         Input.Instructions = CopiedFrom.Instructions;
@@ -498,7 +449,7 @@ public class PickupDateWizardModel(
                 }
                 else
                 {
-                    int saleCents = Cents(sel.SalePrice)!.Value;
+                    int saleCents = Format.Cents(sel.SalePrice)!.Value;
                     if (saleCents >= product.PriceCents)
                     {
                         ModelState.AddModelError(
@@ -520,7 +471,7 @@ public class PickupDateWizardModel(
                 }
                 else
                 {
-                    int extraCents = Cents(sel.RollingAdditionalPriceOverride)!.Value;
+                    int extraCents = Format.Cents(sel.RollingAdditionalPriceOverride)!.Value;
                     if (extraCents >= effectivePriceCents)
                     {
                         ModelState.AddModelError(string.Empty, $"{product.Name}: the bulk price must be lower than {Format.Money(effectivePriceCents)}.");
@@ -735,7 +686,7 @@ public class PickupDateWizardModel(
         int shift = date.DayNumber - Input.Date!.Value.DayNumber;
         day.Date = date;
         day.Title = Input.Title.TrimToNull();
-        day.PickupWindow = FormatWindow(Input.StartTime, Input.EndTime, Input.PickupWindow);
+        day.PickupWindow = PickupHours.Between(Input.StartTime, Input.EndTime) ?? Input.PickupWindow.TrimToNull();
         day.OrderCutoffDate = Input.OrderCutoffDate?.AddDays(shift);
         day.FreeRefundDeadlineDate = Input.FreeRefundDeadlineDate?.AddDays(shift);
         if (day.OrderCutoffDate >= Today && !day.OrdersClosedManually)
@@ -756,17 +707,14 @@ public class PickupDateWizardModel(
                 ProductId = item.ProductId,
                 StockLimit = item.StockLimit,
                 MaxPerOrder = item.MaxPerOrder,
-                SalePriceCents = item.OnSale ? Cents(item.SalePrice) : null,
+                SalePriceCents = item.OnSale ? Format.Cents(item.SalePrice) : null,
                 DisableRollingPricing = string.Equals(item.VolumePricingMode, "off", StringComparison.OrdinalIgnoreCase),
                 RollingPriceStartQuantityOverride = customRolling ? item.RollingStartOverride : null,
-                RollingAdditionalPriceCentsOverride = customRolling ? Cents(item.RollingAdditionalPriceOverride) : null,
+                RollingAdditionalPriceCentsOverride = customRolling ? Format.Cents(item.RollingAdditionalPriceOverride) : null,
                 SortOrder = i
             });
         }
     }
-
-    private static int? Cents(decimal? dollars) =>
-        dollars is { } amount ? (int)Math.Round(amount * 100m, MidpointRounding.AwayFromZero) : null;
 
     private async Task LoadContextAsync(int? editingId)
     {

@@ -115,11 +115,7 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
         string? message,
         CancellationToken cancellationToken = default)
     {
-        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
-        if (settings is null)
-        {
-            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = DefaultNoticeDays, });
-        }
+        StoreSettings settings = await db.SettingsForEditAsync(cancellationToken);
 
         settings.OrdersPaused = paused;
         settings.OrdersPausedMessage = string.IsNullOrWhiteSpace(message) ? null : message.Trim();
@@ -132,11 +128,7 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
 
     public async Task SetPrivateMinimumAsync(int? minimum, CancellationToken cancellationToken = default)
     {
-        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
-        if (settings is null)
-        {
-            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = DefaultNoticeDays, });
-        }
+        StoreSettings settings = await db.SettingsForEditAsync(cancellationToken);
 
         settings.PrivatePickupMinimum = minimum > 1 ? minimum : null;
         await db.SaveChangesAsync(cancellationToken);
@@ -147,11 +139,7 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
         bool regenerate = false,
         CancellationToken cancellationToken = default)
     {
-        StoreSettings? settings = await db.StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
-        if (settings is null)
-        {
-            db.StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = DefaultNoticeDays, });
-        }
+        StoreSettings settings = await db.SettingsForEditAsync(cancellationToken);
 
         if (regenerate || string.IsNullOrEmpty(settings.CalendarFeedToken))
         {

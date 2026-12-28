@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Email;
@@ -12,8 +11,6 @@ namespace AirbaseBakery.Core.Services;
 /// </summary>
 public static partial class CustomerEmails
 {
-    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
-
     /// <param name="addedTo">The order this was added to, whose code picks up both.</param>
     public static EmailMessage OrderConfirmed(
         Order order,
@@ -51,16 +48,16 @@ public static partial class CustomerEmails
 
         if (order.DiscountCents > 0)
         {
-            text.Add($"{order.PromoLabel}: -{Money(order.DiscountCents)}");
-            rows.Add((order.PromoLabel, $"-{Money(order.DiscountCents)}"));
+            text.Add($"{order.PromoLabel}: -{Format.Money(order.DiscountCents)}");
+            rows.Add((order.PromoLabel, $"-{Format.Money(order.DiscountCents)}"));
         }
 
-        text.Add($"Total paid: {Money(order.TotalCents)}");
+        text.Add($"Total paid: {Format.Money(order.TotalCents)}");
         string html = EmailLayout.Paragraph($"{greeting} thank you for your order! {(order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")}") +
                       (together is null ? null : EmailLayout.Paragraph(together)) +
                       EmailLayout.Code("Confirmation code", code, "Save this email and show the code at pickup as proof of purchase.") +
                       PickupNote("Pickup", order, place) +
-                      EmailLayout.Table(rows, ("Total paid", Money(order.TotalCents)));
+                      EmailLayout.Table(rows, ("Total paid", Format.Money(order.TotalCents)));
         AddInstructions(text, ref html, place);
         if (place.CancelRule is { } cancelRule)
         {
@@ -111,7 +108,7 @@ public static partial class CustomerEmails
         if (sentBack == 0)
         {
             string why = order.TotalCents == 0 ? "It was free, so there is nothing to pay back." : "Your bank already gave you the money back.";
-            string cancelled = $"Your Airbase Bakery order #{order.Id} for {LongDate(order.PickupDate)} is cancelled. {why}";
+            string cancelled = $"Your Airbase Bakery order #{order.Id} for {Format.LongDate(order.PickupDate)} is cancelled. {why}";
             return Message(to, $"Airbase Bakery order #{order.Id} is cancelled", string.IsNullOrWhiteSpace(order.RefundReason) ? [cancelled] : [cancelled, $"Note: {order.RefundReason}"], "Your order is cancelled",
                 EmailLayout.Paragraph(cancelled) + (string.IsNullOrWhiteSpace(order.RefundReason) ? null : EmailLayout.Note("Note", order.RefundReason)), look);
         }
@@ -119,12 +116,12 @@ public static partial class CustomerEmails
         const string timing = "Funds typically appear back on your original payment method within 5–10 business days.";
         var text = new List<string>
         {
-            $"Your Airbase Bakery order #{order.Id} for {LongDate(order.PickupDate)} has been refunded.",
-            $"Refund amount: {Money(sentBack)}",
+            $"Your Airbase Bakery order #{order.Id} for {Format.LongDate(order.PickupDate)} has been refunded.",
+            $"Refund amount: {Format.Money(sentBack)}",
             timing
         };
         string html = EmailLayout.Paragraph(text[0]) +
-                      EmailLayout.Note("Refund amount", Money(sentBack)) +
+                      EmailLayout.Note("Refund amount", Format.Money(sentBack)) +
                       EmailLayout.Paragraph(timing);
         if (!string.IsNullOrWhiteSpace(order.RefundReason))
         {
@@ -139,7 +136,7 @@ public static partial class CustomerEmails
     {
         var text = new List<string>
         {
-            $"You cancelled your Airbase Bakery order #{order.Id} for {LongDate(order.PickupDate)}, but your refund didn't go through.",
+            $"You cancelled your Airbase Bakery order #{order.Id} for {Format.LongDate(order.PickupDate)}, but your refund didn't go through.",
             "I know about it and will sort it out with you. Nothing has been sent back to your card yet."
         };
         return Message(to, $"Your refund for Airbase Bakery order #{order.Id} didn't go through", text, "Your refund didn't go through",
@@ -167,7 +164,7 @@ public static partial class CustomerEmails
             CustomRequestTypes.CatalogRequest => "bake",
             _ => "custom bake"
         };
-        string pickup = LongDate(order.PickupDate) +
+        string pickup = Format.LongDate(order.PickupDate) +
                         (string.IsNullOrWhiteSpace(request.ApprovedPickupWindow) ? string.Empty : $" ({request.ApprovedPickupWindow})");
         string approved = $"Great news — your {kind} request has been approved!";
         var text = new List<string>
@@ -175,11 +172,11 @@ public static partial class CustomerEmails
             $"Hi {request.Name},",
             approved,
             $"Pickup date: {pickup}",
-            $"{PricedItems(order)}\nTotal: {Money(order.TotalCents)}"
+            $"{PricedItems(order)}\nTotal: {Format.Money(order.TotalCents)}"
         };
         string html = EmailLayout.Paragraph($"Hi {request.Name},\n{approved}") +
                       EmailLayout.Note("Pickup date", pickup) +
-                      EmailLayout.Table(ItemRows(order), ("Total", Money(order.TotalCents)));
+                      EmailLayout.Table(ItemRows(order), ("Total", Format.Money(order.TotalCents)));
         if (!string.IsNullOrWhiteSpace(request.OwnerResponse))
         {
             text.Add($"Note from Airbase Bakery:\n{request.OwnerResponse}");
@@ -188,7 +185,7 @@ public static partial class CustomerEmails
 
         if (request.PaymentCutoffDate is { } cutoff)
         {
-            string deadline = $"{LongDate(cutoff)}. Unpaid requests are automatically cancelled after this date.";
+            string deadline = $"{Format.LongDate(cutoff)}. Unpaid requests are automatically cancelled after this date.";
             text.Add($"Payment cutoff date: {deadline}");
             html += EmailLayout.Note("Pay by", deadline);
         }
@@ -224,7 +221,7 @@ public static partial class CustomerEmails
 
     /// <summary>The offer in a few words, for a notification.</summary>
     public static string PromoSummary(PromoCode promo, IReadOnlyCollection<Product> bakes) =>
-        $"{promo.OfferFor(bakes)} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {date.ToString("MMMM d", Us)}." : ".");
+        $"{promo.OfferFor(bakes)} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {Format.MonthDay(date)}." : ".");
 
     /// <summary>What goes under a code: its steps, how often and until when.</summary>
     public static string PromoRules(PromoCode promo, IReadOnlyCollection<Product> bakes)
@@ -236,7 +233,7 @@ public static partial class CustomerEmails
         .. promo.Kind == PromoKinds.BuyGet ? [$"The cheapest {(promo.FreeQuantity is > 1 ? "ones are" : "one is")} free{(promo.MaxFree is { } most ? $", up to {most} per order" : null)}."] : Array.Empty<string>(),
         .. promo.Kind != PromoKinds.Gift && names.Count > 3 ? [$"Works on {string.Join(", ", names)}."] : Array.Empty<string>(),
         .. promo.OncePerCustomer ? ["Once per customer."] : Array.Empty<string>(),
-        promo.ExpiresOn is { } date ? $"Valid through {date.ToString("MMMM d, yyyy", Us)}." : "No expiration date."
+        promo.ExpiresOn is { } date ? $"Valid through {Format.FullDate(date)}." : "No expiration date."
     ]);
     }
 
@@ -251,7 +248,7 @@ public static partial class CustomerEmails
         EmailLook look)
     {
         string discount = promo.OfferFor(bakes);
-        string expiry = promo.ExpiresOn is { } date ? date.ToString("MMMM d, yyyy", Us) : "no expiration date";
+        string expiry = promo.ExpiresOn is { } date ? Format.FullDate(date) : "no expiration date";
         string name = string.IsNullOrWhiteSpace(recipient.Name) ? "friend" : recipient.Name.Trim();
         string Fill(string template) => template
             .Replace("{{Name}}", name, StringComparison.OrdinalIgnoreCase)
@@ -327,7 +324,7 @@ public static partial class CustomerEmails
         const string help = "If this doesn't work for you, reply to this email and I'll help.";
         text.Add(help);
         html += EmailLayout.Paragraph(help);
-        return Message(to, $"New pickup details for {LongDate(order.PickupDate)}", text, "Your pickup details have changed", html, look);
+        return Message(to, $"New pickup details for {Format.LongDate(order.PickupDate)}", text, "Your pickup details have changed", html, look);
     }
 
     /// <summary>Where a customer changes when reminders come.</summary>
@@ -337,7 +334,7 @@ public static partial class CustomerEmails
     {
         0 => "Your pickup is today",
         1 => "Your pickup is tomorrow",
-        _ => $"Your pickup is on {order.PickupDate.ToString("dddd", CultureInfo.GetCultureInfo("en-US"))}"
+        _ => $"Your pickup is on {Format.Weekday(order.PickupDate)}"
     };
 
     public static EmailMessage PickupReminder(Order order, string to, int daysBefore, string? orderUrl, string? settingsUrl, PickupPlace place, EmailLook look)
@@ -370,7 +367,7 @@ public static partial class CustomerEmails
     }
 
     private static string When(Order order, PickupPlace place) =>
-        string.Join("\n", new[] { LongDate(order.PickupDate), place.Hours, place.Where }.Where(line => line is not null));
+        string.Join("\n", new[] { Format.LongDate(order.PickupDate), place.Hours, place.Where }.Where(line => line is not null));
 
     private static string PickupText(Order order, PickupPlace place) =>
         $"Pickup: {When(order, place)}" + (PickupPlace.MapUrl(place.Where) is { } map ? $"\nOpen in Maps: {map}" : null);
@@ -392,14 +389,10 @@ public static partial class CustomerEmails
     }
 
     private static string PricedItems(Order order) =>
-        "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {(x.IsOfferChange ? x.ProductName : $"{x.Quantity} x {x.ProductName}")} — {Money(x.GetLineTotalCents())}"));
+        "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {(x.IsOfferChange ? x.ProductName : $"{x.Quantity} x {x.ProductName}")} — {Format.Money(x.GetLineTotalCents())}"));
 
     private static List<(string, string)> ItemRows(Order order) =>
-        order.Items.Select(x => (x.Line, Money(x.GetLineTotalCents()))).ToList();
-
-    private static string LongDate(DateOnly date) => date.ToString("dddd, MMMM d, yyyy", Us);
-
-    private static string Money(long cents) => (cents / 100m).ToString("C", Us);
+        order.Items.Select(x => (x.Line, Format.Money(x.GetLineTotalCents()))).ToList();
 
     [GeneratedRegex("</p>|<br ?/?>", RegexOptions.IgnoreCase)]
     private static partial Regex LineEnds();

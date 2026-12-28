@@ -1,0 +1,7 @@
+.payment-trust {
+    color: var(--color-muted);
+    font-family: var(--font-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-align: center;
+}

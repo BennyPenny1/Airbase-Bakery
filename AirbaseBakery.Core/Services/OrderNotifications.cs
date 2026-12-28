@@ -1,4 +1,3 @@
-using System.Globalization;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Email;
 using AirbaseBakery.Core.Models;
@@ -49,7 +48,7 @@ public class OrderNotifications(
         {
             await phones.ToOwnerAsync(kind, new PhoneNotice(
                 order.IsCustomOrder ? $"Request paid: order #{order.Id}" : $"New order #{order.Id}",
-                $"{string.Join(", ", order.Items.Where(i => !i.IsOfferChange).Select(i => i.Line))}. Pickup {ShortDay(order.PickupDate)}.",
+                $"{string.Join(", ", order.Items.Where(i => !i.IsOfferChange).Select(i => i.Line))}. Pickup {Format.WeekdayAndDay(order.PickupDate)}.",
                 "/Owner/Orders"));
         }
 
@@ -193,7 +192,7 @@ public class OrderNotifications(
         if (req.QuoteToken is { } token)
         {
             await phones.ToCustomerAsync(req.CustomerId, new PhoneNotice(
-                "Your request has a price", $"Pickup {ShortDay(req.Order.PickupDate)}. Tap to see it and pay.", $"/CustomOrder/{Uri.EscapeDataString(token)}"));
+                "Your request has a price", $"Pickup {Format.WeekdayAndDay(req.Order.PickupDate)}. Tap to see it and pay.", $"/CustomOrder/{Uri.EscapeDataString(token)}"));
         }
 
         try
@@ -286,13 +285,12 @@ public class OrderNotifications(
             .OrderByDescending(x => x.Qty)
             .ToList();
 
-        var usd = CultureInfo.GetCultureInfo("en-US");
         long totalRevenue = paidOrders.Sum(o => o.KeptCents);
         var parts = new List<string>
         {
             $"Ordering is now closed for {day.Date:dddd, MMMM d, yyyy}" +
             (!string.IsNullOrWhiteSpace(day.Title) ? $" ({day.Title})" : string.Empty) + ".",
-            $"Final count: {count} paid order{(count == 1 ? "" : "s")} · {toBake} · {(totalRevenue / 100m).ToString("C", usd)}"
+            $"Final count: {count} paid order{(count == 1 ? "" : "s")} · {toBake} · {Format.Money(totalRevenue)}"
         };
         if (totals.Count > 0)
         {
@@ -323,7 +321,7 @@ public class OrderNotifications(
             await db.SaveChangesAsync(cancellationToken);
             // Only now, or an email that keeps failing would ring the phone each time it is tried again.
             await phones.ToOwnerAsync(OwnerNotices.Closed, new PhoneNotice(
-                $"Orders closed for {ShortDay(day.Date)}",
+                $"Orders closed for {Format.WeekdayAndDay(day.Date)}",
                 count == 0 ? "Nobody ordered, so there's nothing to bake." : $"{count} {(count == 1 ? "order" : "orders")}, {toBake} to bake.",
                 $"/Owner/Planner?pickupDayId={day.Id}"));
             return true;
@@ -440,7 +438,7 @@ public class OrderNotifications(
             await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
                 sentBack == 0 ? "Your order is cancelled" : "Your refund is on its way",
                 order.TotalCents == 0 ? $"Order #{order.Id} was free, so there's nothing to pay back." :
-                sentBack == 0 ? $"Your bank already gave you the money back for order #{order.Id}." : $"{(sentBack / 100m).ToString("C", CultureInfo.GetCultureInfo("en-US"))} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
+                sentBack == 0 ? $"Your bank already gave you the money back for order #{order.Id}." : $"{Format.Money(sentBack)} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
             return true;
         }
         catch (Exception ex)
@@ -471,7 +469,7 @@ public class OrderNotifications(
         }
 
         await phones.ToOrdersAsync(orders.Select(o => o.Id).ToList(), new PhoneNotice(
-            "Your pickup details changed", $"{ShortDay(date)}. Tap to see the new details.", "/Orders", $"pickup-{date:yyyy-MM-dd}"));
+            "Your pickup details changed", $"{Format.WeekdayAndDay(date)}. Tap to see the new details.", "/Orders", $"pickup-{date:yyyy-MM-dd}"));
 
         if (messages.Count == 0)
         {
@@ -578,7 +576,7 @@ public class OrderNotifications(
             order.CustomerConfirmationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
             await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
-                "Your order is confirmed", $"Order #{order.Id}. Pickup {ShortDay(order.PickupDate)}.", Order.PassPath(order.Id, null), $"confirmed-{order.Id}"));
+                "Your order is confirmed", $"Order #{order.Id}. Pickup {Format.WeekdayAndDay(order.PickupDate)}.", Order.PassPath(order.Id, null), $"confirmed-{order.Id}"));
             return true;
         }
         catch (Exception ex)
@@ -693,21 +691,18 @@ public class OrderNotifications(
         return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message, reached.Select(m => m.To).ToList());
     }
 
-    private static string ShortDay(DateOnly date) => date.ToString("dddd, MMMM d", CultureInfo.GetCultureInfo("en-US"));
-
     private static EmailMessage Compose(Order order, string to)
     {
-        var usd = CultureInfo.GetCultureInfo("en-US");
         IEnumerable<string> lines = order.Items.Select(x =>
         {
             long lineTotal = x.GetLineTotalCents();
-            return x.IsOfferChange ? $"{x.ProductName} — {(lineTotal / 100m).ToString("C", usd)}" : lineTotal != (long)x.UnitPriceCents * x.Quantity
-                ? $"{x.Quantity} x {x.ProductName} — {(lineTotal / 100m).ToString("C", usd)}"
-                : $"{x.Quantity} x {x.ProductName} @ {(x.UnitPriceCents / 100m).ToString("C", usd)}";
+            return x.IsOfferChange ? $"{x.ProductName} — {Format.Money(lineTotal)}" : lineTotal != (long)x.UnitPriceCents * x.Quantity
+                ? $"{x.Quantity} x {x.ProductName} — {Format.Money(lineTotal)}"
+                : $"{x.Quantity} x {x.ProductName} @ {Format.Money(x.UnitPriceCents)}";
         });
         var parts = new List<string>
         {
-            $"Pickup: {order.PickupDate.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))}",
+            $"Pickup: {Format.LongDate(order.PickupDate)}",
             string.Join("\n", lines)
         };
         if (order.GiftName is not null)
@@ -717,10 +712,10 @@ public class OrderNotifications(
 
         if (order.DiscountCents > 0)
         {
-            parts.Add($"{order.PromoLabel}: -{(order.DiscountCents / 100m).ToString("C", usd)}");
+            parts.Add($"{order.PromoLabel}: -{Format.Money(order.DiscountCents)}");
         }
 
-        parts.Add($"Total: {(order.TotalCents / 100m).ToString("C", usd)}");
+        parts.Add($"Total: {Format.Money(order.TotalCents)}");
         if (order.AllNotes is { } notes)
         {
             parts.Add($"Customer notes:\n{notes}");

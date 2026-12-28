@@ -100,14 +100,6 @@
     background: var(--color-surface-tint);
 }
 
-.custom-trust {
-    color: var(--color-muted);
-    font-family: var(--font-1);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    text-align: center;
-}
-
 .custom-divider {
     border: 0;
     border-top: var(--hairline) solid var(--color-border-soft);

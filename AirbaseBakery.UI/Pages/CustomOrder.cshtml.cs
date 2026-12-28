@@ -117,7 +117,6 @@ public class CustomOrderModel(
                 .ToDictionaryAsync(p => p.Id, p => p.ImagePath, cancellationToken);
         }
 
-
         if (Order.PaymentStatus == PaymentStatuses.Paid)
         {
             VerificationCode = await confirmations.EnsureConfirmationCodeAsync(Order, cancellationToken);

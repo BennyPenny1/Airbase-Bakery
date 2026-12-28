@@ -85,7 +85,6 @@ public sealed record ResolvedStoreConfig(
     /// <summary>What a visitor's link must hold to get past the closed sign, or null when there is no link.</summary>
     public string? VisitorPassToken { get; init; }
 
-
     public string PrimaryEmail =>
         Channels.FirstOrDefault(c => c.IsEmail)?.Value.Trim() ?? "hq@airbasebakery.com";
 }

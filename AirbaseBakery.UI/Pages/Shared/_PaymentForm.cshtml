@@ -1,0 +1,14 @@
+@model PaymentForm
+
+<form id="checkout-form" data-publishable-key="@Model.PublishableKey" data-client-secret="@Model.ClientSecret" data-return-url="@Model.ReturnUrl"
+      data-customer-email="@Model.CustomerEmail" data-font-url="@Url.Content("~/fonts/radio-canada-big-latin.woff2")">
+    <div id="payment-element" aria-label="Payment details"></div>
+    <div id="payment-message" class="alert alert-danger mt-3 d-none" role="alert" aria-live="polite"></div>
+    <button id="submit-payment" type="submit" class="m-btn m-btn--fill m-btn--block mt-4 tabular-nums" disabled>
+        <span class="m-btn__label">@Model.Button</span>
+    </button>
+</form>
+<div class="payment-trust mt-3 d-flex align-items-center justify-content-center gap-2">
+    <icon name="lock" size="15"/>
+    <span>Encrypted payment · Powered by Stripe</span>
+</div>

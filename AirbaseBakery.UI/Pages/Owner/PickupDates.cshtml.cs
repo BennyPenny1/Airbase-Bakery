@@ -34,7 +34,6 @@ public class PickupDatesModel(
 
     public sealed record CallOffPlan(DateOnly Date, int Orders, long Cents, int Unpaid);
 
-
     public int NextOrderTallyCount { get; private set; }
     public List<(string ProductName, int TotalRolls, int RequesterCount)> DemandSummary { get; private set; } = [];
 

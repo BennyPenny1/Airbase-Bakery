@@ -1,4 +1,3 @@
-using System.Globalization;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
@@ -263,7 +262,7 @@ public class StripeWebhook(
 
     private Task<bool> TellDisputeEndedAsync(Dispute dispute, int orderId, CancellationToken cancellationToken)
     {
-        string amount = (dispute.Amount / 100m).ToString("C", CultureInfo.GetCultureInfo("en-US"));
+        string amount = Format.Money(dispute.Amount);
         (string subject, string message) = dispute.Status switch
         {
             "won" => ($"You won the dispute for order #{orderId}",
@@ -424,7 +423,6 @@ public class StripeWebhook(
             order.PaymentStatus = PaymentStatuses.Expired;
         }
     }
-
 
     private async Task<Order?> FindOrderAsync(PaymentIntent paymentIntent, CancellationToken cancellationToken)
     {

@@ -40,40 +40,6 @@
         else showReply();
     })();
 
-    // "Go back" buttons ([data-go-back]): go to the last page visited on this site (in this tab) that isn't the
-    // current one, or the homepage if there isn't one. Every page records itself; reloads and saves that land on
-    // the same URL don't count as a new page.
-    (function () {
-        var here;
-        var previous = null;
-
-        function recordPage() {
-            here = location.pathname + location.search;
-            try {
-                var last = sessionStorage.getItem("siteCurrentPage");
-                previous = sessionStorage.getItem("sitePreviousPage");
-                if (last && last !== here) {
-                    previous = last;
-                    sessionStorage.setItem("sitePreviousPage", last);
-                }
-                sessionStorage.setItem("siteCurrentPage", here);
-            } catch (e) {
-                // Storage unavailable (private mode etc.): Go back just goes home.
-            }
-        }
-
-        recordPage();
-        document.addEventListener("htmx:afterSettle", function (event) {
-            if (event.detail.elt.id === "page-shell") recordPage();
-        });
-        document.addEventListener("htmx:historyRestore", recordPage);
-
-        document.addEventListener("click", function (event) {
-            if (!event.target.closest("[data-go-back]")) return;
-            location.href = previous && previous !== here ? previous : "/";
-        });
-    })();
-
     document.addEventListener("click", function (event) {
         if (event.target.closest("[data-print]")) window.print();
         if (event.target.matches("[data-select-all]")) event.target.select();

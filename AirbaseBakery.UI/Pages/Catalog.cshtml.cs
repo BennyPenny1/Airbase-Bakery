@@ -68,7 +68,6 @@ public class CatalogModel(
             CartTotalCents += await promotions.TotalAsync(guest.CustomerId, cartCookie.PromoFor(pickup.Date), pickup.Summary, pickup.Date);
         }
 
-
         List<PickupDaySnapshot> allUpcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);
         // Roll forward past closed/cutoff pickup dates so customers always see orderable upcoming dates.
         UpcomingPickups = allUpcoming.Where(p => !p.IsOrderCutoffPassed).ToList();

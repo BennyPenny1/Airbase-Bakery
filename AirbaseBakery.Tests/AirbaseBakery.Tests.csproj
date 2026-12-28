@@ -29,4 +29,7 @@
         <ProjectReference Include="..\AirbaseBakery.UI\AirbaseBakery.UI.csproj"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <Using Include="AirbaseBakery.Core"/>
+    </ItemGroup>
 </Project>

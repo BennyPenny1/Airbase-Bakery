@@ -50,27 +50,27 @@
 
     void MonthRow(FinancialsModel.MonthlyPnlRow row)
     {
-        bool sold = row.TotalSalesCents > 0;
-        long promos = row.PromoCostCents + row.RewardCostsCents;
-        long online = row.OnlineSalesCents + row.DiscountsCents;
-        <tr data-month="@row.MonthKey" data-orders="@row.Orders" data-units="@row.Rolls" data-online="@online" data-outside="@row.ManualSalesCents" data-promos="@promos"
-            data-costs="@row.BakeCostsCents" data-purchases="@row.ExpensesCents" data-profit="@row.NetProfitCents"
-            data-margin="@(sold ? row.MarginPercent.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)">
+        bool sold = row.Totals.Sales > 0;
+        long promos = row.Totals.PromosAndGifts + row.Totals.Rewards;
+        long online = row.Totals.OnlineAtMenuPrices;
+        <tr data-month="@row.Key" data-orders="@row.Totals.SaleCount" data-units="@row.Totals.Rolls" data-online="@online" data-outside="@row.Totals.Recorded" data-promos="@promos"
+            data-costs="@row.Totals.BakeCosts" data-purchases="@row.Totals.Expenses" data-profit="@row.Totals.Net"
+            data-margin="@(sold ? row.Totals.MarginPercent.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)">
             <th scope="row" class="text-nowrap">
-                @row.MonthLabel
-                <span class="d-block d-md-none small text-muted fw-normal text-wrap">@Format.Money(online + row.ManualSalesCents) sales · @DataGrid.Cost(promos + row.BakeCostsCents + row.ExpensesCents) costs</span>
+                @row.Label
+                <span class="d-block d-md-none small text-muted fw-normal text-wrap">@Format.Money(online + row.Totals.Recorded) sales · @DataGrid.Cost(promos + row.Totals.BakeCosts + row.Totals.Expenses) costs</span>
             </th>
-            <td class="text-end d-none d-md-table-cell">@row.Orders</td>
-            <td class="text-end">@row.Rolls</td>
+            <td class="text-end d-none d-md-table-cell">@row.Totals.SaleCount</td>
+            <td class="text-end">@row.Totals.Rolls</td>
             <td class="text-end d-none d-md-table-cell">@Format.Money(online)</td>
-            <td class="text-end d-none d-md-table-cell">@Format.Money(row.ManualSalesCents)</td>
+            <td class="text-end d-none d-md-table-cell">@Format.Money(row.Totals.Recorded)</td>
             <td class="text-end d-none d-md-table-cell">@DataGrid.Cost(promos)</td>
-            <td class="text-end d-none d-md-table-cell">@DataGrid.Cost(row.BakeCostsCents)</td>
-            <td class="text-end d-none d-md-table-cell">@DataGrid.Cost(row.ExpensesCents)</td>
-            <td class="text-end">@DataGrid.Amount(row.NetProfitCents)</td>
+            <td class="text-end d-none d-md-table-cell">@DataGrid.Cost(row.Totals.BakeCosts)</td>
+            <td class="text-end d-none d-md-table-cell">@DataGrid.Cost(row.Totals.Expenses)</td>
+            <td class="text-end">@DataGrid.Amount(row.Totals.Net)</td>
             @if (sold)
             {
-                <td class="text-end d-none d-md-table-cell">@DataGrid.Percent(row.MarginPercent)</td>
+                <td class="text-end d-none d-md-table-cell">@DataGrid.Percent(row.Totals.MarginPercent)</td>
             }
             else
             {
@@ -137,19 +137,19 @@
 <section class="lifetime-strip mb-3" aria-label="All-time permanent business record">
     <div class="lifetime-strip-item">
         <span class="lifetime-label">All-time sales</span>
-        <strong class="lifetime-value tabular-nums">@Format.Money(Model.LifetimeRevenue)</strong>
+        <strong class="lifetime-value tabular-nums">@Format.Money(Model.Lifetime.Sales)</strong>
     </div>
     <div class="lifetime-strip-item">
         <span class="lifetime-label">All-time profit, before card fees</span>
-        <strong class="lifetime-value tabular-nums @(Model.LifetimeNet < 0 ? "text-danger" : string.Empty)">@Format.Money(Model.LifetimeNet)</strong>
+        <strong class="lifetime-value tabular-nums @(Model.Lifetime.Net < 0 ? "text-danger" : string.Empty)">@Format.Money(Model.Lifetime.Net)</strong>
     </div>
     <div class="lifetime-strip-item">
         <span class="lifetime-label">Bakes sold</span>
-        <strong class="lifetime-value tabular-nums">@Model.LifetimeRollsSold.ToString("N0")</strong>
+        <strong class="lifetime-value tabular-nums">@Model.Lifetime.Rolls.ToString("N0")</strong>
     </div>
     <div class="lifetime-strip-item">
         <span class="lifetime-label">Sales and costs logged</span>
-        <strong class="lifetime-value tabular-nums">@Model.LifetimeTransactionCount.ToString("N0")</strong>
+        <strong class="lifetime-value tabular-nums">@Model.Lifetime.EntryCount.ToString("N0")</strong>
     </div>
 </section>
 
@@ -176,10 +176,10 @@
     </form>
 </section>
 
-@if (Model.OrdersMissingCosts + Model.PaymentsMissingCosts > 0)
+@if (Model.Totals.OrdersMissingCosts + Model.Totals.PaymentsMissingCosts > 0)
 {
-    int orders = Model.OrdersMissingCosts;
-    int payments = Model.PaymentsMissingCosts;
+    int orders = Model.Totals.OrdersMissingCosts;
+    int payments = Model.Totals.PaymentsMissingCosts;
     string missing = string.Join(" and ", new[]
     {
         orders > 0 ? Format.Count(orders, "order") : null,
@@ -208,18 +208,18 @@
     <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
         <div>
             <h2 id="money-flow-heading" class="h5 mb-0">Where the money goes</h2>
-            <p class="small text-muted mb-0">What came in, what it went on, and what you keep.@(Model.PromoDiscounts > 0 ? " Sales are at menu prices, before promos and rewards." : null)</p>
+            <p class="small text-muted mb-0">What came in, what it went on, and what you keep.@(Model.Totals.Discounts > 0 ? " Sales are at menu prices, before promos and rewards." : null)</p>
         </div>
         <div class="small text-muted tabular-nums">
-            <strong class="text-body">@Format.Money(Model.TotalSales)</strong> in ·
-            <strong class="@(Model.EstimatedNet < 0 ? "text-danger" : string.Empty)">@Format.Money(Model.EstimatedNet)</strong> net
-            @if (Model.PromoDiscounts > 0)
+            <strong class="text-body">@Format.Money(Model.Totals.Sales)</strong> in ·
+            <strong class="@(Model.Totals.Net < 0 ? "text-danger" : string.Empty)">@Format.Money(Model.Totals.Net)</strong> net
+            @if (Model.Totals.Discounts > 0)
             {
-                <text> · @Format.Money(Model.PromoDiscounts) off in promos and rewards</text>
+                <text> · @Format.Money(Model.Totals.Discounts) off in promos and rewards</text>
             }
-            @if (Model.OrderCount > 0)
+            @if (Model.Totals.SaleCount > 0)
             {
-                <text> · @Model.OrderCount sale@(Model.OrderCount == 1 ? "" : "s") (avg @Format.Money(Model.AverageOrderValue))</text>
+                <text> · @Model.Totals.SaleCount sale@(Model.Totals.SaleCount == 1 ? "" : "s") (avg @Format.Money(Model.Totals.AverageSale))</text>
             }
         </div>
     </div>
@@ -502,7 +502,7 @@
                 <option value="Online Sale">Online sales</option>
                 <option value="Recorded Payment">Recorded payments</option>
                 <option value="Purchase">Purchases</option>
-                @if (Model.PaymentsMissingCosts > 0)
+                @if (Model.Totals.PaymentsMissingCosts > 0)
                 {
                     <option>@costMissing</option>
                 }

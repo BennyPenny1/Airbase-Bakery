@@ -1,4 +1,3 @@
-using System.Globalization;
 using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
@@ -36,8 +35,6 @@ public sealed class DateOrders(DateOnly date, IReadOnlyList<Order> orders)
 {
     public DateOnly Date => date;
 
-    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
-
     /// <summary>The order that used this date's one promo or reward, or null when it's still free to use. After a switch, the last one.</summary>
     public Order? WithOffer { get; } = orders.LastOrDefault(o => o.PromoCode is not null);
 
@@ -50,7 +47,7 @@ public sealed class DateOrders(DateOnly date, IReadOnlyList<Order> orders)
 
     /// <summary>Why another offer can't be used, or null when it can.</summary>
     public string? Taken => WithOffer is null ? null
-        : $"You already used {WithOffer.PromoName ?? WithOffer.PromoCode} for {date.ToString("MMMM d", Us)}.";
+        : $"You already used {WithOffer.PromoName ?? WithOffer.PromoCode} for {Format.MonthDay(date)}.";
 
     /// <summary>The bakes, as they'd be in a cart. A lower price for extras is spread over all of them.</summary>
     public List<CartLine> Lines { get; } = orders.SelectMany(o => o.Bakes)
@@ -67,8 +64,6 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
 {
     /// <summary>Stripe can't charge less than this, so an order that comes to less is free.</summary>
     public const long SmallestChargeCents = 50;
-
-    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
     private const string RewardMovedName = "Free bake is now ";
 
@@ -99,7 +94,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             // Only the highest step counts, and it never repeats.
             reached = promo.Steps.LastOrDefault(s => s.SpendCents <= cart.TotalCents);
             PromoStep? next = promo.Steps.FirstOrDefault(s => s.SpendCents > cart.TotalCents);
-            hint = next is null ? null : $"Add {((next.SpendCents - cart.TotalCents) / 100m).ToString("C", Us)} more to get {OfferRules.Dollars(next.OffCents)} off.";
+            hint = next is null ? null : $"Add {Format.Money(next.SpendCents - cart.TotalCents)} more to get {OfferRules.Dollars(next.OffCents)} off.";
             if (reached is null)
             {
                 return new PromoOffer(promo, Hint: hint);
@@ -117,7 +112,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
             return PriceBuyGet(promo, cart, lines) with
             {
                 Why = promo.FreeQuantity > 1 ? "Your cheapest bakes are the free ones."
-                    : $"Your cheapest bake is the free one: {name}, {Dollars(price)}{(isEarlier ? ", from your earlier order" : string.Empty)}."
+                    : $"Your cheapest bake is the free one: {name}, {Format.Money(price)}{(isEarlier ? ", from your earlier order" : string.Empty)}."
             };
         }
 
@@ -166,8 +161,6 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
     private static List<(long Price, string Name)> Cheapest(IEnumerable<CartLine> lines) =>
         lines.SelectMany(l => l.UnitPrices().Select(p => (p, l.Name))).OrderBy(x => x.p).ToList();
 
-    private static string Dollars(long cents) => (cents / 100m).ToString("C", Us);
-
     /// <summary>
     /// Everything this customer has paid for on a date. Orders that were refunded don't count, so cancelling frees the offer again.
     /// </summary>
@@ -212,12 +205,12 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         }
 
         return free > 1
-            ? new OfferCharge(OfferCharges.RewardMoved, change, $"{RewardMovedName}a cheaper one", $"Free bakes are always the cheapest ones you order for a pickup date. You're adding cheaper ones, so those are free now and you pay the {Dollars(change)} difference.")
+            ? new OfferCharge(OfferCharges.RewardMoved, change, $"{RewardMovedName}a cheaper one", $"Free bakes are always the cheapest ones you order for a pickup date. You're adding cheaper ones, so those are free now and you pay the {Format.Money(change)} difference.")
             : new OfferCharge(
                 OfferCharges.RewardMoved,
                 change,
                 $"{RewardMovedName}{(after[0].Name.Length > 60 ? "a cheaper one" : after[0].Name)}",
-                $"A free bake is always the cheapest one you order for a pickup date. That was {before[0].Name} at {Dollars(was)}. You're adding {after[0].Name} at {Dollars(after[0].Price)}, so that one is free now and you pay the {Dollars(change)} difference.");
+                $"A free bake is always the cheapest one you order for a pickup date. That was {before[0].Name} at {Format.Money(was)}. You're adding {after[0].Name} at {Format.Money(after[0].Price)}, so that one is free now and you pay the {Format.Money(change)} difference.");
     }
 
     /// <summary>Whether the free bakes on a date's orders are the cheapest ones, which can change when one of its orders is cancelled.</summary>
@@ -260,7 +253,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
 
         if (offer.DiscountCents > cart.TotalCents)
         {
-            throw new ArgumentException($"That takes {Dollars(offer.DiscountCents)} off everything you ordered for this date, which is more than you're adding now. Add {Dollars(offer.DiscountCents - cart.TotalCents)} more to switch.");
+            throw new ArgumentException($"That takes {Format.Money(offer.DiscountCents)} off everything you ordered for this date, which is more than you're adding now. Add {Format.Money(offer.DiscountCents - cart.TotalCents)} more to switch.");
         }
 
         if (cart.TotalCents + earlier.OfferCents - offer.DiscountCents < SmallestChargeCents)
@@ -281,7 +274,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
                 old.IsReward ? OfferCharges.RewardBack : OfferCharges.PromoBack,
                 earlier.OfferCents,
                 (old.IsReward ? "Reward taken off: " : "Promo taken off: ") + (name.Length > 100 ? name[..100] : name),
-                $"Each pickup date gets one offer. The new one covers everything you ordered for this date, so you pay back the {Dollars(earlier.OfferCents)} the old one took off.{back}")
+                $"Each pickup date gets one offer. The new one covers everything you ordered for this date, so you pay back the {Format.Money(earlier.OfferCents)} the old one took off.{back}")
         };
     }
 
@@ -303,7 +296,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
                  ((o.GuestEmail != null && o.GuestEmail.ToLower() == lower) ||
                   db.Users.Any(u => u.Id == o.CustomerId && u.Email != null && u.Email.ToLower() == lower)),
             cancellationToken);
-        return used ? $"Each pickup date gets one code or reward, and you already used one for {date.ToString("MMMM d", Us)}." : null;
+        return used ? $"Each pickup date gets one code or reward, and you already used one for {Format.MonthDay(date)}." : null;
     }
 
     private static PromoOffer PriceGift(PromoCode promo, CartSummary cart)
@@ -327,7 +320,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
     }
 
     private static string? MissingToMinimum(PromoCode promo, long totalCents) =>
-        promo.MinimumCents > totalCents ? ((promo.MinimumCents.Value - totalCents) / 100m).ToString("C", Us) : null;
+        promo.MinimumCents > totalCents ? Format.Money(promo.MinimumCents.Value - totalCents) : null;
 
     private static string InSentence(PromoCode promo) => char.ToLowerInvariant(promo.Offer[0]) + promo.Offer[1..];
 
@@ -449,7 +442,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
     {
         if (promo.StartsOn > calendar.Today)
         {
-            return $"That promo code starts on {promo.StartsOn.Value.ToString("MMMM d", Us)}.";
+            return $"That promo code starts on {Format.MonthDay(promo.StartsOn.Value)}.";
         }
 
         if (promo.ExpiresOn < calendar.Today)

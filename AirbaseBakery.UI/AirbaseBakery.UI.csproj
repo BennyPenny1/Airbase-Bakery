@@ -29,4 +29,7 @@
 
     <Import Project="Build\Css.targets"/>
 
+    <ItemGroup>
+        <Using Include="AirbaseBakery.Core"/>
+    </ItemGroup>
 </Project>

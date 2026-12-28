@@ -262,12 +262,12 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             if (!Input.RollingAdditionalPrice.HasValue ||
                 Input.RollingAdditionalPrice <= 0 ||
                 Input.RollingAdditionalPrice > 100000 ||
-                Math.Round(Input.RollingAdditionalPrice.Value * 100m, MidpointRounding.AwayFromZero) < 1 ||
+                Format.Cents(Input.RollingAdditionalPrice.Value) < 1 ||
                 Input.Price.HasValue &&
                 Input.Price.Value <= 100000 &&
                 Input.Price.Value >= 0 &&
-                Math.Round(Input.RollingAdditionalPrice.Value * 100m, MidpointRounding.AwayFromZero) >=
-                Math.Round(Input.Price.Value * 100m, MidpointRounding.AwayFromZero))
+                Format.Cents(Input.RollingAdditionalPrice.Value) >=
+                Format.Cents(Input.Price.Value))
             {
                 ModelState.AddModelError(
                     "Input.RollingAdditionalPrice",
@@ -285,12 +285,12 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             if (!Input.SalePrice.HasValue ||
                 Input.SalePrice <= 0 ||
                 Input.SalePrice > 100000 ||
-                Math.Round(Input.SalePrice.Value * 100m, MidpointRounding.AwayFromZero) < 1 ||
+                Format.Cents(Input.SalePrice.Value) < 1 ||
                 Input.Price.HasValue &&
                 Input.Price.Value <= 100000 &&
                 Input.Price.Value >= 0 &&
-                Math.Round(Input.SalePrice.Value * 100m, MidpointRounding.AwayFromZero) >=
-                Math.Round(Input.Price.Value * 100m, MidpointRounding.AwayFromZero))
+                Format.Cents(Input.SalePrice.Value) >=
+                Format.Cents(Input.Price.Value))
             {
                 ModelState.AddModelError("Input.SalePrice", "Enter a positive sale price below the regular price.");
             }
@@ -364,15 +364,15 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.Name = Input.Name.Trim();
         product.Type = Input.Type;
         product.Description = Input.Description?.Trim() ?? string.Empty;
-        product.PriceCents = (int)Math.Round(Input.Price!.Value * 100m, MidpointRounding.AwayFromZero);
+        product.PriceCents = Format.Cents(Input.Price!.Value);
         product.RollingPriceStartQuantity = Input.RollingPricingEnabled
             ? Input.RollingPriceStartQuantity
             : null;
         product.RollingAdditionalPriceCents = Input.RollingPricingEnabled
-            ? (int)Math.Round(Input.RollingAdditionalPrice!.Value * 100m, MidpointRounding.AwayFromZero)
+            ? Format.Cents(Input.RollingAdditionalPrice!.Value)
             : null;
         product.SalePriceCents = Input.SaleEnabled
-            ? (int)Math.Round(Input.SalePrice!.Value * 100m, MidpointRounding.AwayFromZero)
+            ? Format.Cents(Input.SalePrice!.Value)
             : null;
         product.SaleStartDate = Input.SaleEnabled ? Input.SaleStartDate : null;
         product.SaleEndDate = Input.SaleEnabled ? Input.SaleEndDate : null;
@@ -380,9 +380,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.CostFromRecipe = Input.CostFromRecipe;
         if (!Input.CostFromRecipe)
         {
-            product.UnitCostCents = Input.UnitCost is { } cost
-                ? (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero)
-                : null;
+            product.UnitCostCents = Format.Cents(Input.UnitCost);
         }
 
         product.QuantityStep = Input.QuantityStep ?? 1;

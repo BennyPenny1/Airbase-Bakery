@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -586,9 +585,7 @@ public class PickupBroadcastService(
         pickupDay is null ? $"{origin}/Catalog" : $"{origin}/Catalog?date={pickupDay.PickupDay.Date:yyyy-MM-dd}";
 
     private static string PaidOrderNote(PickupDaySnapshot pickupDay) =>
-        $"You're receiving this email because you have a paid Airbase Bakery order for pickup on {pickupDay.PickupDay.Date.ToString("dddd, MMMM d", CultureInfo.GetCultureInfo("en-US"))}.";
-
-    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+        $"You're receiving this email because you have a paid Airbase Bakery order for pickup on {Format.WeekdayAndDay(pickupDay.PickupDay.Date)}.";
 
     /// <summary>Writes one announcement email. Also used for the owner's samples.</summary>
     internal static EmailMessage Compose(
@@ -617,12 +614,12 @@ public class PickupBroadcastService(
             PickupDay day = pickupDay.PickupDay;
             var details = new List<string>
             {
-                day.Date.ToString("dddd, MMMM d, yyyy", Us),
+                Format.LongDate(day.Date),
                 string.IsNullOrWhiteSpace(day.PickupWindow) ? "Free local pickup" : day.PickupWindow
             };
             if (!draft.IsForPaidCustomers && day.OrderCutoffDate is { } cutoff)
             {
-                details.Add($"Orders close {cutoff.ToString("dddd, MMMM d", Us)} (or when they sell out)");
+                details.Add($"Orders close {Format.WeekdayAndDay(cutoff)} (or when they sell out)");
             }
 
             details.AddRange(new[] { day.Location, day.Instructions }.Where(line => !string.IsNullOrWhiteSpace(line)));
@@ -667,9 +664,9 @@ public class PickupBroadcastService(
     {
         string stock = item.IsSoldOut ? "Sold out" : item.RemainingStock is int left ? $"{left} available" : "Available";
         string limit = !item.IsSoldOut && item.Item.MaxPerOrder is > 0 ? $" · max {item.Item.MaxPerOrder}/order" : string.Empty;
-        string price = $"{(item.EffectiveUnitPriceCents / 100m).ToString("C", Us)} each";
+        string price = $"{Format.Money(item.EffectiveUnitPriceCents)} each";
         return ($"{item.Product.Name}\n{stock}{limit}",
-            item.IsOnSale ? $"Sale {price} (was {(item.Product.PriceCents / 100m).ToString("C", Us)})" : price);
+            item.IsOnSale ? $"Sale {price} (was {Format.Money(item.Product.PriceCents)})" : price);
     }
 
     private static string BuildEmailPlainText(
@@ -677,7 +674,6 @@ public class PickupBroadcastService(
         PickupDaySnapshot? pickupDay,
         EmailRecipient recipient)
     {
-        var usd = CultureInfo.GetCultureInfo("en-US");
 
         var lines = new List<string>
         {
@@ -688,7 +684,7 @@ public class PickupBroadcastService(
 
         if (pickupDay is not null && draft.IncludePickupInfo && !recipient.HasOwnPickup)
         {
-            lines.Add($"Pickup date: {pickupDay.PickupDay.Date.ToString("dddd, MMMM d, yyyy", usd)}");
+            lines.Add($"Pickup date: {Format.LongDate(pickupDay.PickupDay.Date)}");
             if (!string.IsNullOrWhiteSpace(pickupDay.PickupDay.PickupWindow))
             {
                 lines.Add($"Pickup window: {pickupDay.PickupDay.PickupWindow}");
@@ -696,7 +692,7 @@ public class PickupBroadcastService(
 
             if (!draft.IsForPaidCustomers && pickupDay.PickupDay.OrderCutoffDate is { } cutoff)
             {
-                lines.Add($"Orders close: {cutoff.ToString("dddd, MMMM d", usd)}");
+                lines.Add($"Orders close: {Format.WeekdayAndDay(cutoff)}");
             }
 
             lines.AddRange(new[] { pickupDay.PickupDay.Location, pickupDay.PickupDay.Instructions }.Where(line => !string.IsNullOrWhiteSpace(line)));
@@ -722,10 +718,10 @@ public class PickupBroadcastService(
             foreach (PickupDayItemSnapshot item in pickupDay.Items)
             {
                 string saleNote = item.IsOnSale
-                    ? $" (SALE! Was {(item.Product.PriceCents / 100m).ToString("C", usd)})"
+                    ? $" (SALE! Was {Format.Money(item.Product.PriceCents)})"
                     : string.Empty;
                 string availText = item.IsSoldOut ? "sold out" : item.RemainingStock is int rem ? $"{rem} available" : "available";
-                lines.Add($"- {item.Product.Name}: {(item.EffectiveUnitPriceCents / 100m).ToString("C", usd)} each{saleNote} — {availText}");
+                lines.Add($"- {item.Product.Name}: {Format.Money(item.EffectiveUnitPriceCents)} each{saleNote} — {availText}");
             }
 
             lines.Add(string.Empty);

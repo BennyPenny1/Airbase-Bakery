@@ -331,7 +331,7 @@ public class OrdersModel(
                 return BackToList();
             }
 
-            item.UnitCostCents = typed is null ? null : (int)Math.Round(cost * 100m, MidpointRounding.AwayFromZero);
+            item.UnitCostCents = typed is null ? null : Format.Cents(cost);
         }
 
         await db.SaveChangesAsync();
