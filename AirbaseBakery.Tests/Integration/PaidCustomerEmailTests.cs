@@ -98,6 +98,35 @@ public class PaidCustomerEmailTests
             .Contain("you have a paid Airbase Bakery order").And.NotContain("nsubscribe").And.NotContain("Classic Roll");
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ThePickupInfoIsLeftOutOnlyForThoseWithNothingButAPrivatePickup(bool alsoNormal)
+    {
+        var email = new FakeEmail();
+        using var factory = new StoreFactory(emailDelivery: email);
+        int dayId = await SeedDayAsync(factory, Day);
+        await factory.WithDbAsync(async db =>
+        {
+            db.Users.Add(User("paid", "paid@example.com"));
+            var request = new CustomRequest { CustomerId = "paid", ApprovedPickupWindow = "5:00 PM", ApprovedPickupLocation = "Side gate" };
+            db.CustomRequests.Add(request);
+            await db.SaveChangesAsync();
+            db.Orders.Add(Order("paid", customRequestId: request.Id));
+            await db.SaveChangesAsync();
+            if (alsoNormal)
+            {
+                db.Orders.Add(Order("paid"));
+                await db.SaveChangesAsync();
+            }
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.Location, "Front gate on Elm")));
+
+        await SendAsync(owner, dayId);
+
+        email.Sent.Should().ContainSingle().Which.Html!.Contains("Front gate on Elm").Should().Be(alsoNormal);
+    }
+
     [TestCase(0)]
     [TestCase(-1)]
     public async Task CustomersCanBeEmailedAfterOrdersCloseAndAfterPickup(int daysFromToday)

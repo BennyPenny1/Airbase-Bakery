@@ -450,6 +450,8 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                             (i.Order.PaymentStatus == PaymentStatuses.Paid || i.Order.PaymentStatus == PaymentStatuses.Refunding ||
                              (i.Order.PaymentStatus == PaymentStatuses.Pending && i.Order.CustomerId != CurrentCustomerId)) &&
                             (i.Order.CustomerId == CurrentCustomerId ||
+                             // What they ordered as a guest, before they signed in.
+                             (i.Order.GuestEmail != null && db.Users.Any(u => u.Id == CurrentCustomerId && u.Email != null && u.Email.ToLower() == i.Order.GuestEmail.ToLower())) ||
                              (email != null && ((i.Order.GuestEmail != null && i.Order.GuestEmail.ToLower() == email) ||
                                                 db.Users.Any(u => u.Id == i.Order.CustomerId && u.Email != null && u.Email.ToLower() == email)))))
                 .Select(i => new { i.Order.PickupDate, i.ProductId, i.Quantity })

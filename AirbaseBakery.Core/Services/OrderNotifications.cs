@@ -402,6 +402,12 @@ public class OrderNotifications(
             return false;
         }
 
+        // Before the email, so they hear about it even if that can't be sent.
+        await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
+            sentBack == 0 ? "Your order is cancelled" : "Your refund is on its way",
+            order.TotalCents == 0 ? $"Order #{order.Id} was free, so there's nothing to pay back." :
+            sentBack == 0 ? $"Your bank already gave you the money back for order #{order.Id}." : $"{Format.Money(sentBack)} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
+
         string? customerEmail = (await ResolveCustomerAsync(order, cancellationToken)).Email;
         if (string.IsNullOrWhiteSpace(customerEmail))
         {
@@ -413,10 +419,6 @@ public class OrderNotifications(
             await email.SendAsync(
                 CustomerEmails.Refunded(order, sentBack, customerEmail, await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"refund-{order.Id}" },
                 cancellationToken);
-            await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
-                sentBack == 0 ? "Your order is cancelled" : "Your refund is on its way",
-                order.TotalCents == 0 ? $"Order #{order.Id} was free, so there's nothing to pay back." :
-                sentBack == 0 ? $"Your bank already gave you the money back for order #{order.Id}." : $"{Format.Money(sentBack)} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
             return true;
         }
         catch (Exception ex)

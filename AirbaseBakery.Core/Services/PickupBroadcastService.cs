@@ -496,7 +496,7 @@ public class PickupBroadcastService(
                 (r.ApprovedPickupWindow != null && r.ApprovedPickupWindow != "" || r.ApprovedPickupLocation != null && r.ApprovedPickupLocation != "")))
             .Select(o => o.Id)
             .ToListAsync(cancellationToken);
-        return (await GetPaidCustomersAsync([date], cancellationToken))
+        return (await GetPaidCustomersAsync([date], cancellationToken, own))
             .Select(c => new EmailRecipient(c.Email, origin + c.OrderPath, null, $"order {c.OrderId}") { HasOwnPickup = own.Contains(c.OrderId) })
             .ToList();
     }
@@ -565,9 +565,11 @@ public class PickupBroadcastService(
     private sealed record PaidCustomer(DateOnly PickupDate, string Email, string OrderPath, int OrderId);
 
     /// <summary>Everyone with a paid, unrefunded order, once per pickup date and address.</summary>
+    /// <param name="ownPickup">Orders with their own time or place. Someone who also has another order gets the email about that one.</param>
     private async Task<List<PaidCustomer>> GetPaidCustomersAsync(
         IReadOnlyCollection<DateOnly> pickupDates,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<int>? ownPickup = null)
     {
         List<Order> orders = await db.Orders.AsNoTracking()
             .Where(o => pickupDates.Contains(o.PickupDate) && o.PaymentStatus == PaymentStatuses.Paid)
@@ -577,6 +579,7 @@ public class PickupBroadcastService(
 
         // Guests have no account to sign in to, so they get the private page for their order.
         return orders
+            .OrderBy(o => ownPickup?.Contains(o.Id) == true)
             .Select(o => new PaidCustomer(o.PickupDate, customers[o.Id].Customer.Email ?? string.Empty, customers[o.Id].GuestPath ?? "/Orders", o.Id))
             .Where(c => c.Email.Length > 0)
             .DistinctBy(c => (c.PickupDate, NormalizeEmail(c.Email)))

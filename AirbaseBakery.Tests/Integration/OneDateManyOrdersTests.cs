@@ -301,6 +301,19 @@ public class OneDateManyOrdersTests
     }
 
     [Test]
+    public async Task WhatTheyOrderedAsAGuestCountsInTheShopOnceTheySignIn()
+    {
+        await factory.WithDbAsync(db => db.PickupDayItems.ExecuteUpdateAsync(s => s.SetProperty(i => i.MaxPerOrder, 6)));
+        string address = await factory.QueryDbAsync(db => db.Users.Where(u => u.Id == kim).Select(u => u.Email!).SingleAsync());
+        Order order = await BuyAsync(roll, 6);
+        await factory.WithDbAsync(db => db.Orders.Where(o => o.Id == order.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(o => o.CustomerId, Order.GuestPrefix + "9").SetProperty(o => o.GuestEmail, address.ToUpper())));
+
+        WebUtility.HtmlDecode(await client.GetStringAsync("/Catalog")).Should().Contain("You have the most you can order");
+        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().NotContain("You have the most you can order");
+    }
+
+    [Test]
     public async Task TheLowerPriceForExtrasCountsWhatTheyAlreadyOrdered()
     {
         await factory.WithDbAsync(db => db.Products.Where(p => p.Id == roll).ExecuteUpdateAsync(

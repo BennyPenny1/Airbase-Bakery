@@ -160,6 +160,19 @@ public class PhoneNotificationTests
     }
 
     [Test]
+    public async Task ARefundIsShownOnThePhoneEvenWhenTheEmailFails()
+    {
+        using HttpClient jane = await CustomerAsync(Jane);
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine);
+        int id = await AddOrderAsync(await IdOfAsync(Jane));
+        email.Fail = true;
+
+        (await UseAsync<OrderNotifications, bool>(n => n.SendRefundConfirmationAsync(id, 1250))).Should().BeFalse("the email didn't go out");
+
+        hers.Shown.Should().ContainSingle().Which.Title.Should().Be("Your refund is on its way");
+    }
+
+    [Test]
     public async Task ACustomerHearsAboutTheirOwnOrderAndNobodyElses()
     {
         using HttpClient jane = await CustomerAsync(Jane), sam = await CustomerAsync("sam@example.com");
