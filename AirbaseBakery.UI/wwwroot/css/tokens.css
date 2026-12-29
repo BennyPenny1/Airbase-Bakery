@@ -422,6 +422,14 @@ html:root {
     pointer-events: none;
 }
 
+/* How far the second color of a button has risen. Only its top edge moves: resizing the color itself makes its bottom
+   edge flicker against the outline. */
+@property --risen {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 0%;
+}
+
 /* Every square button: on hover its second color rises from the bottom. A button names its colors with --rise and
    --rise-ink (navy and cream unless it says otherwise), sets its own with background-color, never the `background`
    shorthand, and is listed here. */
@@ -429,12 +437,12 @@ html:root {
     .pickup-bar__steps a, .pack-item__step, .cart-quick-add-btn, .photo-tile .adjust, .photo-tile .remove,
     .ld-dp-nav-btn, .ld-inline-bar-btn, .season-switch, .owner-photo-edit-link,
     .bake-calendar .fc-button) {
-    background-image: linear-gradient(var(--rise, var(--color-primary)) 0 0);
+    background-image: linear-gradient(to top, var(--rise, var(--color-primary)) var(--risen), transparent 0);
     background-repeat: no-repeat;
-    background-origin: border-box; /* it rises from under the outline, so no sliver shows between the two */
-    background-position: 50% 100%;
-    background-size: 100% 0;
-    transition: background-size 0.45s cubic-bezier(0.6, 0, 0.2, 1), color 0.3s ease, border-color 0.3s ease, opacity 0.2s ease;
+    background-origin: border-box;
+    background-position: 0 0;
+    background-size: 100% calc(100% + 2px); /* past the bottom, which would flicker if the color ended right on it */
+    transition: --risen 0.45s cubic-bezier(0.6, 0, 0.2, 1), color 0.3s ease, border-color 0.3s ease, opacity 0.2s ease;
 }
 
 @media (hover: hover) {
@@ -442,7 +450,7 @@ html:root {
         .pickup-bar__steps a, .pack-item__step, .cart-quick-add-btn, .photo-tile .adjust, .photo-tile .remove,
         .ld-dp-nav-btn, .ld-inline-bar-btn, .season-switch, .owner-photo-edit-link,
         .bake-calendar .fc-button):hover:not(:disabled, .disabled, .is-disabled, [aria-disabled="true"]) {
-        background-size: 100% 100%;
+        --risen: 100%;
         border-color: var(--rise, var(--color-primary));
         color: var(--rise-ink, var(--color-surface));
     }

@@ -91,6 +91,18 @@ public class SeasonMessageTests
     }
 
     [Test]
+    public async Task SendAnywayWaitsWhenNobodyWouldGetIt()
+    {
+        await shop.WithDbAsync(db => db.PickupSubscribers.ExecuteDeleteAsync());
+        clock.Now = new DateTimeOffset(2026, 11, 28, 18, 0, 0, TimeSpan.Zero);
+        await PostAsync(Form(discount: false));
+
+        await PostAsync(Form(discount: false), "SendAnyway");
+        Text(await owner.GetStringAsync(Page)).Should().Contain("the message wasn't sent");
+        (await shop.QueryDbAsync(db => db.SeasonMessages.SingleAsync())).SentForRun.Should().BeNull("it can still go out");
+    }
+
+    [Test]
     public async Task ItsPhoneWordsAreKeptAndCanGoBackToTheUsualOnes()
     {
         Dictionary<string, string> form = Form();

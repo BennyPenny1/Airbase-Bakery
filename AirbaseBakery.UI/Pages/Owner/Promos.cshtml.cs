@@ -147,7 +147,7 @@ public class PromosModel(
         public string? PhoneTitle { get; set; }
 
         [StringLength(PhoneNoticeLimits.Text)]
-        public string? PhoneText { get; set; }
+        public string? PhoneText { get; set => field = value?.ReplaceLineEndings("\n"); } // the box counts a line break as one
 
         public bool AlsoPhones { get; set; } = true;
     }

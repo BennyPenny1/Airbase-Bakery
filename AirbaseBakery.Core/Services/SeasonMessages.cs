@@ -124,7 +124,7 @@ public sealed class SeasonMessages(
             !isMorning && calendar.Local(clock.GetUtcNow()).Hour < PromoMailing.Hour ||
             await GetAsync(season.Key, cancellationToken) is not { IsOn: true } message ||
             !await shop.IsTakingOrdersAsync(cancellationToken) ||
-            await phones.CountSignedUpAsync(message.AlsoPhones, cancellationToken) == 0) // it waits for the first person who signs up
+            !await HasReadersAsync(message, cancellationToken)) // it waits for the first person who signs up
         {
             return null;
         }
@@ -132,9 +132,14 @@ public sealed class SeasonMessages(
         return await SendAsync(season, siteOrigin, true, cancellationToken);
     }
 
+    /// <summary>Whether anyone would get it, the way it goes out: by email, or on phones too.</summary>
+    public async Task<bool> HasReadersAsync(SeasonMessage message, CancellationToken cancellationToken = default) =>
+        await phones.CountSignedUpAsync(message.AlsoPhones, cancellationToken) > 0;
+
     /// <summary>Sends the greeting although nothing can be ordered: without the code, and with a button to custom orders.</summary>
     public async Task<CampaignSendResult?> SendAnywayAsync(Season season, string siteOrigin, CancellationToken cancellationToken = default) =>
-        !await IsRunningAsync(season, cancellationToken) || await shop.WhyClosedAsync(cancellationToken) is not null
+        !await IsRunningAsync(season, cancellationToken) || await shop.WhyClosedAsync(cancellationToken) is not null ||
+        !await HasReadersAsync(await GetAsync(season.Key, cancellationToken), cancellationToken)
             ? null
             : await SendAsync(season, siteOrigin, await schedule.IsTakingOrdersAsync(cancellationToken), cancellationToken);
 

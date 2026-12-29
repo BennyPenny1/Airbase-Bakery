@@ -84,6 +84,11 @@ public sealed class PromoMailing(
             onPhones = await notifications.ShowPromoOnPhonesAsync(promo); // only the first time, not again for the rest
         }
 
+        if (waiting.Count == 0 && reached.Count == 0 && onPhones == 0)
+        {
+            promo.EmailSubject = null; // nobody got it, so the owner can still send it
+        }
+
         promo.EmailSendingAt = null;
         await db.SaveChangesAsync(CancellationToken.None);
         return (sent, waiting.Count - sent, error, onPhones);

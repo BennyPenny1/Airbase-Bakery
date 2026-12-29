@@ -72,7 +72,7 @@ public class SeasonModel(
         public string? PhoneTitle { get; set; }
 
         [StringLength(PhoneNoticeLimits.Text)]
-        public string? PhoneText { get; set; }
+        public string? PhoneText { get; set => field = value?.ReplaceLineEndings("\n"); } // the box counts a line break as one
 
         public bool AlsoPhones { get; set; }
     }
@@ -147,7 +147,11 @@ public class SeasonModel(
         CampaignSendResult? sent = sendAnyway
             ? await messages.SendAnywayAsync(Season, origin)
             : await messages.SendIfStartedAsync(Season, wasRunning, origin);
-        if (sent is null)
+        if (sent is null && sendAnyway && !await messages.HasReadersAsync(Words))
+        {
+            TempData.Error($"{Season.Name} saved, but the message wasn't sent. Nobody has signed up for news and offers{(Input.AlsoPhones ? string.Empty : " by email")} yet.");
+        }
+        else if (sent is null)
         {
             TempData.Success($"{Season.Name} saved.");
         }

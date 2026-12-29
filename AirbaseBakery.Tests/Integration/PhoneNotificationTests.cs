@@ -358,6 +358,31 @@ public class PhoneNotificationTests
         hers.Shown.Select(s => (s.Title, s.Body)).Should().Equal(("First", "Rolls on Saturday"), ("Psst", "Rolls on Saturday"), ("Third", "Come early"));
     }
 
+    [Test]
+    public async Task APromoThatReachedNobodyCanStillBeSent()
+    {
+        await shop.SeedProductAsync();
+        using HttpClient jane = await CustomerAsync(Jane), owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine);
+        await shop.WithDbAsync(db => db.PickupSubscribers.ExecuteDeleteAsync());
+        var form = new Dictionary<string, string>
+        {
+            ["Input.Code"] = "ROLLS10", ["Input.DiscountType"] = "percent", ["Input.Value"] = "10", ["Input.SendEmail"] = "true", ["Input.AlsoPhones"] = "false"
+        };
+
+        await owner.PostFormAsync("/Owner/Promos", form, "/Owner/Promos?handler=Create");
+        hers.Shown.Should().BeEmpty();
+        int id = await shop.QueryDbAsync(db => db.PromoCodes.Select(p => p.Id).SingleAsync());
+        string edit = $"/Owner/Promos?edit={id}";
+        (await owner.GetStringAsync(edit)).Should().Contain("promo-email-toggle");
+
+        // As long as the box allows, and with a line break, which is posted as two characters.
+        (form["Input.AlsoPhones"], form["Input.PhoneText"]) = ("true", new string('a', 100) + "\r\n" + new string('b', 79));
+        await owner.PostFormAsync(edit, form, $"/Owner/Promos?handler=Create&edit={id}");
+        hers.Shown.Should().ContainSingle();
+        (await owner.GetStringAsync(edit)).Should().NotContain("promo-email-toggle", "it has gone out");
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task AMessageLeftOffPhonesIsOnlyEmailed(bool isPicked)
