@@ -30,13 +30,13 @@ public sealed class CommonQuestion
         {
             Id = 2, SortOrder = 2,
             Question = "Do you make custom bakes or large event trays?",
-            Answer = "Yes! Send me a private pickup request with your date, headcount, bakes, and inspiration photos. Squadron breakfasts, baby showers, and holidays are always welcome."
+            Answer = "Often, yes. Send me a private pickup request with your date, bakes, and photos. Squadron breakfasts, baby showers, and holidays are always welcome."
         },
         new()
         {
             Id = 3, SortOrder = 3,
             Question = "What about food allergies?",
-            Answer = "Each bake lists its allergens and full ingredients in the lineup. Because everything is made in a home kitchen that handles wheat, dairy, eggs, and nuts, please reach out before ordering if you have a severe allergy."
+            Answer = "Allergens are under each bake in the lineup. If a bake doesn't list any, ask me before you order. Everything is made in a home kitchen that handles wheat, dairy, eggs, and nuts, so please message me first if you have an allergy."
         },
         new()
         {

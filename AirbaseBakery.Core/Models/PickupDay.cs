@@ -22,7 +22,7 @@ public class PickupDay
     [MaxLength(1000)]
     public string Instructions { get; set; } = string.Empty;
 
-    /// <summary>Last calendar day customers may place orders for this pickup date. Null defaults to the store notice rule.</summary>
+    /// <summary>Last calendar day customers may place orders for this pickup date. Null keeps orders open through the pickup day.</summary>
     public DateOnly? OrderCutoffDate { get; set; }
 
     /// <summary>Last calendar day customers can self-cancel for a free automatic refund. After this date, all sales are final.</summary>

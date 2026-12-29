@@ -9,6 +9,7 @@
     ViewData["Title"] = "Homemade cinnamon rolls";
     ViewData["FullWidth"] = true;
     PickupDaySnapshot? nextDrop = Model.NextPickup;
+    PickupDaySnapshot? onTicket = nextDrop ?? Model.ClosedPickup;
     string? nextDateIso = nextDrop is not null ? Format.Iso(nextDrop.PickupDay.Date) : null;
     bool isEditing = AdminModeMiddleware.IsEditing(HttpContext);
     bool showRequestMode = nextDrop is null;
@@ -79,10 +80,10 @@
                 <div class="opening__ticket-date">
                     <dt class="m-text-4">Pickup date</dt>
                     <dd>
-                        @if (nextDrop is not null)
+                        @if (onTicket is not null)
                         {
-                            <span class="m-text-2">@Format.Day(nextDrop.PickupDay.Date)</span>
-                            <span class="m-text-6">@Format.Weekday(nextDrop.PickupDay.Date)</span>
+                            <span class="m-text-2">@Format.Day(onTicket.PickupDay.Date)</span>
+                            <span class="m-text-6">@Format.Weekday(onTicket.PickupDay.Date)</span>
                         }
                         else
                         {
@@ -93,37 +94,31 @@
                 <div>
                     <dt class="m-text-4">Pickup window</dt>
                     <dd class="m-text-6">
-                        @(nextDrop is not null && !string.IsNullOrWhiteSpace(nextDrop.PickupDay.PickupWindow)
-                            ? nextDrop.PickupDay.PickupWindow
-                            : "Local pickup")
+                        @(string.IsNullOrWhiteSpace(onTicket?.PickupDay.PickupWindow) ? "Local pickup" : onTicket.PickupDay.PickupWindow)
                     </dd>
                 </div>
                 <div>
                     <dt class="m-text-4">Location</dt>
-                    <dd class="m-text-6">@(string.IsNullOrWhiteSpace(nextDrop?.PickupDay.Location) ? Model.StoreConfig.CommonPickupLocation : nextDrop.PickupDay.Location)</dd>
+                    <dd class="m-text-6">@(string.IsNullOrWhiteSpace(onTicket?.PickupDay.Location) ? Model.StoreConfig.CommonPickupLocation : onTicket.PickupDay.Location)</dd>
                 </div>
                 <div>
                     <dt class="m-text-4">Available bakes</dt>
                     <dd class="m-text-6">
                         @if (nextDrop is not null)
                         {
+                            int canOrder = nextDrop.Items.Count(i => !i.IsSoldOut);
                             @if (nextDrop.TotalRemaining is int rem)
                             {
-                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "bake" : "bakes") · @rem left</text>
+                                <text>@canOrder @(canOrder == 1 ? "bake" : "bakes") · @rem left</text>
                             }
                             else
                             {
-                                <text>@nextDrop.Items.Count @(nextDrop.Items.Count == 1 ? "bake" : "bakes") · Open for orders</text>
+                                <text>@canOrder @(canOrder == 1 ? "bake" : "bakes") · Open for orders</text>
                             }
                         }
                         else
                         {
-                            @(Model.TotalLineupCount switch
-                            {
-                                0 => "By request",
-                                1 => "1 bake in our catalog",
-                                int count => $"{count} bakes in our catalog"
-                            })
+                            @(Model.WhyClosed ?? "By request")
                         }
                     </dd>
                 </div>
@@ -193,11 +188,7 @@
                             <p class="m-text-3 tabular-nums mb-0">@roll.Kicker</p>
                             <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="roll.Season"/>
                         </div>
-                        <p class="beans__notes m-text">
-                            @(string.IsNullOrWhiteSpace(roll.Description)
-                                ? "Hand-rolled, proofed slow, and finished with homemade glaze."
-                                : roll.Description)
-                        </p>
+                        <p class="beans__notes m-text">@roll.Description</p>
                         <div class="beans__buy">
                             <span class="m-text-5 tabular-nums">
                                 @if (roll.RegularPriceCents is int reg)
@@ -286,7 +277,6 @@
                 <a class="m-btn" asp-page="/CustomRequest" asp-route-reason="catalog">
                     <span class="m-btn__label">Request a bake</span>
                 </a>
-                <a class="m-btn-outline" asp-page="/Catalog">Browse catalog</a>
             </div>
         </div>
     }
@@ -298,7 +288,7 @@
         <h2 id="ordering-heading" class="lockup lockup--flood" data-8b-motion="lockup">
             <span class="m-text-4">The process</span>
             <span class="m-text-2" site-text-for="Copy.OrderingHeading"></span>
-            <span class="m-text-4">Four steps, one confirmation per order</span>
+            <span class="m-text-4">Four steps</span>
         </h2>
         <p class="roast__intro m-text" site-text-for="Copy.OrderingIntro"></p>
     </div>
@@ -482,7 +472,7 @@ else if (Model.Review is { } review)
                     }
                     else
                     {
-                        <text>Free local pickup. The address and what to do are shown with each pickup date.</text>
+                        <text>Free local pickup. The address is shown with each pickup date.</text>
                     }
                 </dd>
             </div>

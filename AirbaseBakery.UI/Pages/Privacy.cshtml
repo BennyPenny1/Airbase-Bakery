@@ -70,7 +70,7 @@
                 </thead>
                 <tbody>
                 <tr>
-                    <td>Your account: your name, email address and password (stored only as a one-way hash), and when you want pickup reminders</td>
+                    <td>Your account: your name, email address and password (stored only as a one-way hash), your phone number if you give one, and when you want pickup reminders</td>
                     <td>
                         Your name is only used so Carmen knows who she is talking to and preparing orders for.
                         Your email lets you sign in, get order confirmations and pickup reminders, and see your orders. If you sign up
@@ -81,7 +81,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <td>Your orders: what you ordered, prices, pickup date and payment status. If you check out without an account, your name and email too</td>
+                    <td>Your orders: what you ordered, your notes (such as allergies), prices, pickup date and payment status. If you check out without an account, your name and email too</td>
                     <td>So Carmen is able to get your order made on time, in theory at least.
                     </td>
                 </tr>
@@ -100,7 +100,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <td>Your email address, if you sign up for news and offers without an account</td>
+                    <td>Your email address, if you ask to be added to news and offers without an account</td>
                     <td>To tell you about new pickup dates, seasons and promos. Every one of those emails has an unsubscribe link.</td>
                 </tr>
                 <tr>
@@ -168,7 +168,7 @@
             site. Hungry? <a class="m-link" asp-page="/Catalog">Carmen's bakes</a>.
         </p>
         <ul>
-            <li><strong>Sign-in cookies:</strong> Keep you signed in, for up to 14 days if you ask for that.</li>
+            <li><strong>Sign-in cookies:</strong> Keep you signed in, for until 14 days after your last visit if you ask for that.</li>
             <li><strong>Cart cookie:</strong> Remembers what's in your cart for up to 14 days.</li>
             <li><strong>Guest cookie:</strong> Lets you check out and see your order without an account.</li>
             <li><strong>Notification cookie:</strong> Remembers that this phone gets notifications, so signing out can stop them.</li>
@@ -180,8 +180,8 @@
         </ul>
         <p>
             The shop can't work without these, which is why there's no pop-up asking you to accept them. There are no
-            advertising or tracking cookies. Your browser also remembers a few small things for you, such as a promo code
-            you've typed or whether you turned off the snow.
+            advertising or tracking cookies. Your browser also remembers a few small things for you, such as your name
+            and email at checkout, a promo code you've typed or whether you turned off the snow.
         </p>
 
         <h2 class="h4 mt-4">Who else sees your information?</h2>
@@ -218,8 +218,8 @@
         </p>
         <ul>
             <li>Order and payment records: 6 years, to meet applicable tax and accounting requirements.</li>
-            <li>Requests that don't become orders: Up to 12 months.</li>
-            <li>Messages, reviews and email sign-ups: Until you delete your account or ask me to remove them.</li>
+            <li>Requests that don't become orders, and messages about them: Up to 12 months.</li>
+            <li>Messages, reviews and email sign-ups: Until you delete your account or ask me to remove them. If you unsubscribe, I keep your address only so I don't email you again.</li>
             <li>Your account: Until you delete it. You can do this through <a class="m-link" asp-area="Identity"
                                                                               asp-page="/Account/Manage/PersonalData">Account
                     settings &rarr; Your data</a>.

@@ -138,7 +138,7 @@ else
     <div class="col-sm-4">
         <a class="stat-card" asp-page="/Owner/Emails">
             <span class="value tabular-nums">@Model.SubscriberCount</span>
-            <span class="label">Pickup alert subscribers</span>
+            <span class="label">Signed up for news by email</span>
         </a>
     </div>
     <div class="col-sm-4">
@@ -159,7 +159,7 @@ else
     {
         <div class="owner-empty-pickups">
             <p class="fw-semibold mb-1">No upcoming pickup dates scheduled</p>
-            <p class="text-muted small mb-3">Pick a date, choose what you're baking and how many, and optionally email your subscriber list.</p>
+            <p class="text-muted small mb-3">Pick a date, choose what you're baking and how many, and optionally email everyone who signed up.</p>
             <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDateWizard">Add a pickup date</a>
         </div>
     }

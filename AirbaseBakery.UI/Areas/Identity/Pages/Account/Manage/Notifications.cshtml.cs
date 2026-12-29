@@ -50,6 +50,9 @@ public class NotificationsModel(
 
     public string UserEmail { get; private set; } = string.Empty;
 
+    /// <summary>They pressed Unsubscribe in an email, which stops hand-picked offers too.</summary>
+    public bool Unsubscribed { get; private set; }
+
     public async Task<IActionResult> OnGetAsync()
     {
         IdentityUser? user = await userManager.GetUserAsync(User);
@@ -61,6 +64,7 @@ public class NotificationsModel(
         UserEmail = user.Email ?? string.Empty;
         Devices = await phones.DevicesAsync(user.Id);
         NotifyNewPickupDates = await broadcast.IsSubscribedAsync(user.Email);
+        Unsubscribed = !NotifyNewPickupDates && await broadcast.HasUnsubscribedAsync(user.Email);
         PickupReminderChoice choice = await reminders.ChoiceAsync(user.Id);
         Times = PickupReminders.InOrder(choice.Times).ToList();
         (RemindByEmail, RemindByPhone) = (choice.ByEmail, choice.ByPhone);

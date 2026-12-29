@@ -179,7 +179,7 @@
             if (byId("wiz-email-builder")) {
                 byId("wiz-email-builder").hidden = byId("wiz-email-when").hidden = !emailing;
                 byId("wiz-email-when").textContent = !shown ? "It goes out once, when you show this date on the website."
-                    : editing ? "It hasn't gone out yet. Saving sends it now." : "It goes out once, as soon as you open this date.";
+                    : editing ? "It hasn't gone out yet. Saving sends it now, if people can order." : "It goes out once, as soon as you open this date.";
             }
             byId("wiz-summary").textContent = !iso ? "Pick a day to start."
                 : lineup.length === 0 ? "Tap at least one bake."

@@ -6,7 +6,7 @@
 @{
     LoyaltyProgram club = Model.Program;
     ViewData["Title"] = "Loyalty rewards";
-    ViewData["OwnerSubtitle"] = club.IsOn ? $"{club.Name} is on. Customers earn {club.PointsName} and trade them for free rolls." : "Off. Customers don't see any of this yet.";
+    ViewData["OwnerSubtitle"] = club.IsOn ? $"{club.Name} is on. Customers earn {club.PointsName} and trade them for free rolls." : club.StartedAt is null ? "Off. Customers don't see any of this yet." : $"Off. Nobody earns {club.PointsName}, but rewards customers already have still work.";
     bool customersTab = Model.Tab == LoyaltyModel.CustomersTab;
 }
 <partial name="_OwnerNav"/>

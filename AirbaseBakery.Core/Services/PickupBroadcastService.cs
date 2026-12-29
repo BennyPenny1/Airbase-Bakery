@@ -63,7 +63,7 @@ public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfig
             return !EmailConfigured ? "Nothing was sent: email isn't set up yet. Ask whoever looks after the site to connect it."
                 : AlreadySent && Campaign.FailedCount == 0 ? "That email just went out, so it wasn't sent again."
                 : Campaign.RecipientCount == 0
-                    ? phones.Length > 0 ? $"Sent to {phones} on their phone. {nobody}"
+                    ? phones.Length > 0 ? $"Sent to {phones} on their phone. Nobody gets news by email yet."
                     : Campaign.Audience == CampaignAudiences.PaidCustomers ? "Nobody has a paid order for that pickup date." : nobody
                 : Campaign.FailedCount > 0
                     ? $"The email reached {Campaign.SentCount} of {Campaign.RecipientCount}. You can send it to the rest from Notifications. {Campaign.ErrorSummary}"
@@ -224,6 +224,13 @@ public class PickupBroadcastService(
         subscriber.UnsubscribedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>Whether they pressed Unsubscribe, rather than only leaving news off.</summary>
+    public Task<bool> HasUnsubscribedAsync(string? email, CancellationToken cancellationToken = default)
+    {
+        string normalized = NormalizeEmail(email ?? string.Empty);
+        return db.PickupSubscribers.AsNoTracking().AnyAsync(s => s.Email == normalized && s.UnsubscribedAt != null, cancellationToken);
     }
 
     public async Task<bool> IsSubscribedAsync(string? email, CancellationToken cancellationToken = default)

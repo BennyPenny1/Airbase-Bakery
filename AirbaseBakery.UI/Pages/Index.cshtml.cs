@@ -32,6 +32,10 @@ public class IndexModel(
 
     public List<Product> Featured { get; private set; } = [];
     public PickupDaySnapshot? NextPickup { get; private set; }
+
+    /// <summary>The next date when none can be ordered from, and why not.</summary>
+    public PickupDaySnapshot? ClosedPickup { get; private set; }
+    public string? WhyClosed { get; private set; }
     public List<TrayRoll> TrayRolls { get; private set; } = [];
     public int TotalLineupCount { get; private set; }
     public bool HasMoreRolls => TotalLineupCount > (NextPickup is null ? MaxHomepageRolls : TrayRolls.Count);
@@ -41,7 +45,7 @@ public class IndexModel(
     /// <summary>One approved review, picked at random on each visit.</summary>
     public Testimonial? Review { get; private set; }
 
-    /// <summary>The bake's photo from above, or else its first photo. Never another bake's: that would show the wrong flavor.</summary>
+    /// <summary>The bake's photo from above, or else its first photo. Never another bake's: that would show the wrong bake.</summary>
     private static string? OwnPhoto(Product product) =>
         !string.IsNullOrWhiteSpace(product.TopDownImagePath)
             ? product.TopDownImagePath
@@ -55,6 +59,10 @@ public class IndexModel(
         // While orders are paused nothing can be bought, so the page asks for requests instead.
         (bool paused, _) = await calendar.GetOrderPauseAsync();
         NextPickup = paused ? null : upcoming.FirstOrDefault(p => p.IsOrderable);
+        if (NextPickup is null && upcoming.FirstOrDefault() is { } closed)
+        {
+            (ClosedPickup, WhyClosed) = (closed, paused ? "Orders are paused" : closed.IsOrderCutoffPassed ? "Orders closed" : "Sold out");
+        }
 
         DateOnly today = calendar.Today;
         SeasonCalendar seasons = await calendar.GetSeasonsAsync();
@@ -64,6 +72,7 @@ public class IndexModel(
             .Include(p => p.Images)
             .InShop()
             .ToListAsync();
+        int inShop = activeShop.Count;
         if (activeShop.Exists(p => p.HasPhoto))
         {
             activeShop.RemoveAll(p => !p.HasPhoto);
@@ -128,9 +137,7 @@ public class IndexModel(
             {
                 string? photo = OwnPhoto(product);
 
-                bool onSale = product.IsSaleActive(today);
                 var kickerParts = new List<string>();
-                if (onSale) kickerParts.Add("Sale");
                 kickerParts.Add(product.IsFavorite ? "Favorite" : "Homemade");
                 if (product.Amounts.Note is { } amounts) kickerParts.Add(Format.Capital(amounts));
 
@@ -140,15 +147,15 @@ public class IndexModel(
                     string.Join(" · ", kickerParts),
                     product.Description,
                     photo,
-                    product.GetPriceCents(today),
-                    onSale ? product.PriceCents : null,
-                    onSale,
+                    product.PriceCents, // sales belong to a pickup date
+                    null,
+                    false,
                     false,
                     product.Amounts.Smallest,
                     null,
                     seasons.LabelFor(product, today));
             }).ToList();
-            TotalLineupCount = Math.Max(TrayRolls.Count, activeShop.Count);
+            TotalLineupCount = inShop;
             if (TrayRolls.Count > MaxHomepageRolls)
             {
                 TrayRolls = TrayRolls.Take(MaxHomepageRolls).ToList();

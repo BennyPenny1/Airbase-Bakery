@@ -121,7 +121,7 @@ else
                         <form method="post" asp-page-handler="Favorite" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
                             <button class="btn btn-sm d-inline-flex align-items-center gap-1 @(product.IsFavorite ? "btn-accent" : "btn-outline-secondary")"
                                     aria-pressed="@(product.IsFavorite ? "true" : "false")"
-                                    title="Show on the homepage under Customer favorites">
+                                    title="Show on the homepage when no pickup date is open">
                                 <icon name="@(product.IsFavorite ? "star-filled" : "star")" size="14"/>
                                 <span class="visually-hidden">@(product.IsFavorite ? "Favorite" : "Mark favorite")</span>
                             </button>
@@ -135,7 +135,7 @@ else
                         </form>
                         <form method="post" asp-page-handler="Delete" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
                             <button type="submit" trash="Delete @product.Name"
-                                    data-confirm="Delete @product.Name? Past orders stay. If you might bake it again, choose Archive instead."></button>
+                                    data-confirm="Delete @product.Name? Past orders stay, but it comes off your pickup dates. If you might bake it again, choose Archive instead."></button>
                         </form>
                     </td>
                 </tr>

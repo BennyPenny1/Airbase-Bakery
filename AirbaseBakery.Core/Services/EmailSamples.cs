@@ -133,7 +133,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                     [],
                     new PromoEmailRecipient(to, name, "preview"),
                     "A fresh promo from Airbase Bakery — {{Discount}}!",
-                    "Hi {{Name}},\n\nUse code {{Code}} at checkout for {{Discount}} your next pickup order.",
+                    "Hi {{Name}},\n\nUse code {{Code}} in your cart for {{Discount}} your next pickup order.",
                     origin,
                     look);
             case "season":

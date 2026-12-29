@@ -21,7 +21,7 @@
     }
     else if (Model.TimedOut)
     {
-        <h1 class="result-title mb-2">This checkout timed out</h1>
+        <h1 class="result-title mb-2">This checkout is closed</h1>
         <p class="checkout-result-sub mb-4">You haven't been charged. Your cart is saved, so you can check out again.</p>
         <a class="m-btn" asp-page="/Cart">
             <span class="m-btn__label">Return to your cart</span>
@@ -29,7 +29,7 @@
     }
     else if (Model.Refunded)
     {
-        <h1 class="result-title mb-2">This order was @(Model.Order.TotalCents == 0 ? "cancelled" : "refunded")</h1>
+        <h1 class="result-title mb-2">@RefundWords.Title(Model.Order)</h1>
         <p class="checkout-result-sub mb-4">@RefundWords.Where(Model.Order)</p>
         @if (!Model.Order.IsGuest)
         {
@@ -56,7 +56,7 @@
             <div class="p-3 border mb-3 surface-tint">
                 <p class="m-text-3 mb-1">Confirmation code</p>
                 <div class="fs-5 fw-bold tabular-nums mb-1">@Model.VerificationCode</div>
-                <div class="small">Have this open at pickup. @(Model.Whole.IsGuest ? $"I'm emailing it to {Model.Whole.GuestEmail} too." : "It's in your email too.")</div>
+                <div class="small">Have this open at pickup. @(Model.Whole.IsGuest ? $"I'm emailing it to {Model.Whole.GuestEmail} too." : "I'm emailing it to you too.")</div>
             </div>
             <ul class="list-unstyled mb-2 small">
                 @foreach (OrderItem item in Model.Whole.Items)

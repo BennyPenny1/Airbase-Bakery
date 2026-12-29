@@ -11,7 +11,7 @@ else
     {
         <dl class="loyalty-example__sum tabular-nums">
             <div><dt>You keep after ingredients</dt><dd>@Format.Money(kept)</dd></div>
-            <div><dt>The free roll costs you</dt><dd>−@Format.Money(cost)</dd></div>
+            <div><dt>The free roll costs you about</dt><dd>−@Format.Money(cost)</dd></div>
             <div><dt>Left for you</dt><dd>@(left < 0 ? "−" : null)@Format.Money(System.Math.Abs(left))</dd></div>
         </dl>
     }

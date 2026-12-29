@@ -302,7 +302,7 @@ public class PromosModel(
         string message = existing is null ? $"Promo code {promo.Code} created." : $"{promo.Code} saved.";
         if (promo.EmailOn is { } day)
         {
-            message += promo.IsActive && day <= Today ? " Nothing can be ordered yet, so its email goes out the first morning something can."
+            message += promo.IsActive && day <= Today ? " Nothing can be ordered yet, so its email goes out once something can."
                 : promo.IsActive ? $" Its email goes out the morning of {Format.MonthDay(day)}."
                 : day > Today ? $" Its email goes out the morning of {Format.MonthDay(day)}, if it is turned on by then."
                 : " Its email goes out once you turn it on.";
@@ -495,7 +495,7 @@ public class PromosModel(
         promo.IsActive = !promo.IsActive;
         await db.SaveChangesAsync();
         TempData.Success(promo.IsActive
-            ? $"{promo.Code} is on now." + (promo.EmailOn is null || promo.ExpiresOn < Today ? string.Empty : promo.EmailOn > Today ? $" Its email goes out the morning of {Format.MonthDay(promo.EmailOn.Value)}." : " Its email goes out soon.")
+            ? $"{promo.Code} is on now." + (promo.EmailOn is null || promo.ExpiresOn < Today ? string.Empty : promo.EmailOn > Today ? $" Its email goes out the morning of {Format.MonthDay(promo.EmailOn.Value)}." : " Its email goes out after 9 AM, once customers can order.")
             : $"{promo.Code} is now paused.");
         return RedirectToPage();
     }

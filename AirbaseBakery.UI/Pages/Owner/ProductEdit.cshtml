@@ -255,7 +255,7 @@
                             <input class="form-check-input" asp-for="Input.SaleEnabled" role="switch"/>
                             <label class="form-check-label fw-semibold" asp-for="Input.SaleEnabled">On sale between two dates</label>
                         </div>
-                        <p class="small text-muted mb-2">Turn off and save to end this sale.</p>
+                        <p class="small text-muted mb-2">This old sale isn't used any more. Put sales on a pickup date.</p>
                         <div class="row g-2">
                             <div class="col-sm-4">
                                 <label class="form-label small" asp-for="Input.SalePrice"></label>
@@ -323,7 +323,7 @@
                 <div class="ruled-card__head">
                     <div>
                         <label class="fw-semibold" asp-for="Input.IsFavorite">Customer favorite</label>
-                        <div class="small text-muted">Show it on the homepage. You can pick up to 5.</div>
+                        <div class="small text-muted">On the homepage when no pickup date is open. Up to 5.</div>
                         <div class="text-danger small" asp-validation-for="Input.IsFavorite"></div>
                     </div>
                     <div class="form-check form-switch">

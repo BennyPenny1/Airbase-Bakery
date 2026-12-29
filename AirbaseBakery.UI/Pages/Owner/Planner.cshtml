@@ -6,6 +6,7 @@
 @{
     ViewData["Title"] = "Bake list";
     var selected = Model.Selected;
+    bool canStillCancel = selected?.PickupDay.FreeRefundDeadlineDate >= Model.Today;
     ShoppingList shopping = Model.Shopping;
     List<BakeTicket> toMake = Model.Tickets.Where(t => !t.IsFinish).ToList();
     List<BakeTicket> toFinish = Model.Tickets.Where(t => t.IsFinish).ToList();
@@ -73,7 +74,7 @@
             <div>
                 @(Model.OrderingStatus switch
                 {
-                    PlannerModel.OrderingStatusState.StoppedManually => "Orders stopped. Final numbers.",
+                    PlannerModel.OrderingStatusState.StoppedManually => canStillCancel ? "Orders stopped. Numbers may change." : "Orders stopped. Final numbers.",
                     PlannerModel.OrderingStatusState.CutoffPassed => "Orders closed. Final numbers.",
                     _ => $"{Model.DateStatus.Text}. Numbers may change."
                 })
@@ -90,7 +91,7 @@
             <p class="bake-list__status small mb-0 d-print-none">
                 <span class="status-pill @Model.DateStatus.Pill">@Model.DateStatus.Text</span>
                 <span>@(Model.OrderingStatus != PlannerModel.OrderingStatusState.Open
-                          ? Model.StillPaying > 0 ? $"{Format.Count(Model.StillPaying, "customer")} still paying, so these can go up a little." : "These are your final numbers."
+                          ? Model.StillPaying > 0 ? $"{Format.Count(Model.StillPaying, "customer")} still paying, so these can go up a little." : canStillCancel ? "Orders are stopped. If someone cancels, these go down." : "These are your final numbers."
                           : selected.IsSoldOut ? "If someone cancels, those go back on sale."
                           : selected.PickupDay.OrderCutoffDate is { } cutoff ? $"Numbers can change until {Format.ShortDate(cutoff)}." : "Numbers can still change.")</span>
             </p>
@@ -102,7 +103,7 @@
                 <input type="hidden" name="pickupDayId" value="@selected.PickupDay.Id"/>
                 <input type="hidden" name="closed" value="@(isOpen ? "true" : "false")"/>
                 <button type="submit" class="btn btn-outline-primary btn-sm"
-                        data-confirm="@(isOpen ? $"Stop taking orders for {Format.LongDate(selected.PickupDay.Date)}? The orders you have stay. You can start again any time." : null)">@(isOpen ? "Stop taking orders" : "Take orders again")</button>
+                        data-confirm="@(isOpen ? $"Stop taking orders for {Format.LongDate(selected.PickupDay.Date)}? The orders you have stay. You can start again until ordering closes." : null)">@(isOpen ? "Stop taking orders" : "Take orders again")</button>
             </form>
         }
     </div>

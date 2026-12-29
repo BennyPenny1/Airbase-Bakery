@@ -77,7 +77,7 @@
                             <div>
                                 <label class="fw-semibold" asp-for="Input.IsAnnounced">Main promo, in the banner</label>
                                 <div class="small text-muted text-break">
-                                    Everyone sees it at the top of the site. Only one at a time.
+                                    At the top of the site while customers can order. Only one at a time.
                                     @if (Model.OtherMain.Count > 0 && !Model.HasError("IsAnnounced"))
                                     {
                                         <span class="d-block">Taken: @string.Join("; ", Model.OtherMain.Select(p => $"{p.Code}, {PromosModel.Days(p)}")).</span>
@@ -162,7 +162,7 @@
                             }
                             @if (promo.IsAnnounced && promo.IsActive && finished is null)
                             {
-                                <strong class="small text-accent d-block">Main promo@(promo.StartsOn > Model.Today ? $" from {Format.Day(promo.StartsOn.Value)}" : ", in the banner now")</strong>
+                                <strong class="small text-accent d-block">Main promo@(promo.StartsOn > Model.Today ? $" from {Format.Day(promo.StartsOn.Value)}" : null)</strong>
                             }
                             <div class="tabular-nums">
                                 @promo.Offer

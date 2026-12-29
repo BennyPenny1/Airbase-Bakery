@@ -111,7 +111,7 @@ public sealed record PickupDaySnapshot(
                 int dayRemaining = Math.Max(0, PickupDay.MaxTotalRolls.Value - TotalReserved);
                 if (Items.Count > 0 && Items.All(x => x.Item.StockLimit is > 0))
                 {
-                    return Math.Min(dayRemaining, Items.Sum(x => Math.Max(0, x.Item.StockLimit!.Value - x.ReservedQuantity)));
+                    return Math.Min(dayRemaining, Items.Where(x => !x.IsSoldOut).Sum(x => Math.Max(0, x.Item.StockLimit!.Value - x.ReservedQuantity)));
                 }
 
                 return dayRemaining;
@@ -119,7 +119,7 @@ public sealed record PickupDaySnapshot(
 
             if (Items.Count > 0 && Items.All(x => x.Item.StockLimit is > 0))
             {
-                return Items.Sum(x => x.RemainingStock ?? 0);
+                return Items.Where(x => !x.IsSoldOut).Sum(x => x.RemainingStock ?? 0); // leftovers too few for one order don't count
             }
 
             return null;

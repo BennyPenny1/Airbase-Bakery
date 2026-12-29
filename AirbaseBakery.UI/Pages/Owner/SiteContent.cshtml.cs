@@ -170,7 +170,7 @@ public class SiteContentModel(
 
         review.IsApproved = true;
         await db.SaveChangesAsync();
-        TempData.Success("The review is on your homepage.");
+        TempData.Success("Approved. The homepage shows one review at a time.");
         return RedirectToTestimonials();
     }
 

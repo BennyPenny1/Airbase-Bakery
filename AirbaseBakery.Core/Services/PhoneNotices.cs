@@ -43,8 +43,13 @@ public sealed class PhoneNotices(
 
     public static string HashOf(string endpoint) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint)));
 
-    public Task<List<PushDevice>> DevicesAsync(string userId, CancellationToken cancellationToken = default) =>
-        db.PushDevices.AsNoTracking().Where(d => d.UserId == userId).OrderByDescending(d => d.Id).ToListAsync(cancellationToken);
+    public async Task<List<PushDevice>> DevicesAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        List<PushDevice> devices = await db.PushDevices.AsNoTracking().Where(d => d.UserId == userId).OrderByDescending(d => d.Id).ToListAsync(cancellationToken);
+        string? stamp = await db.Users.Where(u => u.Id == userId).Select(u => u.SecurityStamp).FirstOrDefaultAsync(cancellationToken);
+        devices.ForEach(d => d.IsSignedOut = d.SecurityStamp != stamp);
+        return devices;
+    }
 
     /// <summary>
     /// Signs a phone up, or refreshes one that already is. It belongs to whoever is signed in on it now.

@@ -105,12 +105,14 @@ public static partial class CustomerEmails
 
     public static EmailMessage Refunded(Order order, long sentBack, string to, EmailLook look)
     {
+        // Customers who cancelled know why.
+        string? note = order.RefundedBy == StripeRefunds.ByCustomer ? null : order.RefundReason.TrimToNull();
         if (sentBack == 0)
         {
             string why = order.TotalCents == 0 ? "It was free, so there is nothing to pay back." : "Your bank already gave you the money back.";
             string cancelled = $"Your Airbase Bakery order #{order.Id} for {Format.LongDate(order.PickupDate)} is cancelled. {why}";
-            return Message(to, $"Airbase Bakery order #{order.Id} is cancelled", string.IsNullOrWhiteSpace(order.RefundReason) ? [cancelled] : [cancelled, $"Note: {order.RefundReason}"], "Your order is cancelled",
-                EmailLayout.Paragraph(cancelled) + (string.IsNullOrWhiteSpace(order.RefundReason) ? null : EmailLayout.Note("Note", order.RefundReason)), look);
+            return Message(to, $"Airbase Bakery order #{order.Id} is cancelled", note is null ? [cancelled] : [cancelled, $"Note: {note}"], "Your order is cancelled",
+                EmailLayout.Paragraph(cancelled) + (note is null ? null : EmailLayout.Note("Note", note)), look);
         }
 
         const string timing = "Funds typically appear back on your original payment method within 5–10 business days.";
@@ -123,10 +125,10 @@ public static partial class CustomerEmails
         string html = EmailLayout.Paragraph(text[0]) +
                       EmailLayout.Note("Refund amount", Format.Money(sentBack)) +
                       EmailLayout.Paragraph(timing);
-        if (!string.IsNullOrWhiteSpace(order.RefundReason))
+        if (note is not null)
         {
-            text.Add($"Note: {order.RefundReason}");
-            html += EmailLayout.Note("Note", order.RefundReason);
+            text.Add($"Note: {note}");
+            html += EmailLayout.Note("Note", note);
         }
 
         return Message(to, $"Refund confirmation for Airbase Bakery order #{order.Id}", text, "Your refund is on its way", html, look);
@@ -137,7 +139,7 @@ public static partial class CustomerEmails
         var text = new List<string>
         {
             $"You cancelled your Airbase Bakery order #{order.Id} for {Format.LongDate(order.PickupDate)}, but your refund didn't go through.",
-            "I know about it and will sort it out with you. Nothing has been sent back to your card yet."
+            "I know about it and will sort it out with you. Nothing has been sent back to your card yet, so your order still stands for now."
         };
         return Message(to, $"Your refund for Airbase Bakery order #{order.Id} didn't go through", text, "Your refund didn't go through",
             string.Concat(text.Select(EmailLayout.Paragraph)), look);
@@ -189,7 +191,7 @@ public static partial class CustomerEmails
             html += EmailLayout.Note("Pay by", deadline);
         }
 
-        const string important = "We only begin preparing your order once payment is confirmed.";
+        const string important = "I start on your order once you've paid. Need to cancel after that? Message me.";
         text.Add($"Important: {important} Please review and pay (or decline) here:\n{quoteUrl}");
         html += EmailLayout.Paragraph(important) + EmailLayout.Button(quoteUrl, "Review & pay");
         return Message(
@@ -203,7 +205,7 @@ public static partial class CustomerEmails
 
     public static EmailMessage CustomOrderDeclined(CustomRequest request, EmailLook look)
     {
-        const string sorry = "Thank you so much for reaching out to Airbase Bakery! Unfortunately, we aren't able to fit this request into our baking schedule right now.";
+        const string sorry = "Thank you so much for reaching out! Unfortunately, I can't make this one.";
         const string invite = "We'd love to bake for you on one of our upcoming scheduled pickup dates!";
         var text = new List<string> { $"Hi {request.Name},", sorry };
         string html = EmailLayout.Paragraph($"Hi {request.Name},") + EmailLayout.Paragraph(sorry);
@@ -220,7 +222,7 @@ public static partial class CustomerEmails
 
     /// <summary>The offer in a few words, for a notification.</summary>
     public static string PromoSummary(PromoCode promo, IReadOnlyCollection<Product> bakes) =>
-        $"{promo.OfferFor(bakes)} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {Format.MonthDay(date)}." : ".");
+        $"{promo.OfferFor(bakes)} with code {promo.Code}" + (promo.ExpiresOn is { } date ? $", until {Format.MonthDay(date)}." : ".") + (promo.MoreSteps.Count == 0 ? null : $" Spend {OfferRules.Dollars(promo.Steps.First().SpendCents)} or more.");
 
     /// <summary>What goes under a code: its steps, how often and until when.</summary>
     public static string PromoRules(PromoCode promo, IReadOnlyCollection<Product> bakes)
@@ -231,6 +233,8 @@ public static partial class CustomerEmails
         .. promo.MoreSteps.Count == 0 ? [] : promo.Steps.Select(s => s.InWords),
         .. promo.Kind == PromoKinds.BuyGet ? [$"The cheapest {(promo.FreeQuantity is > 1 ? "ones are" : "one is")} free{(promo.MaxFree is { } most ? $", up to {most} per order" : null)}."] : Array.Empty<string>(),
         .. promo.Kind != PromoKinds.Gift && names.Count > 3 ? [$"Works on {string.Join(", ", names)}."] : Array.Empty<string>(),
+        .. promo is { Kind: PromoKinds.Gift, GiftProductId: not null } ? ["Add it to your cart to get it free."] : Array.Empty<string>(),
+        .. promo.IsRestrictedToRecipients ? ["Sign in to use it."] : Array.Empty<string>(),
         .. promo.OncePerCustomer ? ["Once per customer."] : Array.Empty<string>(),
         promo.ExpiresOn is { } date ? $"Valid through {Format.FullDate(date)}." : "No expiration date."
     ]);

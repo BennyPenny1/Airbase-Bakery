@@ -99,16 +99,16 @@ public class PickupDatesModel(
             page.TempData.Success(paying > 0
                 ? $"Orders stopped for {Format.LongDate(day.Date)}. {Format.Count(paying, "customer")} {(paying == 1 ? "is" : "are")} still paying, so your final baking list comes once they're done, within the hour."
                 : summarySent
-                ? $"Orders stopped for {Format.LongDate(day.Date)}. Your bake list is ready under Prepare."
+                ? $"Orders stopped for {Format.LongDate(day.Date)}. Your bake list is ready under Fill orders."
                 : await db.Orders.AnyAsync(o => o.PickupDate == day.Date && o.PaymentStatus == PaymentStatuses.Refunding)
                 ? $"Orders stopped for {Format.LongDate(day.Date)}. A refund is still being checked, so your final baking list comes once that's settled, within the hour."
-                : $"Orders stopped for {Format.LongDate(day.Date)}. The bake planner has your final list.");
+                : $"Orders stopped for {Format.LongDate(day.Date)}. Your final list is under Fill orders.");
         }
         else
         {
             bool cutoffAlreadyPassed = day.OrderCutoffDate is { } cutoff && calendar.Today > cutoff;
             page.TempData.Success(cutoffAlreadyPassed
-                ? $"The last day to order for {Format.LongDate(day.Date)} was {Format.ShortDate(day.OrderCutoffDate!.Value)}, so it is still closed. Edit the date and open More options to give people longer."
+                ? $"The last day to order for {Format.LongDate(day.Date)} was {Format.ShortDate(day.OrderCutoffDate!.Value)}, so it is still closed. Edit the date to give people longer."
                 : await StatusNowAsync(db, calendar, day) is { } problem
                 ? $"You started orders for {Format.LongDate(day.Date)} again, but nobody can order for it yet: {problem}."
                 : $"You're taking orders for {Format.LongDate(day.Date)} again.");

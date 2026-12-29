@@ -214,7 +214,7 @@ public class PromoOfferTests
         ];
         await CreateAsync([.. steps, ("SendEmail", "true"), ("EmailSubject", "{{Discount}}"), ("EmailBody", "Hi")]);
         email.Sent.Should().ContainSingle(m => m.To == "kim@example.com" && m.Subject == "Up to $4 off").Which.PlainText.Should().Contain("Spend $10, get $2 off. Spend $20, get $4 off.");
-        Text(await kim.GetStringAsync("/Catalog")).Should().Contain("Get up to $4 off").And.NotContain("Spend $20");
+        Text(await kim.GetStringAsync("/Catalog")).Should().Contain("Get up to $4 off").And.Contain("Spend $10 or more.").And.NotContain("Spend $20");
         Text(await owner.GetStringAsync("/Owner/Promos")).Should().Contain("Spend $20, get $4 off.");
 
         await kim.AddToCartAsync(roll, 1);

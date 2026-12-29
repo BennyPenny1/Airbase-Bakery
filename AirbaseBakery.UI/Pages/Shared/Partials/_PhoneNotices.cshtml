@@ -33,7 +33,7 @@
             @foreach (PushDevice device in Model.Where(d => d != thisOne))
             {
                 <li class="push-box__device">
-                    <span>@device.Name <span class="small text-muted">since @Format.Date(DateOnly.FromDateTime(device.CreatedAt.UtcDateTime))</span></span>
+                    <span>@device.Name <span class="small text-muted">@(device.IsSignedOut ? "off until you sign in there again" : $"since {Format.Date(DateOnly.FromDateTime(device.CreatedAt.UtcDateTime))}")</span></span>
                     <form method="post" action="~/push/remove/@device.Id" asp-antiforgery="true">
                         <input type="hidden" name="returnUrl" value="@back"/>
                         <button type="submit" trash="Remove @device.Name" data-confirm="Stop notifications on this @device.Name?"></button>

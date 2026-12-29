@@ -204,7 +204,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
         <div>
             <h2 id="money-flow-heading" class="h5 mb-0">Where the money goes</h2>
-            <p class="small text-muted mb-0">What came in, what it went on, and what you keep.@(Model.Totals.Discounts > 0 ? " Sales are at menu prices, before promos and rewards." : null)</p>
+            <p class="small text-muted mb-0">What came in, what it went on, and what you keep.@(Model.Totals.Discounts > 0 ? " Sales are before promos and rewards." : null)</p>
         </div>
         <div class="small text-muted tabular-nums">
             <strong class="text-body">@Format.Money(Model.Totals.Sales)</strong> in ·

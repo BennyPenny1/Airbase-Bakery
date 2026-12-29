@@ -133,7 +133,7 @@
             }
             else
             {
-                <p class="small mb-2">Pickup is free. The address and what to do are shown with each pickup date.</p>
+                <p class="small mb-2">Pickup is free. The address is shown with each pickup date.</p>
             }
 
             @if (Model.NextPickup is { } nextDrop)
@@ -141,7 +141,7 @@
                 <div class="contact-next-drop mt-3">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
                         <span class="m-badge m-badge--dark">Next scheduled pickup</span>
-                        @if (nextDrop.TotalRemaining is int left)
+                        @if (Model.CanReserve && nextDrop.TotalRemaining is int left)
                         {
                             <span class="m-badge tabular-nums">@left left</span>
                         }

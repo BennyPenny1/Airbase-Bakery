@@ -217,7 +217,7 @@ public class EmailsModel(
         CampaignSendResult? result = await broadcast.SendRestAsync(id, SearchEngineController.Origin(Request));
         if (result is null)
         {
-            TempData.Error("Nothing was sent. That email is already going out, or nobody can order for its pickup date right now.");
+            TempData.Error("That email can't be sent right now. It may still be going out, or its pickup date or season isn't open.");
         }
         else if (!result.EmailConfigured)
         {

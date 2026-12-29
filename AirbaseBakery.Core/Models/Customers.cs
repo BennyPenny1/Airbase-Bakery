@@ -53,6 +53,10 @@ public class PushDevice
     [MaxLength(256)]
     public string SecurityStamp { get; set; } = string.Empty;
 
+    /// <summary>Signed in with a password that has since changed, so nothing is shown there. Filled in for the list of phones.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public bool IsSignedOut { get; set; }
+
     /// <summary>Where the browser's maker takes notifications for this phone.</summary>
     [MaxLength(2000)]
     public string Endpoint { get; set; } = string.Empty;

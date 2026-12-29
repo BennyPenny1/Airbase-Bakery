@@ -28,7 +28,7 @@ public class PickupDateWizardModel(
     [BindProperty]
     public WizardInput Input { get; set; } = new();
 
-    /// <summary>The bakes that can go on a lineup. Archived ones never sell, so they are left out.</summary>
+    /// <summary>The bakes that can go on a lineup. Archived ones are marked, and can still go on one.</summary>
     public List<Product> CatalogProducts { get; private set; } = [];
     public EmailPhotos Photos => EmailPhotos.Of(nameof(Input), Input.SelectedHeroImage, CatalogProducts);
     public List<DateOnly> ExistingDates { get; private set; } = [];

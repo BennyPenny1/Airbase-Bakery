@@ -280,7 +280,7 @@ public class OrderNotifications(
 
         if (!string.IsNullOrWhiteSpace(plannerUrl))
         {
-            parts.Add($"Open your Bake Planner & shopping list:\n{plannerUrl}");
+            parts.Add($"Open your bake list and shopping list:\n{plannerUrl}");
         }
 
         try

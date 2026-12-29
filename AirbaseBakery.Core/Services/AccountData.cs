@@ -11,7 +11,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items, string? Notes);
 
-    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, string PickupReminders, IReadOnlyList<string> Notifications, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Requests, IReadOnlyList<string> Messages, IReadOnlyList<string> Reviews, IReadOnlyList<string> UnusedRewards, IReadOnlyList<string> RewardPoints);
+    public sealed record Copy(string? Name, string? Email, string? Phone, bool PickupAlerts, bool NewsOnPhones, string PickupReminders, string RemindersBy, IReadOnlyList<string> Notifications, IReadOnlyList<OrderCopy> Orders, IReadOnlyList<string> Requests, IReadOnlyList<string> Messages, IReadOnlyList<string> Reviews, IReadOnlyList<string> UnusedRewards, IReadOnlyList<string> RewardPoints);
 
     public async Task<Copy> CopyAsync(IdentityUser user, CancellationToken cancellationToken = default)
     {
@@ -34,12 +34,15 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
                     .Where(r => r.CustomerId == user.Id).OrderBy(r => r.Id).ToListAsync(cancellationToken))
                 .Select(r => $"{r.CreatedAt:yyyy-MM-dd}: {string.Join(", ", r.Items.Select(i => $"{i.Quantity} × {i.Product.Name}"))}")
         ];
+        PickupReminderChoice choice = await db.PickupReminderChoices.AsNoTracking().FirstOrDefaultAsync(c => c.UserId == user.Id, cancellationToken) ?? new PickupReminderChoice();
         return new Copy(
             name,
             user.Email,
             user.PhoneNumber,
             alerts,
-            PickupReminders.Describe(await db.PickupReminderChoices.AsNoTracking().FirstOrDefaultAsync(c => c.UserId == user.Id, cancellationToken) ?? new PickupReminderChoice()) ?? "off",
+            choice.NewsByPhone,
+            PickupReminders.Describe(choice) ?? "off",
+            (choice.ByEmail, choice.ByPhone) switch { (true, true) => "email and phone", (true, _) => "email", (_, true) => "phone", _ => "off" },
             (await db.PushDevices.AsNoTracking().Where(d => d.UserId == user.Id).OrderBy(d => d.Id).ToListAsync(cancellationToken))
                 .Select(d => $"{d.Name}, since {d.CreatedAt:yyyy-MM-dd}").ToList(),
             orders.Select(o => new OrderCopy(

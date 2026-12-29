@@ -84,8 +84,9 @@ public class DatabaseMigrationTests
             .HaveCount(6).And.HaveElementAt(1, "Can I cancel and get a refund?").And.HaveElementAt(5, "Do you ship?");
         (await db.CommonQuestions.SingleAsync(q => q.Id == 1)).Answer.Should().Be("My own words about flavors.", "the owner wrote it");
         CommonQuestion reworded = await db.CommonQuestions.SingleAsync(q => q.Id == 2);
-        (reworded.Question + reworded.Answer).Should().NotContain("flavor").And.NotContain("custom order").And.Contain("private pickup request");
-        (await db.CommonQuestions.SingleAsync(q => q.Question.StartsWith("Can I cancel"))).Answer.Should().Contain("For a custom bake, send me a message");
+        (reworded.Question + reworded.Answer).Should().NotContain("flavor").And.NotContain("custom order").And.NotContain("headcount").And.Contain("private pickup request");
+        (await db.CommonQuestions.SingleAsync(q => q.Id == 3)).Answer.Should().NotContain("full ingredients", "not every bake lists them");
+        (await db.CommonQuestions.SingleAsync(q => q.Question.StartsWith("Can I cancel"))).Answer.Should().Contain("For a private pickup or custom bake, send me a message");
     }
 
     [Test]

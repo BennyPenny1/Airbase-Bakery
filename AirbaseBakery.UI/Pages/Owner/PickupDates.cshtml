@@ -166,13 +166,13 @@ else
                             {
                                 <form method="post" asp-page-handler="ToggleOrdersClosed" asp-route-id="@day.Id" asp-route-closed="true" data-keep-place>
                                     <button type="submit" class="dropdown-item"
-                                            data-confirm="Stop taking orders for @Format.LongDate(day.Date)? The orders you have stay. You can start again any time.">Stop taking orders</button>
+                                            data-confirm="Stop taking orders for @Format.LongDate(day.Date)? The orders you have stay. You can start again until ordering closes.">Stop taking orders</button>
                                 </form>
                             }
                             @{ bool sendsEmail = !day.IsPublished && Model.EmailsWaiting.Contains(day.Id); }
                             <form method="post" asp-page-handler="TogglePublish" asp-route-id="@day.Id" asp-route-show="@(day.IsPublished ? "false" : "true")" data-keep-place>
                                 <button type="submit" class="dropdown-item"
-                                        data-confirm="@(day.IsPublished && Model.PaidDates.Contains(day.Date) ? "Hide this date? Nobody new can order. The paid orders you have stay, and nobody is emailed or refunded." : sendsEmail ? $"Show {Format.LongDate(day.Date)} and email everyone about it now?" : null)">@(day.IsPublished ? "Hide from the website" : sendsEmail ? "Show on the website and email everyone" : "Show on the website")</button>
+                                        data-confirm="@(day.IsPublished && Model.PaidDates.Contains(day.Date) ? "Hide this date? Nobody new can order. The paid orders you have stay, and nobody is emailed or refunded." : sendsEmail ? $"Show {Format.LongDate(day.Date)} and email everyone who signed up for news now?" : null)">@(day.IsPublished ? "Hide from the website" : sendsEmail ? "Show on the website and email everyone" : "Show on the website")</button>
                             </form>
                             @if (Model.OrderedDates.Contains(day.Date))
                             {

@@ -126,7 +126,7 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
             {
                 date = Format.Iso(date), closed = close,
                 message = close
-                    ? $"{Format.LongDate(date)} is off. Nobody can pick up that day."
+                    ? $"{Format.LongDate(date)} is off. Nobody new can order from the lineup for that day."
                     : $"{Format.LongDate(date)} is a working day again."
             });
     }
@@ -163,7 +163,7 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         }
 
         await calendar.SetOrderPauseAsync(OrdersPaused, OrdersPausedMessage);
-        TempData.Success(OrdersPaused ? "Orders are paused. Nobody can order until you start again." : "You're taking orders again.");
+        TempData.Success(OrdersPaused ? "Orders are paused. Prices you've sent can still be paid." : "You're taking orders again.");
         return RedirectToPage();
     }
 

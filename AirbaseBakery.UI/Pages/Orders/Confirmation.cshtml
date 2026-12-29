@@ -64,7 +64,7 @@
     }
     else
     {
-        <div class="alert alert-info pass-alert"><strong class="alert__title">This order was @(Model.Order.TotalCents == 0 ? "cancelled" : "refunded").</strong> @RefundWords.Where(Model.Order)</div>
+        <div class="alert alert-info pass-alert"><strong class="alert__title">@(RefundWords.Title(Model.Order)).</strong> @RefundWords.Where(Model.Order)</div>
     }
 
     <div class="pass-body">
@@ -175,7 +175,7 @@
     <div class="pass-foot d-flex flex-wrap justify-content-between align-items-center gap-3">
         @if (User.Identity?.IsAuthenticated != true)
         {
-            <p class="mb-0">Want all your orders in one place? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="@Order.PassPath(Model.LinkId, Model.Key)">Create an account</a> with the same email.</p>
+            <p class="mb-0">Want to keep this order in an account? <a class="m-link fw-bold" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="@Order.PassPath(Model.LinkId, Model.Key)">Create one</a> with the same email.</p>
         }
         @if (Model.CanCancel is [var only] && only == Model.Order)
         {
@@ -195,6 +195,11 @@
             }
         </div>
     }
+}
+
+@if (Model.CanCancelInOrders)
+{
+    <p class="pass-foot mb-0">Need to cancel? <a class="m-link fw-bold" asp-page="/Orders">Go to My orders</a></p>
 }
 
 @functions {

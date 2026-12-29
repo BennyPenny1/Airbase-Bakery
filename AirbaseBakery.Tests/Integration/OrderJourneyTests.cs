@@ -49,7 +49,7 @@ public class OrderJourneyTests
     }
 
     [TestCase("requires_payment_method", "Your payment didn't go through")]
-    [TestCase("canceled", "This checkout timed out")]
+    [TestCase("canceled", "This checkout is closed")]
     [TestCase("processing", "Checking your payment")]
     public async Task ThePageAfterPayingSaysWhatReallyHappened(string status, string expected)
     {

@@ -557,7 +557,7 @@
         if (v.rangeUnderflow && field.type === "number") return "The least you can enter is " + field.min + ".";
         if (v.rangeOverflow || v.rangeUnderflow) return "Choose a different date.";
         if (v.patternMismatch && field.title) return field.title;
-        if (v.stepMismatch) return Number(field.step || 1) === 1 ? "Enter a whole number." : Number(field.step) > 1 ? "This is sold in sets of " + field.step + "." : "Use at most two decimals.";
+        if (v.stepMismatch) return Number(field.step || 1) === 1 ? "Enter a whole number." : Number(field.step) > 1 ? (Number(field.min) > 0 && field.min !== field.step ? "Starts at " + field.min + ", then " + field.step + " at a time." : "This is sold in sets of " + field.step + ".") : "Use at most two decimals.";
         if (v.tooShort) return "Use at least " + field.minLength + " characters.";
         return field.validationMessage;
     }

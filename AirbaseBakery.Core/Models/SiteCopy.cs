@@ -131,7 +131,7 @@ public sealed class SiteCopy
     [StringLength(600)]
     [Display(Name = "Next pickup lineup intro")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("Every bake is homemade from scratch. Reserve from the active pickup lineup or browse our full catalog.")]
+    [DefaultText("Every bake is homemade from scratch.")]
     public string? MenuIntro { get; set; }
 
     [StringLength(120)]
@@ -205,7 +205,7 @@ public sealed class SiteCopy
     [StringLength(400)]
     [Display(Name = "Step 3 description")]
     [DataType(DataType.MultilineText)]
-    [DefaultText("Come during your pickup window and show your emailed confirmation, or open it in My Orders.")]
+    [DefaultText("Come during your pickup window and show your emailed confirmation.")]
     public string? Step3Body { get; set; }
 
     [StringLength(12)]

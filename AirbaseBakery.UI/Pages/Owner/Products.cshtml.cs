@@ -88,7 +88,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
 
         TempData.Success(
             product.IsFavorite
-                ? $"{product.Name} is now a customer favorite on the homepage." + (product.IsArchived ? " It shows once it's no longer archived." : !product.HasPhoto ? " It shows once it has a photo." : string.Empty)
+                ? $"{product.Name} is now a customer favorite. Favorites are on the homepage when no pickup date is open." + (product.IsArchived ? " It shows once it's no longer archived." : !product.HasPhoto ? " It shows once it has a photo." : string.Empty)
                 : $"{product.Name} is no longer a customer favorite.");
         return RedirectToPage();
     }
@@ -103,7 +103,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
 
         if (await db.CustomRequestItems.AnyAsync(i => i.ProductId == id))
         {
-            TempData.Error($"{product.Name} is part of a request, so it can't be deleted. Archive it instead, and customers won't see it.");
+            TempData.Error($"{product.Name} is part of a request, so it can't be deleted. Archive it instead to hide it from the catalog.");
             return RedirectToPage();
         }
 
@@ -111,7 +111,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
                 (i.Order.PaymentStatus == PaymentStatuses.Pending ||
                  (i.Order.PaymentStatus == PaymentStatuses.Paid && FulfillmentStatuses.Open.Contains(i.Order.FulfillmentStatus)))))
         {
-            TempData.Error($"{product.Name} is in orders you still have to bake or hand over, so its recipe is needed. Archive it instead, and customers won't see it.");
+            TempData.Error($"{product.Name} is in orders you still have to bake or hand over, so its recipe is needed. Archive it instead to hide it from the catalog.");
             return RedirectToPage();
         }
 

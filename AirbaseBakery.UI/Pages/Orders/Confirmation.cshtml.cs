@@ -44,6 +44,9 @@ public class ConfirmationModel(
     /// <summary>Paid for one by one, so they can be cancelled one by one.</summary>
     public IReadOnlyList<Order> CanCancel { get; private set; } = [];
 
+    /// <summary>Account holders cancel in My orders, so this page points there.</summary>
+    public bool CanCancelInOrders { get; private set; }
+
     /// <summary>What they wrote about this order, once they have.</summary>
     public Testimonial? Review { get; private set; }
 
@@ -96,15 +99,15 @@ public class ConfirmationModel(
         }
 
         var cancellable = new List<Order>();
-        foreach (Order one in Key is null ? [] : together)
+        foreach (Order one in together)
         {
-            if (one.GuestKey is not null && (await refunds.GetSelfRefundEligibilityAsync(one, cancellationToken)).Allowed)
+            if ((Key is null || one.GuestKey is not null) && (await refunds.GetSelfRefundEligibilityAsync(one, cancellationToken)).Allowed)
             {
                 cancellable.Add(one);
             }
         }
 
-        CanCancel = cancellable;
+        (CanCancel, CanCancelInOrders) = Key is null ? ([], cancellable.Count > 0) : (cancellable, false);
         return Page();
     }
 

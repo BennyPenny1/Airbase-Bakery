@@ -1,0 +1,12 @@
+@model string?
+@* A bake with none written down says so, because silence looks like "none". *@
+<div class="small text-muted mb-2">
+    @if (string.IsNullOrWhiteSpace(Model))
+    {
+        <strong>Allergens:</strong> <text>Not listed for this one. Ask me before you order.</text>
+    }
+    else
+    {
+        <strong>Contains:</strong> @Model
+    }
+</div>

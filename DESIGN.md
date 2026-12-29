@@ -202,7 +202,7 @@ With reduced motion on, nothing moves and every section shows its finished layou
 - **Closing something**: the X is `.close-x` with the `close` icon, in its own place beside the words and never on top of them. A notice that can be closed is always `_Notice`.
 - **Example text** in an empty box has to be readable on a phone. `site.js` makes a text box tall enough for it; in a one-line box, keep it under about 30 characters.
 - **Text links** (`.m-link`, written once in `tokens.css`): the words keep their color, with a 1.5px line under them. On hover the line slips away to nothing, then draws itself back in. Never use it, or `.btn-link`, for a button that does something. A link in a row with buttons is `m-link small link-tap`, which makes it as easy to tap as they are. In a link that is a whole row, put `.m-link` on its name. No page gives a link an underline or a hover color of its own.
-- **`.status-pill`** with `.status-{Status}`: one short state, such as Paid or Ready.
+- **`.status-pill`** with `.status-{Status}`: one short state, such as Paid or Picked up.
 - **`<stamp>`**: one word in a ruled box inside a ring.
 
 ## Do's and Don'ts

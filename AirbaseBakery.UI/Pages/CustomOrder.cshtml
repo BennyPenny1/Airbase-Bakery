@@ -4,6 +4,7 @@
 @model CustomOrderModel
 @{
     bool isCustomDate = Model.CustomRequest.RequestType == CustomRequestTypes.CustomDate;
+    bool waiting = FulfillmentStatuses.Open.Contains(Model.Order.FulfillmentStatus);
     ViewData["Title"] = Model.IsPaid
         ? "Request confirmed"
         : Model.IsAwaitingPayment
@@ -33,10 +34,17 @@
                         @(isCustomDate ? "Private pickup" : "Custom bake")
                     </span>
                 </div>
+                @if (!waiting)
+                {
+                    <h1 class="result-title mb-0">@(Model.Order.FulfillmentStatus == FulfillmentStatuses.Collected ? "Picked up. Thank you!" : "This order wasn't picked up.")</h1>
+                }
+                else
+                {
                 <h1 class="result-title mb-1">Thank you, @Model.CustomRequest.Name — your request is confirmed!</h1>
                 <p class="mb-0 small">
                     Payment is received and your @(isCustomDate ? "private pickup" : "custom bake") is booked. I'll message you if anything changes.
                 </p>
+                }
             </div>
         </div>
     }
@@ -107,7 +115,7 @@
             </div>
             <div class="min-w-0">
                 <span class="status-pill status-RejectedByCustomer mb-2">@(Model.IsExpired ? "Expired" : Model.IsRefunded ? "Refunded" : "Cancelled")</span>
-                <h1 class="result-title mb-1">@(Model.IsExpired ? "The time to pay ran out" : Model.IsRefunded ? "This order was refunded" : "This order was cancelled")</h1>
+                <h1 class="result-title mb-1">@(Model.IsExpired ? "The time to pay ran out" : Model.IsRefunded ? RefundWords.Title(Model.Order) : "This order was cancelled")</h1>
                 <p class="mb-0 small">
                     @(Model.IsExpired
                         ? "The payment cutoff date passed before payment was completed, so this request was automatically cancelled. No payment was taken."
@@ -208,7 +216,7 @@
                                asp-area="Identity"
                                asp-page="/Account/Login"
                                asp-route-returnUrl="/CustomOrder/@Model.Token">sign in</a>
-                            to save this order to your <span class="text-nowrap">My orders</span> history.
+                            with @Model.CustomRequest.Email to see it in <span class="text-nowrap">My orders</span>.
                         </div>
                     }
 
@@ -223,6 +231,7 @@
                         {
                             <div class="alert alert-danger mb-3" role="alert"><strong class="alert__title">Your payment didn't go through.</strong> You haven't been charged. Please try again.</div>
                         }
+                        <p class="small">Need to cancel after paying? Message me.</p>
                         <partial name="_PaymentForm" model="@(new PaymentForm(Model.PublishableKey, Model.ClientSecret, Model.ReturnUrl, Model.CustomerEmail, $"Pay & confirm {Format.Money(Model.Order.TotalCents)}"))"/>
                     }
 
@@ -246,14 +255,17 @@
             {
                 <section class="panel custom-side-panel text-center">
                     <icon name="brand-mark" class="w-25 mb-3"/>
-                    <h2 class="h4 mb-2">You're all set!</h2>
-                    @if (Model.VerificationCode is not null)
+                    @if (waiting)
+                    {
+                        <h2 class="h4 mb-2">You're all set!</h2>
+                    }
+                    @if (waiting && Model.VerificationCode is not null)
                     {
                         <div class="p-3 border mb-3 surface-tint">
                             <p class="m-text-3 mb-1">Confirmation code</p>
                             <div class="fs-4 fw-bold tabular-nums mb-2">@Model.VerificationCode</div>
                             <div class="mx-auto mb-2" style="width: 148px; color: var(--color-primary);">@Html.Raw(Model.QrSvg)</div>
-                            <p class="small mb-0"><strong>Save this confirmation</strong> and show it at pickup as proof of purchase. It's in your email too.</p>
+                            <p class="small mb-0"><strong>Save this confirmation</strong> and show it at pickup as proof of purchase. I'm emailing it to you too.</p>
                         </div>
                     }
                     <p class="small mb-3">

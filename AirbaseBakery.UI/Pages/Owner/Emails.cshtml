@@ -36,7 +36,7 @@
                 @if (sub.UnsubscribedAt is null)
                 {
                     <form method="post" asp-page-handler="RemoveSubscriber" asp-route-id="@sub.Id">
-                        <button type="submit" trash="Remove @sub.Email" data-confirm="Stop emailing @sub.Email? They can sign up again themselves."></button>
+                        <button type="submit" trash="Remove @sub.Email" data-confirm="Stop sending @sub.Email news and offers? They can sign up again themselves."></button>
                     </form>
                 }
             </td>
@@ -238,7 +238,7 @@
 
             @if (Model.Subscribers.Count == 0)
             {
-                <p class="text-muted small mb-0">Nobody yet. Customers can sign up when they create an account or look at pickup dates.</p>
+                <p class="text-muted small mb-0">Nobody yet. Customers can sign up when they create an account.</p>
             }
             else
             {

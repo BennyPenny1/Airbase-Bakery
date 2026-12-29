@@ -194,7 +194,7 @@
     @if (!Model.SignedIn)
     {
         <h2 class="m-text-4 mb-2">Sign in to send a request</h2>
-        <p class="mb-3">You need an account, so your request, price and messages stay in one place.</p>
+        <p class="mb-3">You need an account to send a request.</p>
         <div class="d-flex flex-wrap gap-3">
             <a class="m-btn m-btn--fill" data-request-sign-in asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="@Model.ReturnUrl"><span class="m-btn__label">Create an account</span></a>
             <a class="m-btn-outline" data-request-sign-in asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a>

@@ -60,9 +60,9 @@
 {
     <section class="panel ld-card text-center py-5 mb-4">
         <icon name="brand-wings" class="d-block mx-auto mb-3" size="150"/>
-        <h2 class="h3 mb-2">No pickup date scheduled yet</h2>
+        <h2 class="h3 mb-2">No pickup date is open right now</h2>
         <p class="mx-auto mb-4 text-measure">
-            Request a bake, or get an email when a new date opens.
+            Tell me what you'd like, and I might bake it next.
         </p>
         <a class="m-btn align-self-center" asp-page="/CustomRequest" asp-route-reason="catalog">
             <span class="m-btn__label">Request a bake</span>
@@ -111,10 +111,7 @@
                                 {
                                     <p class="small">@product.Description</p>
                                 }
-                                @if (!string.IsNullOrWhiteSpace(product.Allergens))
-                                {
-                                    <p class="small text-muted mb-2"><strong>Contains:</strong> @product.Allergens</p>
-                                }
+                                <partial name="_Allergens" model="product.Allergens"/>
                                 <div class="mt-auto pt-2">
                                     <a class="m-btn m-btn--block" asp-page="/CustomRequest" asp-route-reason="catalog" asp-route-productId="@product.Id">
                                         <span class="m-btn__label">Request this bake</span>
@@ -181,6 +178,8 @@ else
                     {
                         <div class="pickup-date-meta">Order by @Format.Date(cutoff)</div>
                     }
+                    @if (!Model.OrdersPaused)
+                    {
                     <div class="pickup-date-stock tabular-nums mt-auto pt-2">
                         @if (drop.IsSoldOut)
                         {
@@ -203,6 +202,7 @@ else
                             <span>Open for orders</span>
                         }
                     </div>
+                    }
                 </a>
             }
         </div>
@@ -217,7 +217,7 @@ else
             </div>
         </div>
 
-        @if (selected.IsSoldOut && nextOpen is not null)
+        @if (selected.IsSoldOut && nextOpen is not null && !Model.OrdersPaused)
         {
             <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
                 <span><strong class="alert__title">@Format.Date(selected.PickupDay.Date) is sold out.</strong> You can still order for @Format.Date(nextOpen.PickupDay.Date).</span>

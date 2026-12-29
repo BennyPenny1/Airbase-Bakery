@@ -66,7 +66,7 @@
             <tr>
                 <th scope="row">
                     Just for you
-                    <span class="d-block small">Your orders, messages from me, and offers I pick for you. Always on.</span>
+                    <span class="d-block small">@(Model.Unsubscribed ? "Your orders and messages from me. Always on." : "Your orders, messages from me, and offers I pick for you. Always on.")</span>
                 </th>
                 <td><input class="form-check-input" type="checkbox" checked disabled aria-label="Email: just for you, always on"/></td>
                 @if (Model.PhonesConfigured)

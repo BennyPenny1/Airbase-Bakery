@@ -1,0 +1,110 @@
+# What the site does
+
+The rules the code enforces, in plain words, so that pages, emails and help text can match them. Each group names the code that decides. **Owner decides** marks a rule nobody has settled yet: ask before changing it.
+
+Where a rule and its words disagree, one of them is a bug. Fix it, then update this file.
+
+## Pickup dates and ordering
+
+`PickupScheduleService`, `OrderAmounts`, `CheckoutHolds`, `StoreCalendar`
+
+- Customers see a date when it is shown on the website, isn't a day off, and is today or later.
+- Orders close when the last day to order ends (that whole day counts, by the bakery's clock), when the owner stops orders, or when it sells out. With no last day, they stay open through the pickup day.
+- Nobody needs an account to order. A **free** order does need one. So does sending a request, using a hand-picked promo, and earning points.
+- Each pickup date is its own order and payment. More orders for the same date are paid and cancelled separately, but are one handover with one confirmation code.
+- Amounts start at a bake's smallest order and go up by its set size: smallest 6 in sets of 4 is 6, 10, 14. When too few are left for the smallest order, it is sold out, and those leftovers aren't counted as "left".
+- "Most per order" is checked for each checkout. Someone can order again and get the limit again. **Owner decides.**
+- Nothing in the cart is held. Continuing to checkout holds the bakes for 20 minutes; an unpaid checkout then closes. Nothing on the page says so. **Owner decides.**
+- Customers never pay more than the total they saw. If it went up, they are asked to check it first.
+- A sale belongs to a pickup date. An old sale saved on the bake itself is never charged or shown.
+- Pausing stops new lineup orders. Requests still come in, and prices already sent can still be paid. **Owner decides.**
+- The closed sign hides the whole site until the owner turns it off. Its "Reopens on" date is only words. **Owner decides.**
+- A day off stops lineup orders for that day. A private pickup can still be asked for, priced and paid. **Owner decides.**
+
+## Bakes
+
+`StoreQueries`, `SeasonArchive`, `Index.cshtml.cs`
+
+- **Archived** hides a bake from the catalog and requests. On a pickup date it is shown and sold like any other.
+- A bake without a price is never shown to customers.
+- Allergens and ingredients can be blank. Wherever a bake's allergens are shown, blank ones say "Not listed for this one. Ask me before you order." (`_Allergens`). Never say every bake lists them.
+- The Order page shows the chosen date's lineup. The full catalog is there only when no date is open.
+- The homepage shows the open date's bakes. Favorites (5 at most, picked by the owner) are there only when no date is open or orders are paused. Bakes without a photo are left out, unless none has one.
+- The homepage shows one approved review at a time, picked at random, and only to people who don't see the sign-up for alerts. **Owner decides.**
+
+## Prices, promos and rewards
+
+`CartPricing`, `Promotions`, `Loyalty`
+
+- A lower price for buying more starts after the first N in one checkout. Adding to a paid order starts the count again. **Owner decides.**
+- One code or reward for each customer and pickup date. They can switch while adding to an order: the new one covers the whole date and the old one is paid back.
+- Promos come off after sale and bulk prices. A total under 50 cents becomes free.
+- Dollars off with steps: only the highest step reached counts. Always say what to spend, not only "up to $15 off".
+- A free gift that is on the menu has to be added to the cart.
+- A hand-picked promo works only for the people picked, signed in.
+- "Once per customer" counts paid orders since the promo's first day. A refund gives the use back.
+- The main promo's banner shows only while something it is for can be ordered.
+- Points come from what was paid, for each order, rounded down. They can be used from the pickup day, or the day after when the order can still be cancelled that day.
+- The reward is the cheapest bake of any kind in everything ordered for the date, although it is called "a free roll". **Owner decides.** Adding a cheaper bake later moves it there and charges the difference.
+- The first-order extra goes to the first order that earns points, also for someone who ordered before the program. **Owner decides.**
+- Rewards already taken never expire, and still work when the program is off.
+
+## Cancelling and refunds
+
+`StripeRefunds`, `PickupPlaces`
+
+- Customers cancel online until the date's last day to cancel, if it has one. After that, orders are final.
+- The owner can move that day earlier, or turn cancelling off, after people paid. Nobody is told. **Owner decides.**
+- Paid private pickups and custom bakes can't be cancelled online. The pay page and email say to message instead. The owner can refund any paid order.
+- Guests cancel from their order's link, account holders in My orders.
+- Calling a date off refunds and emails everyone, custom orders included.
+- A refund made in Stripe's own dashboard emails nobody.
+- Until Stripe has answered, a refund is "on its way", not "refunded".
+
+## Requests
+
+`CustomRequest.cshtml.cs`, `CustomRequests.cshtml.cs`, `CustomRequestExpiry`
+
+- A **bake request** with only menu bakes is a count for the owner: no price, no order. Anything typed also becomes something to price.
+- A **private pickup** needs a day from today on. No notice is required.
+- The customer can pay through the whole pay-by day. Then it cancels itself, and only the owner is told.
+- Changing a price kills the old link at once. The new link goes out with the new price.
+- Requests that never became an order are deleted after 12 months, with their messages and photos.
+
+## Who gets which message
+
+`PickupBroadcastService`, `PromoMailing`, `SeasonMessages`, `DateAnnouncements`, `PhoneNotices`
+
+- **News and offers** (new pickup dates, seasons, promos for everyone) go only to people who signed up, by email, on their phone, or both. Having an account isn't signing up, though the switch starts on when someone creates one.
+- **Just for one person** (their orders, messages from the owner, promos they were picked for) goes to them whether or not they signed up. The one exception: pressing Unsubscribe in an email also stops picked promos.
+- Phone notifications need the site on the phone's home screen.
+- A new date is announced once, when it is on the website and can be ordered from. If it can't be then, the owner has to save it again later.
+- A season's message goes once a season: after 9 AM once something can be ordered, right away when turned on during the season, or with Send anyway.
+- A promo's email goes after 9 AM on its day, once something can be ordered.
+- While the shop is closed or paused, none of these go out by themselves.
+
+## Pickup reminders
+
+`PickupReminders`, `ReminderTime`
+
+- Up to 3, all before the pickup: 1 to 5 days before at a full hour from 7 AM to 9 PM, or on the pickup day 30 minutes to 4 hours before pickup starts. Without a choice, and for guests, one goes the day before at 6 PM.
+- One reminder covers everything someone picks up that day. Several due at once make one message.
+- None goes for an order placed, or a time chosen, after that time had passed. None goes once pickup has started.
+- If pickup hours can't be read as times, the pickup is taken to start at 8 AM.
+- Email, phone or both. Phone only, with no phone that can be reached, comes by email.
+
+## Accounts and data
+
+`AccountData`, `PhoneNotices`
+
+- An email change takes effect when the link sent to the new address is opened.
+- A new password silences notifications on other devices until someone signs in there again.
+- Deleting an account keeps its orders and paid requests. The rest goes: messages, reviews, unpaid requests, points and unused rewards. An order still to pick up stays, but the site can no longer reach that person about it.
+- The privacy notice says orders are kept 6 years. Nothing deletes them yet.
+
+## What the owner sees
+
+- Bake, shopping and label lists count paid orders only.
+- Numbers are final once ordering has closed. When the owner stops orders by hand, customers can still cancel until the last day to cancel.
+- Financials count every payment. One customer's orders for a date are one order everywhere else.
+- An order goes from paid to picked up, or not picked up. There is no "ready".

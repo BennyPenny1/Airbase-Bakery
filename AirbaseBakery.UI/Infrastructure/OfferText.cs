@@ -27,6 +27,8 @@ public static class OfferText
         [
             promo.Kind == PromoKinds.BuyGet ? $"The cheapest {(promo.FreeQuantity is > 1 ? "ones are" : "one is")} free{(promo.MaxFree is { } most ? $", up to {most} per order" : null)}." : null,
             promo.Kind != PromoKinds.Gift && only.Count > 3 ? $"Works on {string.Join(", ", only)}." : null,
+            promo.MoreSteps.Count > 0 ? $"Spend {OfferRules.Dollars(promo.Steps.First().SpendCents)} or more." : null,
+            promo is { Kind: PromoKinds.Gift, GiftProductId: not null } ? "Add it to your cart to get it free." : null,
             promo.OncePerCustomer ? "Once per customer." : null,
             promo.ExpiresOn is { } last ? $"Until {Format.LongDate(last)}." : null
         ];
@@ -68,7 +70,7 @@ public static class OfferText
         }
         else if (promo.Kind == PromoKinds.FreeBake)
         {
-            parts.Add($"{(!withOffer || promo.Title is null ? string.Empty : promo.Offer + ". ")}The cheapest in the cart.");
+            parts.Add($"{(!withOffer || promo.Title is null ? string.Empty : promo.Offer + ". ")}The cheapest one you order for a pickup date.");
         }
         else if (withOffer && promo.Title is not null)
         {

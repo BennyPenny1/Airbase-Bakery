@@ -299,7 +299,7 @@ public class CartModel(
         if (offer.Quote.TotalCents > SeenTotalCents)
         {
             ModelState.Remove(nameof(SeenTotalCents));
-            ModelState.AddModelError(string.Empty, "Your total changed, because an offer in your cart has ended or you've used it before. Please check it before continuing.");
+            ModelState.AddModelError(string.Empty, "Your total changed. Please check it before continuing.");
             return Page();
         }
 

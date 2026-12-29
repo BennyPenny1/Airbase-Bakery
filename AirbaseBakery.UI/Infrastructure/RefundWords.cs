@@ -18,6 +18,10 @@ public static class RefundWords
         order.TotalCents > 0 ? "Your money goes back to your card, usually within 5 to 10 business days." : null,
         order.IsReward ? "Your reward is ready to use again." : null);
 
+    /// <summary>The heading for a cancelled order. Until Stripe has answered, the money may not have left yet.</summary>
+    public static string Title(Order order) => order.PaymentStatus == PaymentStatuses.Refunding ? "Your refund is on its way"
+        : order.TotalCents == 0 ? "This order was cancelled" : "This order was refunded";
+
     /// <summary>For an order that was cancelled earlier.</summary>
     public static string Where(Order order) => order.RefundedBy == StripeRefunds.ByBank ? "Your bank already gave you the money back." : order.TotalCents > 0 ? ToCard : "It was free, so there was nothing to pay back.";
 

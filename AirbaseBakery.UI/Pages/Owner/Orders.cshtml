@@ -216,7 +216,7 @@
                                                    placeholder="e.g. The oven broke. So sorry!"/>
                                             <button type="submit"
                                                     class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
-                                                    data-confirm="@(payment.KeptCents > 0 ? $"Refund {Format.Money(payment.KeptCents)} for order #{payment.Id}? The money goes back to their card{(payment.IsCustomOrder || payment.PickupDate < Model.Today ? null : ", and the bakes can be sold again")}." : $"Cancel order #{payment.Id}? {(payment.IsMoneyGone ? "They already have their money back" : "It was free")}, so there's nothing to pay back.{(payment.IsCustomOrder || payment.PickupDate < Model.Today ? null : " The rolls can be sold again.")}")">
+                                                    data-confirm="@(payment.KeptCents > 0 ? $"Refund {Format.Money(payment.KeptCents)} for order #{payment.Id}? The money goes back to their card." : $"Cancel order #{payment.Id}? {(payment.IsMoneyGone ? "They already have their money back" : "It was free")}, so there's nothing to pay back.")">
                                                 <icon name="refund" size="14"/>
                                                 <span>@(payment.KeptCents > 0 ? $"Refund {Format.Money(payment.KeptCents)}" : "Cancel order")</span>
                                             </button>
