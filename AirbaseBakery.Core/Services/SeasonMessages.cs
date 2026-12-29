@@ -66,7 +66,6 @@ public sealed class SeasonMessages(
         CtaLabel: canOrder ? null : EmailDraft.RequestLabel,
         IncludeMenu: false,
         IncludePickupInfo: false,
-        Audience: CampaignAudiences.Everyone,
         SeasonKey: season.Key,
         Promo: promo,
         PromoBakes: bakes);

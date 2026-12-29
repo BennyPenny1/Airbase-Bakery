@@ -184,7 +184,7 @@ public class SeasonMessageTests
         await TimerAsync();
         Subjects.Should().Equal("Merry Christmas from Airbase Bakery");
         email.Sent.First(m => m.To == "kim@example.com").Html.Should().Contain("CHRISTMAS15").And.Contain("/Unsubscribe?token=");
-        (await shop.QueryDbAsync(db => db.EmailCampaigns.SingleAsync())).Should().Match<EmailCampaign>(c => c.SeasonKey == "christmas" && c.Audience == CampaignAudiences.Everyone);
+        (await shop.QueryDbAsync(db => db.EmailCampaigns.SingleAsync())).Should().Match<EmailCampaign>(c => c.SeasonKey == "christmas" && c.Audience == CampaignAudiences.Subscribers);
     }
 
     [Test]
@@ -250,10 +250,11 @@ public class SeasonMessageTests
             ["Input.FullName"] = "Lee", ["Input.Email"] = "lee@example.com", ["Input.Password"] = "Password123!", ["Input.ConfirmPassword"] = "Password123!", ["Input.NotifyNewPickupDates"] = "false"
         });
         (await shop.QueryDbAsync(db => db.Users.AnyAsync(u => u.Email == "lee@example.com"))).Should().BeTrue();
+        await shop.WithDbAsync(db => db.PickupSubscribers.Where(s => s.Email == "lee@example.com").ExecuteDeleteAsync()); // an account alone isn't a yes either
         await PostAsync(Form());
         clock.Now = FirstMorning;
         await TimerAsync();
-        email.Sent.Should().Contain(m => m.To == "kim@example.com").And.NotContain(m => m.To == "lee@example.com" && m.Subject.Contains("Christmas"));
+        email.Sent.Should().Contain(m => m.To == "kim@example.com" && m.Html!.Contains("because you signed up for emails from Airbase Bakery")).And.NotContain(m => m.To == "lee@example.com" && m.Subject.Contains("Christmas"));
     }
 
     [Test]

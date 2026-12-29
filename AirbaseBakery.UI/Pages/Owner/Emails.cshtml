@@ -28,7 +28,7 @@
                 }
                 @if (!sub.IsSubscribed)
                 {
-                    <div class="small text-muted">@(sub.UnsubscribedAt is null ? "Has an account. Gets offers, but no pickup alerts" : "Unsubscribed, so they get no emails")</div>
+                    <div class="small text-muted">Unsubscribed, so they get no emails</div>
                 }
             </td>
             <td class="text-nowrap tabular-nums">@Format.PlainDate(DateOnly.FromDateTime(Clock.Local(sub.SubscribedAt).DateTime))</td>
@@ -49,7 +49,7 @@
             <td>
                 <strong class="text-break">@c.Subject</strong>
                 <div class="small text-muted tabular-nums">
-                    @(c.Audience switch { CampaignAudiences.PaidCustomers => "Paid customers", CampaignAudiences.Everyone => "Everyone", _ => "People who signed up" })@(c.PickupDay is not null ? $" · {Format.Date(c.PickupDay.Date)}" : null)
+                    @(c.Audience switch { CampaignAudiences.PaidCustomers => "Paid customers", _ => "People who signed up" })@(c.PickupDay is not null ? $" · {Format.Date(c.PickupDay.Date)}" : null)
                 </div>
                 @if (!string.IsNullOrWhiteSpace(c.ErrorSummary))
                 {
@@ -94,7 +94,7 @@
                 <legend class="form-label">Send to</legend>
                 <div class="form-check">
                     <input class="form-check-input" type="radio" asp-for="Compose.Audience" value="@CampaignAudiences.Subscribers" id="studio-to-subscribers"/>
-                    <label class="form-check-label" for="studio-to-subscribers">Everyone who signed up for alerts</label>
+                    <label class="form-check-label" for="studio-to-subscribers">Everyone who signed up for emails</label>
                 </div>
                 <div class="form-check">
                     <input class="form-check-input" type="radio" asp-for="Compose.Audience" value="@CampaignAudiences.PaidCustomers" id="studio-to-paid"/>

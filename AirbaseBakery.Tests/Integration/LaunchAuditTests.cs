@@ -251,7 +251,7 @@ public class LaunchAuditTests
         await owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler=SendRest&id={id}");
         await owner.PostEmptyFormAsync("/Owner/Promos", $"/Owner/Promos?handler=SendRest&id={id}");
 
-        email.Sent.Should().OnlyHaveUniqueItems().And.HaveCount(251, "the owner has an account too");
+        email.Sent.Should().OnlyHaveUniqueItems().And.HaveCount(250, "the owner has an account, but didn't sign up for emails");
     }
 
     [Test]
@@ -833,16 +833,17 @@ public class LaunchAuditTests
     }
 
     [Test]
-    public async Task SomeoneTakenOffTheListGetsNoOffersThroughTheirAccount()
+    public async Task OffersGoOnlyToPeopleWhoSignedUpForEmails()
     {
         var email = new FakeEmail();
         using var factory = new StoreFactory(emailDelivery: email);
         await factory.SeedProductAsync(); // an offer waits until something can be ordered
         await factory.CreateBrowser().RegisterAsync("stays@example.com");
         await factory.CreateBrowser().RegisterAsync("gone@example.com");
-        await factory.WithDbAsync(db => db.PickupSubscribers.ExecuteDeleteAsync()); // neither one ticked the alerts box
+        await factory.CreateBrowser().RegisterAsync("quiet@example.com");
+        await factory.WithDbAsync(db => db.PickupSubscribers.Where(s => s.Email != "stays@example.com").ExecuteDeleteAsync());
         await RunAsync<PickupBroadcastService>(factory, b => b.SubscribeAsync("gone@example.com"));
-        int id = await factory.QueryDbAsync(db => db.PickupSubscribers.Select(s => s.Id).SingleAsync());
+        int id = await factory.QueryDbAsync(db => db.PickupSubscribers.Where(s => s.Email == "gone@example.com").Select(s => s.Id).SingleAsync());
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         await owner.PostEmptyFormAsync("/Owner/Emails", $"/Owner/Emails?handler=RemoveSubscriber&id={id}");
         email.Sent.Clear();
@@ -853,8 +854,9 @@ public class LaunchAuditTests
         }, "/Owner/Promos?handler=Create");
 
         email.Sent.Should().NotContain(m => m.To == "gone@example.com");
+        email.Sent.Should().NotContain(m => m.To == "quiet@example.com", "an account doesn't sign anyone up");
         email.Sent.Should().ContainSingle(m => m.To == "stays@example.com").Which.PlainText.Should().Contain("/Unsubscribe?token=");
-        (await factory.QueryDbAsync(db => db.PickupSubscribers.CountAsync(s => s.IsSubscribed))).Should().Be(0, "an offer doesn't sign anyone up for alerts");
+        (await factory.QueryDbAsync(db => db.PickupSubscribers.CountAsync(s => s.IsSubscribed))).Should().Be(1, "an offer doesn't sign anyone up");
     }
 
     [Test]

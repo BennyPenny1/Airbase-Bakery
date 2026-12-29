@@ -48,6 +48,9 @@ public class EmailsModel(
     /// <summary>How many people would see it on their phone, for the audience and date chosen now.</summary>
     public string PhonePeople { get; private set; } = string.Empty;
     public string StudioJson { get; private set; } = "{}";
+    /// <summary>Leaves out accounts that never signed up. They have a row from when offers went to every account.</summary>
+    private static readonly System.Linq.Expressions.Expression<Func<PickupSubscriber, bool>> OnTheList = s => s.IsSubscribed || s.UnsubscribedAt != null;
+
     public string SubscriberRecipients => Count(ActiveSubscriberCount, "person who signed up", "people who signed up");
 
     /// <summary>Who a paid-customer email would reach, by pickup day id.</summary>
@@ -265,7 +268,7 @@ public class EmailsModel(
         }
 
         await broadcast.SubscribeAsync(NewSubscriber.Email, userId: null, name: NewSubscriber.Name, byOwner: true);
-        TempData.Success($"Added {NewSubscriber.Email.Trim()} to pickup date alerts.");
+        TempData.Success($"Added {NewSubscriber.Email.Trim()} to your email list.");
         return RedirectToPage(null, null, null, "subscribers");
     }
 
@@ -274,7 +277,7 @@ public class EmailsModel(
         PickupSubscriber? sub = await db.PickupSubscribers.FindAsync(id);
         if (sub is not null)
         {
-            // Kept as unsubscribed. Forgetting them would send them the next offer, because they may have an account.
+            // Kept as unsubscribed, so nobody can sign them up again by typing their address.
             await broadcast.UnsubscribeByTokenAsync(sub.UnsubscribeToken);
             TempData.Success($"{sub.Email} won't get any more alerts or offers.");
         }
@@ -284,7 +287,7 @@ public class EmailsModel(
 
     public async Task<IActionResult> OnGetExportSubscribersCsvAsync()
     {
-        List<PickupSubscriber> subs = await db.PickupSubscribers.AsNoTracking()
+        List<PickupSubscriber> subs = await db.PickupSubscribers.AsNoTracking().Where(OnTheList)
             .OrderByDescending(s => s.IsSubscribed)
             .ThenBy(s => s.Email)
             .ToListAsync();
@@ -356,7 +359,7 @@ public class EmailsModel(
             UpcomingPickups.Insert(0, past);
         }
 
-        Subscribers = await db.PickupSubscribers.AsNoTracking()
+        Subscribers = await db.PickupSubscribers.AsNoTracking().Where(OnTheList)
             .OrderByDescending(s => s.IsSubscribed)
             .ThenByDescending(s => s.Id)
             .ToListAsync();

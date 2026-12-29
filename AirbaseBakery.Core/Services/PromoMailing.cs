@@ -9,7 +9,6 @@ namespace AirbaseBakery.Core.Services;
 public sealed class PromoMailing(
     StoreDbContext db,
     OrderNotifications notifications,
-    PickupBroadcastService broadcast,
     StoreCalendar calendar,
     ShopStatus shop,
     TimeProvider clock)
@@ -83,44 +82,25 @@ public sealed class PromoMailing(
         return (sent, waiting.Count - sent, error, waiting.Count > 0);
     }
 
-    /// <summary>Everyone a code's email is for: the chosen customers, or all accounts and sign-ups except people who unsubscribed.</summary>
+    /// <summary>
+    /// Everyone a code's email is for: everyone who signed up for emails, or the customers the owner chose. Those can be
+    /// people who never signed up, but not ones who unsubscribed.
+    /// </summary>
     public async Task<List<PromoEmailRecipient>> TargetsAsync(PromoCode promo)
     {
-        List<PromoEmailRecipient> targets;
-        // Anyone who unsubscribed stays unsubscribed, even if they have an account or were picked for this code.
-        Dictionary<string, PickupSubscriber> subsByEmail;
+        List<PickupSubscriber> list = await db.PickupSubscribers.AsNoTracking().ToListAsync(CancellationToken.None);
         if (promo.IsRestrictedToRecipients)
         {
-            subsByEmail = await SubscribersByEmailAsync();
-            targets = promo.Recipients
-                .Select(r => new PromoEmailRecipient(r.Email, r.CustomerName, subsByEmail.GetValueOrDefault(r.Email)?.UnsubscribeToken))
-                .ToList();
-        }
-        else
-        {
-            await broadcast.AddMissingAccountsAsync(CancellationToken.None);
-            Dictionary<string, string> namesByUserId = await db.CustomerProfiles.AsNoTracking()
-                .ToDictionaryAsync(p => p.UserId, p => p.FullName, CancellationToken.None);
-            var userList = await db.Users.AsNoTracking()
-                .Where(u => u.Email != null)
-                .Select(u => new { u.Id, Email = u.Email! })
-                .ToListAsync(CancellationToken.None);
-            subsByEmail = await SubscribersByEmailAsync();
-            targets = userList
-                .Select(u => new PromoEmailRecipient(
-                    u.Email,
-                    namesByUserId.GetValueOrDefault(u.Id),
-                    subsByEmail.GetValueOrDefault(u.Email)?.UnsubscribeToken))
-                .Concat(subsByEmail.Values.Select(s => new PromoEmailRecipient(s.Email, s.Name, s.UnsubscribeToken)))
-                .DistinctBy(x => x.Email, StringComparer.OrdinalIgnoreCase)
+            Dictionary<string, PickupSubscriber> byEmail = list.DistinctBy(s => s.Email, StringComparer.OrdinalIgnoreCase).ToDictionary(s => s.Email, StringComparer.OrdinalIgnoreCase);
+            return promo.Recipients
+                .Where(r => byEmail.GetValueOrDefault(r.Email)?.UnsubscribedAt is null)
+                .Select(r => new PromoEmailRecipient(r.Email, r.CustomerName, byEmail.GetValueOrDefault(r.Email)?.UnsubscribeToken))
                 .ToList();
         }
 
-        return targets.Where(x => subsByEmail.GetValueOrDefault(x.Email)?.UnsubscribedAt is null).ToList();
+        Dictionary<string, string> namesByUserId = await db.CustomerProfiles.AsNoTracking().ToDictionaryAsync(p => p.UserId, p => p.FullName, CancellationToken.None);
+        return list.Where(s => s.IsSubscribed)
+            .Select(s => new PromoEmailRecipient(s.Email, s.Name ?? (s.UserId is null ? null : namesByUserId.GetValueOrDefault(s.UserId)), s.UnsubscribeToken))
+            .ToList();
     }
-
-    private async Task<Dictionary<string, PickupSubscriber>> SubscribersByEmailAsync() =>
-        (await db.PickupSubscribers.AsNoTracking().ToListAsync(CancellationToken.None))
-        .DistinctBy(s => s.Email, StringComparer.OrdinalIgnoreCase)
-        .ToDictionary(s => s.Email, StringComparer.OrdinalIgnoreCase);
 }

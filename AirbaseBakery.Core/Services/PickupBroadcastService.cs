@@ -181,7 +181,7 @@ public class PickupBroadcastService(
 
         if (existing is null)
         {
-            // Remembered, so offers to every account leave them out too.
+            // Remembered, so nobody can sign them up again by typing their address.
             db.PickupSubscribers.Add(existing = new PickupSubscriber
             {
                 Email = normalized, UnsubscribeToken = GenerateToken(), SubscribedAt = clock.GetUtcNow()
@@ -191,29 +191,6 @@ public class PickupBroadcastService(
         existing.IsSubscribed = false;
         existing.UnsubscribedAt = clock.GetUtcNow();
         existing.UserId = userId;
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <summary>
-    /// Gives accounts that never chose anything about emails an unsubscribe link of their own. They get offers but no
-    /// pickup alerts until they sign up, and nothing at all once they unsubscribe.
-    /// </summary>
-    public async Task AddMissingAccountsAsync(CancellationToken cancellationToken = default)
-    {
-        HashSet<string> known = [.. await db.PickupSubscribers.Select(s => s.Email).ToListAsync(cancellationToken)];
-        var accounts = await db.Users.Where(u => u.Email != null).Select(u => new { u.Id, u.Email }).ToListAsync(cancellationToken);
-        foreach (var account in accounts)
-        {
-            string address = NormalizeEmail(account.Email!);
-            if (known.Add(address))
-            {
-                db.PickupSubscribers.Add(new PickupSubscriber
-                {
-                    Email = address, UserId = account.Id, IsSubscribed = false, UnsubscribeToken = GenerateToken(), SubscribedAt = clock.GetUtcNow()
-                });
-            }
-        }
-
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -575,14 +552,8 @@ public class PickupBroadcastService(
         PickupDaySnapshot? pickupDay,
         CancellationToken cancellationToken)
     {
-        bool everyone = draft.Audience == CampaignAudiences.Everyone;
-        if (everyone)
-        {
-            await AddMissingAccountsAsync(cancellationToken);
-        }
-
         List<PickupSubscriber> subscribers = await db.PickupSubscribers.AsNoTracking()
-            .Where(s => everyone ? s.UnsubscribedAt == null : s.IsSubscribed)
+            .Where(s => s.IsSubscribed)
             .OrderBy(s => s.Id)
             .ToListAsync(cancellationToken);
         return subscribers
@@ -663,10 +634,7 @@ public class PickupBroadcastService(
         body.Append(EmailLayout.Button(recipient.ActionUrl, draft.ActionLabel));
 
         string? footer = recipient.UnsubscribeUrl is not null
-            ? (draft.Audience == CampaignAudiences.Everyone
-                  ? "You're receiving this email because you signed up for emails or have an account at Airbase Bakery.<br/>"
-                  : "You're receiving this email because you signed up for Airbase Bakery pickup date alerts.<br/>") +
-              EmailLayout.Link(recipient.UnsubscribeUrl, UnsubscribeLabel(draft))
+            ? "You're receiving this email because you signed up for emails from Airbase Bakery.<br/>" + EmailLayout.Link(recipient.UnsubscribeUrl, "Unsubscribe")
             : pickupDay is null ? null : EmailLayout.Encode(PaidOrderNote(pickupDay));
         return EmailLayout.Render(
             look,
@@ -770,7 +738,7 @@ public class PickupBroadcastService(
         lines.Add(string.Empty);
         if (recipient.UnsubscribeUrl is not null)
         {
-            lines.Add($"{UnsubscribeLabel(draft)}: {recipient.UnsubscribeUrl}");
+            lines.Add($"Unsubscribe: {recipient.UnsubscribeUrl}");
         }
         else if (pickupDay is not null)
         {
@@ -779,9 +747,6 @@ public class PickupBroadcastService(
 
         return string.Join("\n", lines);
     }
-
-    private static string UnsubscribeLabel(EmailDraft draft) =>
-        draft.Audience == CampaignAudiences.Everyone ? "Unsubscribe" : "Unsubscribe from pickup alerts";
 
     private static string GenerateToken() =>
         Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();

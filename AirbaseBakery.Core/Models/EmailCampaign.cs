@@ -19,11 +19,9 @@ public static class CampaignStatuses
 /// <summary>A broadcast email sent by the owner (pickup drop announcement or bakery update).</summary>
 public static class CampaignAudiences
 {
+    /// <summary>Everyone who signed up for emails. Having an account doesn't sign anyone up.</summary>
     public const string Subscribers = "Subscribers";
     public const string PaidCustomers = "PaidCustomers";
-
-    /// <summary>Everyone who signed up or has an account, except people who unsubscribed. For season messages.</summary>
-    public const string Everyone = "Everyone";
 
     /// <summary>The ones the owner can write to from the studio.</summary>
     public static readonly IReadOnlyList<string> All = [Subscribers, PaidCustomers,];

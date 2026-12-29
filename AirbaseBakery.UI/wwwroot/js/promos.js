@@ -72,7 +72,7 @@
         if (!emailToggle) return;
         const later = start > data.today;
         emailHint.textContent = `Goes ${later ? `out the morning of ${day(start)} ` : ''}` +
-            (people ? 'only to the customers you chose.' : 'to everyone who signed up for emails or has an account.');
+            (people ? 'only to the customers you chose.' : 'to everyone who signed up for emails.');
         if (!userEditedEmail) {
             const plain = typeSelect.value === 'percent' && !typeSelect.form.querySelector('input[name$=".BakeIds"]:checked');
             const tpl = !plain ? data.offer : people ? data.individual : data.everyone;
@@ -83,7 +83,7 @@
         const now = emailToggle.checked && !later;
         saveButtons.forEach(button => {
             button.textContent = !now ? data.saveText : data.editing ? 'Save and email it' : 'Create and email it';
-            if (now) button.dataset.confirm = `Email this promo to ${people ? 'the customers you chose' : 'everyone'} now?`;
+            if (now) button.dataset.confirm = `Email this promo to ${people ? 'the customers you chose' : 'everyone who signed up'} now?`;
             else delete button.dataset.confirm;
         });
     }
