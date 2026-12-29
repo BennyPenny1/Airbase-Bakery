@@ -1,12 +1,11 @@
 @page
 @model AirbaseBakery.UI.Pages.Owner.CalendarModel
-@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{ ViewData["Title"] = "Calendar"; }
 
 <header class="owner-page-header">
     <div>
         <h1 class="owner-page-title">Calendar</h1>
-        <p class="owner-page-subtitle">Tap a day to open a pickup, take it off, or see its orders. Drag across days to take them all off.</p>
+        <p class="owner-page-subtitle">Tap a day to open a pickup or see its orders.</p>
     </div>
     <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/PickupDates">Back to pickup dates</a>
 </header>
@@ -14,20 +13,16 @@
 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
 <section class="panel mb-4" aria-label="Month">
-    <div id="calendar-status" class="fw-semibold mb-2" role="status" aria-live="polite"></div>
     <div id="owner-calendar" class="bake-calendar"
          data-events-url="@Url.Page("/Owner/Calendar", "Events")"
-         data-toggle-url="@Url.Page("/Owner/Calendar", "ToggleDay")"
-         data-range-url="@Url.Page("/Owner/Calendar", "CloseRange")"
          data-new-url="@Url.Page("/Owner/PickupDateWizard")"
-         data-today="@Format.Iso(Model.Today)"
-         data-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken">
-        <noscript><p class="text-muted">The calendar needs JavaScript. You can still take days off below.</p></noscript>
+         data-today="@Format.Iso(Model.Today)">
+        <noscript><p class="text-muted">The calendar needs JavaScript.</p></noscript>
     </div>
 </section>
 
 <div class="row g-4" id="pickup-settings">
-    <div class="col-lg-6">
+    <div class="col-lg-4">
         <form method="post" asp-page-handler="Pause" class="panel h-100">
             <h2 class="h4">@(Model.OrdersPaused ? "Orders are paused" : "Need a break?")</h2>
             <p class="text-muted">
@@ -52,54 +47,7 @@
             }
         </form>
     </div>
-    <div class="col-lg-6">
-        <div class="panel h-100">
-            <h2 class="h4">Days off</h2>
-            <form method="post" asp-page-handler="Block">
-                <div class="row g-3">
-                    <div class="col-6">
-                        <label class="form-label" asp-for="From">First day</label>
-                        <input class="form-control" asp-for="From" type="date" min="@Format.Iso(Model.Today)"/>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label" asp-for="To">Last day</label>
-                        <input class="form-control" asp-for="To" type="date" min="@Format.Iso(Model.Today)"/>
-                    </div>
-                </div>
-                <span asp-validation-for="From" class="text-danger small d-block"></span>
-                <span asp-validation-for="To" class="text-danger small d-block"></span>
-                @if (Model.PaidOnThoseDays > 0)
-                {
-                    <p class="alert alert-danger mt-3 mb-0" role="alert">
-                        <strong class="alert__title">These days are not off yet.</strong>
-                        @Model.PaidOnThoseDays paid order@(Model.PaidOnThoseDays == 1 ? " is" : "s are") booked on those days. Taking the days off only stops new orders.
-                        To refund the ones you have, tap the day on the calendar and choose Call it off.
-                    </p>
-                    <input type="hidden" name="KeepOrders" value="true"/>
-                }
-                <button class="btn btn-primary mt-3" autofocus="@(Model.PaidOnThoseDays > 0)">@(Model.PaidOnThoseDays > 0 ? "Keep the orders and take the days off" : "Take these days off")</button>
-            </form>
-            @if (Model.TimeOff.Count > 0)
-            {
-                <ul class="list-unstyled mt-4 mb-0">
-                    @foreach (CalendarModel.DaysOffRange off in Model.TimeOff)
-                    {
-                        <li class="d-flex justify-content-between align-items-center gap-3 py-2 border-top">
-                            <span>@off.Label</span>
-                            <form method="post" asp-page-handler="Reopen">
-                                @foreach (int id in off.Ids)
-                                {
-                                    <input type="hidden" name="id" value="@id"/>
-                                }
-                                <button class="btn btn-outline-primary btn-sm" aria-label="Open @off.Label again">Open again</button>
-                            </form>
-                        </li>
-                    }
-                </ul>
-            }
-        </div>
-    </div>
-    <div class="col-lg-6">
+    <div class="col-lg-4">
         <form method="post" asp-page-handler="PrivateMinimum" class="panel h-100" id="private-minimum">
             <h2 class="h4">Private pickups</h2>
             <p class="text-muted">The fewest bakes someone can ask for on a date of their own, all kinds together. Leave blank for no minimum.</p>
@@ -109,7 +57,7 @@
             <button class="btn btn-primary mt-3">Save</button>
         </form>
     </div>
-    <div class="col-lg-6">
+    <div class="col-lg-4">
         <div class="panel h-100">
             <h2 class="h4">See pickups on your phone</h2>
             <p class="text-muted">Copy this link, then add it in your phone's calendar app as a subscribed calendar. New orders show up by themselves.</p>

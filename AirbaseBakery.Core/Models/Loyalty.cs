@@ -23,7 +23,7 @@ public class LoyaltyProgram
 
     public int PointsPerDollar { get; set; } = 5;
 
-    /// <summary>Extra points with someone's first order. Zero for none.</summary>
+    /// <summary>Extra points with someone's first order ever. Zero for none.</summary>
     public int FirstOrderPoints { get; set; }
 
     /// <summary>Points go when someone hasn't ordered for this long. Null means never.</summary>
@@ -38,7 +38,7 @@ public class LoyaltyProgram
 }
 
 /// <summary>
-/// What customers get for points, a free roll. Taking one makes a promo code only they can use, once. They can be saved up and
+/// What customers get for points, a free bake. Taking one makes a promo code only they can use, once. They can be saved up and
 /// used together on one order, on one code that covers all of them.
 /// </summary>
 public class LoyaltyReward : OfferRules
@@ -48,14 +48,14 @@ public class LoyaltyReward : OfferRules
     public int Id { get; set; }
     public int Points { get; set; }
 
-    /// <summary>What several are called, such as "Free rolls".</summary>
+    /// <summary>What several are called, such as "Free bakes".</summary>
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public string Plural => Title == FreeRoll ? "Free rolls" : DisplayName;
+    public string Plural => Title == FreeBake ? "Free bakes" : DisplayName;
 
-    public const string FreeRoll = "A free roll";
+    public const string FreeBake = "A free bake";
 
-    /// <summary>"A free roll" or "3 free rolls".</summary>
-    public string Named(int count) => count == 1 ? DisplayName : Title == FreeRoll ? $"{count} free rolls" : $"{count} × {DisplayName}";
+    /// <summary>"A free bake" or "3 free bakes".</summary>
+    public string Named(int count) => count == 1 ? DisplayName : Title == FreeBake ? $"{count} free bakes" : $"{count} × {DisplayName}";
 
     /// <summary>How many of this reward a code covers.</summary>
     public int CountIn(PromoCode code) => Math.Max(1, (code.FreeQuantity ?? 1) / Math.Max(1, FreeQuantity ?? 1));

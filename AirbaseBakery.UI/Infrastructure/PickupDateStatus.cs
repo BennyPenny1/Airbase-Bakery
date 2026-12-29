@@ -7,24 +7,16 @@ public sealed class PickupDateStatus
 {
     public const string Open = "Taking orders";
 
-    private readonly HashSet<DateOnly> daysOff;
     private readonly bool ordersPaused;
 
-    private PickupDateStatus(HashSet<DateOnly> daysOff, bool ordersPaused) =>
-        (this.daysOff, this.ordersPaused) = (daysOff, ordersPaused);
+    private PickupDateStatus(bool ordersPaused) => this.ordersPaused = ordersPaused;
 
-    public static async Task<PickupDateStatus> LoadAsync(StoreCalendar calendar)
-    {
-        HashSet<DateOnly> daysOff = [.. await calendar.UpcomingBlockedDatesAsync()];
-        (bool paused, _) = await calendar.GetOrderPauseAsync();
-        return new PickupDateStatus(daysOff, paused);
-    }
+    public static async Task<PickupDateStatus> LoadAsync(StoreCalendar calendar) => new((await calendar.GetOrderPauseAsync()).IsPaused);
 
     public (string Text, string Pill) Of(PickupDaySnapshot day) => day switch
     {
         { PickupDay.IsPublished: false } => ("Hidden", "status-Draft"),
         { PickupDay.OrdersClosedManually: true } => ("You stopped orders", "status-SoldOut"),
-        _ when daysOff.Contains(day.PickupDay.Date) => ("Day off", "status-SoldOut"),
         { IsOrderCutoffPassed: true } => ("Orders closed", "status-Collected"),
         { IsSoldOut: true } => ("Sold out", "status-SoldOut"),
         _ when ordersPaused => ("Orders are paused", "status-SoldOut"),

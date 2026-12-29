@@ -31,11 +31,12 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, P
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>"6 PM"</summary>
-    public static string Hour(int hour) => new TimeOnly(hour, 0).ToString("h tt", CultureInfo.GetCultureInfo("en-US"));
+    /// <summary>"6 PM" or "6:30 PM"</summary>
+    private static string Time(int minutes) => new TimeOnly(minutes / 60, minutes % 60).ToString(minutes % 60 == 0 ? "h tt" : "h:mm tt", CultureInfo.GetCultureInfo("en-US"));
 
-    /// <summary>"30 minutes before", "1 hour before"</summary>
-    public static string Before(int minutes) => minutes < 60 ? $"{minutes} minutes before" : minutes == 60 ? "1 hour before" : $"{minutes / 60} hours before";
+    /// <summary>"30 minutes before", "1 hour 30 minutes before"</summary>
+    private static string Before(int minutes) =>
+        string.Join(" ", new[] { (minutes / 60, "hour"), (minutes % 60, "minute") }.Where(p => p.Item1 > 0).Select(p => $"{p.Item1} {p.Item2}{(p.Item1 == 1 ? string.Empty : "s")}")) + " before";
 
     /// <summary>"2 days before"</summary>
     public static string Day(int daysBefore) => daysBefore switch { 0 => "Pickup day", 1 => "The day before", _ => $"{daysBefore} days before" };
@@ -44,7 +45,7 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, P
     public static string? Describe(PickupReminderChoice choice)
     {
         string[] times = InOrder(choice.Active)
-            .Select(t => t.DaysBefore == 0 ? $"{Before(t.Minutes)} pickup" : $"{Day(t.DaysBefore).ToLowerInvariant()} at {Hour(t.Minutes / 60)}").ToArray();
+            .Select(t => t.DaysBefore == 0 ? $"{Before(t.Minutes)} pickup" : $"{Day(t.DaysBefore).ToLowerInvariant()} at {Time(t.Minutes)}").ToArray();
         return times.Length switch
         {
             0 => null,

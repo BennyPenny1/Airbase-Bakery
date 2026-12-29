@@ -199,38 +199,94 @@
     margin: 0;
 }
 
-/* A customer's pickup reminders: a day, a time and a trash can in each row. */
-.reminder-list {
+/* A customer's pickup reminders: the days up to the pickup to tap, then an exact time for each. */
+.reminder-days {
     display: grid;
-    gap: 10px;
-    margin: 0 0 12px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    border: var(--hairline) solid var(--color-primary);
+}
+
+.reminder-days__day {
+    display: grid;
+    gap: 2px;
+    place-items: center;
+    align-content: center;
+    min-height: 64px;
+    padding: 6px 2px;
+    border: 0;
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.8125rem;
+    line-height: 1.2;
+}
+
+.reminder-days__day + .reminder-days__day {
+    border-left: var(--hairline) solid var(--color-primary);
+}
+
+.reminder-days__day strong {
+    font-size: 1.25rem;
+}
+
+.reminder-days__day.is-set {
+    background: var(--color-primary);
+    color: var(--color-surface);
+}
+
+.reminder-days__day.is-set + .reminder-days__day.is-set {
+    border-left-color: var(--color-surface);
+}
+
+.reminder-days__day:focus-visible {
+    outline-offset: -5px;
+}
+
+.reminder-days__day:hover:not(:disabled, .is-set) {
+    background: var(--color-surface-brass);
+}
+
+.reminder-list {
+    margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.reminder-list:empty {
-    margin: 0;
-}
-
 .reminder-list__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 12px;
     align-items: center;
+    padding: 10px 0;
+    border-bottom: var(--hairline) solid var(--color-border-soft);
 }
 
-.reminder-list__row [hidden] {
-    display: none;
+.reminder-list__day {
+    font-weight: 600;
+}
+
+.reminder-list__time {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 0.875rem;
+}
+
+.reminder-list__time .form-control {
+    width: auto;
+}
+
+.reminder-list__time .form-control[type="number"] {
+    width: 3.75rem;
+    text-align: center;
 }
 
 @media (max-width: 575.98px) {
     .reminder-list__row {
         grid-template-columns: minmax(0, 1fr) auto;
-        padding-bottom: 10px;
-        border-bottom: var(--hairline) solid var(--color-border-soft);
     }
 
-    .reminder-list__row .form-select:not([data-reminder-day]) {
+    .reminder-list__time {
         grid-row: 2;
     }
 

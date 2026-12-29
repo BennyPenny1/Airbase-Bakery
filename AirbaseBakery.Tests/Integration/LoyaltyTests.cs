@@ -51,7 +51,7 @@ public class LoyaltyTests
             ("RewardPoints", "60"), ("CountCustomOrders", "true"), .. more
         ]);
 
-    /// <summary>Swaps the free roll for one with other points or rules.</summary>
+    /// <summary>Swaps the free bake for one with other points or rules.</summary>
     private Task UseRewardAsync(LoyaltyReward reward) => factory.WithDbAsync(async db =>
     {
         await db.LoyaltyRewards.ExecuteDeleteAsync();
@@ -128,6 +128,31 @@ public class LoyaltyTests
         (await BalanceAsync(id)).Should().Be(LoyaltyBalance.None);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TheExtraIsOnlyForSomeonesFirstOrderEver(bool asGuest)
+    {
+        (HttpClient kim, string id) = await CustomerAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.Orders.Add(new Order
+            {
+                CustomerId = asGuest ? "guest-1" : id, GuestEmail = asGuest ? "Kim@example.com" : null, PickupDate = new DateOnly(2020, 1, 4),
+                CreatedAt = DateTimeOffset.UtcNow.AddYears(-1), PaymentStatus = PaymentStatuses.Paid, FulfillmentStatus = FulfillmentStatuses.Collected,
+                Items = [new OrderItem { ProductId = roll, ProductName = "Classic Roll", Quantity = 1, UnitPriceCents = 500 }]
+            });
+            await db.SaveChangesAsync();
+        });
+        await SetUpProgramAsync(("FirstOrderPoints", "50"));
+        Text(await kim.GetStringAsync("/Rewards")).Should().NotContain("first order");
+
+        await kim.AddToCartAsync(roll, 2);
+        await CheckoutAsync(kim);
+        await PayAsync(2, 1000);
+
+        (await BalanceAsync(id)).Coming.Should().Be(100);
+    }
+
     [Test]
     public async Task ARewardIsUsedOnceByItsOwnerAndShowsAsItsOwnCost()
     {
@@ -137,7 +162,7 @@ public class LoyaltyTests
         int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
 
         await kim.PostEmptyFormAsync("/Rewards", $"/Rewards?handler=Claim&id={reward}");
-        Text(await kim.GetStringAsync("/Rewards")).Should().Contain("Ready to use").And.Contain("A free roll").And.Contain("20 to go");
+        Text(await kim.GetStringAsync("/Rewards")).Should().Contain("Ready to use").And.Contain("A free bake").And.Contain("20 to go");
         PromoCode mine = await MineAsync();
         (await BalanceAsync(id)).Ready.Should().Be(40);
 
@@ -150,7 +175,7 @@ public class LoyaltyTests
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("Promos & rewards").And.Contain("1 saved");
         (await CheckoutAsync(kim, mine.Code)).StatusCode.Should().Be(HttpStatusCode.Redirect);
         Order order = await factory.QueryDbAsync(db => db.Orders.Include(o => o.Items).SingleAsync());
-        order.Should().Match<Order>(o => o.IsReward && o.DiscountCents == 500 && o.TotalCents == 1000 && o.PromoName == "A free roll");
+        order.Should().Match<Order>(o => o.IsReward && o.DiscountCents == 500 && o.TotalCents == 1000 && o.PromoName == "A free bake");
         await PayAsync(order.Id, 1000);
 
         (await MineAsync()).TimesUsed.Should().Be(1);
@@ -364,7 +389,7 @@ public class LoyaltyTests
         Text(await owner.GetStringAsync($"{Page}?tab=customers&search=kim&who={id}")).Should().Contain("Cash at the gate").And.Contain("kim@example.com");
     }
 
-    /// <summary>Someone with points for three free rolls who already used one on Cookies ($8).</summary>
+    /// <summary>Someone with points for three free bakes who already used one on Cookies ($8).</summary>
     private async Task<(HttpClient Client, int Mini)> WithAFreeCookiesRollAsync()
     {
         await SetUpProgramAsync();
@@ -396,18 +421,18 @@ public class LoyaltyTests
         await GiveAsync(id, 190);
         await kim.PostEmptyFormAsync("/Rewards", "/Rewards?handler=Claim&id=1");
         await kim.PostEmptyFormAsync("/Rewards", "/Rewards?handler=Claim&id=1");
-        Text(await kim.GetStringAsync("/Rewards")).Should().Contain("2 free rolls");
+        Text(await kim.GetStringAsync("/Rewards")).Should().Contain("2 free bakes");
         await kim.AddToCartAsync(roll, 4);
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("2 saved, then 60 crumbs each");
 
         // Two saved ones and one more for points, all on one code.
         await UseAsync(kim, 3);
-        Text(await kim.GetStringAsync("/Cart")).Should().Contain("3 free rolls").And.Contain("−$15.00");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("3 free bakes").And.Contain("−$15.00");
         (await BalanceAsync(id)).Ready.Should().Be(10);
         PromoCode three = (await AllMineAsync()).Single();
         three.Should().Match<PromoCode>(p => p.FreeQuantity == 3 && p.RewardPoints == 180);
         await CheckoutAsync(kim, three.Code);
-        (await LastOrderAsync()).Should().Match<Order>(o => o.IsReward && o.DiscountCents == 1500 && o.TotalCents == 500 && o.PromoName == "3 free rolls");
+        (await LastOrderAsync()).Should().Match<Order>(o => o.IsReward && o.DiscountCents == 1500 && o.TotalCents == 500 && o.PromoName == "3 free bakes");
         await PayAsync(1, 500);
         Text(await owner.GetStringAsync($"{Page}?tab=customers")).Should().MatchRegex(@"Rewards used</dt><dd[^>]*>3 <small[^>]*>took off \$15\.00");
 
@@ -545,7 +570,7 @@ public class LoyaltyTests
         int reward = await factory.QueryDbAsync(db => db.LoyaltyRewards.Select(r => r.Id).SingleAsync());
         await kim.AddToCartAsync(roll, 2);
         string cart = Text(await kim.GetStringAsync("/Cart"));
-        cart.Should().Contain("One offer per pickup date").And.Contain("You already used A free roll for").And.Contain("Switch to another offer");
+        cart.Should().Contain("One offer per pickup date").And.Contain("You already used A free bake for").And.Contain("Switch to another offer");
 
         // Nor by sending the form anyway, and no points are spent on it.
         await CheckoutAsync(kim, "SAVE15");
@@ -579,7 +604,7 @@ public class LoyaltyTests
         await SwitchAsync("Promo", "HUGE");
         Text(await kim.GetStringAsync("/Cart")).Should().Contain("more than you're adding now");
         await SwitchAsync("Promo", "SAVE25");
-        Text(await kim.GetStringAsync("/Cart")).Should().Contain("Reward taken off: A free roll").And.Contain("Your 60 crumbs come back after your pickup").And.Contain("$11.50");
+        Text(await kim.GetStringAsync("/Cart")).Should().Contain("Reward taken off: A free bake").And.Contain("Your 60 crumbs come back after your pickup").And.Contain("$11.50");
         // Going straight to checkout with a new code says to press Switch.
         string missed = Text(await (await kim.PostFormAsync("/Cart", new Dictionary<string, string> { ["PickupDate"] = Date, ["PromoCode"] = "SAVE25" }, "/Cart?handler=Checkout")).Content.ReadAsStringAsync());
         missed.Should().Contain("Press Switch to use this code");
@@ -592,7 +617,7 @@ public class LoyaltyTests
         LoyaltyBalance after = await BalanceAsync(id);
         after.Ready.Should().Be(before.Ready, "or they could spend them and cancel the switch");
         after.Coming.Should().Be(before.Coming + 60 + 115);
-        Text(await kim.GetStringAsync("/Orders")).Should().Contain("Reward taken off: A free roll").And.NotContain("1 × Reward taken off", "it isn't something they get");
+        Text(await kim.GetStringAsync("/Orders")).Should().Contain("Reward taken off: A free bake").And.NotContain("1 × Reward taken off", "it isn't something they get");
 
         // The first order can't go back on its own, and cancelling the switch undoes all of it.
         await owner.PostEmptyFormAsync("/Owner/Orders", "/Owner/Orders?handler=Refund&id=1");
@@ -676,7 +701,7 @@ public class LoyaltyTests
     [Test]
     public async Task TheOwnerSetsOneFreeRollAndSeesWhatItCosts()
     {
-        Text(await owner.GetStringAsync(Page)).Should().Contain("Spend $50.00, get 250 crumbs, get a free roll.").And.Contain("Fill in what your bakes cost");
+        Text(await owner.GetStringAsync(Page)).Should().Contain("Spend $50.00, get 250 crumbs, get a free bake.").And.Contain("Fill in what your bakes cost");
         await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.UnitCostCents, 200)));
         string example = Text(await owner.GetStringAsync($"{Page}?handler=Example&Setup.PointsPerDollar=10&Setup.RewardPoints=250&Setup.PointsName=stars"));
         example.Should().Contain("Spend $25.00, get 250 stars").And.Contain("$15.00").And.Contain("−$2.00").And.Contain("$13.00").And.NotContain("<html");
@@ -688,13 +713,13 @@ public class LoyaltyTests
         int id = (await factory.QueryDbAsync(db => db.LoyaltyRewards.SingleAsync())).Id;
         await SetUpProgramAsync();
         LoyaltyReward roll = await factory.QueryDbAsync(db => db.LoyaltyRewards.SingleAsync());
-        roll.Should().BeEquivalentTo(new { Id = id, Points = 60, FreeQuantity = 1, DisplayName = "A free roll" }, "saving again changes the same reward");
+        roll.Should().BeEquivalentTo(new { Id = id, Points = 60, FreeQuantity = 1, DisplayName = "A free bake" }, "saving again changes the same reward");
     }
 
     [Test]
     public async Task HalfFilledFormsAreNotSaved()
     {
-        (await PostAsync("Setup", "Setup", ("Name", "Club"), ("PointsPerDollar", "5"))).Should().Contain("Enter how many points a free roll takes.");
+        (await PostAsync("Setup", "Setup", ("Name", "Club"), ("PointsPerDollar", "5"))).Should().Contain("Enter how many points a free bake takes.");
         (await SetUpProgramAsync(("ExpireAfterMonths", "900"))).Should().Contain("Enter 1 to 60 months");
         (await factory.QueryDbAsync(db => db.LoyaltyRewards.AnyAsync())).Should().BeFalse();
         (await factory.QueryDbAsync(db => db.LoyaltyPrograms.AnyAsync())).Should().BeFalse();

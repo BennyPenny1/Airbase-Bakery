@@ -46,23 +46,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.ToTable("AiSettings");
                 });
 
-            modelBuilder.Entity("AirbaseBakery.Core.Models.BlockedDate", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Date")
-                        .IsUnique();
-
-                    b.ToTable("BlockedDates");
-                });
-
             modelBuilder.Entity("AirbaseBakery.Core.Models.CommonQuestion", b =>
                 {
                     b.Property<int>("Id")

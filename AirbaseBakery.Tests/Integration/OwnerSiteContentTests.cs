@@ -344,8 +344,8 @@ public class OwnerSiteContentTests
             .Should()
             .Contain("#testimonials");
         (await customer.GetStringAsync("/")).Should().Contain("Delicious &lt;rolls&gt;!", "quotes are HTML-encoded").And.Contain("Sam")
-            .And.NotContain("id=\"refills\"", "a review takes the place of the alerts");
-        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("id=\"refills\"").And.NotContain("What customers say");
+            .And.NotContain("id=\"refills\"", "they already get alerts");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("id=\"refills\"").And.Contain("What customers say");
 
         int id = await factory.QueryDbAsync(db => db.Testimonials.Select(t => t.Id).SingleAsync());
         quote["input.Quote"] = "Even better warm.";

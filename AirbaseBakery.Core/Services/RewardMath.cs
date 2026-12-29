@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Core.Services;
 
-/// <summary>What a free roll comes down to, to help the owner choose how many points it takes.</summary>
+/// <summary>What a free bake comes down to, to help the owner choose how many points it takes.</summary>
 /// <param name="SpendCents">What someone spends to earn it.</param>
 /// <param name="KeptCents">What is left of that after ingredients. Null when no bake has its cost filled in.</param>
-/// <param name="CostCents">The ingredients of the free roll. Null when no bake has its cost filled in.</param>
+/// <param name="CostCents">The ingredients of the free bake. Null when no bake has its cost filled in.</param>
 public sealed record RewardMath(long SpendCents, long? KeptCents, long? CostCents)
 {
     public long? LeftCents => KeptCents - CostCents;

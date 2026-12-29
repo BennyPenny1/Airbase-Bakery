@@ -93,7 +93,7 @@ public class CartTests
         int pairs = await factory.SeedProductAsync("Twin roll", 300, minimumQuantity: 2, quantityStep: 2);
         await factory.WithDbAsync(db => db.PickupDays.SelectMany(d => d.Items).ExecuteUpdateAsync(s => s.SetProperty(i => i.MaxPerOrder, 7)));
         HttpClient client = factory.CreateBrowser();
-        (await client.GetStringAsync("/Catalog")).Should().Contain("Sets of 2").And.Contain("Limit 6 per order").And.MatchRegex("max=\"6\"\\s+step=\"2\"");
+        (await client.GetStringAsync("/Catalog")).Should().Contain("Sets of 2").And.Contain("Limit 6 per customer").And.MatchRegex("max=\"6\"\\s+step=\"2\"");
         (await client.GetStringAsync("/")).Should().Contain("Sets of 2").And.NotContain("minimum 2");
 
         await client.AddToCartAsync(pairs, 3);

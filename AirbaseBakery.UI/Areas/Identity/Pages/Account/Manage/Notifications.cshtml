@@ -5,28 +5,33 @@
 @{
     ViewData["Title"] = "Notifications";
 
+    string Clock(TimeOnly time) => time.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
     async Task Reminder(ReminderTime time)
     {
         bool sameDay = time.DaysBefore == 0;
-        <li class="reminder-list__row" data-reminder>
-            <select class="form-select" name="RemindDay" aria-label="Which day" data-reminder-day>
-                @for (int day = 0; day <= ReminderTime.MostDaysBefore; day++)
-                {
-                    <option value="@day" selected="@(day == time.DaysBefore)">@PickupReminders.Day(day)</option>
-                }
-            </select>
-            <select class="form-select" name="RemindBefore" aria-label="How long before pickup" data-reminder-before hidden="@(!sameDay)">
-                @foreach (int minutes in ReminderTime.Before)
-                {
-                    <option value="@minutes" selected="@(minutes == (sameDay ? time.Minutes : 60))">@PickupReminders.Before(minutes)</option>
-                }
-            </select>
-            <select class="form-select" name="RemindHour" aria-label="What time" data-reminder-hour hidden="@sameDay">
-                @foreach (int hour in ReminderTime.Hours)
-                {
-                    <option value="@hour" selected="@(hour == (sameDay ? 18 : time.Minutes / 60))">@PickupReminders.Hour(hour)</option>
-                }
-            </select>
+        <li class="reminder-list__row" data-reminder="@time.DaysBefore">
+            <span class="reminder-list__day">@PickupReminders.Day(time.DaysBefore)</span>
+            <input type="hidden" name="RemindDay" value="@time.DaysBefore"/>
+            @if (sameDay)
+            {
+                <input type="hidden" name="RemindTime" value="18:00"/>
+                <span class="reminder-list__time tabular-nums" data-reminder-before>
+                    <input class="form-control" name="RemindHours" type="number" inputmode="numeric" min="0" max="@(ReminderTime.Longest / 60)" required value="@(time.Minutes / 60)" aria-label="Hours before pickup"/>
+                    hr
+                    <input class="form-control" name="RemindMinutes" type="number" inputmode="numeric" min="0" max="59" required value="@(time.Minutes % 60)" aria-label="Minutes before pickup"/>
+                    min before
+                </span>
+            }
+            else
+            {
+                <input type="hidden" name="RemindHours" value="1"/>
+                <input type="hidden" name="RemindMinutes" value="0"/>
+                <span class="reminder-list__time tabular-nums">
+                    at
+                    <input class="form-control" name="RemindTime" type="time" required min="@Clock(ReminderTime.Earliest)" max="@Clock(ReminderTime.Latest)" value="@Clock(new TimeOnly(time.Minutes / 60, time.Minutes % 60))" aria-label="What time"/>
+                </span>
+            }
             <button type="button" trash="Remove this reminder" data-reminder-remove></button>
         </li>
     }
@@ -103,21 +108,35 @@
             <p class="small mb-3">Until you add a phone, reminders come by email.</p>
         }
         <div data-reminders data-most="@PickupReminderChoice.Most">
-            <h4 class="small fw-bold mb-2">When to remind you</h4>
+            <h4 class="small fw-bold mb-1" id="remind-heading">When to remind you</h4>
+            <p class="small mb-2">Tap a day to add or remove it, up to @PickupReminderChoice.Most.</p>
             <input type="hidden" name="HasReminderList" value="true"/>
-            <p class="small mb-2" data-reminder-none hidden="@(Model.Times.Count > 0)">No reminders.</p>
+            <div class="reminder-days" role="group" aria-labelledby="remind-heading">
+                @for (int day = ReminderTime.MostDaysBefore; day >= 0; day--)
+                {
+                    <button type="button" class="reminder-days__day" data-reminder-add="@day" aria-label="@PickupReminders.Day(day)">
+                        @if (day > 0)
+                        {
+                            <strong class="tabular-nums">@day</strong>
+                            <span>@(day == 1 ? "day" : "days")</span>
+                        }
+                        else
+                        {
+                            <icon name="cart" size="22"/>
+                            <span>Pickup</span>
+                        }
+                    </button>
+                }
+            </div>
             <ul class="reminder-list" data-reminder-list>
                 @foreach (ReminderTime time in Model.Times)
                 {
                     await Reminder(time);
                 }
             </ul>
-            <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-reminder-add hidden="@(Model.Times.Count >= PickupReminderChoice.Most)">
-                <icon name="plus" size="15"/>
-                <span>Add a reminder</span>
-            </button>
             <template data-reminder-template>
                 @{ await Reminder(ReminderTime.Usual); }
+                @{ await Reminder(new ReminderTime(0, 60)); }
             </template>
         </div>
     </section>

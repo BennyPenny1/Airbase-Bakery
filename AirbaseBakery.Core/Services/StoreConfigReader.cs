@@ -75,7 +75,7 @@ public sealed record ResolvedStoreConfig(
     string? LocationMapUrl,
     DateOnly? PrivacyLastUpdated,
     bool MaintenanceEnabled,
-    DateTime MaintenanceBackDate,
+    DateTime? MaintenanceBackDate,
     string MaintenanceBadge,
     string MaintenanceHeading,
     string MaintenanceMessage,
@@ -96,7 +96,8 @@ public sealed record ResolvedStoreConfig(
 public sealed class StoreConfigReader(
     StoreDbContext db,
     IOptionsMonitor<StoreOptions> storeOptions,
-    IOptionsMonitor<MaintenanceOptions> maintenanceOptions)
+    IOptionsMonitor<MaintenanceOptions> maintenanceOptions,
+    TimeProvider clock)
 {
     private ResolvedStoreConfig? cached;
 
@@ -185,8 +186,11 @@ public sealed class StoreConfigReader(
             ];
         }
 
-        bool maintEnabled = dbSettings?.MaintenanceEnabled ?? maint.Enabled;
-        DateTime maintBackDate = dbSettings?.MaintenanceBackDate ?? (maint.BackDate != default ? maint.BackDate : new DateTime(2026, 12, 25));
+        // The site opens by itself on the day the owner chose, never on one from the server's settings.
+        DateTime now = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(tz)).DateTime;
+        bool maintEnabled = (dbSettings?.MaintenanceEnabled ?? maint.Enabled) && !(dbSettings?.MaintenanceBackDate?.Date <= now.Date);
+        // Once the owner has put the sign up, no day means they don't know yet.
+        DateTime? maintBackDate = dbSettings?.MaintenanceEnabled is not null || maint.BackDate == default ? dbSettings?.MaintenanceBackDate : dbSettings?.MaintenanceBackDate ?? maint.BackDate;
         string maintBadge = string.IsNullOrWhiteSpace(dbSettings?.MaintenanceBadge) ? "Oven warming up" : dbSettings.MaintenanceBadge.Trim();
         string maintHeading = string.IsNullOrWhiteSpace(dbSettings?.MaintenanceHeading) ? "We'll be back soon" : dbSettings.MaintenanceHeading.Trim();
         string maintMessage = string.IsNullOrWhiteSpace(dbSettings?.MaintenanceMessage)

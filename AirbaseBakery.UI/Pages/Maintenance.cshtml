@@ -32,9 +32,13 @@
                 <h1>@Model.SignHeading</h1>
                 <p class="msg">
                     @Model.SignMessage
-                    @if (DateOnly.FromDateTime(Model.BackDate) >= Clock.Today)
+                    @if (Model.BackDate is not { } back)
                     {
-                        <br /><text>We expect to reopen on <strong>@Model.BackDate.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</strong>.</text>
+                        <br /><text>Reopening date: <strong>TBD</strong></text>
+                    }
+                    else if (DateOnly.FromDateTime(back) >= Clock.Today)
+                    {
+                        <br /><text>We reopen on <strong>@back.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</strong>.</text>
                     }
                 </p>
                 @if (!string.IsNullOrWhiteSpace(Model.SignFooterNote))

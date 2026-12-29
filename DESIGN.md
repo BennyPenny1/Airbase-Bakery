@@ -172,7 +172,7 @@ The homepage lineup follows the middle of the screen and nothing else: no hover,
 
 Small movements, such as underlines, button fills and fold-outs, use `cubic-bezier(0.6, 0, 0.2, 1)` for 0.35 to 0.45 seconds. Color changes take 0.2 to 0.3 seconds with a plain `ease`.
 
-The homepage asks people to turn on pickup alerts. A customer who already gets them sees one approved review there instead, picked at random: a cinnamon quotation mark breaking a hairline, and the quote centered under it in Brygada italic.
+The homepage asks people to turn on pickup alerts. Under that comes one approved review, picked at random, on the tinted ground (on plain parchment for a customer who already gets alerts and doesn't see the first part): a cinnamon quotation mark breaking a hairline, and the quote centered under it in Brygada italic.
 
 With reduced motion on, nothing moves and every section shows its finished layout. Browsers without scroll-driven animations skip those scenes only.
 

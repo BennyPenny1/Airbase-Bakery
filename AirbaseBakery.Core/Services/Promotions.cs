@@ -372,7 +372,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
         return isSwitch ? await PriceSwitchAsync(promo, cart, earlier, cancellationToken) : Price(promo, cart, earlier.Lines);
     }
 
-    public static string TooMany(int most) => $"You can use {most} free {(most == 1 ? "roll" : "rolls")} on this order.";
+    public static string TooMany(int most) => $"You can use {most} free {(most == 1 ? "bake" : "bakes")} on this order.";
 
     /// <summary>What a cart comes to. An order gets the same answer when it is placed, so nobody pays anything else than they saw.</summary>
     /// <param name="email">A guest's address, once they've typed it.</param>
@@ -437,7 +437,7 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
 
     private static bool IsGuest(string? customerId) => customerId is null || customerId.StartsWith(Order.GuestPrefix, StringComparison.Ordinal);
 
-    private async Task<string?> AddressAsync(string? customerId, string? email, CancellationToken cancellationToken) =>
+    public async Task<string?> AddressAsync(string? customerId, string? email, CancellationToken cancellationToken) =>
         IsGuest(customerId)
             ? email?.Trim()
             : await db.Users.AsNoTracking().Where(u => u.Id == customerId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken);

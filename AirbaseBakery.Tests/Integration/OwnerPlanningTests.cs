@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Tests.Integration;
 
-/// <summary>Planning around real life: days off, calling a pickup off, and bakes that are archived.</summary>
+/// <summary>Planning around real life: calling a pickup off, and bakes that are archived.</summary>
 public class OwnerPlanningTests
 {
     private const string Dates = "/Owner/PickupDates";
@@ -52,34 +52,35 @@ public class OwnerPlanningTests
     }
 
     [Test]
-    public async Task DaysOffWithPaidOrdersAreOnlyTakenAfterSayingWhatHappensToThem()
-    {
-        using var factory = new StoreFactory(emailDelivery: new FakeEmail());
-        await SeedPaidAsync(factory, "a@example.com");
-        HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        var form = new Dictionary<string, string> { ["From"] = "2099-01-01", ["To"] = "2099-01-02" };
-
-        using HttpResponseMessage asked = await owner.PostFormAsync(Calendar, form, $"{Calendar}?handler=Block");
-        Text(await asked.Content.ReadAsStringAsync()).Should().Contain("1 paid order is booked on those days");
-        (await factory.QueryDbAsync(db => db.BlockedDates.CountAsync())).Should().Be(0);
-
-        form["KeepOrders"] = "true";
-        await owner.PostFormAsync(Calendar, form, $"{Calendar}?handler=Block");
-        (await factory.QueryDbAsync(db => db.BlockedDates.CountAsync())).Should().Be(2);
-    }
-
-    [Test]
-    public async Task AMistakeInDaysOffKeepsTheRestOfThePageRight()
+    public async Task TheLastDayToCancelOnlyMovesLaterOnceSomeonePaid()
     {
         using var factory = new StoreFactory();
+        int roll = await factory.SeedProductAsync("Classic Roll", 500);
+        DateOnly promised = StoreFactory.OpenPickupDate.AddDays(-5);
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.FreeRefundDeadlineDate, promised)));
+        int id = (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).Id;
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        await owner.PostFormAsync(Calendar, new Dictionary<string, string> { ["OrdersPaused"] = "true" }, $"{Calendar}?handler=Pause");
+        async Task<HttpResponseMessage> SaveAsync(DateOnly? cancelBy)
+        {
+            Dictionary<string, string> form = Form(StoreFactory.OpenPickupDate, roll);
+            form["Input.Id"] = id.ToString();
+            form["Input.OrderCutoffDate"] = Format.Iso(StoreFactory.OpenPickupDate.AddDays(-1));
+            form["Input.AllowFreeRefunds"] = cancelBy is null ? "false" : "true";
+            form["Input.FreeRefundDeadlineDate"] = cancelBy is { } day ? Format.Iso(day) : string.Empty;
+            return await owner.PostFormAsync($"{Wizard}/{id}", form);
+        }
 
-        using HttpResponseMessage response = await owner.PostFormAsync(
-            Calendar, new Dictionary<string, string> { ["From"] = "2099-01-05", ["To"] = "2099-01-02" }, $"{Calendar}?handler=Block");
+        (await SaveAsync(promised.AddDays(-1))).StatusCode.Should().Be(HttpStatusCode.Redirect, "nobody paid yet");
+        await SaveAsync(promised);
+        await SeedPaidAsync(factory, "a@example.com");
 
-        Text(await response.Content.ReadAsStringAsync()).Should()
-            .Contain("The last day must be on or after the first day").And.Contain("Orders are paused");
+        foreach (DateOnly? earlier in new DateOnly?[] { promised.AddDays(-1), null })
+        {
+            using HttpResponseMessage answer = await SaveAsync(earlier);
+            Text(await answer.Content.ReadAsStringAsync()).Should().Contain("Someone already paid and was told they can cancel until");
+        }
+
+        (await SaveAsync(promised.AddDays(1))).StatusCode.Should().Be(HttpStatusCode.Redirect);
     }
 
     [Test]

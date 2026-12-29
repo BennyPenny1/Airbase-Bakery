@@ -80,7 +80,7 @@ public class PickupDropsEmailsAndContactTests
             .And.Contain("$4.00")
             .And.Contain("$5.00")
             .And.Contain("10 left")
-            .And.Contain("Limit 4 per order")
+            .And.Contain("Limit 4 per customer")
             .And.NotContain("Maple Pecan Roll");
     }
 
@@ -556,14 +556,14 @@ public class PickupDropsEmailsAndContactTests
             new Dictionary<string, string>
             {
                 ["Maintenance.Enabled"] = "true",
-                ["Maintenance.BackDate"] = "2027-02-01"
+                ["Maintenance.BackDate"] = "2099-02-01"
             },
             "/Owner/Settings?handler=SaveMaintenance");
         maintResp.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         HttpClient guest = factory.CreateBrowser();
         (await guest.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
-        (await guest.GetStringAsync("/Maintenance")).Should().Contain("February 1, 2027");
+        (await guest.GetStringAsync("/Maintenance")).Should().Contain("February 1, 2099");
         await owner.GetAsync("/edit-site");
         (await owner.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
     }

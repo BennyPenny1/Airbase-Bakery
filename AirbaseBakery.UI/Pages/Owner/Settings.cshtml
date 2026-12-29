@@ -179,7 +179,7 @@
                 <div>
                     <h2 id="settings-maint-heading" class="h5 mb-1">Close the site for a while</h2>
                     <p class="small text-muted mb-0">
-                        Visitors see this sign instead of the site. You can still look around while signed in.
+                        Visitors see this sign instead of the site. It opens by itself on the day you choose. You can still look around while signed in.
                         To only stop orders, <a class="m-link" asp-page="/Owner/Calendar" asp-fragment="pickup-settings">pause them</a> instead.
                     </p>
                 </div>
@@ -204,7 +204,11 @@
                     <div class="row g-3">
                         <div class="col-sm-6">
                             <label class="form-label" asp-for="Maintenance.BackDate" for="maint-date">Reopens on</label>
-                            <input class="form-control" asp-for="Maintenance.BackDate" id="maint-date" type="date"/>
+                            <input class="form-control" asp-for="Maintenance.BackDate" id="maint-date" type="date" disabled="@Model.Maintenance.DateUnknown"/>
+                            <div class="form-check mt-2 mb-0">
+                                <input class="form-check-input" asp-for="Maintenance.DateUnknown" id="maint-tbd"/>
+                                <label class="form-check-label small" for="maint-tbd">TBD: stay closed until I open it</label>
+                            </div>
                             <span asp-validation-for="Maintenance.BackDate" class="text-danger small"></span>
                         </div>
                         <div class="col-sm-6">
@@ -226,7 +230,7 @@
                                 <div class="h5 mb-1" style="font-family: var(--font-1);" id="maint-prev-heading">@(Model.Maintenance.Heading ?? "We'll be back soon")</div>
                                 <p class="small mb-2" id="maint-prev-message">@(Model.Maintenance.Message ?? "We are undergoing a little maintenance. Thanks for your patience.")</p>
                                 <div class="small fw-bold mb-2" id="maint-prev-date">
-                                    @(Model.Maintenance.BackDate is { } bd && bd >= Model.Today ? $"Reopening {bd:MMMM d, yyyy}" : "")
+                                    @(Model.Maintenance.BackDate is { } bd && bd >= Model.Today ? $"Reopening {bd:MMMM d, yyyy}" : Model.Maintenance.DateUnknown ? "Reopening date: TBD" : "")
                                 </div>
                                 <div class="small fst-italic text-accent" id="maint-prev-footer">@(Model.Maintenance.FooterNote ?? "see you next pickup day!")</div>
                             </div>

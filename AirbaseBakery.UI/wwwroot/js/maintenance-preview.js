@@ -13,12 +13,16 @@
     const dateEl = document.getElementById('maint-date');
     const datePrev = document.getElementById('maint-prev-date');
     if (dateEl && datePrev) {
+        const tbd = document.getElementById('maint-tbd');
         const syncDate = () => {
+            dateEl.disabled = tbd.checked;
+            if (tbd.checked) { datePrev.textContent = 'Reopening date: TBD'; return; }
             if (!dateEl.value) { datePrev.textContent = ''; return; }
             const p = dateEl.value.split('-').map(Number);
             const dt = new Date(p[0], p[1] - 1, p[2]);
             datePrev.textContent = 'Reopening ' + dt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         };
+        tbd.addEventListener('change', syncDate);
         dateEl.addEventListener('input', syncDate);
         dateEl.addEventListener('change', syncDate);
     }

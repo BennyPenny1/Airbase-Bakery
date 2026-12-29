@@ -168,10 +168,10 @@ public sealed class StripeRefunds(
         return await SendBackAsync(order, refundedBy, CancellationToken.None);
     }
 
-    /// <summary>Checkouts for the same date that aren't paid yet, and whose offer was worked out with this order.</summary>
+    /// <summary>Checkouts for the same date that aren't paid yet, and whose offer or lower price was worked out with this order.</summary>
     private IQueryable<Order> PricedWith(Order order) => db.Orders.Where(o =>
         o.CustomerId == order.CustomerId && o.PickupDate == order.PickupDate && !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Pending &&
-        (o.PromoCode != null || o.Items.Any(i => i.Charge != null)));
+        (o.PromoCode != null || o.Items.Any(i => i.Charge != null || i.LineTotalCents < (long)i.UnitPriceCents * i.Quantity)));
 
     /// <summary>
     /// Why another order has to be cancelled before this one, or null. Everything for a date shares one offer, so its orders only
@@ -196,6 +196,13 @@ public sealed class StripeRefunds(
         if (rest.LastOrDefault(o => o.Id > order.Id && o.OfferChangeCents > 0) is { } changed)
         {
             return $"Order #{changed.Id} changed the offer on this one. Cancel #{changed.Id} first, then this one.";
+        }
+
+        // Or someone could buy enough for the lower price, order more, and cancel the ones they paid full price for.
+        if (rest.LastOrDefault(o => o.Id > order.Id && o.Bakes.Any(i =>
+                i.GetLineTotalCents() < (long)i.UnitPriceCents * i.Quantity && order.Bakes.Any(b => b.ProductId == i.ProductId))) is { } cheaper)
+        {
+            return $"The lower price on #{cheaper.Id} counts the bakes in this order. Cancel #{cheaper.Id} first, then this one.";
         }
 
         // Lower prices for extras can make the free bake look wrong already. Then this order isn't why.

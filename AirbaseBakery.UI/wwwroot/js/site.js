@@ -498,7 +498,7 @@
         var baseCents = Number(form.dataset.baseCents);
         var threshold = Number(form.dataset.threshold);
         var extraCents = Number(form.dataset.extraCents);
-        if (!baseCents || !threshold || !extraCents || extraCents >= baseCents) return;
+        if (!baseCents || !(threshold >= 0) || !extraCents || extraCents >= baseCents) return;
         // No point offering a price they can't reach.
         nudge.hidden = Number(input.max || 100) <= threshold;
 

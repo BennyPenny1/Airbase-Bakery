@@ -192,7 +192,7 @@ public class OwnerSlipTests
             db.Orders.Add(new Order
             {
                 CustomerId = "c", PickupDate = pickup, PaymentStatus = PaymentStatuses.Paid, PaidAt = At(2027, 1, 2), PromoCode = "P", DiscountCents = 600,
-                Items = [new() { ProductName = "Roll", Quantity = 4, UnitPriceCents = 500, LineTotalCents = 2000, UnitCostCents = 0 }, new() { ProductName = "Reward taken off: A free roll", Charge = OfferCharges.RewardBack, Quantity = 1, UnitPriceCents = 1000, LineTotalCents = 1000, IsFee = true }]
+                Items = [new() { ProductName = "Roll", Quantity = 4, UnitPriceCents = 500, LineTotalCents = 2000, UnitCostCents = 0 }, new() { ProductName = "Reward taken off: A free bake", Charge = OfferCharges.RewardBack, Quantity = 1, UnitPriceCents = 1000, LineTotalCents = 1000, IsFee = true }]
             });
             await db.SaveChangesAsync();
         });

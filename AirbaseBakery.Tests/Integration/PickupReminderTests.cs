@@ -70,7 +70,6 @@ public class PickupReminderTests
 
         await ChooseAsync(jane);
         (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: off.");
-        (await jane.GetStringAsync(Settings)).Should().Contain("No reminders.");
         await OrderAsync(await IdOfAsync(Jane));
         await RunAtAsync(1, 18);
         email.Sent.Should().HaveCount(3);
@@ -95,6 +94,24 @@ public class PickupReminderTests
         await shop.WithDbAsync(db => db.SentReminders.ExecuteDeleteAsync());
         await RunAtAsync(0, 14);
         email.Sent.Should().HaveCount(2, "pickup has started");
+    }
+
+    [Test]
+    public async Task TimesAreToTheMinute()
+    {
+        HttpClient jane = await JaneAsync();
+        await PickupAt("2:00 PM – 4:00 PM");
+        await OrderAsync(await IdOfAsync(Jane));
+        await ChooseAsync(jane, (2, 17 * 60 + 45), (0, 75));
+        (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: 2 days before at 5:45 PM and 1 hour 15 minutes before pickup.");
+
+        await RunAtAsync(2, 17.7);
+        email.Sent.Should().BeEmpty();
+        await RunAtAsync(2, 17.75);
+        await RunAtAsync(0, 12.7);
+        email.Sent.Should().ContainSingle();
+        await RunAtAsync(0, 12.75);
+        email.Sent.Should().HaveCount(2);
     }
 
     [Test]
@@ -146,7 +163,9 @@ public class PickupReminderTests
         HttpClient jane = await JaneAsync();
 
         (await ChooseAsync(jane, (1, 3))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ChooseAsync(jane, (0, 45))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ChooseAsync(jane, (1, 23))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ChooseAsync(jane, (0, 5))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ChooseAsync(jane, (0, 390))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ChooseAsync(jane, (6, 9))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ChooseAsync(jane, (-1, 9))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ChooseAsync(jane, (1, 9), (2, 9), (3, 9), (4, 9))).StatusCode.Should().Be(HttpStatusCode.BadRequest, "three is the most");
@@ -228,13 +247,15 @@ public class PickupReminderTests
         await db.SaveChangesAsync();
     });
 
+    /// <param name="reminders">On an earlier day the hour, or the minutes after midnight. On the pickup day the minutes before.</param>
     private static Task<HttpResponseMessage> ChooseAsync(HttpClient customer, params (int Day, int Time)[] reminders)
     {
         var form = new Dictionary<string, string> { ["HasReminderList"] = "true" };
         for (int i = 0; i < reminders.Length; i++)
         {
             (int day, int time) = reminders[i];
-            (form[$"RemindDay[{i}]"], form[$"RemindHour[{i}]"], form[$"RemindBefore[{i}]"]) = ($"{day}", day == 0 ? "18" : $"{time}", day == 0 ? $"{time}" : "60");
+            (form[$"RemindDay[{i}]"], form[$"RemindTime[{i}]"]) = ($"{day}", day == 0 ? "18:00" : $"{(time < 24 ? time * 60 : time) / 60:00}:{(time < 24 ? 0 : time % 60):00}");
+            (form[$"RemindHours[{i}]"], form[$"RemindMinutes[{i}]"]) = day == 0 ? ($"{time / 60}", $"{time % 60}") : ("1", "0");
         }
 
         return customer.PostFormAsync(Settings, form);

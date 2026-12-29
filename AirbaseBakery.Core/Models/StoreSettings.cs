@@ -77,9 +77,3 @@ public class StoreSettings
     [MaxLength(128)]
     public string? OrderVerificationSecret { get; set; }
 }
-
-public class BlockedDate
-{
-    public int Id { get; set; }
-    public DateOnly Date { get; set; }
-}

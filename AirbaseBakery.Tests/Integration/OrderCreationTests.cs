@@ -11,7 +11,6 @@ namespace AirbaseBakery.Tests;
 [Category("Checkout")]
 public class OrderCreationTests
 {
-    private static readonly DateOnly BlockedDate = new(2030, 4, 3);
     private static readonly DateOnly OpenDate = new(2030, 4, 4);
 
     private InMemoryStore store = null!;
@@ -28,16 +27,12 @@ public class OrderCreationTests
         roll = new Product { Name = "Roll", PriceCents = 425, UnitCostCents = 125, IsAvailable = true, ImagePath = "roll.png", };
         hidden = new Product { Name = "Hidden", PriceCents = 100, IsAvailable = false, };
         store.Db.Products.AddRange(roll, hidden);
-        store.Db.BlockedDates.Add(new BlockedDate { Date = BlockedDate, });
-        foreach (DateOnly date in new[] { BlockedDate, OpenDate, })
+        store.Db.PickupDays.Add(new PickupDay
         {
-            store.Db.PickupDays.Add(new PickupDay
-            {
-                Date = date,
-                IsPublished = true,
-                Items = [new PickupDayItem { Product = roll, }],
-            });
-        }
+            Date = OpenDate,
+            IsPublished = true,
+            Items = [new PickupDayItem { Product = roll, }],
+        });
 
         await store.Db.SaveChangesAsync();
         orders = new PickupOrders(store.Db, new StoreCalendar(store.Db, clock), new CartPricing(store.Db), new Promotions(store.Db, new StoreCalendar(store.Db, clock)), clock);
@@ -54,10 +49,6 @@ public class OrderCreationTests
         await FluentActions.Awaiting(() => PlaceAsync(new DateOnly(2030, 4, 5), roll))
             .Should()
             .ThrowAsync<ArgumentException>();
-
-    [Test]
-    public async Task BlockedPickupDateIsRejected() =>
-        await FluentActions.Awaiting(() => PlaceAsync(BlockedDate, roll)).Should().ThrowAsync<ArgumentException>();
 
     [Test]
     public async Task AnUnpaidCheckoutHoldsItsRollsButNotAgainstTheSameCustomer()

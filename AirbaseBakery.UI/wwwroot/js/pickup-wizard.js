@@ -43,7 +43,6 @@
         const editing = board.dataset.editing === "true";
         const taken = new Set(list(board.dataset.taken));
         const takenIds = list(board.dataset.takenIds);
-        const daysOff = new Set(list(board.dataset.off));
         const seasons = list(board.dataset.seasons).map((range) => range.split("/"));
         const buttonText = byId("wiz-submit-label").textContent;
         let showEmail = null;
@@ -74,7 +73,7 @@
         }
         cutoff.addEventListener("input", followCutoff);
 
-        const canPick = (iso) => (editing || iso >= today) && !taken.has(iso) && !daysOff.has(iso);
+        const canPick = (iso) => (editing || iso >= today) && !taken.has(iso);
 
         function chooseDate(iso) {
             if (taken.has(iso)) {
@@ -244,8 +243,7 @@
             height: "auto",
             fixedWeekCount: false,
             headerToolbar: {left: "title", center: "", right: "prev,next"},
-            events: [...taken].map((d) => ({start: d, title: "Pickup", display: "background"}))
-                .concat([...daysOff].map((d) => ({start: d, title: "Off", display: "background"}))),
+            events: [...taken].map((d) => ({start: d, title: "Pickup", display: "background"})),
             datesSet: paintDays,
             dateClick: (info) => chooseDate(info.dateStr)
         });

@@ -5,7 +5,7 @@
 @{
     LoyaltyProgram club = Model.Program;
     ViewData["Title"] = club.Name;
-    ViewData["Description"] = $"Earn {club.PointsName} with every order from Airbase Bakery and trade them for free rolls.";
+    ViewData["Description"] = $"Earn {club.PointsName} with every order from Airbase Bakery and trade them for free bakes.";
     string earning = $"Every $1 you spend earns {club.Points(club.PointsPerDollar)}." + (club.CountCustomOrders ? null : " Requests don't earn any.");
     LoyaltyReward? next = Model.Next;
     int toGo = next is null ? 0 : Math.Max(0, next.Points - Model.Balance.Ready);
@@ -29,7 +29,7 @@
                 <p class="club-card__lead">@earning Trade them for the rewards below.</p>
                 @if (club.FirstOrderPoints > 0)
                 {
-                    <p>Your first order comes with @club.Points(club.FirstOrderPoints) extra.</p>
+                    <p>Your first order ever comes with @club.Points(club.FirstOrderPoints) extra.</p>
                 }
                 <div class="d-flex flex-wrap gap-3 mt-3">
                     <a class="m-btn club-card__join" asp-area="Identity" asp-page="/Account/Register" asp-route-returnUrl="/Rewards"><span class="m-btn__label">Join for free</span></a>
@@ -124,7 +124,7 @@
 
 @if (Model.SignedIn && club.IsOn)
 {
-    <p>@earning They're ready to use after your pickup.@(club.FirstOrderPoints > 0 && Model.History.Count == 0 ? $" Your first order comes with {club.Points(club.FirstOrderPoints)} extra." : null)</p>
+    <p>@earning They're ready to use after your pickup.@(club.FirstOrderPoints > 0 && Model.IsNewCustomer ? $" Your first order comes with {club.Points(club.FirstOrderPoints)} extra." : null)</p>
 }
 
 @if (Model.History.Count > 0)

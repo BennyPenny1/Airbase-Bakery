@@ -92,14 +92,18 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
                     : pausedMessage);
         }
 
-        var schedule = new PickupScheduleService(db, calendar);
+        var schedule = new PickupScheduleService(db, calendar)
+        {
+            CurrentCustomerId = customerId,
+            CurrentEmail = await promotions.AddressAsync(customerId, guest?.Email, cancellationToken)
+        };
         string? scheduleError = await schedule.ValidateOrderForPickupDayAsync(pickupDate, quantities, cancellationToken);
         if (scheduleError is not null)
         {
             throw new ArgumentException(scheduleError);
         }
 
-        pricing.CurrentCustomerId = null;
+        pricing.CurrentCustomerId = customerId; // what they already ordered counts toward the lower price for extras
         CartSummary cart = await pricing.PriceAsync(quantities, pickupDate, cancellationToken);
         if (cart.UnavailableProductIds.Count > 0 || cart.Lines.Count != quantities.Count)
         {

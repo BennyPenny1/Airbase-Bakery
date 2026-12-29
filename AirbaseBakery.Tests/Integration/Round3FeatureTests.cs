@@ -344,7 +344,7 @@ public class Round3FeatureTests
             new Dictionary<string, string>
             {
                 ["Maintenance.Enabled"] = "true",
-                ["Maintenance.BackDate"] = "2027-01-15",
+                ["Maintenance.BackDate"] = "2099-01-15",
                 ["Maintenance.Badge"] = "Holiday break",
                 ["Maintenance.Heading"] = "Baking resumes soon",
                 ["Maintenance.Message"] = "Taking a quick family break!",

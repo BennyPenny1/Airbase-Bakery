@@ -6,12 +6,12 @@
 }
 else
 {
-    <p class="loyalty-example__title">Spend @Format.Money(Model.Math.SpendCents), get @Model.Program.Points(Model.Points), get a free roll.</p>
+    <p class="loyalty-example__title">Spend @Format.Money(Model.Math.SpendCents), get @Model.Program.Points(Model.Points), get a free bake.</p>
     @if (Model.Math is { KeptCents: { } kept, CostCents: { } cost, LeftCents: { } left })
     {
         <dl class="loyalty-example__sum tabular-nums">
             <div><dt>You keep after ingredients</dt><dd>@Format.Money(kept)</dd></div>
-            <div><dt>The free roll costs you about</dt><dd>−@Format.Money(cost)</dd></div>
+            <div><dt>The free bake costs you about</dt><dd>−@Format.Money(cost)</dd></div>
             <div><dt>Left for you</dt><dd>@(left < 0 ? "−" : null)@Format.Money(System.Math.Abs(left))</dd></div>
         </dl>
     }

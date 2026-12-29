@@ -14,21 +14,28 @@ public sealed record PickupDayItemSnapshot(
     int? RemainingStock,
     int? EffectiveCap)
 {
-    /// <summary>The most one order can have now, by what's left and the date's limit. 0 when it's sold out.</summary>
-    public int MaxOrderableQuantity => Product.Amounts.Most(RemainingStock, Item.MaxPerOrder);
+    /// <summary>How many the shopper already ordered for the date. Their limit and their lower price for extras count those too.</summary>
+    public int AlreadyOrdered { get; init; }
 
-    /// <summary>The date's limit for one order, in full sets. Null when it has none.</summary>
-    public int? MostPerOrder => Item.MaxPerOrder is { } limit ? Product.Amounts.Most(limit) : null;
+    /// <summary>The most the shopper can order now, by what's left and what the limit still allows them. 0 when they can't order any.</summary>
+    public int MaxOrderableQuantity => Product.Amounts.Most(RemainingStock, Item.MaxPerOrder - AlreadyOrdered);
+
+    /// <summary>The date's limit for one customer, in full sets. Null when it has none.</summary>
+    public int? MostPerCustomer => Item.MaxPerOrder is { } limit ? Product.Amounts.Most(limit) : null;
 
     /// <summary>Too few left for the smallest order counts too, because nobody could buy those.</summary>
-    public bool IsSoldOut => MaxOrderableQuantity == 0;
+    public bool IsSoldOut => Product.Amounts.Most(RemainingStock, Item.MaxPerOrder) == 0;
+
+    /// <summary>The shopper has all the limit allows. Others can still order it.</summary>
+    public bool IsAtLimit => !IsSoldOut && MaxOrderableQuantity == 0;
     public bool IsLowStock => !IsSoldOut && RemainingStock is > 0 && (RemainingStock.Value <= 6 || (EffectiveCap is > 0 && RemainingStock.Value * 4 <= EffectiveCap.Value));
     public int PercentRemaining => EffectiveCap is not > 0 ? 100 : Math.Clamp((int)Math.Round((RemainingStock ?? EffectiveCap.Value) * 100.0 / EffectiveCap.Value), 0, 100);
 
+    /// <summary>How many more the shopper buys at the full price before extras cost less. 0 when they already have that many.</summary>
     public int? EffectiveRollingStartQuantity =>
-        Item.DisableRollingPricing
+        Item.DisableRollingPricing || (Item.RollingPriceStartQuantityOverride ?? Product.RollingPriceStartQuantity) is not (>= 1 and { } start)
             ? null
-            : Item.RollingPriceStartQuantityOverride ?? Product.RollingPriceStartQuantity;
+            : Math.Max(0, start - AlreadyOrdered);
 
     public int? EffectiveRollingAdditionalPriceCents =>
         Item.DisableRollingPricing
@@ -36,7 +43,7 @@ public sealed record PickupDayItemSnapshot(
             : Item.RollingAdditionalPriceCentsOverride ?? Product.RollingAdditionalPriceCents;
 
     public bool HasRollingPricing =>
-        EffectiveRollingStartQuantity is >= 1 &&
+        EffectiveRollingStartQuantity is not null &&
         EffectiveRollingAdditionalPriceCents is > 0 &&
         EffectiveRollingAdditionalPriceCents < EffectiveUnitPriceCents;
 
@@ -142,6 +149,9 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
     /// </summary>
     public string? CurrentCustomerId { get; set; }
 
+    /// <summary>Their address, when the limits should also count what they ordered as someone else, such as a guest on another phone.</summary>
+    public string? CurrentEmail { get; set; }
+
     /// <summary>Whether anything can be ordered right now. If not, nobody is sent to the shop or told about a code.</summary>
     public async Task<bool> IsTakingOrdersAsync(CancellationToken cancellationToken = default) =>
         !(await calendar.GetOrderPauseAsync(cancellationToken)).IsPaused &&
@@ -174,7 +184,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         if (!includeUnpublished)
         {
-            query = OpenToCustomers(query);
+            query = query.Where(d => d.IsPublished);
         }
 
         List<PickupDay> days = await query.OrderBy(d => d.Date).ToListAsync(cancellationToken);
@@ -210,7 +220,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         if (!includeUnpublished)
         {
-            query = OpenToCustomers(query);
+            query = query.Where(d => d.IsPublished);
         }
 
         PickupDay? day = await query.FirstOrDefaultAsync(cancellationToken);
@@ -304,9 +314,14 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 return $"Sorry, someone beat you to the last {item.Product.Name} for {Format.MonthDay(pickupDate)}. You haven't been charged.";
             }
 
-            if (item.MostPerOrder is { } most && qty > most)
+            if (item.IsAtLimit)
             {
-                return $"{item.Product.Name} is limited to {BakeCount.Of(most, item.Product.Type)} per order on {Format.MonthDay(pickupDate)}.";
+                return AtLimit(item, pickupDate);
+            }
+
+            if (item.MostPerCustomer is { } most && qty > item.Product.Amounts.Most(item.Item.MaxPerOrder - item.AlreadyOrdered))
+            {
+                return $"{item.Product.Name} is limited to {BakeCount.Of(most, item.Product.Type)} per customer on {Format.MonthDay(pickupDate)}{(item.AlreadyOrdered > 0 ? $", and you already ordered {item.AlreadyOrdered}" : string.Empty)}.";
             }
 
             if (item.RemainingStock is int rem && qty > rem)
@@ -318,9 +333,8 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         return null;
     }
 
-    /// <summary>On the website, and not on a day the owner has taken off.</summary>
-    private IQueryable<PickupDay> OpenToCustomers(IQueryable<PickupDay> days) =>
-        days.Where(d => d.IsPublished && !db.BlockedDates.Any(b => b.Date == d.Date));
+    public static string AtLimit(PickupDayItemSnapshot item, DateOnly date) =>
+        $"You already have all the {item.Product.Name} you can order for {Format.MonthDay(date)}.";
 
     /// <summary>Customers never see a bake without a price. An archived one, or one without a photo, is there because the owner chose it, so it sells like any other.</summary>
     private static void RemoveUnavailableFlavors(PickupDay day) =>
@@ -365,6 +379,8 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             .GroupBy(x => (x.PickupDate, x.ProductId))
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
 
+        Dictionary<(DateOnly Date, int? ProductId), int> already = await AlreadyOrderedAsync(dates, cancellationToken);
+
         var customOrders = (await db.Orders.AsNoTracking()
                 .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.IsCustomOrder && dates.Contains(o.PickupDate))
                 .Select(o => new { o.PickupDate, Rolls = o.Items.Where(i => !i.IsFee).Sum(i => i.Quantity) })
@@ -401,7 +417,10 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                         isOnSale,
                         reserved,
                         remaining,
-                        effectiveCap);
+                        effectiveCap)
+                    {
+                        AlreadyOrdered = already.GetValueOrDefault((day.Date, item.ProductId))
+                    };
                 })
                 .ToList();
 
@@ -416,5 +435,26 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         // No limit on one side leaves the other.
         static int? Fewer(int? a, int? b) => a is null ? b : b is null ? a : Math.Min(a.Value, b.Value);
+    }
+
+    private async Task<Dictionary<(DateOnly Date, int? ProductId), int>> AlreadyOrderedAsync(List<DateOnly> dates, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(CurrentCustomerId))
+        {
+            return [];
+        }
+
+        string? email = string.IsNullOrWhiteSpace(CurrentEmail) ? null : CurrentEmail.Trim().ToLowerInvariant();
+        return (await db.OrderItems.AsNoTracking()
+                .Where(i => dates.Contains(i.Order.PickupDate) && !i.Order.IsCustomOrder && !i.IsFee &&
+                            (i.Order.PaymentStatus == PaymentStatuses.Paid || i.Order.PaymentStatus == PaymentStatuses.Refunding ||
+                             (i.Order.PaymentStatus == PaymentStatuses.Pending && i.Order.CustomerId != CurrentCustomerId)) &&
+                            (i.Order.CustomerId == CurrentCustomerId ||
+                             (email != null && ((i.Order.GuestEmail != null && i.Order.GuestEmail.ToLower() == email) ||
+                                                db.Users.Any(u => u.Id == i.Order.CustomerId && u.Email != null && u.Email.ToLower() == email)))))
+                .Select(i => new { i.Order.PickupDate, i.ProductId, i.Quantity })
+                .ToListAsync(cancellationToken))
+            .GroupBy(x => (x.PickupDate, x.ProductId))
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
     }
 }

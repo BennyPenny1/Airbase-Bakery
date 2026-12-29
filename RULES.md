@@ -8,18 +8,17 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 
 `PickupScheduleService`, `OrderAmounts`, `CheckoutHolds`, `StoreCalendar`
 
-- Customers see a date when it is shown on the website, isn't a day off, and is today or later.
+- Customers see a date when it is shown on the website and is today or later.
 - Orders close when the last day to order ends (that whole day counts, by the bakery's clock), when the owner stops orders, or when it sells out. With no last day, they stay open through the pickup day.
 - Nobody needs an account to order. A **free** order does need one. So does sending a request, using a hand-picked promo, and earning points.
 - Each pickup date is its own order and payment. More orders for the same date are paid and cancelled separately, but are one handover with one confirmation code.
 - Amounts start at a bake's smallest order and go up by its set size: smallest 6 in sets of 4 is 6, 10, 14. When too few are left for the smallest order, it is sold out, and those leftovers aren't counted as "left".
-- "Most per order" is checked for each checkout. Someone can order again and get the limit again. **Owner decides.**
-- Nothing in the cart is held. Continuing to checkout holds the bakes for 20 minutes; an unpaid checkout then closes. Nothing on the page says so. **Owner decides.**
+- "Most per customer" counts everything someone ordered for the date, in any number of orders, also as a guest with the same email. Cancelling gives it back. Private pickups and custom bakes don't count.
+- Nothing in the cart is held. Continuing to checkout holds the bakes for 20 minutes; an unpaid checkout then closes. No page says so, on purpose.
 - Customers never pay more than the total they saw. If it went up, they are asked to check it first.
 - A sale belongs to a pickup date. An old sale saved on the bake itself is never charged or shown.
 - Pausing stops new lineup orders. Requests still come in, and prices already sent can still be paid. **Owner decides.**
-- The closed sign hides the whole site until the owner turns it off. Its "Reopens on" date is only words. **Owner decides.**
-- A day off stops lineup orders for that day. A private pickup can still be asked for, priced and paid. **Owner decides.**
+- The closed sign hides the whole site until its "Reopens on" day, when the site opens by itself (at midnight, by the bakery's clock), or until the owner turns it off. With TBD ticked, it only opens when the owner turns the sign off.
 
 ## Bakes
 
@@ -30,13 +29,13 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - Allergens and ingredients can be blank. Wherever a bake's allergens are shown, blank ones say "Not listed for this one. Ask me before you order." (`_Allergens`). Never say every bake lists them.
 - The Order page shows the chosen date's lineup. The full catalog is there only when no date is open.
 - The homepage shows the open date's bakes. Favorites (5 at most, picked by the owner) are there only when no date is open or orders are paused. Bakes without a photo are left out, unless none has one.
-- The homepage shows one approved review at a time, picked at random, and only to people who don't see the sign-up for alerts. **Owner decides.**
+- The homepage shows everyone one approved review at a time, picked at random, under the sign-up for alerts.
 
 ## Prices, promos and rewards
 
 `CartPricing`, `Promotions`, `Loyalty`
 
-- A lower price for buying more starts after the first N in one checkout. Adding to a paid order starts the count again. **Owner decides.**
+- A lower price for buying more starts after the first N of a bake that one customer orders for a date. What they add to a paid order keeps counting. So the newest order with a lower price has to be cancelled first.
 - One code or reward for each customer and pickup date. They can switch while adding to an order: the new one covers the whole date and the old one is paid back.
 - Promos come off after sale and bulk prices. A total under 50 cents becomes free.
 - Dollars off with steps: only the highest step reached counts. Always say what to spend, not only "up to $15 off".
@@ -45,8 +44,8 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - "Once per customer" counts paid orders since the promo's first day. A refund gives the use back.
 - The main promo's banner shows only while something it is for can be ordered.
 - Points come from what was paid, for each order, rounded down. They can be used from the pickup day, or the day after when the order can still be cancelled that day.
-- The reward is the cheapest bake of any kind in everything ordered for the date, although it is called "a free roll". **Owner decides.** Adding a cheaper bake later moves it there and charges the difference.
-- The first-order extra goes to the first order that earns points, also for someone who ordered before the program. **Owner decides.**
+- The reward is a **free bake**: the cheapest one of any kind in everything ordered for the date. Never call it a free roll. Adding a cheaper bake later moves it there and charges the difference.
+- The first-order extra goes only to someone's first paid order ever, guest orders with the same email included. Someone who ordered before the program was turned on doesn't get it.
 - Rewards already taken never expire, and still work when the program is off.
 
 ## Cancelling and refunds
@@ -54,7 +53,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 `StripeRefunds`, `PickupPlaces`
 
 - Customers cancel online until the date's last day to cancel, if it has one. After that, orders are final.
-- The owner can move that day earlier, or turn cancelling off, after people paid. Nobody is told. **Owner decides.**
+- Once someone has paid, the owner can only move that day later. Moving it earlier, or turning cancelling off, isn't allowed.
 - Paid private pickups and custom bakes can't be cancelled online. The pay page and email say to message instead. The owner can refund any paid order.
 - Guests cancel from their order's link, account holders in My orders.
 - Calling a date off refunds and emails everyone, custom orders included.
@@ -87,7 +86,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 
 `PickupReminders`, `ReminderTime`
 
-- Up to 3, all before the pickup: 1 to 5 days before at a full hour from 7 AM to 9 PM, or on the pickup day 30 minutes to 4 hours before pickup starts. Without a choice, and for guests, one goes the day before at 6 PM.
+- Up to 3, all before the pickup: 1 to 5 days before at any time from 5 AM to 10 PM, or on the pickup day 10 minutes to 6 hours before pickup starts. Without a choice, and for guests, one goes the day before at 6 PM.
 - One reminder covers everything someone picks up that day. Several due at once make one message.
 - None goes for an order placed, or a time chosen, after that time had passed. None goes once pickup has started.
 - If pickup hours can't be read as times, the pickup is taken to start at 8 AM.

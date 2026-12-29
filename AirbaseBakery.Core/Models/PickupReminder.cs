@@ -10,17 +10,19 @@ public readonly record struct ReminderTime(int DaysBefore, int Minutes)
     public const int MostDaysBefore = 5;
     public static readonly ReminderTime Usual = new(1, 18 * 60);
 
-    /// <summary>The hours to choose from on an earlier day.</summary>
-    public static readonly IReadOnlyList<int> Hours = [.. Enumerable.Range(7, 15)];
+    /// <summary>The first and last time to choose on an earlier day.</summary>
+    public static readonly TimeOnly Earliest = new(5, 0), Latest = new(22, 0);
 
-    /// <summary>How many minutes before pickup starts, on the day itself.</summary>
-    public static readonly IReadOnlyList<int> Before = [30, 60, 120, 180, 240];
+    /// <summary>The fewest and most minutes before pickup starts, on the day itself.</summary>
+    public const int Shortest = 10, Longest = 6 * 60;
 
-    public bool IsValid => DaysBefore == 0 ? Before.Contains(Minutes) : DaysBefore is > 0 and <= MostDaysBefore && Minutes % 60 == 0 && Hours.Contains(Minutes / 60);
+    public bool IsValid => DaysBefore == 0
+        ? Minutes is >= Shortest and <= Longest
+        : DaysBefore is > 0 and <= MostDaysBefore && Minutes >= Earliest.Hour * 60 && Minutes <= Latest.Hour * 60;
 
     /// <summary>When it is due on its day, by the clock at the bakery.</summary>
     public TimeOnly DueAt(TimeOnly pickupStart) =>
-        DaysBefore > 0 ? new TimeOnly(Minutes / 60, 0) : pickupStart.ToTimeSpan() > TimeSpan.FromMinutes(Minutes) ? pickupStart.AddMinutes(-Minutes) : TimeOnly.MinValue;
+        DaysBefore > 0 ? new TimeOnly(Minutes / 60, Minutes % 60) : pickupStart.ToTimeSpan() > TimeSpan.FromMinutes(Minutes) ? pickupStart.AddMinutes(-Minutes) : TimeOnly.MinValue;
 }
 
 /// <summary>

@@ -23,7 +23,7 @@ public class CalendarTests
     }
 
     [Test]
-    public async Task CalendarFeedListsClosedDaysAndPaidPickups()
+    public async Task CalendarFeedListsPaidPickups()
     {
         using var factory = new StoreFactory();
         // The feed token is created the first time the owner opens the calendar.
@@ -33,7 +33,6 @@ public class CalendarTests
         DateOnly closed = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(20);
         string token = await factory.QueryDbAsync(async db =>
         {
-            db.BlockedDates.Add(new BlockedDate { Date = closed, });
             db.Orders.Add(
                 new Order
                 {
@@ -59,8 +58,7 @@ public class CalendarTests
         string ics = await feed.Content.ReadAsStringAsync();
         ics.Should()
             .StartWith("BEGIN:VCALENDAR\r\n")
-            .And.Contain($"DTSTART;VALUE=DATE:{closed:yyyyMMdd}")
-            .And.Contain("Bakery closed")
+            .And.Contain($"DTSTART;VALUE=DATE:{closed.AddDays(1):yyyyMMdd}")
             .And.Contain(@"2× Classic\, iced")
             .And.NotContain("Unpaid cake", "only paid pickups are shown");
     }

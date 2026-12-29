@@ -35,7 +35,7 @@ public class OneDateManyOrdersTests
         await factory.WithDbAsync(async db =>
         {
             db.LoyaltyPrograms.Add(new LoyaltyProgram { IsOn = true, StartedAt = DateTimeOffset.UtcNow.AddYears(-1), PointsPerDollar = 10 });
-            db.LoyaltyRewards.Add(new LoyaltyReward { Points = 60, FreeQuantity = 1, Title = LoyaltyReward.FreeRoll });
+            db.LoyaltyRewards.Add(new LoyaltyReward { Points = 60, FreeQuantity = 1, Title = LoyaltyReward.FreeBake });
             db.PromoCodes.Add(new PromoCode { Code = "SAVE20", PercentOff = 20, CreatedAt = DateTimeOffset.UtcNow });
             db.PromoCodes.Add(new PromoCode { Code = "FIVE", AmountOffCents = 500, MinimumCents = 1000, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
@@ -280,6 +280,45 @@ public class OneDateManyOrdersTests
         await BuyAsync(cookies, 1);
 
         (await CancelAsync(middle.Id)).Succeeded.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task ALimitIsForEachCustomerNotForEachOrder()
+    {
+        await factory.WithDbAsync(db => db.PickupDayItems.ExecuteUpdateAsync(s => s.SetProperty(i => i.MaxPerOrder, 6)));
+        await BuyAsync(roll, 4);
+
+        await FluentActions.Awaiting(() => StartOrderAsync(roll, 3)).Should().ThrowAsync<ArgumentException>().WithMessage("*limited to 6*per customer*you already ordered 4*");
+        await BuyAsync(roll, 2);
+        await FluentActions.Awaiting(() => StartOrderAsync(roll, 1)).Should().ThrowAsync<ArgumentException>().WithMessage("You already have all the Classic Roll*");
+        WebUtility.HtmlDecode(await client.GetStringAsync("/Catalog")).Should().Contain("You have the most you can order").And.NotContain("Sold out");
+        (await factory.CreateBrowser().GetStringAsync("/Catalog")).Should().NotContain("You have the most you can order");
+
+        // Not as a guest with the same email either.
+        var guest = new GuestDetails("Kim", "KIM@example.com");
+        await FluentActions.Awaiting(() => UseAsync(s => s.GetRequiredService<PickupOrders>().CreateAsync(
+            Order.GuestPrefix + "2", Date, new Dictionary<int, int> { [roll] = 1 }, null, null, guest: guest))).Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Test]
+    public async Task TheLowerPriceForExtrasCountsWhatTheyAlreadyOrdered()
+    {
+        await factory.WithDbAsync(db => db.Products.Where(p => p.Id == roll).ExecuteUpdateAsync(
+            s => s.SetProperty(p => p.RollingPriceStartQuantity, 6).SetProperty(p => p.RollingAdditionalPriceCents, 300)));
+        Order first = await BuyAsync(roll, 4);
+        await client.PostFormAsync("/Catalog", new() { ["productId"] = $"{roll}", ["quantity"] = "4", ["pickupDate"] = Format.Iso(Date) }, "/Cart?handler=Add");
+        WebUtility.HtmlDecode(await client.GetStringAsync("/Cart")).Should().Contain("2 × $5.00 + 2 × $3.00");
+
+        Order second = await BuyAsync(roll, 4);
+        Order third = await BuyAsync(roll, 2);
+        (first.TotalCents, second.TotalCents, third.TotalCents).Should().Be((2000, 1600, 600));
+
+        // Nobody keeps the low price by cancelling the ones that got them there.
+        (await CancelAsync(first.Id)).Succeeded.Should().BeFalse();
+        foreach (Order order in new[] { third, second, first })
+        {
+            (await CancelAsync(order.Id)).Succeeded.Should().BeTrue();
+        }
     }
 
     /// <summary>An offer is only replaced when they pressed Switch for that very one.</summary>

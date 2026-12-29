@@ -19,6 +19,9 @@ public class RewardsModel(Loyalty loyalty, StoreDbContext db, StoreCalendar cale
 
     public List<Product> Bakes { get; private set; } = [];
     public DateOnly Today => calendar.Today;
+
+    /// <summary>Whether the extra for a first order can still be theirs.</summary>
+    public bool IsNewCustomer { get; private set; }
     public bool SignedIn => guest.AccountId is not null;
     public bool HasCart => cart.Dates.Count > 0;
 
@@ -26,7 +29,7 @@ public class RewardsModel(Loyalty loyalty, StoreDbContext db, StoreCalendar cale
     public LoyaltyReward? Next =>
         Rewards.FirstOrDefault(r => r.Points > Balance.Ready) ?? Rewards.LastOrDefault();
 
-    /// <summary>What they have ready, with free rolls counted together, and the last one, which is the one to change back.</summary>
+    /// <summary>What they have ready, with free bakes counted together, and the last one, which is the one to change back.</summary>
     public IEnumerable<(string Name, PromoCode Last)> Ready =>
         Unused.GroupBy(u => Rewards.FirstOrDefault(r => r.Id == u.RewardId))
             .SelectMany(g => g.Key is { } reward ? [(reward.Named(g.Sum(reward.CountIn)), g.Last())] : g.Select(u => (u.DisplayName, u))); // the program is off
@@ -52,6 +55,7 @@ public class RewardsModel(Loyalty loyalty, StoreDbContext db, StoreCalendar cale
         if (guest.AccountId is { } user)
         {
             Balance = await loyalty.BalanceAsync(user, cancellationToken);
+            IsNewCustomer = await loyalty.IsNewCustomerAsync(user, cancellationToken);
             History = await db.LoyaltyEntries.AsNoTracking().Where(e => e.UserId == user && e.Points != 0)
                 .OrderByDescending(e => e.Id).Take(50).ToListAsync(cancellationToken);
         }

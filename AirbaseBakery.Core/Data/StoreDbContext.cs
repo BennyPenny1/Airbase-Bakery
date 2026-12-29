@@ -16,7 +16,6 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<CommonQuestion> CommonQuestions => Set<CommonQuestion>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<StoreSettings> StoreSettings => Set<StoreSettings>();
-    public DbSet<BlockedDate> BlockedDates => Set<BlockedDate>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<StripeEvent> StripeEvents => Set<StripeEvent>();
@@ -72,7 +71,6 @@ public class StoreDbContext : IdentityDbContext
         builder.Entity<SiteCopy>().Property(c => c.Id).ValueGeneratedNever();
         builder.Entity<CommonQuestion>().HasData(CommonQuestion.StartingQuestions);
         builder.Entity<SiteTheme>().Property(t => t.Id).ValueGeneratedNever();
-        builder.Entity<BlockedDate>().HasIndex(x => x.Date).IsUnique();
         builder.Entity<Order>().HasIndex(x => x.StripePaymentIntentId).IsUnique();
         // Every order list and the live stock counts look orders up by one of these.
         builder.Entity<Order>().Property(x => x.CustomerId).HasMaxLength(450);

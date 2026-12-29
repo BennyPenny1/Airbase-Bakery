@@ -69,7 +69,7 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         [Range(1, 1000, ErrorMessage = "Enter a number from 1 to 1,000.")]
         public int? PointsPerDollar { get; set; }
 
-        [Required(ErrorMessage = "Enter how many points a free roll takes.")]
+        [Required(ErrorMessage = "Enter how many points a free bake takes.")]
         [Range(1, 1000000, ErrorMessage = "Enter 1 or more.")]
         public int? RewardPoints { get; set; }
 
@@ -151,14 +151,14 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         return RedirectToPage(new { tab = SetupTab });
     }
 
-    /// <summary>There is one reward, a free roll.</summary>
+    /// <summary>There is one reward, a free bake.</summary>
     private async Task SaveRewardAsync(int points, CancellationToken cancellationToken)
     {
         List<LoyaltyReward> saved = await db.LoyaltyRewards.ToListAsync(cancellationToken);
         LoyaltyReward? roll = saved.FirstOrDefault(r => r is { Kind: PromoKinds.FreeBake, FreeQuantity: 1, BakeIds.Count: 0, MinimumCents: null });
         if (roll is null)
         {
-            db.LoyaltyRewards.Add(roll = new LoyaltyReward { FreeQuantity = 1, Title = LoyaltyReward.FreeRoll });
+            db.LoyaltyRewards.Add(roll = new LoyaltyReward { FreeQuantity = 1, Title = LoyaltyReward.FreeBake });
         }
 
         roll.Points = points;
@@ -230,10 +230,10 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
             .Where(o => o.IsReward && o.PaymentStatus == PaymentStatuses.Paid).ToListAsync(cancellationToken);
         List<Order> counted = await db.Orders.AsNoTracking().Include(o => o.Items)
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && db.LoyaltyEntries.Any(e => e.OrderId == o.Id)).ToListAsync(cancellationToken);
-        // A free roll that moved to a cheaper bake cost less than it first took off.
+        // A free bake that moved to a cheaper bake cost less than it first took off.
         long changes = (await db.Orders.AsNoTracking().Include(o => o.Items)
             .Where(o => !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Paid && o.Items.Any(i => i.Charge != null)).ToListAsync(cancellationToken)).Sum(o => o.RewardBackCents);
-        // Several free rolls on one order are on one code.
+        // Several free bakes on one order are on one code.
         Dictionary<string, int> together = await db.PromoCodes.AsNoTracking().Where(p => p.RewardId != null && p.BuyQuantity == null && p.FreeQuantity > 1)
             .ToDictionaryAsync(p => p.Code, p => p.FreeQuantity!.Value, cancellationToken);
         Now = new Totals(

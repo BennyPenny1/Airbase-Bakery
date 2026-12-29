@@ -144,7 +144,7 @@ public class OwnerProductTests
         System.Net.WebUtility.HtmlDecode(await (await owner.PostFormAsync(wizard, day)).Content.ReadAsStringAsync()).Should().Contain(problem);
 
         day["Input.MaxTotalRolls"] = "12";
-        (await owner.PostFormAsync(wizard, day)).StatusCode.Should().Be(System.Net.HttpStatusCode.Redirect, "a most per order of 10 only means orders stop at 8");
+        (await owner.PostFormAsync(wizard, day)).StatusCode.Should().Be(System.Net.HttpStatusCode.Redirect, "a most per customer of 10 only means orders stop at 8");
     }
 
     [Test]

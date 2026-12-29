@@ -716,12 +716,16 @@
     font-size: clamp(1.6rem, 3vw, 2.6rem);
 }
 
-/* What customers say: one review, in place of the alerts */
+/* What customers say: one review */
 .ld-review {
     padding: clamp(56px, 9vh, 88px) var(--gutter);
     background: var(--color-surface);
     color: var(--color-primary);
     text-align: center;
+}
+
+.ld-review--tint {
+    background: var(--color-surface-tint);
 }
 
 .ld-review__line {

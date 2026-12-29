@@ -70,6 +70,9 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
         public bool Enabled { get; set; }
         public DateOnly? BackDate { get; set; }
 
+        /// <summary>The day isn't known yet, so the site stays closed until the owner opens it.</summary>
+        public bool DateUnknown { get; set; }
+
         [StringLength(80)]
         public string? Badge { get; set; }
 
@@ -140,14 +143,18 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
     {
         ModelState.Clear();
         TryValidateModel(Maintenance, nameof(Maintenance));
-
-        if (Maintenance.Enabled && Maintenance.BackDate is null)
+        if (Maintenance.DateUnknown)
         {
-            ModelState.AddModelError("Maintenance.BackDate", "Choose the day you expect to reopen.");
+            Maintenance.BackDate = null;
         }
-        else if (Maintenance.Enabled && Maintenance.BackDate < calendar.Today)
+
+        if (Maintenance is { Enabled: true, DateUnknown: false, BackDate: null })
         {
-            ModelState.AddModelError("Maintenance.BackDate", "That day has passed. Choose today or later.");
+            ModelState.AddModelError("Maintenance.BackDate", "Choose the day you reopen, or tick TBD.");
+        }
+        else if (Maintenance.Enabled && Maintenance.BackDate <= calendar.Today)
+        {
+            ModelState.AddModelError("Maintenance.BackDate", "Choose tomorrow or later. The site opens by itself that day.");
         }
 
         if (!ModelState.IsValid)
@@ -157,10 +164,11 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
 
         StoreSettings settings = await db.SettingsForEditAsync();
         settings.MaintenanceEnabled = Maintenance.Enabled;
-        if (Maintenance.BackDate is { } d)
+        if (Maintenance.Enabled || Maintenance.BackDate is not null)
         {
-            settings.MaintenanceBackDate = d.ToDateTime(TimeOnly.MinValue);
+            settings.MaintenanceBackDate = Maintenance.BackDate?.ToDateTime(TimeOnly.MinValue);
         }
+
         settings.MaintenanceBadge = Maintenance.Badge.TrimToNull();
         settings.MaintenanceHeading = Maintenance.Heading.TrimToNull();
         settings.MaintenanceMessage = Maintenance.Message.TrimToNull();
@@ -168,7 +176,7 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
 
         await db.SaveChangesAsync();
         TempData.Success(Maintenance.Enabled
-            ? "Your site is closed. Visitors see the sign, and you can still look around while signed in."
+            ? $"Your site is closed until {(Maintenance.BackDate is { } back ? Format.LongDate(back) : "you open it again")}. Visitors see the sign, and you can still look around while signed in."
             : "Saved. Your site is open to visitors.");
         return RedirectToPage();
     }
@@ -348,7 +356,8 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
             Maintenance = new MaintenanceInput
             {
                 Enabled = cfg.MaintenanceEnabled,
-                BackDate = DateOnly.FromDateTime(cfg.MaintenanceBackDate) is var back && back >= Today ? back : null,
+                BackDate = cfg.MaintenanceBackDate is { } day && DateOnly.FromDateTime(day) is var back && back >= Today ? back : null,
+                DateUnknown = cfg is { MaintenanceEnabled: true, MaintenanceBackDate: null },
                 Badge = cfg.MaintenanceBadge,
                 Heading = cfg.MaintenanceHeading,
                 Message = cfg.MaintenanceMessage,

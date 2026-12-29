@@ -165,7 +165,7 @@ public sealed class CartOffers(CartCookie cart, Loyalty loyalty, Promotions prom
             return (offer.Hint, null);
         }
 
-        if (pickup.Day.Items.FirstOrDefault(i => i.Product.Id == gift && !i.IsSoldOut)?.Product is not { } bake)
+        if (pickup.Day.Items.FirstOrDefault(i => i.Product.Id == gift && i.MaxOrderableQuantity > 0)?.Product is not { } bake)
         {
             return ($"{offer.Promo.GiftName} isn't available for this pickup date.", null);
         }

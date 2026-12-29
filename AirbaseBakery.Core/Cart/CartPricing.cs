@@ -16,7 +16,7 @@ public sealed record CartLine(
     int? RollingAdditionalPriceCents = null,
     int? RegularUnitPriceCents = null,
     int? RemainingStock = null,
-    int? MaxPerOrder = null)
+    int? MostPerCustomer = null)
 {
     public OrderAmounts Amounts { get; init; } = OrderAmounts.Any;
 
@@ -45,7 +45,7 @@ public sealed record CartLine(
     public long SavingsCents => Math.Max(0, RegularLineTotalCents - LineTotalCents);
     public bool IsOnSale => RegularUnitPriceCents is > 0 && UnitPriceCents < RegularUnitPriceCents.Value;
     public bool HasRollingPricing =>
-        RollingStartQuantity is >= 1 &&
+        RollingStartQuantity is not null &&
         RollingAdditionalPriceCents is > 0 &&
         RollingAdditionalPriceCents < UnitPriceCents;
 }
@@ -96,7 +96,7 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
         var unavailable = new List<int>();
         foreach ((int productId, int asked) in wanted)
         {
-            if (!offered.TryGetValue(productId, out PickupDayItemSnapshot? item) || item.IsSoldOut)
+            if (!offered.TryGetValue(productId, out PickupDayItemSnapshot? item) || item.MaxOrderableQuantity == 0)
             {
                 unavailable.Add(productId);
                 continue;
@@ -115,7 +115,7 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
                 hasRolling ? item.EffectiveRollingAdditionalPriceCents : null,
                 item.IsOnSale ? item.Product.PriceCents : null,
                 item.RemainingStock,
-                item.MostPerOrder)
+                item.MostPerCustomer)
             {
                 Amounts = item.Product.Amounts,
                 MaxOrderableQuantity = item.MaxOrderableQuantity,

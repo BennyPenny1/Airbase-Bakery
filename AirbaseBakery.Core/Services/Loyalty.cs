@@ -402,7 +402,7 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             extra.Points = isPaid ? extra.Rate ?? 0 : 0;
         }
         else if (isPaid && rules is { IsOn: true, FirstOrderPoints: > 0 } && extra is null or { Points: 0 } &&
-                 !await db.LoyaltyEntries.AnyAsync(e => e.UserId == order.CustomerId && e.OrderId != null && e.OrderId != order.Id && e.Points > 0, cancellationToken))
+                 order.SoldAt >= rules.StartedAt && await IsFirstEverAsync(db, order, cancellationToken))
         {
             if (extra is null)
             {
@@ -415,6 +415,24 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
             extra.At = order.PaidAt ?? order.CreatedAt;
             extra.SpendableOn = await ReadyOnAsync(db, order, cancellationToken);
         }
+    }
+
+    /// <summary>Whether they haven't paid for anything yet, so the extra for a first order can still be theirs.</summary>
+    public async Task<bool> IsNewCustomerAsync(string customerId, CancellationToken cancellationToken = default) =>
+        (await PaidOrdersAsync(db, customerId, cancellationToken)).Count == 0;
+
+    private static async Task<bool> IsFirstEverAsync(StoreDbContext db, Order order, CancellationToken cancellationToken) =>
+        (await PaidOrdersAsync(db, order.CustomerId, cancellationToken)).TrueForAll(o => o.Id == order.Id || o.SoldAt > order.SoldAt);
+
+    /// <summary>What they paid for, also as a guest with the same email. An order that was cancelled or free doesn't count.</summary>
+    private static async Task<List<Order>> PaidOrdersAsync(StoreDbContext db, string customerId, CancellationToken cancellationToken)
+    {
+        string? email = (await db.Users.Where(u => u.Id == customerId).Select(u => u.Email).FirstOrDefaultAsync(cancellationToken))?.ToLowerInvariant();
+        return (await db.Orders.AsNoTracking().Include(o => o.Items)
+                .Where(o => o.PaymentStatus == PaymentStatuses.Paid &&
+                            (o.CustomerId == customerId || (email != null && o.GuestEmail != null && o.GuestEmail.ToLower() == email)))
+                .ToListAsync(cancellationToken))
+            .FindAll(o => o.KeptCents > 0);
     }
 
     private static async Task GiveRewardBackAsync(StoreDbContext db, Order order, DateTimeOffset now, CancellationToken cancellationToken)

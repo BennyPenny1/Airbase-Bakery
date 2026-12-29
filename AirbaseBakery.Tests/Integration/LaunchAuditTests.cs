@@ -710,24 +710,6 @@ public class LaunchAuditTests
     }
 
     [Test]
-    public async Task DayOffIsNotOfferedToCustomers()
-    {
-        using var factory = new StoreFactory();
-        await factory.SeedProductAsync("Day off roll");
-        await factory.WithDbAsync(async db =>
-        {
-            db.BlockedDates.Add(new BlockedDate { Date = Day });
-            await db.SaveChangesAsync();
-        });
-
-        await RunAsync<PickupScheduleService>(factory, async schedule =>
-        {
-            (await schedule.GetUpcomingPickupDaysAsync()).Should().BeEmpty();
-            (await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true)).Should().ContainSingle("the owner still sees it");
-        });
-    }
-
-    [Test]
     public async Task LeftoversBelowTheSmallestOrderAreSoldOut()
     {
         using var factory = new StoreFactory();

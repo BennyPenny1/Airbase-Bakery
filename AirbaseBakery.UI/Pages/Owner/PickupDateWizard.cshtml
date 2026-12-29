@@ -56,7 +56,6 @@
                  data-taken="@string.Join(' ', Model.ExistingDates.Select(Format.Iso))"
                  data-taken-ids="@string.Join(' ', Model.ExistingIds)"
                  data-saved="@(Model.SavedDate is { } saved ? Format.Iso(saved) : null)"
-                 data-off="@string.Join(' ', Model.DaysOff.Select(Format.Iso))"
                  data-seasons="@string.Join(' ', Model.SeasonRanges.Select(r => $"{Format.Iso(r.Start)}/{Format.Iso(r.End)}/{r.Key}"))">
                 <noscript>
                     <label class="form-label" for="wiz-date-noscript">Pickup date</label>
@@ -265,7 +264,7 @@
                                        hx-get="@Url.Page("/Owner/PickupDateWizard", "Amounts", new { id = product.Id })" hx-include="closest .bake-pick__fields" hx-trigger="input delay:200ms" hx-target="#amounts-@i" hx-select="unset" hx-swap="innerHTML"/>
                             </label>
                             <label>
-                                <span>Most per order</span>
+                                <span>Most per customer</span>
                                 <input class="form-control form-control-sm" name="Input.Products[@i].MaxPerOrder" type="number" inputmode="numeric"
                                        min="1" max="100" placeholder="No limit" value="@pick.MaxPerOrder" data-wiz-max
                                        hx-get="@Url.Page("/Owner/PickupDateWizard", "Amounts", new { id = product.Id })" hx-include="closest .bake-pick__fields" hx-trigger="input delay:200ms" hx-target="#amounts-@i" hx-select="unset" hx-swap="innerHTML"/>

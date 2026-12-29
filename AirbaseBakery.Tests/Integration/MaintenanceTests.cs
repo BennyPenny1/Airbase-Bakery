@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,43 @@ public class MaintenanceTests
         using var enabled = new StoreFactory(
             new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", ["Maintenance:BackDate"] = "2020-01-01", });
 
-        (await enabled.CreateBrowser().GetStringAsync("/Maintenance")).Should().NotContain("We expect to reopen");
+        (await enabled.CreateBrowser().GetStringAsync("/Maintenance")).Should().NotContain("We reopen on").And.NotContain("TBD");
+    }
+
+    [Test]
+    public async Task TheSiteOpensByItselfOnTheDayTheOwnerChose()
+    {
+        using var factory = new StoreFactory();
+        Task CloseAsync(int days) => factory.WithDbAsync(async db =>
+        {
+            StoreSettings settings = await db.SettingsForEditAsync();
+            (settings.MaintenanceEnabled, settings.MaintenanceBackDate) = (true, DateTime.UtcNow.Date.AddDays(days));
+            await db.SaveChangesAsync();
+        });
+
+        await CloseAsync(2);
+        (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+        await CloseAsync(-1);
+        (await factory.CreateBrowser().GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task WithTheDayUnknownTheSiteStaysClosedUntilTheOwnerOpensIt()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        Task SaveAsync(string closed, string unknown) => owner.PostFormAsync("/Owner/Settings", new Dictionary<string, string>
+        {
+            ["Maintenance.Enabled"] = closed, ["Maintenance.DateUnknown"] = unknown
+        }, "/Owner/Settings?handler=SaveMaintenance");
+
+        await SaveAsync("true", "false");
+        (await factory.CreateBrowser().GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK, "it needs a day or TBD");
+        await SaveAsync("true", "true");
+        (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+        (await factory.CreateBrowser().GetStringAsync("/Maintenance")).Should().Contain("TBD");
+        await SaveAsync("false", "true");
+        (await factory.CreateBrowser().GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Test]

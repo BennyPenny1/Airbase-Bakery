@@ -151,11 +151,4 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
 
         return settings.CalendarFeedToken;
     }
-
-    public Task<List<DateOnly>> UpcomingBlockedDatesAsync(CancellationToken cancellationToken = default) =>
-        db.BlockedDates.AsNoTracking()
-            .Where(x => x.Date >= Today)
-            .OrderBy(x => x.Date)
-            .Select(x => x.Date)
-            .ToListAsync(cancellationToken);
 }

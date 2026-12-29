@@ -22,7 +22,7 @@
     int step = amounts.Sets;
     int maxOrderable = item.MaxOrderableQuantity;
     bool paused = ViewData["OrdersPaused"] is true;
-    bool canOrder = !paused && day.IsOrderable && !item.IsSoldOut;
+    bool canOrder = !paused && day.IsOrderable && maxOrderable > 0;
     int initialQty = minimum;
 
     int unitPriceCents = item.EffectiveUnitPriceCents;
@@ -135,9 +135,9 @@
                 {
                     <span class="fw-bold pickup-stock-ok">Available</span>
                 }
-                @if (item.MostPerOrder is { } most && !item.IsSoldOut)
+                @if (item.MostPerCustomer is { } most && !item.IsSoldOut)
                 {
-                    <span class="text-muted">Limit @most per order</span>
+                    <span class="text-muted">Limit @most per customer</span>
                 }
             </div>
             @if (item.RemainingStock is not null)
@@ -160,6 +160,10 @@
                 @if (minimum == rollingThreshold)
                 {
                     <span><strong>@BakeCount.Of(rollingThreshold, product.Type) for @Format.Money(item.CalculateLineTotalCents(rollingThreshold))</strong> · extras <strong>@Format.Money(rollingExtraCents) each</strong></span>
+                }
+                else if (rollingThreshold == 0)
+                {
+                    <span>More of these are <strong>@Format.Money(rollingExtraCents) each</strong>, counting what you already ordered</span>
                 }
                 else if (rollingThreshold == 1)
                 {
@@ -192,7 +196,7 @@
         {
             <div class="mt-auto pt-2">
                 <button type="button" class="m-btn m-btn--block" disabled>
-                    <span class="m-btn__label">@(paused ? "Ordering is paused" : item.IsSoldOut ? "Sold out" : day.IsOrderCutoffPassed ? "Ordering closed" : "Unavailable")</span>
+                    <span class="m-btn__label">@(paused ? "Ordering is paused" : item.IsSoldOut ? "Sold out" : day.IsOrderCutoffPassed ? "Ordering closed" : item.IsAtLimit ? "You have the most you can order" : "Unavailable")</span>
                 </button>
             </div>
         }

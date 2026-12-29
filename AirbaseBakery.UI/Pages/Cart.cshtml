@@ -146,7 +146,7 @@ else
                                 int baseQty = line.RollingStartQuantity!.Value;
                                 int extraQty = line.Quantity - baseQty;
                                 <div class="text-muted small tabular-nums">
-                                    @baseQty &times; @Format.Money(line.UnitPriceCents) + @extraQty &times; @Format.Money(line.RollingAdditionalPriceCents!.Value)
+                                    @(baseQty > 0 ? $"{baseQty} × {Format.Money(line.UnitPriceCents)} + " : null)@extraQty &times; @Format.Money(line.RollingAdditionalPriceCents!.Value)
                                 </div>
                                 <div class="cart-savings-pill mt-1 tabular-nums">
                                     Saved @Format.Money(line.SavingsCents)
@@ -159,7 +159,7 @@ else
                                     {
                                         <del class="me-1">@Format.Money(reg)</del>
                                     }
-                                    @Format.Money(line.UnitPriceCents) each@(line.Amounts.Note is { } note ? $" · {note}" : string.Empty)@(line.MaxPerOrder is > 0 ? $" · max {line.MaxPerOrder}/order" : string.Empty)
+                                    @Format.Money(line.UnitPriceCents) each@(line.Amounts.Note is { } note ? $" · {note}" : string.Empty)@(line.MostPerCustomer is > 0 ? $" · limit {line.MostPerCustomer} per customer" : string.Empty)
                                 </div>
                             }
                             <div class="cart-line-actions d-flex align-items-center gap-2 mt-2 flex-wrap">

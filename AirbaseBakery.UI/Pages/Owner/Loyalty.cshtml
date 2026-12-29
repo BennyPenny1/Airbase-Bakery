@@ -6,7 +6,7 @@
 @{
     LoyaltyProgram club = Model.Program;
     ViewData["Title"] = "Loyalty rewards";
-    ViewData["OwnerSubtitle"] = club.IsOn ? $"{club.Name} is on. Customers earn {club.PointsName} and trade them for free rolls." : club.StartedAt is null ? "Off. Customers don't see any of this yet." : $"Off. Nobody earns {club.PointsName}, but rewards customers already have still work.";
+    ViewData["OwnerSubtitle"] = club.IsOn ? $"{club.Name} is on. Customers earn {club.PointsName} and trade them for free bakes." : club.StartedAt is null ? "Off. Customers don't see any of this yet." : $"Off. Nobody earns {club.PointsName}, but rewards customers already have still work.";
     bool customersTab = Model.Tab == LoyaltyModel.CustomersTab;
 }
 <partial name="_OwnerNav"/>
@@ -146,7 +146,7 @@ else
                 <span asp-validation-for="Setup.PointsPerDollar" class="text-danger small"></span>
             </div>
             <div class="col-sm-6">
-                <label class="form-label" asp-for="Setup.RewardPoints">A free roll takes</label>
+                <label class="form-label" asp-for="Setup.RewardPoints">A free bake takes</label>
                 <div class="input-group">
                     <input class="form-control tabular-nums" asp-for="Setup.RewardPoints" type="number" min="1" max="1000000"/>
                     <span class="input-group-text text-break">@club.PointsName</span>
@@ -176,7 +176,7 @@ else
                     <span asp-validation-for="Setup.PointsName" class="text-danger small"></span>
                 </div>
                 <div class="col-sm-6">
-                    <label class="form-label" asp-for="Setup.FirstOrderPoints">Extra on a first order</label>
+                    <label class="form-label" asp-for="Setup.FirstOrderPoints">Extra on someone's first order ever</label>
                     <input class="form-control tabular-nums" asp-for="Setup.FirstOrderPoints" type="number" min="0" max="100000" placeholder="None"/>
                     <span asp-validation-for="Setup.FirstOrderPoints" class="text-danger small"></span>
                 </div>

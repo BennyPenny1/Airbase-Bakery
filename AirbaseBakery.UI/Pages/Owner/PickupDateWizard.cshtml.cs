@@ -33,7 +33,6 @@ public class PickupDateWizardModel(
     public EmailPhotos Photos => EmailPhotos.Of(nameof(Input), Input.SelectedHeroImage, CatalogProducts);
     public List<DateOnly> ExistingDates { get; private set; } = [];
     public List<int> ExistingIds { get; private set; } = [];
-    public List<DateOnly> DaysOff { get; private set; } = [];
 
     /// <summary>The earlier date a new one was filled in from.</summary>
     public PickupDay? CopiedFrom { get; private set; }
@@ -277,7 +276,7 @@ public class PickupDateWizardModel(
 
     private SeasonCalendar seasonDates = SeasonCalendar.Usual;
 
-    private bool IsFree(DateOnly date) => !ExistingDates.Contains(date) && !DaysOff.Contains(date);
+    private bool IsFree(DateOnly date) => !ExistingDates.Contains(date);
 
     /// <summary>A later year is a typing mistake.</summary>
     private const int LastYear = 2100;
@@ -333,7 +332,7 @@ public class PickupDateWizardModel(
             : NotFound();
     }
 
-    /// <summary>A bake's own limit has to sell out exactly. The most per order doesn't: orders stop at the last step before it.</summary>
+    /// <summary>A bake's own limit has to sell out exactly. The most per customer doesn't: orders stop at the last step before it.</summary>
     private static string? WrongLimit(Product product, int? stock, int? perOrder) =>
         product.Amounts.Most(stock, perOrder) == 0 ? product.Amounts.InWords(stock, perOrder)
         : stock is { } made && OrderAmounts.InsteadOfTotal(made, [new(product.Amounts, perOrder, null)]) is { } instead ? $"Orders can't add up to {made}. Make {instead}."
@@ -437,11 +436,6 @@ public class PickupDateWizardModel(
                 ModelState.AddModelError("Input.Date", "You already have a pickup on that day. Edit that one instead.");
             }
 
-            if (Input.Date != SavedDate && DaysOff.Contains(Input.Date.Value))
-            {
-                ModelState.AddModelError("Input.Date", $"{Format.LongDate(Input.Date.Value)} is a day off. Pick another day, or reopen it on the calendar first.");
-            }
-
             if (Input.Id is int movingId)
             {
                 DateOnly? oldDate = await db.PickupDays.Where(d => d.Id == movingId).Select(d => (DateOnly?)d.Date).FirstOrDefaultAsync();
@@ -471,7 +465,17 @@ public class PickupDateWizardModel(
                 ModelState.AddModelError("Input.OrderCutoffDate", "The last day to order must be on or before the pickup day.");
             }
 
-            if (Input.FreeRefundDeadlineDate is { } refundDeadline)
+            // What people were told when they paid stays true.
+            if (Input.Id is { } datedId &&
+                await db.PickupDays.Where(d => d.Id == datedId).Select(d => d.FreeRefundDeadlineDate).FirstOrDefaultAsync() is { } promised &&
+                promised >= Today && !(Input.FreeRefundDeadlineDate >= promised) &&
+                await db.Orders.AnyAsync(o => o.PickupDate == SavedDate && !o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Paid))
+            {
+                ModelState.AddModelError(
+                    "Input.FreeRefundDeadlineDate",
+                    $"Someone already paid and was told they can cancel until {Format.LongDate(promised)}. Choose that day or later. To close orders sooner, stop them from Pickup dates.");
+            }
+            else if (Input.FreeRefundDeadlineDate is { } refundDeadline)
             {
                 if (refundDeadline > Input.Date.Value)
                 {
@@ -797,7 +801,6 @@ public class PickupDateWizardModel(
             SavedProductIds = [.. await db.PickupDayItems.Where(i => i.PickupDayId == editing).Select(i => i.ProductId).ToListAsync()];
         }
 
-        DaysOff = await calendar.UpcomingBlockedDatesAsync();
         seasonDates = await calendar.GetSeasonsAsync();
         SeasonRanges = Seasons.All
             .SelectMany(season =>

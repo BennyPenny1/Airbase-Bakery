@@ -37,11 +37,6 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
     {
         DateOnly today = calendar.Today;
         DateOnly from = today.AddDays(-DaysBack), to = today.AddDays(DaysAhead);
-        List<DateOnly> closed = await db.BlockedDates.AsNoTracking()
-            .Where(d => d.Date >= from && d.Date <= to)
-            .OrderBy(d => d.Date)
-            .Select(d => d.Date)
-            .ToListAsync(cancellationToken);
         List<Order> orders = await db.Orders.AsNoTracking()
             .Include(o => o.Items)
             .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= from && o.PickupDate <= to)
@@ -65,18 +60,6 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
         Line("X-WR-CALNAME:Airbase Bakery");
         Line("X-PUBLISHED-TTL:PT1H");
         Line("REFRESH-INTERVAL;VALUE=DURATION:PT1H");
-
-        foreach (DateOnly day in closed)
-        {
-            Event(
-                Line,
-                $"closed-{day:yyyyMMdd}@airbasebakery",
-                stamp,
-                day,
-                "Bakery closed (no pickups)",
-                null,
-                "TRANSPARENT");
-        }
 
         foreach (Order order in orders)
         {

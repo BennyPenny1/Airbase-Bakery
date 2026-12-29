@@ -356,7 +356,7 @@
     </div>
 </section>
 
-<!-- Band 4: Drop Alerts, or one review for a customer who already gets them (Surface Parchment Ground) -->
+<!-- Band 4: Drop Alerts, for anyone who doesn't get them yet (Surface Parchment Ground) -->
 @if (askForAlerts)
 {
 <section id="refills" class="refills" aria-label="Pickup alerts">
@@ -421,9 +421,11 @@
     </div>
 </section>
 }
-else if (Model.Review is { } review)
+
+<!-- One review. Tinted after the alerts, so the two parchment bands stay apart -->
+@if (Model.Review is { } review)
 {
-<section class="ld-review" aria-labelledby="review-heading">
+<section class="ld-review @(askForAlerts ? "ld-review--tint" : null)" aria-labelledby="review-heading">
     <h2 id="review-heading" class="visually-hidden">What customers say</h2>
     <div class="ld-review__line" aria-hidden="true">
         <span class="ld-review__rule" data-8b-motion="rule"></span>

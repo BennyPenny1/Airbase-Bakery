@@ -45,11 +45,7 @@ public class OneRuleTests
     {
         "sign" => SettingsAsync(s => s.MaintenanceEnabled = true),
         "pause" => SettingsAsync(s => s.OrdersPaused = true),
-        _ => factory.WithDbAsync(async db =>
-        {
-            db.BlockedDates.Add(new BlockedDate { Date = Day });
-            await db.SaveChangesAsync();
-        })
+        _ => factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.IsPublished, false)))
     };
 
     private Task SubscribeAsync() => factory.WithDbAsync(async db =>
@@ -78,7 +74,7 @@ public class OneRuleTests
 
     [TestCase("sign", "the closed sign is up")]
     [TestCase("pause", "orders are paused")]
-    [TestCase("day off", "nobody can order for Thursday, January 1")]
+    [TestCase("hidden", "nobody can order for Thursday, January 1")]
     public async Task NobodyIsEmailedAboutADateTheyCannotOrderFor(string how, string why)
     {
         await SubscribeAsync();
@@ -345,7 +341,7 @@ public class OneRuleTests
 
         string html = System.Net.WebUtility.HtmlDecode(System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("html").GetString()!);
         html.Should().Contain("Come by.").And.Contain("Front gate").And.Contain("Order by").And.Contain("Classic roll").And.Contain("you signed up for news and offers")
-            .And.NotContain("per order").And.NotContain("Look for the blue car.", "finding the place comes with an order");
+            .And.NotContain("per customer").And.NotContain("Look for the blue car.", "finding the place comes with an order");
         html.Contains("24 available").Should().Be(newDate, "a bake without a limit says nothing about one");
         (await factory.QueryDbAsync(db => db.PickupDays.CountAsync())).Should().Be(1, "looking saves nothing");
     }

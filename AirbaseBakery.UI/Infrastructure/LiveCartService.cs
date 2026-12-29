@@ -115,7 +115,7 @@ public sealed class LiveCartService(
         return new LiveCart(pickups.OrderBy(p => p.Date).ToList(), upcoming, changed);
     }
 
-    /// <summary>Which bakes other customers got first, by name. Null when that isn't why the cart changed.</summary>
+    /// <summary>Which bakes other customers got first, or this one has all of, by name. Null when that isn't why the cart changed.</summary>
     private static string? Gone(PickupDaySnapshot day, IReadOnlyDictionary<int, int> wanted, IReadOnlyList<CartLine> kept)
     {
         string date = Format.Date(day.PickupDay.Date);
@@ -128,6 +128,7 @@ public sealed class LiveCartService(
 
         said.AddRange(kept.Where(l => l.RemainingStock < wanted.GetValueOrDefault(l.ProductId))
             .Select(l => $"Sorry, someone beat you to some of the {l.Name}. Only {l.Quantity} left for {date}."));
+        said.AddRange(day.Items.Where(i => i.IsAtLimit && wanted.ContainsKey(i.Product.Id)).Select(i => PickupScheduleService.AtLimit(i, day.PickupDay.Date)));
         return said.Count == 0 ? null : string.Join(" ", said.Append("Your cart is updated, and you haven't been charged."));
     }
 

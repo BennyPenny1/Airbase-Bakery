@@ -316,45 +316,4 @@ public class OwnerOrderTests
         (await client.GetStringAsync("/Owner/Orders")).Should()
             .NotContain("guest@example.com", "requests have their own page");
     }
-
-    [Test]
-    public async Task BlockingOverlappingRangesClosesEachDayOnce()
-    {
-        using var factory = new StoreFactory();
-        HttpClient client = await factory.CreateOwnerBrowserAsync();
-
-        await BlockAsync(client, "2099-01-02", "2099-01-04");
-        await BlockAsync(client, "2099-01-03");
-
-        List<BlockedDate> blocked =
-            await factory.QueryDbAsync(db => db.BlockedDates.OrderBy(d => d.Date).ToListAsync());
-        blocked.Select(d => d.Date)
-            .Should()
-            .Equal(new DateOnly(2099, 1, 2), new DateOnly(2099, 1, 3), new DateOnly(2099, 1, 4));
-    }
-
-    [Test]
-    public async Task ReopeningADayRemovesOnlyThatDay()
-    {
-        using var factory = new StoreFactory();
-        HttpClient client = await factory.CreateOwnerBrowserAsync();
-        await BlockAsync(client, "2099-01-02", "2099-01-04");
-        BlockedDate first = await factory.QueryDbAsync(db => db.BlockedDates.OrderBy(d => d.Date).FirstAsync());
-
-        await client.PostEmptyFormAsync("/Owner/Calendar", $"/Owner/Calendar?handler=Reopen&id={first.Id}");
-
-        (await factory.QueryDbAsync(db => db.BlockedDates.Select(d => d.Date).ToListAsync())).Should()
-            .BeEquivalentTo([new DateOnly(2099, 1, 3), new DateOnly(2099, 1, 4),]);
-    }
-
-    private static Task<HttpResponseMessage> BlockAsync(HttpClient client, string from, string? to = null)
-    {
-        var fields = new Dictionary<string, string> { ["From"] = from, };
-        if (to is not null)
-        {
-            fields["To"] = to;
-        }
-
-        return client.PostFormAsync("/Owner/Calendar", fields, "/Owner/Calendar?handler=Block");
-    }
 }

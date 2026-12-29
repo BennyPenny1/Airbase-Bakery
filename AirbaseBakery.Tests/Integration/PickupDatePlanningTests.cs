@@ -111,25 +111,6 @@ public class PickupDatePlanningTests
     }
 
     [Test]
-    public async Task ADayOffCannotBeOpened()
-    {
-        using var factory = new StoreFactory();
-        int rollId = await factory.SeedProductAsync("Classic Roll", 500, schedule: false);
-        DateOnly day = Today.AddDays(10);
-        await factory.WithDbAsync(async db =>
-        {
-            db.BlockedDates.Add(new BlockedDate { Date = day });
-            await db.SaveChangesAsync();
-        });
-        HttpClient owner = await factory.CreateOwnerBrowserAsync();
-
-        using HttpResponseMessage response = await owner.PostFormAsync(Wizard, Form(day, rollId));
-
-        (await response.Content.ReadAsStringAsync()).Should().Contain("is a day off");
-        (await factory.QueryDbAsync(db => db.PickupDays.CountAsync())).Should().Be(0);
-    }
-
-    [Test]
     public async Task ADateWithPaidOrdersKeepsItsDay()
     {
         using var factory = new StoreFactory();

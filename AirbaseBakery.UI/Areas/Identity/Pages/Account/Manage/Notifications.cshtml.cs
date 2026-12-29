@@ -35,13 +35,16 @@ public class NotificationsModel(
     [BindProperty]
     public List<int> RemindDay { get; set; } = [];
 
-    /// <summary>The hour, for a reminder on an earlier day.</summary>
+    /// <summary>For a reminder on an earlier day.</summary>
     [BindProperty]
-    public List<int> RemindHour { get; set; } = [];
+    public List<TimeOnly> RemindTime { get; set; } = [];
 
-    /// <summary>The minutes before pickup starts, for one on the day itself.</summary>
+    /// <summary>How long before pickup starts, for one on the day itself.</summary>
     [BindProperty]
-    public List<int> RemindBefore { get; set; } = [];
+    public List<int> RemindHours { get; set; } = [];
+
+    [BindProperty]
+    public List<int> RemindMinutes { get; set; } = [];
 
     public IReadOnlyList<ReminderTime> Times { get; private set; } = [];
 
@@ -80,13 +83,13 @@ public class NotificationsModel(
             return NotFound();
         }
 
-        if (RemindHour.Count != RemindDay.Count || RemindBefore.Count != RemindDay.Count)
+        if (RemindTime.Count != RemindDay.Count || RemindHours.Count != RemindDay.Count || RemindMinutes.Count != RemindDay.Count)
         {
             return BadRequest();
         }
 
         List<ReminderTime> times = HasReminderList
-            ? RemindDay.Select((day, i) => new ReminderTime(day, day == 0 ? RemindBefore[i] : RemindHour[i] * 60)).Distinct().ToList()
+            ? RemindDay.Select((day, i) => new ReminderTime(day, day == 0 ? RemindHours[i] * 60 + RemindMinutes[i] : RemindTime[i].Hour * 60 + RemindTime[i].Minute)).Distinct().ToList()
             : (await reminders.ChoiceAsync(user.Id)).Times;
         var choice = new PickupReminderChoice
         {
