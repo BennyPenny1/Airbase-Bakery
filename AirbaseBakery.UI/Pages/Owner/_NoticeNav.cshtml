@@ -1,6 +1,5 @@
 @model bool
 @* Model: true on the tab for what the owner gets. *@
-<nav class="segmented-control mb-4" aria-label="Notifications">
-    <a class="seg-btn @(!Model ? "active" : null)" aria-current="@(!Model ? "page" : null)" asp-page="/Owner/Emails">Write to customers</a>
-    <a class="seg-btn @(Model ? "active" : null)" aria-current="@(Model ? "page" : null)" asp-page="/Owner/Notifications">What you get</a>
-</nav>
+<partial name="Partials/_PageTabs" model="@(new PageTabs("Notifications",
+    new PageTab("Write to customers", Url.Page("/Owner/Emails"), !Model),
+    new PageTab("What you get", Url.Page("/Owner/Notifications"), Model)))"/>

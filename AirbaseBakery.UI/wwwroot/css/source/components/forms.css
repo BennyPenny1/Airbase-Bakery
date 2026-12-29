@@ -226,66 +226,6 @@
     }
 }
 
-.account-sidebar {
-    background: var(--color-surface);
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: 0px;
-    padding: 1.75rem 1.4rem 1.65rem;
-}
-
-.account-nav-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.9rem;
-}
-
-.account-nav-heading {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    color: var(--color-secondary);
-    margin: 0 0 0.15rem;
-    padding-bottom: 0.35rem;
-    border-bottom: var(--hairline) solid var(--color-primary);
-}
-
-.account-nav-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.65rem;
-    padding: 0.1rem 0 0.25rem;
-    border-radius: 0px;
-    color: var(--color-primary);
-    text-decoration: none;
-    font-family: var(--font-2);
-    font-weight: 500;
-    font-size: 0.8125rem;
-    letter-spacing: 0.1em;
-    line-height: 1.35;
-    text-transform: uppercase;
-    border: 0;
-    background-size: 0 var(--hairline);
-    align-self: flex-start;
-}
-
-.account-nav-link:hover {
-    background-size: 100% var(--hairline);
-    color: var(--color-primary);
-    animation: none;
-}
-
-.account-nav-link.active {
-    background-color: transparent;
-    color: var(--color-secondary);
-    font-weight: 700;
-    background-size: 100% var(--hairline);
-}
-
-.account-nav-link .icon {
-    color: currentColor;
-    flex: none;
-}
-
 .account-pref-card,
 .register-notify-card {
     padding: 1rem 1.25rem;
@@ -926,22 +866,6 @@ body:has(.sticky-bag-bar) .ld-inline-bar {
 
 .text-body {
     color: var(--color-primary) !important;
-}
-
-@media (max-width: 767.98px) {
-    .account-nav-list {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .account-nav-heading {
-        grid-column: 1 / -1;
-    }
-
-    .account-nav-link {
-        min-height: 40px;
-        align-items: center;
-    }
 }
 
 .account-panel .btn,

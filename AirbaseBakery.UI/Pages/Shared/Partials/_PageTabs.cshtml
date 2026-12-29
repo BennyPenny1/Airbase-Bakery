@@ -1,0 +1,14 @@
+@model PageTabs
+@* The one row of tabs, on owner and customer pages alike. *@
+<nav class="segmented-control mb-4" aria-label="@Model.Label">
+    @foreach (PageTab tab in Model.Tabs)
+    {
+        <a class="seg-btn @(tab.IsCurrent ? "active" : null)" href="@tab.Url" aria-current="@(tab.IsCurrent ? "page" : null)">
+            @tab.Text
+            @if (tab.Count > 0)
+            {
+                <span class="pipeline-tab-count @tab.CountStyle tabular-nums">@tab.Count</span>
+            }
+        </a>
+    }
+</nav>

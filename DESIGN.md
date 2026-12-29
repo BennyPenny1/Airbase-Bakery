@@ -154,7 +154,7 @@ A table that can grow long, or that is worth sorting, is a **data grid**: 10 row
 
 The sorted heading and the biggest bar are cinnamon, the other bars navy, and that column's numbers are bold. Write money and percentages with `DataGrid.Amount` and `DataGrid.Percent`: below zero they get a minus and turn red. A cost column uses `DataGrid.Cost`, so money that went out always looks that way, and costs are red in the month graph too. Nothing else in the table competes with them. Don't add a dropdown that sorts too, or a choice the page already offers, such as the dates.
 
-Views of one page are switched with `.segmented-control`, joined boxes with the open one filled in navy, even when there are only two. To switch between a graph and a table in one card, use its buttons with `data-views`, `data-view-button` and `data-view` (see "Month by month" on Financials). Links and separate buttons are for going somewhere or doing something. Two things that don't belong together get their own pages instead of a switch.
+Views of one page, and the pages of one section such as the account settings, are switched with `Partials/_PageTabs`: joined boxes with the open one filled in navy, even when there are only two. Never give a section a second side menu. To switch between a graph and a table in one card, use its buttons with `data-views`, `data-view-button` and `data-view` (see "Month by month" on Financials). Links and separate buttons are for going somewhere or doing something. Two things that don't belong together get their own pages instead of a switch.
 
 ## Elevation & Depth
 

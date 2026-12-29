@@ -10,56 +10,15 @@
 }
 <partial name="_OwnerNav"/>
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <nav class="segmented-control" aria-label="Requests by stage">
-        <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabNew ? "active" : null)"
-           asp-page="/Owner/CustomRequests"
-           asp-route-tab="@CustomRequestsModel.TabNew">
-            New
-            @if (Model.NewCount > 0)
-            {
-                <span class="pipeline-tab-count tabular-nums">@Model.NewCount</span>
-            }
-        </a>
-        <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabTally ? "active" : null)"
-           asp-page="/Owner/CustomRequests"
-           asp-route-tab="@CustomRequestsModel.TabTally">
-            Bake requests
-            @if (Model.TallyCount > 0)
-            {
-                <span class="pipeline-tab-count tabular-nums">@Model.TallyCount</span>
-            }
-        </a>
-        <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabQuoted ? "active" : null)"
-           asp-page="/Owner/CustomRequests"
-           asp-route-tab="@CustomRequestsModel.TabQuoted">
-            Waiting for payment
-            @if (Model.QuotedCount > 0)
-            {
-                <span class="pipeline-tab-count tabular-nums">@Model.QuotedCount</span>
-            }
-        </a>
-        <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabPaid ? "active" : null)"
-           asp-page="/Owner/CustomRequests"
-           asp-route-tab="@CustomRequestsModel.TabPaid">
-            Paid
-            @if (Model.PaidCount > 0)
-            {
-                <span class="pipeline-tab-count is-sage tabular-nums">@Model.PaidCount</span>
-            }
-        </a>
-        <a class="seg-btn @(Model.ActiveTab == CustomRequestsModel.TabClosed ? "active" : null)"
-           asp-page="/Owner/CustomRequests"
-           asp-route-tab="@CustomRequestsModel.TabClosed">
-            Closed
-            @if (Model.ClosedCount > 0)
-            {
-                <span class="pipeline-tab-count is-muted tabular-nums">@Model.ClosedCount</span>
-            }
-        </a>
-    </nav>
-
-</div>
+@{
+    PageTab Tab(string text, string tab, int count, string? style = null) => new(text, Url.Page("/Owner/CustomRequests", new { tab }), Model.ActiveTab == tab, count, style);
+}
+<partial name="Partials/_PageTabs" model="@(new PageTabs("Requests by stage",
+    Tab("New", CustomRequestsModel.TabNew, Model.NewCount),
+    Tab("Bake requests", CustomRequestsModel.TabTally, Model.TallyCount),
+    Tab("Waiting for payment", CustomRequestsModel.TabQuoted, Model.QuotedCount),
+    Tab("Paid", CustomRequestsModel.TabPaid, Model.PaidCount, "is-sage"),
+    Tab("Closed", CustomRequestsModel.TabClosed, Model.ClosedCount, "is-muted")))"/>
 
 @if (Model.ActiveTab == CustomRequestsModel.TabTally)
 {

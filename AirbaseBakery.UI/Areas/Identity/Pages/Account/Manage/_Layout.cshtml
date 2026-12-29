@@ -29,17 +29,9 @@
     }
 </div>
 
-<div class="row g-4 align-items-start">
-    <div class="col-md-4 col-lg-3">
-        <div class="account-sidebar">
-            <partial name="_ManageNav"/>
-        </div>
-    </div>
-    <div class="col-md-8 col-lg-9">
-        <div class="panel account-panel">
-            @RenderBody()
-        </div>
-    </div>
+<partial name="_ManageNav"/>
+<div class="panel account-panel">
+    @RenderBody()
 </div>
 
 @section Scripts {

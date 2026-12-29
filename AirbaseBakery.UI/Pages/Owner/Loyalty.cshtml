@@ -11,10 +11,9 @@
 }
 <partial name="_OwnerNav"/>
 
-<nav class="segmented-control mb-4" aria-label="Loyalty rewards">
-    <a class="seg-btn @(customersTab ? null : "active")" aria-current="@(customersTab ? null : "page")" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.SetupTab">Setup</a>
-    <a class="seg-btn @(customersTab ? "active" : null)" aria-current="@(customersTab ? "page" : null)" asp-page="/Owner/Loyalty" asp-route-tab="@LoyaltyModel.CustomersTab">Customers</a>
-</nav>
+<partial name="Partials/_PageTabs" model="@(new PageTabs("Loyalty rewards",
+    new PageTab("Setup", Url.Page("/Owner/Loyalty", new { tab = LoyaltyModel.SetupTab }), !customersTab),
+    new PageTab("Customers", Url.Page("/Owner/Loyalty", new { tab = LoyaltyModel.CustomersTab }), customersTab)))"/>
 
 @if (customersTab && Model.Now.Members + Model.Now.Used > 0)
 {

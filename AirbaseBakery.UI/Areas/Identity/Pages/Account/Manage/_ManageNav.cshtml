@@ -1,36 +1,12 @@
 @using AirbaseBakery.Core.Security
-@using Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Manage.Internal
+@using AirbaseBakery.UI.ViewModels
 @{
-    bool isNotifications = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Account/Manage/Notifications", StringComparison.OrdinalIgnoreCase);
-    bool isTwoStep = string.Equals(ViewContext.RouteData.Values["page"] as string, "/Account/Manage/TwoStep", StringComparison.OrdinalIgnoreCase);
-}
-<nav class="account-nav-list" aria-label="Account settings">
-    <p class="account-nav-heading m-text-3">Account</p>
-    <a class="account-nav-link m-link m-text-4 @ManageNavPages.IndexNavClass(ViewContext)" id="profile" asp-page="./Index">
-        <icon name="users" size="16"/>
-        <span>Profile</span>
-    </a>
-    <a class="account-nav-link m-link m-text-4 @ManageNavPages.EmailNavClass(ViewContext)" id="email" asp-page="./Email">
-        <icon name="mail" size="16"/>
-        <span>Email</span>
-    </a>
-    @if (!User.IsInRole(Roles.Owner))
+    string current = (ViewContext.RouteData.Values["page"] as string ?? string.Empty).Split('/')[^1];
+    PageTab Tab(string text, string page) => new(text, Url.Page($"./{page}"), current == page || current == "DeletePersonalData" && page == "PersonalData");
+    List<PageTab> tabs = [Tab("Profile", "Index"), Tab("Email", "Email"), Tab("Notifications", "Notifications"), Tab("Password", "ChangePassword"), Tab("Two-step sign-in", "TwoStep"), Tab("Your data", "PersonalData")];
+    if (User.IsInRole(Roles.Owner))
     {
-        <a class="account-nav-link m-link m-text-4 @(isNotifications ? "active" : null)" id="notifications" asp-page="./Notifications">
-            <icon name="bell" size="16"/>
-            <span>Notifications</span>
-        </a>
+        tabs.RemoveAt(2); // hers are in the owner's menu
     }
-    <a class="account-nav-link m-link m-text-4 @ManageNavPages.ChangePasswordNavClass(ViewContext)" id="change-password" asp-page="./ChangePassword">
-        <icon name="lock" size="16"/>
-        <span>Password</span>
-    </a>
-    <a class="account-nav-link m-link m-text-4 @(isTwoStep ? "active" : null)" id="two-step" asp-page="./TwoStep">
-        <icon name="lock" size="16"/>
-        <span>Two-step sign-in</span>
-    </a>
-    <a class="account-nav-link m-link m-text-4 @ManageNavPages.PersonalDataNavClass(ViewContext)" id="personal-data" asp-page="./PersonalData">
-        <icon name="download" size="16"/>
-        <span>Your data</span>
-    </a>
-</nav>
+}
+<partial name="Partials/_PageTabs" model="@(new PageTabs("Account settings", tabs))"/>
