@@ -30,7 +30,7 @@
         <form method="post" asp-page-handler="Pause" class="panel h-100">
             <h2 class="h4">@(Model.OrdersPaused ? "Orders are paused" : "Need a break?")</h2>
             <p class="text-muted">
-                @(Model.OrdersPaused ? "No new lineup orders until you start again. Prices you've sent can still be paid." : "Stop orders from the lineup until you turn them back on. Orders you already have aren't touched.")
+                @(Model.OrdersPaused ? "Nobody can order for any pickup date until you start again. Requests still come in, and prices you've sent can still be paid." : "Stop new orders for every pickup date until you start again. Requests still come in.")
             </p>
             <input type="hidden" name="OrdersPaused" value="@(Model.OrdersPaused ? "false" : "true")"/>
             @if (Model.OrdersPaused)

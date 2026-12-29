@@ -17,7 +17,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - Nothing in the cart is held. Continuing to checkout holds the bakes for 20 minutes; an unpaid checkout then closes. No page says so, on purpose.
 - Customers never pay more than the total they saw. If it went up, they are asked to check it first.
 - A sale belongs to a pickup date. An old sale saved on the bake itself is never charged or shown.
-- Pausing stops new lineup orders. Requests still come in, and prices already sent can still be paid. **Owner decides.**
+- Pausing stops new orders for every pickup date. Requests still come in, and prices already sent can still be paid. **Owner decides.**
 - The closed sign hides the whole site until its "Reopens on" day, when the site opens by itself (at midnight, by the bakery's clock), or until the owner turns it off. With TBD ticked, it only opens when the owner turns the sign off.
 
 ## Bakes
