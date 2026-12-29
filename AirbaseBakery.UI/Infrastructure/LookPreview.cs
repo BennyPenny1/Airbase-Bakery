@@ -6,6 +6,7 @@ namespace AirbaseBakery.UI.Infrastructure;
 /// <param name="Noun">"season" or "theme".</param>
 /// <param name="Field">The name of the choice in the address.</param>
 /// <param name="Action">Where a choice is sent.</param>
+/// <param name="ReplaceQuestion">Asked before the choice replaces what the site has now, if that would be lost.</param>
 /// <param name="ReturnUrl">The page being looked at, when <paramref name="Action"/> is somewhere else.</param>
 public sealed record LookPreview(
     string Noun,
@@ -14,7 +15,8 @@ public sealed record LookPreview(
     string? ReturnUrl,
     string BackUrl,
     string CurrentKey,
-    IReadOnlyList<(string Key, string Name)> Options)
+    IReadOnlyList<(string Key, string Name)> Options,
+    string? ReplaceQuestion = null)
 {
     public bool IsTheme => Noun == "theme";
 
@@ -44,7 +46,8 @@ public sealed record LookPreview(
         {
             return new LookPreview(
                 "theme", "palette", "/theme-preview", path + request.QueryString, "/theme-preview/stop", palette.Key,
-                (await themes.GetPalettesAsync()).Select(p => (p.Key, p.Name)).ToList());
+                (await themes.GetPalettesAsync()).Select(p => (p.Key, p.Name)).ToList(),
+                await themes.ReplaceQuestionAsync());
         }
 
         return null;

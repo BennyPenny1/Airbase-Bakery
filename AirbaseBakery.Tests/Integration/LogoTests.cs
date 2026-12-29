@@ -51,28 +51,50 @@ public class LogoTests
         await SaveAsync(owner, ("WideLogoFile", SKColors.Lime));
         string picture = (await factory.QueryDbAsync(db => db.SiteThemes.SingleAsync())).WideLogoImagePath!;
 
-        Dictionary<string, string> form = Colors();
-        form["Input.RemoveWideLogo"] = "true";
-        await owner.PostFormAsync(ThemePage, form, ThemePage + "?handler=Save");
+        await owner.PostFormAsync(ThemePage, new() { ["Input.RemoveWideLogo"] = "true" }, ThemePage + "?handler=SaveLogos");
 
         (await factory.QueryDbAsync(db => db.SiteThemes.SingleAsync())).WideLogoImagePath.Should().BeNull();
         (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("#brand-wings");
         (await owner.GetAsync($"/media/{picture}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    private static Dictionary<string, string> Colors() => new()
+    [Test]
+    public async Task ColorsAndLogosAreSavedApart()
     {
-        ["Input.PrimaryColor"] = "#1B2F4B", ["Input.SurfaceColor"] = "#FBF6EC", ["Input.AccentColor"] = "#A34E24"
-    };
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await owner.PostFormAsync(ThemePage, new()
+        {
+            ["Input.PrimaryColor"] = "#2C1E16", ["Input.SurfaceColor"] = "#FAF6F0", ["Input.AccentColor"] = "#9E5226"
+        }, ThemePage + "?handler=SaveColors");
+        await SaveAsync(owner, ("LogoFile", SKColors.Red));
+
+        SiteTheme theme = await factory.QueryDbAsync(db => db.SiteThemes.SingleAsync());
+        theme.PrimaryColor.Should().Be("#2C1E16", "saving a logo leaves the colors alone");
+        string logo = theme.LogoImagePath!;
+
+        await owner.PostFormAsync(ThemePage, new()
+        {
+            ["Input.PrimaryColor"] = "#1F3B2F", ["Input.SurfaceColor"] = "#FBF6EC", ["Input.AccentColor"] = "#A3282F"
+        }, ThemePage + "?handler=SaveColors");
+        theme = await factory.QueryDbAsync(db => db.SiteThemes.SingleAsync());
+        theme.PrimaryColor.Should().Be("#1F3B2F");
+        theme.LogoImagePath.Should().Be(logo, "saving colors leaves the logos alone");
+
+        // A picture that can't be used is refused beside the logos, with the site's colors still shown.
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent(await owner.TokenAsync(ThemePage)), "__RequestVerificationToken");
+        form.Add(new ByteArrayContent("not a picture"u8.ToArray()), "Input.LogoFile", "logo.png");
+        using HttpResponseMessage refused = await owner.PostAsync(ThemePage + "?handler=SaveLogos", form);
+        string page = await refused.Content.ReadAsStringAsync();
+        page[page.IndexOf("id=\"logos-form\"", StringComparison.Ordinal)..].Should().Contain("validation-summary-errors");
+        page[..page.IndexOf("id=\"logos-form\"", StringComparison.Ordinal)].Should()
+            .NotContain("validation-summary-errors").And.Contain("name=\"Input.PrimaryColor\" value=\"#1F3B2F\"");
+    }
 
     private static async Task SaveAsync(HttpClient owner, params (string Field, SKColor Color)[] files)
     {
         using var form = new MultipartFormDataContent();
-        foreach ((string name, string value) in Colors())
-        {
-            form.Add(new StringContent(value), name);
-        }
-
         form.Add(new StringContent(await owner.TokenAsync(ThemePage)), "__RequestVerificationToken");
         foreach ((string field, SKColor color) in files)
         {
@@ -83,7 +105,7 @@ public class LogoTests
             form.Add(picture, "Input." + field, "logo.png");
         }
 
-        using HttpResponseMessage response = await owner.PostAsync(ThemePage + "?handler=Save", form);
+        using HttpResponseMessage response = await owner.PostAsync(ThemePage + "?handler=SaveLogos", form);
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
     }
 

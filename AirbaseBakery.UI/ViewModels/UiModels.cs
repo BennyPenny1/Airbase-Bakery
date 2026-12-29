@@ -29,3 +29,8 @@ public sealed record PageTabs(string Label, params IReadOnlyList<PageTab> Tabs);
 /// <param name="Count">Shown beside the words when it isn't zero.</param>
 /// <param name="CountStyle">"is-sage" or "is-muted", for a count that isn't waiting on anyone.</param>
 public sealed record PageTab(string Text, string? Url, bool IsCurrent, int Count = 0, string? CountStyle = null);
+
+/// <summary>A color to pick or type, for <c>_ColorPicker</c>.</summary>
+/// <param name="Name">The form field that gets the code, such as <c>#1B2F4B</c>.</param>
+/// <param name="Label">What it colors, such as "Text color". It is also the pop-up's heading.</param>
+public sealed record ColorPicker(string Name, string Label, string Value);

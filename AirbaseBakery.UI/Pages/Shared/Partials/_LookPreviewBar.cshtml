@@ -26,7 +26,7 @@
     @if (Model.IsTheme)
     {
         <form method="post" asp-page="/Owner/Theme" asp-page-handler="Use" asp-route-key="@Model.CurrentKey">
-            <button type="submit" class="ld-inline-bar-btn is-primary">Use this</button>
+            <button type="submit" class="ld-inline-bar-btn is-primary" data-confirm="@Model.ReplaceQuestion">Use this</button>
         </form>
     }
     <a class="ld-inline-bar-btn @(Model.IsTheme ? string.Empty : "is-primary")" href="@Model.BackUrl">Go back</a>

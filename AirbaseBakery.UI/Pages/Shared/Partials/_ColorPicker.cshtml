@@ -1,0 +1,14 @@
+@* A color: a button that opens the picker, and its code to type. Load color-picker.js on the page. *@
+@using AirbaseBakery.Core.Models
+@model ColorPicker
+<div class="color-picker" data-color-picker data-label="@Model.Label">
+    <button type="button" class="btn btn-outline-primary color-picker__open" aria-haspopup="dialog"
+            aria-label="Pick the @Model.Label.ToLowerInvariant()" title="Pick a color"
+            style="@(SitePalette.IsHex(Model.Value) ? $"--picked: {Model.Value}" : null)">
+        <span class="color-picker__chip"></span>
+        <icon name="palette" size="18"/>
+    </button>
+    <input type="text" class="form-control color-picker__code tabular-nums" name="@Model.Name" value="@Model.Value"
+           maxlength="7" pattern="#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?" title="Use a code like #1B2F4B."
+           aria-label="@Model.Label code" autocomplete="off" spellcheck="false" required/>
+</div>

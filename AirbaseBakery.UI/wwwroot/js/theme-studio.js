@@ -1,12 +1,6 @@
 (function () {
     "use strict";
 
-    function parse(hex) {
-        let h = (hex || "").trim().replace("#", "");
-        if (h.length === 3) h = h.replace(/./g, "$&$&");
-        return /^[0-9a-f]{6}$/i.test(h) ? [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) : null;
-    }
-
     function luminance(rgb) {
         const [r, g, b] = rgb.map((c) => {
             const s = c / 255;
@@ -35,16 +29,16 @@
     }
 
     function initThemeStudio() {
-        const form = document.getElementById("theme-studio-form");
+        const form = document.getElementById("colors-form");
         if (!form || form.dataset.themeStudioBound) return;
         form.dataset.themeStudioBound = "true";
+        const logos = document.getElementById("logos-form");
         const preview = document.getElementById("theme-live-preview");
         const note = document.getElementById("theme-readability");
-        const codeFor = (key) => form.querySelector(`[data-color-hex="${key}"]`);
-        const pickerFor = (key) => form.querySelector(`[data-color-picker="${key}"]`);
+        const codeFor = (key) => form.querySelector(`[data-color="${key}"] input`);
 
         function showColors() {
-            const [ink, paper, accent] = ["primary", "surface", "secondary"].map((key) => parse(codeFor(key).value));
+            const [ink, paper, accent] = ["primary", "surface", "secondary"].map((key) => window.readColor(codeFor(key).value));
             if (!ink || !paper || !accent) return;
             const shown = readableAccent(ink, paper, accent);
             preview.style.setProperty("--color-primary", css(ink));
@@ -60,19 +54,17 @@
         }
 
         form.addEventListener("input", (event) => {
-            const {colorPicker, colorHex} = event.target.dataset;
-            if (colorPicker) codeFor(colorPicker).value = event.target.value.toUpperCase();
-            const typed = colorHex && parse(event.target.value);
-            if (typed) pickerFor(colorHex).value = "#" + typed.map((c) => c.toString(16).padStart(2, "0")).join("");
-            if (colorPicker || colorHex) showColors();
+            if (event.target.closest("[data-color]")) showColors();
         });
 
         document.querySelectorAll("[data-load-palette]").forEach((button) => button.addEventListener("click", () => {
             for (const key of ["primary", "surface", "secondary"]) {
-                codeFor(key).value = button.dataset[key].toUpperCase();
-                pickerFor(key).value = button.dataset[key];
+                const box = codeFor(key), color = button.dataset[key].toUpperCase();
+                if (box.value.toUpperCase() === color) continue;
+                box.value = color;
+                box.dispatchEvent(new Event("input", {bubbles: true}));
+                window.markUnsaved(form);
             }
-            showColors();
             const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
             form.scrollIntoView({behavior: calm ? "auto" : "smooth", block: "start"});
             codeFor("primary").focus({preventScroll: true});
@@ -80,7 +72,7 @@
 
         // Interactive Drag & Zoom Logo Croppers
         var slotControllers = [];
-        form.querySelectorAll("[data-logo-slot]").forEach(function (slot) {
+        logos.querySelectorAll("[data-logo-slot]").forEach(function (slot) {
             var slotName = slot.dataset.logoSlot;
             var exportSize = Number(slot.dataset.exportSize || 512);
             var aspect = Number(slot.dataset.aspect || 1);
@@ -198,6 +190,7 @@
                         dt.items.add(file);
                         fileInput.files = dt.files;
                         handleFile(file);
+                        window.markUnsaved(logos);
                     }
                 });
             }
@@ -266,7 +259,7 @@
         });
 
         var submittingCropped = false;
-        form.addEventListener("submit", function (e) {
+        logos.addEventListener("submit", function (e) {
             if (submittingCropped) return;
             var hasDirty = slotControllers.some(function (c) { return c.isDirty(); });
             if (!hasDirty) return;
@@ -274,12 +267,8 @@
             var submitter = e.submitter;
             Promise.all(slotControllers.map(function (c) { return c.exportCropped(); })).then(function () {
                 submittingCropped = true;
-                window.formNotSentYet(form);
-                if (submitter && form.requestSubmit) {
-                    form.requestSubmit(submitter);
-                } else {
-                    form.submit();
-                }
+                window.formNotSentYet(logos);
+                logos.requestSubmit(submitter);
             });
         });
 
