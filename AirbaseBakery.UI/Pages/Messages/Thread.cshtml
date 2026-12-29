@@ -27,7 +27,7 @@
         </a>
     }
 
-    @if (Model.Conversation.CustomRequest is { } asked)
+    @if (Model.Conversation.CustomRequest is { MadeByOwner: false } asked)
     {
         <div class="panel mt-3">
             <strong class="d-block mb-1">What you asked for@(asked.ApproximateDate is { } wanted ? $", for {Format.LongDate(wanted)}" : null)</strong>

@@ -166,7 +166,8 @@ public static partial class CustomerEmails
             CustomRequestTypes.CatalogRequest => "bake",
             _ => "custom bake"
         };
-        string approved = $"Great news — your {kind} request has been approved!";
+        bool invited = request.MadeByOwner; // they never asked, so it can't say their request is approved
+        string approved = invited ? request.EmailBody ?? PrivatePickupInvite.Message : $"Great news — your {kind} request has been approved!";
         var text = new List<string>
         {
             $"Hi {request.Name},",
@@ -186,7 +187,7 @@ public static partial class CustomerEmails
 
         if (request.PaymentCutoffDate is { } cutoff)
         {
-            string deadline = $"{Format.LongDate(cutoff)}. Unpaid requests are automatically cancelled after this date.";
+            string deadline = $"{Format.LongDate(cutoff)}. {(invited ? "If it isn't paid by then, it cancels by itself." : "Unpaid requests are automatically cancelled after this date.")}";
             text.Add($"Payment cutoff date: {deadline}");
             html += EmailLayout.Note("Pay by", deadline);
         }
@@ -196,9 +197,9 @@ public static partial class CustomerEmails
         html += EmailLayout.Paragraph(important) + EmailLayout.Button(quoteUrl, "Review & pay");
         return Message(
             request.Email,
-            "Your Airbase Bakery request is approved — ready to pay!",
+            invited ? request.EmailSubject ?? PrivatePickupInvite.Subject : "Your Airbase Bakery request is approved — ready to pay!",
             text,
-            "Your request is approved",
+            invited ? request.EmailHeadline ?? PrivatePickupInvite.Headline : "Your request is approved",
             html,
             look);
     }

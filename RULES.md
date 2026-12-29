@@ -64,11 +64,13 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 
 ## Requests
 
-`CustomRequest.cshtml.cs`, `CustomRequests.cshtml.cs`, `CustomRequestExpiry`
+`CustomRequest.cshtml.cs`, `CustomRequests.cshtml.cs`, `PrivatePickup.cshtml.cs`, `QuoteForm`, `CustomRequestExpiry`
 
 - A **bake request** with only menu bakes is a count for the owner: no price, no order. Anything typed also becomes something to price.
 - A **private pickup** needs a day from today on. No notice is required.
 - Each bake can have its own smallest order and set size for private pickups. A blank one is the usual one. Bake requests follow the usual ones. There is no smallest order for a request as a whole, and another amount can be asked for in words.
+- Those smallest orders, set sizes and days are for asking. When the owner sets the price she can choose any bake, archived ones too, any amount from 1 to 500, any price from 50 cents, and any day from today on (`QuoteForm`). She only has to say where they pick up, unless it is one of her pickup dates, and by when they pay.
+- The owner can also make a private pickup for someone who didn't ask (New private pickup). It starts at waiting for payment, and from then on it is the same as an approved request. They get her own email about it, and on their phone unless she switches that off. When the email she types belongs to an account, it is in that account too.
 - The customer can pay through the whole pay-by day. Then it cancels itself, and only the owner is told.
 - Changing a price kills the old link at once. The new link goes out with the new price.
 - Requests that never became an order are deleted after 12 months, with their messages and photos.

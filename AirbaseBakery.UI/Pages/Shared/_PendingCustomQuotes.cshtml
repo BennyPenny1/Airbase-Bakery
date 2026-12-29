@@ -54,7 +54,7 @@
                             </span>
                         </div>
                         <h2 class="h4 mb-1">
-                            Request for @Format.LongDate(order.PickupDate)
+                            @(isCustomDate ? "Pickup on" : "Request for") @Format.LongDate(order.PickupDate)
                         </h2>
                         <div class="d-flex flex-wrap align-items-center gap-3 small mt-2">
                             @if (!string.IsNullOrWhiteSpace(quote.ApprovedPickupWindow))

@@ -81,8 +81,39 @@ public class CustomRequest
     /// <summary>Set when the owner marks the request as dealt with.</summary>
     public DateTimeOffset? HandledAt { get; set; }
 
+    /// <summary>A private pickup the owner made for this customer herself. They never asked, so it starts at waiting for payment.</summary>
+    public bool MadeByOwner { get; set; }
+
+    /// <summary>The email that brought a <see cref="MadeByOwner"/> one, kept so it can be sent again. Null is the usual words.</summary>
+    [MaxLength(200)]
+    public string? EmailSubject { get; set; }
+
+    [MaxLength(200)]
+    public string? EmailHeadline { get; set; }
+
+    [MaxLength(4000)]
+    public string? EmailBody { get; set; }
+
+    /// <summary>What it says as a phone notification, when the owner wrote that herself. Null follows the email.</summary>
+    [MaxLength(PhoneNoticeLimits.Title)]
+    public string? PhoneTitle { get; set; }
+
+    [MaxLength(PhoneNoticeLimits.Text)]
+    public string? PhoneText { get; set; }
+
+    /// <summary>Whether it is also shown on phones, and not only emailed.</summary>
+    public bool AlsoPhones { get; set; } = true;
+
     public List<CustomRequestImage> Images { get; set; } = [];
     public List<CustomRequestItem> RequestedItems { get; set; } = [];
+}
+
+/// <summary>What the email about a private pickup the owner made says until she changes it.</summary>
+public static class PrivatePickupInvite
+{
+    public const string Subject = "A private pickup, just for you";
+    public const string Headline = "A pickup just for you";
+    public const string Message = "I set aside a private pickup for you. Take a look, and it's yours once you've paid.";
 }
 
 /// <summary>A catalog flavor and quantity requested as part of a custom pickup date request.</summary>

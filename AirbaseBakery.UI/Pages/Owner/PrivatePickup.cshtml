@@ -1,0 +1,80 @@
+@page
+@using AirbaseBakery.Core.Models
+@model PrivatePickupModel
+@{
+    ViewData["Title"] = Model.Id is null ? "New private pickup" : "Change the private pickup";
+    ViewData["OwnerSubtitle"] = "For someone you want to treat. They get a link to pay, and none of your request rules count.";
+    ViewData["OwnerBackUrl"] = Url.Page("/Owner/CustomRequests");
+    ViewData["OwnerBackText"] = "Requests";
+}
+<partial name="_OwnerNav"/>
+
+@if (Model.AllProducts.Count == 0)
+{
+    <div class="alert alert-warning">
+        <strong class="alert__title">You have no bakes yet.</strong> <a class="m-link" asp-page="/Owner/ProductEdit">Add a bake</a> first.
+    </div>
+    return;
+}
+
+<form method="post" id="private-pickup" data-quote-builder data-warn-unsaved data-preview="@Url.Page("/Owner/PrivatePickup", "Preview")">
+    <input type="hidden" asp-for="Id"/>
+    <input type="hidden" asp-for="Key"/>
+    <input type="hidden" name="QuoteInput.RequestId" value="@(Model.Id ?? 0)"/>
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+    <div class="ruled-card">
+        <section class="ruled-card__row" aria-labelledby="who-heading">
+            <h2 class="h5 mb-3" id="who-heading">Who is it for?</h2>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="Input.Name">Name</label>
+                    <input class="form-control" asp-for="Input.Name" maxlength="200" autocomplete="off" data-customer="name"/>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" asp-for="Input.Email">Email</label>
+                    <input class="form-control" asp-for="Input.Email" type="email" maxlength="254" autocomplete="off" data-customer="email"/>
+                    <div class="form-text" role="status" data-customer-account></div>
+                </div>
+            </div>
+            <div class="list-group mt-2" data-customer-results hidden></div>
+        </section>
+
+        <section class="ruled-card__row" aria-labelledby="what-heading">
+            <h2 class="h5 mb-3" id="what-heading">What are they getting, and for how much?</h2>
+            <partial name="_QuoteFields" model="new QuoteFields(Model.QuoteInput, Model.AllProducts, 0)"/>
+        </section>
+
+        <section class="ruled-card__row" aria-labelledby="email-heading">
+            <h2 class="h5 mb-3" id="email-heading">What they get</h2>
+            <div class="row g-4">
+                <div class="col-lg-6 d-flex flex-column">
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Input.Subject">Subject</label>
+                        <input class="form-control" asp-for="Input.Subject" maxlength="200"/>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Input.Headline">Big heading</label>
+                        <input class="form-control" asp-for="Input.Headline" maxlength="200"/>
+                    </div>
+                    <label class="form-label" asp-for="Input.Body">Message</label>
+                    <textarea class="form-control flex-grow-1" asp-for="Input.Body" rows="8" maxlength="4000"></textarea>
+                </div>
+                <div class="col-lg-6">
+                    <partial name="_EmailPreview" model='new PhoneWords("Input", Model.Input.PhoneTitle, Model.Input.PhoneText, Model.Input.AlsoPhones)'/>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="save-bar">
+        <button type="submit" class="btn btn-primary">Send it</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/address-picker.js" asp-append-version="true" defer></script>
+    <script src="~/js/quote-builder.js" asp-append-version="true" defer></script>
+    <script src="~/js/email-preview.js" asp-append-version="true" defer></script>
+    <script src="~/js/private-pickup.js" asp-append-version="true" defer></script>
+}

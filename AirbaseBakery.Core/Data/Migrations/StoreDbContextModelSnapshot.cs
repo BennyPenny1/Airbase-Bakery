@@ -233,6 +233,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AlsoPhones")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateOnly?>("ApprovedPickupDate")
                         .HasColumnType("TEXT");
 
@@ -271,8 +274,23 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EmailBody")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmailHeadline")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmailSubject")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset?>("HandledAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("MadeByOwner")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -286,6 +304,14 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly?>("PaymentCutoffDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhoneText")
+                        .HasMaxLength(180)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhoneTitle")
+                        .HasMaxLength(80)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("QuoteToken")

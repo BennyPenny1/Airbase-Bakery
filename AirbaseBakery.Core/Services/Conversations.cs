@@ -72,7 +72,7 @@ public sealed class Conversations(
                 CustomerId = request.CustomerId,
                 Name = request.Name,
                 Email = request.Email,
-                Topic = "Request"
+                Topic = request.MadeByOwner ? "Private pickup" : "Request"
             }, cancellationToken);
     }
 

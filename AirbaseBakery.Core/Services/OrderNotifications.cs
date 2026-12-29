@@ -164,10 +164,9 @@ public class OrderNotifications(
             return false;
         }
 
-        if (req.QuoteToken is { } token)
+        if (req.QuoteToken is { } token && (req.AlsoPhones || !req.MadeByOwner))
         {
-            await phones.ToCustomerAsync(req.CustomerId, new PhoneNotice(
-                "Your request has a price", $"Pickup {Format.WeekdayAndDay(req.Order.PickupDate)}. Tap to see it and pay.", $"/CustomOrder/{Uri.EscapeDataString(token)}"));
+            await phones.ToCustomerAsync(req.CustomerId, QuoteNotice(req, req.Order.PickupDate, CustomRequest.PayPath(token)));
         }
 
         try
@@ -182,6 +181,27 @@ public class OrderNotifications(
             logger.LogWarning(ex, "Failed to send custom quote email for request {RequestId}", customRequestId);
             return false;
         }
+    }
+
+    private static PhoneNotice QuoteNotice(CustomRequest request, DateOnly pickup, string path) => new(
+        request.PhoneTitle ?? (request.MadeByOwner ? request.EmailHeadline ?? PrivatePickupInvite.Headline : "Your request has a price"),
+        request.PhoneText ?? $"Pickup {Format.WeekdayAndDay(pickup)}. Tap to see it and pay.",
+        path);
+
+    /// <summary>What a customer gets about a private pickup the owner is making. It isn't saved yet, so its place comes with it.</summary>
+    public async Task<EmailPreview> PreviewPrivatePickupAsync(CustomRequest request, Order order, string siteOrigin, CancellationToken cancellationToken = default)
+    {
+        PickupPlace usual = await places.FindAsync(order, cancellationToken);
+        bool elsewhere = !string.IsNullOrWhiteSpace(request.ApprovedPickupLocation);
+        var place = new PickupPlace(
+            request.ApprovedPickupWindow ?? usual.Hours,
+            elsewhere ? request.ApprovedPickupLocation : usual.Where,
+            request.ApprovedPickupInstructions ?? (elsewhere ? null : usual.Instructions));
+        EmailLook look = await brand.GetLookAsync(cancellationToken) with { LogoUrl = EmailBrand.LogoPath };
+        string html = CustomerEmails.CustomOrderApproved(request, order, siteOrigin.TrimEnd('/') + "/Orders", place, look).Html!;
+        PhoneNotice notice = QuoteNotice(request, order.PickupDate, "/Orders");
+        (request.PhoneTitle, request.PhoneText) = (null, null);
+        return EmailPreview.Of(html, notice, QuoteNotice(request, order.PickupDate, "/Orders"));
     }
 
     /// <summary>Emails the customer if the owner declines their custom request.</summary>

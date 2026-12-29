@@ -38,7 +38,7 @@ public sealed class CustomRequestExpiry(
                 OwnerNotices.CustomLost,
                 "/Owner/CustomRequests",
                 $"{req.Name} didn't pay in time",
-                $"{req.Name} ({req.Email}) didn't pay by {Format.WeekdayAndDay(req.PaymentCutoffDate!.Value)}, so their request is cancelled. There's nothing to bake.",
+                $"{req.Name} ({req.Email}) didn't pay by {Format.WeekdayAndDay(req.PaymentCutoffDate!.Value)}, so it's cancelled. There's nothing to bake.",
                 CancellationToken.None);
         }
 

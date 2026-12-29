@@ -50,7 +50,7 @@
     string? prepare = CurrentExact("/Owner/Planner", "/Owner/Kitchen", "/Owner/Labels", "/Owner/VerifyOrder");
     string? cookbook = new[] { "/Owner/Cookbook", "/Owner/RecipePart", "/Owner/BakeRecipe", "/Owner/IngredientPrices", "/Owner/RecipeCleanup", "/Owner/RecipeSplit" }.Select(Current).FirstOrDefault(c => c is not null);
     string? allOrders = isOrders ? "page" : null;
-    bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase);
+    bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase) || path.Equals("/Owner/PrivatePickup", StringComparison.OrdinalIgnoreCase);
     bool isMessages = path.StartsWith("/Owner/Messages", StringComparison.OrdinalIgnoreCase);
     bool isBakes = path.Equals("/Owner/Products", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/Owner/ProductEdit", StringComparison.OrdinalIgnoreCase);
 

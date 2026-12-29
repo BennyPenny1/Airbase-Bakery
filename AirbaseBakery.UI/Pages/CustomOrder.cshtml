@@ -6,9 +6,9 @@
     bool isCustomDate = Model.CustomRequest.RequestType == CustomRequestTypes.CustomDate;
     bool waiting = FulfillmentStatuses.Open.Contains(Model.Order.FulfillmentStatus);
     ViewData["Title"] = Model.IsPaid
-        ? "Request confirmed"
+        ? (isCustomDate ? "Private pickup confirmed" : "Request confirmed")
         : Model.IsAwaitingPayment
-            ? "Your approved request"
+            ? (isCustomDate ? "Your private pickup" : "Your approved request")
             : "Request update";
 }
 
@@ -40,7 +40,7 @@
                 }
                 else
                 {
-                <h1 class="result-title mb-1">Thank you, @Model.CustomRequest.Name — your request is confirmed!</h1>
+                <h1 class="result-title mb-1">Thank you, @Model.CustomRequest.Name — your @(isCustomDate ? "private pickup" : "request") is confirmed!</h1>
                 <p class="mb-0 small">
                     Payment is received and your @(isCustomDate ? "private pickup" : "custom bake") is booked. I'll message you if anything changes.
                 </p>
@@ -83,7 +83,7 @@
                         @(isCustomDate ? "Private pickup" : "Custom bake")
                     </span>
                 </div>
-                <h1 class="result-title mb-1">Your request is approved, @Model.CustomRequest.Name!</h1>
+                <h1 class="result-title mb-1">Your @(isCustomDate ? "private pickup" : "request") is approved, @Model.CustomRequest.Name!</h1>
                 <p class="mb-0 small">
                     Check the order below, then pay to confirm it. I start baking once payment is received.
                     @if (Model.CustomRequest.PaymentCutoffDate is { } payCutoff)
@@ -118,7 +118,7 @@
                 <h1 class="result-title mb-1">@(Model.IsExpired ? "The time to pay ran out" : Model.IsRefunded ? RefundWords.Title(Model.Order) : "This order was cancelled")</h1>
                 <p class="mb-0 small">
                     @(Model.IsExpired
-                        ? "The payment cutoff date passed before payment was completed, so this request was automatically cancelled. No payment was taken."
+                        ? "The payment cutoff date passed before payment was completed, so this was automatically cancelled. No payment was taken."
                         : Model.IsRefunded
                             ? RefundWords.Where(Model.Order)
                         : "No payment was taken. If you'd like to ask for another custom bake or private pickup, you're always welcome to send a new request.")

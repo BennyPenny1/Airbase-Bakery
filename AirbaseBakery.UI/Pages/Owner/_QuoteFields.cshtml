@@ -1,0 +1,169 @@
+@* The bakes and price, the pickup and the pay-by day. Checked by QuoteForm; quote-builder.js adds it up. *@
+@using System.Globalization
+@using AirbaseBakery.Core.Models
+@model QuoteFields
+<div class="quote-lines-table mb-3">
+    <div class="quote-line-head small fw-semibold text-muted">
+        <span>Bake</span>
+        <span>How many</span>
+        <span>Price for one ($)</span>
+        <span class="text-end">Total</span>
+    </div>
+    @for (int i = 0; i < Model.RowCount; i++)
+    {
+        QuoteLineInput line = i < Model.Input.Lines.Count
+            ? Model.Input.Lines[i]
+            : new QuoteLineInput();
+        bool hasRowData = i == 0 || line.ProductId.HasValue || !string.IsNullOrWhiteSpace(line.NotABake) || line.Quantity.HasValue || line.UnitPrice.HasValue;
+        <div class="quote-line-row" data-quote-row="@i" hidden="@(!hasRowData)">
+            <div>
+                <label class="visually-hidden" for="q-prod-@Model.Id-@i">Item @(i + 1) product</label>
+                <select class="form-select form-select-sm"
+                        id="q-prod-@Model.Id-@i"
+                        name="QuoteInput.Lines[@i].ProductId"
+                        hidden="@(!string.IsNullOrWhiteSpace(line.NotABake) && line.ProductId is null)"
+                        data-quote-product>
+                    <option value="">Select a bake…</option>
+                    @foreach (Product product in Model.Products)
+                    {
+                        bool isSelected = line.ProductId == product.Id;
+                        <option value="@product.Id"
+                                selected="@isSelected"
+                                data-unit-price="@((product.PriceCents / 100m).ToString("0.00", CultureInfo.InvariantCulture))">
+                            @product.Name — @Format.Money(product.PriceCents)@(product.IsArchived ? " (archived)" : string.Empty)
+                        </option>
+                    }
+                </select>
+                <input class="form-control form-control-sm"
+                       name="QuoteInput.Lines[@i].NotABake"
+                       value="@line.NotABake"
+                       maxlength="200"
+                       placeholder="What is it?"
+                       aria-label="Item @(i + 1), what it is"
+                       hidden="@(string.IsNullOrWhiteSpace(line.NotABake) || line.ProductId.HasValue)"
+                       data-quote-other/>
+            </div>
+            <div>
+                <label class="visually-hidden" for="q-qty-@Model.Id-@i">Item @(i + 1) quantity</label>
+                <input class="form-control form-control-sm tabular-nums"
+                       id="q-qty-@Model.Id-@i"
+                       name="QuoteInput.Lines[@i].Quantity"
+                       type="number"
+                       min="1"
+                       max="500"
+                       value="@line.Quantity"
+                       placeholder="How many" data-quote-qty/>
+            </div>
+            <div>
+                <label class="visually-hidden" for="q-price-@Model.Id-@i">Item @(i + 1) fixed unit price</label>
+                <input class="form-control form-control-sm tabular-nums"
+                       id="q-price-@Model.Id-@i"
+                       name="QuoteInput.Lines[@i].UnitPrice"
+                       type="number"
+                       step="0.01"
+                       min="0.50"
+                       max="100000"
+                       value="@(line.UnitPrice?.ToString("0.00", CultureInfo.InvariantCulture))"
+                       placeholder="Price each" data-quote-price/>
+            </div>
+            <div class="quote-line-total tabular-nums">
+                <span data-quote-line-total>—</span>
+                <button type="button" trash="Remove item @(i + 1)" data-quote-remove></button>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 pb-3 border-bottom">
+    <div class="d-flex flex-wrap gap-2" data-quote-add>
+        <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" data-quote-add-row>
+            <icon name="plus" size="14"/>
+            <span>Add another bake</span>
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" data-quote-add-other>
+            <icon name="plus" size="14"/>
+            <span>Add something else</span>
+        </button>
+    </div>
+    <div class="fs-6 tabular-nums ms-auto">
+        <span class="text-muted me-2">Total:</span>
+        <strong class="fs-5 quote-grand-total" data-quote-grand-total>$0.00</strong>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="q-date-@Model.Id">Pickup date</label>
+        <input class="form-control"
+               id="q-date-@Model.Id"
+               name="QuoteInput.ApprovedPickupDate"
+               type="date"
+               value="@(Model.Input.ApprovedPickupDate is { } d ? Format.Iso(d) : null)"
+               required/>
+    </div>
+    <div class="col-md-8">
+        <label class="form-label small fw-semibold" for="q-start-@Model.Id">Pickup hours</label>
+        <div class="quote-time-range">
+            <select class="form-select" id="q-start-@Model.Id" name="QuoteInput.StartTime" aria-label="Pickup from">
+                @foreach (var slot in PickupHours.Choices(Model.Input.StartTime))
+                {
+                    <option value="@slot.Value" selected="@(Model.Input.StartTime == slot.Value)">@slot.Label</option>
+                }
+            </select>
+            <span class="small text-muted fw-semibold">to</span>
+            <select class="form-select" id="q-end-@Model.Id" name="QuoteInput.EndTime" aria-label="Pickup until">
+                @foreach (var slot in PickupHours.Choices(Model.Input.EndTime))
+                {
+                    <option value="@slot.Value" selected="@(Model.Input.EndTime == slot.Value)">@slot.Label</option>
+                }
+            </select>
+        </div>
+    </div>
+    <div class="col-md-4 address-field">
+        <label class="form-label small fw-semibold" for="q-place-@Model.Id">Pickup address</label>
+        <partial name="_AddressInput" model='($"q-place-{Model.Id}", "QuoteInput.Location", Model.Input.Location)'/>
+        @Html.ValidationMessage("QuoteInput.Location", new { @class = "text-danger small" })
+    </div>
+    <div class="col-md-8">
+        <label class="form-label small fw-semibold" for="q-how-@Model.Id">Pickup instructions</label>
+        <textarea class="form-control" id="q-how-@Model.Id" name="QuoteInput.Instructions" rows="2" maxlength="1000">@Model.Input.Instructions</textarea>
+        @Html.ValidationMessage("QuoteInput.Instructions", new { @class = "text-danger small" })
+        <div class="form-text">If you have a pickup date that day, leave both blank to use its place and instructions.</div>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="q-paycutoff-@Model.Id">Pay by</label>
+        <input class="form-control"
+               id="q-paycutoff-@Model.Id"
+               name="QuoteInput.PaymentCutoffDate"
+               type="date"
+               value="@(Model.Input.PaymentCutoffDate is { } pcd ? Format.Iso(pcd) : string.Empty)"
+               required/>
+        <div class="form-text">Not paid by then? It cancels by itself.</div>
+    </div>
+    <div class="@(Model.MessageTo is null ? "col-md-8" : "col-md-4")">
+        <label class="form-label small fw-semibold" for="q-fee-@Model.Id">
+            Extra fee ($) <span class="text-muted fw-normal">(optional)</span>
+        </label>
+        <input class="form-control tabular-nums"
+               id="q-fee-@Model.Id"
+               name="QuoteInput.ServiceFee"
+               type="number"
+               step="0.01"
+               min="0"
+               max="10000"
+               value="@(Model.Input.ServiceFee?.ToString("0.00", CultureInfo.InvariantCulture))"
+               data-quote-service-fee/>
+    </div>
+    @if (Model.MessageTo is { } name)
+    {
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="q-msg-@Model.Id">Message to @name <span class="text-muted fw-normal">(optional)</span></label>
+            <textarea class="form-control"
+                      id="q-msg-@Model.Id"
+                      name="QuoteInput.OwnerResponse"
+                      rows="2"
+                      maxlength="2000"
+                      placeholder="e.g. I'd love to bake these for you!">@Model.Input.OwnerResponse</textarea>
+        </div>
+    }
+</div>
