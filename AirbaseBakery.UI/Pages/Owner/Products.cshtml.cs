@@ -72,7 +72,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
         TempData.Success(
             product.IsAvailable
                 ? $"{product.Name} is back in the catalog, and customers can request it."
-                : $"{product.Name} is archived. Customers can't see it in the catalog or request it." +
+                : $"{product.Name} is archived. Customers don't see it in the catalog, so they can't request it." +
                   (dates.Count > 0 ? $" It's still for sale on {string.Join(", ", dates.Select(Format.ShortDate))}." : string.Empty));
         return RedirectToPage();
     }
