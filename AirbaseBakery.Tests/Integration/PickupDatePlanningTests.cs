@@ -1,9 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using AirbaseBakery.Core;
-using AirbaseBakery.Core.Email;
 using AirbaseBakery.Core.Models;
-using AirbaseBakery.Core.Services;
 using AirbaseBakery.Tests.TestSupport;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -49,62 +46,20 @@ public class PickupDatePlanningTests
     }
 
     [Test]
-    public async Task RepeatingWeeklySkipsWeeksThatAreTakenOrOff()
+    public async Task TheEmailSaysADaysTotalOnceAndOnlyABakesOwnLimitBesideIt()
     {
         using var factory = new StoreFactory();
-        int rollId = await factory.SeedProductAsync("Classic Roll", 500, schedule: false);
-        DateOnly first = Today.AddDays(10);
-        await AddDateAsync(factory, first.AddDays(7), rollId);
-        await factory.WithDbAsync(async db =>
-        {
-            db.BlockedDates.Add(new BlockedDate { Date = first.AddDays(14) });
-            await db.SaveChangesAsync();
-        });
+        int classic = await factory.SeedProductAsync("Classic Roll", 500, schedule: false), velvet = await factory.SeedProductAsync("Red Velvet", 500, schedule: false);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        Dictionary<string, string> form = Form(Today.AddDays(10), classic);
+        (form["Input.MaxTotalRolls"], form["Input.EmailIncludeMenu"]) = ("72", "true");
+        (form["Input.Products[1].ProductId"], form["Input.Products[1].Selected"], form["Input.Products[1].StockLimit"]) = ($"{velvet}", "true", "7");
+        form.Remove("Input.Products[0].StockLimit");
 
-        Dictionary<string, string> form = Form(first, rollId);
-        form["Input.WeeksInARow"] = "4";
-        form["Input.OrderCutoffDate"] = first.AddDays(-2).ToString("yyyy-MM-dd");
-        using HttpResponseMessage response = await owner.PostFormAsync(Wizard, form);
-        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        using HttpResponseMessage answer = await owner.PostFormAsync(Wizard, form, $"{Wizard}?handler=Preview");
+        string html = System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("html").GetString()!;
 
-        List<PickupDay> days = await factory.QueryDbAsync(db => db.PickupDays.Include(d => d.Items).OrderBy(d => d.Date).ToListAsync());
-        days.Select(d => d.Date).Should().Equal(first, first.AddDays(7), first.AddDays(21));
-        days[2].OrderCutoffDate.Should().Be(first.AddDays(19), "each week closes the same number of days ahead");
-        days[2].Items.Should().ContainSingle().Which.ProductId.Should().Be(rollId);
-    }
-
-    [Test]
-    public async Task WeeksOpenedTogetherSendOneEmailThatListsThem()
-    {
-        var mail = new FakeEmail();
-        using var factory = new StoreFactory(emailDelivery: mail);
-        int rollId = await factory.SeedProductAsync("Classic Roll", 500, schedule: false);
-        DateOnly first = Today.AddDays(10);
-        await AddDateAsync(factory, first.AddDays(7), rollId);
-        await factory.WithDbAsync(async db =>
-        {
-            db.PickupSubscribers.Add(new PickupSubscriber { Email = "fan@example.com", IsSubscribed = true, UnsubscribeToken = "t" });
-            await db.SaveChangesAsync();
-        });
-        HttpClient owner = await factory.CreateOwnerBrowserAsync();
-
-        Dictionary<string, string> form = Form(first, rollId);
-        form["Input.WeeksInARow"] = "4";
-        form["Input.OrderCutoffDate"] = first.AddDays(-2).ToString("yyyy-MM-dd");
-        form["Input.SendAnnouncement"] = form["Input.EmailIncludePickupInfo"] = "true";
-        form["Input.EmailSubject"] = Announcement.For(Announcement.Subject, first);
-        form["Input.EmailHeadline"] = Announcement.For(Announcement.Headline, first);
-        form["Input.EmailBody"] = Announcement.Message;
-        (await owner.PostFormAsync(Wizard, form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
-
-        EmailMessage sent = mail.Sent.Should().ContainSingle("three dates are one piece of news").Subject;
-        sent.Subject.Should().Be(Announcement.For(Announcement.SubjectForMany, first));
-        sent.Html.Should().Contain(Announcement.HeadlineForMany).And.Contain("Orders close 2 days before each one")
-            .And.Contain(Format.WeekdayAndDay(first)).And.Contain(Format.WeekdayAndDay(first.AddDays(14))).And.Contain(Format.WeekdayAndDay(first.AddDays(21)))
-            .And.NotContain(Format.WeekdayAndDay(first.AddDays(7)), "that week was taken, so it isn't new");
-        (await factory.QueryDbAsync(db => db.PickupDays.CountAsync(d => d.AnnouncementSentAt != null))).Should().Be(3);
-        (await factory.QueryDbAsync(db => db.EmailCampaigns.SingleAsync())).MoreDates.Should().Equal(first.AddDays(14), first.AddDays(21));
+        html.Should().Contain("72 available in total, across all bakes").And.Contain("7 available<").And.NotContain("72 available<");
     }
 
     [Test]

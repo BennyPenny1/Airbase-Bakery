@@ -134,6 +134,19 @@ public static class EmailLayout
         return $"""<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;border-collapse:collapse;font-size:14px;">{cells}{sum}</table>""";
     }
 
+    /// <summary>Short answers such as when and where, each beside its label, with a line above and below.</summary>
+    public static string Facts(IEnumerable<(string Label, string Value)> rows)
+    {
+        string cells = string.Concat(rows.Select(r =>
+            $"""<tr><td width="76" style="width:76px;padding:9px 12px 9px 0;border-bottom:1px solid {Rule};font-size:13px;color:{Muted};vertical-align:top;">{Encode(r.Label)}</td><td style="padding:9px 0;border-bottom:1px solid {Rule};vertical-align:top;">{Lines(r.Value)}</td></tr>"""));
+        return $"""<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 24px;border-collapse:collapse;border-top:1.5px solid {Ink};font-size:14px;">{cells}</table>""";
+    }
+
+    /// <summary>A small heading inside the message, with an optional quiet line under it.</summary>
+    public static string Subheading(string text, string? note = null) =>
+        $"""<h2 style="margin:0 0 4px;font-family:{HeadingFont};font-size:18px;line-height:1.3;">{Encode(text)}</h2>""" +
+        (note is null ? null : $"""<p style="margin:0 0 4px;font-size:13px;color:{Muted};">{Encode(note)}</p>""");
+
     public static string Link(string url, string label) =>
         $"""<a href="{Encode(url)}" style="color:{Ink};">{Encode(label)}</a>""";
 }

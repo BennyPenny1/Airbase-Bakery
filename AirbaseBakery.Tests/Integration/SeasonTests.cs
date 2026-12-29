@@ -237,27 +237,19 @@ public class SeasonTests
     }
 
     [Test]
-    public async Task WeeklyRepeatsDropABakeWhoseSeasonEndsButKeepOneAddedOutOfSeason()
+    public async Task ABakeCanBePutOnADateOutsideItsSeason()
     {
         using StoreFactory factory = On(2027, 10, 8);
         int pumpkin = await AddBakeAsync(factory, "Pumpkin Roll", "halloween");
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        DateOnly lastInSeason = AfterHalloween.AddDays(-7);
-        (await ScheduleAsync(lastInSeason)).StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await factory.QueryDbAsync(db => db.PickupDays.SingleAsync())).Date.Should().Be(lastInSeason);
+        (await owner.PostFormAsync("/Owner/PickupDateWizard", new Dictionary<string, string>
+        {
+            ["Input.Date"] = AfterHalloween.ToString("yyyy-MM-dd"), ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "12:00", ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Side door",
+            ["Input.IsPublished"] = "true", ["Input.Products[0].ProductId"] = pumpkin.ToString(), ["Input.Products[0].Selected"] = "true"
+        })).StatusCode.Should().Be(HttpStatusCode.Redirect);
 
-        (await ScheduleAsync(AfterHalloween)).StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await factory.QueryDbAsync(db => db.PickupDays.Where(d => d.Date > lastInSeason && d.Items.Any()).CountAsync())).Should().Be(2);
-
-        Task<HttpResponseMessage> ScheduleAsync(DateOnly date) => owner.PostFormAsync(
-            "/Owner/PickupDateWizard",
-            new Dictionary<string, string>
-            {
-                ["Input.Date"] = date.ToString("yyyy-MM-dd"), ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "12:00", ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Side door",
-                ["Input.IsPublished"] = "true", ["Input.WeeksInARow"] = "2", ["Input.Products[0].ProductId"] = pumpkin.ToString(),
-                ["Input.Products[0].Selected"] = "true"
-            });
+        (await factory.QueryDbAsync(db => db.PickupDays.Include(d => d.Items).SingleAsync(d => d.Date == AfterHalloween))).Items.Should().ContainSingle();
     }
 
     [Test]

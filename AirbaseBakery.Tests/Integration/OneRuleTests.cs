@@ -344,8 +344,9 @@ public class OneRuleTests
             }, "/Owner/Emails?handler=Preview");
 
         string html = System.Net.WebUtility.HtmlDecode(System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("html").GetString()!);
-        html.Should().Contain("Come by.").And.Contain("Front gate").And.Contain("Look for the blue car.").And.Contain("Orders close").And.Contain("Classic roll").And.Contain("pickup date alerts");
-        html.Should().Contain(newDate ? "24 available · max 6/order" : "Available");
+        html.Should().Contain("Come by.").And.Contain("Front gate").And.Contain("Order by").And.Contain("Classic roll").And.Contain("pickup date alerts")
+            .And.NotContain("Look for the blue car.", "finding the place comes with an order");
+        html.Contains("24 available · max 6 per order").Should().Be(newDate, "a bake without a limit says nothing about one");
         (await factory.QueryDbAsync(db => db.PickupDays.CountAsync())).Should().Be(1, "looking saves nothing");
     }
 

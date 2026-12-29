@@ -24,9 +24,6 @@ public sealed record EmailDraft(
     PromoCode? Promo = null,
     IReadOnlyList<Product>? PromoBakes = null)
 {
-    /// <summary>Later dates opened together with <see cref="PickupDayId"/>. One email is about all of them.</summary>
-    public IReadOnlyList<DateOnly> MoreDates { get; init; } = [];
-
     /// <summary>The button when nothing can be ordered from the shop. It goes to the custom order form instead.</summary>
     public const string RequestLabel = "Send me a request";
 
@@ -85,16 +82,7 @@ public static class Announcement
     public const string Headline = "{day} Bake Is Open";
     public const string Message = "I'm warming up the oven for our next pickup! Quantities are limited for each bake, so reserve your box early.";
 
-    /// <summary>What it says instead when several dates open together. The email lists them all.</summary>
-    public const string SubjectForMany = "Fresh cinnamon rolls open for pickup — {day} and more dates!";
-    public const string HeadlineForMany = "New Pickup Dates Are Open";
-    public const string MessageForMany = "I'm warming up the oven for our next pickups! Quantities are limited for each bake, so reserve your box early.";
-
     public static string For(string words, DateOnly day) => words.Replace("{day}", Format.WeekdayAndDay(day));
-
-    /// <summary>The words for one date or for many, as long as they still are what the site wrote.</summary>
-    public static string? Match(string? typed, string one, string many, DateOnly day, bool isMany) =>
-        typed?.Trim() == For(one, day) || typed?.Trim() == For(many, day) ? For(isMany ? many : one, day) : typed;
 }
 
 /// <summary>
@@ -344,7 +332,6 @@ public class PickupBroadcastService(
             return new CampaignSendResult(latest, true, true);
         }
 
-        draft = await WithOpenDatesAsync(draft, cancellationToken);
         string cleanOrigin = origin.TrimEnd('/');
         List<EmailRecipient> recipients = await GetRecipientsAsync(draft, pickupDay, cleanOrigin, cancellationToken);
 
@@ -352,7 +339,6 @@ public class PickupBroadcastService(
         {
             Audience = draft.Audience,
             PickupDayId = draft.PickupDayId,
-            MoreDates = [.. draft.MoreDates],
             Subject = draft.Subject.Trim(),
             Headline = string.IsNullOrWhiteSpace(draft.Headline) ? null : draft.Headline.Trim(),
             MessageBody = draft.MessageBody.Trim(),
@@ -435,8 +421,7 @@ public class PickupBroadcastService(
 
         var draft = new EmailDraft(
             campaign.Subject, campaign.Headline ?? campaign.Subject, campaign.MessageBody, campaign.PickupDayId, campaign.HeroImagePath,
-            campaign.CtaLabel, campaign.IncludeMenu, campaign.IncludePickupInfo, campaign.Audience, SeasonKey: campaign.SeasonKey) { MoreDates = campaign.MoreDates };
-        draft = await WithOpenDatesAsync(draft, cancellationToken);
+            campaign.CtaLabel, campaign.IncludeMenu, campaign.IncludePickupInfo, campaign.Audience, SeasonKey: campaign.SeasonKey);
         if (campaign.SeasonKey is not null)
         {
             if ((await calendar.GetSeasonsAsync(cancellationToken)).On(calendar.Today)?.Key != campaign.SeasonKey)
@@ -474,21 +459,6 @@ public class PickupBroadcastService(
         campaign.RecipientCount = reached.Count + rest.Count;
         await DeliverAsync(campaign, draft, pickupDay, cleanOrigin, rest, cancellationToken);
         return new CampaignSendResult(campaign, true);
-    }
-
-    /// <summary>Leaves out later dates nobody can order for, such as one taken down since.</summary>
-    private async Task<EmailDraft> WithOpenDatesAsync(EmailDraft draft, CancellationToken cancellationToken)
-    {
-        var open = new List<DateOnly>();
-        foreach (DateOnly date in draft.MoreDates)
-        {
-            if (await shop.WhyNotAsync(date, cancellationToken) is null)
-            {
-                open.Add(date);
-            }
-        }
-
-        return draft with { MoreDates = open };
     }
 
     /// <summary>Why an announcement can't go out now, in words that follow "because". Without a date it can be about anything, so it always can.</summary>
@@ -560,7 +530,8 @@ public class PickupBroadcastService(
 
         if (!draft.IsForPaidCustomers && draft.PickupDayId is { } linkedDayId && sent > 0)
         {
-            foreach (PickupDay trackedDay in await db.PickupDays.Where(d => d.Id == linkedDayId || draft.MoreDates.Contains(d.Date)).ToListAsync(cancellationToken))
+            PickupDay? trackedDay = await db.PickupDays.FindAsync([linkedDayId], cancellationToken);
+            if (trackedDay is not null)
             {
                 trackedDay.AnnouncementSentAt = clock.GetUtcNow();
             }
@@ -668,27 +639,14 @@ public class PickupBroadcastService(
         EmailLook look)
     {
         var body = new StringBuilder();
-        if (pickupDay is not null && draft.IncludePickupInfo && !recipient.HasOwnPickup)
-        {
-            PickupDay day = pickupDay.PickupDay;
-            List<string> details =
-            [
-                .. DatesIn(draft, day),
-                string.IsNullOrWhiteSpace(day.PickupWindow) ? "Free local pickup" : day.PickupWindow
-            ];
-            if (!draft.IsForPaidCustomers && day.OrderCutoffDate is not null)
-            {
-                details.Add($"Orders close {ClosingDay(draft, day)} (or when they sell out)");
-            }
-
-            details.AddRange(new[] { day.Location, day.Instructions }.Where(line => !string.IsNullOrWhiteSpace(line)));
-
-            body.Append(EmailLayout.Note(draft.MoreDates.Count > 0 ? "Pickup dates" : "Pickup date", string.Join("\n", details)));
-        }
-
         if (!string.IsNullOrWhiteSpace(draft.MessageBody))
         {
             body.Append(EmailLayout.Paragraph(draft.MessageBody));
+        }
+
+        if (pickupDay is not null && draft.IncludePickupInfo && !recipient.HasOwnPickup)
+        {
+            body.Append(EmailLayout.Facts(FactsOf(draft, pickupDay.PickupDay)));
         }
 
         if (draft.Promo is { } promo)
@@ -698,8 +656,8 @@ public class PickupBroadcastService(
 
         if (pickupDay is not null && draft.ShowMenu && pickupDay.Items.Count > 0)
         {
-            body.Append($"<p style=\"margin:0 0 4px;font-weight:700;\">On the lineup for {(draft.MoreDates.Count > 0 ? Format.WeekdayAndDay(pickupDay.PickupDay.Date) : "this pickup")}</p>");
-            body.Append(EmailLayout.Table(pickupDay.Items.Select(MenuRow)));
+            body.Append(EmailLayout.Subheading("On the lineup", SharedLimit(pickupDay)));
+            body.Append(EmailLayout.Table(pickupDay.Items.Select(i => MenuRow(i, pickupDay))));
         }
 
         body.Append(EmailLayout.Button(recipient.ActionUrl, draft.ActionLabel));
@@ -719,25 +677,44 @@ public class PickupBroadcastService(
             look.SeasonArt(draft.SeasonKey));
     }
 
-    private static IEnumerable<string> DatesIn(EmailDraft draft, PickupDay day) =>
-        draft.MoreDates.Count == 0 ? [Format.LongDate(day.Date)] : draft.MoreDates.Prepend(day.Date).Select(Format.WeekdayAndDay);
-
-    /// <summary>Dates opened together all close the same number of days ahead.</summary>
-    private static string ClosingDay(EmailDraft draft, PickupDay day)
+    /// <summary>When, where and how long there is to order. How to find the place comes with an order, so only those who have one get it here.</summary>
+    private static List<(string Label, string Value)> FactsOf(EmailDraft draft, PickupDay day)
     {
-        int ahead = day.Date.DayNumber - day.OrderCutoffDate!.Value.DayNumber;
-        return draft.MoreDates.Count == 0 ? Format.WeekdayAndDay(day.OrderCutoffDate.Value)
-            : ahead <= 0 ? "on the day" : $"{Format.Count(ahead, "day")} before each one";
+        var facts = new List<(string Label, string Value)>
+        {
+            ("When", $"{Format.WeekdayAndDay(day.Date)}\n{day.PickupWindow}"),
+            ("Where", day.Location)
+        };
+        if (draft.IsForPaidCustomers)
+        {
+            facts.Add(("Details", day.Instructions));
+        }
+        else if (day.OrderCutoffDate is { } cutoff)
+        {
+            facts.Add(("Order by", Format.WeekdayAndDay(cutoff)));
+        }
+
+        return facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
     }
 
-    private static (string Label, string Value) MenuRow(PickupDayItemSnapshot item)
+    /// <summary>The day's own total, which every bake counts toward. Null when there is none, or only one bake to count.</summary>
+    private static string? SharedLimit(PickupDaySnapshot day) =>
+        day is { PickupDay.MaxTotalRolls: not null, Items.Count: > 1, TotalRemaining: > 0 and var left } ? $"{left} available in total, across all bakes" : null;
+
+    private static (string Label, string Value) MenuRow(PickupDayItemSnapshot item, PickupDaySnapshot day)
     {
-        string stock = item.IsSoldOut ? "Sold out" : item.RemainingStock is int left ? $"{left} available" : "Available";
-        string limit = !item.IsSoldOut && item.MostPerOrder is { } most ? $" · max {most}/order" : string.Empty;
         string price = $"{Format.Money(item.EffectiveUnitPriceCents)} each";
-        return ($"{item.Product.Name}\n{stock}{limit}",
+        return (string.Join("\n", new[] { item.Product.Name, Limits(item, day) }.Where(line => line.Length > 0)),
             item.IsOnSale ? $"Sale {price} (was {Format.Money(item.Product.PriceCents)})" : price);
     }
+
+    /// <summary>What limits this bake itself: "7 available · max 6 per order". The day's total isn't its own, so that is said once above.</summary>
+    private static string Limits(PickupDayItemSnapshot item, PickupDaySnapshot day) => item.IsSoldOut ? "Sold out" : string.Join(" · ", new[]
+    {
+        item.RemainingStock is { } left && (item.Item.StockLimit is not null || SharedLimit(day) is null) ? $"{left} available" : null,
+        item.Product.Amounts.Note,
+        item.MostPerOrder is { } most ? $"max {most} per order" : null
+    }.Where(part => part is not null));
 
     private static string BuildEmailPlainText(
         EmailDraft draft,
@@ -754,19 +731,7 @@ public class PickupBroadcastService(
 
         if (pickupDay is not null && draft.IncludePickupInfo && !recipient.HasOwnPickup)
         {
-            lines.Add($"Pickup date{(draft.MoreDates.Count > 0 ? "s" : null)}: {string.Join("; ", DatesIn(draft, pickupDay.PickupDay))}");
-            if (!string.IsNullOrWhiteSpace(pickupDay.PickupDay.PickupWindow))
-            {
-                lines.Add($"Pickup window: {pickupDay.PickupDay.PickupWindow}");
-            }
-
-            if (!draft.IsForPaidCustomers && pickupDay.PickupDay.OrderCutoffDate is not null)
-            {
-                lines.Add($"Orders close: {ClosingDay(draft, pickupDay.PickupDay)}");
-            }
-
-            lines.AddRange(new[] { pickupDay.PickupDay.Location, pickupDay.PickupDay.Instructions }.Where(line => !string.IsNullOrWhiteSpace(line)));
-
+            lines.AddRange(FactsOf(draft, pickupDay.PickupDay).Select(f => $"{f.Label}: {f.Value.ReplaceLineEndings("\n").Trim().Replace("\n", ", ")}"));
             lines.Add(string.Empty);
         }
 
@@ -784,16 +749,13 @@ public class PickupBroadcastService(
 
         if (pickupDay is not null && draft.ShowMenu && pickupDay.Items.Count > 0)
         {
-            lines.Add(draft.MoreDates.Count > 0 ? $"On the lineup for {Format.WeekdayAndDay(pickupDay.PickupDay.Date)}:" : "On the lineup:");
-            foreach (PickupDayItemSnapshot item in pickupDay.Items)
+            lines.Add("On the lineup");
+            if (SharedLimit(pickupDay) is { } shared)
             {
-                string saleNote = item.IsOnSale
-                    ? $" (SALE! Was {Format.Money(item.Product.PriceCents)})"
-                    : string.Empty;
-                string availText = item.IsSoldOut ? "sold out" : item.RemainingStock is int rem ? $"{rem} available" : "available";
-                lines.Add($"- {item.Product.Name}: {Format.Money(item.EffectiveUnitPriceCents)} each{saleNote} — {availText}");
+                lines.Add(shared);
             }
 
+            lines.AddRange(pickupDay.Items.Select(item => MenuRow(item, pickupDay)).Select(row => $"- {row.Label.Replace("\n", " · ")}: {row.Value}"));
             lines.Add(string.Empty);
         }
 

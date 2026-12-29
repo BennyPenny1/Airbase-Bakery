@@ -469,10 +469,6 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(5000)
                         .HasColumnType("TEXT");
 
-                    b.PrimitiveCollection<string>("MoreDates")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
                     b.Property<int?>("PhoneCount")
                         .HasColumnType("INTEGER");
 

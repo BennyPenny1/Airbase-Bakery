@@ -497,10 +497,6 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(5000)
                         .HasColumnType("nvarchar(max)");
 
-                    b.PrimitiveCollection<string>("MoreDates")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<int?>("PhoneCount")
                         .HasColumnType("int");
 

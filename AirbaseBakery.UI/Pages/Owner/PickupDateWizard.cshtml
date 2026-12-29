@@ -46,7 +46,7 @@
     }
 
     <section class="panel mb-4" aria-labelledby="day-heading">
-        <h2 id="day-heading" class="h4 mb-3">Which day?</h2>
+        <h2 id="day-heading" class="h4 mb-3">When and where?</h2>
         <input type="hidden" id="wiz-date" value="@(Model.Input.Date is { } date ? Format.Iso(date) : string.Empty)"/>
         <div class="day-layout">
             <div id="wizard-calendar"
@@ -69,7 +69,10 @@
                     @(Model.Input.Date is { } chosen ? Format.LongDate(chosen) : "Pick a day")
                 </p>
                 <span asp-validation-for="Input.Date" class="text-danger small"></span>
-                <label class="form-label" for="wiz-start-time">Customers pick up between</label>
+                <label class="form-label" asp-for="Input.Title" for="wiz-title">Name for this bake</label>
+                <input class="form-control" asp-for="Input.Title" id="wiz-title" placeholder="Saturday Bake"/>
+                <span asp-validation-for="Input.Title" class="text-danger small"></span>
+                <label class="form-label mt-4" for="wiz-start-time">Customers pick up between</label>
                 <div class="time-range">
                     <select class="form-select" asp-for="Input.StartTime" id="wiz-start-time" aria-label="Pickup starts">
                         @foreach (var slot in PickupHours.Choices(Model.Input.StartTime))
@@ -86,41 +89,53 @@
                     </select>
                 </div>
                 <span asp-validation-for="Input.EndTime" class="text-danger small d-block"></span>
-                @if (!Model.IsEditing)
+                <div class="address-field mt-4">
+                    <label class="form-label" asp-for="Input.Location">Where they pick up</label>
+                    <partial name="_AddressInput" model='("Input_Location", "Input.Location", Model.Input.Location)'/>
+                    <span asp-validation-for="Input.Location" class="text-danger small"></span>
+                </div>
+                <label class="form-label mt-4" asp-for="Input.Instructions">Instructions</label>
+                <textarea class="form-control" asp-for="Input.Instructions" rows="3" placeholder="e.g. Park on the road. Your box is in the cooler on the porch."></textarea>
+                <span asp-validation-for="Input.Instructions" class="text-danger small"></span>
+                @if (Model.PaidOrders > 0)
                 {
-                    <label class="form-label mt-4" asp-for="Input.WeeksInARow">How many weeks in a row?</label>
-                    <div class="d-flex align-items-center gap-3">
-                        <input class="form-control tabular-nums wiz-weeks" asp-for="Input.WeeksInARow" type="number" inputmode="numeric" min="1" max="@PickupDateWizardModel.MostWeeks" step="1"/>
-                        <span class="small text-muted" id="wiz-weeks-note" aria-live="polite">Just this day</span>
+                    <div class="form-check mt-3 mb-0">
+                        <input class="form-check-input" asp-for="Input.TellCustomers"/>
+                        <label class="form-check-label" asp-for="Input.TellCustomers">If the hours, place or instructions change, email the @Format.Count(Model.PaidOrders, "customer") who already ordered</label>
                     </div>
-                    <span asp-validation-for="Input.WeeksInARow" class="text-danger small"></span>
                 }
             </div>
         </div>
-    </section>
-
-    <section class="panel mb-4" aria-labelledby="place-heading">
-        <h2 id="place-heading" class="h4 mb-1">Where do they pick up?</h2>
-        <p class="text-muted mb-3">Everyone can see this on the Order page. It is also in the cart, with their order and in their emails.</p>
-        <div class="row g-3">
-            <div class="col-md-5 address-field">
-                <label class="form-label" asp-for="Input.Location">Address</label>
-                <partial name="_AddressInput" model='("Input_Location", "Input.Location", Model.Input.Location)'/>
-                <span asp-validation-for="Input.Location" class="text-danger small"></span>
+        <div class="day-rules">
+            <div>
+                <div class="day-rules__head"><label class="form-label mb-0" asp-for="Input.OrderCutoffDate" for="wiz-cutoff">Last day to order</label></div>
+                <input class="form-control" asp-for="Input.OrderCutoffDate" type="date" id="wiz-cutoff"/>
+                <div class="form-text">Orders close at the end of this day.</div>
+                <span asp-validation-for="Input.OrderCutoffDate" class="text-danger small"></span>
             </div>
-            <div class="col-md-7">
-                <label class="form-label" asp-for="Input.Instructions">Instructions</label>
-                <textarea class="form-control" asp-for="Input.Instructions" rows="3" placeholder="e.g. Park on the road. Your box is in the cooler on the porch."></textarea>
-                <span asp-validation-for="Input.Instructions" class="text-danger small"></span>
+            <div>
+                <div class="day-rules__head">
+                    <label class="form-label mb-0" for="wiz-allow-refunds">Customers can cancel</label>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" asp-for="Input.AllowFreeRefunds" role="switch" id="wiz-allow-refunds"/>
+                    </div>
+                </div>
+                <div id="wiz-refund-box" hidden="@(!Model.Input.AllowFreeRefunds)">
+                    <input class="form-control" asp-for="Input.FreeRefundDeadlineDate" type="date" id="wiz-refund-deadline" aria-label="Last day to cancel"/>
+                    <div class="form-text">The last day to cancel and get their money back.</div>
+                </div>
+                <span asp-validation-for="Input.FreeRefundDeadlineDate" class="text-danger small"></span>
+            </div>
+            <div>
+                <div class="day-rules__head">
+                    <label class="form-label mb-0" for="wiz-published">Show on the website</label>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" asp-for="Input.IsPublished" role="switch" id="wiz-published"/>
+                    </div>
+                </div>
+                <div class="form-text mt-0">Off saves it for later. Showing it later doesn't send the email.</div>
             </div>
         </div>
-        @if (Model.PaidOrders > 0)
-        {
-            <div class="form-check mt-3 mb-0">
-                <input class="form-check-input" asp-for="Input.TellCustomers"/>
-                <label class="form-check-label" asp-for="Input.TellCustomers">If the hours, place or instructions change, email the @Format.Count(Model.PaidOrders, "customer") who already ordered</label>
-            </div>
-        }
     </section>
 
     <section class="panel mb-4" aria-labelledby="lineup-heading">
@@ -359,16 +374,16 @@
         <div class="col-lg-6">
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.EmailSubject" for="wiz-email-subject">Subject</label>
-                <input class="form-control" asp-for="Input.EmailSubject" id="wiz-email-subject" data-says="@Announcement.Subject" data-says-many="@Announcement.SubjectForMany"/>
+                <input class="form-control" asp-for="Input.EmailSubject" id="wiz-email-subject" data-says="@Announcement.Subject"/>
                 <span asp-validation-for="Input.EmailSubject" class="text-danger small"></span>
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.EmailHeadline" for="wiz-email-headline">Big heading</label>
-                <input class="form-control" asp-for="Input.EmailHeadline" id="wiz-email-headline" data-says="@Announcement.Headline" data-says-many="@Announcement.HeadlineForMany"/>
+                <input class="form-control" asp-for="Input.EmailHeadline" id="wiz-email-headline" data-says="@Announcement.Headline"/>
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.EmailBody" for="wiz-email-body">Your message</label>
-                <textarea class="form-control" asp-for="Input.EmailBody" data-says="@Announcement.Message" data-says-many="@Announcement.MessageForMany" id="wiz-email-body" rows="5"
+                <textarea class="form-control" asp-for="Input.EmailBody" id="wiz-email-body" rows="5"
                           placeholder="Share what's special about this bake, featured bakes, or a friendly note..."></textarea>
             </div>
 
@@ -398,46 +413,6 @@
     </div>
         </details>
     </section>
-
-    <details class="panel mb-4" id="wiz-more" open="@hasErrors">
-        <summary class="h5 mb-0">More options <span class="small text-muted fw-normal">· name, last day to order, cancellations</span></summary>
-        <div class="row g-4 mt-1">
-            <div class="col-md-6">
-                <label class="form-label" asp-for="Input.Title" for="wiz-title">Name for this bake</label>
-                <input class="form-control" asp-for="Input.Title" id="wiz-title" placeholder="Saturday Bake"/>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label" asp-for="Input.OrderCutoffDate" for="wiz-cutoff">Last day to order</label>
-                <input class="form-control" asp-for="Input.OrderCutoffDate" type="date" id="wiz-cutoff"/>
-                <div class="form-text">Orders close by themselves at the end of this day.</div>
-                <span asp-validation-for="Input.OrderCutoffDate" class="text-danger small"></span>
-            </div>
-            <div class="col-md-6">
-                <div class="ruled-card__head">
-                    <label class="fw-semibold" for="wiz-allow-refunds">Customers can cancel and get their money back</label>
-                    <div class="form-check form-switch">
-                        <input class="form-check-input" asp-for="Input.AllowFreeRefunds" role="switch" id="wiz-allow-refunds"/>
-                    </div>
-                </div>
-                <div id="wiz-refund-box" class="mt-2" hidden="@(!Model.Input.AllowFreeRefunds)">
-                    <label class="form-label" asp-for="Input.FreeRefundDeadlineDate" for="wiz-refund-deadline">Last day to cancel</label>
-                    <input class="form-control" asp-for="Input.FreeRefundDeadlineDate" type="date" id="wiz-refund-deadline"/>
-                    <div class="form-text">Same day as the last day to order, unless you change it. Customers see it in their cart, before they pay and with their order. After it, orders are final.</div>
-                </div>
-                <div class="form-text">You can always refund someone yourself from Orders.</div>
-                <span asp-validation-for="Input.FreeRefundDeadlineDate" class="text-danger small"></span>
-            </div>
-            <div class="col-12">
-                <div class="ruled-card__head">
-                    <label class="fw-semibold" for="wiz-published">Show this date on the website</label>
-                    <div class="form-check form-switch">
-                        <input class="form-check-input" asp-for="Input.IsPublished" role="switch" id="wiz-published"/>
-                    </div>
-                </div>
-                <div class="form-text">Turn this off to save it for later. Showing it later doesn't send an email. When you're ready, choose More, then Email everyone about it, on the pickup dates page.</div>
-            </div>
-        </div>
-    </details>
 
     <div class="finish-bar">
         <p class="mb-0" id="wiz-summary" aria-live="polite"></p>

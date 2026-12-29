@@ -4,6 +4,23 @@
     gap: clamp(20px, 3vw, 36px);
 }
 
+.day-rules {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: var(--sp-4) clamp(20px, 3vw, 36px);
+    margin-top: var(--sp-5);
+    padding-top: var(--sp-4);
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.day-rules__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 32px;
+    margin-bottom: 4px;
+}
+
 .day-chosen {
     text-wrap: balance;
     margin: 0 0 12px;
@@ -18,10 +35,6 @@
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: 10px;
-}
-
-.day-side ::deep .wiz-weeks {
-    width: 6rem;
 }
 
 .chip-row {

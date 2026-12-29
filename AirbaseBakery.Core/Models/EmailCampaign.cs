@@ -32,9 +32,6 @@ public class EmailCampaign
     public int? PickupDayId { get; set; }
     public PickupDay? PickupDay { get; set; }
 
-    /// <summary>Later dates that opened together with <see cref="PickupDay"/>, which it is about too.</summary>
-    public List<DateOnly> MoreDates { get; set; } = [];
-
     [Required]
     [MaxLength(200)]
     public string Subject { get; set; } = string.Empty;

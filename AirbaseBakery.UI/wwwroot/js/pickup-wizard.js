@@ -52,22 +52,11 @@
         board.querySelector("noscript")?.remove();
         dateInput.name = "Input.Date";
 
-        // Wording that follows the chosen day, and how many weeks, for as long as it still says what the site wrote.
+        // Wording that follows the chosen day for as long as it still says what the site wrote.
         const longDay = (iso) => words(iso, {weekday: "long", month: "long", day: "numeric"});
-        const weeksInARow = () => wholeNumber(form.elements["Input.WeeksInARow"]) || 1;
         const wording = {};
-        form.querySelectorAll("[data-says]").forEach((box) => wording[box.id] = (iso) => (weeksInARow() > 1 ? box.dataset.saysMany : box.dataset.says).replace("{day}", longDay(iso)));
+        form.querySelectorAll("[data-says]").forEach((box) => wording[box.id] = (iso) => box.dataset.says.replace("{day}", longDay(iso)));
         if (!editing) wording["wiz-title"] = (iso) => `${words(iso, {weekday: "long"})} Bake`;
-
-        const said = {};
-        function sayWords() {
-            for (const [id, write] of Object.entries(wording)) {
-                const now = dateInput.value ? write(dateInput.value) : "";
-                if (byId(id).value === (said[id] ?? now)) byId(id).value = now;
-                said[id] = now;
-            }
-        }
-        sayWords();
 
         // The deadlines keep their distance from the pickup day until the owner sets one.
         const typed = new Set();
@@ -97,7 +86,11 @@
                 });
             }
             if (!canPick(iso)) return;
+            const previous = dateInput.value;
             dateInput.value = iso;
+            for (const [id, write] of Object.entries(wording)) {
+                if (byId(id).value === (previous ? write(previous) : "")) byId(id).value = write(iso);
+            }
             for (const [id, gap] of Object.entries(gaps)) {
                 if (typed.has(id)) continue;
                 const moved = addDays(iso, -gap);
@@ -176,15 +169,9 @@
             const shown = byId("wiz-published").checked;
             const emailing = byId("wiz-send-email").checked && byId("wiz-send-email").dataset.ready === "true";
             const hours = ["wiz-start-time", "wiz-end-time"].map((id) => byId(id).selectedOptions[0]?.textContent).join(" – ");
-            const weeks = weeksInARow();
-            sayWords();
 
             byId("wiz-selected-date-label").textContent = iso
                 ? words(iso, {weekday: "long", month: "long", day: "numeric", year: "numeric"}) : "Pick a day";
-            if (byId("wiz-weeks-note")) {
-                byId("wiz-weeks-note").textContent = weeks < 2 || !iso ? "Just this day"
-                    : `Every ${words(iso, {weekday: "long"})} until ${words(addDays(iso, 7 * (weeks - 1)), {month: "long", day: "numeric"})}`;
-            }
             byId("wizard-capacity-summary").textContent = plural(lineup.length, "bake") + " chosen";
             byId("wiz-refund-box").hidden = !byId("wiz-allow-refunds").checked;
             byId("wiz-refund-deadline").disabled = !byId("wiz-allow-refunds").checked;
@@ -193,7 +180,7 @@
             byId("wiz-summary").textContent = !iso ? "Pick a day to start."
                 : lineup.length === 0 ? "Tap at least one bake."
                 : [
-                    words(iso, {weekday: "short", month: "short", day: "numeric"}) + (weeks > 1 ? ` and the ${plural(weeks - 1, "week")} after` : ""),
+                    words(iso, {weekday: "short", month: "short", day: "numeric"}),
                     hours,
                     plural(lineup.length, "bake"),
                     total ? `up to ${total}` : "no limit",

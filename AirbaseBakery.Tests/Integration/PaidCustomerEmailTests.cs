@@ -54,7 +54,7 @@ public class PaidCustomerEmailTests
                 .And.Contain("https://localhost/Orders")
                 .And.Contain("you have a paid Airbase Bakery order", Exactly.Once())
                 .And.NotContain("nsubscribe").And.NotContain("signed up").And.NotContain("Classic Roll")
-                .And.NotContain("Orders close").And.NotContainEquivalentOf("refund");
+                .And.NotContain("Order by").And.NotContainEquivalentOf("refund");
         }
 
         email.Sent.Single(m => m.To == "guest@example.com").Html.Should()
