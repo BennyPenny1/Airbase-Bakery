@@ -1,7 +1,8 @@
-/* Questions such as "Delete this?", built by site.js. */
+/* The one pop-up box: questions and warnings from askBakery in site.js, and the few with more in them, such as framing a photo.
+   A heading, the details in plain text, then a line with the buttons under it. */
 .ask {
-    width: min(460px, calc(100vw - 32px));
-    padding: 28px;
+    width: min(480px, calc(100vw - 32px));
+    padding: var(--sp-5);
     border: var(--hairline) solid var(--color-primary);
     background: var(--color-surface);
     color: var(--color-primary);
@@ -14,48 +15,48 @@
 .ask__title {
     margin: 0;
     font-family: var(--font-1);
-    font-size: 1.6rem;
+    font-size: 1.5rem;
     font-weight: 500;
-    line-height: 1.15;
+    line-height: 1.2;
     overflow-wrap: anywhere;
 }
 
 .ask__text {
-    margin: 12px 0 0;
+    margin: var(--sp-3) 0 0;
+    line-height: var(--lh-body);
 }
 
 /* A question about pickup dates lists them in rows. */
-.ask--dates {
-    width: min(360px, calc(100vw - 32px));
-    text-align: center;
-}
-
 .ask__dates {
     max-height: 45vh;
-    margin: var(--sp-4) 0 0;
+    margin: var(--sp-3) 0 0;
     padding: 0;
     overflow-y: auto;
-    border-top: var(--hairline) solid var(--color-border-soft);
     list-style: none;
 }
 
 .ask__dates li {
-    padding: var(--sp-3) 0;
-    border-bottom: var(--hairline) solid var(--color-border-soft);
+    padding: var(--sp-2) 0;
     font-weight: 700;
+}
+
+.ask__fields {
+    display: grid;
+    gap: var(--sp-4);
+    margin-top: var(--sp-4);
 }
 
 .ask__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 24px;
+    gap: var(--sp-3);
+    margin: var(--sp-5) calc(-1 * var(--sp-5)) 0;
+    padding: var(--sp-4) var(--sp-5) 0;
+    border-top: var(--hairline) solid var(--color-primary);
 }
 
-.ask__actions .btn {
-    flex: 1 1 auto;
-}
-
-.ask--dates .ask__actions .btn {
-    flex: 1 1 0;
+@media (max-width: 480px) {
+    .ask__actions .btn {
+        flex: 1 1 auto;
+    }
 }

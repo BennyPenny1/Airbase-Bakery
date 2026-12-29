@@ -26,7 +26,6 @@
 .cart-note__more {
     width: fit-content;
     margin: var(--sp-1) 0;
-    font-size: var(--text-sm);
 }
 
 .cart-note__row {

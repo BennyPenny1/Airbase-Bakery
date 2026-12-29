@@ -797,72 +797,6 @@ body:has(.sticky-bag-bar) .ld-inline-bar {
     margin: 0.5rem 0 1.25rem;
 }
 
-.ld-inline-dialog {
-    width: min(36rem, calc(100vw - 2rem));
-    padding: 1.25rem;
-    border: var(--hairline) solid var(--color-primary);
-    background: var(--color-surface);
-    color: var(--color-primary);
-}
-
-.ld-inline-dialog::backdrop {
-    background: color-mix(in srgb, var(--color-primary) 55%, transparent);
-}
-
-.ld-inline-edit-form {
-    display: grid;
-    gap: 1rem;
-}
-
-.ld-inline-edit-label {
-    display: grid;
-    gap: 0.35rem;
-    font-family: var(--font-2);
-    font-size: 0.85rem;
-    font-weight: 700;
-}
-
-.ld-inline-edit-input {
-    width: 100%;
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: 0px;
-    padding: 0.5rem 0.65rem;
-    font-family: var(--font-2);
-    font-size: 0.95rem;
-    line-height: 1.45;
-    color: var(--color-primary);
-    background: var(--color-surface);
-}
-
-.ld-inline-edit-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.4rem;
-}
-
-.ld-inline-save-btn,
-.ld-inline-cancel-btn {
-    padding: 0.35rem 0.7rem;
-    border: var(--hairline) solid var(--color-primary);
-    font-family: var(--font-2);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-}
-
-.ld-inline-save-btn {
-    --rise: var(--color-secondary);
-    background-color: var(--color-primary);
-    color: var(--color-surface);
-}
-
-.ld-inline-cancel-btn {
-    background: var(--color-surface);
-    color: var(--color-primary);
-}
-
 .ld-inline-toast {
     position: fixed;
     right: 16px;
@@ -877,11 +811,6 @@ body:has(.sticky-bag-bar) .ld-inline-bar {
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-}
-
-.ld-inline-edit-error {
-    margin: 0;
-    color: var(--color-error);
 }
 
 /* Shared Little Drum auth card styling (Login, Register, Forgot/Reset Password) */

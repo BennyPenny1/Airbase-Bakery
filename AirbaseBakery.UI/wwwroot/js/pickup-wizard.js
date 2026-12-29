@@ -79,9 +79,9 @@
         function chooseDate(iso) {
             if (taken.has(iso)) {
                 window.askBakery({
-                    title: "You already have a pickup that day.",
+                    title: "You already have a pickup that day",
                     text: "You can edit it, or pick another day.",
-                    actions: [{label: "Edit that one", href: "/Owner/PickupDateWizard/" + takenIds[[...taken].indexOf(iso)]}],
+                    actions: [{label: "Edit that one", href: "/Owner/PickupDateWizard/" + takenIds[[...taken].indexOf(iso)], primary: true}],
                     cancel: "Pick another day"
                 });
             }

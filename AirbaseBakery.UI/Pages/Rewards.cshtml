@@ -76,7 +76,7 @@
                         @if (club.IsOn)
                         {
                             <form method="post" asp-page-handler="Return" asp-route-id="@mine.Id" data-keep-place>
-                                <button class="m-link link-button" type="submit" data-confirm="Change @mine.DisplayName back into @club.Points(mine.RewardPoints ?? 0)?">Change back into @club.PointsName</button>
+                                <button class="btn btn-outline-secondary btn-quiet btn-sm" type="submit" data-confirm="Change @mine.DisplayName back into @club.Points(mine.RewardPoints ?? 0)?">Change back into @club.PointsName</button>
                             </form>
                         }
                     </div>

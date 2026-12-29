@@ -21,7 +21,7 @@
         const { inlineField, inlineMaxlength, inlineMultiline } = element.dataset;
         const multiline = inlineMultiline === "true";
         const value = element.textContent.trim();
-        const input = create(multiline ? "textarea" : "input", "ld-inline-edit-input", {
+        const input = create(multiline ? "textarea" : "input", "form-control mt-2", {
             name: inlineField,
             value,
             maxLength: Number(inlineMaxlength)
@@ -49,22 +49,25 @@
     }
 
     function openEditor(elements) {
-        const dialog = create("dialog", "ld-inline-dialog");
-        const form = create("form", "ld-inline-edit-form");
+        const dialog = create("dialog", "ask");
+        const title = create("h2", "ask__title", { id: "ask-title", textContent: "Edit the text" });
+        dialog.setAttribute("aria-labelledby", title.id);
+        const form = create("form");
+        const fields = create("div", "ask__fields");
         for (const element of elements) {
-            const label = create("label", "ld-inline-edit-label", { textContent: element.dataset.inlineLabel });
+            const label = create("label", "form-label mb-0", { textContent: element.dataset.inlineLabel });
             label.append(createInput(element));
-            form.append(label);
+            fields.append(label);
         }
 
-        const error = create("p", "ld-inline-edit-error", { hidden: true });
+        const error = create("p", "text-danger mt-3 mb-0", { hidden: true });
         error.setAttribute("role", "alert");
-        const cancelButton = create("button", "ld-inline-cancel-btn", { type: "button", textContent: "Cancel" });
-        const saveButton = create("button", "ld-inline-save-btn", { type: "submit", textContent: "Save" });
-        const actions = create("div", "ld-inline-edit-actions");
-        actions.append(cancelButton, saveButton);
-        form.append(error, actions);
-        dialog.append(form);
+        const cancelButton = create("button", "btn btn-outline-primary", { type: "button", textContent: "Cancel" });
+        const saveButton = create("button", "btn btn-primary", { type: "submit", textContent: "Save" });
+        const actions = create("div", "ask__actions");
+        actions.append(saveButton, cancelButton);
+        form.append(fields, error, actions);
+        dialog.append(title, form);
 
         cancelButton.addEventListener("click", () => dialog.close());
         dialog.addEventListener("close", () => dialog.remove());

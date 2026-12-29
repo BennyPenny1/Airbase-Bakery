@@ -427,7 +427,7 @@ html:root {
    shorthand, and is listed here. */
 :is(.m-btn, .m-btn-2, .m-btn-outline, .btn:not(.btn-link), .seg-btn, .chip, .qty button, .data-grid__turn button,
     .pickup-bar__steps a, .pack-item__step, .cart-quick-add-btn, .photo-tile .adjust, .photo-tile .remove,
-    .ld-dp-nav-btn, .ld-inline-bar-btn, .ld-inline-save-btn, .ld-inline-cancel-btn, .season-switch, .owner-photo-edit-link,
+    .ld-dp-nav-btn, .ld-inline-bar-btn, .season-switch, .owner-photo-edit-link,
     .bake-calendar .fc-button) {
     background-image: linear-gradient(var(--rise, var(--color-primary)) 0 0);
     background-repeat: no-repeat;
@@ -439,7 +439,7 @@ html:root {
 @media (hover: hover) {
     :is(.m-btn, .m-btn-2, .m-btn-outline, .btn:not(.btn-link), .seg-btn, .chip, .qty button, .data-grid__turn button,
         .pickup-bar__steps a, .pack-item__step, .cart-quick-add-btn, .photo-tile .adjust, .photo-tile .remove,
-        .ld-dp-nav-btn, .ld-inline-bar-btn, .ld-inline-save-btn, .ld-inline-cancel-btn, .season-switch, .owner-photo-edit-link,
+        .ld-dp-nav-btn, .ld-inline-bar-btn, .season-switch, .owner-photo-edit-link,
         .bake-calendar .fc-button):hover:not(:disabled, .disabled, .is-disabled, [aria-disabled="true"]) {
         background-size: 100% 100%;
         border-color: var(--rise, var(--color-primary));

@@ -212,7 +212,8 @@
         };
     }
 
-    // One question box for the whole site. Each action is {label, primary, run} or {label, primary, href}.
+    // The one pop-up for questions and warnings. Title: a short question. Text: what happens, if it isn't obvious.
+    // Each action is {label, primary, danger, run} or {label, primary, danger, href}. Danger is for what deletes or cancels.
     window.askBakery = function (question) {
         var box = document.createElement("dialog");
         box.className = "ask";
@@ -229,7 +230,6 @@
             box.append(text);
         }
         if (question.dates && question.dates.length) {
-            box.classList.add("ask--dates");
             var list = document.createElement("ul");
             list.className = "ask__dates tabular-nums";
             question.dates.forEach(function (date) {
@@ -245,7 +245,7 @@
             var button = document.createElement(action.href ? "a" : "button");
             if (action.href) button.href = action.href;
             else button.type = "button";
-            button.className = "btn " + (action.primary ? "btn-primary" : "btn-outline-primary");
+            button.className = "btn " + (action.danger ? "btn-danger" : action.primary ? "btn-primary" : "btn-outline-primary");
             button.textContent = action.label;
             button.addEventListener("click", function () {
                 box.close();
@@ -311,7 +311,7 @@
             title: "Leave without saving?",
             text: "Your changes on this page haven't been saved.",
             actions: [{
-                label: "Leave", primary: true, run: function () {
+                label: "Leave", danger: true, run: function () {
                     document.querySelectorAll("form[data-warn-unsaved]").forEach(function (form) { form._unsaved = false; });
                     go();
                 }
@@ -387,7 +387,8 @@
         window.formNotSentYet(form);
         var lines = message.split("\n");
         message = lines.shift();
-        var split = message.indexOf("?") + 1 || message.length;
+        // The question is the heading, and the rest is explained under it.
+        var split = message.indexOf("?") + 1 || message.indexOf(". ") + 1 || message.length;
         window.askBakery({
             title: message.slice(0, split),
             text: message.slice(split).trim(),
@@ -396,6 +397,7 @@
             actions: [{
                 label: (submitter && submitter.textContent.trim()) || "Yes",
                 primary: true,
+                danger: !!submitter && submitter.matches(".btn-danger, .btn-outline-danger, .text-danger"),
                 run: function () {
                     confirmed = form;
                     form.requestSubmit(submitter);
