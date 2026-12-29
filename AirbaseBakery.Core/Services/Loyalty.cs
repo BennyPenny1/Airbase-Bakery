@@ -228,33 +228,6 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>How many paid orders from before the program started could still give points.</summary>
-    public async Task<int> UncountedOrdersAsync(CancellationToken cancellationToken = default) =>
-        await db.Orders.CountAsync(IsUncounted(await ProgramAsync(cancellationToken)), cancellationToken);
-
-    private Expression<Func<Order, bool>> IsUncounted(LoyaltyProgram rules)
-    {
-        bool customToo = rules.CountCustomOrders;
-        return o => o.PaymentStatus == PaymentStatuses.Paid && (customToo || o.CustomRequestId == null) &&
-                    db.Users.Any(u => u.Id == o.CustomerId) && !db.LoyaltyEntries.Any(e => e.OrderId == o.Id);
-    }
-
-    /// <summary>Gives points for paid orders from before the program started.</summary>
-    /// <returns>How many orders got points.</returns>
-    public async Task<int> CountPastOrdersAsync(CancellationToken cancellationToken = default)
-    {
-        List<int> orders = await db.Orders.AsNoTracking()
-            .Where(IsUncounted(await ProgramAsync(cancellationToken)))
-            .OrderBy(o => o.Id).Select(o => o.Id).ToListAsync(cancellationToken);
-        int counted = 0;
-        foreach (int id in orders)
-        {
-            counted += await SyncOrderAsync(db, id, clock.GetUtcNow(), cancellationToken, isPast: true) ? 1 : 0;
-        }
-
-        return counted;
-    }
-
     /// <summary>What an order earned, such as "120 crumbs", or null for nothing.</summary>
     public static async Task<string?> EarnedAsync(StoreDbContext db, int orderId, CancellationToken cancellationToken = default)
     {
@@ -271,15 +244,13 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
     /// Makes someone's points match an order after it is paid, refunded or moved to their account. It is safe to do
     /// again. A reward used on an order that was refunded can be used again.
     /// </summary>
-    /// <param name="isPast">Also count an order from before the program started.</param>
-    /// <returns>Whether the order gives points.</returns>
-    public static async Task<bool> SyncOrderAsync(
-        StoreDbContext db, int orderId, DateTimeOffset now, CancellationToken cancellationToken = default, bool isPast = false)
+    public static async Task SyncOrderAsync(
+        StoreDbContext db, int orderId, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         Order? order = await db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
         if (order is null || order.PaymentStatus is PaymentStatuses.Refunding or PaymentStatuses.Pending)
         {
-            return false; // Not settled yet. Whoever settles it asks again.
+            return; // Not settled yet. Whoever settles it asks again.
         }
 
         if (order is { PaymentStatus: PaymentStatuses.Refunded, IsReward: false, PromoCode: { } typed })
@@ -317,10 +288,10 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         if (earned is null)
         {
             if (!isPaid || !rules.IsOn || order.CustomRequestId is not null && !rules.CountCustomOrders ||
-                !isPast && (order.PaidAt is null || order.PaidAt < rules.StartedAt) ||
+                order.PaidAt is null || order.PaidAt < rules.StartedAt || // never for one from before the program
                 !await db.Users.AnyAsync(u => u.Id == order.CustomerId, cancellationToken))
             {
-                return false;
+                return;
             }
 
             earned = new LoyaltyEntry
@@ -334,7 +305,6 @@ public sealed class Loyalty(StoreDbContext db, StoreCalendar calendar, TimeProvi
         earned.Points = isPaid ? (int)(order.KeptCents * earned.Rate!.Value / 100) : 0;
         await SyncFirstOrderAsync(db, order, rules, isPaid && order.KeptCents > 0, cancellationToken); // a free order isn't one they paid for
         await db.SaveChangesAsync(cancellationToken);
-        return earned.Points > 0;
     }
 
     /// <summary>

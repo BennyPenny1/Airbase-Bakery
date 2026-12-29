@@ -43,7 +43,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - A hand-picked promo works only for the people picked, signed in.
 - "Once per customer" counts paid orders since the promo's first day. A refund gives the use back.
 - The main promo's banner shows only while something it is for can be ordered.
-- Points come from what was paid, for each order, rounded down. They can be used from the pickup day, or the day after when the order can still be cancelled that day.
+- Points come from what was paid, for each order, rounded down. They can be used from the pickup day, or the day after when the order can still be cancelled that day. Orders paid before the program was turned on never give any.
 - The reward is a **free bake**: the cheapest one of any kind in everything ordered for the date. Never call it a free roll. Adding a cheaper bake later moves it there and charges the difference.
 - The first-order extra goes only to someone's first paid order ever, guest orders with the same email included. Someone who ordered before the program was turned on doesn't get it.
 - Rewards already taken never expire, and still work when the program is off.

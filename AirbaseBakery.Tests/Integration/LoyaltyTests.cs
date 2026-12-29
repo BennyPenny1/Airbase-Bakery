@@ -368,7 +368,7 @@ public class LoyaltyTests
     }
 
     [Test]
-    public async Task TheOwnerGivesPointsAndCountsEarlierOrders()
+    public async Task TheOwnerGivesPointsAndEarlierOrdersNeverEarn()
     {
         (HttpClient kim, string id) = await CustomerAsync();
         await kim.AddToCartAsync(roll, 2);
@@ -376,11 +376,6 @@ public class LoyaltyTests
         await PayAsync(1, 1000);
         await SetUpProgramAsync();
         (await BalanceAsync(id)).Coming.Should().Be(0);
-
-        Text(await owner.GetStringAsync($"{Page}?tab=setup")).Should().Contain("1 order that hasn't earned");
-        await owner.PostEmptyFormAsync($"{Page}?tab=setup", $"{Page}?handler=Past");
-        await owner.PostEmptyFormAsync($"{Page}?tab=setup", $"{Page}?handler=Past");
-        (await BalanceAsync(id)).Coming.Should().Be(100);
 
         await owner.PostFormAsync(
             $"{Page}?tab=customers&who={id}", new Dictionary<string, string> { ["Give.Points"] = "25", ["Give.Note"] = "Cash at the gate" }, $"{Page}?handler=Give&who={id}");

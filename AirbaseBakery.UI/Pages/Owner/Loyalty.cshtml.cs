@@ -37,9 +37,6 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
     public List<PromoCode> Unused { get; private set; } = [];
     public Totals Now { get; private set; } = new(0, 0, 0, 0, 0);
 
-    /// <summary>Paid orders from before the program that haven't given points.</summary>
-    public int PastOrders { get; private set; }
-
     public sealed record Member(string Id, string? Name, string Email, LoyaltyBalance Balance);
 
     /// <param name="Members">Customers with points.</param>
@@ -196,13 +193,6 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
         return RedirectToPage(new { tab = CustomersTab, who = customer.Id });
     }
 
-    public async Task<IActionResult> OnPostPastAsync(CancellationToken cancellationToken)
-    {
-        int counted = await loyalty.CountPastOrdersAsync(cancellationToken);
-        TempData.Success(counted == 0 ? "There were no earlier orders to count." : $"{counted} earlier order{(counted == 1 ? "" : "s")} counted.");
-        return RedirectToPage(new { tab = SetupTab });
-    }
-
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         Tab = Tab == CustomersTab ? Tab : SetupTab;
@@ -221,7 +211,6 @@ public class LoyaltyModel(StoreDbContext db, Loyalty loyalty, StoreCalendar cale
             CountCustomOrders = Program.CountCustomOrders
         };
         Example = await ExampleAsync(Setup, cancellationToken);
-        PastOrders = await loyalty.UncountedOrdersAsync(cancellationToken);
 
         Dictionary<string, LoyaltyBalance> balances = (await db.LoyaltyEntries.AsNoTracking().ToListAsync(cancellationToken))
             .GroupBy(e => e.UserId)

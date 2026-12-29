@@ -197,13 +197,6 @@ else
         </details>
         <button class="btn btn-primary" type="submit">Save</button>
     </form>
-    @if (club.IsOn && Model.PastOrders > 0)
-    {
-        <form method="post" asp-page-handler="Past" class="panel loyalty-setup mt-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <span>@Model.PastOrders order@(Model.PastOrders == 1 ? "" : "s") that @(Model.PastOrders == 1 ? "hasn't" : "haven't") earned @club.PointsName</span>
-            <button class="btn btn-outline-primary btn-sm" type="submit" data-confirm="Give @club.PointsName for @Model.PastOrders earlier order@(Model.PastOrders == 1 ? "" : "s")? You can't undo this all at once.">Count them too</button>
-        </form>
-    }
 }
 
 @section Scripts {
