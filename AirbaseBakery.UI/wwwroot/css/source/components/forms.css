@@ -192,6 +192,48 @@
     color: var(--color-primary);
 }
 
+/* One setting a row: its name, what it is now, and the button that opens it. */
+.account-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.account-rows li {
+    display: grid;
+    grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) auto;
+    gap: 0.25rem 1rem;
+    align-items: center;
+    padding: 0.75rem 0;
+}
+
+.account-rows li + li {
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.account-rows .btn {
+    min-width: 6rem;
+}
+
+@media (max-width: 575.98px) {
+    .account-rows li {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .account-rows li > span {
+        grid-row: 2;
+    }
+
+    .account-rows li > span:empty {
+        display: none;
+    }
+
+    .account-rows .btn {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+    }
+}
+
 /* Two dates and a button stay on one line */
 .finance-range {
     display: flex;

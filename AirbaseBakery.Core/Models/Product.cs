@@ -50,6 +50,16 @@ public class Product
     /// <summary>Only sold in multiples of this: 2 means 2, 4, 6. <see cref="MinimumQuantity"/> is always one of them.</summary>
     public int QuantityStep { get; set; } = 1;
 
+    /// <summary>The smallest order on a private pickup. Null when it is the usual one.</summary>
+    public int? PrivateMinimumQuantity { get; set; }
+
+    /// <summary>The set size on a private pickup. Null when it is the usual one.</summary>
+    public int? PrivateQuantityStep { get; set; }
+
+    /// <summary>How many someone can ask for on a private pickup.</summary>
+    [NotMapped]
+    public OrderAmounts PrivateAmounts => Amounts.ForPrivatePickup(PrivateMinimumQuantity, PrivateQuantityStep);
+
     /// <summary>
     /// False while it is archived: customers don't see it in the catalog and can't request it. It still sells on the pickup
     /// dates the owner puts it on. A seasonal bake is archived and brought back by <see cref="FollowSeason"/>.

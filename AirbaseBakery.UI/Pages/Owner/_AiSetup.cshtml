@@ -24,8 +24,13 @@
 else
 {
     <section class="panel mb-4 d-print-none" aria-labelledby="ai-heading">
-        <h2 id="ai-heading" class="h5 mb-1">Let AI do the typing</h2>
-        <p class="text-muted mb-0">Paste a recipe or take a photo, and it fills in the ingredients, how many it makes, and the allergens. It reads prices off a receipt too.</p>
+        <h2 id="ai-heading" class="h5 mb-2">Let AI do the typing</h2>
+        <ul class="ps-3 mb-0">
+            <li>Fills in a recipe from text or a photo</li>
+            <li>Works out allergens and the ingredients list from a bake's recipe</li>
+            <li>Splits a long recipe into dough, filling, icing and topping</li>
+            <li>Reads ingredient prices off a receipt</li>
+        </ul>
         <partial name="_AiSetupForm" model="form"/>
     </section>
 }

@@ -163,8 +163,8 @@
         /* Fill in from a recipe */
         var text = root.querySelector("[data-recipe-text]");
         var readButton = root.querySelector("[data-recipe-read]");
-        var photoButton = root.querySelector("[data-recipe-photo-button]");
-        var photo = root.querySelector("[data-recipe-photo]");
+        var photo = root.querySelector("[data-recipe-photo]"); // only there when the AI helper is on
+        var photoButton = photo && root.querySelector("[data-recipe-photo-button]");
         var attached = root.querySelector("[data-recipe-attached]");
         var file = null;
         var status = root.querySelector("[data-recipe-status]");
@@ -349,7 +349,7 @@
     /* "Fill in from the recipe" next to the allergens. Only fills the boxes; the owner checks and saves. Returns a function
        that does it for a recipe that was just read, unless something is written there already. */
     function listenForDescribe(form, allRows, box) {
-        var button = form.querySelector("[data-recipe-describe]");
+        var button = form.querySelector("[data-recipe-describe=on]"); // grayed out while the AI helper is off
         if (!button) return function () { return false; };
         var status = form.querySelector("[data-recipe-describe-status]");
         var flagged = form.querySelector("[data-recipe-flagged]");

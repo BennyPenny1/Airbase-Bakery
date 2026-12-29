@@ -32,6 +32,17 @@ public class OrderAmountsTests
     public void TheOwnerReadsWhatCustomersCanOrder(int? smallest, int? sets, int? limit, string words) =>
         new OrderAmounts(smallest, sets).InWords(limit).Should().Be(words);
 
+    [TestCase(4, 2, 8, 4, "8, 12, 16")]
+    [TestCase(4, 2, null, null, "4, 6, 8")]
+    [TestCase(null, 2, null, 4, "4, 8, 12", TestName = "Usual sets aren't a smallest order")]
+    [TestCase(6, 2, null, 8, "8, 16, 24", TestName = "A usual smallest order is at least one private set")]
+    [TestCase(12, 2, null, 4, "12, 16, 20")]
+    [TestCase(null, 4, 8, null, "8, 12, 16")]
+    [TestCase(4, 2, 1, 1, null, TestName = "Any amount on private pickups")]
+    public void PrivatePickupsStartFromTheUsualAmounts(int? smallest, int? sets, int? privateSmallest, int? privateSets, string? first) =>
+        new OrderAmounts(smallest, sets).ForPrivatePickup(privateSmallest, privateSets).InWords()
+            .Should().Be(first is null ? "Customers can order any amount." : $"Customers can order {first} and so on.");
+
     [TestCase(14, null, TestName = "10 of one and 4 of the other")]
     [TestCase(13, "12 or 14")]
     [TestCase(3, "4")]

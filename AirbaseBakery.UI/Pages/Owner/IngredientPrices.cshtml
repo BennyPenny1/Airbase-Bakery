@@ -82,14 +82,14 @@
                 <option value="none">No price yet</option>
             </select>
             <input type="search" class="form-control form-control-sm" data-grid-search autocomplete="off" placeholder="Search" aria-label="Search ingredients"/>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-receipt-pick disabled="@(!Model.CanReadPhotos)">Fill in from a receipt with AI</button>
             @if (Model.CanReadPhotos)
             {
-                <button type="button" class="btn btn-outline-primary btn-sm" data-receipt-pick>Fill in from a receipt with AI</button>
                 <input type="file" accept="image/jpeg,image/png" aria-label="Receipt photo" data-receipt-photo hidden/>
             }
             else
             {
-                <a class="m-link" asp-page="/Owner/AiSetup" asp-route-returnUrl="@Url.Page("/Owner/IngredientPrices")">Turn on AI to scan receipts</a>
+                <span class="small"><partial name="_TurnOnAi"/> to use this</span>
             }
         </div>
         <p class="receipt-status mb-3" role="status" data-receipt-status></p>

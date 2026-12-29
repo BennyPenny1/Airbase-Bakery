@@ -1,35 +1,18 @@
-@using AirbaseBakery.UI.Infrastructure
-@using System.Security.Claims
-@using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.ViewModels
-@using AirbaseBakery.Core.Models
-@inject PickupBroadcastService Broadcast
-@inject PhoneNotices Phones
 @{
     if (ViewData.TryGetValue("ParentLayout", out object? parentLayout) && parentLayout is not null)
         Layout = parentLayout.ToString();
     else
         Layout = "/Areas/Identity/Pages/_Layout.cshtml";
 
-    bool isOwner = User.IsInRole(AirbaseBakery.Core.Security.Roles.Owner);
-    string userEmail = User.Email() ?? string.Empty;
-    bool alertsOn = !string.IsNullOrWhiteSpace(userEmail) && (await Broadcast.IsSubscribedAsync(userEmail) || (await Phones.DevicesAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!)).Any(d => d.WantsNews));
+    string current = (ViewContext.RouteData.Values["page"] as string ?? string.Empty).Split('/')[^1];
 }
 
-<h1 class="m-text-2 mb-3">Account settings</h1>
-<div class="d-flex flex-wrap align-items-center gap-2 mb-4">
-    <span class="text-break">@userEmail</span>
-    @if (!isOwner)
-    {
-        <a class="text-decoration-none" asp-page="./Notifications">
-            <span class="status-pill @(alertsOn ? "status-Sent" : "status-Collected")">
-                @(alertsOn ? "News and offers on" : "News and offers off")
-            </span>
-        </a>
-    }
-</div>
-
-<partial name="_ManageNav"/>
+<partial name="/Pages/Shared/Partials/_AccountHeader.cshtml" model='new AccountHeader(current == "Notifications" ? "Notifications" : "Settings")'/>
+@if (current is not ("Index" or "Notifications"))
+{
+    <p class="mb-3"><a class="m-link m-text-4" asp-page="./Index">&larr; Settings</a></p>
+}
 <div class="panel account-panel">
     @RenderBody()
 </div>

@@ -189,7 +189,7 @@
                 <h2 id="cat-pricing-heading" class="h5 mb-1">Price</h2>
                 <p class="small text-muted mb-3">You can still put it on sale for a single pickup date.</p>
 
-                <div class="row g-3">
+                <div class="row g-3" id="order-numbers">
                     <div class="col-sm-6">
                         <label class="form-label" asp-for="Input.Price">Price each</label>
                         <div class="input-group">
@@ -245,7 +245,24 @@
                                hx-get="@Url.Page("/Owner/ProductEdit", "Amounts")" hx-include="[name='Input.QuantityStep']" hx-trigger="input delay:200ms" hx-target="#order-amounts"/>
                         <span asp-validation-for="Input.MinimumQuantity" class="text-danger small" aria-live="polite"></span>
                     </div>
-                    <div class="col-12 form-text mt-1" id="order-amounts" role="status">@(new AirbaseBakery.Core.Cart.OrderAmounts(Model.Input.MinimumQuantity, Model.Input.QuantityStep).InWords())</div>
+                    <div class="col-12 form-text mt-1" id="order-amounts" role="status">@Model.Input.Amounts.InWords()</div>
+                    <div class="col-12 pt-2">
+                        <h3 class="h6 mb-0">For private pickups</h3>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.PrivateQuantityStep">Sold in sets of</label>
+                        <input class="form-control tabular-nums" asp-for="Input.PrivateQuantityStep" type="number" min="1" max="100" inputmode="numeric" placeholder="Same as above"/>
+                        <span asp-validation-for="Input.PrivateQuantityStep" class="text-danger small" aria-live="polite"></span>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.PrivateMinimumQuantity">Smallest order</label>
+                        <input class="form-control tabular-nums" asp-for="Input.PrivateMinimumQuantity" type="number" min="1" max="100" inputmode="numeric" placeholder="Same as above"/>
+                        <span asp-validation-for="Input.PrivateMinimumQuantity" class="text-danger small" aria-live="polite"></span>
+                    </div>
+                    <div class="col-12 form-text mt-1" id="private-amounts" role="status"
+                         hx-get="@Url.Page("/Owner/ProductEdit", "PrivateAmounts")" hx-target="this"
+                         hx-include="[name='Input.MinimumQuantity'], [name='Input.QuantityStep'], [name='Input.PrivateMinimumQuantity'], [name='Input.PrivateQuantityStep']"
+                         hx-trigger="input from:#order-numbers delay:200ms">@Model.Input.PrivateAmounts.InWords()</div>
                 </div>
                 @* Sales are normally set on a pickup date; this only shows for a bake that still has its own. *@
                 @if (Model.Input.SaleEnabled)
@@ -379,10 +396,7 @@
         <section class="ruled-card__row" aria-labelledby="cat-allergens-heading">
             <h2 id="cat-allergens-heading" class="h5 mb-1">Allergens &amp; details</h2>
             <p class="small text-muted mb-3">Customers see these on the order page.</p>
-            @if (Model.CanDescribe)
-            {
-                <partial name="_AllergenHelper"/>
-            }
+            <partial name="_AllergenHelper" model="Model.CanDescribe"/>
             <div class="bake-details">
                 <div>
                     <label class="form-label" asp-for="Input.Allergens">Allergens</label>

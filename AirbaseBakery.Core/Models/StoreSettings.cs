@@ -23,7 +23,10 @@ public class StoreSettings
     [MaxLength(400)]
     public string? OrdersPausedMessage { get; set; }
 
-    /// <summary>Fewest bakes, all kinds together, someone can ask for on a private pickup date. Null when any amount is fine.</summary>
+    /// <summary>
+    /// Not used any more: each bake has its own smallest order for private pickups. It stays until the version that read it is
+    /// no longer live, because a deploy changes the database first.
+    /// </summary>
     public int? PrivatePickupMinimum { get; set; }
 
     /// <summary>Whether the storefront shows seasonal banners and effects at all.</summary>

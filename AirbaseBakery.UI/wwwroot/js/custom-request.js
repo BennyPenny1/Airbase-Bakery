@@ -9,7 +9,6 @@
     const descLabel = document.getElementById('req-desc-label');
     const descInput = document.getElementById('req-desc-input');
     const heading = document.getElementById('custom-request-heading');
-    const countWrap = document.getElementById('req-custom-count-wrap');
     const emailWrap = document.getElementById('req-email-wrap');
     const submitLabel = document.getElementById('req-submit-label');
 
@@ -20,7 +19,6 @@
         if (targetWrap) targetWrap.hidden = isDate;
         if (dateWrap) dateWrap.hidden = !isDate;
         if (dateInput) dateInput.required = isDate;
-        if (countWrap) countWrap.hidden = !isDate;
         if (emailWrap) emailWrap.hidden = isDate;
         if (photosWrap) {
             photosWrap.hidden = !isDate;
@@ -33,7 +31,7 @@
         if (descLabel) descLabel.textContent = isDate ? 'Custom bake or notes' : 'Custom bake idea';
         if (descInput) {
             descInput.placeholder = isDate
-                ? 'A custom bake or decoration, your preferred time, or event details'
+                ? 'A custom bake and how many, your preferred time, or event details'
                 : 'Want a custom bake or a twist on the lineup? Share your idea here.';
         }
         // Signing in comes back to the kind of request they picked.
@@ -48,20 +46,23 @@
         if (submitLabel) submitLabel.textContent = isDate ? 'Send private pickup request' : 'Send bake request';
     }
 
-    // "4 of 12 bakes", next to the smallest order for a private pickup date.
-    const runningCount = document.getElementById('req-running-count');
-    if (runningCount) {
-        const amounts = Array.from(document.querySelectorAll('[data-smallest], [name="Input.CustomQuantity"]'));
-        const needed = Number(runningCount.dataset.needed);
-        const count = () => {
-            const total = amounts.reduce((sum, input) => sum + (parseInt(input.value, 10) || 0), 0);
-            runningCount.textContent = total < needed ? `${total} of ${needed} bakes` : `${total} bakes`;
-        };
-        amounts.forEach(input => ['input', 'change'].forEach(name => input.addEventListener(name, count)));
-        window.addEventListener('pageshow', count);
-        count();
+    // A bake can have a different smallest order and sets for private pickups. What they picked goes up to the next amount that works.
+    function syncAmounts() {
+        document.querySelectorAll('[data-date-amounts]').forEach(box => {
+            const [smallest, sets, most] = (dateRadio.checked ? box.dataset.dateAmounts : box.dataset.nextAmounts).split(',').map(Number);
+            const input = box.querySelector('input[type=number]');
+            const [fewer, more] = box.querySelectorAll('[data-step]');
+            input.dataset.smallest = smallest;
+            input.max = most;
+            fewer.dataset.step = -sets;
+            more.dataset.step = sets;
+            const picked = parseInt(input.value, 10) || 0;
+            if (picked > 0) input.value = Math.min(most, smallest + Math.ceil(Math.max(0, picked - smallest) / sets) * sets);
+        });
     }
 
-    catalogRadio.addEventListener('change', syncRequestType);
-    dateRadio.addEventListener('change', syncRequestType);
+    [catalogRadio, dateRadio].forEach(radio => radio.addEventListener('change', () => {
+        syncRequestType();
+        syncAmounts();
+    }));
 })();

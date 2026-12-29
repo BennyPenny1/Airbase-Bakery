@@ -11,8 +11,8 @@
     {
         cartCount = isAdmin ? 0 : (await LiveCart.GetAsync()).ItemCount;
         waiting = AdminModeMiddleware.IsEditing(Context) ? waiting : await Attention.GetAsync();
-        // The messages page already shows which ones are new, and on a phone it would cover the settings someone came for.
-        bool isInTheWay = Context.Request.Path.StartsWithSegments("/Messages") || Context.Request.Path.StartsWithSegments("/Identity/Account/Manage");
+        // The tabs under Account already say there is one, and on a phone it would cover what someone came for.
+        bool isInTheWay = Context.Request.Path.StartsWithSegments("/Messages") || Context.Request.Path.StartsWithSegments("/Orders") || Context.Request.Path.StartsWithSegments("/Identity/Account/Manage");
         reply = isAdmin || waiting.Messages == 0 || isInTheWay ? null : await Attention.UnreadReplyAsync();
     }
     catch
@@ -20,35 +20,35 @@
         // The error page shows this bar too, and the database may be what failed.
     }
 
-    int jobs = waiting.Requests + waiting.Reviews; // what the menu itself counts
-    string inbox = isAdmin ? "/Owner/Messages/Index" : "/Messages/Index";
+    // What the menu itself counts. A customer's messages are in there, under Account.
+    int jobs = waiting.Requests + waiting.Reviews + (isAdmin ? 0 : waiting.Messages);
 }
-<div class="nav__bar @(waiting.Messages + jobs > 0 ? "nav__bar--waiting" : null)">
+<div class="nav__bar @(isAdmin && waiting.Messages + jobs > 0 ? "nav__bar--waiting" : null)">
     <a class="nav__logo m-text-7" asp-area="" asp-page="@(isAdmin ? "/Owner/Index" : "/Index")" aria-label="Airbase Bakery, @(isAdmin ? "dashboard" : "home")">
         <icon name="brand-mark" class="nav__mark" size="28"/>
         <span>Airbase Bakery</span>
     </a>
 
     <div class="nav__tools">
-        @if (waiting.Messages > 0)
+        @if (isAdmin && waiting.Messages > 0)
         {
-            <a class="m-icon-btn nav__inbox" asp-area="" asp-page="@inbox"
+            <a class="m-icon-btn nav__inbox" asp-area="" asp-page="/Owner/Messages/Index"
                aria-label="@waiting.Messages @(waiting.Messages == 1 ? "message" : "messages") waiting">
                 <icon name="message" size="20"/>
                 <span class="nav__alert tabular-nums">@waiting.Messages</span>
             </a>
-            @if (reply is not null)
-            {
-                @* site.js shows it, unless this message was already closed. *@
-                <div class="nav__reply" data-reply="@reply.Id" role="status" hidden>
-                    <a class="nav__reply-link" asp-area="" asp-page="/Messages/Thread" asp-route-token="@reply.Token">
-                        <strong><span class="m-link">New message from Airbase Bakery</span></strong>
-                        <span class="nav__reply-topic">@reply.Topic</span>
-                        <span class="nav__reply-text">@reply.Body</span>
-                    </a>
-                    <button type="button" class="close-x" data-reply-close aria-label="Close"><icon name="close" size="16"/></button>
-                </div>
-            }
+        }
+        @if (reply is not null)
+        {
+            @* site.js shows it, unless this message was already closed. *@
+            <div class="nav__reply" data-reply="@reply.Id" role="status" hidden>
+                <a class="nav__reply-link" asp-area="" asp-page="/Messages/Thread" asp-route-token="@reply.Token">
+                    <strong><span class="m-link">New message from Airbase Bakery</span></strong>
+                    <span class="nav__reply-topic">@reply.Topic</span>
+                    <span class="nav__reply-text">@reply.Body</span>
+                </a>
+                <button type="button" class="close-x" data-reply-close aria-label="Close"><icon name="close" size="16"/></button>
+            </div>
         }
         @if (!isAdmin)
         {

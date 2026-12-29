@@ -39,6 +39,27 @@ public class AccountTests
     }
 
     [Test]
+    public async Task OrdersMessagesAndSettingsAreTabsUnderAccount()
+    {
+        using var factory = new StoreFactory();
+        HttpClient customer = await factory.CreateCustomerBrowserAsync();
+        foreach (string page in new[] { "/Orders", "/Messages", "/Identity/Account/Manage/Notifications", "/Identity/Account/Manage", "/Identity/Account/Manage/Email" })
+        {
+            string html = await customer.GetStringAsync(page);
+            foreach (string tab in new[] { "/Orders", "/Messages", "/Identity/Account/Manage/Notifications", "/Identity/Account/Manage" })
+            {
+                html.Should().MatchRegex($"class=\"seg-btn[^>]*href=\"{tab}\"", $"{page} links to {tab}");
+            }
+        }
+
+        string settings = await customer.GetStringAsync("/Identity/Account/Manage");
+        foreach (string row in new[] { "Email", "ChangePassword", "TwoStep", "PersonalData" })
+        {
+            settings.Should().Contain($"href=\"/Identity/Account/Manage/{row}\"");
+        }
+    }
+
+    [Test]
     public async Task OwnerSeesOwnerToolsInAccountSettings()
     {
         using var factory = new StoreFactory();

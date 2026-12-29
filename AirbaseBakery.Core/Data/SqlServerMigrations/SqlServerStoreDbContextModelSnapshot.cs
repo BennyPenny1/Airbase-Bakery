@@ -1275,6 +1275,12 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<int>("PriceCents")
                         .HasColumnType("int");
 
+                    b.Property<int?>("PrivateMinimumQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PrivateQuantityStep")
+                        .HasColumnType("int");
+
                     b.Property<int>("QuantityStep")
                         .HasColumnType("int");
 

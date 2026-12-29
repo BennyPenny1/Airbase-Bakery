@@ -21,7 +21,7 @@
         </div>
         <div data-date-only hidden="@(!isDate)">
             <p class="lead mb-3">Tell me the day you're hoping for and what you'd like.</p>
-            <p class="mb-4">There may be a service fee. You'll see the full price before you pay.@(Model.PrivateMinimum > 1 ? $" Smallest order: {Model.PrivateMinimum} bakes in all." : null)</p>
+            <p class="mb-4">There may be a service fee. You'll see the full price before you pay.</p>
         </div>
     </div>
     <div>
@@ -147,7 +147,7 @@
                     Product prod = Model.CatalogProducts[i];
                     int existingQty = i < Model.Input.RequestedItems.Count ? Model.Input.RequestedItems[i].Quantity : 0;
                     string? cover = prod.Images.OrderBy(img => img.SortOrder).ThenBy(img => img.Id).Select(img => img.ImagePath).FirstOrDefault() ?? prod.ImagePath;
-                    OrderAmounts amounts = prod.Amounts;
+                    OrderAmounts amounts = CustomRequestModel.AmountsFor(prod, isDate);
                     int step = amounts.Sets;
                     <div class="catalog-req-row">
                         <div class="d-flex align-items-center gap-3 min-w-0">
@@ -162,12 +162,22 @@
                             <div class="min-w-0">
                                 <div class="fw-bold text-break">@prod.Name</div>
                                 <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="(await Clock.GetSeasonsAsync()).LabelFor(prod, Model.Today)"/>
-                                <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents) each@(amounts.Note is { } note ? $" · {note}" : null)</div>
+                                <div class="small text-muted tabular-nums">
+                                    @Format.Money(prod.PriceCents) each
+                                    @if (prod.Amounts.Note is { } usual)
+                                    {
+                                        <span data-next-only hidden="@isDate">&middot; @usual</span>
+                                    }
+                                    @if (prod.PrivateAmounts.Note is { } own)
+                                    {
+                                        <span data-date-only hidden="@(!isDate)">&middot; @own</span>
+                                    }
+                                </div>
                             </div>
                         </div>
                         @if (Model.SignedIn)
                         {
-                        <div class="qty flex-shrink-0" data-qty>
+                        <div class="qty flex-shrink-0" data-qty data-next-amounts="@prod.Amounts.Smallest,@prod.Amounts.Sets,@prod.Amounts.UpTo(500)" data-date-amounts="@prod.PrivateAmounts.Smallest,@prod.PrivateAmounts.Sets,@prod.PrivateAmounts.UpTo(500)">
                             <input type="hidden" name="Input.RequestedItems[@i].ProductId" value="@prod.Id"/>
                             <button type="button" data-step="-@step" aria-label="Fewer @prod.Name">&minus;</button>
                             <input type="number"
@@ -184,10 +194,6 @@
                     </div>
                 }
             </div>
-            @if (Model.SignedIn && Model.PrivateMinimum > 1)
-            {
-                <p id="req-running-count" class="fw-bold tabular-nums text-end mt-2 mb-0" data-date-only data-needed="@Model.PrivateMinimum" role="status" hidden="@(!isDate)"></p>
-            }
         </section>
     }
 
@@ -238,19 +244,12 @@
                       id="req-desc-input"
                       rows="4"
                       maxlength="5000"
-                      placeholder="@(isDate ? "A custom bake or decoration, your preferred time, or event details" : "Want a custom bake or a twist on the lineup? Share your idea here.")"></textarea>
-            @if (Model.CatalogProducts.Any(p => p.Amounts.Note is not null))
+                      placeholder="@(isDate ? "A custom bake and how many, your preferred time, or event details" : "Want a custom bake or a twist on the lineup? Share your idea here.")"></textarea>
+            @if (Model.CatalogProducts.Any(p => p.Amounts.Note is not null || p.PrivateAmounts.Note is not null))
             {
                 <div class="form-text">Want a different amount? Ask here.</div>
             }
         </div>
-        @if (Model.PrivateMinimum > 1)
-        {
-            <div class="col-md-6" id="req-custom-count-wrap" hidden="@(!isDate)">
-                <label class="form-label" asp-for="Input.CustomQuantity">How many of your custom bake? <span class="fw-normal">(if you want one)</span></label>
-                <input class="form-control tabular-nums" asp-for="Input.CustomQuantity" type="number" min="0" max="500" inputmode="numeric"/>
-            </div>
-        }
         <div class="col-12" id="req-photos-wrap" hidden="@(!isDate)">
             <label class="form-label" asp-for="Input.Photos">
                 Inspiration photos <span class="fw-normal">(optional)</span></label>

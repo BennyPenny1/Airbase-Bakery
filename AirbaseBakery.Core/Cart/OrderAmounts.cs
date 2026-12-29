@@ -26,6 +26,16 @@ public sealed record OrderAmounts
     /// <summary>Whether the owner chose where orders start, instead of at one set.</summary>
     public bool HasSmallest => Smallest != Sets;
 
+    /// <summary>
+    /// The amounts for a private pickup: the owner's own numbers for those, and these where one is blank. This smallest order
+    /// is raised to one set when the sets for private pickups are bigger.
+    /// </summary>
+    public OrderAmounts ForPrivatePickup(int? smallest, int? sets)
+    {
+        int step = sets ?? Sets;
+        return new OrderAmounts(smallest ?? (HasSmallest ? Math.Max(Smallest, step) : null), step);
+    }
+
     /// <summary>What someone gets who asks for this many: never less, and always an amount they can buy.</summary>
     public int AtLeast(int quantity) => Smallest + More(quantity - Smallest);
 

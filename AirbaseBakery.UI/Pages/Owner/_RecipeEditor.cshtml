@@ -9,27 +9,27 @@
         <h3 class="recipe-paste__title h5">AI helper @if (!Model.CanReadPhotos) {<span class="m-badge">Off</span>}</h3>
         @if (Model.CanReadPhotos)
         {
-            <p class="small mb-3">@(Model.Bake is null ? "Fills in the recipe for you." : "Fills in the recipe, allergens and ingredients list for you.") AI can get things wrong, so check it before you save.</p>
+            <p class="small mb-3">Fills in the recipe from text or a photo@(Model.Bake is null ? null : ", then the allergens and ingredients list"). AI can get things wrong, so check it before you save.</p>
         }
         else
         {
-            <p class="small mb-3"><a class="m-link" asp-page="/Owner/AiSetup" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Turn it on</a> to @(Model.Bake is null ? "use photos" : "use photos and fill in allergens"). You can still paste a recipe without it.</p>
+            <p class="small mb-3"><partial name="_TurnOnAi"/> to use photos@(Model.Bake is null ? null : ", fill in allergens") and read messier recipes. Pasting a simple one works without it.</p>
         }
         <div class="recipe-prompt">
             <textarea rows="3" aria-label="@(Model.CanReadPhotos ? "Message to the AI helper" : "Recipe")" data-recipe-text
-                      placeholder="@(Model.CanReadPhotos ? "Paste a recipe, or add a photo and say anything about it, like: this makes 24" : "Paste a recipe")"></textarea>
+                      placeholder="@(Model.CanReadPhotos ? "Paste or type a recipe, add a photo, or both. Say anything that helps, like: this makes 24" : "Paste a recipe")"></textarea>
             <p class="recipe-prompt__photo small" data-recipe-attached hidden>
                 <icon name="image" size="15"/>
                 <span class="text-truncate" data-recipe-attached-name></span>
                 <button type="button" trash="Remove photo" data-recipe-attached-remove></button>
             </p>
             <div class="recipe-prompt__bar">
+                <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-recipe-photo-button disabled="@(!Model.CanReadPhotos)">
+                    <icon name="plus" size="15"/>
+                    <span>Add photo</span>
+                </button>
                 @if (Model.CanReadPhotos)
                 {
-                    <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-recipe-photo-button>
-                        <icon name="plus" size="15"/>
-                        <span>Add photo</span>
-                    </button>
                     <input type="file" accept="image/jpeg,image/png" aria-label="Photo of a recipe" hidden data-recipe-photo/>
                 }
                 <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 ms-auto" data-recipe-read>

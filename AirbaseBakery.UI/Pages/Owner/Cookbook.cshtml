@@ -39,7 +39,8 @@
         <p>For bakes with 5 or more ingredients in one list. It suggests which are the dough, filling, icing or topping, so other bakes can use them too. You check it before anything is saved.</p>
         @if (!Model.HasAi)
         {
-            <p class="mb-0"><a class="m-link" asp-page="/Owner/AiSetup">Turn on the AI helper</a> first.</p>
+            <button type="button" class="btn btn-outline-primary btn-sm" disabled>@(Model.LongRecipes > 0 ? $"Look at {Format.Count(Model.LongRecipes, "recipe")}" : "Split with AI")</button>
+            <p class="small mt-2 mb-0"><partial name="_TurnOnAi"/> to use this.</p>
         }
         else if (Model.LongRecipes > 0)
         {

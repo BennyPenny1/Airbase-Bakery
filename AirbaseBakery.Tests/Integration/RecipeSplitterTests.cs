@@ -116,7 +116,9 @@ public class RecipeSplitterTests
         using StoreFactory factory = await WithBakesAsync();
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         const string page = "/Owner/RecipeSplit";
-        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("Split with AI").And.Contain("Turn on the AI helper");
+        (await owner.GetStringAsync("/Owner/Cookbook")).Should().Contain("Split with AI").And.Contain("Turn on the AI helper").And.MatchRegex("<button[^>]*disabled[^>]*>(Look at|Split with AI)");
+        (await owner.GetStringAsync("/Owner/ProductEdit")).Should().MatchRegex("<button[^>]*data-recipe-describe[^>]*disabled", "it is grayed out, not hidden")
+            .And.MatchRegex("<button[^>]*data-recipe-photo-button[^>]*disabled");
         (await owner.GetAsync(page)).Location().Should().Be("/Owner/Cookbook", "opening it never asks the AI");
         var fields = new Dictionary<string, string>
         {

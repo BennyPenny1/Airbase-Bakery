@@ -257,6 +257,23 @@
     padding: 0 8px;
 }
 
+/* Beside the big words of the phone menu. */
+#nav .nav__phone-only .nav__alert {
+    display: inline-block;
+    margin-left: 0.75rem;
+    padding: 5px 8px 4px;
+    font-family: var(--font-2);
+    font-size: 0.875rem;
+    vertical-align: middle;
+}
+
+/* On a wide screen Account is at the top right. */
+@media (min-width: 1024px) {
+    #nav .nav__phone-only {
+        display: none;
+    }
+}
+
 /* A new message, right under the bar until it's opened or closed. */
 #nav .nav__reply {
     position: absolute;

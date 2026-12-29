@@ -66,6 +66,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 
 - A **bake request** with only menu bakes is a count for the owner: no price, no order. Anything typed also becomes something to price.
 - A **private pickup** needs a day from today on. No notice is required.
+- Each bake can have its own smallest order and set size for private pickups. A blank one is the usual one. Bake requests follow the usual ones. There is no smallest order for a request as a whole, and another amount can be asked for in words.
 - The customer can pay through the whole pay-by day. Then it cancels itself, and only the owner is told.
 - Changing a price kills the old link at once. The new link goes out with the new price.
 - Requests that never became an order are deleted after 12 months, with their messages and photos.

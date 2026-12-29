@@ -30,6 +30,11 @@ public sealed record PageTabs(string Label, params IReadOnlyList<PageTab> Tabs);
 /// <param name="CountStyle">"is-sage" or "is-muted", for a count that isn't waiting on anyone.</param>
 public sealed record PageTab(string Text, string? Url, bool IsCurrent, int Count = 0, string? CountStyle = null);
 
+/// <summary>The top of a page under Account, for <c>_AccountHeader</c>.</summary>
+/// <param name="Current">The words of the tab that is open.</param>
+/// <param name="Action">A button beside the heading.</param>
+public sealed record AccountHeader(string Current, (string Text, string? Url)? Action = null);
+
 /// <summary>The owner's own words for a phone notification, for <c>_EmailPreview</c>.</summary>
 /// <param name="Prefix">The form's input, such as "Input".</param>
 /// <param name="IsOn">Whether it is also shown on phones.</param>

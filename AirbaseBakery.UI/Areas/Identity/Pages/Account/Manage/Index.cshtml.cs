@@ -20,6 +20,9 @@ public class IndexModel(
     [TempData]
     public string? StatusMessage { get; set; }
 
+    public string? Email { get; private set; }
+    public bool HasTwoStep { get; private set; }
+
     [BindProperty]
     public InputModel Input { get; set; } = new();
 
@@ -41,6 +44,7 @@ public class IndexModel(
         CustomerProfile? profile = await db.CustomerProfiles.AsNoTracking()
             .FirstOrDefaultAsync(p => p.UserId == user.Id);
 
+        (Email, HasTwoStep) = (user.Email, user.TwoFactorEnabled);
         Input = new InputModel
         {
             FullName = profile?.FullName ?? string.Empty,

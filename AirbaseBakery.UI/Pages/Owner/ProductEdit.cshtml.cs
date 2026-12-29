@@ -101,6 +101,17 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Range(1, CartLimits.MaxQuantityPerProduct, ErrorMessage = "Sets must be between 1 and 100.")]
         public int? QuantityStep { get; set; }
 
+        /// <summary>For private pickups. Blank when it is the usual one.</summary>
+        [Range(1, CartLimits.MaxQuantityPerProduct, ErrorMessage = "The smallest order must be between 1 and 100, or blank.")]
+        public int? PrivateMinimumQuantity { get; set; }
+
+        /// <summary>For private pickups. Blank when it is the usual one.</summary>
+        [Range(1, CartLimits.MaxQuantityPerProduct, ErrorMessage = "Sets must be between 1 and 100.")]
+        public int? PrivateQuantityStep { get; set; }
+
+        public OrderAmounts Amounts => new(MinimumQuantity, QuantityStep);
+        public OrderAmounts PrivateAmounts => Amounts.ForPrivatePickup(PrivateMinimumQuantity, PrivateQuantityStep);
+
         [Display(Name = "Archive")]
         public bool IsArchived { get; set; }
 
@@ -163,7 +174,8 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             SalePrice = product.SalePriceCents / 100m,
             SaleStartDate = product.SaleStartDate,
             SaleEndDate = product.SaleEndDate,
-            MinimumQuantity = product.Amounts.HasSmallest ? product.Amounts.Smallest : null, QuantityStep = product.QuantityStep > 1 ? product.QuantityStep : null, IsArchived = product.IsArchived,
+            MinimumQuantity = product.Amounts.HasSmallest ? product.Amounts.Smallest : null, QuantityStep = product.QuantityStep > 1 ? product.QuantityStep : null,
+            PrivateMinimumQuantity = product.PrivateMinimumQuantity, PrivateQuantityStep = product.PrivateQuantityStep, IsArchived = product.IsArchived,
             SeasonKeys = product.SeasonKeys,
             IsFavorite = product.IsFavorite
         };
@@ -203,6 +215,12 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
     /// <summary>Says under the boxes what customers can order with those numbers, while they are typed.</summary>
     public IActionResult OnGetAmounts([FromQuery(Name = "Input.MinimumQuantity")] int? smallest, [FromQuery(Name = "Input.QuantityStep")] int? sets) =>
         Content(new OrderAmounts(smallest, sets).InWords());
+
+    /// <summary>The same for private pickups, which start from the usual numbers.</summary>
+    public IActionResult OnGetPrivateAmounts(
+        [FromQuery(Name = "Input.MinimumQuantity")] int? smallest, [FromQuery(Name = "Input.QuantityStep")] int? sets,
+        [FromQuery(Name = "Input.PrivateMinimumQuantity")] int? privateSmallest, [FromQuery(Name = "Input.PrivateQuantityStep")] int? privateSets) =>
+        Content(new OrderAmounts(smallest, sets).ForPrivatePickup(privateSmallest, privateSets).InWords());
 
     private static readonly HashSet<string> ValidatableFields =
     [
@@ -377,8 +395,8 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             product.UnitCostCents = Format.Cents(Input.UnitCost);
         }
 
-        var amounts = new OrderAmounts(Input.MinimumQuantity, Input.QuantityStep);
-        (product.MinimumQuantity, product.QuantityStep) = (amounts.Smallest, amounts.Sets);
+        (product.MinimumQuantity, product.QuantityStep) = (Input.Amounts.Smallest, Input.Amounts.Sets);
+        (product.PrivateMinimumQuantity, product.PrivateQuantityStep) = (Input.PrivateMinimumQuantity, Input.PrivateQuantityStep);
         bool choseArchive = Input.Id is not null && Input.IsArchived != product.IsArchived;
         List<string> seasonKeys = Seasons.All.Select(s => s.Key).Intersect(Input.SeasonKeys).ToList();
         bool newSeasons = !seasonKeys.SequenceEqual(product.SeasonKeys);

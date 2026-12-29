@@ -29,10 +29,7 @@
     <section class="panel mb-4" aria-labelledby="allergens-heading">
         <h2 id="allergens-heading" class="h5 mb-1">Allergens &amp; details</h2>
         <p class="small text-muted mb-3">Customers see these. Keep them right when the recipe changes.</p>
-        @if (Model.CanDescribe)
-        {
-            <partial name="_AllergenHelper"/>
-        }
+        <partial name="_AllergenHelper" model="Model.CanDescribe"/>
         <div class="mb-3">
             <label class="form-label" asp-for="Input.Allergens">Allergens</label>
             <input class="form-control" asp-for="Input.Allergens" maxlength="500" placeholder="e.g. Wheat, milk, eggs"/>

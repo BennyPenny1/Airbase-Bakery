@@ -1,0 +1,26 @@
+@using AirbaseBakery.Core.Models
+@using AirbaseBakery.Core.Security
+@using AirbaseBakery.Core.Services
+@inject Attention Attention
+@model AccountHeader
+@* The top of every page under Account: My orders, Messages, Notifications and Settings. *@
+@{ bool isOwner = User.IsInRole(Roles.Owner); }
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div class="min-w-0">
+        <h1 class="m-text-2 mb-1">@(isOwner ? "Account settings" : "Account")</h1>
+        <p class="text-break mb-0">@User.Email()</p>
+    </div>
+    @if (Model.Action is { } action)
+    {
+        <a class="m-btn-outline" href="@action.Url">@action.Text</a>
+    }
+</div>
+@if (!isOwner) // she has orders, messages and notifications in her own menu
+{
+    PageTab Tab(string text, string? url, int count = 0) => new(text, url, text == Model.Current, count);
+    <partial name="/Pages/Shared/Partials/_PageTabs.cshtml" model="@(new PageTabs("Account",
+        Tab("My orders", Url.Page("/Orders", new { area = "" })),
+        Tab("Messages", Url.Page("/Messages/Index", new { area = "" }), (await Attention.GetAsync()).Messages),
+        Tab("Notifications", Url.Page("/Account/Manage/Notifications", new { area = "Identity" })),
+        Tab("Settings", Url.Page("/Account/Manage/Index", new { area = "Identity" }))))"/>
+}

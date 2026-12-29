@@ -182,9 +182,8 @@ else
             }
             @if (isCustomer)
             {
-                <li><a class="m-link m-text-4" asp-area="" asp-page="/Orders" aria-current="@Current("/Orders")">My orders</a></li>
-                <li><a class="m-link m-text-4" asp-area="" asp-page="/Messages/Index" aria-current="@Current("/Messages")"><span>Messages</span>@if (waiting.Messages > 0) {<span class="nav__count tabular-nums"><span class="visually-hidden">, </span>@waiting.Messages<span class="visually-hidden"> new</span></span>}</a></li>
-                <li><a class="m-link m-text-4" asp-area="Identity" asp-page="/Account/Manage/Index" aria-current="@Current("/Identity/Account/Manage")">Account</a></li>
+                @* Orders, messages and settings are tabs in there. On a wide screen it is at the top right instead. *@
+                <li class="nav__phone-only"><a class="m-link m-text-4" asp-area="" asp-page="/Orders" aria-current="@(Current("/Orders") ?? Current("/Messages") ?? Current("/Identity/Account/Manage"))"><span>Account</span>@if (waiting.Messages > 0) {<span class="nav__alert tabular-nums"><span class="visually-hidden">, </span>@waiting.Messages<span class="visually-hidden"> new</span></span>}</a></li>
             }
         </ul>
 

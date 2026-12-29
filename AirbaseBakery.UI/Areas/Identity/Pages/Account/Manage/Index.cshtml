@@ -1,7 +1,7 @@
 @page
 @model AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage.IndexModel
 @{
-    ViewData["Title"] = "Profile";
+    ViewData["Title"] = "Account settings";
 }
 
 <h2 class="m-text-3 mb-3">About you</h2>
@@ -23,6 +23,32 @@
     </div>
     <button id="update-profile-button" type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Save</span></button>
 </form>
+
+<section class="border-top mt-4 pt-4" aria-labelledby="sign-in-heading">
+    <h2 id="sign-in-heading" class="m-text-3 mb-2">Signing in and your data</h2>
+    <ul class="account-rows">
+        <li>
+            <strong>Email</strong>
+            <span class="text-break">@Model.Email</span>
+            <a class="btn btn-outline-primary btn-sm" asp-page="./Email" aria-label="Change your email">Change</a>
+        </li>
+        <li>
+            <strong>Password</strong>
+            <span></span>
+            <a class="btn btn-outline-primary btn-sm" asp-page="./ChangePassword" aria-label="Change your password">Change</a>
+        </li>
+        <li>
+            <strong>Two-step sign-in</strong>
+            <span>@(Model.HasTwoStep ? "On" : "Off")</span>
+            <a class="btn btn-outline-primary btn-sm" asp-page="./TwoStep" aria-label="@(Model.HasTwoStep ? "Change" : "Set up") two-step sign-in">@(Model.HasTwoStep ? "Change" : "Set up")</a>
+        </li>
+        <li>
+            <strong>Your data</strong>
+            <span>Get a copy, or delete your account</span>
+            <a class="btn btn-outline-primary btn-sm" asp-page="./PersonalData" aria-label="Open your data">Open</a>
+        </li>
+    </ul>
+</section>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial"/>

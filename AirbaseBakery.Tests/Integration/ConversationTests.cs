@@ -79,13 +79,15 @@ public class ConversationTests
         string inbox = (await AboutAsync(owner, "/Owner/Orders", $"/Owner/Messages?handler=About&orderId={orderId}")).Location()!;
         await SayAsync(owner, inbox, "Could you come at 10?");
 
-        (await customer.GetStringAsync("/")).Should().Contain("1 message waiting").And.Contain("New message from Airbase Bakery").And.Contain("Could you come at 10?").And.NotContain("@if");
+        (await customer.GetStringAsync("/")).Should().Contain("1<span class=\"visually-hidden\"> new message</span>").And.Contain("New message from Airbase Bakery").And.Contain("Could you come at 10?").And.NotContain("@if");
         (await owner.GetStringAsync("/Owner")).Should().NotContain("New message from Airbase Bakery");
-        (await customer.GetStringAsync("/Messages")).Should().NotContain("New message from Airbase Bakery", "the list already shows it");
+        (await customer.GetStringAsync("/Messages")).Should().NotContain("New message from Airbase Bakery", "the list already shows it")
+            .And.Contain("pipeline-tab-count", "the Messages tab has the number");
+        (await customer.GetStringAsync("/Orders")).Should().Contain("pipeline-tab-count", "so do the other tabs under Account");
         string token = await factory.QueryDbAsync(db => db.Conversations.Select(c => c.Token).SingleAsync());
         (await owner.GetAsync("/Messages/" + token)).Location().Should().Be(inbox, "the owner looking must not count as read");
         Text(await customer.GetStringAsync("/Messages/" + token)).Should().Contain("Could you come at 10?");
-        (await customer.GetStringAsync("/")).Should().NotContain("1 message waiting");
+        (await customer.GetStringAsync("/")).Should().NotContain(" new message</span>");
     }
 
     [Test]
