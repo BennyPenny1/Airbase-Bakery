@@ -17,12 +17,13 @@
     }
 
     string carouselId = "pickup-bake-photos-" + day.PickupDay.Id + "-" + product.Id;
-    int minimum = product.SmallestOrder;
-    int step = Math.Max(1, product.QuantityStep);
+    OrderAmounts amounts = product.Amounts;
+    int minimum = amounts.Smallest;
+    int step = amounts.Sets;
     int maxOrderable = item.MaxOrderableQuantity;
     bool paused = ViewData["OrdersPaused"] is true;
-    bool canOrder = !paused && day.IsOrderable && !item.IsSoldOut && maxOrderable >= minimum;
-    int initialQty = canOrder ? Math.Clamp(minimum, 1, maxOrderable) : minimum;
+    bool canOrder = !paused && day.IsOrderable && !item.IsSoldOut;
+    int initialQty = minimum;
 
     int unitPriceCents = item.EffectiveUnitPriceCents;
     bool hasRolling = item.HasRollingPricing;
@@ -134,9 +135,9 @@
                 {
                     <span class="fw-bold pickup-stock-ok">Available</span>
                 }
-                @if (item.Item.MaxPerOrder is > 0 && !item.IsSoldOut)
+                @if (item.MostPerOrder is { } most && !item.IsSoldOut)
                 {
-                    <span class="text-muted">Limit @CartLimits.RoundDown(item.Item.MaxPerOrder.Value, step) per order</span>
+                    <span class="text-muted">Limit @most per order</span>
                 }
             </div>
             @if (item.RemainingStock is not null)
@@ -148,13 +149,9 @@
             }
         </div>
 
-        @if (step > 1)
+        @if (amounts.Note is { } note)
         {
-            <p class="small fw-bold mb-0 pickup-min-note">Sold in sets of @step@(minimum > step ? $" · minimum order: {BakeCount.Of(minimum, product.Type)}" : null)</p>
-        }
-        else if (minimum > 1)
-        {
-            <p class="small fw-bold mb-0 pickup-min-note">Minimum order: @BakeCount.Of(minimum, product.Type)</p>
+            <p class="small fw-bold mb-0 pickup-min-note">@Format.Capital(note)</p>
         }
 
         @if (hasRolling && (maxOrderable > rollingThreshold || minimum == rollingThreshold))
@@ -254,7 +251,7 @@
                         }
                         else
                         {
-                            int toUnlock = CartLimits.RoundUp(rollingThreshold - initialQty + 1, step);
+                            int toUnlock = amounts.Up(rollingThreshold - initialQty + 1);
                             <span>Total @Format.Money(initialTotalCents) · Add @toUnlock more to get extras at @Format.Money(rollingExtraCents) each</span>
                         }
                     </div>

@@ -24,7 +24,7 @@
                 <div class="input-group">
                     <span class="input-group-text">$</span>
                     <input class="form-control tabular-nums" name="@(p).Steps[@number].Spend" type="number" step="0.01" min="0.01" aria-label="When they spend" value="@step.Spend?.ToString("0.##")"/>
-                    <button class="btn btn-outline-secondary px-2" type="button" data-remove-step aria-label="Remove this step">&times;</button>
+                    <button type="button" trash="Remove this step" data-remove-step></button>
                 </div>
             </div>
         </div>

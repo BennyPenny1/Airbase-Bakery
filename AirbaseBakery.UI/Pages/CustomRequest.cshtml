@@ -147,7 +147,8 @@
                     Product prod = Model.CatalogProducts[i];
                     int existingQty = i < Model.Input.RequestedItems.Count ? Model.Input.RequestedItems[i].Quantity : 0;
                     string? cover = prod.Images.OrderBy(img => img.SortOrder).ThenBy(img => img.Id).Select(img => img.ImagePath).FirstOrDefault() ?? prod.ImagePath;
-                    int step = Math.Max(1, prod.QuantityStep);
+                    OrderAmounts amounts = prod.Amounts;
+                    int step = amounts.Sets;
                     <div class="catalog-req-row">
                         <div class="d-flex align-items-center gap-3 min-w-0">
                             @if (cover is not null)
@@ -161,8 +162,7 @@
                             <div class="min-w-0">
                                 <div class="fw-bold text-break">@prod.Name</div>
                                 <partial name="/Pages/Shared/Partials/_SeasonPill.cshtml" model="(await Clock.GetSeasonsAsync()).LabelFor(prod, Model.Today)"/>
-                                <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents) each@(step > 1 ? $" · sets of {step}" : null)@if (prod.MinimumQuantity > step)
-                                    {<span data-date-only hidden="@(!isDate)"> · smallest order @prod.MinimumQuantity</span>}</div>
+                                <div class="small text-muted tabular-nums">@Format.Money(prod.PriceCents) each@(amounts.Note is { } note ? $" · {note}" : null)</div>
                             </div>
                         </div>
                         @if (Model.SignedIn)
@@ -174,10 +174,9 @@
                                    name="Input.RequestedItems[@i].Quantity"
                                    value="@existingQty"
                                    min="0"
-                                   max="@CartLimits.RoundDown(500, step)"
+                                   max="@amounts.Down(500)"
                                    step="@step"
-                                   data-date-smallest="@prod.MinimumQuantity"
-                                   data-smallest="@(isDate ? prod.MinimumQuantity : 0)"
+                                   data-smallest="@amounts.Smallest"
                                    inputmode="numeric"
                                    aria-label="Requested quantity of @prod.Name"/>
                             <button type="button" data-step="@step" aria-label="More @prod.Name">+</button>
@@ -241,13 +240,9 @@
                       rows="4"
                       maxlength="5000"
                       placeholder="@(isDate ? "A custom bake or decoration, your preferred time, or event details" : "Want a custom bake or a twist on the lineup? Share your idea here.")"></textarea>
-            @if (Model.CatalogProducts.Any(p => p.QuantityStep > 1))
+            @if (Model.CatalogProducts.Any(p => p.Amounts.Note is not null))
             {
                 <div class="form-text">Want a different amount? Ask here.</div>
-            }
-            else if (Model.CatalogProducts.Any(p => p.MinimumQuantity > 1))
-            {
-                <div class="form-text" data-date-only hidden="@(!isDate)">Want a different amount? Ask here.</div>
             }
         </div>
         @if (Model.PrivateMinimum > 1)

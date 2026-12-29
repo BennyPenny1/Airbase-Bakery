@@ -71,8 +71,8 @@
                         @if (ThemeModel.SavedId(palette) is { } id)
                         {
                             <form method="post" asp-page-handler="DeletePalette" asp-route-id="@id">
-                                <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Delete @palette.Name"
-                                        data-confirm="Delete the palette @palette.Name?">Delete</button>
+                                <button type="submit" trash="Delete @palette.Name"
+                                        data-confirm="Delete the palette @palette.Name?"></button>
                             </form>
                         }
                     </div>

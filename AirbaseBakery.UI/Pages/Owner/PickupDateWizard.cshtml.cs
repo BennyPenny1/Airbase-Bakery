@@ -303,6 +303,21 @@ public class PickupDateWizardModel(
         }).ToList();
     }
 
+    /// <summary>Says under a bake's limits what customers can order with them, while they are typed.</summary>
+    public async Task<IActionResult> OnGetAmountsAsync(int id)
+    {
+        int? Typed(string name) => int.TryParse(Request.Query.FirstOrDefault(q => q.Key.EndsWith("." + name, StringComparison.Ordinal)).Value, out int number) && number > 0 ? number : null;
+        (int? stock, int? perOrder) = (Typed(nameof(ProductSelectionInput.StockLimit)), Typed(nameof(ProductSelectionInput.MaxPerOrder)));
+        return await db.Products.FindAsync(id) is { } product
+            ? Content(WrongLimit(product, stock, perOrder) ?? product.Amounts.InWords(stock, perOrder))
+            : NotFound();
+    }
+
+    private static string? WrongLimit(Product product, int? stock, int? perOrder) =>
+        product.Amounts.Most(stock, perOrder) == 0 ? product.Amounts.InWords(stock, perOrder)
+        : perOrder is { } most && product.Amounts.Instead(most) is { } instead ? $"With sets of {product.Amounts.Sets}, use {instead} as the most per order."
+        : null;
+
     /// <summary>Picks the last day to order when it's left empty. Without one, people could order until midnight on the pickup day itself.</summary>
     private bool FillCutoff()
     {
@@ -434,9 +449,9 @@ public class PickupDateWizardModel(
                 ModelState.AddModelError(string.Empty, $"{product.Name}: the most one customer can buy must be at least 1, or blank for no limit.");
             }
 
-            if (product.MinimumQuantity > 1 && (sel.MaxPerOrder is > 0 and var perCustomer && perCustomer < product.MinimumQuantity || sel.StockLimit is > 0 and var canMake && canMake < product.MinimumQuantity))
+            if (sel is { StockLimit: null or > 0, MaxPerOrder: null or > 0 } && WrongLimit(product, sel.StockLimit, sel.MaxPerOrder) is { } wrongLimit)
             {
-                ModelState.AddModelError(string.Empty, $"{product.Name}: the smallest order is {BakeCount.Of(product.MinimumQuantity, product.Type)}, so nobody could buy it with that limit.");
+                ModelState.AddModelError(string.Empty, $"{product.Name}: {char.ToLowerInvariant(wrongLimit[0])}{wrongLimit[1..]}");
             }
 
             int effectivePriceCents = product.PriceCents;

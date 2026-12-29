@@ -37,12 +37,8 @@
                 @if (entry.DeleteId is int id)
                 {
                     <button type="submit" form="ledger-delete-form" formaction="@Url.Page(null, entry.IsPurchase ? "DeletePurchase" : "DeletePayment", new { id, dates.range, dates.from, dates.to })"
-                            class="row-delete" title="Delete"
-                            aria-label="Delete @entry.Reference, @entry.Description"
-                            data-confirm="@(entry.IsPurchase ? "Delete this cost from your log?" : $"Delete this {Format.Money(entry.AmountCents)} payment?")">
-                        <icon name="trash" size="18"/>
-                        <span class="visually-hidden">Delete</span>
-                    </button>
+                            trash="Delete @entry.Reference, @entry.Description"
+                            data-confirm="@(entry.IsPurchase ? "Delete this cost from your log?" : $"Delete this {Format.Money(entry.AmountCents)} payment?")"></button>
                 }
             </td>
         </tr>

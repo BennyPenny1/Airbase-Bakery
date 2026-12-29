@@ -34,12 +34,12 @@
                         <div class="form-text">Shown on the Contact page as "Most pickups are at…"</div>
                         <span asp-validation-for="Location.CommonPickupLocation" class="text-danger small"></span>
                     </div>
-                    <div class="col-sm-6">
-                        <label class="form-label" asp-for="Location.LocationAddress">Public address <span class="text-muted fw-normal">(optional)</span></label>
+                    <div class="col-12">
+                        <label class="form-label" asp-for="Location.LocationAddress">Address on your Contact page <span class="text-muted fw-normal">(optional)</span></label>
                         <input class="form-control" asp-for="Location.LocationAddress"/>
-                        <div class="form-text">Leave blank to keep it off the Contact page. Customers still see the place of each pickup date.</div>
+                        <div class="form-text">Anyone can see it there. Leave it blank to keep it private. Each pickup date has its own place, so this doesn't change where people pick up.</div>
                     </div>
-                    <div class="col-sm-6">
+                    <div class="col-12">
                         <label class="form-label" asp-for="Location.LocationMapUrl">Map link <span class="text-muted fw-normal">(optional)</span></label>
                         <input class="form-control" asp-for="Location.LocationMapUrl" inputmode="url" placeholder="Paste a link from Google Maps"/>
                         <span asp-validation-for="Location.LocationMapUrl" class="text-danger small"></span>
@@ -105,7 +105,7 @@
                             {
                                 <div class="d-flex align-items-center gap-1 flex-shrink-0">
                                     <form method="post" asp-page-handler="DeleteChannel" asp-route-id="@ch.Id" asp-route-position="@i" data-keep-place>
-                                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Remove @ch.Name?">Remove</button>
+                                        <button type="submit" trash="Remove @ch.Name" data-confirm="Remove @ch.Name?"></button>
                                     </form>
                                 </div>
                             }

@@ -6,6 +6,39 @@
 }
 @using AirbaseBakery.UI.Controllers
 @model AboutModel
+@{
+    // Both or neither, so the two names stay level.
+    bool hasPeople = Model.Copy.Owner1PhotoPath is not null || Model.Copy.Owner2PhotoPath is not null;
+
+    async Task Photo(string spot, string? path)
+    {
+        if (!hasPeople && !isEditing)
+        {
+            return;
+        }
+
+        <figure class="about-person-photo">
+            @if (path is not null)
+            {
+                <img src="@MediaController.MediaUrl(path, 960)" srcset="@MediaController.SrcSet(path)" sizes="(max-width: 767px) 90vw, 520px" width="1000" height="1000" alt="" loading="lazy"/>
+            }
+            else if (hasPeople)
+            {
+                <div class="about-photo-placeholder" aria-hidden="true"><icon name="brand-wings" size="160"/></div>
+            }
+            @if (isEditing)
+            {
+                <figcaption>
+                    <a class="owner-photo-edit-link" asp-page="/Owner/SiteContent" asp-fragment="site-photos-@spot">
+                        <icon name="edit" size="13"/>
+                        <span>@(path is null ? "Add a photo" : "Change this photo")</span>
+                    </a>
+                </figcaption>
+            }
+        </figure>
+        await Task.CompletedTask;
+    }
+}
 
 <article class="about-editorial">
     <header class="about-head">
@@ -23,7 +56,7 @@
                  sizes="(max-width: 639px) 94vw, (max-width: 1100px) 42vw, 480px"
                  width="1000"
                  height="1000"
-                 alt="Airbase Bakery founders Carmen and Jason Raines"
+                 alt="Airbase Bakery"
                  class="about-photo-img"
                  data-8b-motion="slats"
                  loading="eager"/>
@@ -39,7 +72,7 @@
             <figcaption class="about-photo-caption">
                 <a class="owner-photo-edit-link" asp-page="/Owner/SiteContent" asp-fragment="site-photos-aboutpage">
                     <icon name="edit" size="13"/>
-                    <span>Change about page photo</span>
+                    <span>Change this photo</span>
                 </a>
             </figcaption>
         }
@@ -47,12 +80,14 @@
 
     <section class="about-team" aria-label="Meet the team">
         <div class="about-person">
+            @{ await Photo("owner1", Model.Copy.Owner1PhotoPath); }
             <h2 class="about-person-name m-text-2" site-text-for="Copy.Owner1Name"></h2>
             <p class="about-person-role m-text-3" site-text-for="Copy.Owner1Title"></p>
             <p class="about-person-bio preserve-linebreaks mb-0" site-text-for="Copy.Owner1Bio"></p>
         </div>
 
         <div class="about-person">
+            @{ await Photo("owner2", Model.Copy.Owner2PhotoPath); }
             <h2 class="about-person-name m-text-2" site-text-for="Copy.Owner2Name"></h2>
             <p class="about-person-role m-text-3" site-text-for="Copy.Owner2Title"></p>
             <p class="about-person-bio preserve-linebreaks mb-0" site-text-for="Copy.Owner2Bio"></p>

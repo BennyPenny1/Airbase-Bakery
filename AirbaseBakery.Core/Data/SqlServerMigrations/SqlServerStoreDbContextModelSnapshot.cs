@@ -2033,6 +2033,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("Owner1PhotoPath")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("Owner1Title")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
@@ -2044,6 +2048,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<string>("Owner2Name")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Owner2PhotoPath")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Owner2Title")
                         .HasMaxLength(120)

@@ -12,11 +12,16 @@ public sealed record PickupDayItemSnapshot(
     bool IsOnSale,
     int ReservedQuantity,
     int? RemainingStock,
-    int? EffectiveCap,
-    int MaxOrderableQuantity)
+    int? EffectiveCap)
 {
-    /// <summary>Fewer left, or fewer for each customer, than the smallest order counts too, because nobody could buy those.</summary>
-    public bool IsSoldOut => RemainingStock < Product.SmallestOrder || Item.MaxPerOrder < Product.SmallestOrder;
+    /// <summary>The most one order can have now, by what's left and the date's limit. 0 when it's sold out.</summary>
+    public int MaxOrderableQuantity => Product.Amounts.Most(RemainingStock, Item.MaxPerOrder);
+
+    /// <summary>The date's limit for one order, in full sets. Null when it has none.</summary>
+    public int? MostPerOrder => Item.MaxPerOrder is { } limit ? Product.Amounts.Most(limit) : null;
+
+    /// <summary>Too few left for the smallest order counts too, because nobody could buy those.</summary>
+    public bool IsSoldOut => MaxOrderableQuantity == 0;
     public bool IsLowStock => !IsSoldOut && RemainingStock is > 0 && (RemainingStock.Value <= 6 || (EffectiveCap is > 0 && RemainingStock.Value * 4 <= EffectiveCap.Value));
     public int PercentRemaining => EffectiveCap is not > 0 ? 100 : Math.Clamp((int)Math.Round((RemainingStock ?? EffectiveCap.Value) * 100.0 / EffectiveCap.Value), 0, 100);
 
@@ -289,15 +294,9 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 return "One or more items in your cart are not on the lineup for that pickup date.";
             }
 
-            int minimum = item.Product.SmallestOrder;
-            if (qty < minimum)
+            if (item.Product.Amounts.WhyNot(item.Product.Name, qty) is { } wrongAmount)
             {
-                return $"{item.Product.Name} requires a minimum order of {BakeCount.Of(minimum, item.Product.Type)}.";
-            }
-
-            if (CartLimits.RoundDown(qty, item.Product.QuantityStep) != qty)
-            {
-                return $"{item.Product.Name} is sold in sets of {item.Product.QuantityStep}.";
+                return wrongAmount;
             }
 
             if (item.IsSoldOut)
@@ -305,9 +304,9 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 return $"Sorry, someone beat you to the last {item.Product.Name} for {Format.MonthDay(pickupDate)}. You haven't been charged.";
             }
 
-            if (item.Item.MaxPerOrder is > 0 && qty > item.Item.MaxPerOrder.Value)
+            if (item.MostPerOrder is { } most && qty > most)
             {
-                return $"{item.Product.Name} is limited to {BakeCount.Of(item.Item.MaxPerOrder.Value, item.Product.Type)} per order on {Format.MonthDay(pickupDate)}.";
+                return $"{item.Product.Name} is limited to {BakeCount.Of(most, item.Product.Type)} per order on {Format.MonthDay(pickupDate)}.";
             }
 
             if (item.RemainingStock is int rem && qty > rem)
@@ -392,10 +391,6 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                     int? flavorRemaining = item.StockLimit is > 0 ? Math.Max(0, item.StockLimit.Value - reserved) : null;
                     int? remaining = Fewer(dayRemainingRolls, flavorRemaining);
                     int? effectiveCap = Fewer(day.MaxTotalRolls is > 0 ? day.MaxTotalRolls : null, item.StockLimit is > 0 ? item.StockLimit : null);
-                    int perOrderCap = item.MaxPerOrder is > 0
-                        ? Math.Min(item.MaxPerOrder.Value, CartLimits.MaxQuantityPerProduct)
-                        : CartLimits.MaxQuantityPerProduct;
-                    int maxOrderable = CartLimits.RoundDown(remaining is int rem ? Math.Min(rem, perOrderCap) : perOrderCap, item.Product.QuantityStep);
                     bool isOnSale = item.IsOnSale(item.Product);
                     int effectivePrice = item.GetEffectiveUnitPriceCents(item.Product);
 
@@ -406,8 +401,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                         isOnSale,
                         reserved,
                         remaining,
-                        effectiveCap,
-                        maxOrderable);
+                        effectiveCap);
                 })
                 .ToList();
 

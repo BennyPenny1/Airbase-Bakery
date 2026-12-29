@@ -1,18 +1,8 @@
-@{
-    string? success = TempData[StatusMessage.SuccessKey] as string;
-    string? error = TempData[StatusMessage.ErrorKey] as string;
-}
-@if (success is not null)
+@if (TempData[StatusMessage.SuccessKey] is string success)
 {
-    <div class="alert alert-success alert-dismissible fade show ok-status-alert" role="status">
-        @success
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss"></button>
-    </div>
+    <partial name="/Pages/Shared/_Notice.cshtml" model="(success, false)"/>
 }
-@if (error is not null)
+@if (TempData[StatusMessage.ErrorKey] is string error)
 {
-    <div class="alert alert-danger alert-dismissible fade show ok-status-alert" role="alert">
-        @error
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss"></button>
-    </div>
+    <partial name="/Pages/Shared/_Notice.cshtml" model="(error, true)"/>
 }

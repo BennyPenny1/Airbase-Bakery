@@ -43,8 +43,8 @@
             }
             @if (conversation.Messages.Count > 0)
             {
-                <button type="submit" class="btn btn-outline-danger ms-auto" asp-page-handler="Delete" formnovalidate
-                        data-confirm="Delete this conversation? The customer loses it too.">Delete</button>
+                <button type="submit" class="ms-auto" trash="Delete this conversation" asp-page-handler="Delete" formnovalidate
+                        data-confirm="Delete this conversation? The customer loses it too."></button>
             }
         </div>
     </form>

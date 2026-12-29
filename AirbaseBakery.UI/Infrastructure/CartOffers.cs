@@ -165,13 +165,13 @@ public sealed class CartOffers(CartCookie cart, Loyalty loyalty, Promotions prom
             return (offer.Hint, null);
         }
 
-        if (pickup.Day.Items.FirstOrDefault(i => i.Product.Id == gift && i.MaxOrderableQuantity > 0 && !i.IsSoldOut)?.Product is not { } bake)
+        if (pickup.Day.Items.FirstOrDefault(i => i.Product.Id == gift && !i.IsSoldOut)?.Product is not { } bake)
         {
             return ($"{offer.Promo.GiftName} isn't available for this pickup date.", null);
         }
 
-        return (bake.MinimumQuantity > 1 && offer.Hint is not null
-            ? $"{offer.Hint} The smallest order is {bake.MinimumQuantity}, so you pay for {bake.MinimumQuantity - 1}."
+        return (bake.Amounts.Smallest is > 1 and var smallest && offer.Hint is not null
+            ? $"{offer.Hint} The smallest order is {smallest}, so you pay for {smallest - 1}."
             : offer.Hint, gift);
     }
 

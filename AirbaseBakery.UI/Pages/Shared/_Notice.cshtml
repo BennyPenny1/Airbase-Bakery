@@ -1,0 +1,6 @@
+@* A notice that can be closed. The words are in `Text`; a problem is red. *@
+@model (string Text, bool IsProblem)
+<div class="alert @(Model.IsProblem ? "alert-danger" : "alert-success") alert-dismissible fade show ok-status-alert" role="@(Model.IsProblem ? "alert" : "status")">
+    <div>@Model.Text</div>
+    <button type="button" class="close-x" data-bs-dismiss="alert" aria-label="Close"><icon name="close" size="16"/></button>
+</div>

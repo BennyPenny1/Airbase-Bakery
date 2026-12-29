@@ -93,10 +93,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         [Display(Name = "Work it out from the recipe")]
         public bool CostFromRecipe { get; set; }
 
-        [Required(ErrorMessage = "Enter a minimum order.")]
-        [Range(1, CartLimits.MaxQuantityPerProduct, ErrorMessage = "Minimum order must be between 1 and 100.")]
-        [Display(Name = "Minimum order")]
-        public int? MinimumQuantity { get; set; } = 1;
+        /// <summary>Blank when one, or one set, is enough.</summary>
+        [Range(0, CartLimits.MaxQuantityPerProduct, ErrorMessage = "The smallest order must be between 1 and 100, or blank.")]
+        public int? MinimumQuantity { get; set; }
 
         /// <summary>Blank when they can buy any amount.</summary>
         [Range(1, CartLimits.MaxQuantityPerProduct, ErrorMessage = "Sets must be between 1 and 100.")]
@@ -164,7 +163,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             SalePrice = product.SalePriceCents / 100m,
             SaleStartDate = product.SaleStartDate,
             SaleEndDate = product.SaleEndDate,
-            MinimumQuantity = product.MinimumQuantity, QuantityStep = product.QuantityStep > 1 ? product.QuantityStep : null, IsArchived = product.IsArchived,
+            MinimumQuantity = product.Amounts.HasSmallest ? product.Amounts.Smallest : null, QuantityStep = product.QuantityStep > 1 ? product.QuantityStep : null, IsArchived = product.IsArchived,
             SeasonKeys = product.SeasonKeys,
             IsFavorite = product.IsFavorite
         };
@@ -201,12 +200,20 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         return await ShowAsync();
     }
 
+    /// <summary>Says under the boxes what customers can order with those numbers, while they are typed.</summary>
+    public IActionResult OnGetAmounts([FromQuery(Name = "Input.MinimumQuantity")] int? smallest, [FromQuery(Name = "Input.QuantityStep")] int? sets) =>
+        Content(WrongSmallest(smallest, sets) ?? new OrderAmounts(smallest, sets).InWords());
+
+    private static string? WrongSmallest(int? smallest, int? sets) =>
+        smallest is > 1 and <= CartLimits.MaxQuantityPerProduct and var typed && new OrderAmounts(null, sets) is var one && one.Instead(typed) is { } instead
+            ? $"With sets of {one.Sets}, use {instead}."
+            : null;
+
     private static readonly HashSet<string> ValidatableFields =
     [
         $"{nameof(Input)}.{nameof(ProductInput.Name)}",
         $"{nameof(Input)}.{nameof(ProductInput.Description)}",
         $"{nameof(Input)}.{nameof(ProductInput.Price)}",
-        $"{nameof(Input)}.{nameof(ProductInput.MinimumQuantity)}",
         $"{nameof(Input)}.{nameof(ProductInput.UnitCost)}"
     ];
 
@@ -317,12 +324,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             ModelState.Remove("Input.SaleEndDate");
         }
 
-        if (Input is { QuantityStep: > 1 and <= CartLimits.MaxQuantityPerProduct and var step, MinimumQuantity: { } smallest } && smallest > step && smallest % step != 0)
+        if (WrongSmallest(Input.MinimumQuantity, Input.QuantityStep) is { } wrongSmallest)
         {
-            int next = CartLimits.RoundUp(smallest, step);
-            ModelState.AddModelError("Input.MinimumQuantity", next <= CartLimits.MaxQuantityPerProduct
-                ? $"With sets of {step}, use {smallest / step * step} or {next}."
-                : $"With sets of {step}, use {smallest / step * step}.");
+            ModelState.AddModelError("Input.MinimumQuantity", wrongSmallest);
         }
 
         if (Input.CostFromRecipe)
@@ -383,8 +387,8 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             product.UnitCostCents = Format.Cents(Input.UnitCost);
         }
 
-        product.QuantityStep = Input.QuantityStep ?? 1;
-        product.MinimumQuantity = Math.Max(Input.MinimumQuantity!.Value, product.QuantityStep); // one set is the least they can buy
+        var amounts = new OrderAmounts(Input.MinimumQuantity, Input.QuantityStep);
+        (product.MinimumQuantity, product.QuantityStep) = (amounts.Smallest, amounts.Sets);
         bool choseArchive = Input.Id is not null && Input.IsArchived != product.IsArchived;
         List<string> seasonKeys = Seasons.All.Select(s => s.Key).Intersect(Input.SeasonKeys).ToList();
         bool newSeasons = !seasonKeys.SequenceEqual(product.SeasonKeys);
@@ -488,9 +492,9 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         }
         else
         {
-            List<DateOnly> tooFew = await db.PickupDays
-                .Where(d => d.Date >= Today && d.Items.Any(i => i.ProductId == product.Id && (i.MaxPerOrder < product.MinimumQuantity || i.StockLimit < product.MinimumQuantity)))
-                .OrderBy(d => d.Date).Select(d => d.Date).ToListAsync();
+            var limits = await db.PickupDayItems.Where(i => i.ProductId == product.Id && i.PickupDay.Date >= Today)
+                .OrderBy(i => i.PickupDay.Date).Select(i => new { i.PickupDay.Date, i.StockLimit, i.MaxPerOrder }).ToListAsync();
+            List<DateOnly> tooFew = limits.Where(l => product.Amounts.Most(l.StockLimit, l.MaxPerOrder) == 0).Select(l => l.Date).ToList();
             TempData.Success($"{product.Name} was saved." +
                 (wokeUp ? " It's no longer archived." : string.Empty) +
                 (tooFew.Count > 0 ? $" Nobody can buy it on {string.Join(", ", tooFew.Select(Format.ShortDate))}, because its limit there is less than the smallest order." : string.Empty) +

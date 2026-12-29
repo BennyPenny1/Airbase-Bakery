@@ -113,6 +113,42 @@
     border-bottom: var(--hairline) solid var(--color-primary);
 }
 
+/* Side by side, so each has a photo above their name and neither side is empty. */
+@media (min-width: 768px) {
+    .about-team {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-bottom: var(--hairline) solid var(--color-primary);
+    }
+
+    .about-person {
+        border-bottom: 0;
+    }
+
+    .about-person + .about-person {
+        border-left: var(--hairline) solid var(--color-primary);
+    }
+}
+
+.about-person-photo {
+    margin: 0 0 var(--sp-4);
+}
+
+.about-person-photo img,
+.about-person-photo .about-photo-placeholder {
+    display: grid;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--color-surface-tint);
+    object-fit: cover;
+}
+
+.about-person-photo figcaption {
+    padding-top: var(--sp-2);
+}
+
 ::deep .about-person-name {
     font-size: clamp(1.8rem, 3.6vw, 2.8rem);
     line-height: 1;

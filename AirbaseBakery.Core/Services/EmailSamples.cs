@@ -163,8 +163,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                 IsOnSale: false,
                 ReservedQuantity: 0,
                 RemainingStock: 24,
-                EffectiveCap: null,
-                MaxOrderableQuantity: 24))
+                EffectiveCap: null))
             .ToList(),
         PaidOrderCount: 0,
         IsOrderCutoffPassed: false,

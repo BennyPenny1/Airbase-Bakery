@@ -144,7 +144,7 @@ public class CartModel(
             {
                 int currentInCart = cart.Read(targetDate).GetValueOrDefault(productId);
                 int clampedAdd = Math.Clamp(quantity, 1, CartLimits.MaxQuantityPerProduct);
-                int wantedTotal = CartLimits.RoundUp(Math.Max(currentInCart + clampedAdd, item.Product.SmallestOrder), item.Product.QuantityStep);
+                int wantedTotal = item.Product.Amounts.AtLeast(currentInCart + clampedAdd);
                 int desiredTotal = Math.Min(wantedTotal, item.MaxOrderableQuantity);
                 if (desiredTotal <= currentInCart)
                 {

@@ -71,7 +71,7 @@ public class ProductPricingTests
     }
 
     private static PickupDayItemSnapshot OnADay(Product product) =>
-        new(new PickupDayItem { Product = product }, product, product.GetPriceCents(Start), product.IsSaleActive(Start), 0, null, null, 100);
+        new(new PickupDayItem { Product = product }, product, product.GetPriceCents(Start), product.IsSaleActive(Start), 0, null, null);
 
     private static Product WithRollingPricing(int priceCents = 500, int startQty = 4, int extraCents = 350) =>
         new()

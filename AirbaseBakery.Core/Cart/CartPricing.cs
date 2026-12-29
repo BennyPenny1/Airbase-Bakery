@@ -11,15 +11,18 @@ public sealed record CartLine(
     string? ImagePath,
     int UnitPriceCents,
     int Quantity,
-    int MinimumQuantity = 1,
     long? ExplicitLineTotalCents = null,
     int? RollingStartQuantity = null,
     int? RollingAdditionalPriceCents = null,
     int? RegularUnitPriceCents = null,
     int? RemainingStock = null,
-    int? MaxPerOrder = null,
-    int QuantityStep = 1)
+    int? MaxPerOrder = null)
 {
+    public OrderAmounts Amounts { get; init; } = OrderAmounts.Any;
+
+    /// <inheritdoc cref="PickupDayItemSnapshot.MaxOrderableQuantity"/>
+    public int MaxOrderableQuantity { get; init; }
+
     /// <inheritdoc cref="PickupDayItemSnapshot.IsLowStock"/>
     public bool IsLowStock { get; init; }
 
@@ -41,25 +44,6 @@ public sealed record CartLine(
     public long RegularLineTotalCents => (long)UnitPriceCents * Quantity;
     public long SavingsCents => Math.Max(0, RegularLineTotalCents - LineTotalCents);
     public bool IsOnSale => RegularUnitPriceCents is > 0 && UnitPriceCents < RegularUnitPriceCents.Value;
-    public int MaxOrderableQuantity
-    {
-        get
-        {
-            int cap = CartLimits.MaxQuantityPerProduct;
-            if (RemainingStock is int rem)
-            {
-                cap = Math.Min(cap, Math.Max(0, rem));
-            }
-
-            if (MaxPerOrder is > 0)
-            {
-                cap = Math.Min(cap, MaxPerOrder.Value);
-            }
-
-            return CartLimits.RoundDown(cap, QuantityStep);
-        }
-    }
-
     public bool HasRollingPricing =>
         RollingStartQuantity is >= 1 &&
         RollingAdditionalPriceCents is > 0 &&
@@ -80,12 +64,6 @@ public static class CartLimits
     public const int MaxQuantityPerProduct = 100;
     public const int MaxDistinctProducts = 50;
     public const long MaxOrderTotalCents = 99_999_999;
-
-    /// <summary>The next amount a bake sold in sets of <paramref name="step"/> can be bought in.</summary>
-    public static int RoundUp(int quantity, int step) => step <= 1 ? quantity : (quantity + step - 1) / step * step;
-
-    /// <summary>The biggest amount up to <paramref name="quantity"/> that a bake sold in sets of <paramref name="step"/> can be bought in.</summary>
-    public static int RoundDown(int quantity, int step) => step <= 1 ? quantity : quantity / step * step;
 
     /// <summary>Returns a copy containing only well-formed lines (positive ids, quantity clamped to 1..100, at most 50 products).</summary>
     public static Dictionary<int, int> Normalize(IReadOnlyDictionary<int, int> quantities) =>
@@ -124,14 +102,7 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
                 continue;
             }
 
-            // Less than the smallest order is raised to it, and to a full set.
-            int minimum = item.Product.SmallestOrder;
-            int quantity = CartLimits.RoundUp(Math.Max(asked, minimum), item.Product.QuantityStep);
-            if (item.MaxOrderableQuantity > 0)
-            {
-                quantity = Math.Min(quantity, item.MaxOrderableQuantity);
-            }
-
+            int quantity = Math.Min(item.Product.Amounts.AtLeast(asked), item.MaxOrderableQuantity);
             bool hasRolling = item.HasRollingPricing;
             lines.Add(new CartLine(
                 item.Product.Id,
@@ -139,15 +110,15 @@ public class CartPricing(StoreDbContext db, StoreCalendar? calendar = null)
                 item.Product.ImagePath,
                 item.EffectiveUnitPriceCents,
                 quantity,
-                minimum,
                 item.CalculateLineTotalCents(quantity),
                 hasRolling ? item.EffectiveRollingStartQuantity : null,
                 hasRolling ? item.EffectiveRollingAdditionalPriceCents : null,
                 item.IsOnSale ? item.Product.PriceCents : null,
                 item.RemainingStock,
-                item.Item.MaxPerOrder,
-                item.Product.QuantityStep)
+                item.MostPerOrder)
             {
+                Amounts = item.Product.Amounts,
+                MaxOrderableQuantity = item.MaxOrderableQuantity,
                 IsLowStock = item.IsLowStock
             });
         }

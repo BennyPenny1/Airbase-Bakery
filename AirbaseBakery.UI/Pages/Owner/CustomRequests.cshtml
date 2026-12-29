@@ -251,9 +251,8 @@ else
                             <form method="post" asp-page-handler="Delete" class="d-inline">
                                 <input type="hidden" name="requestId" value="@req.Id"/>
                                 <input type="hidden" name="tab" value="@Model.ActiveTab"/>
-                                <button type="submit"
-                                        class="btn btn-outline-danger btn-sm"
-                                        data-confirm="@(req.Status == CustomRequestStatuses.Quoted ? "Delete this request? Their payment link stops working too." : "Delete this request and its photos?")">Delete</button>
+                                <button type="submit" trash="Delete this request"
+                                        data-confirm="@(req.Status == CustomRequestStatuses.Quoted ? "Delete this request? Their payment link stops working too." : "Delete this request and its photos?")"></button>
                             </form>
                         }
                     </div>
@@ -553,7 +552,7 @@ else
                                                 </div>
                                                 <div class="quote-line-total tabular-nums">
                                                     <span data-quote-line-total>—</span>
-                                                    <button type="button" class="btn btn-outline-danger btn-sm" data-quote-remove aria-label="Remove item @(i + 1)">Remove</button>
+                                                    <button type="button" trash="Remove item @(i + 1)" data-quote-remove></button>
                                                 </div>
                                             </div>
                                         }

@@ -299,6 +299,25 @@ public sealed class SiteCopy
     [MaxLength(64)]
     public string? AboutPagePhotoPath { get; set; }
 
+    [MaxLength(64)]
+    public string? Owner1PhotoPath { get; set; }
+
+    [MaxLength(64)]
+    public string? Owner2PhotoPath { get; set; }
+
+    /// <summary>Every spot on the site for a photo of the owner's own. Anything about all of them goes through this list.</summary>
+    public static readonly IReadOnlyList<SitePhotoSpot> PhotoSpots =
+    [
+        new("hero", "Hero", c => c.HeroPhotoPath, (c, path) => c.HeroPhotoPath = path),
+        new("drop", "Drop", c => c.DropAlertsPhotoPath, (c, path) => c.DropAlertsPhotoPath = path),
+        new("about", "About", c => c.AboutPhotoPath, (c, path) => c.AboutPhotoPath = path),
+        new("aboutpage", "AboutPage", c => c.AboutPagePhotoPath, (c, path) => c.AboutPagePhotoPath = path),
+        new("owner1", "Owner1", c => c.Owner1PhotoPath, (c, path) => c.Owner1PhotoPath = path),
+        new("owner2", "Owner2", c => c.Owner2PhotoPath, (c, path) => c.Owner2PhotoPath = path)
+    ];
+
+    public bool Shows(string photo) => PhotoSpots.Any(s => s.Get(this) == photo);
+
     [StringLength(120)]
     [Display(Name = "Small line above the About heading")]
     [DefaultText("The people behind the rolls")]
@@ -341,6 +360,10 @@ public sealed class SiteCopy
     [DefaultText("The one worrying about the taxes and whatnot. BORING. He flies planes, which is cool too, I guess.")]
     public string? Owner2Bio { get; set; }
 }
+
+/// <param name="Key">Its name in addresses and scripts.</param>
+/// <param name="Field">Its name in the form on Content &amp; photos.</param>
+public sealed record SitePhotoSpot(string Key, string Field, Func<SiteCopy, string?> Get, Action<SiteCopy, string?> Set);
 
 public sealed class Testimonial
 {

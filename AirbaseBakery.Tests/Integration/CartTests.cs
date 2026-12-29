@@ -79,7 +79,7 @@ public class CartTests
         using var factory = new StoreFactory();
         int dozenId = await factory.SeedProductAsync("Party roll", 300, minimumQuantity: 6);
         HttpClient client = factory.CreateBrowser();
-        (await client.GetStringAsync("/Catalog")).Should().Contain("Minimum order: 6 rolls");
+        (await client.GetStringAsync("/Catalog")).Should().Contain("Minimum 6");
 
         await client.AddToCartAsync(dozenId, 1);
 
@@ -93,8 +93,8 @@ public class CartTests
         int pairs = await factory.SeedProductAsync("Twin roll", 300, minimumQuantity: 2, quantityStep: 2);
         await factory.WithDbAsync(db => db.PickupDays.SelectMany(d => d.Items).ExecuteUpdateAsync(s => s.SetProperty(i => i.MaxPerOrder, 7)));
         HttpClient client = factory.CreateBrowser();
-        (await client.GetStringAsync("/Catalog")).Should().Contain("Sold in sets of 2").And.Contain("Limit 6 per order").And.MatchRegex("max=\"6\"\\s+step=\"2\"");
-        (await client.GetStringAsync("/")).Should().Contain("Sets of 2").And.NotContain("Min 2");
+        (await client.GetStringAsync("/Catalog")).Should().Contain("Sets of 2").And.Contain("Limit 6 per order").And.MatchRegex("max=\"6\"\\s+step=\"2\"");
+        (await client.GetStringAsync("/")).Should().Contain("Sets of 2").And.NotContain("minimum 2");
 
         await client.AddToCartAsync(pairs, 3);
         (await client.GetStringAsync("/Cart")).Should().Contain("value=\"4\"").And.Contain("$12.00").And.Contain("sets of 2").And.NotContain("minimum 2");
@@ -115,7 +115,7 @@ public class CartTests
         using IServiceScope scope = factory.Services.CreateScope();
         var schedule = scope.ServiceProvider.GetRequiredService<PickupScheduleService>();
 
-        (await schedule.ValidateOrderForPickupDayAsync(StoreFactory.OpenPickupDate, new Dictionary<int, int> { [pairs] = 3 })).Should().Be("Twin roll is sold in sets of 2.");
+        (await schedule.ValidateOrderForPickupDayAsync(StoreFactory.OpenPickupDate, new Dictionary<int, int> { [pairs] = 3 })).Should().Be("Twin roll is sold in sets of 2, so 3 doesn't work.");
         (await schedule.ValidateOrderForPickupDayAsync(StoreFactory.OpenPickupDate, new Dictionary<int, int> { [pairs] = 4 })).Should().BeNull();
     }
 

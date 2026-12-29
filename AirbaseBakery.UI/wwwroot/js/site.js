@@ -652,6 +652,30 @@
         }, place ? 0 : 700);
     }
 
+    // The gray example in an empty text box can take more lines than the box has, most of all on a phone.
+    // The box is always tall enough for it.
+    var exampleWidths = new ResizeObserver(function (entries) {
+        entries.forEach(function (entry) { fitExample(entry.target); });
+    });
+
+    function fitExample(box) {
+        if (box._exampleWidth === box.clientWidth || !box.clientWidth || box.value) return;
+        box._exampleWidth = box.clientWidth;
+        box.style.minHeight = "";
+        var height = box.offsetHeight;
+        box.value = box.placeholder;
+        var needed = box.scrollHeight + box.offsetHeight - box.clientHeight;
+        box.value = "";
+        if (needed > height) box.style.minHeight = needed + "px";
+    }
+
+    function watchExamples() {
+        document.querySelectorAll("textarea[placeholder]").forEach(function (box) { exampleWidths.observe(box); });
+    }
+
+    watchExamples();
+    document.addEventListener("htmx:afterSettle", watchExamples);
+
     /* .segmented-control[data-views="name"]: its [data-view-button]s show one [data-view] of the section at a time, and remember which. */
     function showView(buttons, name) {
         var chosen = buttons.querySelector('[data-view-button="' + name + '"]');

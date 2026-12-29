@@ -21,7 +21,7 @@
             <p class="recipe-prompt__photo small" data-recipe-attached hidden>
                 <icon name="image" size="15"/>
                 <span class="text-truncate" data-recipe-attached-name></span>
-                <button type="button" class="btn btn-outline-danger btn-sm" data-recipe-attached-remove>Remove</button>
+                <button type="button" trash="Remove photo" data-recipe-attached-remove></button>
             </p>
             <div class="recipe-prompt__bar">
                 @if (Model.CanReadPhotos)
@@ -69,9 +69,7 @@
                     <strong class="made-with__name">@part.Name</strong>
                     <input class="form-control form-control-sm made-with__note" name="Input.PartNotes[@part.Id]" value="@bake.Notes.GetValueOrDefault(part.Id)"
                            maxlength="@ProductRecipePart.NoteLimit" placeholder="Note for this bake" aria-label="Note about @part.Name for this bake" autocomplete="off"/>
-                    <button type="button" class="btn btn-outline-danger btn-sm" data-part-remove aria-label="Remove @part.Name" title="Remove">
-                        <icon name="trash" size="15"/>
-                    </button>
+                    <button type="button" trash="Remove @part.Name" data-part-remove></button>
                     @Html.ValidationMessage($"Input.PartNotes[{part.Id}]", new { @class = "text-danger small made-with__problem" })
                 </div>
             }

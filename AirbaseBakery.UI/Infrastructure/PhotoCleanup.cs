@@ -14,8 +14,7 @@ public static class PhotoCleanup
     {
         foreach (string path in paths.OfType<string>().Where(ImageUploads.IsValidName).Distinct())
         {
-            bool used = await db.SiteCopy.AnyAsync(c => c.HeroPhotoPath == path || c.DropAlertsPhotoPath == path ||
-                                                        c.AboutPhotoPath == path || c.AboutPagePhotoPath == path) ||
+            bool used = (await db.SiteCopy.AsNoTracking().ToListAsync()).Any(c => c.Shows(path)) ||
                         await db.Products.AnyAsync(p => p.ImagePath == path || p.TopDownImagePath == path) ||
                         await db.ProductImages.AnyAsync(i => i.ImagePath == path) ||
                         await db.EmailCampaigns.AnyAsync(c => c.HeroImagePath == path);

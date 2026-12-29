@@ -105,23 +105,17 @@
     --bs-btn-active-border-color: var(--color-error);
 }
 
-/* A quiet trash can at the end of a table row. */
-.row-delete {
-    --rise: var(--color-error);
+/* Every button that removes something (the trash attribute, TrashTagHelper): only a trash can, as tall as the buttons beside it. */
+.trash-button {
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    background-color: transparent;
-    color: var(--color-muted);
+    min-width: 2.5rem;
 }
 
-.row-delete:focus-visible {
-    outline: 2px solid var(--color-secondary);
-    outline-offset: -2px;
+.trash-button::before {
+    content: "\200b";
 }
 
 /* A button that looks like a text link. Its line is the one of .m-link, in tokens.css; it is measured from the middle,

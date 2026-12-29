@@ -1953,6 +1953,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Owner1PhotoPath")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Owner1Title")
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
@@ -1963,6 +1967,10 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<string>("Owner2Name")
                         .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Owner2PhotoPath")
+                        .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Owner2Title")

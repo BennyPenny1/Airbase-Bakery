@@ -16,15 +16,22 @@
 
 /* On a phone each bake is a small block: the handle and its name, then the rest. */
 @media (max-width: 767.98px) {
+    .bake-archive {
+        min-width: 0;
+    }
+
     .bake-name-cell {
         flex: 1 1 calc(100% - 44px - 12px);
     }
 
-    /* The rest lines up under the photo, not under the handle. */
-    .bake-order-cell ~ .bake-price,
-    .bake-order-cell ~ .bake-actions {
+    /* The price lines up under the photo. The buttons start at the edge, so they fit on one line. */
+    .bake-order-cell ~ .bake-price {
         flex-basis: 100%;
         padding-left: calc(44px + 12px);
+    }
+
+    .bake-order-cell ~ .bake-actions {
+        flex-basis: 100%;
     }
 }
 

@@ -26,6 +26,8 @@ public sealed class IconTagHelper(
         ["cinnamon-roll"] = "0 0 200 200"
     };
 
+    internal static string Link(IFileVersionProvider versions, string icon) => $"{versions.AddFileVersionToPath(string.Empty, SpritePath)}#{icon}";
+
     /// <summary>Symbol id inside <c>/img/icons.svg</c> (e.g. <c>brand-mark</c>, <c>cart</c>, <c>custom-roll</c>).</summary>
     [HtmlAttributeName("name")]
     public string Name { get; set; } = string.Empty;
@@ -105,7 +107,6 @@ public sealed class IconTagHelper(
             output.Attributes.SetAttribute("aria-label", Label);
         }
 
-        string versionedPath = fileVersionProvider.AddFileVersionToPath(string.Empty, SpritePath);
-        output.Content.SetHtmlContent($"<use href=\"{versionedPath}#{iconName}\"></use>");
+        output.Content.SetHtmlContent($"<use href=\"{Link(fileVersionProvider, iconName)}\"></use>");
     }
 }

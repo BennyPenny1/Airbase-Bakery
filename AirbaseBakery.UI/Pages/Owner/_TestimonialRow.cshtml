@@ -51,7 +51,7 @@
     </td>
     <td class="text-end">
         <form method="post" asp-page="/Owner/SiteContent" asp-page-handler="DeleteTestimonial" asp-route-id="@Model.Id">
-            <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Delete this testimonial? This can't be undone.">Delete</button>
+            <button type="submit" trash="Delete this testimonial" data-confirm="Delete this testimonial? This can't be undone."></button>
         </form>
     </td>
 </tr>

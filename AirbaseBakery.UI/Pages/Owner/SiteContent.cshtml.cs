@@ -19,34 +19,12 @@ public class SiteContentModel(
 {
     public sealed record PhotoChoice(string ImagePath, string Label);
 
-    public class SitePhotosInput
-    {
-        public IFormFile? HeroUpload { get; set; }
-        public string? HeroPick { get; set; }
-        public bool RemoveHero { get; set; }
-
-        public IFormFile? DropUpload { get; set; }
-        public string? DropPick { get; set; }
-        public bool RemoveDrop { get; set; }
-
-        public IFormFile? AboutUpload { get; set; }
-        public string? AboutPick { get; set; }
-        public bool RemoveAbout { get; set; }
-
-        public IFormFile? AboutPageUpload { get; set; }
-        public string? AboutPagePick { get; set; }
-        public bool RemoveAboutPage { get; set; }
-    }
-
     public SiteCopy Copy { get; private set; } = new();
     public List<Testimonial> Testimonials { get; private set; } = [];
     public List<CommonQuestion> Questions { get; private set; } = [];
     public List<PhotoChoice> CatalogPhotoChoices { get; private set; } = [];
     public DateOnly PrivacyLastUpdated { get; private set; }
     public string PhotoSizeLimit => images.SizeLimit;
-
-    [BindProperty]
-    public SitePhotosInput Photos { get; set; } = new();
 
     public async Task OnGetAsync()
     {
@@ -60,26 +38,17 @@ public class SiteContentModel(
         var oldPathsToConsider = new List<string>();
         var newlySaved = new List<string>();
 
-        async Task<bool> ApplySlotAsync(
-            IFormFile? upload,
-            string? picked,
-            bool remove,
-            string? currentPath,
-            Action<string?> assign,
-            string fieldKey)
+        async Task<bool> ApplyAsync(SitePhotoSpot spot)
         {
-            if (upload is { Length: > 0 })
+            string? currentPath = spot.Get(existing);
+            string? next = currentPath;
+            string fieldKey = $"Photos.{spot.Field}Upload";
+            string? picked = Request.Form[$"Photos.{spot.Field}Pick"].ToString().TrimToNull();
+            if (Request.Form.Files.GetFile(fieldKey) is { Length: > 0 } upload)
             {
                 try
                 {
-                    string saved = await images.SaveFramedAsync(upload, Request.Form.Files, HttpContext.RequestAborted);
-                    newlySaved.Add(saved);
-                    if (!string.IsNullOrWhiteSpace(currentPath) && currentPath != saved)
-                    {
-                        oldPathsToConsider.Add(currentPath);
-                    }
-
-                    assign(saved);
+                    newlySaved.Add(next = await images.SaveFramedAsync(upload, Request.Form.Files, HttpContext.RequestAborted));
                 }
                 catch (InvalidDataException ex)
                 {
@@ -87,35 +56,31 @@ public class SiteContentModel(
                     return false;
                 }
             }
-            else if (remove)
+            else if (Request.Form[$"Photos.Remove{spot.Field}"].Contains("true"))
             {
-                if (!string.IsNullOrWhiteSpace(currentPath))
-                {
-                    oldPathsToConsider.Add(currentPath);
-                }
-
-                assign(null);
+                next = null;
             }
-            else if (!string.IsNullOrWhiteSpace(picked) && ImageUploads.IsValidName(picked.Trim()))
+            else if (picked is not null && ImageUploads.IsValidName(picked))
             {
-                string cleanPick = picked.Trim();
-                if (!string.IsNullOrWhiteSpace(currentPath) && currentPath != cleanPick)
-                {
-                    oldPathsToConsider.Add(currentPath);
-                }
-
-                assign(cleanPick);
+                next = picked;
             }
 
+            if (currentPath is not null && currentPath != next)
+            {
+                oldPathsToConsider.Add(currentPath);
+            }
+
+            spot.Set(existing, next);
             return true;
         }
 
-        bool okHero = await ApplySlotAsync(Photos.HeroUpload, Photos.HeroPick, Photos.RemoveHero, existing.HeroPhotoPath, p => existing.HeroPhotoPath = p, "Photos.HeroUpload");
-        bool okDrop = await ApplySlotAsync(Photos.DropUpload, Photos.DropPick, Photos.RemoveDrop, existing.DropAlertsPhotoPath, p => existing.DropAlertsPhotoPath = p, "Photos.DropUpload");
-        bool okAbout = await ApplySlotAsync(Photos.AboutUpload, Photos.AboutPick, Photos.RemoveAbout, existing.AboutPhotoPath, p => existing.AboutPhotoPath = p, "Photos.AboutUpload");
-        bool okAboutPage = await ApplySlotAsync(Photos.AboutPageUpload, Photos.AboutPagePick, Photos.RemoveAboutPage, existing.AboutPagePhotoPath, p => existing.AboutPagePhotoPath = p, "Photos.AboutPageUpload");
+        bool ok = true;
+        foreach (SitePhotoSpot spot in SiteCopy.PhotoSpots)
+        {
+            ok &= await ApplyAsync(spot);
+        }
 
-        if (!okHero || !okDrop || !okAbout || !okAboutPage)
+        if (!ok)
         {
             foreach (string tmp in newlySaved)
             {

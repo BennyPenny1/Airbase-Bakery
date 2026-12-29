@@ -6,13 +6,19 @@
     ViewData["Title"] = "Content & photos";
     // Closed parts would hide what went wrong.
     bool hasErrors = !ViewData.ModelState.IsValid;
-    (string Key, string Field, string Title, string Where, string Shape, string Empty, string? Path)[] photoSlots =
-    [
-        ("hero", "Hero", "Main photo", "The big photo at the top of the homepage.", "portrait", "No photo yet", Model.Copy.HeroPhotoPath),
-        ("drop", "Drop", "Pickup alerts", "In the circle next to the pickup alerts.", "circle", "No photo yet", Model.Copy.DropAlertsPhotoPath),
-        ("about", "About", "About and pickup", "Next to the words about you on the homepage.", "square", "No photo yet", Model.Copy.AboutPhotoPath),
-        ("aboutpage", "AboutPage", "About Us page", "Above your names on the About Us page.", "square", "No photo yet", Model.Copy.AboutPagePhotoPath)
-    ];
+    var photoSlots = SiteCopy.PhotoSpots.Select(spot =>
+    {
+        (string title, string where, string shape) = spot.Key switch
+        {
+            "hero" => ("Main photo", "The big photo at the top of the homepage.", "portrait"),
+            "drop" => ("Pickup alerts", "In the circle next to the pickup alerts.", "circle"),
+            "about" => ("About and pickup", "Next to the words about you on the homepage.", "square"),
+            "aboutpage" => ("About our bakery", "At the top of the About page.", "square"),
+            "owner1" => ("Person 1", "Above the first name on the About page. Left out while both are empty.", "square"),
+            _ => ("Person 2", "Above the second name on the About page.", "square")
+        };
+        return (spot.Key, spot.Field, Title: title, Where: where, Shape: shape, Path: spot.Get(Model.Copy));
+    }).ToList();
 }
 <header class="owner-page-header">
     <div>
@@ -47,14 +53,14 @@
         @foreach (var slot in photoSlots)
         {
             bool hasPhoto = !string.IsNullOrWhiteSpace(slot.Path);
-            <div class="col-md-6 col-lg-3" id="site-photos-@slot.Key">
+            <div class="col-md-6 col-lg-4" id="site-photos-@slot.Key">
                 <div class="site-photo-slot h-100" data-photo-slot>
                     <h3 class="h6 mb-1">@slot.Title</h3>
                     <p class="small text-muted mb-3">@slot.Where</p>
 
                     <div class="site-photo-preview site-photo-preview--@slot.Shape mb-3 mx-auto">
                         <img src="@(hasPhoto ? MediaController.MediaUrl(slot.Path!, 480) : string.Empty)" alt="" id="preview-@slot.Key-slot" hidden="@(!hasPhoto)"/>
-                        <span class="small text-muted text-center px-2" data-slot-empty hidden="@hasPhoto">@slot.Empty</span>
+                        <span class="small text-muted text-center px-2" data-slot-empty hidden="@hasPhoto">No photo yet</span>
                     </div>
 
                     @if (hasPhoto)
@@ -340,9 +346,8 @@
                             <button type="submit"
                                     asp-page-handler="DeleteQuestion"
                                     asp-route-id="@question.Id"
-                                    class="btn btn-outline-danger btn-sm"
-                                    data-confirm="Remove this question from the Contact page?">Remove question
-                            </button>
+                                    trash="Remove this question"
+                                    data-confirm="Remove this question from the Contact page?"></button>
                         </form>
                     </div>
                 </details>

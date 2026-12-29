@@ -97,8 +97,7 @@ public class IndexModel(
                 if (item.IsSoldOut) kickerParts.Add("Sold out");
                 else if (item.RemainingStock is int rem) kickerParts.Add($"{rem} left");
                 else kickerParts.Add("Available");
-                if (item.Product.QuantityStep > 1) kickerParts.Add($"Sets of {item.Product.QuantityStep}");
-                if (item.Product.MinimumQuantity > item.Product.QuantityStep) kickerParts.Add($"Min {item.Product.MinimumQuantity}");
+                if (item.Product.Amounts.Note is { } amounts) kickerParts.Add(Format.Capital(amounts));
 
                 return new TrayRoll(
                     item.Product.Id,
@@ -110,7 +109,7 @@ public class IndexModel(
                     item.IsOnSale ? item.Product.PriceCents : null,
                     item.IsOnSale,
                     item.IsSoldOut || !NextPickup.IsOrderable,
-                    item.Product.SmallestOrder,
+                    item.Product.Amounts.Smallest,
                     pickupIso,
                     seasons.LabelFor(item.Product, NextPickup.PickupDay.Date));
             }).ToList();
@@ -130,8 +129,7 @@ public class IndexModel(
                 var kickerParts = new List<string>();
                 if (onSale) kickerParts.Add("Sale");
                 kickerParts.Add(product.IsFavorite ? "Favorite" : "Homemade");
-                if (product.QuantityStep > 1) kickerParts.Add($"Sets of {product.QuantityStep}");
-                if (product.MinimumQuantity > product.QuantityStep) kickerParts.Add($"Min {product.MinimumQuantity}");
+                if (product.Amounts.Note is { } amounts) kickerParts.Add(Format.Capital(amounts));
 
                 return new TrayRoll(
                     product.Id,
@@ -143,7 +141,7 @@ public class IndexModel(
                     onSale ? product.PriceCents : null,
                     onSale,
                     false,
-                    product.SmallestOrder,
+                    product.Amounts.Smallest,
                     null,
                     seasons.LabelFor(product, today));
             }).ToList();

@@ -31,9 +31,7 @@ public class MediaController(StoreDbContext db, ImageUploads images) : Controlle
                                  (x.Product.ImagePath == name || x.Product.TopDownImagePath == name || x.Product.Images.Any(img => img.ImagePath == name)),
                             cancellationToken) ||
                         await db.EmailCampaigns.AnyAsync(x => x.HeroImagePath == name, cancellationToken) ||
-                        await db.SiteCopy.AnyAsync(
-                            x => x.HeroPhotoPath == name || x.DropAlertsPhotoPath == name || x.AboutPhotoPath == name || x.AboutPagePhotoPath == name,
-                            cancellationToken) ||
+                        (await db.SiteCopy.AsNoTracking().ToListAsync(cancellationToken)).Any(c => c.Shows(name)) ||
                         await db.SiteThemes.AnyAsync(
                             x => x.LogoImagePath == name || x.WideLogoImagePath == name || x.FaviconImagePath == name,
                             cancellationToken);

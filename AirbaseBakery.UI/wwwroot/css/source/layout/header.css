@@ -294,17 +294,6 @@
     white-space: nowrap;
 }
 
-#nav .nav__reply-close {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    background: none;
-    color: inherit;
-    font-size: 1.4rem;
-    line-height: 1;
-}
-
 #nav .nav__alert {
     min-width: 20px;
     padding: 1px 5px;

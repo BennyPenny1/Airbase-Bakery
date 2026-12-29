@@ -12,12 +12,6 @@
     color: var(--color-primary);
 }
 
-.cart-remove-btn {
-    margin: var(--sp-1) var(--sp-2);
-    font-size: var(--text-sm);
-    color: var(--color-error);
-}
-
 /* A note on some or all of one bake */
 .cart-note {
     grid-column: 2 / -1;
@@ -257,12 +251,6 @@
 .summary-savings {
     color: var(--color-secondary);
     font-weight: 700;
-}
-
-@media (max-width: 575.98px) {
-    .cart-remove-btn {
-        margin-left: 0;
-    }
 }
 
 .cart-rewards {

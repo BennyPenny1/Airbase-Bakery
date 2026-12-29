@@ -85,13 +85,36 @@
     box-shadow: none;
 }
 
-/* Room for the X, so it never covers the message. */
+/* One that can be closed (_Notice). The X has its own place beside the words, so neither can cover or cut off the other. */
 .alert-dismissible {
-    padding-right: 56px;
+    display: flex;
+    align-items: flex-start;
+    padding: 0;
 }
 
-.alert-dismissible .btn-close {
-    padding: 18px;
+.alert-dismissible > :first-child {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 0 14px 18px;
+    overflow-wrap: anywhere;
+}
+
+/* The X of anything that can be closed: easy to tap, and always whole. */
+.close-x {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+}
+
+.close-x:focus-visible {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: -4px;
 }
 
 .alert .alert__title {

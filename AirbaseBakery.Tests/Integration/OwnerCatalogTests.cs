@@ -40,6 +40,25 @@ public class OwnerCatalogTests
         (await factory.CreateBrowser().GetAsync("/media/" + path)).StatusCode;
 
     [Test]
+    public async Task EachPersonOnTheAboutPageHasTheirOwnPhoto()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        HttpClient visitor = factory.CreateBrowser();
+        (await visitor.GetStringAsync("/About")).Should().NotContain("about-person-photo");
+
+        await owner.PostMultipartAsync(Content, new Dictionary<string, string>(), ("Photos.Owner2Upload", await TestIcons.PngAsync(), "jason.png"), Content + "?handler=Photos");
+
+        SiteCopy copy = await factory.QueryDbAsync(db => db.SiteCopy.AsNoTracking().SingleAsync());
+        copy.Owner1PhotoPath.Should().BeNull();
+        (await visitor.GetStringAsync("/About")).Should().Contain(copy.Owner2PhotoPath);
+        (await PhotoStatusAsync(factory, copy.Owner2PhotoPath!)).Should().Be(HttpStatusCode.OK);
+
+        await owner.PostMultipartAsync(Content, new Dictionary<string, string> { ["Photos.RemoveOwner2"] = "true" }, null, Content + "?handler=Photos");
+        Directory.GetFiles(factory.ImageDirectory).Should().BeEmpty();
+    }
+
+    [Test]
     public async Task DeletingABakeKeepsItsPhotoWhileTheHomepageUsesIt()
     {
         using var factory = new StoreFactory();

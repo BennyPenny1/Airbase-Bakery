@@ -205,8 +205,8 @@
                             }
                             <a class="btn btn-outline-secondary btn-sm" asp-page="/Owner/Promos" asp-route-edit="@promo.Id">@(finished == "Ended" ? "Run it again" : "Edit")</a>
                             <form method="post" asp-page-handler="Delete" asp-route-id="@promo.Id" class="d-inline" data-keep-place>
-                                <button class="btn btn-outline-danger btn-sm"
-                                        data-confirm="Delete @promo.Code? Orders that used it keep their price.">Delete</button>
+                                <button type="submit" trash="Delete @promo.Code"
+                                        data-confirm="Delete @promo.Code? Orders that used it keep their price."></button>
                             </form>
                             </div>
                         </td>

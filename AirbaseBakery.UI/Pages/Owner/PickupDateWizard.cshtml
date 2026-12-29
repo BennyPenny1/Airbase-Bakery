@@ -206,13 +206,16 @@
                             <label>
                                 <span>Most you'll make</span>
                                 <input class="form-control form-control-sm" name="Input.Products[@i].StockLimit" type="number" inputmode="numeric"
-                                       min="1" max="5000" placeholder="No limit" value="@pick.StockLimit" data-wiz-stock/>
+                                       min="1" max="5000" placeholder="No limit" value="@pick.StockLimit" data-wiz-stock
+                                       hx-get="@Url.Page("/Owner/PickupDateWizard", "Amounts", new { id = product.Id })" hx-include="closest .bake-pick__fields" hx-trigger="input delay:200ms" hx-target="#amounts-@i" hx-select="unset" hx-swap="innerHTML"/>
                             </label>
                             <label>
                                 <span>Most per order</span>
                                 <input class="form-control form-control-sm" name="Input.Products[@i].MaxPerOrder" type="number" inputmode="numeric"
-                                       min="1" max="100" placeholder="No limit" value="@pick.MaxPerOrder" data-wiz-max/>
+                                       min="1" max="100" placeholder="No limit" value="@pick.MaxPerOrder" data-wiz-max
+                                       hx-get="@Url.Page("/Owner/PickupDateWizard", "Amounts", new { id = product.Id })" hx-include="closest .bake-pick__fields" hx-trigger="input delay:200ms" hx-target="#amounts-@i" hx-select="unset" hx-swap="innerHTML"/>
                             </label>
+                            <div class="form-text mt-0 bake-pick__wide" id="amounts-@i" role="status">@product.Amounts.InWords(pick.StockLimit, pick.MaxPerOrder)</div>
                             <div class="small text-muted bake-pick__wide" data-wiz-cap-warning hidden></div>
                             <div class="bake-pick__wide">
                                 <div class="ruled-card__head">

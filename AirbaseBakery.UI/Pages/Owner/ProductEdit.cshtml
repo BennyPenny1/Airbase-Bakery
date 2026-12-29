@@ -69,7 +69,7 @@
 
                 @if (Model.Media.Count > 0)
                 {
-                    <p class="form-text mt-0">Photos marked Remove go when you save.</p>
+                    <p class="form-text mt-0">Removed photos go when you save.</p>
                     <ol class="photo-sorter list-unstyled" data-reorder="">
                         @foreach (ProductEditModel.MediaTile tile in Model.Media)
                         {
@@ -89,12 +89,12 @@
                                         data-adjust-photo="@tile.ImagePath"
                                         data-adjust-place="@(tile.IsPending ? "new" : "bake")"
                                         data-frame="4/3">Adjust</button>
-                                <label class="remove">
+                                <label class="remove" title="Remove">
                                     <input type="checkbox"
                                            name="Input.RemoveMedia"
                                            value="@tile.Key"
                                            checked="@Model.Input.RemoveMedia.Contains(tile.Key)"/>
-                                    <span class="remove-label">Remove</span><span class="undo-label">Undo</span>
+                                    <span class="remove-label"><icon name="trash" size="16"/><span class="visually-hidden">Remove</span></span><span class="undo-label">Undo</span>
                                 </label>
                             </li>
                         }
@@ -234,21 +234,18 @@
                         <span id="cost-error" asp-validation-for="Input.UnitCost" class="text-danger small" aria-live="polite"></span>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label" asp-for="Input.MinimumQuantity">Smallest order</label>
-                        <div class="input-group">
-                            <input class="form-control tabular-nums"
-                                   asp-for="Input.MinimumQuantity"
-                                   hx-post="@Url.Page("/Owner/ProductEdit", "ValidateField")" hx-target="#minimum-error"
-                                   type="number" min="1" max="100" inputmode="numeric"/>
-                        </div>
-                        <span id="minimum-error" asp-validation-for="Input.MinimumQuantity" class="text-danger small" aria-live="polite"></span>
-                    </div>
-                    <div class="col-sm-6">
                         <label class="form-label" asp-for="Input.QuantityStep">Sold in sets of</label>
-                        <input class="form-control tabular-nums" asp-for="Input.QuantityStep" type="number" min="1" max="100" inputmode="numeric" placeholder="Optional"/>
-                        <div class="form-text">Sets of 2 means they can buy 2, 4, 6 and so on.</div>
+                        <input class="form-control tabular-nums" asp-for="Input.QuantityStep" type="number" min="1" max="100" inputmode="numeric" placeholder="Optional"
+                               hx-get="@Url.Page("/Owner/ProductEdit", "Amounts")" hx-include="[name='Input.MinimumQuantity']" hx-trigger="input delay:200ms" hx-target="#order-amounts"/>
                         <span asp-validation-for="Input.QuantityStep" class="text-danger small" aria-live="polite"></span>
                     </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" asp-for="Input.MinimumQuantity">Smallest order</label>
+                        <input class="form-control tabular-nums" asp-for="Input.MinimumQuantity" type="number" min="0" max="100" inputmode="numeric" placeholder="Optional"
+                               hx-get="@Url.Page("/Owner/ProductEdit", "Amounts")" hx-include="[name='Input.QuantityStep']" hx-trigger="input delay:200ms" hx-target="#order-amounts"/>
+                        <span asp-validation-for="Input.MinimumQuantity" class="text-danger small" aria-live="polite"></span>
+                    </div>
+                    <div class="col-12 form-text mt-1" id="order-amounts" role="status">@(new AirbaseBakery.Core.Cart.OrderAmounts(Model.Input.MinimumQuantity, Model.Input.QuantityStep).InWords())</div>
                 </div>
                 @* Sales are normally set on a pickup date; this only shows for a bake that still has its own. *@
                 @if (Model.Input.SaleEnabled)
@@ -389,7 +386,7 @@
             <div class="bake-details">
                 <div>
                     <label class="form-label" asp-for="Input.Allergens">Allergens</label>
-                    <input class="form-control" asp-for="Input.Allergens" maxlength="500" placeholder="e.g. Wheat, Milk, Eggs, Tree Nuts (or None)"/>
+                    <input class="form-control" asp-for="Input.Allergens" maxlength="500" placeholder="e.g. Wheat, milk, eggs"/>
                     <span asp-validation-for="Input.Allergens" class="text-danger small"></span>
                 </div>
                 <div>

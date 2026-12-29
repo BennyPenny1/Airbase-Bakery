@@ -29,7 +29,6 @@
         }
         document.querySelectorAll('[data-date-only]').forEach(el => { el.hidden = !isDate; });
         document.querySelectorAll('[data-next-only]').forEach(el => { el.hidden = isDate; });
-        document.querySelectorAll('[data-date-smallest]').forEach(input => { input.dataset.smallest = isDate ? input.dataset.dateSmallest : 0; });
         if (heading) heading.textContent = isDate ? 'Request a private pickup' : 'Bake requests';
         if (descLabel) descLabel.textContent = isDate ? 'Custom bake or notes' : 'Custom bake idea';
         if (descInput) {
@@ -52,7 +51,7 @@
     // "4 of 12 bakes", next to the smallest order for a private pickup date.
     const runningCount = document.getElementById('req-running-count');
     if (runningCount) {
-        const amounts = Array.from(document.querySelectorAll('[data-date-smallest], [name="Input.CustomQuantity"]'));
+        const amounts = Array.from(document.querySelectorAll('[data-smallest], [name="Input.CustomQuantity"]'));
         const needed = Number(runningCount.dataset.needed);
         const count = () => {
             const total = amounts.reduce((sum, input) => sum + (parseInt(input.value, 10) || 0), 0);

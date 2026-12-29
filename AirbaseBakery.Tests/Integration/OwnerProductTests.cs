@@ -124,6 +124,27 @@ public class OwnerProductTests
     }
 
     [Test]
+    public async Task TheMostPerOrderHasToBeFullSetsAndTheFormSaysWhatCustomersCanBuy()
+    {
+        using var factory = new StoreFactory();
+        int id = await factory.SeedProductAsync("Tray roll", 300, minimumQuantity: 4, quantityStep: 4);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        const string wizard = "/Owner/PickupDateWizard";
+
+        (await owner.GetStringAsync($"{wizard}?handler=Amounts&id={id}&Input.Products[0].MaxPerOrder=12")).Should().Be("Customers can order 4, 8 or 12.");
+        (await owner.GetStringAsync($"{wizard}?handler=Amounts&id={id}&Input.Products[0].StockLimit=3")).Should().Be("Nobody can buy it, because the smallest order is 4.");
+        (await owner.GetStringAsync("/Owner/ProductEdit?handler=Amounts&Input.MinimumQuantity=6&Input.QuantityStep=2")).Should().Be("Customers can order 6, 8, 10 and so on.");
+        (await owner.GetStringAsync("/Owner/ProductEdit?handler=Amounts&Input.MinimumQuantity=6&Input.QuantityStep=4")).Should().Be("With sets of 4, use 4 or 8.");
+
+        HttpResponseMessage answer = await owner.PostFormAsync(wizard, new()
+        {
+            ["Input.Date"] = "2099-01-08", ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "11:00",
+            ["Input.Products[0].ProductId"] = $"{id}", ["Input.Products[0].Selected"] = "true", ["Input.Products[0].MaxPerOrder"] = "10"
+        });
+        (await answer.Content.ReadAsStringAsync()).Should().Contain("Tray roll: with sets of 4, use 8 or 12 as the most per order.");
+    }
+
+    [Test]
     public async Task TheSmallestOrderHasToBeAFullSet()
     {
         using var factory = new StoreFactory();

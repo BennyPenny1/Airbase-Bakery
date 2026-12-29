@@ -36,7 +36,7 @@
                 @if (sub.UnsubscribedAt is null)
                 {
                     <form method="post" asp-page-handler="RemoveSubscriber" asp-route-id="@sub.Id">
-                        <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Stop emailing @sub.Email? They can sign up again themselves.">Remove</button>
+                        <button type="submit" trash="Remove @sub.Email" data-confirm="Stop emailing @sub.Email? They can sign up again themselves."></button>
                     </form>
                 }
             </td>

@@ -95,23 +95,13 @@ public sealed class PhotosController(StoreDbContext db, ImageUploads images, Sit
         }
 
         SiteCopy copy = await siteCopy.GetForEditAsync(cancellationToken);
-        switch (place)
+        if (SiteCopy.PhotoSpots.FirstOrDefault(s => s.Key == place) is not { } spot || spot.Get(copy) != old)
         {
-            case "hero" when copy.HeroPhotoPath == old:
-                copy.HeroPhotoPath = adjusted;
-                return true;
-            case "drop" when copy.DropAlertsPhotoPath == old:
-                copy.DropAlertsPhotoPath = adjusted;
-                return true;
-            case "about" when copy.AboutPhotoPath == old:
-                copy.AboutPhotoPath = adjusted;
-                return true;
-            case "aboutpage" when copy.AboutPagePhotoPath == old:
-                copy.AboutPagePhotoPath = adjusted;
-                return true;
-            default:
-                return false;
+            return false;
         }
+
+        spot.Set(copy, adjusted);
+        return true;
     }
 
     private static async Task<bool> CloseAsync(Stream stream)

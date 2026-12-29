@@ -91,7 +91,7 @@ public class CustomRequestModel(
         Input.RequestedItems = CatalogProducts.Select(p => new RequestedItemInput
         {
             ProductId = p.Id,
-            Quantity = ProductId == p.Id ? p.SmallestOrder : 0
+            Quantity = ProductId == p.Id ? p.Amounts.Smallest : 0
         }).ToList();
 
         if (SignedIn)
@@ -186,16 +186,12 @@ public class CustomRequestModel(
                 : CustomRequestTypes.CatalogRequest;
         Input.RequestType = resolvedType;
 
-        // A private pickup date follows the same rules as any order. Less than that is something to ask for in words.
+        // Requests follow the same rules as any order. Another amount is something to ask for in words.
         foreach ((Product product, int quantity) in pickedItems)
         {
-            if (resolvedType == CustomRequestTypes.CustomDate && quantity < product.MinimumQuantity)
+            if (product.Amounts.WhyNot(product.Name, quantity) is { } problem)
             {
-                ModelState.AddModelError("Input.RequestedItems", $"The smallest order of {product.Name} is {product.MinimumQuantity}, so {quantity} doesn't work. For fewer, ask in the note instead.");
-            }
-            else if (CartLimits.RoundDown(quantity, product.QuantityStep) != quantity)
-            {
-                ModelState.AddModelError("Input.RequestedItems", $"{product.Name} is sold in sets of {product.QuantityStep}, so {quantity} doesn't work. For another amount, ask in the note instead.");
+                ModelState.AddModelError("Input.RequestedItems", $"{problem} For another amount, ask in the note instead.");
             }
         }
 

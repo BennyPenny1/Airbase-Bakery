@@ -693,7 +693,7 @@ public class PickupBroadcastService(
     private static (string Label, string Value) MenuRow(PickupDayItemSnapshot item)
     {
         string stock = item.IsSoldOut ? "Sold out" : item.RemainingStock is int left ? $"{left} available" : "Available";
-        string limit = !item.IsSoldOut && item.Item.MaxPerOrder is > 0 ? $" · max {item.Item.MaxPerOrder}/order" : string.Empty;
+        string limit = !item.IsSoldOut && item.MostPerOrder is { } most ? $" · max {most}/order" : string.Empty;
         string price = $"{Format.Money(item.EffectiveUnitPriceCents)} each";
         return ($"{item.Product.Name}\n{stock}{limit}",
             item.IsOnSale ? $"Sale {price} (was {Format.Money(item.Product.PriceCents)})" : price);

@@ -32,7 +32,7 @@
                     <span>@device.Name <span class="small text-muted">since @Format.Date(DateOnly.FromDateTime(device.CreatedAt.UtcDateTime))</span></span>
                     <form method="post" action="~/push/remove/@device.Id" asp-antiforgery="true">
                         <input type="hidden" name="returnUrl" value="@back"/>
-                        <button type="submit" class="btn btn-link btn-sm text-danger p-0" data-confirm="Stop notifications on this @device.Name?">Remove</button>
+                        <button type="submit" trash="Remove @device.Name" data-confirm="Stop notifications on this @device.Name?"></button>
                     </form>
                 </li>
             }

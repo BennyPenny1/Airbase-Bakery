@@ -7,9 +7,7 @@
         <li class="step-row" data-step-row data-name="Step">
             <partial name="Partials/_DragHandle" model='"step"'/>
             <textarea class="form-control form-control-sm" name="Text.Steps" rows="1" maxlength="@RecipeText.StepsLimit" aria-label="Step" autocomplete="off">@text</textarea>
-            <button type="button" class="btn btn-outline-danger btn-sm" data-step-remove aria-label="Remove step" title="Remove">
-                <icon name="trash" size="15"/>
-            </button>
+            <button type="button" trash="Remove step" data-step-remove></button>
         </li>
     }
 }

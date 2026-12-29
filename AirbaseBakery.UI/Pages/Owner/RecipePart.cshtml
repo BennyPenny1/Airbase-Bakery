@@ -43,8 +43,8 @@
     @if (Model.Id is not null)
     {
         <a class="btn btn-outline-primary btn-sm mb-3 me-2" asp-page="/Owner/RecipePart" asp-route-id="" asp-route-copy="@Model.Id">Make a copy</a>
-        <button type="submit" class="btn btn-outline-danger btn-sm mb-3" asp-page-handler="Delete" asp-route-id="@Model.Id" formnovalidate
-                data-confirm="@Model.DeleteQuestion">Delete</button>
+        <button type="submit" class="mb-3" trash="Delete this part" asp-page-handler="Delete" asp-route-id="@Model.Id" formnovalidate
+                data-confirm="@Model.DeleteQuestion"></button>
     }
     <div class="save-bar">
         <button class="btn btn-primary" type="submit">Save</button>

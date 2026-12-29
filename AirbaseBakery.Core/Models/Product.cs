@@ -43,9 +43,9 @@ public class Product
     /// <summary>Fewest rolls of this flavour a customer can order (at least 1).</summary>
     public int MinimumQuantity { get; set; } = 1;
 
-    /// <summary><see cref="MinimumQuantity"/>, always an amount a cart can hold.</summary>
+    /// <summary>How many one order can have, from <see cref="MinimumQuantity"/> and <see cref="QuantityStep"/>. Ask this instead of them.</summary>
     [NotMapped]
-    public int SmallestOrder => Math.Clamp(MinimumQuantity, 1, CartLimits.MaxQuantityPerProduct);
+    public OrderAmounts Amounts => new(MinimumQuantity, QuantityStep);
 
     /// <summary>Only sold in multiples of this: 2 means 2, 4, 6. <see cref="MinimumQuantity"/> is always one of them.</summary>
     public int QuantityStep { get; set; } = 1;

@@ -54,7 +54,7 @@ else
     <div class="d-flex flex-wrap justify-content-between gap-2 mb-3 small">
         <details>
             <summary>What archived means</summary>
-            <p class="text-measure mt-2 mb-0">Hidden from the catalog and requests. You can still put it on a pickup date or an order. Seasonal bakes archive when their season ends and come back when it starts.</p>
+            <p class="text-measure mt-2 mb-0">Customers don't see it in the catalog, and they can't request it. You can still sell it by putting it on a pickup date or an order. Seasonal bakes archive themselves when their season ends, and come back when it starts.</p>
         </details>
         <span class="text-muted tabular-nums">@Format.Count(Model.Products.Count, "bake") · @Model.FavoriteCount of @BakeFavorites.Limit homepage favorites</span>
     </div>
@@ -145,9 +145,8 @@ else
                             <button class="btn btn-outline-secondary btn-sm bake-archive" disabled="@(!product.HasPhoto)" aria-label="@(product.IsArchived ? "Unarchive" : "Archive") @product.Name">@(product.IsArchived ? "Unarchive" : "Archive")</button>
                         </form>
                         <form method="post" asp-page-handler="Delete" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
-                            <button class="btn btn-outline-danger btn-sm"
-                                    aria-label="Delete @product.Name"
-                                    data-confirm="Delete @product.Name? Past orders stay. If you might bake it again, choose Archive instead.">Delete</button>
+                            <button type="submit" trash="Delete @product.Name"
+                                    data-confirm="Delete @product.Name? Past orders stay. If you might bake it again, choose Archive instead."></button>
                         </form>
                     </td>
                 </tr>
