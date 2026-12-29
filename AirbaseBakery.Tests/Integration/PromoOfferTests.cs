@@ -365,6 +365,13 @@ public class PromoOfferTests
     }
 
     [Test]
+    public async Task DollarsOffIsForEveryBake()
+    {
+        await CreateAsync(("DiscountType", "amount"), ("Value", "2"), ("Minimum", "10"), ("Code", "TWOOFF"), ("BakeIds", orange.ToString()));
+        (await factory.QueryDbAsync(db => db.PromoCodes.SingleAsync())).BakeIds.Should().BeEmpty();
+    }
+
+    [Test]
     public async Task CustomersAreToldWhichBakesACodeIsFor()
     {
         HttpClient kim = await CustomerAsync();

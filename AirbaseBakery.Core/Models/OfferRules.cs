@@ -19,7 +19,7 @@ public abstract class OfferRules
     /// <summary>What has to be left in the cart, before the offer and without the free bake.</summary>
     public int? MinimumCents { get; set; }
 
-    /// <summary>The bakes it counts for. Empty means all of them.</summary>
+    /// <summary>The bakes that percent off or buy some, get some free counts for. Empty means all of them, as it always is for the other kinds.</summary>
     public List<int> BakeIds { get; set; } = [];
 
     /// <summary>Buy this many…</summary>
@@ -97,7 +97,7 @@ public abstract class OfferRules
     /// <summary>The offer with what it is limited to, such as "15% off Orange Roll" or "Buy 3, get 1 free on Orange Roll".</summary>
     public string OfferFor(IEnumerable<Product> bakes) =>
         OnlyFor(bakes) is not { } only ? OfferInFull
-        : Kind is PromoKinds.Percent or PromoKinds.Amount ? $"{Offer} {only}{OfferInFull[Offer.Length..]}"
+        : Kind is PromoKinds.Percent ? $"{Offer} {only}"
         : $"{OfferInFull} on {only}";
 
     /// <summary>"$5" or "$2.50", for an offer in words.</summary>

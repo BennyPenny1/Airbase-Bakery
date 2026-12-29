@@ -115,7 +115,7 @@ public abstract class OfferInput
             : GiftProductId is { } bake ? await db.Products.Where(p => p.Id == bake).Select(p => p.Name).SingleAsync()
             : GiftName!.Trim();
         offer.GiftCostCents = isGift && GiftProductId is null ? Format.Cents(GiftCost) : null;
-        offer.BakeIds = isGift ? [] : BakeIds.Distinct().ToList();
+        offer.BakeIds = DiscountType is PromoKinds.Percent or PromoKinds.BuyGet ? BakeIds.Distinct().ToList() : [];
         offer.MinimumCents = DiscountType is PromoKinds.Amount or PromoKinds.Gift ? Format.Cents(Minimum) : null;
         offer.Title = null; // Promos go by their code.
     }

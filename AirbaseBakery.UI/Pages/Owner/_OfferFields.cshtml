@@ -127,7 +127,7 @@
 </div>
 @if (Model.Bakes.Count > 0)
 {
-    <details class="mb-3" data-offer-kinds="percent amount buyget" hidden="@Hidden(PromoKinds.Percent, PromoKinds.Amount, PromoKinds.BuyGet)" open="@(input.BakeIds.Count > 0)">
+    <details class="mb-3" data-offer-kinds="percent buyget" hidden="@Hidden(PromoKinds.Percent, PromoKinds.BuyGet)" open="@(input.BakeIds.Count > 0)">
         <summary class="fw-bold">Which bakes <span class="fw-normal text-muted" data-bakes-now>Every bake</span></summary>
         <p class="form-text mt-2 mb-1">Tick the ones it is only for.</p>
         <div class="offer-bakes">

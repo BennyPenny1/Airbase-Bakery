@@ -38,7 +38,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - A lower price for buying more starts after the first N of a bake that one customer orders for a date. What they add to a paid order keeps counting. So the newest order with a lower price has to be cancelled first.
 - One code or reward for each customer and pickup date. They can switch while adding to an order: the new one covers the whole date and the old one is paid back.
 - Promos come off after sale and bulk prices. A total under 50 cents becomes free.
-- Dollars off with steps: only the highest step reached counts. Always say what to spend, not only "up to $15 off".
+- Dollars off with steps: only the highest step reached counts, and every bake in the cart counts toward it. Always say what to spend, not only "up to $15 off".
 - A free gift that is on the menu has to be added to the cart.
 - A hand-picked promo works only for the people picked, signed in.
 - "Once per customer" counts paid orders since the promo's first day. A refund gives the use back.
