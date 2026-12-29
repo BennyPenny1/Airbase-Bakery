@@ -6,6 +6,7 @@ namespace AirbaseBakery.UI.Infrastructure;
 public sealed class PickupDateStatus
 {
     public const string Open = "Taking orders";
+    public const string Hidden = "Hidden";
 
     private readonly bool ordersPaused;
 
@@ -15,7 +16,7 @@ public sealed class PickupDateStatus
 
     public (string Text, string Pill) Of(PickupDaySnapshot day) => day switch
     {
-        { PickupDay.IsPublished: false } => ("Hidden", "status-Draft"),
+        { PickupDay.IsPublished: false } => (Hidden, "status-Draft"),
         { PickupDay.OrdersClosedManually: true } => ("You stopped orders", "status-SoldOut"),
         { IsOrderCutoffPassed: true } => ("Orders closed", "status-Collected"),
         { IsSoldOut: true } => ("Sold out", "status-SoldOut"),

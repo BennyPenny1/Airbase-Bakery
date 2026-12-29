@@ -102,18 +102,153 @@
     line-height: 1.2;
 }
 
-.bake-calendar .fc-daygrid-event {
-    padding: 2px 6px;
-    border: 0;
-    border-radius: 0;
-    background: var(--color-primary);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    white-space: normal;
+/* The owner's calendar. The Month and Week buttons sit in the middle of the calendar's own top row. */
+.calendar-panel {
+    display: grid;
 }
 
-.bake-calendar .fc-daygrid-event .fc-event-title {
+.calendar-panel > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+.calendar-panel > .segmented-control {
+    z-index: 1;
+    place-self: start center;
+}
+
+/* One pickup: navy for the lineup, paper with a cinnamon line for a private one, and a broken line while it is hidden. */
+.bake-calendar :is(.fc-daygrid-event, .fc-timegrid-event).pickup-block {
+    padding: 3px 6px;
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0;
+    background: var(--color-primary);
+    box-shadow: none;
     color: var(--color-surface);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    white-space: normal;
+    cursor: pointer;
+}
+
+.bake-calendar :is(.fc-daygrid-event, .fc-timegrid-event).pickup-block--private {
+    border-color: var(--color-secondary);
+    background: var(--color-surface);
+    color: var(--color-primary);
+}
+
+.bake-calendar :is(.fc-daygrid-event, .fc-timegrid-event).pickup-block--hidden {
+    border: var(--hairline) dashed var(--color-muted);
+    background: var(--color-surface);
+    color: var(--color-muted);
+}
+
+.bake-calendar .pickup-block:focus-visible {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: 2px;
+}
+
+.bake-calendar .fc-event.pickup-block::before,
+.bake-calendar .fc-event.pickup-block::after {
+    content: none;
+}
+
+.bake-calendar .pickup-block .fc-event-main {
+    overflow: hidden;
+    color: inherit;
+}
+
+.bake-calendar [class^="pickup-block__"] {
+    display: block;
+    font-variant-numeric: lining-nums;
+}
+
+.bake-calendar .pickup-block .pickup-block__end {
+    display: inline;
+}
+
+.bake-calendar .pickup-block .pickup-block__counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.7em;
+}
+
+.bake-calendar .pickup-block__name {
+    overflow: hidden;
+    font-weight: 700;
+    text-overflow: ellipsis;
+}
+
+.bake-calendar .pickup-block__place {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* An hour is tall enough for a pickup's time, name and counts. */
+.bake-calendar .fc-timegrid-slot {
+    height: 40px;
+}
+
+/* When there is room for one line, where the block sits already tells the time. */
+.bake-calendar .fc-timegrid-event-short .pickup-block__time {
+    display: none;
+}
+
+/* Pickups at the same time stand side by side, so their day is wider. */
+.has-busy-sun .fc-timeGridWeek-view .fc-day-sun,
+.has-busy-mon .fc-timeGridWeek-view .fc-day-mon,
+.has-busy-tue .fc-timeGridWeek-view .fc-day-tue,
+.has-busy-wed .fc-timeGridWeek-view .fc-day-wed,
+.has-busy-thu .fc-timeGridWeek-view .fc-day-thu,
+.has-busy-fri .fc-timeGridWeek-view .fc-day-fri,
+.has-busy-sat .fc-timeGridWeek-view .fc-day-sat {
+    width: var(--busy-day);
+}
+
+.bake-calendar .fc-timegrid-slot-minor {
+    border-top-style: none;
+}
+
+.bake-calendar .fc-timegrid-slot-label-cushion {
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+}
+
+.bake-calendar .fc-timegrid .fc-day:not(.fc-day-past),
+.bake-calendar .fc-list-event {
+    cursor: pointer;
+}
+
+/* A week on a phone */
+.bake-calendar .fc-list {
+    border-width: var(--hairline) 0 0;
+}
+
+.bake-calendar .fc-list-day-cushion {
+    background: var(--color-surface-tint);
+}
+
+.bake-calendar .fc-list-event:hover td {
+    background: none;
+}
+
+.bake-calendar .fc-list-event-dot {
+    width: 12px;
+    height: 12px;
+    border: var(--hairline) solid var(--color-primary);
+    border-radius: 0;
+    background: var(--color-primary);
+}
+
+.bake-calendar .pickup-block--private .fc-list-event-dot {
+    border-color: var(--color-secondary);
+    background: none;
+}
+
+.bake-calendar .pickup-block--hidden .fc-list-event-dot {
+    border: var(--hairline) dashed var(--color-muted);
+    background: none;
 }
 
 @media (max-width: 575.98px) {
@@ -125,7 +260,25 @@
         padding: 4px;
     }
 
-    .bake-calendar .fc-daygrid-event,
+    .calendar-panel > * {
+        grid-area: auto;
+    }
+
+    .calendar-panel > .segmented-control {
+        margin-bottom: var(--sp-3);
+        place-self: start;
+    }
+
+    /* Only the start and whose it is fit in a day. Tapping it shows the rest. */
+    .bake-calendar .fc-daygrid-event.pickup-block {
+        padding: 2px 1px;
+        font-size: 0.6875rem;
+    }
+
+    .bake-calendar .fc-daygrid-event.pickup-block :is(.pickup-block__end, .pickup-block__counts, .pickup-block__place) {
+        display: none;
+    }
+
     .bake-calendar .fc-bg-event .fc-event-title {
         padding: 2px;
         font-size: 0.6875rem;

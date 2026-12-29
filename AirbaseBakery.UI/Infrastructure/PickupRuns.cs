@@ -24,6 +24,14 @@ public sealed record PickupRunDate(DateOnly Date, int Orders, int Open, int Unpa
 /// <param name="IsPrivate">Handed over on its own day, or at its own time or place, rather than with everyone else's.</param>
 public sealed record RequestedPickup(int OrderId, int? RequestId, string Name, string Place, bool IsPrivate, bool IsPaid, bool IsDone);
 
+/// <summary>One pickup on the owner's calendar: a date's lineup, or one customer's private pickup.</summary>
+/// <param name="Customer">Whose private pickup it is. Null for the lineup.</param>
+/// <param name="Where">Only when it isn't the usual place.</param>
+/// <param name="PickupDayId">The pickup date. Null for a private pickup, and for orders whose date is gone.</param>
+/// <param name="OrderId">The private pickup's order. Null for the lineup.</param>
+public sealed record CalendarPickup(
+    DateOnly Date, string? Customer, string? Hours, string? Where, int Orders, int Bakes, int? PickupDayId = null, int? OrderId = null, bool IsHidden = false);
+
 /// <summary>The pickup date the owner is working on, shown in the bar over each of its steps.</summary>
 /// <param name="Date">Null before there is any pickup date or order.</param>
 /// <param name="ToBake">"30 rolls and 12 cookies".</param>
@@ -91,8 +99,7 @@ public sealed class PickupRuns(StoreDbContext db, StoreCalendar calendar, OrderC
         List<RequestedPickup> requested = [];
         if (current is not null)
         {
-            var day = await db.PickupDays.Where(d => d.Date == current.Date).Select(d => new { d.PickupWindow, d.Location }).FirstOrDefaultAsync(cancellationToken);
-            usualPlace = day is null ? null : PlaceText(day.PickupWindow, day.Location);
+            usualPlace = UsualPlace(await db.PickupDays.AsNoTracking().FirstOrDefaultAsync(d => d.Date == current.Date, cancellationToken));
             requested = await RequestedAsync(paid.Where(o => o.IsCustomOrder), current.Date, usualPlace, cancellationToken);
             requested.AddRange(await RequestedAsync(waiting, current.Date, usualPlace, cancellationToken));
         }
@@ -105,12 +112,57 @@ public sealed class PickupRuns(StoreDbContext db, StoreCalendar calendar, OrderC
         };
     }
 
+    /// <summary>Every pickup from one day up to another, with what is paid for: the lineup of each date, and each private pickup on its own.</summary>
+    /// <param name="to">The day after the last one.</param>
+    public async Task<List<CalendarPickup>> BetweenAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        List<Order> orders = await db.Orders.AsNoTracking().Include(o => o.Items)
+            .Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= from && o.PickupDate < to)
+            .OrderBy(o => o.Id)
+            .ToListAsync(cancellationToken);
+        Dictionary<DateOnly, PickupDay> days = await db.PickupDays.AsNoTracking()
+            .Where(d => d.Date >= from && d.Date < to)
+            .ToDictionaryAsync(d => d.Date, cancellationToken);
+        string? usualWhere = await db.PickupDays.Where(d => d.Location != "").GroupBy(d => d.Location)
+            .OrderByDescending(g => g.Count()).ThenByDescending(g => g.Max(d => d.Date))
+            .Select(g => g.Key)
+            .FirstOrDefaultAsync(cancellationToken);
+        Dictionary<int, OrderCustomer> people = await customers.FindAsync(orders, cancellationToken);
+        Dictionary<int, string> kinds = await RequestNames.OfAsync(db, orders, cancellationToken);
+        Dictionary<int, PickupPlace> handovers = await places.FindAsync(orders, cancellationToken);
+        string? Unusual(string? where) => string.IsNullOrWhiteSpace(where) || where == usualWhere ? null : where;
+
+        ILookup<bool, Order> byPrivate = orders.ToLookup(o =>
+            o.IsCustomOrder && IsPrivate(kinds[o.Id], handovers[o.Id], UsualPlace(days.GetValueOrDefault(o.PickupDate))));
+        List<CalendarPickup> found = byPrivate[true].Select(o => new CalendarPickup(
+            o.PickupDate, people[o.Id].Label, handovers[o.Id].Hours, Unusual(handovers[o.Id].Where), 1, o.Bakes.Sum(i => i.Quantity), OrderId: o.Id)).ToList();
+        ILookup<DateOnly, Order> lineups = byPrivate[false].ToLookup(o => o.PickupDate);
+        foreach (DateOnly date in days.Keys.Union(lineups.Select(g => g.Key)))
+        {
+            PickupDay? day = days.GetValueOrDefault(date);
+            found.Add(new CalendarPickup(
+                date, null, day?.PickupWindow, Unusual(day?.Location), Handover.Group(lineups[date]).Count,
+                lineups[date].SelectMany(o => o.Bakes).Sum(i => i.Quantity), day?.Id, IsHidden: day is { IsPublished: false }));
+        }
+
+        return found.OrderBy(p => p.Date).ThenBy(p => p.Customer is not null).ThenBy(p => p.OrderId).ToList();
+    }
+
     /// <summary>Requests the customer can still pay for. They aren't baked until then, but their date shouldn't be forgotten.</summary>
     public static IQueryable<Order> Waiting(StoreDbContext db, DateOnly today) => db.Orders.AsNoTracking().Where(o =>
         o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Pending && o.PickupDate >= today &&
         db.CustomRequests.Any(r => r.OrderId == o.Id && r.Status == CustomRequestStatuses.Quoted));
 
     private static string PlaceText(params string?[] parts) => string.Join(" · ", parts.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    private static string PlaceText(PickupPlace handover) => PlaceText(handover.Hours, handover.Where);
+
+    /// <summary>When and where everyone picks up on a date. Null for a date that was never opened to everyone.</summary>
+    private static string? UsualPlace(PickupDay? day) => day is null ? null : PlaceText(day.PickupWindow, day.Location);
+
+    /// <summary>Whether an order that began as a request is handed over on its own, rather than with everyone else's.</summary>
+    private static bool IsPrivate(string kind, PickupPlace handover, string? usualPlace) =>
+        kind == RequestNames.PrivatePickup || PlaceText(handover) != usualPlace;
 
     private async Task<List<RequestedPickup>> RequestedAsync(IQueryable<Order> orders, DateOnly date, string? usualPlace, CancellationToken cancellationToken)
     {
@@ -122,10 +174,9 @@ public sealed class PickupRuns(StoreDbContext db, StoreCalendar calendar, OrderC
         foreach (Order order in found)
         {
             PickupPlace handover = handovers[order.Id];
-            string place = PlaceText(handover.Hours, handover.Where);
             list.Add(new RequestedPickup(
                 order.Id, order.CustomRequestId, people[order.Id].Label,
-                place, kinds[order.Id] == RequestNames.PrivatePickup || place != usualPlace,
+                PlaceText(handover), IsPrivate(kinds[order.Id], handover, usualPlace),
                 order.PaymentStatus == PaymentStatuses.Paid, !FulfillmentStatuses.Open.Contains(order.FulfillmentStatus)));
         }
 
