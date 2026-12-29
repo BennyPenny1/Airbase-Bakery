@@ -238,10 +238,10 @@ public class PhoneNotificationTests
         int order = await shop.QueryDbAsync(db => db.Orders.Select(o => o.Id).SingleAsync());
         async Task ChooseAsync(bool byEmail, bool byPhone) => await jane.PostFormAsync(Mine, new Dictionary<string, string>
         {
-            ["RemindByEmail"] = byEmail ? "true" : "false", ["RemindByPhone"] = byPhone ? "true" : "false", ["DayBeforeHour"] = "18"
+            ["RemindByEmail"] = byEmail ? "true" : "false", ["RemindByPhone"] = byPhone ? "true" : "false"
         });
         async Task<bool> RemindAsync() => await UseAsync<PickupReminders, PickupReminderChoice>(r => r.ChoiceAsync(janeId)) is var choice &&
-            await UseAsync<OrderNotifications, bool>(n => n.SendPickupReminderAsync(order, 1, "https://shop.example.com", choice));
+            await UseAsync<OrderNotifications, bool>(n => n.SendPickupReminderAsync(order, ReminderTime.Usual, "https://shop.example.com", choice));
 
         await ChooseAsync(false, false);
         (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: off.");
@@ -304,7 +304,7 @@ public class PhoneNotificationTests
         FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine), theirs = await phones.TurnOnAsync(sam, Mine);
 
         await UseAsync<OrderNotifications>(n => n.SendPromoEmailAsync(
-            new PromoCode { Code = "ROLL10", PercentOff = 10 }, [new PromoEmailRecipient(Jane, "Jane")], "Hi {{Name}}", "Use {{Code}}", "https://shop.example.com"));
+            new PromoCode { Code = "ROLL10", PercentOff = 10, IsRestrictedToRecipients = true }, [new PromoEmailRecipient(Jane, "Jane")], "Hi {{Name}}", "Use {{Code}}", "https://shop.example.com"));
 
         hers.Shown.Should().ContainSingle().Which.Body.Should().Be("10% off with code ROLL10.");
         theirs.Shown.Should().BeEmpty();
@@ -316,6 +316,33 @@ public class PhoneNotificationTests
                 new PromoCode { Code = "ROLL20", PercentOff = 20, IsRestrictedToRecipients = picked }, [new PromoEmailRecipient("sam@example.com", "Sam")], "Hi", "Use {{Code}}", "https://shop.example.com"));
             theirs.Shown.Should().HaveCount(picked ? 1 : 0, "one picked for them isn't news");
         }
+    }
+
+    [Test]
+    public async Task APromoForEveryoneReachesThoseWhoChoseOnlyTheirPhoneOnce()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), sam = await CustomerAsync("sam@example.com");
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine), theirs = await phones.TurnOnAsync(sam, Mine);
+        await jane.PostFormAsync(Mine, new Dictionary<string, string> { ["NotifyNewPickupDates"] = "false", ["PhoneNews"] = "true" });
+        await sam.PostFormAsync(Mine, new Dictionary<string, string> { ["NotifyNewPickupDates"] = "true", ["PhoneNews"] = "false" });
+        email.Sent.Clear();
+        var promo = new PromoCode { Code = "ROLL10", PercentOff = 10, IsActive = true, EmailSubject = "Hi", EmailBody = "Use {{Code}}" };
+        await shop.WithDbAsync(async db =>
+        {
+            db.PromoCodes.Add(promo);
+            await db.SaveChangesAsync();
+        });
+
+        for (int i = 0; i < 2; i++)
+        {
+            using IServiceScope scope = shop.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AirbaseBakery.Core.Data.StoreDbContext>();
+            await scope.ServiceProvider.GetRequiredService<PromoMailing>().SendAsync(await db.PromoCodes.Include(p => p.Recipients).SingleAsync(), "https://shop.example.com");
+        }
+
+        hers.Shown.Should().ContainSingle();
+        theirs.Shown.Should().BeEmpty();
+        email.Sent.Should().Contain(m => m.To == "sam@example.com").And.NotContain(m => m.To == Jane);
     }
 
     [Test]

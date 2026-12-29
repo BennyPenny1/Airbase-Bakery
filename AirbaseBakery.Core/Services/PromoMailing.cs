@@ -77,6 +77,11 @@ public sealed class PromoMailing(
             }
         }
 
+        if (!promo.IsRestrictedToRecipients && reached.Count == 0 && (sent > 0 || waiting.Count == 0))
+        {
+            await notifications.ShowPromoOnPhonesAsync(promo); // only the first time, not again for the rest
+        }
+
         promo.EmailSendingAt = null;
         await db.SaveChangesAsync(CancellationToken.None);
         return (sent, waiting.Count - sent, error, waiting.Count > 0);

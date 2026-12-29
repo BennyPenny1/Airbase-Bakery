@@ -28,21 +28,22 @@ public class NotificationsModel(
     [BindProperty]
     public bool RemindByPhone { get; set; } = true;
 
+    /// <summary>The list of reminders, one value a row in each. A form without the list leaves the times alone.</summary>
     [BindProperty]
-    public int? TwoDaysBeforeHour { get; set; }
+    public bool HasReminderList { get; set; }
 
     [BindProperty]
-    public int? DayBeforeHour { get; set; }
+    public List<int> RemindDay { get; set; } = [];
 
+    /// <summary>The hour, for a reminder on an earlier day.</summary>
     [BindProperty]
-    public int? SameDayHour { get; set; }
+    public List<int> RemindHour { get; set; } = [];
 
-    public IEnumerable<(string Field, string Label, int Days, int? Chosen)> ReminderRows =>
-    [
-        (nameof(TwoDaysBeforeHour), "2 days before", 2, TwoDaysBeforeHour),
-        (nameof(DayBeforeHour), "The day before", 1, DayBeforeHour),
-        (nameof(SameDayHour), "That morning", 0, SameDayHour)
-    ];
+    /// <summary>The minutes before pickup starts, for one on the day itself.</summary>
+    [BindProperty]
+    public List<int> RemindBefore { get; set; } = [];
+
+    public IReadOnlyList<ReminderTime> Times { get; private set; } = [];
 
     public bool PhonesConfigured => phones.IsConfigured;
     public IReadOnlyList<PushDevice> Devices { get; private set; } = [];
@@ -61,7 +62,7 @@ public class NotificationsModel(
         Devices = await phones.DevicesAsync(user.Id);
         NotifyNewPickupDates = await broadcast.IsSubscribedAsync(user.Email);
         PickupReminderChoice choice = await reminders.ChoiceAsync(user.Id);
-        (TwoDaysBeforeHour, DayBeforeHour, SameDayHour) = (choice.TwoDaysBeforeHour, choice.DayBeforeHour, choice.SameDayHour);
+        Times = PickupReminders.InOrder(choice.Times).ToList();
         (RemindByEmail, RemindByPhone) = (choice.ByEmail, choice.ByPhone);
         PhoneNews = Devices.Count > 0 ? Devices.Any(d => d.WantsNews) : choice.NewsByPhone;
         return Page();
@@ -75,10 +76,18 @@ public class NotificationsModel(
             return NotFound();
         }
 
+        if (RemindHour.Count != RemindDay.Count || RemindBefore.Count != RemindDay.Count)
+        {
+            return BadRequest();
+        }
+
+        List<ReminderTime> times = HasReminderList
+            ? RemindDay.Select((day, i) => new ReminderTime(day, day == 0 ? RemindBefore[i] : RemindHour[i] * 60)).Distinct().ToList()
+            : (await reminders.ChoiceAsync(user.Id)).Times;
         var choice = new PickupReminderChoice
         {
-            UserId = user.Id, TwoDaysBeforeHour = TwoDaysBeforeHour, DayBeforeHour = DayBeforeHour, SameDayHour = SameDayHour,
-            ByEmail = RemindByEmail, ByPhone = RemindByPhone, NewsByPhone = PhoneNews
+            UserId = user.Id, Times = times, ByEmail = RemindByEmail, NewsByPhone = PhoneNews,
+            ByPhone = phones.IsConfigured ? RemindByPhone : RemindByEmail // there is only the email box to go by
         };
         if (!ModelState.IsValid || !choice.IsValid)
         {

@@ -8,7 +8,8 @@ using Microsoft.Extensions.Hosting;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>
-/// Runs everything that happens by itself, every 15 minutes: retries, promo and season emails, and pickup reminders.
+/// Runs everything that happens by itself, every 15 minutes: retries, promo and season emails. Pickup reminders go every 5,
+/// so "30 minutes before" is close to that.
 /// It also checks for published pickup dates whose ordering window has closed, and sends the owner
 /// a single final baking-summary notification (idempotent via PickupDay.CutoffNotificationSentAt).
 /// </summary>
@@ -16,7 +17,8 @@ public sealed class StoreTimer(
     IServiceScopeFactory scopeFactory,
     ILogger<StoreTimer> logger) : BackgroundService
 {
-    private static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(5);
+    private const int RemindersOnly = 3; // everything else runs every third time
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -30,11 +32,18 @@ public sealed class StoreTimer(
             return;
         }
 
-        while (!stoppingToken.IsCancellationRequested)
+        for (int round = 0; !stoppingToken.IsCancellationRequested; round = (round + 1) % RemindersOnly)
         {
             try
             {
-                await CheckClosedWindowsAsync(stoppingToken);
+                if (round == 0)
+                {
+                    await CheckClosedWindowsAsync(stoppingToken);
+                }
+                else
+                {
+                    await SendRemindersAsync(stoppingToken);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -42,7 +51,7 @@ public sealed class StoreTimer(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Error checking closed pickup windows for owner summary notifications.");
+                logger.LogWarning(ex, "The timer could not finish its round.");
             }
 
             try
@@ -54,6 +63,13 @@ public sealed class StoreTimer(
                 return;
             }
         }
+    }
+
+    private async Task SendRemindersAsync(CancellationToken cancellationToken)
+    {
+        using IServiceScope scope = scopeFactory.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<PickupReminders>()
+            .SendDueAsync(scope.ServiceProvider.GetRequiredService<IOptions<StripeOptions>>().Value.PublicOrigin, cancellationToken);
     }
 
     public async Task CheckClosedWindowsAsync(CancellationToken cancellationToken = default)

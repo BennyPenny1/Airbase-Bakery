@@ -1174,17 +1174,15 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<bool>("ByPhone")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("DayBeforeHour")
-                        .HasColumnType("int");
-
                     b.Property<bool>("NewsByPhone")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("SameDayHour")
-                        .HasColumnType("int");
+                    b.Property<string>("Times")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
-                    b.Property<int?>("TwoDaysBeforeHour")
-                        .HasColumnType("int");
+                    b.Property<DateTimeOffset?>("TimesChangedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.HasKey("UserId");
 
@@ -1870,6 +1868,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<int>("DaysBefore")
                         .HasColumnType("int");
 
+                    b.Property<int?>("Minutes")
+                        .HasColumnType("int");
+
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
 
@@ -1881,8 +1882,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OrderId", "PickupDate", "DaysBefore")
-                        .IsUnique();
+                    b.HasIndex("OrderId", "PickupDate", "DaysBefore", "Minutes")
+                        .IsUnique()
+                        .HasFilter("[Minutes] IS NOT NULL");
 
                     b.ToTable("SentReminders");
                 });

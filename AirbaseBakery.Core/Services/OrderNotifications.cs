@@ -471,13 +471,9 @@ public class OrderNotifications(
     /// Reminds a customer that their pickup is coming up, the way they chose. One for the phone that reaches none is emailed
     /// instead, because phones drop off by themselves. Returns true if it went out.
     /// </summary>
-    public async Task<bool> SendPickupReminderAsync(int orderId, int daysBefore, string? origin, PickupReminderChoice choice, CancellationToken cancellationToken = default)
+    public async Task<bool> SendPickupReminderAsync(int orderId, ReminderTime time, string? origin, PickupReminderChoice choice, CancellationToken cancellationToken = default)
     {
-        if (email is UnconfiguredEmailDelivery)
-        {
-            return false;
-        }
-
+        int daysBefore = time.DaysBefore;
         Order? order = await db.Orders.AsNoTracking()
             .Include(o => o.Items)
             .FirstOrDefaultAsync(o => o.Id == orderId && o.PaymentStatus == PaymentStatuses.Paid, cancellationToken);
@@ -495,9 +491,15 @@ public class OrderNotifications(
 
         var onPhone = new PhoneNotice(
             CustomerEmails.ReminderTitle(order, daysBefore), $"Order #{order.Id}. Tap to see where and when.", Order.PassPath(order.Id, null), $"reminder-{order.Id}");
-        if (!choice.ByEmail && await phones.ToCustomerAsync(order.CustomerId, onPhone) > 0)
+        async Task<bool> ReachesPhoneAsync() => choice.ByPhone && await phones.ToCustomerAsync(order.CustomerId, onPhone) > 0;
+        if (!choice.ByEmail && await ReachesPhoneAsync())
         {
             return true;
+        }
+
+        if (email is UnconfiguredEmailDelivery)
+        {
+            return choice.ByEmail && await ReachesPhoneAsync();
         }
 
         string? site = string.IsNullOrWhiteSpace(origin) ? null : origin.TrimEnd('/');
@@ -511,18 +513,18 @@ public class OrderNotifications(
                     site is null ? null : site + (guestPath ?? Order.PassPath(order.Id, null)),
                     site is null || guestPath is not null ? null : site + CustomerEmails.ReminderSettingsPath,
                     await places.FindAsync(order, cancellationToken),
-                    await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"reminder-{order.Id}-{order.PickupDate:yyyyMMdd}-{daysBefore}" },
+                    await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"reminder-{order.Id}-{order.PickupDate:yyyyMMdd}-{daysBefore}-{time.Minutes}" },
                 cancellationToken);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Failed to send the pickup reminder for order {OrderId}", order.Id);
-            return false;
+            return choice.ByEmail && await ReachesPhoneAsync(); // they have been told, so it isn't tried again
         }
 
-        if (choice is { ByEmail: true, ByPhone: true })
+        if (choice.ByEmail)
         {
-            await phones.ToCustomerAsync(order.CustomerId, onPhone);
+            await ReachesPhoneAsync();
         }
 
         return true;
@@ -622,6 +624,12 @@ public class OrderNotifications(
         return (customer.Name, customer.Email, guestPath);
     }
 
+    private static PhoneNotice PromoNotice(PromoCode promo, List<Product> bakes) => new("A special offer for you", CustomerEmails.PromoSummary(promo, bakes), "/Catalog");
+
+    /// <summary>Shows a promo for everyone on the phones that want news, whether or not their owners also get it by email.</summary>
+    public async Task ShowPromoOnPhonesAsync(PromoCode promo) =>
+        await phones.ToCustomersAsync(PromoNotice(promo, promo.BakeIds.Count == 0 ? [] : await db.Products.AsNoTracking().Where(p => promo.BakeIds.Contains(p.Id)).ToListAsync()));
+
     /// <summary>Sends a promo code email. Recipients with an unsubscribe token get a one-click opt-out link.</summary>
     public async Task<PromoEmailResult> SendPromoEmailAsync(
         PromoCode promo,
@@ -651,9 +659,9 @@ public class OrderNotifications(
 
         int failed = failures.Count(f => f is not null);
         List<EmailMessage> reached = messages.Zip(failures).Where(x => x.Second is null).Select(x => x.First).ToList();
-        if (reached.Count > 0)
+        if (reached.Count > 0 && promo.IsRestrictedToRecipients)
         {
-            await phones.ToCustomersAsync(new PhoneNotice("A special offer for you", CustomerEmails.PromoSummary(promo, bakes), "/Catalog"), reached.Select(m => m.To).ToList(), evenWithoutNews: promo.IsRestrictedToRecipients);
+            await phones.ToCustomersAsync(PromoNotice(promo, bakes), reached.Select(m => m.To).ToList(), evenWithoutNews: true);
         }
 
         return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message, reached.Select(m => m.To).ToList());

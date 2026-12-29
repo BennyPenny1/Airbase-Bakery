@@ -6,8 +6,10 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>Reminds customers of a pickup at the times they chose. Guests get the usual one, the evening before.</summary>
-public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, OrderNotifications notifications, TimeProvider clock)
+public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, PickupPlaces places, OrderNotifications notifications, TimeProvider clock)
 {
+    private static readonly TimeOnly UnknownStart = new(8, 0);
+
     public async Task<PickupReminderChoice> ChoiceAsync(string userId, CancellationToken cancellationToken = default) =>
         await db.PickupReminderChoices.AsNoTracking().FirstOrDefaultAsync(c => c.UserId == userId, cancellationToken)
         ?? new PickupReminderChoice { UserId = userId };
@@ -15,6 +17,8 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
     public async Task SaveAsync(PickupReminderChoice choice, CancellationToken cancellationToken = default)
     {
         PickupReminderChoice? saved = await db.PickupReminderChoices.FirstOrDefaultAsync(c => c.UserId == choice.UserId, cancellationToken);
+        PickupReminderChoice before = saved ?? new PickupReminderChoice();
+        choice.TimesChangedAt = before.Times.SequenceEqual(choice.Times) ? before.TimesChangedAt : clock.GetUtcNow();
         if (saved is null)
         {
             db.PickupReminderChoices.Add(choice);
@@ -30,15 +34,17 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
     /// <summary>"6 PM"</summary>
     public static string Hour(int hour) => new TimeOnly(hour, 0).ToString("h tt", CultureInfo.GetCultureInfo("en-US"));
 
-    /// <summary>"the day before at 6 PM and that morning at 7 AM", or null when they're all off.</summary>
+    /// <summary>"30 minutes before", "1 hour before"</summary>
+    public static string Before(int minutes) => minutes < 60 ? $"{minutes} minutes before" : minutes == 60 ? "1 hour before" : $"{minutes / 60} hours before";
+
+    /// <summary>"2 days before"</summary>
+    public static string Day(int daysBefore) => daysBefore switch { 0 => "Pickup day", 1 => "The day before", _ => $"{daysBefore} days before" };
+
+    /// <summary>"the day before at 6 PM and 1 hour before pickup", or null when there are none.</summary>
     public static string? Describe(PickupReminderChoice choice)
     {
-        string[] times = new[]
-        {
-            choice.HourFor(2) is { } two ? $"2 days before at {Hour(two)}" : null,
-            choice.HourFor(1) is { } one ? $"the day before at {Hour(one)}" : null,
-            choice.HourFor(0) is { } same ? $"that morning at {Hour(same)}" : null
-        }.OfType<string>().ToArray();
+        string[] times = InOrder(choice.Active)
+            .Select(t => t.DaysBefore == 0 ? $"{Before(t.Minutes)} pickup" : $"{Day(t.DaysBefore).ToLowerInvariant()} at {Hour(t.Minutes / 60)}").ToArray();
         return times.Length switch
         {
             0 => null,
@@ -47,11 +53,18 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
         };
     }
 
-    /// <summary>Sends every reminder whose time has come today. One that failed is tried again until midnight.</summary>
+    /// <summary>The first to go out comes first.</summary>
+    public static IEnumerable<ReminderTime> InOrder(IEnumerable<ReminderTime> times) =>
+        times.OrderByDescending(t => t.DaysBefore).ThenBy(t => t.DaysBefore == 0 ? -t.Minutes : t.Minutes);
+
+    /// <summary>
+    /// Sends every reminder whose time has come today. One that failed is tried again until midnight, or on the pickup day
+    /// until pickup starts.
+    /// </summary>
     public async Task SendDueAsync(string? origin, CancellationToken cancellationToken = default)
     {
         DateTime now = calendar.Local(clock.GetUtcNow()).DateTime;
-        DateOnly today = DateOnly.FromDateTime(now), last = today.AddDays(PickupReminderChoice.MostDaysBefore);
+        DateOnly today = DateOnly.FromDateTime(now), last = today.AddDays(ReminderTime.MostDaysBefore);
         List<Order> orders = await db.Orders.AsNoTracking()
             .ToHandOver().Where(o => o.PickupDate >= today && o.PickupDate <= last)
             .OrderBy(o => o.Id)
@@ -65,34 +78,50 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
         Dictionary<string, PickupReminderChoice> choices = await db.PickupReminderChoices.AsNoTracking()
             .Where(c => customers.Contains(c.UserId))
             .ToDictionaryAsync(c => c.UserId, cancellationToken);
-        HashSet<(int, DateOnly, int)> sent = (await db.SentReminders.AsNoTracking()
+        HashSet<(int, DateOnly, int, int?)> sent = (await db.SentReminders.AsNoTracking()
                 .Where(s => s.PickupDate >= today && s.PickupDate <= last)
                 .ToListAsync(cancellationToken))
-            .Select(s => (s.OrderId, s.PickupDate, s.DaysBefore)).ToHashSet();
+            .Select(s => (s.OrderId, s.PickupDate, s.DaysBefore, s.Minutes)).ToHashSet();
         var usual = new PickupReminderChoice();
         foreach (List<Order> together in Handover.Group(orders)) // one reminder for all they pick up
         {
             Order order = together[0];
             int daysBefore = order.PickupDate.DayNumber - today.DayNumber;
             PickupReminderChoice choice = choices.GetValueOrDefault(order.CustomerId, usual);
-            if (choice.HourFor(daysBefore) is not { } hour ||
-                together.Any(o => sent.Contains((o.Id, o.PickupDate, daysBefore))))
+            List<ReminderTime> todays = choice.Active.Where(t => t.DaysBefore == daysBefore).ToList();
+            if (todays.Count == 0)
             {
                 continue;
             }
 
-            // Someone who orders after that hour has only just had their confirmation.
-            DateTime due = today.ToDateTime(new TimeOnly(hour, 0));
-            if (now < due || calendar.Local(order.SoldAt).DateTime >= due)
+            // Hours written some other way can't be read. The morning is early enough for almost any pickup.
+            TimeOnly start = daysBefore > 0 ? default : (PickupPlace.ReadHours((await places.FindAsync(order, cancellationToken)).Hours)?.Start ?? UnknownStart);
+            if (daysBefore == 0 && now >= today.ToDateTime(start))
             {
                 continue;
             }
 
-            if (await notifications.SendPickupReminderAsync(order.Id, daysBefore, origin, choice, cancellationToken))
+            // Someone who orders after that time has only just had their confirmation, and a time chosen too late waits for the next pickup.
+            DateTime since = calendar.Local(order.SoldAt).DateTime;
+            if (choice.TimesChangedAt is { } changed && calendar.Local(changed).DateTime is var chosen && chosen > since)
+            {
+                since = chosen;
+            }
+
+            List<ReminderTime> due = todays.Where(t =>
+                today.ToDateTime(t.DueAt(start)) is var at && now >= at && since < at &&
+                !together.Any(o => sent.Contains((o.Id, o.PickupDate, daysBefore, t.Minutes)) || sent.Contains((o.Id, o.PickupDate, daysBefore, null)))).ToList();
+            if (due.Count == 0)
+            {
+                continue;
+            }
+
+            // After a break in service several can be due at once. One message is enough.
+            if (await notifications.SendPickupReminderAsync(order.Id, due.MaxBy(t => t.DueAt(start)), origin, choice, cancellationToken))
             {
                 // For each order, so the others don't get it again if this one is refunded.
-                db.SentReminders.AddRange(together.Select(o =>
-                    new SentReminder { OrderId = o.Id, PickupDate = o.PickupDate, DaysBefore = daysBefore, SentAt = clock.GetUtcNow() }));
+                db.SentReminders.AddRange(together.SelectMany(o => due.Select(t =>
+                    new SentReminder { OrderId = o.Id, PickupDate = o.PickupDate, DaysBefore = daysBefore, Minutes = t.Minutes, SentAt = clock.GetUtcNow() })));
                 await db.SaveChangesAsync(cancellationToken);
             }
         }

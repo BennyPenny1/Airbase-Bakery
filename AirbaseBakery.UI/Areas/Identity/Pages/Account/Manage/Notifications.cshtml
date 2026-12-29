@@ -4,6 +4,32 @@
 @model AirbaseBakery.UI.Areas.Identity.Pages.Account.Manage.NotificationsModel
 @{
     ViewData["Title"] = "Notifications";
+
+    async Task Reminder(ReminderTime time)
+    {
+        bool sameDay = time.DaysBefore == 0;
+        <li class="reminder-list__row" data-reminder>
+            <select class="form-select" name="RemindDay" aria-label="Which day" data-reminder-day>
+                @for (int day = 0; day <= ReminderTime.MostDaysBefore; day++)
+                {
+                    <option value="@day" selected="@(day == time.DaysBefore)">@PickupReminders.Day(day)</option>
+                }
+            </select>
+            <select class="form-select" name="RemindBefore" aria-label="How long before pickup" data-reminder-before hidden="@(!sameDay)">
+                @foreach (int minutes in ReminderTime.Before)
+                {
+                    <option value="@minutes" selected="@(minutes == (sameDay ? time.Minutes : 60))">@PickupReminders.Before(minutes)</option>
+                }
+            </select>
+            <select class="form-select" name="RemindHour" aria-label="What time" data-reminder-hour hidden="@sameDay">
+                @foreach (int hour in ReminderTime.Hours)
+                {
+                    <option value="@hour" selected="@(hour == (sameDay ? 18 : time.Minutes / 60))">@PickupReminders.Hour(hour)</option>
+                }
+            </select>
+            <button type="button" trash="Remove this reminder" data-reminder-remove></button>
+        </li>
+    }
 }
 
 <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
@@ -72,23 +98,33 @@
             </tr>
             </tbody>
         </table>
-        <p class="small fw-bold mb-2">When to remind you</p>
-        <div class="row g-3">
-            @foreach ((string field, string label, int days, int? chosen) in Model.ReminderRows)
-            {
-                <div class="col-sm-4">
-                    <label class="form-label small mb-1" for="@field">@label</label>
-                    <select class="form-select" id="@field" name="@field">
-                        <option value="">Off</option>
-                        @foreach (int hour in PickupReminderChoice.Hours(days))
-                        {
-                            <option value="@hour" selected="@(hour == chosen)">@PickupReminders.Hour(hour)</option>
-                        }
-                    </select>
-                </div>
-            }
+        @if (Model is { PhonesConfigured: true, RemindByEmail: false, RemindByPhone: true, Devices.Count: 0 })
+        {
+            <p class="small mb-3">Until you add a phone, reminders come by email.</p>
+        }
+        <div data-reminders data-most="@PickupReminderChoice.Most">
+            <h4 class="small fw-bold mb-2">When to remind you</h4>
+            <input type="hidden" name="HasReminderList" value="true"/>
+            <p class="small mb-2" data-reminder-none hidden="@(Model.Times.Count > 0)">No reminders.</p>
+            <ul class="reminder-list" data-reminder-list>
+                @foreach (ReminderTime time in Model.Times)
+                {
+                    await Reminder(time);
+                }
+            </ul>
+            <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-reminder-add hidden="@(Model.Times.Count >= PickupReminderChoice.Most)">
+                <icon name="plus" size="15"/>
+                <span>Add a reminder</span>
+            </button>
+            <template data-reminder-template>
+                @{ await Reminder(ReminderTime.Usual); }
+            </template>
         </div>
     </section>
 
     <button type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Save</span></button>
 </form>
+
+@section Scripts {
+    <script src="~/js/reminders.js" asp-append-version="true"></script>
+}

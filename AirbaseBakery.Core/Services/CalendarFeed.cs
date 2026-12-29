@@ -104,7 +104,7 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
         Line("BEGIN:VCALENDAR");
         Line("VERSION:2.0");
         Line("PRODID:-//Airbase Bakery//Pickup//EN");
-        (TimeOnly Start, TimeOnly End)? hours = ReadHours(place.Hours);
+        (TimeOnly Start, TimeOnly End)? hours = PickupPlace.ReadHours(place.Hours);
         Event(
             Line,
             $"pickup-{order.Id}@airbasebakery",
@@ -124,7 +124,7 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
     /// </summary>
     public static string GooglePickupUrl(Order order, PickupPlace place, string orderUrl, string? timeZoneId)
     {
-        (TimeOnly Start, TimeOnly End)? hours = ReadHours(place.Hours);
+        (TimeOnly Start, TimeOnly End)? hours = PickupPlace.ReadHours(place.Hours);
         string dates = hours is { } open
             ? $"{order.PickupDate:yyyyMMdd}T{open.Start:HHmmss}/{order.PickupDate:yyyyMMdd}T{open.End:HHmmss}"
             : $"{order.PickupDate:yyyyMMdd}/{order.PickupDate.AddDays(1):yyyyMMdd}";
@@ -151,17 +151,6 @@ public class CalendarFeed(StoreDbContext db, StoreCalendar calendar, TimeProvide
 
     private static string Bakes(Order order) =>
         string.Join(", ", order.Bakes.Select(i => $"{i.Quantity}× {i.ProductName}").Concat(order.GiftName is { } gift ? [$"free gift: {gift}"] : []));
-
-    /// <summary>"9:00 AM – 11:00 AM" as times. Null when it was written another way, and then the whole day is used.</summary>
-    private static (TimeOnly Start, TimeOnly End)? ReadHours(string? hours)
-    {
-        string[] parts = (hours ?? string.Empty).Split(['–', '—', '-'], StringSplitOptions.TrimEntries);
-        return parts.Length == 2 &&
-               TimeOnly.TryParse(parts[0], CultureInfo.InvariantCulture, out TimeOnly start) &&
-               TimeOnly.TryParse(parts[1], CultureInfo.InvariantCulture, out TimeOnly end) && start < end
-            ? (start, end)
-            : null;
-    }
 
     /// <summary>One entry: the whole day, or the given hours by the clock where the bakery is.</summary>
     private static void Event(

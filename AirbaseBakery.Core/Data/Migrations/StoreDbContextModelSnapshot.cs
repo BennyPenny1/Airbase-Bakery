@@ -1120,17 +1120,15 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<bool>("ByPhone")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("DayBeforeHour")
-                        .HasColumnType("INTEGER");
-
                     b.Property<bool>("NewsByPhone")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("SameDayHour")
-                        .HasColumnType("INTEGER");
+                    b.Property<string>("Times")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-                    b.Property<int?>("TwoDaysBeforeHour")
-                        .HasColumnType("INTEGER");
+                    b.Property<DateTimeOffset?>("TimesChangedAt")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("UserId");
 
@@ -1790,6 +1788,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<int>("DaysBefore")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("Minutes")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("OrderId")
                         .HasColumnType("INTEGER");
 
@@ -1801,7 +1802,7 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OrderId", "PickupDate", "DaysBefore")
+                    b.HasIndex("OrderId", "PickupDate", "DaysBefore", "Minutes")
                         .IsUnique();
 
                     b.ToTable("SentReminders");

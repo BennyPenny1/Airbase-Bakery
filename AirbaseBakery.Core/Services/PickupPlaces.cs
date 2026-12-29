@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
@@ -20,6 +21,17 @@ public sealed partial record PickupPlace(string? Hours, string? Where, string? I
         where is not null && Postcode().IsMatch(where)
             ? $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(where.Trim())}"
             : null;
+
+    /// <summary>"9:00 AM – 11:00 AM" as times. Null when it was written another way, and then the whole day is used.</summary>
+    public static (TimeOnly Start, TimeOnly End)? ReadHours(string? hours)
+    {
+        string[] parts = (hours ?? string.Empty).Split(['–', '—', '-'], StringSplitOptions.TrimEntries);
+        return parts.Length == 2 &&
+               TimeOnly.TryParse(parts[0], CultureInfo.InvariantCulture, out TimeOnly start) &&
+               TimeOnly.TryParse(parts[1], CultureInfo.InvariantCulture, out TimeOnly end) && start < end
+            ? (start, end)
+            : null;
+    }
 
     /// <summary>What makes a place a full address: a UK postcode, or a US state and ZIP code. address-picker.js reads it too.</summary>
     public const string PostcodePattern = @"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b|\b[A-Z]{2} \d{5}\b";

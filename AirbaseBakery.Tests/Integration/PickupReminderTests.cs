@@ -49,24 +49,95 @@ public class PickupReminderTests
     }
 
     [Test]
-    public async Task CustomersChooseWhenTheyComeAndCanTurnThemOff()
+    public async Task CustomersChooseUpToThreeAndCanRemoveThemAll()
     {
         HttpClient jane = await JaneAsync();
+        await PickupAt("9:00 AM – 11:00 AM");
         await OrderAsync(await IdOfAsync(Jane));
         (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: the day before at 6 PM.");
 
-        await ChooseAsync(jane, "9", "", "7");
-        (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: 2 days before at 9 AM and that morning at 7 AM.");
-        await RunAtAsync(2, 9);
+        await ChooseAsync(jane, (0, 30), (5, 9), (1, 20));
+        (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: 5 days before at 9 AM, the day before at 8 PM and 30 minutes before pickup.");
+        await RunAtAsync(5, 9);
         await RunAtAsync(1, 18);
-        await RunAtAsync(0, 7);
-        email.Sent.Select(m => m.Subject).Should().Equal("Your pickup is on Thursday", "Your pickup is today");
+        email.Sent.Should().ContainSingle();
+        await RunAtAsync(1, 20);
+        await RunAtAsync(0, 8);
+        email.Sent.Should().HaveCount(2);
+        await RunAtAsync(0, 8.5);
+        await RunAtAsync(0, 8.75);
+        email.Sent.Select(m => m.Subject).Should().Equal("Your pickup is on Thursday", "Your pickup is tomorrow", "Your pickup is today");
 
-        await ChooseAsync(jane, "", "", "");
+        await ChooseAsync(jane);
         (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: off.");
+        (await jane.GetStringAsync(Settings)).Should().Contain("No reminders.");
         await OrderAsync(await IdOfAsync(Jane));
         await RunAtAsync(1, 18);
+        email.Sent.Should().HaveCount(3);
+    }
+
+    [Test]
+    public async Task TwoOnOneDayBothComeAndNoneComesOncePickupStarted()
+    {
+        HttpClient jane = await JaneAsync();
+        await PickupAt("2:00 PM – 4:00 PM");
+        await OrderAsync(await IdOfAsync(Jane));
+        await ChooseAsync(jane, (0, 240), (0, 60));
+
+        await RunAtAsync(0, 9);
+        email.Sent.Should().BeEmpty();
+        await RunAtAsync(0, 10);
+        await RunAtAsync(0, 13);
         email.Sent.Should().HaveCount(2);
+        email.Sent.Select(m => m.OnlyOnce).Should().OnlyHaveUniqueItems("the email service drops a repeat");
+
+        await OrderAsync(Order.GuestPrefix + "2", o => (o.GuestEmail, o.GuestName, o.GuestKey) = ("gail@example.com", "Gail", "secret"));
+        await shop.WithDbAsync(db => db.SentReminders.ExecuteDeleteAsync());
+        await RunAtAsync(0, 14);
+        email.Sent.Should().HaveCount(2, "pickup has started");
+    }
+
+    [Test]
+    public async Task SeveralDueAtOnceMakeOneMessage()
+    {
+        HttpClient jane = await JaneAsync();
+        await OrderAsync(await IdOfAsync(Jane));
+        await ChooseAsync(jane, (1, 9), (1, 12), (1, 18));
+
+        await RunAtAsync(1, 19);
+        await RunAtAsync(1, 20);
+
+        email.Sent.Should().ContainSingle();
+    }
+
+    [Test]
+    public async Task ATimeAddedTooLateWaitsForTheNextPickup()
+    {
+        HttpClient jane = await JaneAsync();
+        await OrderAsync(await IdOfAsync(Jane));
+        string id = await IdOfAsync(Jane);
+        await shop.WithDbAsync(async db =>
+        {
+            db.PickupReminderChoices.Add(new PickupReminderChoice { UserId = id, Times = [new ReminderTime(1, 9 * 60)], TimesChangedAt = At(1, 15) });
+            await db.SaveChangesAsync();
+        });
+
+        await RunAtAsync(1, 16);
+
+        email.Sent.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task HoursThatCannotBeReadCountAsMorning()
+    {
+        HttpClient jane = await JaneAsync();
+        await PickupAt("after school");
+        await OrderAsync(await IdOfAsync(Jane));
+        await ChooseAsync(jane, (0, 60));
+
+        await RunAtAsync(0, 7);
+
+        email.Sent.Should().ContainSingle();
     }
 
     [Test]
@@ -74,8 +145,11 @@ public class PickupReminderTests
     {
         HttpClient jane = await JaneAsync();
 
-        (await ChooseAsync(jane, "", "3", "")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ChooseAsync(jane, "", "", "18")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "the pickup may be over by then");
+        (await ChooseAsync(jane, (1, 3))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ChooseAsync(jane, (0, 45))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ChooseAsync(jane, (6, 9))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ChooseAsync(jane, (-1, 9))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ChooseAsync(jane, (1, 9), (2, 9), (3, 9), (4, 9))).StatusCode.Should().Be(HttpStatusCode.BadRequest, "three is the most");
     }
 
     [Test]
@@ -123,7 +197,7 @@ public class PickupReminderTests
     [Test]
     public async Task DeletingTheAccountRemovesTheChoice()
     {
-        await ChooseAsync(await JaneAsync(), "8", "", "");
+        await ChooseAsync(await JaneAsync(), (2, 8));
         _ = shop.Services;
         using IServiceScope scope = shop.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>>();
@@ -154,20 +228,32 @@ public class PickupReminderTests
         await db.SaveChangesAsync();
     });
 
-    private static Task<HttpResponseMessage> ChooseAsync(HttpClient customer, string twoDays, string dayBefore, string sameDay) =>
-        customer.PostFormAsync(Settings, new Dictionary<string, string>
+    private static Task<HttpResponseMessage> ChooseAsync(HttpClient customer, params (int Day, int Time)[] reminders)
+    {
+        var form = new Dictionary<string, string> { ["HasReminderList"] = "true" };
+        for (int i = 0; i < reminders.Length; i++)
         {
-            ["TwoDaysBeforeHour"] = twoDays, ["DayBeforeHour"] = dayBefore, ["SameDayHour"] = sameDay
-        });
+            (int day, int time) = reminders[i];
+            (form[$"RemindDay[{i}]"], form[$"RemindHour[{i}]"], form[$"RemindBefore[{i}]"]) = ($"{day}", day == 0 ? "18" : $"{time}", day == 0 ? $"{time}" : "60");
+        }
+
+        return customer.PostFormAsync(Settings, form);
+    }
+
+    private Task PickupAt(string hours) => shop.WithDbAsync(async db =>
+    {
+        db.PickupDays.Add(new PickupDay { Date = Pickup, IsPublished = true, Location = "Front gate", Instructions = "Look for the blue car.", PickupWindow = hours });
+        await db.SaveChangesAsync();
+    });
 
     /// <summary>That hour at the bakery, some days before the pickup.</summary>
-    private DateTimeOffset At(int daysBefore, int hour)
+    private DateTimeOffset At(int daysBefore, double hour)
     {
         using IServiceScope scope = shop.Services.CreateScope();
         return scope.ServiceProvider.GetRequiredService<StoreCalendar>().StartOf(Pickup.AddDays(-daysBefore)).AddHours(hour);
     }
 
-    private async Task RunAtAsync(int daysBefore, int hour)
+    private async Task RunAtAsync(int daysBefore, double hour)
     {
         DateTimeOffset before = clock.Now;
         clock.Now = At(daysBefore, hour);

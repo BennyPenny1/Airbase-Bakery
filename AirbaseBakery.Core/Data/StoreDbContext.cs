@@ -148,10 +148,15 @@ public class StoreDbContext : IdentityDbContext
             .WithOne()
             .HasForeignKey<PickupReminderChoice>(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<PickupReminderChoice>().Ignore(x => x.Active);
+        builder.Entity<PickupReminderChoice>().Property(x => x.Times).HasConversion(
+            times => JsonSerializer.Serialize(times, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<List<ReminderTime>>(json, JsonSerializerOptions.Default)!,
+            new ValueComparer<List<ReminderTime>>((a, b) => a!.SequenceEqual(b!), l => l.Aggregate(0, (h, t) => HashCode.Combine(h, t)), l => l.ToList()));
         builder.Entity<Testimonial>().HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.SetNull);
         builder.Entity<Testimonial>().HasIndex(x => x.OrderId).IsUnique(); // one review an order
         builder.Entity<SentReminder>().HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
-        builder.Entity<SentReminder>().HasIndex(x => new { x.OrderId, x.PickupDate, x.DaysBefore }).IsUnique();
+        builder.Entity<SentReminder>().HasIndex(x => new { x.OrderId, x.PickupDate, x.DaysBefore, x.Minutes }).IsUnique();
 
         builder.Entity<EmailCampaign>()
             .HasOne(x => x.PickupDay)
