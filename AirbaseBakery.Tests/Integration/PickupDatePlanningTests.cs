@@ -62,6 +62,54 @@ public class PickupDatePlanningTests
         html.Should().Contain("72 available in total. Certain bakes are more limited.").And.NotContain("7 available");
     }
 
+    /// <summary>A hidden date keeps its email as she wrote it. Showing the date sends it, from either page, and nothing sends it twice.</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ADatesEmailGoesOutOnceWhenItIsShown(bool fromTheList)
+    {
+        var mail = new FakeEmail();
+        using var factory = new StoreFactory(emailDelivery: mail);
+        int rollId = await factory.SeedProductAsync("Classic Roll", 500, schedule: false);
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupSubscribers.Add(new PickupSubscriber { Email = "fan@example.com", IsSubscribed = true, UnsubscribeToken = "t" });
+            await db.SaveChangesAsync();
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        Dictionary<string, string> form = Form(Today.AddDays(10), rollId);
+        (form["Input.IsPublished"], form["Input.SendAnnouncement"], form["Input.EmailSubject"], form["Input.EmailBody"]) = ("false", "true", "My own words", "Come by.");
+        await SaveAsync(Wizard);
+        mail.Sent.Should().BeEmpty("the date is hidden");
+
+        int id = await factory.QueryDbAsync(db => db.PickupDays.Select(d => d.Id).SingleAsync());
+        string edit = $"{Wizard}/{id}";
+        (await owner.GetStringAsync(edit)).Should().Contain("My own words");
+        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Show on the website and email everyone");
+        (await owner.GetStringAsync("/Owner/Emails")).Should().NotContain("My own words", "nothing was sent yet");
+
+        (form["Input.Id"], form["Input.IsPublished"]) = ($"{id}", "true");
+        if (fromTheList)
+        {
+            await ShowAsync(true);
+        }
+        else
+        {
+            await SaveAsync(edit);
+        }
+
+        mail.Sent.Should().ContainSingle().Which.Subject.Should().Be("My own words");
+        (await owner.GetStringAsync(edit)).Should().Contain("The email about this date went out on").And.NotContain("wiz-email-builder");
+        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Emailed everyone").And.NotContain("Email everyone about it");
+
+        await SaveAsync(edit);
+        await ShowAsync(false);
+        await ShowAsync(true);
+        mail.Sent.Should().ContainSingle("it only goes out once");
+
+        async Task SaveAsync(string page) => (await owner.PostFormAsync(page, form)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        async Task ShowAsync(bool show) => await owner.PostEmptyFormAsync("/Owner/PickupDates", $"/Owner/PickupDates?handler=TogglePublish&id={id}&show={show}");
+    }
+
     [Test]
     public async Task ADayOffCannotBeOpened()
     {

@@ -133,7 +133,7 @@
                         <input class="form-check-input" asp-for="Input.IsPublished" role="switch" id="wiz-published"/>
                     </div>
                 </div>
-                <div class="form-text mt-0">Off saves it for later. Showing it later doesn't send the email.</div>
+                <div class="form-text mt-0">Turn it off to save this for later.</div>
             </div>
         </div>
     </section>
@@ -356,14 +356,24 @@
     </section>
 
     <section class="panel mb-4" aria-label="Email announcement">
+        @if (Model.EmailedOn is { } emailedOn)
+        {
+            <div class="ruled-card__head text-muted">
+                <label class="fw-semibold" for="wiz-send-email">The email about this date went out on @emailedOn</label>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="wiz-send-email" data-sent checked disabled/>
+                </div>
+            </div>
+        }
+        else
+        {
         <div class="ruled-card__head">
-            <label class="fw-semibold" for="wiz-send-email">
-                @(Model.IsEditing ? $"Email {subscribers} about this date again" : $"Email the {subscribers} who asked to hear about new dates")
-            </label>
+            <label class="fw-semibold" for="wiz-send-email">Email the @subscribers who asked to hear about new dates</label>
             <div class="form-check form-switch">
                 <input class="form-check-input" asp-for="Input.SendAnnouncement" role="switch" id="wiz-send-email" data-ready="@(Model.EmailConfigured ? "true" : null)"/>
             </div>
         </div>
+        <p class="small text-muted mt-1 mb-0" id="wiz-email-when" aria-live="polite">It goes out once, when this date is on the website.</p>
         @if (!Model.EmailConfigured)
         {
             <p class="small text-muted mt-2 mb-0">Email isn't set up on this site yet, so nothing will be sent. The message is kept in Notifications.</p>
@@ -412,6 +422,7 @@
         </div>
     </div>
         </details>
+        }
     </section>
 
     <div class="finish-bar">

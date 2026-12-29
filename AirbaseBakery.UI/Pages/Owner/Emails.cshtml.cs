@@ -360,7 +360,7 @@ public class EmailsModel(
             .OrderByDescending(s => s.IsSubscribed)
             .ThenByDescending(s => s.Id)
             .ToListAsync();
-        Campaigns = await db.EmailCampaigns.AsNoTracking()
+        Campaigns = await db.EmailCampaigns.AsNoTracking().Where(c => c.Status != CampaignStatuses.Planned)
             .Include(c => c.PickupDay)
             .OrderByDescending(c => c.Id)
             .ToListAsync();

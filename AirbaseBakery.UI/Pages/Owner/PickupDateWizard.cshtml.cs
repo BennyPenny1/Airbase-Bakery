@@ -18,7 +18,7 @@ public class PickupDateWizardModel(
     StoreDbContext db,
     StoreCalendar calendar,
     PickupBroadcastService broadcast,
-    ShopStatus shop,
+    DateAnnouncements announcements,
     ImageUploads images,
     OrderNotifications notifications,
     TimeProvider clock) : PageModel
@@ -183,7 +183,13 @@ public class PickupDateWizardModel(
             Input.Location = existing.Location;
             Input.Instructions = existing.Instructions;
             Input.IsPublished = existing.IsPublished;
-            Input.SendAnnouncement = false;
+            if (await announcements.FindAsync(editId) is { } email)
+            {
+                Input.SendAnnouncement = true;
+                (Input.EmailSubject, Input.EmailHeadline, Input.EmailBody) = (email.Subject, email.Headline, email.MessageBody);
+                (Input.SelectedHeroImage, Input.EmailCtaLabel) = (email.HeroImagePath, email.CtaLabel);
+                (Input.EmailIncludeMenu, Input.EmailIncludePickupInfo) = (email.IncludeMenu, email.IncludePickupInfo);
+            }
 
             Input.Products = SelectionsFrom(existing, keepSales: true);
         }
@@ -280,6 +286,9 @@ public class PickupDateWizardModel(
     public DateOnly? SavedDate { get; private set; }
 
     public HashSet<int> SavedProductIds { get; private set; } = [];
+
+    /// <summary>The day the email about this date went out. It only goes out once.</summary>
+    public string? EmailedOn { get; private set; }
 
     private static ProductSelectionInput NewSelection(Product product, bool selected) => new()
     {
@@ -558,6 +567,7 @@ public class PickupDateWizardModel(
             }
         }
 
+        Input.SendAnnouncement &= EmailedOn is null;
         if (Input.SendAnnouncement && string.IsNullOrWhiteSpace(Input.EmailSubject))
         {
             ModelState.AddModelError("Input.EmailSubject", "The email needs a subject line.");
@@ -668,26 +678,15 @@ public class PickupDateWizardModel(
             }
         }
 
-        if (Input.SendAnnouncement && pickupDay.IsPublished && await shop.WhyNotAsync(pickupDay.Date) is { } why)
+        Input.SelectedHeroImage = uploadedHeroPath ?? Input.SelectedHeroImage;
+        (string Words, bool IsProblem)? sending = await announcements.SaveAsync(pickupDay, Input.SendAnnouncement ? BuildDraft() : null, SearchEngineController.Origin(Request));
+        if (sending is { IsProblem: true })
         {
-            TempData.Error(successMsg + $" The email wasn't sent, because {why}.");
-        }
-        else if (Input.SendAnnouncement && pickupDay.IsPublished)
-        {
-            Input.SelectedHeroImage = uploadedHeroPath ?? Input.SelectedHeroImage;
-            CampaignSendResult result = await broadcast.SendCampaignAsync(BuildDraft() with { PickupDayId = pickupDay.Id }, SearchEngineController.Origin(Request));
-            if (result.IsDone || result.Campaign.RecipientCount == 0)
-            {
-                TempData.Success($"{successMsg} {result.InWords}");
-            }
-            else
-            {
-                TempData.Error($"{successMsg} {result.InWords}");
-            }
+            TempData.Error($"{successMsg} {sending.Value.Words}");
         }
         else
         {
-            TempData.Success(successMsg);
+            TempData.Success($"{successMsg} {sending?.Words}".TrimEnd());
         }
 
         return RedirectToPage("/Owner/PickupDates");
@@ -791,7 +790,9 @@ public class PickupDateWizardModel(
 
         if (editingId is { } editing)
         {
-            SavedDate = await db.PickupDays.Where(d => d.Id == editing).Select(d => (DateOnly?)d.Date).FirstOrDefaultAsync();
+            var saving = await db.PickupDays.Where(d => d.Id == editing).Select(d => new { d.Date, d.AnnouncementSentAt }).FirstOrDefaultAsync();
+            SavedDate = saving?.Date;
+            EmailedOn = saving?.AnnouncementSentAt is { } sent ? Format.MonthDay(DateOnly.FromDateTime(calendar.Local(sent).DateTime)) : null;
             PaidOrders = SavedDate is { } saved ? (await notifications.AffectedByPickupChangeAsync(saved)).Count : 0;
             SavedProductIds = [.. await db.PickupDayItems.Where(i => i.PickupDayId == editing).Select(i => i.ProductId).ToListAsync()];
         }

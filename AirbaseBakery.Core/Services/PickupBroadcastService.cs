@@ -323,7 +323,7 @@ public class PickupBroadcastService(
         }
 
         // A second click, or the page sent again after a slow answer, must not email everyone twice.
-        EmailCampaign? latest = await db.EmailCampaigns.AsNoTracking().OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
+        EmailCampaign? latest = await db.EmailCampaigns.AsNoTracking().Where(c => c.Status != CampaignStatuses.Planned).OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
         if (latest is not null && latest.Status != CampaignStatuses.Failed && (latest.RecipientCount > 0 || latest.PhoneCount > 0) &&
             clock.GetUtcNow() - latest.CreatedAt < JustNow &&
             (latest.Subject, latest.MessageBody, latest.Audience, latest.PickupDayId) == (draft.Subject.Trim(), draft.MessageBody.Trim(), draft.Audience, draft.PickupDayId) &&

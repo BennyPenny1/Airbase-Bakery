@@ -167,7 +167,8 @@
             const lineup = cards.map(readCard).filter((bake) => bake.selected);
             const total = wholeNumber(totalInput);
             const shown = byId("wiz-published").checked;
-            const emailing = byId("wiz-send-email").checked && byId("wiz-send-email").dataset.ready === "true";
+            const sendEmail = byId("wiz-send-email");
+            const emailing = sendEmail.checked && !("sent" in sendEmail.dataset);
             const hours = ["wiz-start-time", "wiz-end-time"].map((id) => byId(id).selectedOptions[0]?.textContent).join(" – ");
 
             byId("wiz-selected-date-label").textContent = iso
@@ -175,8 +176,11 @@
             byId("wizard-capacity-summary").textContent = plural(lineup.length, "bake") + " chosen";
             byId("wiz-refund-box").hidden = !byId("wiz-allow-refunds").checked;
             byId("wiz-refund-deadline").disabled = !byId("wiz-allow-refunds").checked;
-            byId("wiz-email-builder").hidden = !byId("wiz-send-email").checked;
-            byId("wiz-send-email").disabled = !shown;
+            if (byId("wiz-email-builder")) {
+                byId("wiz-email-builder").hidden = byId("wiz-email-when").hidden = !emailing;
+                byId("wiz-email-when").textContent = !shown ? "It goes out once, when you show this date on the website."
+                    : editing ? "It hasn't gone out yet. Saving sends it now." : "It goes out once, as soon as you open this date.";
+            }
             byId("wiz-summary").textContent = !iso ? "Pick a day to start."
                 : lineup.length === 0 ? "Tap at least one bake."
                 : [
@@ -184,9 +188,9 @@
                     hours,
                     plural(lineup.length, "bake"),
                     total ? `up to ${total}` : "no limit",
-                    shown ? emailing && "email goes out now" : "hidden from customers"
+                    shown ? emailing && sendEmail.dataset.ready && "email goes out now" : "hidden from customers"
                 ].filter(Boolean).join(" · ");
-            byId("wiz-submit-label").textContent = shown || editing ? buttonText : "Save for later";
+            byId("wiz-submit-label").textContent = editing ? (shown && emailing ? "Save and send the email" : buttonText) : shown ? buttonText : "Save for later";
             form.querySelectorAll("[data-total]").forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.total === totalInput.value));
             paintDays();
             showEmail?.();
@@ -249,7 +253,7 @@
         if (dateInput.value) followSeason(dateInput.value, true);
         refresh();
         if (form.dataset.hasChanges) byId("bake-requests").scrollIntoView({behavior: "instant"}); // back where a custom bake was being added
-        showEmail = window.emailPreview(form, () => byId("wiz-send-email").checked && byId("wiz-email-builder").open);
+        if (byId("wiz-email-builder")) showEmail = window.emailPreview(form, () => byId("wiz-send-email").checked && byId("wiz-email-builder").open);
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

@@ -16,6 +16,7 @@ public class PickupDatesModel(
     OrderNotifications notifications,
     CheckoutHolds holds,
     StripeRefunds refunds,
+    DateAnnouncements announcements,
     CustomRequestExpiry quotes) : PageModel
 {
     public DateOnly Today { get; private set; }
@@ -37,6 +38,11 @@ public class PickupDatesModel(
 
     public PickupDateStatus Status { get; private set; } = null!;
 
+    /// <summary>Dates whose email goes out when they are shown on the website.</summary>
+    public HashSet<int> EmailsWaiting { get; private set; } = [];
+
+    public string EmailedOn(PickupDay day) => Format.Day(DateOnly.FromDateTime(calendar.Local(day.AnnouncementSentAt!.Value).DateTime));
+
     public async Task OnGetAsync(DateOnly? callOff = null)
     {
         Today = calendar.Today;
@@ -54,6 +60,7 @@ public class PickupDatesModel(
         Past = all.Where(d => d.PickupDay.Date < Today).OrderByDescending(d => d.PickupDay.Date).ToList();
 
         Requests = await BakeRequests.ForNextDateAsync(db);
+        EmailsWaiting = await announcements.WaitingAsync();
     }
 
     public async Task<IActionResult> OnPostToggleOrdersClosedAsync(int id, bool? closed = null)
@@ -125,6 +132,7 @@ public class PickupDatesModel(
         }
 
         await db.PickupDays.Where(d => d.Date == date).ExecuteUpdateAsync(s => s.SetProperty(d => d.IsPublished, false));
+        await db.EmailCampaigns.Where(c => c.PickupDay!.Date == date && c.Status == CampaignStatuses.Planned).ExecuteDeleteAsync();
 
         var problems = new List<string>();
         List<string> checkingOut = await db.Orders
@@ -231,11 +239,20 @@ public class PickupDatesModel(
 
         day.IsPublished = show ?? !day.IsPublished;
         await db.SaveChangesAsync();
-        TempData.Success(day.IsPublished
-            ? await StatusNowAsync(db, calendar, day) is { } problem
-                ? $"{Format.LongDate(day.Date)} is no longer hidden, but nobody can order for it yet: {problem}."
-                : $"{Format.LongDate(day.Date)} is on the website now. No email was sent. To tell people, choose More, then Email everyone about it."
-            : $"{Format.LongDate(day.Date)} is hidden from the website.");
+        string message = !day.IsPublished ? $"{Format.LongDate(day.Date)} is hidden from the website."
+            : await StatusNowAsync(db, calendar, day) is { } problem ? $"{Format.LongDate(day.Date)} is no longer hidden, but nobody can order for it yet: {problem}."
+            : $"{Format.LongDate(day.Date)} is on the website now.";
+        if (await announcements.SendAsync(day, SearchEngineController.Origin(Request)) is { } email)
+        {
+            message += " " + email.Words;
+            if (email.IsProblem)
+            {
+                TempData.Error(message);
+                return RedirectToPage();
+            }
+        }
+
+        TempData.Success(message);
         return RedirectToPage();
     }
 
@@ -261,6 +278,7 @@ public class PickupDatesModel(
             return RedirectToPage();
         }
 
+        await announcements.ForgetAsync(id);
         foreach (EmailCampaign unfinished in await db.EmailCampaigns.Where(c => c.PickupDayId == id && c.Status != CampaignStatuses.Sent).ToListAsync())
         {
             unfinished.Status = CampaignStatuses.Stopped;
