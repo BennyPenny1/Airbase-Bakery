@@ -13,7 +13,7 @@
 <form method="post" asp-page-handler="Save" asp-route-key="@season.Key" id="season-form" data-warn-unsaved
       data-preview="@Url.Page("/Owner/Season", "Preview", new { key = season.Key })" data-code="@Model.CodeStart" data-today="@Format.Iso(Model.Today)">
     @* Enter in a text box presses the first button in the form, so that is the main save. *@
-    <button type="submit" hidden data-season-save>Save</button>
+    <button type="submit" hidden data-season-save data-sends-now="@(Model.SendsOnSave ? "true" : null)">Save</button>
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
     <div class="ruled-card">

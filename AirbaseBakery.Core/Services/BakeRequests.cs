@@ -10,6 +10,11 @@ public sealed record WantedBake(int ProductId, string Name, int Quantity, int Pe
 /// <summary>The bake requests nobody has dealt with yet, and what they add up to.</summary>
 public sealed record BakeRequests(IReadOnlyList<NextOrderRequest> Waiting, IReadOnlyList<WantedBake> Wanted)
 {
+    /// <summary>Someone who asked twice is one person.</summary>
+    public int People => PeopleIn(Waiting);
+
+    private static int PeopleIn(IEnumerable<NextOrderRequest> requests) => requests.Select(r => r.Email.Trim().ToLowerInvariant()).Distinct().Count();
+
     /// <summary>All of them.</summary>
     public static Task<BakeRequests> AllAsync(StoreDbContext db, CancellationToken cancellationToken = default) =>
         LoadAsync(db.NextOrderRequests.Where(r => r.ArchivedAt == null), cancellationToken);
@@ -29,9 +34,9 @@ public sealed record BakeRequests(IReadOnlyList<NextOrderRequest> Waiting, IRead
             .Include(r => r.TargetPickupDay)
             .OrderByDescending(r => r.Id)
             .ToListAsync(cancellationToken);
-        List<WantedBake> wanted = waiting.SelectMany(r => r.Items)
-            .GroupBy(i => i.ProductId)
-            .Select(g => new WantedBake(g.Key, g.First().Product.Name, g.Sum(i => i.Quantity), g.Select(i => i.NextOrderRequestId).Distinct().Count()))
+        List<WantedBake> wanted = waiting.SelectMany(r => r.Items, (r, i) => (Request: r, Item: i))
+            .GroupBy(x => x.Item.ProductId)
+            .Select(g => new WantedBake(g.Key, g.First().Item.Product.Name, g.Sum(x => x.Item.Quantity), PeopleIn(g.Select(x => x.Request))))
             .OrderByDescending(w => w.Quantity)
             .ThenBy(w => w.Name)
             .ToList();

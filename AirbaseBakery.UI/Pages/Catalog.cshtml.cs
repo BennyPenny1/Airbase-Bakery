@@ -63,7 +63,7 @@ public class CatalogModel(
         Cart = await liveCart.GetAsync();
         foreach (CartPickup pickup in Cart.Pickups)
         {
-            CartTotalCents += await promotions.TotalAsync(guest.CustomerId, cartCookie.PromoFor(pickup.Date), pickup.Summary, pickup.Date);
+            CartTotalCents += await promotions.TotalAsync(guest.CustomerId, cartCookie.PromoFor(pickup.Date), cartCookie.SwitchesFor(pickup.Date), pickup.Summary, pickup.Date);
         }
 
         List<PickupDaySnapshot> allUpcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: false);

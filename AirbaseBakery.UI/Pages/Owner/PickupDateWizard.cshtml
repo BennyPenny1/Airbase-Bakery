@@ -142,7 +142,7 @@
         {
             <div class="alert alert-info mb-3">
                 <strong class="alert__title">Bake requests</strong>
-                @Model.Requests.Waiting.Count @(Model.Requests.Waiting.Count == 1 ? "customer has" : "customers have") asked for
+                @Model.Requests.People @(Model.Requests.People == 1 ? "customer has" : "customers have") asked for
                 @string.Join(", ", Model.Requests.Wanted.Select(w => $"{w.Name} ({w.Quantity})")).
                 @foreach (NextOrderRequest request in Model.Requests.Waiting.Where(r => !string.IsNullOrWhiteSpace(r.CustomBakeNotes)).Take(6))
                 {

@@ -49,9 +49,10 @@ public sealed class CheckoutHolds(StoreDbContext db, StripePaymentIntents stripe
                 continue; // Paid or being paid right now: the webhook will finish it.
             }
 
-            // Only if it is still pending, in case the webhook marked it paid a moment ago.
-            await db.Orders
-                .Where(o => o.Id == order.Id && o.PaymentStatus == PaymentStatuses.Pending)
+            // Only if it is still pending, in case the webhook marked it paid a moment ago, and only with the payment closed above.
+            string? closed = order.StripePaymentIntentId;
+            int released = await db.Orders
+                .Where(o => o.Id == order.Id && o.PaymentStatus == PaymentStatuses.Pending && o.StripePaymentIntentId == closed)
                 .ExecuteUpdateAsync(
                     // Nothing was bought, so there is no reason to keep who it was.
                     s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Expired)
@@ -59,6 +60,12 @@ public sealed class CheckoutHolds(StoreDbContext db, StripePaymentIntents stripe
                         .SetProperty(o => o.GuestEmail, (string?)null),
                     cancellationToken);
             db.Entry(order).State = EntityState.Detached;
+            if (released == 0 && closed is null &&
+                await db.Orders.FirstOrDefaultAsync(o => o.Id == order.Id && o.PaymentStatus == PaymentStatuses.Pending, cancellationToken) is { } started)
+            {
+                // Its payment was opened just now, by a checkout started at the same moment.
+                beingPaid = await ReleaseAsync([started], cancellationToken) ?? beingPaid;
+            }
         }
 
         return beingPaid;

@@ -24,7 +24,7 @@ public class OwnerPlanningTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
         Text(await owner.GetStringAsync(Dates)).Should().Contain("?callOff=2099-01-01");
-        Text(await owner.GetStringAsync($"{Dates}?callOff=2099-01-01")).Should().Contain("2 paid orders").And.Contain("$16.00");
+        Text(await owner.GetStringAsync($"{Dates}?callOff=2099-01-01")).Should().Contain("2 payments").And.Contain("$16.00");
         stripe.RefundIds.Should().BeEmpty("nothing happens before the owner confirms");
 
         email.Sent.Clear();

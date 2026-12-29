@@ -45,6 +45,10 @@ public sealed class DateOrders(DateOnly date, IReadOnlyList<Order> orders)
     /// <summary>A gift can't be handed back, so that stays.</summary>
     public bool CanSwitch => OfferCents > 0 && WithOffer!.GiftName is null;
 
+    /// <summary>Whether they asked to replace the offer this date has now. A cart that moved, or a sign-in, can bring in another one they never saw.</summary>
+    /// <param name="orderId">The order whose offer they asked to replace.</param>
+    public bool IsSwitching(int? orderId) => orderId is not null && WithOffer?.Id == orderId;
+
     /// <summary>Why another offer can't be used, or null when it can.</summary>
     public string? Taken => WithOffer is null ? null
         : $"You already used {WithOffer.PromoName ?? WithOffer.PromoCode} for {Format.MonthDay(date)}.";
@@ -386,12 +390,13 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
     }
 
     /// <summary>What a date's cart comes to, with its code if that works. The cart page says why it doesn't.</summary>
-    public async Task<long> TotalAsync(string? customerId, string? code, CartSummary cart, DateOnly date, CancellationToken cancellationToken = default)
+    /// <param name="switches"><inheritdoc cref="DateOrders.IsSwitching" path="/param"/></param>
+    public async Task<long> TotalAsync(string? customerId, string? code, int? switches, CartSummary cart, DateOnly date, CancellationToken cancellationToken = default)
     {
         DateOrders earlier = await OnDateAsync(customerId, date, cancellationToken);
         try
         {
-            return (await QuoteAsync(customerId, null, code, cart, earlier, switchOffer: true, cancellationToken)).TotalCents;
+            return (await QuoteAsync(customerId, null, code, cart, earlier, earlier.IsSwitching(switches), cancellationToken)).TotalCents;
         }
         catch (ArgumentException)
         {

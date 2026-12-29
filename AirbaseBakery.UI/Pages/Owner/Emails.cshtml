@@ -67,7 +67,7 @@
                 emailed @c.SentCount of @c.RecipientCount@(c.PhoneCount > 0 ? $" · {Format.Count(c.PhoneCount.Value, "phone")}" : null)
                 @if (c.Status != CampaignStatuses.Sent)
                 {
-                    <span class="status-pill status-@c.Status">@(c.Status == CampaignStatuses.PartialFailure ? "Some not sent" : "Not sent")</span>
+                    <span class="status-pill status-@c.Status">@(c.SentCount > 0 ? "Some not sent" : "Not sent")</span>
                 }
             </td>
         </tr>

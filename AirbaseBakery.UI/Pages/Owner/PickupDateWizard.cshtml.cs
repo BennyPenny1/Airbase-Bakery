@@ -303,6 +303,20 @@ public class PickupDateWizardModel(
         }).ToList();
     }
 
+    /// <summary>Picks the last day to order when it's left empty. Without one, people could order until midnight on the pickup day itself.</summary>
+    private bool FillCutoff()
+    {
+        if (Input.OrderCutoffDate is not null || Input.Date is not { } date)
+        {
+            return false;
+        }
+
+        // A day that's over keeps its own date. Otherwise the usual days before, but never one that has gone by.
+        int daysBefore = Math.Min(DefaultCutoffGap, date.DayNumber - Today.DayNumber);
+        Input.OrderCutoffDate = date.AddDays(-Math.Max(0, daysBefore));
+        return true;
+    }
+
     public async Task<IActionResult> OnPostAsync()
     {
         await LoadContextAsync(Input.Id);
@@ -312,13 +326,7 @@ public class PickupDateWizardModel(
             Input.FreeRefundDeadlineDate = null;
         }
 
-        bool filledCutoff = Input.OrderCutoffDate is null && Input.Date.HasValue;
-        if (filledCutoff)
-        {
-            // Without one, people could order until midnight on the pickup day itself.
-            DateOnly usual = Input.Date!.Value.AddDays(-DefaultCutoffGap);
-            Input.OrderCutoffDate = usual >= Today ? usual : Input.Date.Value < Today ? Input.Date.Value : Today;
-        }
+        bool filledCutoff = FillCutoff();
 
         bool filledRefundDeadline = Input.AllowFreeRefunds && Input.FreeRefundDeadlineDate is null && Input.Date.HasValue;
         if (filledRefundDeadline)
@@ -610,6 +618,7 @@ public class PickupDateWizardModel(
     public async Task<IActionResult> OnPostPreviewAsync()
     {
         await LoadContextAsync(Input.Id);
+        FillCutoff();
         PickupDaySnapshot? planned = null;
         if (Input.Date is { } date)
         {

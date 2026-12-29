@@ -83,6 +83,8 @@ public sealed class CustomRequestExpiry(
             s => s.SetProperty(r => r.Status, CustomRequestStatuses.New)
                 .SetProperty(r => r.OrderId, (int?)null)
                 .SetProperty(r => r.QuoteToken, (string?)null)
-                .SetProperty(r => r.HandledAt, (DateTimeOffset?)null),
+                .SetProperty(r => r.HandledAt, (DateTimeOffset?)null)
+                // Why it was turned down isn't something to send along with a new price.
+                .SetProperty(r => r.OwnerResponse, r => r.Status == CustomRequestStatuses.Declined ? null : r.OwnerResponse),
             cancellationToken);
 }

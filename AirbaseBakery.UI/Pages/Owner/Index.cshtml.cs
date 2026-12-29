@@ -55,8 +55,9 @@ public class IndexModel(
         SubscriberCount = await db.PickupSubscribers.CountAsync(s => s.IsSubscribed);
         Waiting = await GetWaitingAsync();
         Revenue30Days = await GetRecentSalesAsync();
-        UpcomingPickups = (await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true)).Take(4).ToList();
-        NextBake = await GetNextBakeAsync();
+        IReadOnlyList<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true);
+        UpcomingPickups = upcoming.Take(4).ToList();
+        NextBake = await GetNextBakeAsync(upcoming);
         Setup = await GetSetupAsync();
     }
 
@@ -110,9 +111,9 @@ public class IndexModel(
         return paid.Sum(o => o.KeptCents) + recorded;
     }
 
-    private async Task<NextBakeSummary?> GetNextBakeAsync()
+    private async Task<NextBakeSummary?> GetNextBakeAsync(IReadOnlyList<PickupDaySnapshot> upcoming)
     {
-        PickupDaySnapshot? day = UpcomingPickups.FirstOrDefault(d => d.PickupDay.IsPublished);
+        PickupDaySnapshot? day = upcoming.FirstOrDefault(d => d.PickupDay.IsPublished);
         DateOnly today = calendar.Today;
         DateOnly? nextOrder = await db.Orders
             .ToHandOver().Where(o => o.PickupDate >= today)
@@ -120,7 +121,7 @@ public class IndexModel(
         if (nextOrder is { } date && (day is null || date < day.PickupDay.Date))
         {
             // A custom order can come before the next open day, or without one.
-            day = UpcomingPickups.FirstOrDefault(d => d.PickupDay.Date == date) ?? PickupDaySnapshot.Private(date);
+            day = upcoming.FirstOrDefault(d => d.PickupDay.Date == date) ?? PickupDaySnapshot.Private(date);
         }
 
         if (day is null)

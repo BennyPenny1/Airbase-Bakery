@@ -159,6 +159,7 @@ public class SeasonModel(
             return NotFound();
         }
 
+        await CheckDatesAsync(); // dates that can't be used yet leave the saved ones in it
         return new JsonResult(await broadcast.PreviewAsync(await DraftAsync(), SearchEngineController.Origin(Request)));
     }
 
@@ -169,6 +170,7 @@ public class SeasonModel(
             return NotFound();
         }
 
+        await CheckDatesAsync();
         await CheckDiscountAsync();
         if (ModelState.IsValid)
         {

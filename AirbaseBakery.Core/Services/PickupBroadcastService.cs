@@ -51,7 +51,7 @@ public sealed record EmailRecipient(string Email, string ActionUrl, string? Unsu
 public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfigured, bool AlreadySent = false)
 {
     /// <summary>It went out, or at least nothing is left for the owner to do about it.</summary>
-    public bool IsDone => AlreadySent || EmailConfigured && Campaign.FailedCount == 0 && (Campaign.RecipientCount > 0 || Campaign.PhoneCount > 0);
+    public bool IsDone => EmailConfigured && Campaign.FailedCount == 0 && (AlreadySent || Campaign.RecipientCount > 0 || Campaign.PhoneCount > 0);
 
     /// <summary>What happened, for the owner.</summary>
     public string InWords
@@ -61,7 +61,7 @@ public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfig
             const string nobody = "Nobody has signed up for emails yet.";
             string phones = Campaign.PhoneCount is > 0 and var seen ? $"{seen} {(seen == 1 ? "person" : "people")}" : string.Empty;
             return !EmailConfigured ? "Nothing was sent: email isn't set up yet. Ask whoever looks after the site to connect it."
-                : AlreadySent ? "That email just went out, so it wasn't sent again."
+                : AlreadySent && Campaign.FailedCount == 0 ? "That email just went out, so it wasn't sent again."
                 : Campaign.RecipientCount == 0
                     ? phones.Length > 0 ? $"Sent to {phones} on their phone. {nobody}"
                     : Campaign.Audience == CampaignAudiences.PaidCustomers ? "Nobody has a paid order for that pickup date." : nobody
@@ -326,7 +326,8 @@ public class PickupBroadcastService(
         EmailCampaign? latest = await db.EmailCampaigns.AsNoTracking().OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
         if (latest is not null && latest.Status != CampaignStatuses.Failed && (latest.RecipientCount > 0 || latest.PhoneCount > 0) &&
             clock.GetUtcNow() - latest.CreatedAt < JustNow &&
-            (latest.Subject, latest.MessageBody, latest.Audience, latest.PickupDayId) == (draft.Subject.Trim(), draft.MessageBody.Trim(), draft.Audience, draft.PickupDayId))
+            (latest.Subject, latest.MessageBody, latest.Audience, latest.PickupDayId) == (draft.Subject.Trim(), draft.MessageBody.Trim(), draft.Audience, draft.PickupDayId) &&
+            (latest.Headline, latest.CtaLabel, latest.IncludeMenu, latest.IncludePickupInfo) == (draft.Headline.TrimToNull(), draft.ActionLabel, draft.ShowMenu, draft.IncludePickupInfo))
         {
             return new CampaignSendResult(latest, true, true);
         }

@@ -42,6 +42,7 @@
 .status-Ready,
 .status-New,
 .status-PartialFailure,
+.status-Stopped,
 .status-LowStock,
 .status-Quoted {
     background: var(--color-secondary);

@@ -94,7 +94,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
 
         TempData.Success(
             product.IsFavorite
-                ? $"{product.Name} is now a customer favorite on the homepage."
+                ? $"{product.Name} is now a customer favorite on the homepage." + (product.IsArchived ? " It shows once it's no longer archived." : string.Empty)
                 : $"{product.Name} is no longer a customer favorite.");
         return RedirectToPage();
     }

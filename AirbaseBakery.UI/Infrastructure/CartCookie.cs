@@ -18,7 +18,8 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
 
     /// <param name="OrderId">The order these exact rolls went to checkout as. Forgotten as soon as the customer changes them.</param>
     /// <param name="Promo">The code applied to this date, so the discount is still there after any other change.</param>
-    private sealed record Basket(Dictionary<int, int> Items, int? OrderId = null, string? Promo = null);
+    /// <param name="Switches">The paid order whose offer they asked to replace with it.</param>
+    private sealed record Basket(Dictionary<int, int> Items, int? OrderId = null, string? Promo = null, int? Switches = null);
 
     /// <param name="Notice">What changed by itself since the customer last looked at the cart.</param>
     /// <param name="Moves">Rolls that went to another date since then, as "from to", so what was typed for them can follow.</param>
@@ -50,7 +51,7 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
         }
         else
         {
-            State.Baskets[date] = new Basket(wanted, Promo: PromoFor(date));
+            State.Baskets[date] = new Basket(wanted, Promo: PromoFor(date), Switches: SwitchesFor(date));
         }
 
         Save();
@@ -67,11 +68,13 @@ public sealed class CartCookie(IHttpContextAccessor accessor, IDataProtectionPro
 
     public string? PromoFor(DateOnly date) => State.Baskets.GetValueOrDefault(date)?.Promo;
 
-    public void SetPromo(DateOnly date, string? code)
+    public int? SwitchesFor(DateOnly date) => State.Baskets.GetValueOrDefault(date)?.Switches;
+
+    public void SetPromo(DateOnly date, string? code, int? switches = null)
     {
-        if (State.Baskets.TryGetValue(date, out Basket? basket) && basket.Promo != code)
+        if (State.Baskets.TryGetValue(date, out Basket? basket) && (basket.Promo, basket.Switches) != (code, switches))
         {
-            State.Baskets[date] = basket with { Promo = code };
+            State.Baskets[date] = basket with { Promo = code, Switches = switches };
             Save();
         }
     }

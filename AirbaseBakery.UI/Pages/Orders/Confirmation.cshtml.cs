@@ -38,6 +38,9 @@ public class ConfirmationModel(
     /// <summary>For the links on a guest's page. Null for someone who is seeing their own account's order.</summary>
     public string? Key { get; private set; }
 
+    /// <summary>The order those links are for. Not always the one shown: an account's order has no key, so a guest's keeps its own.</summary>
+    public int LinkId { get; private set; }
+
     /// <summary>Paid for one by one, so they can be cancelled one by one.</summary>
     public IReadOnlyList<Order> CanCancel { get; private set; } = [];
 
@@ -81,12 +84,12 @@ public class ConfirmationModel(
         }
 
         Order first = together[0];
+        (LinkId, Key) = Key is null ? (first.Id, null) : first.GuestKey is null ? (id, Key) : (first.Id, first.GuestKey);
         Order = order = Handover.Merge(together);
-        Key = Key is null ? null : first.GuestKey;
         VerificationCode = await confirmations.EnsureConfirmationCodeAsync(first, cancellationToken);
         QrSvg = await confirmations.RenderQrSvgAsync(first, SearchEngineController.Origin(Request), cancellationToken);
         (CustomerName, CustomerEmail) = (await customers.FindAsync([order], cancellationToken))[order.Id];
-        Review = await db.Testimonials.AsNoTracking().FirstOrDefaultAsync(t => t.OrderId == order.Id, cancellationToken);
+        Review = await db.Testimonials.AsNoTracking().FirstOrDefaultAsync(t => t.OrderId == LinkId, cancellationToken);
         if (HttpMethods.IsGet(Request.Method))
         {
             Input.Name = CustomerName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(); // the full name only if they type it

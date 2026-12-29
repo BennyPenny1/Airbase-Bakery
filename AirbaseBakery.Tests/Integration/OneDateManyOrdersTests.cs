@@ -210,6 +210,17 @@ public class OneDateManyOrdersTests
     }
 
     [Test]
+    public async Task APaymentIsNotOpenedForAnOrderThatWasReplaced()
+    {
+        await StartOrderAsync(roll, 2);
+        await factory.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.PaymentStatus, PaymentStatuses.Expired).SetProperty(o => o.StripePaymentIntentId, (string?)null)));
+        using IServiceScope scope = factory.Services.CreateScope();
+        Order order = (await OrdersAsync())[0];
+
+        (await scope.ServiceProvider.GetRequiredService<PickupOrders>().AttachPaymentIntentAsync(order, "pi_late")).Should().BeFalse("its payment has to be closed");
+    }
+
+    [Test]
     public async Task APartRefundThatArrivesBeforeItsPaymentIsNotLost()
     {
         await StartOrderAsync(roll, 2);
@@ -245,5 +256,89 @@ public class OneDateManyOrdersTests
 
         (await UseAsync(s => s.GetRequiredService<Loyalty>().BalanceAsync(kim))).Ready.Should().Be(60);
         WebUtility.HtmlDecode(await client.GetStringAsync("/Cart")).Should().Contain("you already used one for");
+    }
+
+    [Test]
+    public async Task AnOfferChargeIsNotABake()
+    {
+        await GiveAsync(60);
+        await factory.WithDbAsync(db => db.PickupDays.ExecuteUpdateAsync(s => s.SetProperty(d => d.MaxTotalRolls, 4)));
+        await BuyAsync(cookies, 2, await FreeRollAsync());
+        (await BuyAsync(mini, 1)).OfferChangeCents.Should().BePositive();
+
+        (await UseAsync(s => s.GetRequiredService<PickupScheduleService>().GetPickupDayAsync(Date)))!.TotalRemaining.Should().Be(1, "3 of 4 are sold");
+    }
+
+    [Test]
+    public async Task LowerPricesForExtrasDontStopACancellation()
+    {
+        await GiveAsync(60);
+        await factory.WithDbAsync(db => db.Products.Where(p => p.Id == roll).ExecuteUpdateAsync(
+            s => s.SetProperty(p => p.RollingPriceStartQuantity, 3).SetProperty(p => p.RollingAdditionalPriceCents, 200)));
+        await BuyAsync(roll, 4, await FreeRollAsync());
+        Order middle = await BuyAsync(cookies, 1);
+        await BuyAsync(cookies, 1);
+
+        (await CancelAsync(middle.Id)).Succeeded.Should().BeTrue();
+    }
+
+    /// <summary>An offer is only replaced when they pressed Switch for that very one.</summary>
+    [TestCase("move")]
+    [TestCase("close")]
+    [TestCase("sign in")]
+    [TestCase("asked")]
+    public async Task AnotherOfferIsOnlyReplacedWhenTheyAskForThat(string how)
+    {
+        const string other = "2099-01-08";
+        string date = Format.Iso(Date), typedFor = how is "move" or "close" ? other : date;
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.Add(new PickupDay { Date = DateOnly.Parse(other), IsPublished = true, Location = "Gate", Items = [new() { ProductId = cookies }] });
+            await db.SaveChangesAsync();
+        });
+        await BuyAsync(cookies, 2, "FIVE");
+        HttpClient shopper = how == "sign in" ? factory.CreateBrowser() : client;
+        await shopper.PostFormAsync("/Catalog", new() { ["productId"] = $"{cookies}", ["quantity"] = "4", ["pickupDate"] = typedFor }, "/Cart?handler=Add");
+        await shopper.PostFormAsync("/Cart", new() { ["PickupDate"] = typedFor, ["PromoCode"] = "SAVE20", ["SwitchOffer"] = how == "asked" ? "true" : "false" }, "/Cart?handler=Promo");
+
+        if (how == "move")
+        {
+            await shopper.PostFormAsync("/Cart", new() { ["pickupDate"] = other, ["newDate"] = date }, "/Cart?handler=ChangeDate");
+        }
+        else if (how == "close")
+        {
+            await factory.WithDbAsync(db => db.PickupDays.Where(d => d.Date == DateOnly.Parse(other)).ExecuteUpdateAsync(s => s.SetProperty(d => d.OrdersClosedManually, true)));
+        }
+        else if (how == "sign in")
+        {
+            await shopper.SignInAsync("kim@example.com", StoreFactory.CustomerPassword);
+        }
+
+        string page = WebUtility.HtmlDecode(await shopper.GetStringAsync("/Cart"));
+        page.Should().Contain(how == "asked" ? "Promo taken off: FIVE" : "You already used FIVE");
+        page.Contains("Promo taken off").Should().Be(how == "asked");
+    }
+
+    [Test]
+    public async Task PayingForAnotherDateIsNotATimeout()
+    {
+        const string other = "2099-01-08";
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.Add(new PickupDay { Date = DateOnly.Parse(other), IsPublished = true, Location = "Gate", Items = [new() { ProductId = cookies }] });
+            await db.SaveChangesAsync();
+        });
+        string[] dates = [Format.Iso(Date), other];
+        foreach (string date in dates)
+        {
+            await client.PostFormAsync("/Catalog", new() { ["productId"] = $"{cookies}", ["quantity"] = "1", ["pickupDate"] = date }, "/Cart?handler=Add");
+        }
+
+        foreach (string date in dates)
+        {
+            (await client.PostFormAsync("/Cart", new() { ["PickupDate"] = date, ["SeenTotalCents"] = "800" }, "/Cart?handler=Checkout")).Location().Should().StartWith("/Checkout?");
+        }
+
+        (await client.GetStringAsync("/Cart")).Should().NotContain("Your checkout timed out");
     }
 }

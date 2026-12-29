@@ -85,7 +85,7 @@ public sealed class CartOffers(CartCookie cart, Loyalty loyalty, Promotions prom
             dates[pickup.Date] = new DateOffer(earlier, await promotions.QuoteAsync(guest.CustomerId, null, null, pickup.Summary, earlier));
             if (cart.PromoFor(pickup.Date) is { } code)
             {
-                await UseCodeAsync(pickup, await FitAsync(pickup, code), switchOffer: true); // it was only kept if they asked for that
+                await UseCodeAsync(pickup, await FitAsync(pickup, code), switchOffer: earlier.IsSwitching(cart.SwitchesFor(pickup.Date)));
             }
         }
     }
@@ -146,7 +146,7 @@ public sealed class CartOffers(CartCookie cart, Loyalty loyalty, Promotions prom
             List<Product> onlyFor = offer.Promo.BakeIds.Count == 0 ? []
                 : await db.Products.AsNoTracking().Where(p => offer.Promo.BakeIds.Contains(p.Id)).ToListAsync();
             date.Use(code, quote, PickupOrders.NameOnOrder(offer.Promo) ?? $"Promo ({offer.Promo.Code})", hint, gift, offer.Promo.OnlyFor(onlyFor));
-            cart.SetPromo(pickup.Date, code); // Also when it takes nothing off yet, so it works once they add what's missing.
+            cart.SetPromo(pickup.Date, code, offer.Switch is null && !switchOffer ? null : date.Earlier.WithOffer?.Id); // Also when it takes nothing off yet, so it works once they add what's missing.
             return true;
         }
         catch (ArgumentException ex)

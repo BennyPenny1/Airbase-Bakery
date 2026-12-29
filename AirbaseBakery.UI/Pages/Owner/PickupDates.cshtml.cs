@@ -180,7 +180,7 @@ public class PickupDatesModel(
 
         problems.InsertRange(0, notRefunded.GroupBy(x => x.Why).Select(same =>
             $"{Format.Count(same.Count(), "order")} still {(same.Count() == 1 ? "needs" : "need")} a refund ({string.Join(", ", same.Select(x => "#" + x.Id))}). {same.Key}"));
-        string done = (refunded == 0 ? string.Empty : $" {refunded} order{(refunded == 1 ? " was" : "s were")} refunded.") +
+        string done = (refunded == 0 ? string.Empty : $" {Format.Count(refunded, "payment")} {(refunded == 1 ? "was" : "were")} refunded.") +
                       (cancelled == 0 ? string.Empty : $" {cancelled} unpaid request{(cancelled == 1 ? " was" : "s were")} cancelled.");
         if (notRefunded.Count > 0)
         {
@@ -259,6 +259,11 @@ public class PickupDatesModel(
         {
             TempData.Error(busy);
             return RedirectToPage();
+        }
+
+        foreach (EmailCampaign unfinished in await db.EmailCampaigns.Where(c => c.PickupDayId == id && c.Status != CampaignStatuses.Sent).ToListAsync())
+        {
+            unfinished.Status = CampaignStatuses.Stopped;
         }
 
         db.PickupDays.Remove(day);

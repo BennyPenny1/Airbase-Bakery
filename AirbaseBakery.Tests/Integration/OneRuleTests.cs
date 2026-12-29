@@ -157,6 +157,119 @@ public class OneRuleTests
         email.Sent.Should().BeEmpty("they have it already, so it needs no confirmation");
     }
 
+    /// <summary>An email that reached one of two people: sending it again says so, a corrected one goes out, and nobody hears of a date that's gone.</summary>
+    [Test]
+    public async Task AnUnfinishedAnnouncementIsNeverCalledDone()
+    {
+        await SubscribeAsync();
+        await factory.WithDbAsync(async db => { db.PickupSubscribers.Add(new PickupSubscriber { Email = "p2@example.com", UnsubscribeToken = "t2" }); await db.SaveChangesAsync(); });
+        email.Refuse.Add("p2@example.com");
+        var draft = new EmailDraft("Open!", "Open!", "Come by.", dayId);
+        Task<CampaignSendResult> SendAsync(EmailDraft which) => UseAsync<PickupBroadcastService, CampaignSendResult>(s => s.SendCampaignAsync(which, "https://shop.example"));
+        await SendAsync(draft);
+
+        CampaignSendResult again = await SendAsync(draft);
+        (again.AlreadySent, again.IsDone).Should().Be((true, false));
+        again.InWords.Should().Contain("reached 1 of 2");
+        (await SendAsync(draft with { Headline = "Fixed" })).AlreadySent.Should().BeFalse();
+
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await owner.PostFormAsync("/Owner/PickupDates", new() { ["id"] = $"{dayId}" }, $"/Owner/PickupDates?handler=Delete&id={dayId}");
+        email.Refuse.Clear();
+        email.Sent.Clear();
+        foreach (int campaign in await factory.QueryDbAsync(db => db.EmailCampaigns.Select(c => c.Id).ToListAsync()))
+        {
+            (await UseAsync<PickupBroadcastService, CampaignSendResult?>(s => s.SendRestAsync(campaign, "https://shop.example"))).Should().BeNull();
+        }
+
+        email.Sent.Should().BeEmpty("the date is gone");
+    }
+
+    [Test]
+    public async Task SomeoneWhoAsksTwiceIsOnePerson()
+    {
+        await factory.WithDbAsync(async db =>
+        {
+            foreach (string address in new[] { "jane@example.com", "Jane@Example.com", "sam@example.com" })
+            {
+                db.NextOrderRequests.Add(new NextOrderRequest { Name = "J", Email = address, CreatedAt = DateTimeOffset.UtcNow, Items = [new() { ProductId = roll, Quantity = 2 }] });
+            }
+
+            await db.SaveChangesAsync();
+        });
+
+        BakeRequests requests = await factory.QueryDbAsync(db => BakeRequests.ForNextDateAsync(db));
+
+        requests.People.Should().Be(2);
+        requests.Wanted.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Quantity = 6, People = 2 });
+        (await (await factory.CreateOwnerBrowserAsync()).GetStringAsync("/Owner/PickupDates")).Should().Contain("2 customers are waiting");
+    }
+
+    [TestCase(CustomRequestStatuses.Declined, null)]
+    [TestCase(CustomRequestStatuses.Expired, "Enjoy!")]
+    public async Task OnlyAFriendlyMessageComesBackWithANewPrice(string status, string? kept)
+    {
+        CustomRequest request = await QuoteAsync();
+        await factory.WithDbAsync(db => db.CustomRequests.ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.OwnerResponse, "Enjoy!")));
+
+        await UseAsync<CustomRequestExpiry, int>(async quotes => { await quotes.StartOverAsync(request.Id); return 0; });
+
+        (await factory.QueryDbAsync(db => db.CustomRequests.AsNoTracking().SingleAsync())).Should().BeEquivalentTo(new { Status = CustomRequestStatuses.New, OwnerResponse = kept });
+    }
+
+    /// <summary>A guest's order joined an account that already had one for the date. The emailed link still works where they aren't signed in.</summary>
+    [Test]
+    public async Task AGuestsLinkKeepsWorkingNextToAnAccountsOrder()
+    {
+        await factory.WithDbAsync(async db =>
+        {
+            foreach (string? key in new[] { null, "secretkey" })
+            {
+                db.Orders.Add(new Order
+                {
+                    CustomerId = "account", GuestKey = key, PickupDate = Day, PaymentStatus = PaymentStatuses.Paid, CreatedAt = DateTimeOffset.UtcNow,
+                    Items = [new OrderItem { ProductName = "Roll", ProductId = roll, Quantity = 1, UnitPriceCents = 500 }]
+                });
+                await db.SaveChangesAsync();
+            }
+        });
+        int id = await factory.QueryDbAsync(db => db.Orders.Where(o => o.GuestKey != null).Select(o => o.Id).SingleAsync());
+        HttpClient phone = factory.CreateBrowser();
+
+        string page = System.Net.WebUtility.HtmlDecode(await phone.GetStringAsync(Order.PassPath(id, "secretkey")));
+
+        string calendar = System.Text.RegularExpressions.Regex.Match(page, "href=\"([^\"]*handler=Calendar[^\"]*)\"").Groups[1].Value;
+        ((int)(await phone.GetAsync(calendar)).StatusCode).Should().BeLessThan(400, calendar);
+        (await phone.PostFormAsync(Order.PassPath(id, "secretkey"), new(), Order.PassPath(id, "secretkey") + "&handler=Ask")).Location().Should().StartWith("/Messages/");
+    }
+
+    [Test]
+    public void OnePersonsNotesStayTogetherHoweverTheyTypeTheirEmail()
+    {
+        Order With(int id, string notes) => new() { Id = id, CustomerNotes = notes, Items = [new OrderItem { ProductId = 1, ProductName = "Roll", Quantity = 1 }] };
+
+        BakeNotes.Of([With(1, "Extra icing"), With(2, "extra icing"), With(3, "Extra icing")],
+                new Dictionary<int, OrderCustomer> { [1] = new("Gus", "g@x.com"), [2] = new("Gus Lee", "G@X.com ") }, _ => true)
+            .Select(c => (c.Customer, c.Quantity)).Should().Equal(("Account unavailable", 1), ("Gus", 2));
+    }
+
+    [Test]
+    public async Task TheNextBakeIsFoundBehindHiddenDates()
+    {
+        await factory.WithDbAsync(async db =>
+        {
+            db.PickupDays.RemoveRange(db.PickupDays);
+            for (int i = 0; i < 5; i++)
+            {
+                db.PickupDays.Add(new PickupDay { Date = Day.AddDays(7 * i), IsPublished = i == 4, Title = i == 4 ? "The open one" : null, Items = [new PickupDayItem { ProductId = roll }] });
+            }
+
+            await db.SaveChangesAsync();
+        });
+
+        (await (await factory.CreateOwnerBrowserAsync()).GetStringAsync("/Owner")).Should().Contain(Format.ShortDate(Day.AddDays(28)));
+    }
+
     private Task<int> UpcomingAsync(string userId) => UseAsync<AccountData, int>(a => a.UpcomingOrdersAsync(new IdentityUser { Id = userId }));
 
     private Task<CustomRequest> QuoteAsync() => factory.QueryDbAsync(async db =>
@@ -218,7 +331,8 @@ public class OneRuleTests
         using HttpResponseMessage answer = newDate
             ? await owner.PostFormAsync("/Owner/PickupDateWizard", new Dictionary<string, string>
             {
-                ["Input.Date"] = "2099-01-08", ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "11:00", ["Input.OrderCutoffDate"] = "2099-01-06",
+                // The last day to order is left empty, so the site picks it. And a sale price nobody means.
+                ["Input.Date"] = "2099-01-08", ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "11:00", ["Input.Products[0].OnSale"] = "true", ["Input.Products[0].SalePrice"] = "99999999999",
                 ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Look for the blue car.", ["Input.EmailSubject"] = "Open!", ["Input.EmailBody"] = "Come by.",
                 ["Input.EmailIncludeMenu"] = "true", ["Input.EmailIncludePickupInfo"] = "true",
                 ["Input.Products[0].ProductId"] = roll.ToString(), ["Input.Products[0].Selected"] = "true", ["Input.Products[0].StockLimit"] = "24", ["Input.Products[0].MaxPerOrder"] = "6"

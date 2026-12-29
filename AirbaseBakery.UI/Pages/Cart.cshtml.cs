@@ -329,7 +329,12 @@ public class CartModel(
             }
 
             Stripe.PaymentIntent paymentIntent = await stripe.CreateAsync(order);
-            await orders.AttachPaymentIntentAsync(order, paymentIntent.Id);
+            if (!await orders.AttachPaymentIntentAsync(order, paymentIntent.Id))
+            {
+                await stripe.TryCancelAsync(order);
+                throw new ArgumentException(PickupOrders.AnotherCheckout);
+            }
+
             cart.CheckedOutAs(pickup.Date, order.Id);
             return RedirectToPage("/Checkout", new { orderId = order.Id, });
         }
@@ -405,13 +410,14 @@ public class CartModel(
                 Already[together[0].PickupDate] = Handover.Merge(together);
             }
 
-            // Only the newest try for each date: a checkout they started again isn't news.
-            var tries = await db.Orders.AsNoTracking()
-                .Where(o => o.CustomerId == customer && dates.Contains(o.PickupDate) && !o.IsCustomOrder)
-                .Select(o => new { o.Id, o.PickupDate, o.PaymentStatus, o.CreatedAt, HadPayment = o.StripePaymentIntentId != null })
-                .ToListAsync();
-            CheckoutTimedOut = tries.GroupBy(o => o.PickupDate).Select(g => g.MaxBy(o => o.Id)!)
-                .Any(o => o.PaymentStatus == PaymentStatuses.Expired && o.HadPayment && o.CreatedAt > DateTimeOffset.UtcNow.AddDays(-1));
+            // Only their newest try: starting another checkout, for any date, closes the one before.
+            var last = await db.Orders.AsNoTracking()
+                .Where(o => o.CustomerId == customer && !o.IsCustomOrder)
+                .OrderByDescending(o => o.Id)
+                .Select(o => new { o.PickupDate, o.PaymentStatus, o.CreatedAt, HadPayment = o.StripePaymentIntentId != null })
+                .FirstOrDefaultAsync();
+            CheckoutTimedOut = last is { PaymentStatus: PaymentStatuses.Expired, HadPayment: true } &&
+                               dates.Contains(last.PickupDate) && last.CreatedAt > DateTimeOffset.UtcNow.AddDays(-1);
         }
     }
 

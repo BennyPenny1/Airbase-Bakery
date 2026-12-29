@@ -16,10 +16,10 @@ public static class BakeNotes
         orders
             .Select(o => (Order: o, Customer: customers.GetValueOrDefault(o.Id, OrderCustomer.Unknown), Items: o.Bakes.Where(isBake).ToList()))
             .Where(o => o.Items.Count > 0)
-            // Two people can share a name, and orders of nobody known aren't all from one person.
-            .GroupBy(o => (o.Customer, OrderId: o.Customer == OrderCustomer.Unknown ? o.Order.Id : 0))
+            // Two people can share a name, and one can spell theirs two ways, so it goes by their email. Orders of nobody known aren't all from one person.
+            .GroupBy(o => o.Customer.Email?.Trim().ToLowerInvariant() ?? o.Customer.Name ?? $"#{o.Order.Id}")
             .Select(g => new CustomerNotes(
-                g.Key.Customer.Label,
+                g.First().Customer.Label,
                 g.Sum(o => o.Items.Sum(i => i.Quantity)),
                 g.SelectMany(o => o.Items.SelectMany(i => i.Notes).Select(n => new BakeNote(n.Quantity, n.Text))
                         .Concat(string.IsNullOrWhiteSpace(o.Order.CustomerNotes) ? [] : [new BakeNote(o.Items.Sum(i => i.Quantity), o.Order.CustomerNotes.Trim())]))

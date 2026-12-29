@@ -8,6 +8,9 @@ public static class CampaignStatuses
     public const string Sent = "Sent";
     public const string PartialFailure = "PartialFailure";
     public const string Failed = "Failed";
+
+    /// <summary>Its pickup date was deleted before it reached everyone, so nobody else should get it.</summary>
+    public const string Stopped = "Stopped";
 }
 
 /// <summary>A broadcast email sent by the owner (pickup drop announcement or bakery update).</summary>

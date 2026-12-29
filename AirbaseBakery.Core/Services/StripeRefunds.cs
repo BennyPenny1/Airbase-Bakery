@@ -198,7 +198,9 @@ public sealed class StripeRefunds(
             return $"Order #{changed.Id} changed the offer on this one. Cancel #{changed.Id} first, then this one.";
         }
 
-        return await promotions.IsRewardRightAsync(new DateOrders(order.PickupDate, rest), cancellationToken)
+        // Lower prices for extras can make the free bake look wrong already. Then this order isn't why.
+        return await promotions.IsRewardRightAsync(new DateOrders(order.PickupDate, rest), cancellationToken) ||
+               !await promotions.IsRewardRightAsync(new DateOrders(order.PickupDate, [.. rest.Append(order).OrderBy(o => o.Id)]), cancellationToken)
             ? null
             : $"Which bake is free depends on this order. Cancel #{newest.Id} first, then this one.";
     }

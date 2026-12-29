@@ -194,8 +194,10 @@ public class SeasonMessageTests
     [Test]
     public async Task PreviewShowsWhatIsTypedWithoutSavingIt()
     {
-        string shown = await PostAsync(Form(), "Preview");
-        shown.Should().Contain("CHRISTMAS15").And.Contain("Merry Christmas, everyone!").And.Contain("/brand/season/christmas.png");
+        Dictionary<string, string> form = Form();
+        (form["Input.FirstDay"], form["Input.LastDay"]) = ("2026-11-27", "2026-12-20");
+        string shown = await PostAsync(form, "Preview");
+        shown.Should().Contain("Valid through December 20", "the days on the page count").And.Contain("CHRISTMAS15").And.Contain("Merry Christmas, everyone!").And.Contain("/brand/season/christmas.png");
         (await shop.QueryDbAsync(db => db.PromoCodes.AnyAsync())).Should().BeFalse();
         (await shop.QueryDbAsync(db => db.SeasonMessages.AnyAsync())).Should().BeFalse();
     }

@@ -49,9 +49,12 @@ public sealed class FakeEmail : IEmailDelivery
     public List<EmailMessage> Sent { get; } = [];
     public bool Fail { get; set; }
 
+    /// <summary>Addresses nothing can be delivered to.</summary>
+    public HashSet<string> Refuse { get; } = [];
+
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
-        if (Fail)
+        if (Fail || Refuse.Contains(message.To))
         {
             throw new InvalidOperationException("SMTP down");
         }

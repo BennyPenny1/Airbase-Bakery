@@ -9,6 +9,8 @@ namespace AirbaseBakery.Core.Services;
 /// <summary>Creates pending pickup orders with server-side price snapshots.</summary>
 public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing pricing, Promotions promotions, TimeProvider clock)
 {
+    public const string AnotherCheckout = "You have another checkout open. Finish that one, or try again to start over.";
+
     /// <summary>Throws <see cref="ArgumentException"/> with a customer-facing message when the order is not allowed.</summary>
     public async Task<Order> CreateAsync(
         string customerId,
@@ -78,7 +80,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         // each priced as if the other weren't there.
         if (await db.Orders.AnyAsync(o => o.CustomerId == customerId && o.PaymentStatus == PaymentStatuses.Pending && !o.IsCustomOrder, cancellationToken))
         {
-            throw new ArgumentException("You have another checkout open. Finish that one, or try again to start over.");
+            throw new ArgumentException(AnotherCheckout);
         }
 
         (bool ordersPaused, string? pausedMessage) = await calendar.GetOrderPauseAsync(cancellationToken);
@@ -189,12 +191,16 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         : promo.Title is null && promo.Kind is PromoKinds.Percent or PromoKinds.Amount ? null
         : $"{promo.DisplayName} ({promo.Code})";
 
-    public async Task AttachPaymentIntentAsync(
+    /// <returns>False when another checkout replaced the order in the meantime, so this payment has to be closed.</returns>
+    public async Task<bool> AttachPaymentIntentAsync(
         Order order,
         string paymentIntentId,
         CancellationToken cancellationToken = default)
     {
+        bool isOpen = await db.Orders.Where(o => o.Id == order.Id && o.PaymentStatus == PaymentStatuses.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.StripePaymentIntentId, paymentIntentId), cancellationToken) > 0;
         order.StripePaymentIntentId = paymentIntentId;
-        await db.SaveChangesAsync(cancellationToken);
+        db.Entry(order).State = EntityState.Unchanged; // saved above, if it still could be
+        return isOpen;
     }
 }

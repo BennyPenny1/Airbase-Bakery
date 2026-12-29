@@ -354,7 +354,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             .Where(i => (i.Order.PaymentStatus == PaymentStatuses.Paid ||
                          i.Order.PaymentStatus == PaymentStatuses.Refunding ||
                          (i.Order.PaymentStatus == PaymentStatuses.Pending && i.Order.CustomerId != CurrentCustomerId)) &&
-                        !i.Order.IsCustomOrder &&
+                        !i.Order.IsCustomOrder && !i.IsFee &&
                         dates.Contains(i.Order.PickupDate))
             .Select(i => new { i.Order.PickupDate, i.ProductId, i.Quantity })
             .ToListAsync(cancellationToken);
