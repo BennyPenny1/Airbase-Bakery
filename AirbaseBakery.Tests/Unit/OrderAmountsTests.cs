@@ -13,6 +13,8 @@ public class OrderAmountsTests
     [TestCase(null, null, 0, 0)]
     [TestCase(null, null, null, 100)]
     [TestCase(null, 40, null, 80)]
+    [TestCase(6, 4, 12, 10, TestName = "Orders start at the smallest and go up by the set size")]
+    [TestCase(6, 4, 5, 0)]
     public void WhatIsLeftDecidesTheMost(int? smallest, int? sets, int? left, int most) =>
         new OrderAmounts(smallest, sets).Most(left).Should().Be(most);
 
@@ -25,19 +27,33 @@ public class OrderAmountsTests
     [TestCase(1, 1, null, "Customers can order any amount.")]
     [TestCase(null, null, 12, "Customers can order up to 12.")]
     [TestCase(null, 40, null, "Customers can order 40 or 80.")]
+    [TestCase(6, 4, null, "Customers can order 6, 10, 14 and so on.")]
+    [TestCase(6, 4, 12, "Customers can order 6 or 10.")]
     public void TheOwnerReadsWhatCustomersCanOrder(int? smallest, int? sets, int? limit, string words) =>
         new OrderAmounts(smallest, sets).InWords(limit).Should().Be(words);
 
-    [TestCase(4, 8, null)]
-    [TestCase(4, 10, "8 or 12")]
-    [TestCase(4, 3, "4")]
-    [TestCase(40, 90, "80")]
-    public void ALimitHasToBeFullSets(int sets, int limit, string? instead) =>
-        new OrderAmounts(null, sets).Instead(limit).Should().Be(instead);
+    [TestCase(14, null, TestName = "10 of one and 4 of the other")]
+    [TestCase(13, "12 or 14")]
+    [TestCase(3, "4")]
+    [TestCase(5000, null)]
+    public void OneBakeCanFillWhatAnotherLeavesOver(int total, string? instead) =>
+        OrderAmounts.InsteadOfTotal(total, [new(new OrderAmounts(4, 2)), new(new OrderAmounts(6, 4))]).Should().Be(instead);
+
+    [Test]
+    public void EachBakesOwnLimitsCount()
+    {
+        var pairs = new OrderAmounts(null, 2);
+        var single = OrderAmounts.Any;
+        OrderAmounts.InsteadOfTotal(9, [new(pairs), new(single, null, 1)]).Should().BeNull("the single one fills it");
+        OrderAmounts.InsteadOfTotal(9, [new(new OrderAmounts(null, 4)), new(single, null, 2)]).Should().BeNull();
+        OrderAmounts.InsteadOfTotal(11, [new(new OrderAmounts(null, 4)), new(single, null, 2)]).Should().Be("10 or 12");
+        OrderAmounts.InsteadOfTotal(12, [new(new OrderAmounts(6, 4))]).Should().BeNull("two people can buy 6 each");
+        OrderAmounts.InsteadOfTotal(25, [new(pairs, null, 10), new(single, null, 5)]).Should().BeNull("their own limits stop orders first");
+    }
 
     [TestCase(4, 2, 1, 4)]
     [TestCase(4, 2, 5, 6)]
-    [TestCase(5, 2, 1, 6, TestName = "An old smallest order that isn't full sets goes up")]
+    [TestCase(6, 4, 7, 10)]
     public void AskingForLessGetsTheNextAmount(int smallest, int sets, int asked, int gets)
     {
         var amounts = new OrderAmounts(smallest, sets);

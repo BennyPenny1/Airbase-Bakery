@@ -174,8 +174,7 @@
                                    name="Input.RequestedItems[@i].Quantity"
                                    value="@existingQty"
                                    min="0"
-                                   max="@amounts.Down(500)"
-                                   step="@step"
+                                   max="@amounts.UpTo(500)"
                                    data-smallest="@amounts.Smallest"
                                    inputmode="numeric"
                                    aria-label="Requested quantity of @prod.Name"/>

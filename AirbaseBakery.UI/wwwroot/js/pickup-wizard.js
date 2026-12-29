@@ -183,6 +183,15 @@
             form.querySelectorAll("[data-total]").forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.total === totalInput.value));
             paintDays();
             showEmail?.();
+            checkTotal();
+        }
+
+        // Asks the site whether orders of these bakes can add up to the day's total, only when an answer could change.
+        let checked = null;
+        function checkTotal() {
+            const now = JSON.stringify([...new FormData(form)].filter(([name]) => /MaxTotalRolls|Selected|StockLimit|MaxPerOrder/.test(name)));
+            if (checked !== null && checked !== now) form.dispatchEvent(new Event("total-changed"));
+            checked = now;
         }
 
         function paintDays() {

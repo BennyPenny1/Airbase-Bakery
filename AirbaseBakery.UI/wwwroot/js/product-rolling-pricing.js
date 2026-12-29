@@ -60,8 +60,10 @@
 
         var sampleSet = [];
         var step = Math.max(1, parseInt(stepInput ? stepInput.value : "", 10) || 1);
+        var typed = parseInt(minInput ? minInput.value : "", 10) || 0;
+        var smallest = typed > 1 ? typed : step;
         function addSample(q) {
-            q = Math.ceil(q / step) * step; // only amounts they can buy
+            q = smallest + Math.max(0, Math.ceil((q - smallest) / step)) * step; // only amounts they can buy
             if (q >= 1 && q <= 100 && sampleSet.indexOf(q) === -1) sampleSet.push(q);
         }
 

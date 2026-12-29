@@ -251,7 +251,7 @@
                         }
                         else
                         {
-                            int toUnlock = amounts.Up(rollingThreshold - initialQty + 1);
+                            int toUnlock = amounts.More(rollingThreshold - initialQty + 1);
                             <span>Total @Format.Money(initialTotalCents) · Add @toUnlock more to get extras at @Format.Money(rollingExtraCents) each</span>
                         }
                     </div>

@@ -1,6 +1,7 @@
 using AirbaseBakery.UI.Controllers;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using AirbaseBakery.Core.Cart;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
@@ -313,10 +314,25 @@ public class PickupDateWizardModel(
             : NotFound();
     }
 
+    /// <summary>A bake's own limit has to sell out exactly. The most per order doesn't: orders stop at the last step before it.</summary>
     private static string? WrongLimit(Product product, int? stock, int? perOrder) =>
         product.Amounts.Most(stock, perOrder) == 0 ? product.Amounts.InWords(stock, perOrder)
-        : perOrder is { } most && product.Amounts.Instead(most) is { } instead ? $"With sets of {product.Amounts.Sets}, use {instead} as the most per order."
+        : stock is { } made && OrderAmounts.InsteadOfTotal(made, [new(product.Amounts, perOrder, null)]) is { } instead ? $"Orders can't add up to {made}. Make {instead}."
         : null;
+
+    /// <summary>Says under the day's total when the chosen bakes can't add up to it, while it is typed.</summary>
+    public async Task<IActionResult> OnPostTotalAsync()
+    {
+        Dictionary<int, Product> catalog = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id);
+        return Content(WrongTotal(Selected(catalog), catalog) ?? string.Empty);
+    }
+
+    private string? WrongTotal(IEnumerable<ProductSelectionInput> chosen, Dictionary<int, Product> catalog) =>
+        Input.MaxTotalRolls is > 0 and <= 5000 and var total &&
+        OrderAmounts.InsteadOfTotal(total, chosen.Select(s => new OrderAmounts.Offered(
+            catalog[s.ProductId].Amounts, s.MaxPerOrder is > 0 ? s.MaxPerOrder : null, s.StockLimit is > 0 ? s.StockLimit : null)).ToList()) is { } instead
+            ? $"Orders of these bakes can't add up to {total}. Make {instead}."
+            : null;
 
     /// <summary>Picks the last day to order when it's left empty. Without one, people could order until midnight on the pickup day itself.</summary>
     private bool FillCutoff()
@@ -431,6 +447,11 @@ public class PickupDateWizardModel(
             ModelState.AddModelError(string.Empty, "Tap at least one bake to put on the lineup.");
         }
 
+        if (WrongTotal(selectedItems, catalogById) is { } wrongTotal)
+        {
+            ModelState.AddModelError("Input.MaxTotalRolls", wrongTotal);
+        }
+
         foreach (ProductSelectionInput sel in selectedItems)
         {
             Product product = catalogById[sel.ProductId];
@@ -449,7 +470,9 @@ public class PickupDateWizardModel(
                 ModelState.AddModelError(string.Empty, $"{product.Name}: the most one customer can buy must be at least 1, or blank for no limit.");
             }
 
-            if (sel is { StockLimit: null or > 0, MaxPerOrder: null or > 0 } && WrongLimit(product, sel.StockLimit, sel.MaxPerOrder) is { } wrongLimit)
+            // The day's own total is checked below, with every bake that can fill it.
+            int? ownLimit = sel.StockLimit == Input.MaxTotalRolls ? null : sel.StockLimit;
+            if (sel is { StockLimit: null or > 0, MaxPerOrder: null or > 0 } && WrongLimit(product, ownLimit, sel.MaxPerOrder) is { } wrongLimit)
             {
                 ModelState.AddModelError(string.Empty, $"{product.Name}: {char.ToLowerInvariant(wrongLimit[0])}{wrongLimit[1..]}");
             }

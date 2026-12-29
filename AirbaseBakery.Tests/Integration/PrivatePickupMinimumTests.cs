@@ -103,7 +103,7 @@ public class PrivatePickupMinimumTests
     {
         using var factory = new StoreFactory(emailDelivery: new FakeEmail());
         int pairs = await factory.SeedProductAsync("Twin roll", 300, minimumQuantity: 2, quantityStep: 2);
-        (await (await factory.CreateCustomerBrowserAsync()).GetStringAsync(Form)).Should().Contain("sets of 2").And.MatchRegex("max=\"500\"\\s+step=\"2\"");
+        (await (await factory.CreateCustomerBrowserAsync()).GetStringAsync(Form)).Should().Contain("sets of 2").And.Contain("max=\"500\"").And.Contain("data-step=\"2\"");
 
         using HttpResponseMessage three = await AskAsync(factory, type, pairs, 3, null, "");
         WebUtility.HtmlDecode(await three.Content.ReadAsStringAsync()).Should().Contain("Twin roll is sold in sets of 2, so 3 doesn't work.");

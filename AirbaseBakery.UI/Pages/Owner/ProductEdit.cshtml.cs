@@ -202,12 +202,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
     /// <summary>Says under the boxes what customers can order with those numbers, while they are typed.</summary>
     public IActionResult OnGetAmounts([FromQuery(Name = "Input.MinimumQuantity")] int? smallest, [FromQuery(Name = "Input.QuantityStep")] int? sets) =>
-        Content(WrongSmallest(smallest, sets) ?? new OrderAmounts(smallest, sets).InWords());
-
-    private static string? WrongSmallest(int? smallest, int? sets) =>
-        smallest is > 1 and <= CartLimits.MaxQuantityPerProduct and var typed && new OrderAmounts(null, sets) is var one && one.Instead(typed) is { } instead
-            ? $"With sets of {one.Sets}, use {instead}."
-            : null;
+        Content(new OrderAmounts(smallest, sets).InWords());
 
     private static readonly HashSet<string> ValidatableFields =
     [
@@ -322,11 +317,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             ModelState.Remove("Input.SalePrice");
             ModelState.Remove("Input.SaleStartDate");
             ModelState.Remove("Input.SaleEndDate");
-        }
-
-        if (WrongSmallest(Input.MinimumQuantity, Input.QuantityStep) is { } wrongSmallest)
-        {
-            ModelState.AddModelError("Input.MinimumQuantity", wrongSmallest);
         }
 
         if (Input.CostFromRecipe)
