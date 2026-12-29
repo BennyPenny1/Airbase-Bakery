@@ -38,7 +38,7 @@ public partial class StorefrontTests
         string lineup = await client.GetStringAsync("/Catalog");
         lineup.Should().Contain("Plain roll").And.Contain("placeholder-mark");
         (await client.GetStringAsync("/")).Should().Contain("Classic roll").And.NotContain("Plain roll").And.Contain("Showing 1 of 2 bakes");
-        (await client.GetStringAsync("/CustomRequest")).Should().NotContain("Plain roll", "it is still archived");
+        (await client.GetStringAsync("/CustomRequest")).Should().Contain("Plain roll", "customers can ask for it like any other");
 
         await client.RegisterAsync("customer@example.com");
         await client.AddToCartAsync(plain, 1);

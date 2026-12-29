@@ -19,17 +19,10 @@
         }
         <div class="me-auto min-w-0">
             <h2 class="h5 mb-1 text-break">&#10004; @justAdded.Name is in your catalog</h2>
-            <p class="small mb-0">@(justAdded.HasPhoto ? "Next, put it on a pickup date so customers can order it." : "It's archived until it has a photo. You can still put it on a pickup date.")</p>
+            <p class="small mb-0">Next, put it on a pickup date so customers can order it.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            @if (justAdded.HasPhoto)
-            {
-                <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDates">Go to pickup dates</a>
-            }
-            else
-            {
-                <a class="btn btn-primary btn-sm" asp-page="/Owner/ProductEdit" asp-route-id="@justAdded.Id" asp-fragment="bake-photos">Add a photo</a>
-            }
+            <a class="btn btn-primary btn-sm" asp-page="/Owner/PickupDates">Go to pickup dates</a>
             <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/ProductEdit">Add another bake</a>
         </div>
     </section>
@@ -108,10 +101,6 @@ else
                                 {
                                     <span class="m-badge m-badge--outline-accent">@(Seasons.Find(seasonKey)?.Name ?? seasonKey)</span>
                                 }
-                                @if (!product.HasPhoto)
-                                {
-                                    <span class="small text-muted d-block">Add a photo to unarchive it</span>
-                                }
                                 @if (product.Id == Model.JustAdded?.Id)
                                 {
                                     <span class="m-badge m-badge--outline-accent">Just added</span>
@@ -142,7 +131,7 @@ else
                            asp-route-id="@product.Id"
                            aria-label="Edit @product.Name">Edit</a>
                         <form method="post" asp-page-handler="Toggle" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
-                            <button class="btn btn-outline-secondary btn-sm bake-archive" disabled="@(!product.HasPhoto)" aria-label="@(product.IsArchived ? "Unarchive" : "Archive") @product.Name">@(product.IsArchived ? "Unarchive" : "Archive")</button>
+                            <button class="btn btn-outline-secondary btn-sm bake-archive" aria-label="@(product.IsArchived ? "Unarchive" : "Archive") @product.Name">@(product.IsArchived ? "Unarchive" : "Archive")</button>
                         </form>
                         <form method="post" asp-page-handler="Delete" asp-route-id="@product.Id" class="d-inline-block" data-keep-place>
                             <button type="submit" trash="Delete @product.Name"

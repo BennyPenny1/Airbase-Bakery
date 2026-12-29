@@ -68,41 +68,38 @@ public class OwnerProductTests
     }
 
     [Test]
-    public async Task ABakeWithoutAPhotoStaysArchived()
+    public async Task ABakeWithoutAPhotoArchivesLikeAnyOther()
     {
         using var factory = new StoreFactory();
+        await factory.SeedProductAsync("Classic Roll", schedule: false);
         HttpClient client = await factory.CreateOwnerBrowserAsync();
         await client.PostFormAsync("/Owner/ProductEdit", SaleFields());
+        int id = await factory.QueryDbAsync(db => db.Products.Where(p => p.Name == "Sale roll").Select(p => p.Id).SingleAsync());
+        await ShowsAsync(true);
 
-        int id = await factory.QueryDbAsync(db => db.Products.Select(p => p.Id).SingleAsync());
-        (await client.GetStringAsync("/Owner/Products")).Should().Contain("Add a photo to unarchive it").And.MatchRegex("<button[^>]*disabled[^>]*>Unarchive</button>");
-        await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
-        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).IsAvailable.Should().BeFalse();
+        await ToggleAsync();
+        await ShowsAsync(false);
+        await ToggleAsync();
+        await ShowsAsync(true);
 
-        // One that was already showing before this rule
-        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.IsAvailable, true).SetProperty(p => p.IsFavorite, true)));
-        foreach (string page in new[] { "/", "/Catalog", "/CustomRequest" })
-        {
-            (await factory.CreateBrowser().GetStringAsync(page)).Should().NotContain("Sale roll", page);
-        }
-    }
+        await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Favorite&id={id}");
+        (await client.GetStringAsync("/Owner/Products")).Should().Contain("It shows once it has a photo");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Classic Roll").And.NotContain("Sale roll", "the homepage is for bakes with a photo");
 
-    [Test]
-    public async Task TheFirstPhotoBringsABakeBack()
-    {
-        using var factory = new StoreFactory();
-        HttpClient client = await factory.CreateOwnerBrowserAsync();
-        await client.PostFormAsync("/Owner/ProductEdit", SaleFields());
-        int id = await factory.QueryDbAsync(db => db.Products.Select(p => p.Id).SingleAsync());
-
-        // The switch is on because it had no photo.
+        // Adding a photo leaves an archived one archived: that is her choice.
         var fields = new Dictionary<string, string>(SaleFields()) { ["Input.Id"] = id.ToString(), ["Input.IsArchived"] = "true" };
         await client.PostMultipartAsync($"/Owner/ProductEdit?id={id}", fields, ("Input.NewMedia", await TestIcons.PngAsync(), "roll.png"));
-        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).IsArchived.Should().BeFalse();
+        await ShowsAsync(false);
 
-        // With a photo, archiving is her choice.
-        await client.PostFormAsync($"/Owner/ProductEdit?id={id}", fields);
-        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).IsArchived.Should().BeTrue();
+        Task ToggleAsync() => client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Toggle&id={id}");
+
+        async Task ShowsAsync(bool shown)
+        {
+            foreach (string page in new[] { "/Catalog", "/CustomRequest" })
+            {
+                (await factory.CreateBrowser().GetStringAsync(page)).Contains("Sale roll").Should().Be(shown, page);
+            }
+        }
     }
 
     [TestCase("1", "2", 2, 2)]

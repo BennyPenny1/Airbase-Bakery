@@ -11,7 +11,7 @@ public static class StoreQueries
 
     /// <summary>What customers can see in the catalog and ask for. A pickup date can sell more than these.</summary>
     public static IQueryable<Product> InShop(this IQueryable<Product> bakes) =>
-        bakes.Where(p => p.IsAvailable && p.ImagePath != null && p.PriceCents > 0);
+        bakes.Where(p => p.IsAvailable && p.PriceCents > 0);
 
     /// <summary>The order the owner put them in, then by name.</summary>
     public static IOrderedQueryable<Product> InMenuOrder(this IQueryable<Product> bakes) =>

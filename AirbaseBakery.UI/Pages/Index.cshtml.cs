@@ -64,6 +64,10 @@ public class IndexModel(
             .Include(p => p.Images)
             .InShop()
             .ToListAsync();
+        if (activeShop.Exists(p => p.HasPhoto))
+        {
+            activeShop.RemoveAll(p => !p.HasPhoto);
+        }
 
         Featured = activeShop.Where(p => p.IsFavorite)
             .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
@@ -75,7 +79,6 @@ public class IndexModel(
         {
             Featured = activeShop
                 .OrderBy(p => p.DisplayOrder ?? int.MaxValue)
-                .ThenBy(p => p.ImagePath == null)
                 .ThenBy(p => p.Name)
                 .ThenBy(p => p.Id)
                 .Take(6)

@@ -419,23 +419,18 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             (product.TopDownImagePath, product.TopDownIsMainPhoto) = (null, false); // the circle shows the main photo again
         }
 
-        // Without a photo it was archived for her, so its first photo brings it back.
-        bool firstPhoto = Input is { Id: not null, IsArchived: true } && !product.HasPhoto && !string.IsNullOrWhiteSpace(mainPhoto);
-        product.IsAvailable |= firstPhoto;
         product.ImagePath = mainPhoto;
-        bool needsPhoto = product.IsAvailable && !product.HasPhoto;
-        product.IsAvailable &= product.HasPhoto;
         bool wasAvailable = product.IsAvailable;
         bool wokeUp = false;
         if (choseArchive)
         {
             product.SetArchived(!product.IsAvailable, await calendar.GetSeasonsAsync(), Today);
         }
-        else if (newSeasons || firstPhoto)
+        else if (newSeasons)
         {
             SeasonCalendar seasons = await calendar.GetSeasonsAsync();
             // Its season archived it, and that is no longer a reason.
-            wokeUp = product.WasInSeason == false && !product.IsAvailable && product.HasPhoto && (!product.IsSeasonal || seasons.Includes(product, Today));
+            wokeUp = product.WasInSeason == false && !product.IsAvailable && (!product.IsSeasonal || seasons.Includes(product, Today));
             product.IsAvailable |= wokeUp;
             product.WasInSeason = null; // as if it were new, so it starts out archived out of season
             product.FollowSeason(seasons, Today);
@@ -488,8 +483,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
             TempData.Success($"{product.Name} was saved." +
                 (wokeUp ? " It's no longer archived." : string.Empty) +
                 (tooFew.Count > 0 ? $" Nobody can buy it on {string.Join(", ", tooFew.Select(Format.ShortDate))}, because its limit there is less than the smallest order." : string.Empty) +
-                (needsPhoto ? " It's archived until it has a photo." : string.Empty) +
-                (firstPhoto && product.IsAvailable ? " It has a photo now, so it's no longer archived." : string.Empty) +
                 (outOfSeason ? " It's out of season, so it's archived for now." : string.Empty) +
                 (keepsTypedCost ? $" It still costs you {Format.Money(typedCost!.Value)}: the recipe needs all its prices before it can work that out." : string.Empty) +
                 (checkAllergens ? " Its ingredients changed, so check its allergens." : string.Empty));

@@ -100,7 +100,7 @@ public class OwnerJourneyTests
             await db.SaveChangesAsync();
         });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
-        (await owner.GetStringAsync(Requests + "?reviewId=1")).Should().Contain("Plain Roll — $5.00 (archived)").And.NotContain("needs a photo");
+        (await owner.GetStringAsync(Requests + "?reviewId=1")).Should().Contain("Plain Roll — $5.00").And.NotContain("needs a photo");
 
         await owner.PostFormAsync(Requests, new Dictionary<string, string>
         {

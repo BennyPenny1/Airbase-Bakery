@@ -60,12 +60,6 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
             return NotFound();
         }
 
-        if (!product.HasPhoto)
-        {
-            TempData.Error($"Add a photo of {product.Name} first. Then you can unarchive it.");
-            return RedirectToPage();
-        }
-
         product.SetArchived(product.IsAvailable, await calendar.GetSeasonsAsync(), Today);
         List<DateOnly> dates = await db.PickupDays.Where(d => d.Date >= Today && d.Items.Any(i => i.ProductId == id)).OrderBy(d => d.Date).Select(d => d.Date).ToListAsync();
         await db.SaveChangesAsync();
@@ -94,7 +88,7 @@ public class ProductsModel(StoreDbContext db, ImageUploads images, StoreCalendar
 
         TempData.Success(
             product.IsFavorite
-                ? $"{product.Name} is now a customer favorite on the homepage." + (product.IsArchived ? " It shows once it's no longer archived." : string.Empty)
+                ? $"{product.Name} is now a customer favorite on the homepage." + (product.IsArchived ? " It shows once it's no longer archived." : !product.HasPhoto ? " It shows once it has a photo." : string.Empty)
                 : $"{product.Name} is no longer a customer favorite.");
         return RedirectToPage();
     }

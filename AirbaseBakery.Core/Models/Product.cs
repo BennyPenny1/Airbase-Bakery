@@ -56,9 +56,10 @@ public class Product
     /// </summary>
     public bool IsAvailable { get; set; }
 
-    /// <summary>Archived by the owner or its season, or because it has no photo: customers never see a bake without one.</summary>
-    public bool IsArchived => !IsAvailable || !HasPhoto;
+    /// <summary>Archived by the owner or its season.</summary>
+    public bool IsArchived => !IsAvailable;
 
+    /// <summary>Without one, customers see the site's logo, and it is left out of the homepage lineup.</summary>
     public bool HasPhoto => !string.IsNullOrWhiteSpace(ImagePath);
 
     /// <summary>Cover photo: always the first of <see cref="Images"/> (kept in sync when photos change).</summary>
@@ -93,7 +94,7 @@ public class Product
         if (now is { } isOn)
         {
             // The first look never brings back one the owner archived.
-            IsAvailable = isOn && HasPhoto && (IsAvailable || WasInSeason is not null);
+            IsAvailable = isOn && (IsAvailable || WasInSeason is not null);
         }
 
         WasInSeason = now;
