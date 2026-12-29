@@ -102,6 +102,71 @@ public class SeasonMessageTests
     }
 
     [Test]
+    public async Task OnlyTurningItOnSendsItAndOnlyOnceASeason()
+    {
+        await OpenADateAsync();
+        clock.Now = FirstMorning.AddDays(1);
+        owner = await shop.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+
+        await PostAsync(Form(message: false));
+        Subjects.Should().BeEmpty("it is off");
+        (await owner.GetStringAsync(Page)).Should().Contain("data-sends-now=\"true\"", "turning it on asks first");
+
+        await PostAsync(Form());
+        Subjects.Should().ContainSingle("it was turned on");
+        (await owner.GetStringAsync(Page)).Should().NotContain("data-sends-now=\"true\"");
+
+        await PostAsync(Edited());
+        await PostAsync(Form(message: false));
+        await PostAsync(Edited());
+        await TimerAsync();
+        Subjects.Should().ContainSingle("this season's has gone out");
+    }
+
+    [Test]
+    public async Task ChangingItsWordsNeverSendsIt()
+    {
+        await OpenADateAsync();
+        await PostAsync(Form());
+        await PostAsync(Edited());
+        email.Sent.Should().BeEmpty("the season hasn't started");
+
+        clock.Now = new DateTimeOffset(2026, 11, 27, 6, 0, 0, TimeSpan.Zero);
+        owner = await shop.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+        (await owner.GetStringAsync(Page)).Should().NotContain("data-sends-now=\"true\"");
+        await PostAsync(Edited());
+        email.Sent.Should().BeEmpty("it was on already, so it waits for the morning");
+
+        clock.Now = FirstMorning;
+        await TimerAsync();
+        Subjects.Should().Equal("Fixed a typo");
+    }
+
+    [Test]
+    public async Task StartingTheSeasonTodaySendsItOnce()
+    {
+        await OpenADateAsync();
+        Dictionary<string, string> form = Form();
+        (form["Input.FirstDay"], form["Input.LastDay"]) = ("2026-12-05", "2026-12-26");
+        await PostAsync(form);
+        clock.Now = FirstMorning.AddDays(1);
+        owner = await shop.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+        await PostAsync(form);
+        Subjects.Should().BeEmpty("it starts on December 5");
+
+        form["Input.FirstDay"] = "2026-11-28";
+        await PostAsync(form);
+        await PostAsync(form);
+        await TimerAsync();
+        Subjects.Should().ContainSingle();
+    }
+
+    private static Dictionary<string, string> Edited() => new(Form()) { ["Input.Subject"] = "Fixed a typo" };
+
+    [Test]
     public async Task GoesOutOnceOnTheFirstMorningWithTheCode()
     {
         await OpenADateAsync();

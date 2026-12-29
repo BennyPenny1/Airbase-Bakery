@@ -22,7 +22,11 @@ public enum SeasonMessageState
     Sent
 }
 
-/// <summary>The greeting customers get when a season starts, with the season's code when there is one.</summary>
+/// <summary>
+/// The greeting customers get when a season starts, with the season's code when there is one. It goes out once a season:
+/// by itself on the first morning customers can order, or when the owner turns it on while the season is running.
+/// Changing its words never sends it.
+/// </summary>
 public sealed class SeasonMessages(
     StoreDbContext db,
     PickupBroadcastService broadcast,
@@ -88,8 +92,18 @@ public sealed class SeasonMessages(
         return states;
     }
 
-    /// <summary>Whether turning the message on would send it right away, if the season is on.</summary>
+    /// <summary>Whether its season is on and so is the message. From then on it goes out by itself, and saving doesn't send it.</summary>
+    public async Task<bool> IsRunningAsync(Season season, CancellationToken cancellationToken = default) =>
+        (await calendar.GetSeasonsAsync(cancellationToken)).On(calendar.Today) == season && (await GetAsync(season.Key, cancellationToken)).IsOn;
+
+    /// <summary>Sends the message if saving is what started it: the owner turned it on, or moved the season to today.</summary>
+    /// <param name="wasRunning"><see cref="IsRunningAsync"/> before the save.</param>
+    public async Task<CampaignSendResult?> SendIfStartedAsync(Season season, bool wasRunning, string siteOrigin, CancellationToken cancellationToken = default) =>
+        !wasRunning && await IsRunningAsync(season, cancellationToken) ? await SendDueAsync(siteOrigin, isMorning: true, cancellationToken) : null;
+
+    /// <summary>Whether saving with the message on, in its season, would send it right away.</summary>
     public async Task<bool> WouldSendAsync(Season season, CancellationToken cancellationToken = default) =>
+        !await IsRunningAsync(season, cancellationToken) &&
         (await GetAsync(season.Key, cancellationToken)).SentForRun != await StartAsync(season, cancellationToken) &&
         await shop.IsTakingOrdersAsync(cancellationToken);
 
@@ -114,7 +128,7 @@ public sealed class SeasonMessages(
 
     /// <summary>Sends the greeting although nothing can be ordered: without the code, and with a button to custom orders.</summary>
     public async Task<CampaignSendResult?> SendAnywayAsync(Season season, string siteOrigin, CancellationToken cancellationToken = default) =>
-        !(await calendar.GetSeasonsAsync(cancellationToken)).CurrentOrNext(season, calendar.Today).Contains(calendar.Today) || await shop.WhyClosedAsync(cancellationToken) is not null
+        !await IsRunningAsync(season, cancellationToken) || await shop.WhyClosedAsync(cancellationToken) is not null
             ? null
             : await SendAsync(season, siteOrigin, await schedule.IsTakingOrdersAsync(cancellationToken), cancellationToken);
 

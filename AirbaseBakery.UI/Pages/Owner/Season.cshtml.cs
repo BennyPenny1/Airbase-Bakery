@@ -43,7 +43,7 @@ public class SeasonModel(
     /// <summary>What a suggested code starts with, such as "CHRISTMAS".</summary>
     public string CodeStart => string.Concat(Season.Name.Where(char.IsAsciiLetterOrDigit)).ToUpperInvariant();
 
-    /// <summary>True when its message could go out, so turning it on while the season is on emails everyone right away.</summary>
+    /// <summary>True when its message hasn't gone out, so turning it on while the season is on emails everyone right away.</summary>
     public bool SendsOnSave { get; private set; }
 
     [BindProperty]
@@ -121,6 +121,7 @@ public class SeasonModel(
             return Page();
         }
 
+        bool wasRunning = await messages.IsRunningAsync(Season);
         if (Dates != before)
         {
             await calendar.SaveSeasonDatesAsync(Season, Dates);
@@ -132,9 +133,9 @@ public class SeasonModel(
         await messages.SaveAsync(Season, Input.MessageOn, Input.Subject, Input.Body);
 
         string origin = SearchEngineController.Origin(Request);
-        CampaignSendResult? sent = (await calendar.GetSeasonsAsync()).On(calendar.Today)?.Key != Season.Key ? null
-            : sendAnyway ? await messages.SendAnywayAsync(Season, origin)
-            : await messages.SendDueAsync(origin, isMorning: true);
+        CampaignSendResult? sent = sendAnyway
+            ? await messages.SendAnywayAsync(Season, origin)
+            : await messages.SendIfStartedAsync(Season, wasRunning, origin);
         if (sent is null)
         {
             TempData.Success($"{Season.Name} saved.");
