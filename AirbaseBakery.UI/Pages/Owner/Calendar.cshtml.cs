@@ -1,16 +1,14 @@
 using System.ComponentModel.DataAnnotations;
-using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Controllers;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.UI.Pages.Owner;
 
-public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageModel
+public class CalendarModel(StoreCalendar calendar, PickupRuns runs) : PageModel
 {
     [BindProperty]
     public bool OrdersPaused { get; set; }
@@ -35,7 +33,7 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
         await LoadAsync();
     }
 
-    /// <summary>FullCalendar event source: pickup dates and paid pickups, for the visible range.</summary>
+    /// <summary>FullCalendar event source: each pickup in the visible range is one event.</summary>
     public async Task<IActionResult> OnGetEventsAsync(DateTimeOffset start, DateTimeOffset end)
     {
         DateOnly from = DateOnly.FromDateTime(start.Date), to = DateOnly.FromDateTime(end.Date);
@@ -44,25 +42,28 @@ public class CalendarModel(StoreDbContext db, StoreCalendar calendar) : PageMode
             to = from.AddDays(62);
         }
 
-        Dictionary<DateOnly, int> orders = (await Handover.DatesAsync(
-                db.Orders.Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.PickupDate >= from && o.PickupDate < to)))
-            .CountBy(date => date)
-            .ToDictionary();
-        Dictionary<DateOnly, int> dates = await db.PickupDays.AsNoTracking()
-            .Where(d => d.Date >= from && d.Date < to)
-            .ToDictionaryAsync(d => d.Date, d => d.Id);
-        var pickups = orders.Keys.Union(dates.Keys).Order().Select(day =>
+        var pickups = (await runs.BetweenAsync(from, to)).Select(pickup =>
         {
-            int count = orders.GetValueOrDefault(day);
+            string day = Format.Iso(pickup.Date);
+            (TimeOnly Start, TimeOnly End)? hours = PickupPlace.ReadHours(pickup.Hours);
+            bool isPrivate = pickup.Customer is not null;
             return new
             {
-                id = "pickups-" + Format.Iso(day),
-                title = Format.Count(count, "order"),
-                start = Format.Iso(day),
-                allDay = true,
-                url = Url.Page("/Owner/Orders", new { pickupDate = Format.Iso(day) }),
-                callOffUrl = day >= calendar.Today ? Url.Page("/Owner/PickupDates", new { callOff = Format.Iso(day) }) : null,
-                editUrl = dates.TryGetValue(day, out int id) ? Url.Page("/Owner/PickupDateWizard", new { id }) : null
+                id = pickup.OrderId is { } order ? $"private-{order}" : $"lineup-{day}",
+                title = pickup.Customer ?? "Lineup",
+                start = hours is { } open ? $"{day}T{open.Start:HH:mm}" : day,
+                end = hours is { } close ? $"{day}T{close.End:HH:mm}" : null,
+                allDay = hours is null,
+                day,
+                isPrivate,
+                hours = pickup.Hours,
+                orders = isPrivate || pickup is { IsHidden: true, Orders: 0 } ? null : Format.Count(pickup.Orders, "order"),
+                bakes = pickup.Bakes > 0 ? Format.Count(pickup.Bakes, "bake") : null,
+                place = pickup.Where,
+                hidden = pickup.IsHidden ? PickupDateStatus.Hidden : null,
+                url = Url.Page("/Owner/Orders", null, new { pickupDate = day }, null, null, pickup.OrderId is { } row ? $"order-{row}" : null),
+                callOffUrl = pickup.Date >= calendar.Today ? Url.Page("/Owner/PickupDates", new { callOff = day }) : null,
+                editUrl = pickup.PickupDayId is { } id ? Url.Page("/Owner/PickupDateWizard", new { id }) : null
             };
         });
 

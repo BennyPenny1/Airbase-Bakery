@@ -12,7 +12,11 @@
 
 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
-<section class="panel mb-4" aria-label="Month">
+<section class="panel mb-4 calendar-panel" aria-label="Pickups">
+    <div class="segmented-control" role="group" aria-label="Show by" data-views="calendar">
+        <button type="button" class="seg-btn active" aria-pressed="true" data-view-button="month">Month</button>
+        <button type="button" class="seg-btn" aria-pressed="false" data-view-button="week">Week</button>
+    </div>
     <div id="owner-calendar" class="bake-calendar"
          data-events-url="@Url.Page("/Owner/Calendar", "Events")"
          data-new-url="@Url.Page("/Owner/PickupDateWizard")"
