@@ -43,6 +43,8 @@ public class PickupDateWizardModel(
 
     public DateOnly Today { get; private set; }
     public int SubscriberCount { get; private set; }
+    /// <summary>Those of them who get news by email.</summary>
+    public int EmailCount { get; private set; }
     public bool EmailConfigured => broadcast.IsEmailConfigured;
     public bool IsEditing => Input.Id.HasValue;
     public BakeRequests Requests { get; private set; } = new([], []);
@@ -114,6 +116,14 @@ public class PickupDateWizardModel(
 
         [StringLength(5000)]
         public string? EmailBody { get; set; }
+
+        [StringLength(PhoneNoticeLimits.Title)]
+        public string? PhoneTitle { get; set; }
+
+        [StringLength(PhoneNoticeLimits.Text)]
+        public string? PhoneText { get; set; }
+
+        public bool AlsoPhones { get; set; } = true;
 
         [StringLength(64)]
         public string? SelectedHeroImage { get; set; }
@@ -187,6 +197,7 @@ public class PickupDateWizardModel(
             {
                 Input.SendAnnouncement = true;
                 (Input.EmailSubject, Input.EmailHeadline, Input.EmailBody) = (email.Subject, email.Headline, email.MessageBody);
+                (Input.PhoneTitle, Input.PhoneText, Input.AlsoPhones) = (email.PhoneTitle, email.PhoneText, email.AlsoPhones);
                 (Input.SelectedHeroImage, Input.EmailCtaLabel) = (email.HeroImagePath, email.CtaLabel);
                 (Input.EmailIncludeMenu, Input.EmailIncludePickupInfo) = (email.IncludeMenu, email.IncludePickupInfo);
             }
@@ -727,7 +738,10 @@ public class PickupDateWizardModel(
         HeroImagePath: Input.SelectedHeroImage.TrimToNull(),
         CtaLabel: Input.EmailCtaLabel.TrimToNull(),
         IncludeMenu: Input.EmailIncludeMenu,
-        IncludePickupInfo: Input.EmailIncludePickupInfo);
+        IncludePickupInfo: Input.EmailIncludePickupInfo,
+        AlsoPhones: Input.AlsoPhones,
+        PhoneTitle: Input.PhoneTitle.TrimToNull(),
+        PhoneText: Input.PhoneText.TrimToNull());
 
     /// <summary>Adds the chosen day, and says whether customers can order for it.</summary>
     private async Task<(PickupDay Day, string Message)> AddDateAsync(List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
@@ -812,6 +826,7 @@ public class PickupDateWizardModel(
             .ToList();
 
         SubscriberCount = await phones.CountSignedUpAsync();
+        EmailCount = await phones.CountSignedUpAsync(alsoPhones: false);
 
         Requests = await BakeRequests.ForNextDateAsync(db);
         CustomBakesAsked = await CustomBakes.Waiting(db, editingId).AsNoTracking().OrderBy(r => r.Id).ToListAsync();

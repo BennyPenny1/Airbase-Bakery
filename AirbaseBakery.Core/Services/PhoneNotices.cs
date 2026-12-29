@@ -31,7 +31,6 @@ public sealed class PhoneNotices(
 {
     public const string HttpClientName = "push";
     private const int MostDevices = 10;
-    private const int LongestBody = 180;
 
     /// <summary>The services browsers use. The address comes from the browser, so anything else could point the site at a server of someone's choosing.</summary>
     private static readonly string[] PushServices =
@@ -146,10 +145,11 @@ public sealed class PhoneNotices(
         !IsConfigured ? Task.FromResult(0) : News(null).Select(d => d.UserId).Distinct().CountAsync(cancellationToken);
 
     /// <summary>How many people signed up for news and offers, by email, on their phone, or both.</summary>
-    public async Task<int> CountSignedUpAsync(CancellationToken cancellationToken = default)
+    /// <param name="alsoPhones">Whether to count those who only get it on their phone.</param>
+    public async Task<int> CountSignedUpAsync(bool alsoPhones = true, CancellationToken cancellationToken = default)
     {
         IQueryable<PickupSubscriber> byEmail = db.PickupSubscribers.Where(s => s.IsSubscribed);
-        int onlyByPhone = !IsConfigured ? 0 : await News(null)
+        int onlyByPhone = !IsConfigured || !alsoPhones ? 0 : await News(null)
             .Where(d => !db.Users.Any(u => u.Id == d.UserId && byEmail.Any(s => s.Email == u.Email!.ToLower())))
             .Select(d => d.UserId).Distinct().CountAsync(cancellationToken);
         return await byEmail.CountAsync(cancellationToken) + onlyByPhone;
@@ -208,7 +208,7 @@ public sealed class PhoneNotices(
         }
 
         string content = JsonSerializer.Serialize(
-            new { title = Shorten(notice.Title, 80), body = Shorten(notice.Body, LongestBody), url = notice.Path, tag = notice.Tag }, JsonSerializerOptions.Web);
+            new { title = AsShown(notice).Title, body = AsShown(notice).Body, url = notice.Path, tag = notice.Tag }, JsonSerializerOptions.Web);
         var reached = new System.Collections.Concurrent.ConcurrentBag<string>();
         var gone = new System.Collections.Concurrent.ConcurrentBag<int>();
         await Parallel.ForEachAsync(devices, new ParallelOptions { MaxDegreeOfParallelism = 10 }, async (device, _) =>
@@ -251,6 +251,10 @@ public sealed class PhoneNotices(
             new PushMessage(content) { TimeToLive = (int)TimeSpan.FromDays(1).TotalSeconds, Urgency = PushMessageUrgency.High },
             sender);
     }
+
+    /// <summary>The words that fit.</summary>
+    public static (string Title, string Body) AsShown(PhoneNotice notice) =>
+        (Shorten(notice.Title, PhoneNoticeLimits.Title), Shorten(notice.Body, PhoneNoticeLimits.Text));
 
     private static string Shorten(string text, int most)
     {

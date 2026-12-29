@@ -22,7 +22,9 @@ public sealed record EmailDraft(
     bool AlsoPhones = true,
     string? SeasonKey = null,
     PromoCode? Promo = null,
-    IReadOnlyList<Product>? PromoBakes = null)
+    IReadOnlyList<Product>? PromoBakes = null,
+    string? PhoneTitle = null,
+    string? PhoneText = null)
 {
     /// <summary>The button when nothing can be ordered from the shop. It goes to the custom order form instead.</summary>
     public const string RequestLabel = "Send me a request";
@@ -73,7 +75,16 @@ public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfig
 }
 
 /// <summary>An email being written, as it will arrive.</summary>
-public sealed record EmailPreview(string Html, string PhoneTitle, string PhoneBody);
+/// <param name="PhoneTitle">What a phone shows.</param>
+/// <param name="UsualTitle">What it shows while the owner hasn't written her own.</param>
+public sealed record EmailPreview(string Html, string PhoneTitle, string PhoneBody, string UsualTitle, string UsualBody)
+{
+    public static EmailPreview Of(string html, PhoneNotice notice, PhoneNotice usual)
+    {
+        ((string title, string body), (string usualTitle, string usualBody)) = (PhoneNotices.AsShown(notice), PhoneNotices.AsShown(usual));
+        return new EmailPreview(html, title, body, usualTitle, usualBody);
+    }
+}
 
 /// <summary>What the announcement of a new pickup date says until the owner changes it. {day} is the day it's for.</summary>
 public static class Announcement
@@ -303,7 +314,7 @@ public class PickupBroadcastService(
             draft, draft.Subject, pickupDay, origin.TrimEnd('/'),
             new EmailRecipient(string.Empty, "#", draft.IsForPaidCustomers ? null : "#", "preview"),
             look with { LogoUrl = EmailBrand.LogoPath }).Html!;
-        return new EmailPreview(html, draft.Subject, PhoneText(draft));
+        return EmailPreview.Of(html, NoticeOf(draft, pickupDay), NoticeOf(draft with { PhoneTitle = null, PhoneText = null }, pickupDay));
     }
 
     public async Task<CampaignSendResult> SendCampaignAsync(
@@ -339,6 +350,8 @@ public class PickupBroadcastService(
             Subject = draft.Subject.Trim(),
             Headline = string.IsNullOrWhiteSpace(draft.Headline) ? null : draft.Headline.Trim(),
             MessageBody = draft.MessageBody.Trim(),
+            PhoneTitle = draft.PhoneTitle.TrimToNull(),
+            PhoneText = draft.PhoneText.TrimToNull(),
             HeroImagePath = string.IsNullOrWhiteSpace(draft.HeroImagePath) ? null : draft.HeroImagePath.Trim(),
             CtaLabel = draft.ActionLabel,
             IncludeMenu = draft.ShowMenu,
@@ -385,8 +398,12 @@ public class PickupBroadcastService(
     /// <summary>What an announcement looks like on a phone: the subject, and as much of the message as fits.</summary>
     private Task<int> SendToPhonesAsync(EmailDraft draft, PickupDaySnapshot? pickupDay) =>
         draft.IsForPaidCustomers
-            ? phones.ToPaidCustomersAsync(pickupDay!.PickupDay.Date, new PhoneNotice(draft.Subject, draft.MessageBody, "/Orders"))
-            : phones.ToCustomersAsync(new PhoneNotice(draft.Subject, PhoneText(draft), ShopUrl(string.Empty, draft, pickupDay)));
+            ? phones.ToPaidCustomersAsync(pickupDay!.PickupDay.Date, NoticeOf(draft, pickupDay))
+            : phones.ToCustomersAsync(NoticeOf(draft, pickupDay));
+
+    private static PhoneNotice NoticeOf(EmailDraft draft, PickupDaySnapshot? pickupDay) => new(
+        draft.PhoneTitle.TrimToNull() ?? draft.Headline.TrimToNull() ?? draft.Subject, draft.PhoneText.TrimToNull() ?? PhoneText(draft),
+        draft.IsForPaidCustomers ? "/Orders" : ShopUrl(string.Empty, draft, pickupDay));
 
     /// <summary>A code matters more than the greeting where only a line or two fits.</summary>
     private static string PhoneText(EmailDraft draft) =>

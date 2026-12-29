@@ -41,7 +41,7 @@ public sealed class SeasonMessages(
         await db.SeasonMessages.AsNoTracking().SingleOrDefaultAsync(m => m.SeasonKey == seasonKey, cancellationToken) ?? new SeasonMessage { SeasonKey = seasonKey };
 
     /// <summary>Saves the switch and the words. Built-in words stay built in, so they can still be improved.</summary>
-    public async Task SaveAsync(Season season, bool isOn, string? subject, string? body, CancellationToken cancellationToken = default)
+    public async Task SaveAsync(Season season, bool isOn, SeasonMessage words, CancellationToken cancellationToken = default)
     {
         static string? Own(string? text, string builtIn) =>
             string.IsNullOrWhiteSpace(text) || text.ReplaceLineEndings("\n").Trim() == builtIn ? null : text.Trim();
@@ -52,24 +52,29 @@ public sealed class SeasonMessages(
         }
 
         message.IsOn = isOn;
-        message.Subject = Own(subject, season.Subject);
-        message.Body = Own(body, season.Message);
+        message.Subject = Own(words.Subject, season.Subject);
+        message.Headline = Own(words.Headline, season.Greeting);
+        message.Body = Own(words.Body, season.Message);
+        (message.PhoneTitle, message.PhoneText, message.AlsoPhones) = (words.PhoneTitle.TrimToNull(), words.PhoneText.TrimToNull(), words.AlsoPhones);
         await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>The message as it would go out.</summary>
     /// <param name="promo">The season's code, or null to leave it out.</param>
     /// <param name="canOrder">Whether the button can go to the shop. Otherwise it goes to custom orders.</param>
-    public static EmailDraft Draft(Season season, string? subject, string? body, PromoCode? promo, IReadOnlyList<Product> bakes, bool canOrder = true) => new(
-        string.IsNullOrWhiteSpace(subject) ? season.Subject : subject.Trim(),
-        season.Greeting,
-        string.IsNullOrWhiteSpace(body) ? season.Message : body.Trim(),
+    public static EmailDraft Draft(Season season, SeasonMessage words, PromoCode? promo, IReadOnlyList<Product> bakes, bool canOrder = true) => new(
+        words.Subject.TrimToNull() ?? season.Subject,
+        words.Headline.TrimToNull() ?? season.Greeting,
+        words.Body.TrimToNull() ?? season.Message,
         CtaLabel: canOrder ? null : EmailDraft.RequestLabel,
         IncludeMenu: false,
         IncludePickupInfo: false,
+        AlsoPhones: words.AlsoPhones,
         SeasonKey: season.Key,
         Promo: promo,
-        PromoBakes: bakes);
+        PromoBakes: bakes,
+        PhoneTitle: words.PhoneTitle.TrimToNull(),
+        PhoneText: words.PhoneText.TrimToNull());
 
     /// <summary>Where each season's message stands.</summary>
     public async Task<Dictionary<string, SeasonMessageState>> StatesAsync(CancellationToken cancellationToken = default)
@@ -117,9 +122,9 @@ public sealed class SeasonMessages(
     {
         if (string.IsNullOrWhiteSpace(siteOrigin) || (await calendar.GetSeasonsAsync(cancellationToken)).On(calendar.Today) is not { } season ||
             !isMorning && calendar.Local(clock.GetUtcNow()).Hour < PromoMailing.Hour ||
-            !await db.SeasonMessages.AnyAsync(m => m.SeasonKey == season.Key && m.IsOn, cancellationToken) ||
+            await GetAsync(season.Key, cancellationToken) is not { IsOn: true } message ||
             !await shop.IsTakingOrdersAsync(cancellationToken) ||
-            await phones.CountSignedUpAsync(cancellationToken) == 0) // it waits for the first person who signs up
+            await phones.CountSignedUpAsync(message.AlsoPhones, cancellationToken) == 0) // it waits for the first person who signs up
         {
             return null;
         }
@@ -149,6 +154,6 @@ public sealed class SeasonMessages(
             : null;
         (PromoCode? promo, List<Product> bakes) = await broadcast.SeasonPromoAsync(code, cancellationToken);
         // Everyone gets it even if the page that started it is closed.
-        return await broadcast.SendCampaignAsync(Draft(season, message.Subject, message.Body, promo, bakes, canOrder), siteOrigin, CancellationToken.None);
+        return await broadcast.SendCampaignAsync(Draft(season, message, promo, bakes, canOrder), siteOrigin, CancellationToken.None);
     }
 }

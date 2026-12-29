@@ -1,7 +1,9 @@
-// Shows the email a form is writing exactly as it will arrive, and runs its photo picker. Used by every page that writes one.
+// Shows the email and the phone notification a form is writing exactly as they will arrive, and runs its photo picker. Used by every page that writes one.
 window.emailPreview = function (form, isOn) {
     "use strict";
-    const frame = form.querySelector("[data-email-preview]");
+    const preview = form.querySelector("[data-preview-box]");
+    const frame = preview.querySelector("[data-email-preview]");
+    const tabs = preview.querySelectorAll("[data-preview-tab]");
     const chosen = form.querySelector("#email-photo-chosen");
     const upload = form.querySelector("#email-photo-upload");
     const photos = form.querySelectorAll("[data-email-photo]");
@@ -20,12 +22,18 @@ window.emailPreview = function (form, isOn) {
         }
         try {
             const answer = await fetch(form.dataset.preview, {method: "POST", body: data});
+            if (mine !== latest) return;
+            // 422: the form doesn't have enough in it yet, such as a promo without its amount.
+            if (answer.ok || answer.status === 422) preview.classList.toggle("is-empty", answer.status === 422);
             if (!answer.ok || answer.redirected) return;
             const email = await answer.json();
             if (mine !== latest) return;
             frame.srcdoc = email.html.replace(new RegExp(`src="[^"]*/media/${newPhoto}[^"]*"`), () => `src="${photoUrl}"`);
-            form.querySelectorAll("[data-phone-title]").forEach((title) => title.textContent = email.phoneTitle);
-            form.querySelectorAll("[data-phone-body]").forEach((body) => body.textContent = email.phoneBody);
+            if (tabs.length === 0) return;
+            preview.querySelector("[data-phone-title]").textContent = email.phoneTitle;
+            preview.querySelector("[data-phone-body]").textContent = email.phoneBody;
+            preview.querySelector("[data-usual-title]").placeholder = email.usualTitle;
+            preview.querySelector("[data-usual-body]").placeholder = email.usualBody;
         } catch {
             // It stays as it was until the next change.
         }
@@ -45,10 +53,15 @@ window.emailPreview = function (form, isOn) {
         }
     });
 
-    const widths = form.querySelectorAll("[data-email-width]");
-    widths.forEach((button) => button.addEventListener("click", () => {
-        widths.forEach((other) => other.classList.toggle("active", other === button));
-        frame.classList.toggle("is-phone", button.dataset.emailWidth === "phone");
+    const alsoPhones = preview.querySelector("[data-also-phones]");
+    alsoPhones?.addEventListener("change", () => preview.querySelector("[data-phone-words]").hidden = !alsoPhones.checked);
+
+    tabs.forEach((tab) => tab.addEventListener("click", () => {
+        tabs.forEach((other) => {
+            other.classList.toggle("active", other === tab);
+            other.setAttribute("aria-pressed", String(other === tab));
+        });
+        preview.querySelectorAll("[data-preview-view]").forEach((view) => view.hidden = view.dataset.previewView !== tab.dataset.previewTab);
         show();
     }));
 

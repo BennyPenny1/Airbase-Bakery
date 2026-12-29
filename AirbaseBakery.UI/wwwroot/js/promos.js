@@ -26,6 +26,7 @@
     bodyInput?.addEventListener('input', () => userEditedEmail = true);
 
     const selected = new Map();
+    let showPreview = null;
 
     function renderSelected() {
         chipsBox.replaceChildren();
@@ -72,7 +73,7 @@
         if (!emailToggle) return;
         const later = start > data.today;
         emailHint.textContent = `Goes ${later ? `out the morning of ${day(start)} ` : ''}` +
-            (people ? 'only to the customers you chose, even if they didn\'t sign up for news and offers. Not to anyone who unsubscribed.' : 'to everyone who signed up for news and offers, by email or on their phone.');
+            (people ? 'only to the customers you chose, even if they didn\'t sign up for news and offers. Not to anyone who unsubscribed.' : 'to everyone who signed up for news and offers, ' + (typeSelect.form.querySelector('[data-also-phones]')?.checked === false ? 'by email.' : 'by email or on their phone.'));
         if (!userEditedEmail) {
             const plain = typeSelect.value === 'percent' && !typeSelect.form.querySelector('input[name$=".BakeIds"]:checked');
             const tpl = !plain ? data.offer : people ? data.individual : data.everyone;
@@ -80,10 +81,11 @@
             bodyInput.value = tpl.body;
         }
         emailFields.hidden = !emailToggle.checked;
+        showPreview?.();
         const now = emailToggle.checked && !later;
         saveButtons.forEach(button => {
-            button.textContent = !now ? data.saveText : data.editing ? 'Save and email it' : 'Create and email it';
-            if (now) button.dataset.confirm = `Email this promo to ${people ? 'the customers you chose' : 'everyone who signed up'} now?`;
+            button.textContent = !now ? data.saveText : data.editing ? 'Save and send it' : 'Create and send it';
+            if (now) button.dataset.confirm = `Send this promo to ${people ? 'the customers you chose' : 'everyone who signed up'} now?`;
             else delete button.dataset.confirm;
         });
     }
@@ -91,6 +93,8 @@
     typeSelect.form.addEventListener('change', sync);
     // Enter would otherwise create the code while the owner is still choosing people.
     searchInput?.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+
+    if (emailToggle) showPreview = window.emailPreview(typeSelect.form, () => emailToggle.checked && emailFields.querySelector('details').open);
 
     let debounce = null;
     searchInput?.addEventListener('input', () => {

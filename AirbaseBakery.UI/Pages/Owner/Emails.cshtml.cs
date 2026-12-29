@@ -22,7 +22,6 @@ public class EmailsModel(
     PickupScheduleService schedule,
     PickupBroadcastService broadcast,
     EmailSamples samples,
-    SiteThemeReader theme,
     IOptions<EmailOptions> emailOptions,
     ImageUploads images,
     PhoneNotices phones) : PageModel
@@ -44,11 +43,8 @@ public class EmailsModel(
     public bool EmailConfigured => broadcast.IsEmailConfigured;
     /// <summary>Where tests and samples go: the bakery inbox, or the signed-in owner when none is set.</summary>
     public string OwnerEmail { get; private set; } = string.Empty;
-    public string? AppIconUrl { get; private set; }
-    public bool PhonesConfigured => phones.IsConfigured;
 
     /// <summary>How many people would see it on their phone, for the audience and date chosen now.</summary>
-    public string PhonePeople { get; private set; } = string.Empty;
     public string StudioJson { get; private set; } = "{}";
     /// <summary>Leaves out accounts that never signed up. They have a row from when offers went to every account.</summary>
     private static readonly System.Linq.Expressions.Expression<Func<PickupSubscriber, bool>> OnTheList = s => s.IsSubscribed || s.UnsubscribedAt != null;
@@ -78,6 +74,12 @@ public class EmailsModel(
         [Required(ErrorMessage = "Write a message.")]
         [StringLength(5000)]
         public string MessageBody { get; set; } = string.Empty;
+
+        [StringLength(PhoneNoticeLimits.Title)]
+        public string? PhoneTitle { get; set; }
+
+        [StringLength(PhoneNoticeLimits.Text)]
+        public string? PhoneText { get; set; }
 
         [StringLength(64)]
         public string? SelectedHeroImage { get; set; }
@@ -326,7 +328,9 @@ public class EmailsModel(
         IncludeMenu: Compose.IncludeMenu,
         IncludePickupInfo: Compose.IncludePickupInfo,
         Audience: Compose.Audience,
-        AlsoPhones: Compose.AlsoPhones);
+        AlsoPhones: Compose.AlsoPhones,
+        PhoneTitle: Compose.PhoneTitle.TrimToNull(),
+        PhoneText: Compose.PhoneText.TrimToNull());
 
     /// <summary>Keeps an uploaded photo as the chosen one, so it is still there if the page comes back.</summary>
     private async Task SaveHeroUploadAsync()
@@ -350,8 +354,6 @@ public class EmailsModel(
     private async Task LoadAsync()
     {
         OwnerEmail = OwnInbox();
-        ResolvedTheme look = await theme.GetAsync();
-        AppIconUrl = look.AppIconUrl(192);
         UpcomingPickups = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true);
         // Paid customers can still be written to after their pickup date has passed.
         if (Compose.PickupDayId is { } id &&
@@ -386,8 +388,6 @@ public class EmailsModel(
             paidPhones[p.PickupDay.Id] = await phones.CountPaidCustomersAsync(p.PickupDay.Date);
         }
 
-        PhonePeople = People(Compose.Audience != CampaignAudiences.PaidCustomers ? newsPhones
-            : Compose.PickupDayId is { } day ? paidPhones.GetValueOrDefault(day) : 0);
         StudioJson = JsonSerializer.Serialize(
             new
             {

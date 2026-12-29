@@ -14,6 +14,12 @@
     background: var(--color-surface);
 }
 
-.email-preview.is-phone {
-    max-width: 375px;
+.email-preview__empty,
+.is-empty [data-preview-view="email"],
+.is-empty .phone-notice {
+    display: none;
+}
+
+.is-empty .email-preview__empty {
+    display: block;
 }

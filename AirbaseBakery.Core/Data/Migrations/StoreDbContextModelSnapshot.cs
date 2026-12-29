@@ -414,6 +414,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AlsoPhones")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Audience")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -454,6 +457,14 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<int?>("PhoneCount")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("PhoneText")
+                        .HasMaxLength(180)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhoneTitle")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("PickupDayId")
                         .HasColumnType("INTEGER");
@@ -1357,6 +1368,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AlsoPhones")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("AmountOffCents")
                         .HasColumnType("INTEGER");
 
@@ -1377,6 +1391,10 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<string>("EmailBody")
                         .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmailHeadline")
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly?>("EmailOn")
@@ -1435,6 +1453,14 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<int?>("PercentOff")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("PhoneText")
+                        .HasMaxLength(180)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhoneTitle")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("RewardId")
                         .HasColumnType("INTEGER");
@@ -1726,12 +1752,27 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AlsoPhones")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Body")
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Headline")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsOn")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("PhoneText")
+                        .HasMaxLength(180)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhoneTitle")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
 
                     b.Property<DateOnly?>("SentForRun")
                         .HasColumnType("TEXT");

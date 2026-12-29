@@ -79,7 +79,7 @@ public sealed class PromoMailing(
         }
 
         int onPhones = 0;
-        if (!promo.IsRestrictedToRecipients && reached.Count == 0 && (sent > 0 || waiting.Count == 0))
+        if (promo.AlsoPhones && !promo.IsRestrictedToRecipients && reached.Count == 0 && (sent > 0 || waiting.Count == 0))
         {
             onPhones = await notifications.ShowPromoOnPhonesAsync(promo); // only the first time, not again for the rest
         }

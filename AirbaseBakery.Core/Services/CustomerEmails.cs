@@ -241,6 +241,19 @@ public static partial class CustomerEmails
     }
 
     /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own subject and message.</summary>
+    public const string UsualPromoHeading = "A special offer for you";
+
+    /// <summary>The big heading of a promo's email, which is also the title on a phone.</summary>
+    public static string PromoHeading(PromoCode promo, IReadOnlyCollection<Product> bakes, string name = "friend") =>
+        FillPromo(promo.EmailHeadline ?? UsualPromoHeading, promo, bakes, name);
+
+    /// <summary>Fills in the {{ }} parts the owner can use in a promo's words.</summary>
+    public static string FillPromo(string template, PromoCode promo, IReadOnlyCollection<Product> bakes, string name = "friend") => template
+        .Replace("{{Name}}", name, StringComparison.OrdinalIgnoreCase)
+        .Replace("{{Code}}", promo.Code, StringComparison.OrdinalIgnoreCase)
+        .Replace("{{Discount}}", promo.OfferFor(bakes), StringComparison.OrdinalIgnoreCase)
+        .Replace("{{Expiry}}", promo.ExpiresOn is { } date ? Format.FullDate(date) : "no expiration date", StringComparison.OrdinalIgnoreCase);
+
     public static EmailMessage Promo(
         PromoCode promo,
         IReadOnlyCollection<Product> bakes,
@@ -251,13 +264,8 @@ public static partial class CustomerEmails
         EmailLook look)
     {
         string discount = promo.OfferFor(bakes);
-        string expiry = promo.ExpiresOn is { } date ? Format.FullDate(date) : "no expiration date";
         string name = string.IsNullOrWhiteSpace(recipient.Name) ? "friend" : recipient.Name.Trim();
-        string Fill(string template) => template
-            .Replace("{{Name}}", name, StringComparison.OrdinalIgnoreCase)
-            .Replace("{{Code}}", promo.Code, StringComparison.OrdinalIgnoreCase)
-            .Replace("{{Discount}}", discount, StringComparison.OrdinalIgnoreCase)
-            .Replace("{{Expiry}}", expiry, StringComparison.OrdinalIgnoreCase);
+        string Fill(string template) => FillPromo(template, promo, bakes, name);
 
         string why = promo.IsRestrictedToRecipients ? "I picked you for this offer." : "You're receiving this email because you signed up for news and offers from Airbase Bakery.";
         const string replyToStop = "Don't want offers like this? Just reply and let me know.";
@@ -276,7 +284,7 @@ public static partial class CustomerEmails
             (unsubscribeUrl is null ? replyToStop : $"Unsubscribe: {unsubscribeUrl}"),
             EmailLayout.Render(
                 look,
-                "A special offer for you",
+                PromoHeading(promo, bakes, name),
                 html,
                 EmailLayout.Encode(why) + "<br/>" + (unsubscribeUrl is null ? EmailLayout.Encode(replyToStop) : EmailLayout.Link(unsubscribeUrl, "Unsubscribe"))));
     }

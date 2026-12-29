@@ -137,8 +137,19 @@ public class PromosModel(
         [StringLength(200)]
         public string? EmailSubject { get; set; }
 
+        [StringLength(200)]
+        public string? EmailHeadline { get; set; } = CustomerEmails.UsualPromoHeading;
+
         [StringLength(4000)]
         public string? EmailBody { get; set; }
+
+        [StringLength(PhoneNoticeLimits.Title)]
+        public string? PhoneTitle { get; set; }
+
+        [StringLength(PhoneNoticeLimits.Text)]
+        public string? PhoneText { get; set; }
+
+        public bool AlsoPhones { get; set; } = true;
     }
 
     public async Task<IActionResult> OnGetAsync()
@@ -202,7 +213,11 @@ public class PromosModel(
             ExpiresOn = promo.ExpiresOn,
             SendEmail = promo.EmailOn is not null,
             EmailSubject = promo.EmailOn is null ? null : promo.EmailSubject,
+            EmailHeadline = (promo.EmailOn is null ? null : promo.EmailHeadline) ?? CustomerEmails.UsualPromoHeading,
             EmailBody = promo.EmailOn is null ? null : promo.EmailBody,
+            PhoneTitle = promo.EmailOn is null ? null : promo.PhoneTitle,
+            PhoneText = promo.EmailOn is null ? null : promo.PhoneText,
+            AlsoPhones = promo.EmailOn is null || promo.AlsoPhones,
             RecipientUserIds = promo.Recipients.Where(r => r.UserId is not null).Select(r => r.UserId!).ToList()
         };
         Input.Read(promo);
@@ -285,6 +300,9 @@ public class PromosModel(
         {
             bool wanted = Input.SendEmail && !(promo.ExpiresOn < Today);
             (promo.EmailSubject, promo.EmailBody) = wanted ? EmailText(promo) : (null, null);
+            promo.EmailHeadline = wanted ? OwnHeading : null;
+            promo.AlsoPhones = Input.AlsoPhones;
+            (promo.PhoneTitle, promo.PhoneText) = wanted ? (Input.PhoneTitle.TrimToNull(), Input.PhoneText.TrimToNull()) : (null, null);
             // Until something can be ordered it waits for the morning one can be, like any other promo email.
             sendNow = wanted && promo.IsActive && !(promo.StartsOn > Today) && await shop.IsTakingOrdersAsync(cancellationToken);
             promo.EmailOn = !wanted || sendNow ? null : promo.StartsOn > Today ? promo.StartsOn : Today;
@@ -399,6 +417,7 @@ public class PromosModel(
         {
             var promo = new PromoCode { Code = (Input.Code ?? string.Empty).Trim().ToUpperInvariant() };
             await SetOfferAsync(promo);
+            promo.EmailHeadline = OwnHeading;
             (string subject, string body) = EmailText(promo);
             string inbox = emailOptions.Value.Owner is { Length: > 0 } owner ? owner : User.Identity?.Name ?? string.Empty;
             PromoEmailResult result = await notifications.SendPromoEmailAsync(
@@ -421,6 +440,24 @@ public class PromosModel(
         KeepEmailText = true;
         await LoadAsync(cancellationToken);
         return Page();
+    }
+
+    /// <summary>What customers will get, with what is on the page now. Nothing is saved.</summary>
+    public async Task<IActionResult> OnPostPreviewAsync(CancellationToken cancellationToken)
+    {
+        Input.IsAnnounced = false; // whether it can be the main promo changes nothing in it
+        await CheckOfferAsync(await db.PromoCodes.AsNoTracking().FirstOrDefaultAsync(p => p.Id == Edit, cancellationToken));
+        if (!ModelState.IsValid)
+        {
+            return StatusCode(StatusCodes.Status422UnprocessableEntity); // there is no whole offer to show yet
+        }
+
+        var promo = new PromoCode { Code = (Input.Code ?? string.Empty).Trim().ToUpperInvariant() };
+        await SetOfferAsync(promo);
+        promo.EmailHeadline = OwnHeading;
+        (promo.PhoneTitle, promo.PhoneText) = (Input.PhoneTitle.TrimToNull(), Input.PhoneText.TrimToNull());
+        (string subject, string body) = EmailText(promo);
+        return new JsonResult(await notifications.PreviewPromoAsync(promo, subject, body, SearchEngineController.Origin(Request), cancellationToken));
     }
 
     private async Task CheckOfferAsync(PromoCode? existing)
@@ -469,6 +506,8 @@ public class PromosModel(
         promo.ExpiresOn = Input.ExpiresOn;
         promo.IsRestrictedToRecipients = Input.RecipientUserIds.Count > 0;
     }
+
+    private string? OwnHeading => Input.EmailHeadline.TrimToNull() is { } own && own != CustomerEmails.UsualPromoHeading ? own : null;
 
     private (string Subject, string Body) EmailText(PromoCode promo) => (
         string.IsNullOrWhiteSpace(Input.EmailSubject)

@@ -2,6 +2,13 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AirbaseBakery.Core.Models;
 
+/// <summary>As much as a phone shows of a notification.</summary>
+public static class PhoneNoticeLimits
+{
+    public const int Title = 80;
+    public const int Text = 180;
+}
+
 public static class CampaignStatuses
 {
     public const string Draft = "Draft";
@@ -42,6 +49,16 @@ public class EmailCampaign
 
     [MaxLength(5000)]
     public string MessageBody { get; set; } = string.Empty;
+
+    /// <summary>What it says as a phone notification, when the owner wrote that herself. Null follows the email.</summary>
+    [MaxLength(PhoneNoticeLimits.Title)]
+    public string? PhoneTitle { get; set; }
+
+    [MaxLength(PhoneNoticeLimits.Text)]
+    public string? PhoneText { get; set; }
+
+    /// <summary>Whether it is also shown on phones, and not only emailed.</summary>
+    public bool AlsoPhones { get; set; } = true;
 
     /// <summary>Who it was sent to: one of <see cref="CampaignAudiences"/>.</summary>
     [Required]
@@ -110,8 +127,22 @@ public class SeasonMessage
     [MaxLength(200)]
     public string? Subject { get; set; }
 
+    /// <summary>The big heading. Null while it is the season's greeting.</summary>
+    [MaxLength(200)]
+    public string? Headline { get; set; }
+
     [MaxLength(4000)]
     public string? Body { get; set; }
+
+    /// <summary>What it says as a phone notification, when the owner wrote that herself. Null follows the email.</summary>
+    [MaxLength(PhoneNoticeLimits.Title)]
+    public string? PhoneTitle { get; set; }
+
+    [MaxLength(PhoneNoticeLimits.Text)]
+    public string? PhoneText { get; set; }
+
+    /// <summary>Whether it is also shown on phones. Off until the owner turns it on: a season's greeting is mostly for email.</summary>
+    public bool AlsoPhones { get; set; }
 
     /// <summary>The first day of the run it last went out for, so each run gets it once.</summary>
     public DateOnly? SentForRun { get; set; }

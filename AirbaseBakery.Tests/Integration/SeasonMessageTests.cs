@@ -70,6 +70,41 @@ public class SeasonMessageTests
         await scope.ServiceProvider.GetRequiredService<SeasonMessages>().SendDueAsync("https://shop.example");
     }
 
+    [Test]
+    public async Task HerOwnHeadingIsTheBigOneAndBlankGoesBackToTheGreeting()
+    {
+        Dictionary<string, string> form = Form(discount: false);
+        form["Input.Headline"] = "Ho ho ho & hello";
+        (await PostAsync(form, "Preview")).Should().Contain("Ho ho ho").And.Contain("\"phoneTitle\":\"Ho ho ho");
+        await PostAsync(form);
+        (await shop.QueryDbAsync(db => db.SeasonMessages.SingleAsync())).Headline.Should().Be("Ho ho ho & hello");
+        (await owner.GetStringAsync(Page)).Should().Contain("value=\"Ho ho ho &amp; hello\"");
+
+        await OpenADateAsync();
+        clock.Now = new DateTimeOffset(2026, 11, 28, 18, 0, 0, TimeSpan.Zero);
+        await TimerAsync();
+        email.Sent.Single(m => m.To == "kim@example.com").Html.Should().Contain("Ho ho ho &amp; hello");
+
+        form["Input.Headline"] = " ";
+        await PostAsync(form);
+        (await shop.QueryDbAsync(db => db.SeasonMessages.SingleAsync())).Headline.Should().BeNull();
+    }
+
+    [Test]
+    public async Task ItsPhoneWordsAreKeptAndCanGoBackToTheUsualOnes()
+    {
+        Dictionary<string, string> form = Form();
+        (form["Input.PhoneTitle"], form["Input.PhoneText"]) = ("Ho ho", "");
+        await PostAsync(form);
+        SeasonMessage saved = await shop.QueryDbAsync(db => db.SeasonMessages.SingleAsync());
+        (saved.PhoneTitle, saved.PhoneText, saved.AlsoPhones).Should().Be(("Ho ho", null, false), "a season is only emailed until she turns phones on");
+
+        (form["Input.PhoneTitle"], form["Input.AlsoPhones"]) = (" ", "true");
+        await PostAsync(form);
+        saved = await shop.QueryDbAsync(db => db.SeasonMessages.SingleAsync());
+        (saved.PhoneTitle, saved.AlsoPhones).Should().Be((null, true));
+    }
+
     private IEnumerable<string> Subjects => email.Sent.Where(m => m.To == "kim@example.com").Select(m => m.Subject);
 
     [Test]

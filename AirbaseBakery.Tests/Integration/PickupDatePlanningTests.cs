@@ -78,12 +78,14 @@ public class PickupDatePlanningTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         Dictionary<string, string> form = Form(Today.AddDays(10), rollId);
         (form["Input.IsPublished"], form["Input.SendAnnouncement"], form["Input.EmailSubject"], form["Input.EmailBody"]) = ("false", "true", "My own words", "Come by.");
+        (form["Input.PhoneTitle"], form["Input.PhoneText"], form["Input.AlsoPhones"]) = ("Psst", "Rolls soon", "false");
         await SaveAsync(Wizard);
         mail.Sent.Should().BeEmpty("the date is hidden");
 
         int id = await factory.QueryDbAsync(db => db.PickupDays.Select(d => d.Id).SingleAsync());
         string edit = $"{Wizard}/{id}";
         (await owner.GetStringAsync(edit)).Should().Contain("My own words");
+        (await factory.QueryDbAsync(db => db.EmailCampaigns.Select(c => new { c.PhoneTitle, c.PhoneText, c.AlsoPhones }).SingleAsync())).Should().Be(new { PhoneTitle = (string?)"Psst", PhoneText = (string?)"Rolls soon", AlsoPhones = false });
         (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Show on the website and tell everyone");
         (await owner.GetStringAsync("/Owner/Emails")).Should().NotContain("My own words", "nothing was sent yet");
 
@@ -98,6 +100,7 @@ public class PickupDatePlanningTests
         }
 
         mail.Sent.Should().ContainSingle().Which.Subject.Should().Be("My own words");
+        (await factory.QueryDbAsync(db => db.EmailCampaigns.Select(c => c.PhoneText).SingleAsync())).Should().Be("Rolls soon");
         (await owner.GetStringAsync(edit)).Should().Contain("The email about this date went out on").And.NotContain("wiz-email-builder");
         (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Told everyone").And.NotContain("Tell everyone about it");
 

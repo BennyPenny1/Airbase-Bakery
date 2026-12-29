@@ -624,7 +624,21 @@ public class OrderNotifications(
         return (customer.Name, customer.Email, guestPath);
     }
 
-    private static PhoneNotice PromoNotice(PromoCode promo, List<Product> bakes) => new("A special offer for you", CustomerEmails.PromoSummary(promo, bakes), "/Catalog");
+    private static PhoneNotice PromoNotice(PromoCode promo, List<Product> bakes) => new(
+        promo.PhoneTitle is { } title ? CustomerEmails.FillPromo(title, promo, bakes) : CustomerEmails.PromoHeading(promo, bakes),
+        promo.PhoneText is { } text ? CustomerEmails.FillPromo(text, promo, bakes) : CustomerEmails.PromoSummary(promo, bakes),
+        "/Catalog");
+
+    /// <summary>A promo as customers will get it, by email and on a phone.</summary>
+    public async Task<EmailPreview> PreviewPromoAsync(PromoCode promo, string subject, string body, string siteOrigin, CancellationToken cancellationToken = default)
+    {
+        List<Product> bakes = await db.Products.AsNoTracking().Where(p => promo.BakeIds.Contains(p.Id)).ToListAsync(cancellationToken);
+        EmailLook look = await brand.GetLookAsync(cancellationToken) with { LogoUrl = EmailBrand.LogoPath };
+        string html = CustomerEmails.Promo(promo, bakes, new PromoEmailRecipient(string.Empty, "Alex", "preview"), subject, body, siteOrigin.TrimEnd('/'), look).Html!;
+        PhoneNotice notice = PromoNotice(promo, bakes);
+        (promo.PhoneTitle, promo.PhoneText) = (null, null);
+        return EmailPreview.Of(html, notice, PromoNotice(promo, bakes));
+    }
 
     /// <summary>Shows a promo for everyone on the phones that want news, whether or not their owners also get it by email.</summary>
     /// <returns>How many people it reached.</returns>
@@ -660,7 +674,7 @@ public class OrderNotifications(
 
         int failed = failures.Count(f => f is not null);
         List<EmailMessage> reached = messages.Zip(failures).Where(x => x.Second is null).Select(x => x.First).ToList();
-        if (reached.Count > 0 && promo.IsRestrictedToRecipients)
+        if (reached.Count > 0 && promo is { IsRestrictedToRecipients: true, AlsoPhones: true })
         {
             await phones.ToCustomersAsync(PromoNotice(promo, bakes), reached.Select(m => m.To).ToList(), evenWithoutNews: true);
         }

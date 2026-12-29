@@ -49,13 +49,9 @@
                 el.textContent = recipients;
             });
             var send = document.getElementById("studio-send");
-            var alsoPhones = document.getElementById("studio-phones");
+            var alsoPhones = form.querySelector("[data-also-phones]");
             var toPhones = Boolean(alsoPhones && alsoPhones.checked);
             var phones = (forPaid ? chosen && chosen.phones : data.phones) || "nobody yet";
-            if (alsoPhones) {
-                form.querySelector("[data-studio-phones]").textContent = phones;
-                document.getElementById("studio-phone-preview").hidden = !toPhones;
-            }
             send.dataset.confirm = "Send this to " + recipients + "?" + (toPhones && phones !== "nobody yet" ? " " + phones + " will also see it on their phone." : "");
             send.disabled = forPaid ? !(chosen && chosen.hasPaidCustomers) : !data.hasSubscribers && !(toPhones && data.hasPhones);
             document.getElementById("studio-date-options").hidden = !chosen;

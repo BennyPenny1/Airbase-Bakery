@@ -198,7 +198,7 @@ public class PhoneNotificationTests
         await sam.PostFormAsync(Mine, new Dictionary<string, string> { ["PhoneNews"] = "false" });
 
         CampaignSendResult result = await UseAsync<PickupBroadcastService, CampaignSendResult>(
-            b => b.SendCampaignAsync(new EmailDraft("New date!", "Hi", new string('a', 400)), "https://shop.example.com"));
+            b => b.SendCampaignAsync(new EmailDraft("It is open", "New date!", new string('a', 400)), "https://shop.example.com"));
 
         FakePhones.Shown shown = hers.Shown.Should().ContainSingle().Subject;
         shown.Title.Should().Be("New date!");
@@ -337,10 +337,77 @@ public class PhoneNotificationTests
         int day = await shop.QueryDbAsync(db => db.PickupDays.Select(d => d.Id).SingleAsync());
 
         await UseAsync<PickupBroadcastService, CampaignSendResult>(b => b.SendCampaignAsync(
-            new EmailDraft("Running late", "Hi", "Ten minutes!", day, Audience: CampaignAudiences.PaidCustomers), "https://shop.example.com"));
+            new EmailDraft("About Saturday", "Running late", "Ten minutes!", day, Audience: CampaignAudiences.PaidCustomers), "https://shop.example.com"));
 
         hers.Shown.Should().ContainSingle().Which.Title.Should().Be("Running late");
         theirs.Shown.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task ThePhoneFollowsTheEmailUntilTheOwnerWritesHerOwnWords()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine);
+        async Task SendAsync(string heading, string? title, string? text) => await UseAsync<PickupBroadcastService, CampaignSendResult>(
+            b => b.SendCampaignAsync(new EmailDraft("Subject", heading, "Rolls on Saturday", PhoneTitle: title, PhoneText: text), "https://shop.example.com"));
+
+        await SendAsync("First", null, " ");
+        await SendAsync("Second", "Psst", null);
+        await SendAsync("Third", null, "Come early");
+
+        hers.Shown.Select(s => (s.Title, s.Body)).Should().Equal(("First", "Rolls on Saturday"), ("Psst", "Rolls on Saturday"), ("Third", "Come early"));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AMessageLeftOffPhonesIsOnlyEmailed(bool isPicked)
+    {
+        using HttpClient jane = await CustomerAsync(Jane);
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine);
+        int id = await shop.QueryDbAsync(async db =>
+        {
+            var promo = new PromoCode { Code = "ROLL10", PercentOff = 10, AlsoPhones = false, IsRestrictedToRecipients = isPicked, EmailSubject = "Hi", EmailBody = "Hi", Recipients = isPicked ? [new PromoCodeRecipient { Email = Jane }] : [] };
+            db.Add(promo);
+            await db.SaveChangesAsync();
+            return promo.Id;
+        });
+        email.Sent.Clear();
+
+        await UseAsync<PromoMailing>(async m => await m.SendAsync(await shop.QueryDbAsync(db => db.PromoCodes.Include(p => p.Recipients).SingleAsync(p => p.Id == id)), "https://shop.example.com"));
+
+        email.Sent.Should().Contain(m => m.To == Jane);
+        hers.Shown.Should().BeEmpty();
+        (await UseAsync<PhoneNotices, int>(p => p.CountSignedUpAsync(alsoPhones: false))).Should().Be(1);
+    }
+
+    [Test]
+    public async Task APromosPhoneWordsArePreviewedAndSentAsWritten()
+    {
+        await shop.SeedProductAsync(); // so there is something to order, and it goes right away
+        using HttpClient jane = await CustomerAsync(Jane), owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine);
+        var form = new Dictionary<string, string> { ["Input.Code"] = "ROLLS10", ["Input.DiscountType"] = "percent", ["Input.SendEmail"] = "true" };
+        Task<HttpResponseMessage> PreviewAsync() => owner.PostFormAsync("/Owner/Promos", form, "/Owner/Promos?handler=Preview");
+        async Task<string?[]> WordsAsync()
+        {
+            using HttpResponseMessage answer = await PreviewAsync();
+            JsonElement shown = JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement;
+            return [.. new[] { "phoneTitle", "phoneBody", "usualTitle", "usualBody" }.Select(name => shown.GetProperty(name).GetString())];
+        }
+
+        (await PreviewAsync()).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, "it has no amount yet");
+        form["Input.Value"] = "10";
+        (await WordsAsync()).Should().Equal("A special offer for you", "10% off with code ROLLS10.", "A special offer for you", "10% off with code ROLLS10.");
+        form["Input.EmailHeadline"] = "{{Discount}} for you";
+        (await WordsAsync()).Should().Equal("10% off for you", "10% off with code ROLLS10.", "10% off for you", "10% off with code ROLLS10.");
+        (form["Input.PhoneTitle"], form["Input.PhoneText"]) = ("Treat yourself", "Type {{Code}} for {{Discount}}");
+        (await WordsAsync()).Should().Equal("Treat yourself", "Type ROLLS10 for 10% off", "10% off for you", "10% off with code ROLLS10.");
+        (await shop.QueryDbAsync(db => db.PromoCodes.AnyAsync())).Should().BeFalse("a preview saves nothing");
+
+        await owner.PostFormAsync("/Owner/Promos", form, "/Owner/Promos?handler=Create");
+        FakePhones.Shown got = hers.Shown.Should().ContainSingle().Subject;
+        (got.Title, got.Body).Should().Be(("Treat yourself", "Type ROLLS10 for 10% off"));
+        email.Sent.Should().Contain(m => m.To == Jane && m.Html!.Contains("10% off for you"));
     }
 
     [Test]

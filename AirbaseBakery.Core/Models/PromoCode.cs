@@ -39,8 +39,22 @@ public class PromoCode : OfferRules
     [MaxLength(200)]
     public string? EmailSubject { get; set; }
 
+    /// <summary>The big heading. Null is the usual one.</summary>
+    [MaxLength(200)]
+    public string? EmailHeadline { get; set; }
+
     [MaxLength(4000)]
     public string? EmailBody { get; set; }
+
+    /// <summary>What it says as a phone notification, when the owner wrote that herself. Null is the offer in short.</summary>
+    [MaxLength(PhoneNoticeLimits.Title)]
+    public string? PhoneTitle { get; set; }
+
+    [MaxLength(PhoneNoticeLimits.Text)]
+    public string? PhoneText { get; set; }
+
+    /// <summary>Whether it is also shown on phones, and not only emailed.</summary>
+    public bool AlsoPhones { get; set; } = true;
 
     public int EmailsUnsent { get; set; }
 

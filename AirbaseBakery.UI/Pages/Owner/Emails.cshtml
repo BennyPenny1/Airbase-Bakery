@@ -152,14 +152,6 @@
                 </div>
             </div>
 
-            @if (Model.PhonesConfigured)
-            {
-                <div class="form-check mb-4">
-                    <input class="form-check-input" asp-for="Compose.AlsoPhones" id="studio-phones"/>
-                    <label class="form-check-label" for="studio-phones">Also show it on phones with the app <span class="text-muted">(<span data-studio-phones>@Model.PhonePeople</span>)</span></label>
-                </div>
-            }
-
             <div class="studio-test-box mb-3">
                 <label class="form-label" asp-for="Compose.TestRecipient">Send a test email first</label>
                 <div class="input-group">
@@ -183,14 +175,7 @@
     <div class="col-lg-6">
         <div class="studio-preview-wrap">
             <p class="small text-muted mb-2">The logo comes from <a class="m-link" asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; logos</a>, and the tagline from <a class="m-link" asp-page="/Owner/SiteContent" asp-fragment="copy-shared">Content &amp; photos</a>.</p>
-            <partial name="_EmailPreview"/>
-            @if (Model.PhonesConfigured)
-            {
-                <div class="mt-4" id="studio-phone-preview" hidden="@(!Model.Compose.AlsoPhones)">
-                    <p class="form-label">On their phone</p>
-                    <partial name="_PhonePreview" model="Model.AppIconUrl"/>
-                </div>
-            }
+            <partial name="_EmailPreview" model='new PhoneWords("Compose", Model.Compose.PhoneTitle, Model.Compose.PhoneText, Model.Compose.AlsoPhones)'/>
         </div>
     </div>
 </form>

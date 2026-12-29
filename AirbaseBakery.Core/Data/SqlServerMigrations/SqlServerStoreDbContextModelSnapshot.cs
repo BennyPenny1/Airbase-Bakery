@@ -440,6 +440,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AlsoPhones")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Audience")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -480,6 +483,14 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.Property<int?>("PhoneCount")
                         .HasColumnType("int");
+
+                    b.Property<string>("PhoneText")
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<string>("PhoneTitle")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<int?>("PickupDayId")
                         .HasColumnType("int");
@@ -1419,6 +1430,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AlsoPhones")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("AmountOffCents")
                         .HasColumnType("int");
 
@@ -1440,6 +1454,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<string>("EmailBody")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("EmailHeadline")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateOnly?>("EmailOn")
                         .HasColumnType("date");
@@ -1497,6 +1515,14 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
 
                     b.Property<int?>("PercentOff")
                         .HasColumnType("int");
+
+                    b.Property<string>("PhoneText")
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<string>("PhoneTitle")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<int?>("RewardId")
                         .HasColumnType("int");
@@ -1802,12 +1828,27 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
+                    b.Property<bool>("AlsoPhones")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Body")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
+                    b.Property<string>("Headline")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<bool>("IsOn")
                         .HasColumnType("bit");
+
+                    b.Property<string>("PhoneText")
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<string>("PhoneTitle")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<DateOnly?>("SentForRun")
                         .HasColumnType("date");

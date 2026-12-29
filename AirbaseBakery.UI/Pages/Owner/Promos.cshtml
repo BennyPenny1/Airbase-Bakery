@@ -11,7 +11,7 @@
 
 <details class="panel mb-4" id="promo-form" open="@(editing || Model.Promos.Count == 0 || !ViewData.ModelState.IsValid || Model.KeepEmailText)">
     <summary class="h5 mb-0">@(editing ? "Change this promo" : "Create a promo")</summary>
-    <form method="post" asp-page-handler="Create" class="pt-4" id="promo-create-form" asp-route-edit="@Model.Edit">
+    <form method="post" asp-page-handler="Create" class="pt-4" id="promo-create-form" asp-route-edit="@Model.Edit" data-preview="@Url.Page("/Owner/Promos", "Preview", new { edit = Model.Edit })">
         @* Enter in a text box presses the first button in the form; this makes that the main save, not a side action. *@
         <button type="submit" hidden data-promo-save>@saveText</button>
         <div class="row g-4">
@@ -103,25 +103,38 @@
                                     <input class="form-check-input" asp-for="Input.SendEmail" role="switch" id="promo-email-toggle"/>
                                 </div>
                             </div>
-
-                            <div id="promo-email-fields" class="mt-3 pt-3 border-top" hidden="@(!Model.Input.SendEmail)">
-                                <details open="@Model.HasError("EmailSubject", "EmailBody")">
-                                    <summary class="fw-semibold">Change the wording</summary>
-                                    <div class="my-2">
-                                        <label class="form-label" asp-for="Input.EmailSubject" for="promo-email-subject">Email subject</label>
-                                        <input class="form-control" asp-for="Input.EmailSubject" id="promo-email-subject" maxlength="200"/>
-                                    </div>
-                                    <label class="form-label" asp-for="Input.EmailBody" for="promo-email-body">Email message</label>
-                                    <textarea class="form-control" asp-for="Input.EmailBody" id="promo-email-body" rows="6" maxlength="4000"></textarea>
-                                    <div class="form-text">The parts in {{ }} fill themselves in: {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} (the last day it works).</div>
-                                </details>
-                                <button class="btn btn-outline-primary btn-sm mt-3" type="submit" asp-page-handler="SendTest">Send me a test first</button>
-                            </div>
                         </div>
                     }
                 </div>
             </div>
         </div>
+        @if (Model.CanEmail)
+        {
+            <div id="promo-email-fields" class="mt-4 pt-4 border-top" hidden="@(!Model.Input.SendEmail)">
+                <details open="@(Model.KeepEmailText || Model.HasError("EmailSubject", "EmailBody", "PhoneTitle", "PhoneText"))">
+                    <summary class="fw-semibold">See or change what they get</summary>
+                    <div class="row g-4 pt-3">
+                        <div class="col-lg-6">
+                            <div class="mb-3">
+                                <label class="form-label" asp-for="Input.EmailSubject" for="promo-email-subject">Subject</label>
+                                <input class="form-control" asp-for="Input.EmailSubject" id="promo-email-subject" maxlength="200"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" asp-for="Input.EmailHeadline" for="promo-email-headline">Big heading</label>
+                                <input class="form-control" asp-for="Input.EmailHeadline" id="promo-email-headline" maxlength="200"/>
+                            </div>
+                            <label class="form-label" asp-for="Input.EmailBody" for="promo-email-body">Message</label>
+                            <textarea class="form-control" asp-for="Input.EmailBody" id="promo-email-body" rows="10" maxlength="4000"></textarea>
+                            <div class="form-text">The parts in {{ }} fill themselves in: {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} (the last day it works).</div>
+                            <button class="btn btn-outline-primary btn-sm mt-3" type="submit" asp-page-handler="SendTest">Send me a test first</button>
+                        </div>
+                        <div class="col-lg-6">
+                            <partial name="_EmailPreview" model='new PhoneWords("Input", Model.Input.PhoneTitle, Model.Input.PhoneText, Model.Input.AlsoPhones)'/>
+                        </div>
+                    </div>
+                </details>
+            </div>
+        }
         <div class="save-bar">
             <button class="btn btn-primary" type="submit" data-promo-save>@saveText</button>
             @if (editing)
@@ -235,5 +248,6 @@
         recipients = Model.SelectedRecipients
     })</script>
     <script src="~/js/offer-fields.js" asp-append-version="true" defer></script>
+    <script src="~/js/email-preview.js" asp-append-version="true" defer></script>
     <script src="~/js/promos.js" asp-append-version="true" defer></script>
 }

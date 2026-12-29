@@ -139,7 +139,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
             case "season":
                 Season season = Seasons.All.OrderBy(s => SeasonCalendar.Usual.CurrentOrNext(s, calendar.Today).Start).First();
                 EmailDraft greeting = SeasonMessages.Draft(
-                    season, null, null, new PromoCode { Code = "SAMPLE10", PercentOff = 10, ExpiresOn = SeasonCalendar.Usual.CurrentOrNext(season, calendar.Today).End }, []);
+                    season, new SeasonMessage(), new PromoCode { Code = "SAMPLE10", PercentOff = 10, ExpiresOn = SeasonCalendar.Usual.CurrentOrNext(season, calendar.Today).End }, []);
                 return PickupBroadcastService.Compose(
                     greeting, greeting.Subject, null, origin, new EmailRecipient(to, origin + "/Catalog", $"{origin}/Unsubscribe?token=preview", "sample"), look);
             case "password-reset":

@@ -177,6 +177,8 @@
             byId("wiz-refund-deadline").disabled = !byId("wiz-allow-refunds").checked;
             if (byId("wiz-email-builder")) {
                 byId("wiz-email-builder").hidden = byId("wiz-email-when").hidden = !emailing;
+                const people = byId("wiz-people");
+                people.textContent = form.querySelector("[data-also-phones]")?.checked === false ? people.dataset.byEmail : people.dataset.all;
                 byId("wiz-email-when").textContent = !shown ? "It goes out once, when you show this date on the website."
                     : editing ? "It hasn't gone out yet. Saving sends it now, if people can order." : "It goes out once, as soon as you open this date.";
             }

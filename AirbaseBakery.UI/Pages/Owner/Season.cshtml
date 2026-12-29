@@ -113,7 +113,7 @@
                                 @:Waiting. It goes out once the shop is open.
                                 break;
                             default:
-                                @:Goes out once a season, after 9 AM once customers can order, to everyone who signed up for news and offers.
+                                @:Goes out by email once a season, after 9 AM once customers can order, to everyone who signed up for news and offers.
                                 break;
                         }
                     </p>
@@ -129,6 +129,10 @@
                         <input class="form-control" asp-for="Input.Subject" maxlength="200"/>
                         <span asp-validation-for="Input.Subject" class="text-danger small"></span>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label" asp-for="Input.Headline">Big heading</label>
+                        <input class="form-control" asp-for="Input.Headline" maxlength="200"/>
+                    </div>
                     <div class="season-message__body mb-3">
                         <label class="form-label" asp-for="Input.Body">Message</label>
                         <textarea class="form-control" asp-for="Input.Body" rows="10" maxlength="4000"></textarea>
@@ -139,16 +143,12 @@
                     @if (Model.State == SeasonMessageState.WaitingForPickup)
                     {
                         <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="SendAnyway"
-                                data-confirm="Save and send it to everyone who signed up now? Nothing can be ordered, so it leaves out the code and links to requests.">Send anyway</button>
+                                data-confirm="Save and email it to everyone who signed up now? Nothing can be ordered, so it leaves out the code and links to requests.">Send anyway</button>
                     }
                     </div>
-                    @if (Model.PhonesConfigured)
-                    {
-                        <div class="mt-4"><partial name="_PhonePreview" model="Model.AppIconUrl"/></div>
-                    }
                 </div>
                 <div>
-                    <partial name="_EmailPreview"/>
+                    <partial name="_EmailPreview" model='new PhoneWords("Input", Model.Input.PhoneTitle, Model.Input.PhoneText, Model.Input.AlsoPhones)'/>
                 </div>
             </div>
         </section>

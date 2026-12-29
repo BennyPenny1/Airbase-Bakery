@@ -19,8 +19,6 @@ public class SeasonModel(
     SeasonMessages messages,
     PickupBroadcastService broadcast,
     Promotions promotions,
-    PhoneNotices phones,
-    SiteThemeReader theme,
     IOptions<EmailOptions> emailOptions,
     StoreCalendar calendar,
     SeasonArchive archive,
@@ -37,8 +35,6 @@ public class SeasonModel(
     public bool LooksOn { get; private set; }
     public SeasonMessageState State { get; private set; }
     public List<Product> Bakes { get; private set; } = [];
-    public bool PhonesConfigured => phones.IsConfigured;
-    public string? AppIconUrl { get; private set; }
 
     /// <summary>What a suggested code starts with, such as "CHRISTMAS".</summary>
     public string CodeStart => string.Concat(Season.Name.Where(char.IsAsciiLetterOrDigit)).ToUpperInvariant();
@@ -66,8 +62,19 @@ public class SeasonModel(
         [StringLength(200)]
         public string? Subject { get; set; }
 
+        [StringLength(200)]
+        public string? Headline { get; set; }
+
         [StringLength(4000)]
         public string? Body { get; set; }
+
+        [StringLength(PhoneNoticeLimits.Title)]
+        public string? PhoneTitle { get; set; }
+
+        [StringLength(PhoneNoticeLimits.Text)]
+        public string? PhoneText { get; set; }
+
+        public bool AlsoPhones { get; set; }
     }
 
     public async Task<IActionResult> OnGetAsync(string? key)
@@ -85,7 +92,11 @@ public class SeasonModel(
             LookOn = !(await looks.GetSwitchesAsync()).DisabledSeasonKeys.Contains(Season.Key),
             MessageOn = message.IsOn,
             Subject = message.Subject ?? Season.Subject,
-            Body = message.Body ?? Season.Message
+            Headline = message.Headline ?? Season.Greeting,
+            Body = message.Body ?? Season.Message,
+            PhoneTitle = message.PhoneTitle,
+            PhoneText = message.PhoneText,
+            AlsoPhones = message.AlsoPhones
         };
         // Last year's discount is filled in, ready to be turned on again.
         if (await Promos().AsNoTracking().OrderByDescending(p => p.IsActive).ThenByDescending(p => p.Id).FirstOrDefaultAsync() is { } promo)
@@ -130,7 +141,7 @@ public class SeasonModel(
 
         await looks.SetSeasonAsync(Season.Key, Input.LookOn);
         await SaveDiscountAsync(promo);
-        await messages.SaveAsync(Season, Input.MessageOn, Input.Subject, Input.Body);
+        await messages.SaveAsync(Season, Input.MessageOn, Words);
 
         string origin = SearchEngineController.Origin(Request);
         CampaignSendResult? sent = sendAnyway
@@ -235,6 +246,12 @@ public class SeasonModel(
 
     private IQueryable<PromoCode> Promos() => db.PromoCodes.Where(p => p.SeasonKey == Season.Key);
 
+    private SeasonMessage Words => new()
+    {
+        Subject = Input.Subject, Headline = Input.Headline, Body = Input.Body, PhoneTitle = Input.PhoneTitle, PhoneText = Input.PhoneText,
+        AlsoPhones = Input.AlsoPhones
+    };
+
     private async Task<EmailDraft> DraftAsync()
     {
         // An unfinished discount is left out until it makes sense.
@@ -250,7 +267,7 @@ public class SeasonModel(
         }
 
         List<Product> bakes = promo is null || promo.BakeIds.Count == 0 ? [] : await db.Products.AsNoTracking().Where(p => promo.BakeIds.Contains(p.Id)).ToListAsync();
-        return SeasonMessages.Draft(Season, Input.Subject, Input.Body, promo, bakes);
+        return SeasonMessages.Draft(Season, Words, promo, bakes);
     }
 
     private string TypedCode => (Input.Code ?? string.Empty).Trim().ToUpperInvariant();
@@ -322,6 +339,5 @@ public class SeasonModel(
         State = (await messages.StatesAsync())[Season.Key];
         SendsOnSave = await messages.WouldSendAsync(Season);
         Bakes = await db.Products.AsNoTracking().OrderBy(p => p.Name).ToListAsync();
-        AppIconUrl = (await theme.GetSavedAsync()).AppIconUrl(192);
     }
 }
