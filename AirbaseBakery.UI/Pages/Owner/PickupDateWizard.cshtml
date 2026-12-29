@@ -37,9 +37,13 @@
     return;
 }
 
-<form method="post" enctype="multipart/form-data" id="pickup-wizard-form" data-warn-unsaved data-preview="@Url.Page("/Owner/PickupDateWizard", "Preview")">
+<form method="post" enctype="multipart/form-data" id="pickup-wizard-form" data-warn-unsaved data-preview="@Url.Page("/Owner/PickupDateWizard", "Preview")"
+      data-has-changes="@(Model.AddingBakeFor is not null ? "true" : null)">
     <input type="hidden" asp-for="Input.Id"/>
-    <div asp-validation-summary="All" class="alert alert-danger mb-4" role="alert"></div>
+    @if (Model.AddingBakeFor is null)
+    {
+        <div asp-validation-summary="All" class="alert alert-danger mb-4" role="alert"></div>
+    }
 
     <section class="panel mb-4" aria-labelledby="day-heading">
         <h2 id="day-heading" class="h4 mb-3">Which day?</h2>
@@ -65,16 +69,6 @@
                     @(Model.Input.Date is { } chosen ? Format.LongDate(chosen) : "Pick a day")
                 </p>
                 <span asp-validation-for="Input.Date" class="text-danger small"></span>
-                @if (!Model.IsEditing && Model.QuickDateSuggestions.Count > 0)
-                {
-                    <p class="small text-muted mb-2" id="wiz-sooner">Or pick a free day sooner:</p>
-                    <div class="chip-row mb-4" role="group" aria-labelledby="wiz-sooner">
-                        @foreach (DateOnly day in Model.QuickDateSuggestions)
-                        {
-                            <button type="button" class="chip" data-pick-date="@Format.Iso(day)">@Format.ShortDate(day)</button>
-                        }
-                    </div>
-                }
                 <label class="form-label" for="wiz-start-time">Customers pick up between</label>
                 <div class="time-range">
                     <select class="form-select" asp-for="Input.StartTime" id="wiz-start-time" aria-label="Pickup starts">
@@ -94,15 +88,12 @@
                 <span asp-validation-for="Input.EndTime" class="text-danger small d-block"></span>
                 @if (!Model.IsEditing)
                 {
-                    <label class="form-label mt-4" asp-for="Input.RepeatWeeks">Do this every week?</label>
-                    <select class="form-select" asp-for="Input.RepeatWeeks">
-                        <option value="0">No, just this day</option>
-                        <option value="1">Yes, 2 weeks in a row</option>
-                        <option value="2">Yes, 3 weeks in a row</option>
-                        <option value="3">Yes, 4 weeks in a row</option>
-                        <option value="7">Yes, 8 weeks in a row</option>
-                        <option value="11">Yes, 12 weeks in a row</option>
-                    </select>
+                    <label class="form-label mt-4" asp-for="Input.WeeksInARow">How many weeks in a row?</label>
+                    <div class="d-flex align-items-center gap-3">
+                        <input class="form-control tabular-nums wiz-weeks" asp-for="Input.WeeksInARow" type="number" inputmode="numeric" min="1" max="@PickupDateWizardModel.MostWeeks" step="1"/>
+                        <span class="small text-muted" id="wiz-weeks-note" aria-live="polite">Just this day</span>
+                    </div>
+                    <span asp-validation-for="Input.WeeksInARow" class="text-danger small"></span>
                 }
             </div>
         </div>
@@ -138,23 +129,68 @@
             <span class="text-muted small" id="wizard-capacity-summary" aria-live="polite"></span>
         </div>
 
-        @if (Model.Requests.Waiting.Count > 0)
+        @if (Model.Requests.Wanted.Count > 0 || Model.CustomBakesAsked.Count > 0)
         {
-            <div class="alert alert-info mb-3">
-                <strong class="alert__title">Bake requests</strong>
-                @Model.Requests.People @(Model.Requests.People == 1 ? "customer has" : "customers have") asked for
-                @string.Join(", ", Model.Requests.Wanted.Select(w => $"{w.Name} ({w.Quantity})")).
-                @foreach (NextOrderRequest request in Model.Requests.Waiting.Where(r => !string.IsNullOrWhiteSpace(r.CustomBakeNotes)).Take(6))
-                {
-                    <div class="mt-1">Custom bake for @request.Name: “@request.CustomBakeNotes”</div>
-                }
-                @if (!Model.IsEditing)
-                {
-                    <div class="form-check mt-2 mb-0">
-                        <input class="form-check-input" asp-for="Input.ClearNextOrderTally"/>
-                        <label class="form-check-label small" asp-for="Input.ClearNextOrderTally">Clear these requests once this date is open</label>
-                    </div>
-                }
+            <div class="ruled-card wiz-requests mb-3" id="bake-requests">
+                <div class="@(Model.Requests.Wanted.Count > 0 && Model.CustomBakesAsked.Count > 0 ? "ruled-card__halves" : null)">
+                    @if (Model.Requests.Wanted.Count > 0)
+                    {
+                        <section class="ruled-card__cell" aria-labelledby="wanted-heading">
+                            <h3 id="wanted-heading" class="h6 mb-2">Asked for from your catalog</h3>
+                            <partial name="Partials/_WantedBakes" model="Model.Requests.Wanted"/>
+                            @if (!Model.IsEditing)
+                            {
+                                <div class="form-check mt-3 mb-0">
+                                    <input class="form-check-input" asp-for="Input.ClearNextOrderTally"/>
+                                    <label class="form-check-label small" asp-for="Input.ClearNextOrderTally">Clear these once this date is open</label>
+                                </div>
+                            }
+                        </section>
+                    }
+                    @if (Model.CustomBakesAsked.Count > 0)
+                    {
+                        <section class="ruled-card__cell" aria-labelledby="custom-heading">
+                            <h3 id="custom-heading" class="h6 mb-2">Custom bakes</h3>
+                            <ul class="wiz-custom list-unstyled mb-0">
+                                @foreach (CustomRequest asked in Model.CustomBakesAsked)
+                                {
+                                    string box = $"Input.NewBakes[{asked.Id}]";
+                                    NewBakeInput? typed = Model.Input.NewBakes.GetValueOrDefault(asked.Id);
+                                    <li>
+                                        <strong>@asked.Name</strong>
+                                        <p class="mb-2 text-break preserve-linebreaks">@CustomRequestModel.WrittenPart(asked.Description).Item1</p>
+                                        @if (asked.CatalogProductId is { } addedId && catalogById.TryGetValue(addedId, out Product? added))
+                                        {
+                                            <p class="small text-muted mb-0">In your catalog as @added.Name.</p>
+                                        }
+                                        else
+                                        {
+                                            <details data-new-bake open="@(typed is not null && Model.AddingBakeFor == asked.Id)">
+                                                <summary>Add to catalog</summary>
+                                                <div class="wiz-custom__fields">
+                                                    <div>
+                                                        <label class="form-label" for="new-bake-name-@asked.Id">Name</label>
+                                                        <input class="form-control form-control-sm" id="new-bake-name-@asked.Id" name="@(box).Name" value="@typed?.Name" maxlength="200"/>
+                                                        @Html.ValidationMessage($"{box}.Name", new { @class = "text-danger small" })
+                                                    </div>
+                                                    <div>
+                                                        <label class="form-label" for="new-bake-price-@asked.Id">Price each ($)</label>
+                                                        <input class="form-control form-control-sm tabular-nums" id="new-bake-price-@asked.Id" name="@(box).StandardPrice" value="@Money(typed?.StandardPrice)"
+                                                               type="number" inputmode="decimal" step="0.01"/>
+                                                        @Html.ValidationMessage($"{box}.StandardPrice", new { @class = "text-danger small" })
+                                                    </div>
+                                                </div>
+                                                <button type="button" class="btn btn-outline-primary btn-sm mt-2"
+                                                        hx-post="@Url.Page("/Owner/PickupDateWizard", "AddBake", new { request = asked.Id })" hx-target="#pickup-wizard-form" hx-select="#pickup-wizard-form"
+                                                        hx-swap="outerHTML" hx-push-url="false">Add and put it on this date</button>
+                                            </details>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                </div>
             </div>
         }
 
@@ -188,9 +224,13 @@
                             {
                                 <span class="d-block"><span class="status-pill status-Requested">@wanted.Quantity requested</span></span>
                             }
+                            @if (Model.CustomBakesAsked.Any(r => r.CatalogProductId == product.Id))
+                            {
+                                <span class="d-block"><span class="status-pill status-Requested">Custom request</span></span>
+                            }
                             @if (product is { IsArchived: true, IsSeasonal: false })
                             {
-                                <span class="small d-block">Archived. Tick it to sell it just on this day.</span>
+                                <span class="small bake-pick__tick-hint">Archived. Tick it to sell it just on this day.</span>
                             }
                             <span data-wiz-off-season hidden><span class="small d-block">Out of season that day. Tick it to sell it like any other bake.</span></span>
                         </span>
@@ -200,7 +240,7 @@
                         <p class="bake-pick__photos">No photo, so customers see your logo and it's left off the homepage. <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add a photo</a></p>
                     }
                     <input type="hidden" name="Input.Products[@i].Selected" value="false"/>
-                    <details class="bake-pick__more" data-wiz-config open="@(hasErrors && pick.Selected)">
+                    <details class="bake-pick__more" data-wiz-config open="@(hasErrors && pick.Selected && Model.AddingBakeFor is null)">
                         <summary>Limit or sale <span class="text-accent fw-semibold" data-wiz-note></span></summary>
                         <div class="bake-pick__fields">
                             <label>

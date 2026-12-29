@@ -1206,8 +1206,8 @@ public class PickupDropsEmailsAndContactTests
             .Contain("Classic Roll")
             .And.Contain("lemon glaze");
         (await owner.GetStringAsync("/Owner/PickupDateWizard")).Should()
-            .Contain("Bake requests")
-            .And.Contain("Classic Roll (6)")
+            .Contain("Asked for from your catalog")
+            .And.Contain("Please bring back lemon glaze too!")
             .And.Contain("6 requested");
         int idea = await factory.QueryDbAsync(db => db.CustomRequests.Select(r => r.Id).SingleAsync());
         (await owner.GetStringAsync($"/Owner/CustomRequests?reviewId={idea}")).Should()

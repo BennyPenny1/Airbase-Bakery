@@ -82,27 +82,7 @@
 
         @if (Model.Tally.Wanted.Count > 0)
         {
-            <div class="table-responsive mb-4">
-                <table class="table table-sm align-middle mb-0 tabular-nums">
-                    <thead>
-                    <tr>
-                        <th scope="col">Bake</th>
-                        <th scope="col" class="text-end">Quantity</th>
-                        <th scope="col" class="text-end">People</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    @foreach (var row in Model.Tally.Wanted)
-                    {
-                        <tr>
-                            <th scope="row">@row.Name</th>
-                            <td class="text-end fw-bold">@row.Quantity</td>
-                            <td class="text-end">@row.People</td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
+            <div class="mb-4"><partial name="Partials/_WantedBakes" model="Model.Tally.Wanted"/></div>
         }
 
         @if (Model.Tally.Waiting.Count == 0)

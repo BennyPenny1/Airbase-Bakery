@@ -151,6 +151,43 @@ public class OwnerProductTests
     }
 
     [Test]
+    public async Task ACustomBakeGoesInTheCatalogAndOnTheDateWithoutLeavingThePage()
+    {
+        using var factory = new StoreFactory();
+        int id = await factory.SeedProductAsync("Tray roll", 300);
+        await factory.WithDbAsync(async db =>
+        {
+            db.CustomRequests.Add(new CustomRequest { Name = "Kim", Email = "kim@example.com", Description = "A lemon roll", CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        int request = await factory.QueryDbAsync(db => db.CustomRequests.Select(r => r.Id).SingleAsync());
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        const string wizard = "/Owner/PickupDateWizard";
+        (await owner.GetStringAsync(wizard)).Should().Contain("A lemon roll").And.Contain("Add to catalog");
+
+        Dictionary<string, string> form = new()
+        {
+            ["Input.Date"] = "2099-01-08", ["Input.Location"] = "The blue gate",
+            ["Input.Products[0].ProductId"] = $"{id}", [$"Input.NewBakes[{request}].Name"] = "tray ROLL"
+        };
+        string refused = await PostAsync();
+        refused.Should().Contain("is already in your catalog").And.Contain("Enter a price between").And.Contain("The blue gate");
+
+        (form[$"Input.NewBakes[{request}].Name"], form[$"Input.NewBakes[{request}].StandardPrice"]) = ("Lemon Roll", "4.50");
+        string added = await PostAsync();
+        added.Should().Contain("In your catalog as Lemon Roll.").And.Contain("The blue gate").And.NotContain("Add to catalog");
+        await PostAsync();
+
+        Product lemon = await factory.QueryDbAsync(db => db.Products.SingleAsync(p => p.Name == "Lemon Roll"));
+        (lemon.PriceCents, lemon.IsArchived).Should().Be((450, true));
+        added.Should().MatchRegex($"value=\"{lemon.Id}\" ?/>[\\s\\S]{{0,400}}checked=");
+        (await factory.QueryDbAsync(db => db.PickupDays.AnyAsync(d => d.Date == new DateOnly(2099, 1, 8)))).Should().BeFalse("the date isn't saved yet");
+
+        async Task<string> PostAsync() => System.Net.WebUtility.HtmlDecode(
+            await (await owner.PostFormAsync(wizard, form, $"{wizard}?handler=AddBake&request={request}")).Content.ReadAsStringAsync());
+    }
+
+    [Test]
     public async Task ADayOnlyOffersToKeepABulkPriceTheBakeHas()
     {
         using var factory = new StoreFactory();

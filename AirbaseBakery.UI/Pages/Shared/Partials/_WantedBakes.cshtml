@@ -1,0 +1,24 @@
+@* Which bakes people asked for in bake requests, how many, and who. *@
+@using AirbaseBakery.Core.Services
+@model IReadOnlyList<WantedBake>
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 tabular-nums">
+        <thead>
+        <tr>
+            <th scope="col">Bake</th>
+            <th scope="col" class="text-end">How many</th>
+            <th scope="col">Who</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (WantedBake bake in Model)
+        {
+            <tr>
+                <th scope="row">@bake.Name</th>
+                <td class="text-end fw-bold">@bake.Quantity</td>
+                <td>@string.Join(", ", bake.Who.Select(w => bake.People == 1 ? w.Name : $"{w.Name} ({w.Quantity})"))</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

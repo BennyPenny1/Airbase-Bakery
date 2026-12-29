@@ -20,6 +20,10 @@
     gap: 10px;
 }
 
+.day-side ::deep .wiz-weeks {
+    width: 6rem;
+}
+
 .chip-row {
     display: flex;
     flex-wrap: wrap;
@@ -48,6 +52,24 @@
     gap: 12px;
 }
 
+.wiz-requests {
+    scroll-margin-top: 90px;
+    font-size: 0.9375rem;
+}
+
+.wiz-custom li + li {
+    margin-top: var(--sp-3);
+    padding-top: var(--sp-3);
+    border-top: var(--hairline) solid var(--color-border-soft);
+}
+
+.wiz-custom__fields {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 12px;
+    padding-top: 8px;
+}
+
 .bake-pick {
     border: var(--hairline) solid var(--color-border-soft);
 }
@@ -60,6 +82,14 @@
 .bake-pick[data-off-season="true"]:not(.is-selected) {
     border-style: dashed;
     color: var(--color-muted);
+}
+
+.bake-pick__tick-hint {
+    display: block;
+}
+
+.bake-pick.is-selected .bake-pick__tick-hint {
+    display: none;
 }
 
 .bake-pick__photos {

@@ -60,7 +60,7 @@ public class PickupDatePlanningTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
         Dictionary<string, string> form = Form(first, rollId);
-        form["Input.RepeatWeeks"] = "3";
+        form["Input.WeeksInARow"] = "4";
         form["Input.OrderCutoffDate"] = first.AddDays(-2).ToString("yyyy-MM-dd");
         using HttpResponseMessage response = await owner.PostFormAsync(Wizard, form);
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);

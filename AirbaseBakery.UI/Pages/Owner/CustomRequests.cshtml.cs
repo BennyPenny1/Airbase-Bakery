@@ -69,13 +69,9 @@ public class CustomRequestsModel(
     public int ClosedCount { get; private set; }
     public BakeRequests Tally { get; private set; } = new([], []);
 
-    public class CatalogBakeInput
+    public class CatalogBakeInput : NewBakeInput
     {
         public int RequestId { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public decimal? StandardPrice { get; set; }
-        public decimal? BakeCost { get; set; }
-        public string? Description { get; set; }
     }
 
     public class QuoteOrderInput
@@ -135,37 +131,13 @@ public class CustomRequestsModel(
             return NotFound();
         }
 
-        string name = (CatalogInput.Name ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(name))
+        (Product? product, Dictionary<string, string> problems) = await CustomBakes.AddToCatalogAsync(db, req, CatalogInput, cancellationToken);
+        foreach ((string box, string problem) in problems)
         {
-            ModelState.AddModelError("CatalogInput.Name", "Enter a name for the custom bake.");
-        }
-        else if (name.Length > 200)
-        {
-            ModelState.AddModelError("CatalogInput.Name", "Bake name must be 200 characters or fewer.");
-        }
-        else if (name.ToLower() is var lowered && await db.Products.AnyAsync(p => p.Name.ToLower() == lowered, cancellationToken))
-        {
-            ModelState.AddModelError("CatalogInput.Name", $"{name} is already in your catalog. Choose it in the price below, or use a different name.");
+            ModelState.AddModelError($"CatalogInput.{box}", problem);
         }
 
-        if (CatalogInput.StandardPrice is null or < 0.50m or > 100000m)
-        {
-            ModelState.AddModelError("CatalogInput.StandardPrice", "Enter a standard price between $0.50 and $100,000.");
-        }
-
-        if (CatalogInput.BakeCost is < 0m or > 100000m)
-        {
-            ModelState.AddModelError("CatalogInput.BakeCost", "Enter a bake cost between $0 and $100,000, or leave blank.");
-        }
-
-        string description = (CatalogInput.Description ?? string.Empty).Trim();
-        if (description.Length > 4000)
-        {
-            ModelState.AddModelError("CatalogInput.Description", "Description must be 4,000 characters or fewer.");
-        }
-
-        if (!ModelState.IsValid)
+        if (product is null)
         {
             Tab = TabNew;
             ReviewId = req.Id;
@@ -174,24 +146,6 @@ public class CustomRequestsModel(
             InitializeQuoteFormOnly(req);
             return Page();
         }
-
-        var product = new Product
-        {
-            Name = name,
-            Description = description,
-            PriceCents = Format.Cents(CatalogInput.StandardPrice!.Value),
-            UnitCostCents = Format.Cents(CatalogInput.BakeCost),
-            CostFromRecipe = CatalogInput.BakeCost is null,
-            MinimumQuantity = 1,
-            IsAvailable = false,
-            IsFavorite = false
-        };
-
-        db.Products.Add(product);
-        await db.SaveChangesAsync(cancellationToken);
-
-        req.CatalogProductId = product.Id;
-        await db.SaveChangesAsync(cancellationToken);
 
         TempData.Success($"Added {product.Name}. Now set the price below.");
         return RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id, added = product.Id }, $"request-{req.Id}");

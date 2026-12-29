@@ -41,15 +41,22 @@ public class PickupDateWizardModel(
     /// <summary>When each season runs over the next year, so out-of-season bakes can be left out as the day changes.</summary>
     public IReadOnlyList<(DateOnly Start, DateOnly End, string Key)> SeasonRanges { get; private set; } = [];
 
-    public List<DateOnly> QuickDateSuggestions { get; private set; } = [];
     public DateOnly Today { get; private set; }
     public int SubscriberCount { get; private set; }
     public bool EmailConfigured => broadcast.IsEmailConfigured;
     public bool IsEditing => Input.Id.HasValue;
     public BakeRequests Requests { get; private set; } = new([], []);
 
+    /// <summary>Custom bakes people asked for that aren't answered yet.</summary>
+    public List<CustomRequest> CustomBakesAsked { get; private set; } = [];
+
+    /// <summary>The request whose bake was just added, or couldn't be.</summary>
+    public int? AddingBakeFor { get; private set; }
+
     /// <summary>People who already paid for the day being edited and still have to collect.</summary>
     public int PaidOrders { get; private set; }
+
+    public const int MostWeeks = 12;
 
     public class WizardInput
     {
@@ -80,9 +87,12 @@ public class PickupDateWizardModel(
         [Range(1, 5000, ErrorMessage = "How many you can make must be between 1 and 5000, or blank for no limit.")]
         public int? MaxTotalRolls { get; set; }
 
-        /// <summary>How many more weeks to open the same day, with the same setup.</summary>
-        [Range(0, 11)]
-        public int RepeatWeeks { get; set; }
+        /// <summary>How many weeks to open the same day, with the same setup. 1 is just this day.</summary>
+        [Range(1, MostWeeks, ErrorMessage = "Choose from 1 to 12 weeks in a row.")]
+        public int? WeeksInARow { get; set; } = 1;
+
+        /// <summary>What is typed to put each custom bake in the catalog, by request.</summary>
+        public Dictionary<int, NewBakeInput> NewBakes { get; set; } = [];
 
         [Required(ErrorMessage = "Say where customers pick up on this day.")]
         [StringLength(200)]
@@ -248,7 +258,13 @@ public class PickupDateWizardModel(
         DateOnly earliest = Today.AddDays(Math.Max(DefaultCutoffGap, await calendar.GetNoticeDaysAsync()));
         if (last is not { } day)
         {
-            return QuickDateSuggestions.Count > 0 ? QuickDateSuggestions.OrderBy(d => d.DayOfWeek != DayOfWeek.Saturday).First() : earliest.AddDays(DefaultCutoffGap);
+            DateOnly saturday = earliest > Today.AddDays(7) ? earliest : Today.AddDays(7);
+            while (saturday.DayOfWeek != DayOfWeek.Saturday || !IsFree(saturday))
+            {
+                saturday = saturday.AddDays(1);
+            }
+
+            return saturday;
         }
 
         do
@@ -319,6 +335,37 @@ public class PickupDateWizardModel(
         product.Amounts.Most(stock, perOrder) == 0 ? product.Amounts.InWords(stock, perOrder)
         : stock is { } made && OrderAmounts.InsteadOfTotal(made, [new(product.Amounts, perOrder, null)]) is { } instead ? $"Orders can't add up to {made}. Make {instead}."
         : null;
+
+    /// <summary>Puts a custom bake in the catalog and on this date, and keeps everything else that is typed. The date isn't saved yet.</summary>
+    public async Task<IActionResult> OnPostAddBakeAsync(int request)
+    {
+        // The rest of the form may be half filled in; don't complain about it until it is saved.
+        ModelState.Clear();
+        if (await db.CustomRequests.SingleOrDefaultAsync(r => r.Id == request && r.RequestType == CustomRequestTypes.CustomBake) is not { } asked)
+        {
+            return NotFound();
+        }
+
+        // Pressed twice, it is still one bake.
+        Product? bake = await db.Products.FindAsync(asked.CatalogProductId);
+        if (bake is null)
+        {
+            (bake, Dictionary<string, string> problems) = await CustomBakes.AddToCatalogAsync(db, asked, Input.NewBakes.GetValueOrDefault(request) ?? new NewBakeInput());
+            foreach ((string box, string problem) in problems)
+            {
+                ModelState.AddModelError($"Input.NewBakes[{request}].{box}", problem);
+            }
+        }
+
+        if (bake is not null && Input.Products.All(p => p.ProductId != bake.Id))
+        {
+            Input.Products.Add(NewSelection(bake, selected: true));
+        }
+
+        AddingBakeFor = request;
+        await LoadContextAsync(Input.Id);
+        return Page();
+    }
 
     /// <summary>Says under the day's total when the chosen bakes can't add up to it, while it is typed.</summary>
     public async Task<IActionResult> OnPostTotalAsync()
@@ -690,7 +737,7 @@ public class PickupDateWizardModel(
         PickupDay? first = null;
         var opened = new List<DateOnly>();
         var skipped = new List<DateOnly>();
-        for (int week = 0; week <= Input.RepeatWeeks; week++)
+        for (int week = 0; week < (Input.WeeksInARow ?? 1); week++)
         {
             DateOnly date = Input.Date!.Value.AddDays(week * 7);
             List<ProductSelectionInput> lineup = items
@@ -784,11 +831,6 @@ public class PickupDateWizardModel(
         }
 
         DaysOff = await calendar.UpcomingBlockedDatesAsync();
-        QuickDateSuggestions = Enumerable.Range(7, 36)
-            .Select(Today.AddDays)
-            .Where(day => day.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday && IsFree(day))
-            .Take(6)
-            .ToList();
         seasonDates = await calendar.GetSeasonsAsync();
         SeasonRanges = Seasons.All
             .SelectMany(season =>
@@ -801,5 +843,6 @@ public class PickupDateWizardModel(
         SubscriberCount = await broadcast.GetActiveSubscriberCountAsync();
 
         Requests = await BakeRequests.ForNextDateAsync(db);
+        CustomBakesAsked = await CustomBakes.Waiting(db, editingId).AsNoTracking().OrderBy(r => r.Id).ToListAsync();
     }
 }

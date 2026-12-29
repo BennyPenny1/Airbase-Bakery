@@ -24,6 +24,15 @@
         const form = document.getElementById("pickup-wizard-form");
         if (!form || form.dataset.ready) return;
         form.dataset.ready = "true";
+        if (form.dataset.hasChanges) window.markUnsaved(form);
+
+        // Enter while naming a custom bake adds that bake, instead of opening the date.
+        form.addEventListener("keydown", (event) => {
+            const fold = event.key === "Enter" && event.target.matches("input") && event.target.closest("[data-new-bake]");
+            if (!fold) return;
+            event.preventDefault();
+            fold.querySelector("button").click();
+        });
 
         const byId = (id) => document.getElementById(id);
         const board = byId("wizard-calendar");
@@ -160,10 +169,14 @@
             const shown = byId("wiz-published").checked;
             const emailing = byId("wiz-send-email").checked && byId("wiz-send-email").dataset.ready === "true";
             const hours = ["wiz-start-time", "wiz-end-time"].map((id) => byId(id).selectedOptions[0]?.textContent).join(" – ");
-            const weeks = Number(form.elements["Input.RepeatWeeks"]?.value || 0) + 1;
+            const weeks = wholeNumber(form.elements["Input.WeeksInARow"]) || 1;
 
             byId("wiz-selected-date-label").textContent = iso
                 ? words(iso, {weekday: "long", month: "long", day: "numeric", year: "numeric"}) : "Pick a day";
+            if (byId("wiz-weeks-note")) {
+                byId("wiz-weeks-note").textContent = weeks < 2 || !iso ? "Just this day"
+                    : `Every ${words(iso, {weekday: "long"})} until ${words(addDays(iso, 7 * (weeks - 1)), {month: "long", day: "numeric"})}`;
+            }
             byId("wizard-capacity-summary").textContent = plural(lineup.length, "bake") + " chosen";
             byId("wiz-refund-box").hidden = !byId("wiz-allow-refunds").checked;
             byId("wiz-refund-deadline").disabled = !byId("wiz-allow-refunds").checked;
@@ -179,7 +192,6 @@
                     shown ? emailing && "email goes out now" : "hidden from customers"
                 ].filter(Boolean).join(" · ");
             byId("wiz-submit-label").textContent = shown || editing ? buttonText : "Save for later";
-            form.querySelectorAll("[data-pick-date]").forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.pickDate === iso));
             form.querySelectorAll("[data-total]").forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.total === totalInput.value));
             paintDays();
             showEmail?.();
@@ -205,11 +217,6 @@
         }
 
         form.addEventListener("click", (event) => {
-            const day = event.target.closest("[data-pick-date]");
-            if (day) {
-                chooseDate(day.dataset.pickDate);
-                calendar?.gotoDate(day.dataset.pickDate);
-            }
             const amount = event.target.closest("[data-total]");
             if (amount) {
                 totalInput.value = amount.dataset.total;
@@ -246,6 +253,7 @@
         calendar?.render();
         if (dateInput.value) followSeason(dateInput.value, true);
         refresh();
+        if (form.dataset.hasChanges) byId("bake-requests").scrollIntoView({behavior: "instant"}); // back where a custom bake was being added
         showEmail = window.emailPreview(form, () => byId("wiz-send-email").checked && byId("wiz-email-builder").open);
     }
 
