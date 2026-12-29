@@ -10,13 +10,20 @@
     display: inline-block;
 }
 
-.contact-form-panel {
+/* The boxes share one inset, so their contents line up. */
+.contact-panel {
     background: var(--color-surface);
     color: var(--color-primary);
     border: var(--hairline) solid var(--color-primary);
-    border-radius: 0px;
-    box-shadow: none;
-    padding: clamp(22px, 3vw, 36px);
+    border-radius: var(--radius-none);
+    padding: clamp(20px, 3vw, 32px);
+}
+
+/* As tall as the boxes beside it: the message box takes the room. */
+.contact-form-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
 }
 
 .contact-form-lead {
@@ -51,11 +58,6 @@
 
 .contact-pickup-panel {
     background: var(--color-surface-tint);
-    color: var(--color-primary);
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: var(--radius-none);
-    box-shadow: none;
-    padding: clamp(20px, 3vw, 28px);
 }
 
 .contact-next-drop {
@@ -66,12 +68,12 @@
 }
 
 .contact-alerts-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4) var(--sp-6);
     background: var(--color-surface-brass);
-    color: var(--color-primary);
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: var(--radius-none);
-    box-shadow: none;
-    padding: clamp(20px, 3vw, 28px);
 }
 
 /* Common questions band */
