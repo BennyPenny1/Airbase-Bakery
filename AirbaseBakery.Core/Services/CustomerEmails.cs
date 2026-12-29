@@ -255,7 +255,8 @@ public static partial class CustomerEmails
             .Replace("{{Discount}}", discount, StringComparison.OrdinalIgnoreCase)
             .Replace("{{Expiry}}", expiry, StringComparison.OrdinalIgnoreCase);
 
-        const string replyToStop = "Don't want offers like this? Just reply and let us know.";
+        string why = promo.IsRestrictedToRecipients ? "I picked you for this offer." : "You're receiving this email because you signed up for news and offers from Airbase Bakery.";
+        const string replyToStop = "Don't want offers like this? Just reply and let me know.";
         string? unsubscribeUrl = string.IsNullOrWhiteSpace(recipient.UnsubscribeToken)
             ? null
             : $"{origin}/Unsubscribe?token={Uri.EscapeDataString(recipient.UnsubscribeToken)}";
@@ -267,13 +268,13 @@ public static partial class CustomerEmails
         return new EmailMessage(
             recipient.Email,
             Fill(subject),
-            $"{message}\n\nCode: {promo.Code}\n{PromoRules(promo, bakes)}\nShop: {shopUrl}\n\n" +
+            $"{message}\n\nCode: {promo.Code}\n{PromoRules(promo, bakes)}\nShop: {shopUrl}\n\n{why}\n" +
             (unsubscribeUrl is null ? replyToStop : $"Unsubscribe: {unsubscribeUrl}"),
             EmailLayout.Render(
                 look,
                 "A special offer for you",
                 html,
-                unsubscribeUrl is null ? EmailLayout.Encode(replyToStop) : EmailLayout.Link(unsubscribeUrl, "Unsubscribe")));
+                EmailLayout.Encode(why) + "<br/>" + (unsubscribeUrl is null ? EmailLayout.Encode(replyToStop) : EmailLayout.Link(unsubscribeUrl, "Unsubscribe"))));
     }
 
     /// <summary>An account email, such as a password reset. <paramref name="bodyHtml"/> is finished HTML.</summary>
@@ -305,7 +306,7 @@ public static partial class CustomerEmails
     public const string BackOnListSubject = "Want my emails again?";
 
     public static string BackOnListBody(string confirmUrl) =>
-        EmailLayout.Paragraph("Someone signed this address up for Airbase Bakery emails. You unsubscribed before, so I'm asking first. If it wasn't you, ignore this and nothing changes.") +
+        EmailLayout.Paragraph("Someone signed this address up for news and offers from Airbase Bakery. They're turned off for you right now, so I'm asking first. If it wasn't you, ignore this and nothing changes.") +
         EmailLayout.Button(confirmUrl, "Yes, email me again") +
         $"""<p style="margin:18px 0 0;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(confirmUrl)}</p>""";
 

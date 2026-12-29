@@ -135,7 +135,7 @@ public class CustomRequestModel(
         [StringLength(254)]
         public string Email { get; set; } = string.Empty;
 
-        [Display(Name = "Email me when ordering opens")]
+        [Display(Name = "Email me news and offers, like when ordering opens")]
         public bool EmailWhenOpen { get; set; }
 
         [Display(Name = "Requested pickup date")]

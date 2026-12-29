@@ -83,7 +83,7 @@ public sealed class PromoMailing(
     }
 
     /// <summary>
-    /// Everyone a code's email is for: everyone who signed up for emails, or the customers the owner chose. Those can be
+    /// Everyone a code's email is for: everyone who signed up for news and offers, or the customers the owner chose. Those can be
     /// people who never signed up, but not ones who unsubscribed.
     /// </summary>
     public async Task<List<PromoEmailRecipient>> TargetsAsync(PromoCode promo)

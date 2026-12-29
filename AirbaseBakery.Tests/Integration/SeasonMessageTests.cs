@@ -254,7 +254,7 @@ public class SeasonMessageTests
         await PostAsync(Form());
         clock.Now = FirstMorning;
         await TimerAsync();
-        email.Sent.Should().Contain(m => m.To == "kim@example.com" && m.Html!.Contains("because you signed up for emails from Airbase Bakery")).And.NotContain(m => m.To == "lee@example.com" && m.Subject.Contains("Christmas"));
+        email.Sent.Should().Contain(m => m.To == "kim@example.com" && m.Html!.Contains("because you signed up for news and offers from Airbase Bakery")).And.NotContain(m => m.To == "lee@example.com" && m.Subject.Contains("Christmas"));
     }
 
     [Test]

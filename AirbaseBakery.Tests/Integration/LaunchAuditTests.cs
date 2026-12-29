@@ -860,6 +860,42 @@ public class LaunchAuditTests
     }
 
     [Test]
+    public async Task APromoForChosenCustomersReachesThemWithoutSigningUp()
+    {
+        var email = new FakeEmail();
+        using var factory = new StoreFactory(emailDelivery: email);
+        await factory.SeedProductAsync(); // an offer waits until something can be ordered
+        foreach (string who in new[] { "said-no", "turned-off", "unsubscribed", "not-picked" })
+        {
+            await factory.CreateBrowser().PostFormAsync("/Identity/Account/Register", new Dictionary<string, string>
+            {
+                ["Input.FullName"] = "Lee", ["Input.Email"] = $"{who}@example.com", ["Input.Password"] = "Password123!", ["Input.ConfirmPassword"] = "Password123!",
+                ["Input.NotifyNewPickupDates"] = who is "said-no" or "not-picked" ? "false" : "true"
+            });
+        }
+
+        Dictionary<string, string> ids = await factory.QueryDbAsync(db => db.Users.ToDictionaryAsync(u => u.Email!, u => u.Id));
+        string token = await factory.QueryDbAsync(db => db.PickupSubscribers.Where(s => s.Email == "unsubscribed@example.com").Select(s => s.UnsubscribeToken).SingleAsync());
+        await RunAsync<PickupBroadcastService>(factory, async broadcast =>
+        {
+            await broadcast.SetUserSubscriptionAsync(ids["turned-off@example.com"], "turned-off@example.com", false);
+            await broadcast.UnsubscribeByTokenAsync(token);
+            (await broadcast.SubscribeAsync("turned-off@example.com")).IsSubscribed.Should().BeFalse("anyone could have typed it");
+        });
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        email.Sent.Clear();
+
+        await owner.PostFormAsync("/Owner/Promos", new Dictionary<string, string>
+        {
+            ["Input.Code"] = "THANKS10", ["Input.DiscountType"] = "percent", ["Input.Value"] = "10", ["Input.SendEmail"] = "true",
+            ["Input.RecipientUserIds[0]"] = ids["said-no@example.com"], ["Input.RecipientUserIds[1]"] = ids["turned-off@example.com"], ["Input.RecipientUserIds[2]"] = ids["unsubscribed@example.com"]
+        }, "/Owner/Promos?handler=Create");
+
+        email.Sent.Select(m => m.To).Should().BeEquivalentTo("said-no@example.com", "turned-off@example.com");
+        email.Sent.Should().OnlyContain(m => m.PlainText.Contains("I picked you for this offer.") && !m.PlainText.Contains("signed up"));
+    }
+
+    [Test]
     public async Task SigningUpSomeoneElseKeepsBothSubscriptionsApart()
     {
         using var factory = new StoreFactory();

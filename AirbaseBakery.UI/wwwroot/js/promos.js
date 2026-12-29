@@ -72,7 +72,7 @@
         if (!emailToggle) return;
         const later = start > data.today;
         emailHint.textContent = `Goes ${later ? `out the morning of ${day(start)} ` : ''}` +
-            (people ? 'only to the customers you chose.' : 'to everyone who signed up for emails.');
+            (people ? 'only to the customers you chose, even if they didn\'t sign up for news and offers.' : 'to everyone who signed up for news and offers.');
         if (!userEditedEmail) {
             const plain = typeSelect.value === 'percent' && !typeSelect.form.querySelector('input[name$=".BakeIds"]:checked');
             const tpl = !plain ? data.offer : people ? data.individual : data.everyone;

@@ -58,7 +58,7 @@ public sealed record CampaignSendResult(EmailCampaign Campaign, bool EmailConfig
     {
         get
         {
-            const string nobody = "Nobody has signed up for emails yet.";
+            const string nobody = "Nobody has signed up for news and offers yet.";
             string phones = Campaign.PhoneCount is > 0 and var seen ? $"{seen} {(seen == 1 ? "person" : "people")}" : string.Empty;
             return !EmailConfigured ? "Nothing was sent: email isn't set up yet. Ask whoever looks after the site to connect it."
                 : AlreadySent && Campaign.FailedCount == 0 ? "That email just went out, so it wasn't sent again."
@@ -105,8 +105,8 @@ public class PickupBroadcastService(
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
     /// <summary>
-    /// Puts an address on the list. One that unsubscribed stays off when anyone could have typed it: the answer then has
-    /// IsSubscribed off, and they have to confirm by email.
+    /// Puts an address on the list for news and offers. One that turned them off stays off when anyone could have typed it:
+    /// the answer then has IsSubscribed off, and they have to confirm by email.
     /// </summary>
     /// <param name="byOwner">The owner adds it, because they asked.</param>
     public async Task<PickupSubscriber> SubscribeAsync(
@@ -128,7 +128,7 @@ public class PickupBroadcastService(
 
         if (existing is not null)
         {
-            if (existing is { IsSubscribed: false, UnsubscribedAt: not null } && userId is null && !byOwner)
+            if (!existing.IsSubscribed && userId is null && !byOwner)
             {
                 return existing;
             }
@@ -163,6 +163,10 @@ public class PickupBroadcastService(
         return subscriber;
     }
 
+    /// <summary>
+    /// The news and offers switch in someone's account. Off only stops what goes to everyone. It isn't unsubscribing, so a
+    /// promo the owner picks them for still reaches them.
+    /// </summary>
     public async Task SetUserSubscriptionAsync(
         string userId,
         string email,
@@ -181,7 +185,7 @@ public class PickupBroadcastService(
 
         if (existing is null)
         {
-            // Remembered, so nobody can sign them up again by typing their address.
+            // Remembered, so nobody can sign them up by typing their address.
             db.PickupSubscribers.Add(existing = new PickupSubscriber
             {
                 Email = normalized, UnsubscribeToken = GenerateToken(), SubscribedAt = clock.GetUtcNow()
@@ -189,7 +193,6 @@ public class PickupBroadcastService(
         }
 
         existing.IsSubscribed = false;
-        existing.UnsubscribedAt = clock.GetUtcNow();
         existing.UserId = userId;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -634,7 +637,7 @@ public class PickupBroadcastService(
         body.Append(EmailLayout.Button(recipient.ActionUrl, draft.ActionLabel));
 
         string? footer = recipient.UnsubscribeUrl is not null
-            ? "You're receiving this email because you signed up for emails from Airbase Bakery.<br/>" + EmailLayout.Link(recipient.UnsubscribeUrl, "Unsubscribe")
+            ? "You're receiving this email because you signed up for news and offers from Airbase Bakery.<br/>" + EmailLayout.Link(recipient.UnsubscribeUrl, "Unsubscribe")
             : pickupDay is null ? null : EmailLayout.Encode(PaidOrderNote(pickupDay));
         return EmailLayout.Render(
             look,

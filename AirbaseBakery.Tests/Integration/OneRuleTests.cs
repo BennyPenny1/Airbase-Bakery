@@ -344,7 +344,7 @@ public class OneRuleTests
             }, "/Owner/Emails?handler=Preview");
 
         string html = System.Net.WebUtility.HtmlDecode(System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("html").GetString()!);
-        html.Should().Contain("Come by.").And.Contain("Front gate").And.Contain("Order by").And.Contain("Classic roll").And.Contain("you signed up for emails")
+        html.Should().Contain("Come by.").And.Contain("Front gate").And.Contain("Order by").And.Contain("Classic roll").And.Contain("you signed up for news and offers")
             .And.NotContain("per order").And.NotContain("Look for the blue car.", "finding the place comes with an order");
         html.Contains("24 available").Should().Be(newDate, "a bake without a limit says nothing about one");
         (await factory.QueryDbAsync(db => db.PickupDays.CountAsync())).Should().Be(1, "looking saves nothing");

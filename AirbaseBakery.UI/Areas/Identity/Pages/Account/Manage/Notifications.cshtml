@@ -17,7 +17,7 @@
 {
     <section class="account-pref-card" aria-labelledby="phone-heading">
         <h3 id="phone-heading" class="h6 mb-1">On your phone</h3>
-        <p class="small mb-3">Pickup reminders, changes to your pickup, messages from me, and new pickup dates and offers.</p>
+        <p class="small mb-3">Pickup reminders, changes to your pickup, messages from me, and news and offers.</p>
         <partial name="/Pages/Shared/Partials/_PhoneNotices.cshtml" model="Model.Devices"/>
     </section>
 }
@@ -47,9 +47,12 @@
         <div class="d-flex align-items-start justify-content-between gap-3">
             <div>
                 <label class="fw-bold d-block mb-1" for="manage-notify-toggle">
-                    Email me about new pickup dates and offers
+                    Email me news and offers
                 </label>
                 <div class="small">
+                    New pickup dates, season news and promos. Order emails, messages from me and offers I pick just for you come either way.
+                </div>
+                <div class="small mt-2">
                     Sent to: <strong>@Model.UserEmail</strong>
                 </div>
             </div>
@@ -64,7 +67,7 @@
         <div class="account-pref-card mb-4">
             <div class="d-flex align-items-start justify-content-between gap-3">
                 <div>
-                    <label class="fw-bold d-block mb-1" for="manage-news-toggle">Show new pickup dates and offers on my phone</label>
+                    <label class="fw-bold d-block mb-1" for="manage-news-toggle">Show news and offers on my phone</label>
                     <div class="small">Turn this off to only hear about your own orders and messages.</div>
                 </div>
                 <div class="form-check form-switch fs-4 mb-0 flex-shrink-0">
@@ -74,8 +77,5 @@
         </div>
     }
 
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-        <button type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Save</span></button>
-        <span class="small text-muted">Confirmations and changes to your orders are always emailed.</span>
-    </div>
+    <button type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Save</span></button>
 </form>

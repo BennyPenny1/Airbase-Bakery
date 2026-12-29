@@ -28,7 +28,7 @@
                 }
                 @if (!sub.IsSubscribed)
                 {
-                    <div class="small text-muted">Unsubscribed, so they get no emails</div>
+                    <div class="small text-muted">Unsubscribed. Still gets order emails and your messages</div>
                 }
             </td>
             <td class="text-nowrap tabular-nums">@Format.PlainDate(DateOnly.FromDateTime(Clock.Local(sub.SubscribedAt).DateTime))</td>
@@ -94,7 +94,7 @@
                 <legend class="form-label">Send to</legend>
                 <div class="form-check">
                     <input class="form-check-input" type="radio" asp-for="Compose.Audience" value="@CampaignAudiences.Subscribers" id="studio-to-subscribers"/>
-                    <label class="form-check-label" for="studio-to-subscribers">Everyone who signed up for emails</label>
+                    <label class="form-check-label" for="studio-to-subscribers">Everyone who signed up for news and offers</label>
                 </div>
                 <div class="form-check">
                     <input class="form-check-input" type="radio" asp-for="Compose.Audience" value="@CampaignAudiences.PaidCustomers" id="studio-to-paid"/>
@@ -220,8 +220,8 @@
 <div class="row g-4" id="subscribers">
     <div class="col-xl-6">
         <section class="panel h-100">
-            <h2 class="h5 mb-1">Who gets your emails (@Model.ActiveSubscriberCount)</h2>
-            <p class="small text-muted mb-3">People who asked to hear about new pickup dates.</p>
+            <h2 class="h5 mb-1">Signed up for news and offers (@Model.ActiveSubscriberCount)</h2>
+            <p class="small text-muted mb-3">They get your emails to everyone. Messages, and promos for customers you choose, reach people who never signed up too.</p>
 
             <form method="post" asp-page-handler="AddSubscriber" asp-fragment="subscribers" class="row g-2 mb-3">
                 <div class="col-12 col-sm-6">

@@ -268,7 +268,7 @@ public class EmailsModel(
         }
 
         await broadcast.SubscribeAsync(NewSubscriber.Email, userId: null, name: NewSubscriber.Name, byOwner: true);
-        TempData.Success($"Added {NewSubscriber.Email.Trim()} to your email list.");
+        TempData.Success($"Added {NewSubscriber.Email.Trim()} to news and offers.");
         return RedirectToPage(null, null, null, "subscribers");
     }
 
@@ -279,7 +279,7 @@ public class EmailsModel(
         {
             // Kept as unsubscribed, so nobody can sign them up again by typing their address.
             await broadcast.UnsubscribeByTokenAsync(sub.UnsubscribeToken);
-            TempData.Success($"{sub.Email} won't get any more alerts or offers.");
+            TempData.Success($"{sub.Email} won't get any more news or offers.");
         }
 
         return RedirectToPage(null, null, null, "subscribers");
