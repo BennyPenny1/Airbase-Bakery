@@ -1,6 +1,6 @@
 .palette-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
     gap: 16px;
     margin: 0;
     padding: 0;
@@ -56,8 +56,19 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--sp-2);
+    gap: 6px;
     margin-top: auto;
+}
+
+/* Narrow enough for all four to share a line. */
+.palette-card__actions ::deep .btn {
+    padding-inline: 7px;
+}
+
+/* This panel is short enough to see whole, so its button doesn't follow along over the colors. */
+#colors-form .save-bar {
+    position: static;
+    padding-bottom: 0;
 }
 
 .color-token-list {
@@ -70,25 +81,6 @@
     gap: 14px;
     padding: 14px 0;
     border-bottom: var(--hairline) solid var(--color-primary);
-}
-
-.color-swatch-input {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: var(--hairline) solid var(--color-primary);
-    border-radius: 0px;
-    background: transparent;
-    cursor: pointer;
-    flex: none;
-}
-
-.color-hex-input {
-    width: 104px;
-    flex: none;
-    text-transform: uppercase;
-    font-family: var(--font-2);
-    font-weight: 600;
 }
 
 .color-note {

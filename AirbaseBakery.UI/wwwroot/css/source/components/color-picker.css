@@ -1,0 +1,111 @@
+/* A color to pick or type (_ColorPicker, color-picker.js). --picked is the color it shows.
+   The hsl() colors are the picker itself: every hue, and the white and black they fade to. */
+.color-picker {
+    display: flex;
+    flex: none;
+}
+
+.color-picker__open {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 0 var(--sp-3) 0 var(--sp-2);
+}
+
+.color-picker__chip,
+.color-picker__sample {
+    border: var(--hairline) solid var(--color-primary);
+    background: var(--picked);
+}
+
+.color-picker__chip {
+    width: 28px;
+    height: 28px;
+    outline: var(--hairline) solid var(--color-surface);
+}
+
+.color-picker .color-picker__code {
+    width: 7rem;
+    margin-left: calc(-1 * var(--hairline));
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.color-picker__tool {
+    display: grid;
+    gap: var(--sp-4);
+    margin-top: var(--sp-4);
+}
+
+.color-picker__square {
+    position: relative;
+    height: 200px;
+    border: var(--hairline) solid var(--color-primary);
+    background-image: linear-gradient(to top, hsl(0, 0%, 0%), transparent), linear-gradient(to right, hsl(0, 0%, 100%), hsl(var(--hue), 100%, 50%));
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.color-picker__square:focus-visible {
+    outline: 2px solid var(--color-secondary);
+    outline-offset: 2px;
+}
+
+.color-picker__spot {
+    position: absolute;
+    top: var(--down);
+    left: var(--across);
+    width: 20px;
+    height: 20px;
+    border: 2px solid hsl(0, 0%, 100%);
+    outline: var(--hairline) solid hsl(0, 0%, 0%);
+    background: var(--picked);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.color-picker__hue {
+    --hues: linear-gradient(to right, hsl(0, 100%, 50%), hsl(60, 100%, 50%), hsl(120, 100%, 50%), hsl(180, 100%, 50%), hsl(240, 100%, 50%), hsl(300, 100%, 50%), hsl(360, 100%, 50%));
+}
+
+.color-picker__hue::-webkit-slider-runnable-track {
+    height: 16px;
+    background: var(--hues);
+}
+
+.color-picker__hue::-moz-range-track {
+    height: 16px;
+    background: var(--hues);
+}
+
+.color-picker__hue::-webkit-slider-thumb {
+    height: 26px;
+    margin-top: -5px;
+    background: var(--color-surface);
+}
+
+.color-picker__hue::-moz-range-thumb {
+    height: 26px;
+    background: var(--color-surface);
+}
+
+.color-picker__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.6fr;
+}
+
+.color-picker__part {
+    display: grid;
+    grid-template-rows: auto 44px;
+    gap: var(--sp-1);
+    min-width: 0;
+    margin: 0;
+}
+
+.color-picker__part:last-child {
+    margin-left: var(--sp-4);
+}
+
+.color-picker__part + .color-picker__part > .color-picker__sample {
+    border-left: 0;
+}

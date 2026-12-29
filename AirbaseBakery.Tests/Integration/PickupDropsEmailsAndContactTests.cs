@@ -276,6 +276,61 @@ public class PickupDropsEmailsAndContactTests
     }
 
     [Test]
+    public async Task ThemeColorsCanBePickedOrTyped()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string html = await owner.GetStringAsync("/Owner/Theme");
+
+        foreach ((string field, string label, string color) in new[]
+                 {
+                     ("PrimaryColor", "Text color", SitePalette.Default.Primary),
+                     ("SurfaceColor", "Background color", SitePalette.Default.Surface),
+                     ("AccentColor", "Accent color", SitePalette.Default.Accent)
+                 })
+        {
+            html.Should().MatchRegex($"data-color-picker data-label=\"{label}\">\\s*<button type=\"button\"[^>]*style=\"--picked: {color}\"");
+            html.Should().MatchRegex($"<input type=\"text\"[^>]*name=\"Input\\.{field}\" value=\"{color}\"");
+        }
+
+        html.Should().Contain("/js/color-picker.");
+
+        // A color that was refused comes back in its box to be fixed, but never in the page's styles.
+        using HttpResponseMessage refused = await owner.PostFormAsync("/Owner/Theme", new Dictionary<string, string>
+        {
+            ["Input.PrimaryColor"] = "red;top:0", ["Input.SurfaceColor"] = "#FBF6EC", ["Input.AccentColor"] = "#A34E24"
+        }, "/Owner/Theme?handler=SaveColors");
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("value=\"red;top:0\"").And.NotContain("--picked: red");
+    }
+
+    [Test]
+    public async Task APaletteIsUsedStraightFromItsCard()
+    {
+        const string question = "Replace the colors on the site?";
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        string page = await owner.GetStringAsync("/Owner/Theme");
+        page.Should().Contain("aria-label=\"Use Maple on the site\"")
+            .And.NotContain("aria-label=\"Use Airbase on the site\"", "it is in use already")
+            .And.NotContain(question, "the colors in use are a palette, so nothing is lost");
+        await owner.PostFormAsync("/Owner/Theme", new Dictionary<string, string>(), "/Owner/Theme?handler=Use&key=maple");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("--color-primary:#3B2318");
+
+        // A palette that was adjusted and then used is nowhere else, so replacing it asks first, on its card and while trying one out.
+        await owner.PostFormAsync("/Owner/Theme", new Dictionary<string, string>
+        {
+            ["Input.PrimaryColor"] = "#3B2318", ["Input.SurfaceColor"] = "#FAF3E6", ["Input.AccentColor"] = "#8A3A0C"
+        }, "/Owner/Theme?handler=SaveColors");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("--color-secondary:#8A3A0C");
+        page = await owner.GetStringAsync("/Owner/Theme");
+        page.Should().Contain("aria-label=\"Use Maple on the site\"").And.Contain(question);
+        await owner.GetAsync("/theme-preview?palette=berry&returnUrl=/About");
+        (await owner.GetStringAsync("/About")).Should().Contain(question);
+    }
+
+    [Test]
     public async Task ThemeStudioTriesOutSavesAndResetsColors()
     {
         using var factory = new StoreFactory();
@@ -340,7 +395,7 @@ public class PickupDropsEmailsAndContactTests
             {
                 ["Input.PrimaryColor"] = text, ["Input.SurfaceColor"] = "#FBF6EC", ["Input.AccentColor"] = "#A34E24"
             },
-            "/Owner/Theme?handler=Save");
+            "/Owner/Theme?handler=SaveColors");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, "the form is shown again");
         (await factory.QueryDbAsync(db => db.SiteThemes.CountAsync())).Should().Be(0);

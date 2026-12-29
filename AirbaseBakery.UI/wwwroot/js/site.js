@@ -213,6 +213,7 @@
     }
 
     // The one pop-up for questions and warnings. Title: a short question. Text: what happens, if it isn't obvious.
+    // Content: an element with more in it, such as the color picker. Gives back the box.
     // Each action is {label, primary, danger, run} or {label, primary, danger, href}. Danger is for what deletes or cancels.
     window.askBakery = function (question) {
         var box = document.createElement("dialog");
@@ -239,6 +240,7 @@
             });
             box.append(list);
         }
+        if (question.content) box.append(question.content);
         var actions = document.createElement("div");
         actions.className = "ask__actions";
         question.actions.concat({label: question.cancel || "Never mind"}).forEach(function (action) {
@@ -262,16 +264,23 @@
             actions.append(button);
         });
         box.append(actions);
-        box.addEventListener("click", function (event) {
+        function isOutside(event) {
             var edge = box.getBoundingClientRect();
-            var outside = event.clientX < edge.left || event.clientX > edge.right || event.clientY < edge.top || event.clientY > edge.bottom;
-            if (event.target === box && outside) box.close();
+            return event.target === box &&
+                (event.clientX < edge.left || event.clientX > edge.right || event.clientY < edge.top || event.clientY > edge.bottom);
+        }
+        // A drag that starts in the box and ends outside it doesn't close it.
+        var pressedOutside = false;
+        box.addEventListener("pointerdown", function (event) { pressedOutside = isOutside(event); });
+        box.addEventListener("click", function (event) {
+            if (pressedOutside && isOutside(event)) box.close();
         });
         box.addEventListener("close", function () {
             box.remove();
         });
         document.body.append(box);
         box.showModal();
+        return box;
     };
 
     // A double click must not send a form twice.
@@ -306,12 +315,12 @@
             return form !== except && form._unsaved;
         });
     }
-    function askToLeave(go) {
+    function askToLeave(go, savesAPart) {
         window.askBakery({
-            title: "Leave without saving?",
-            text: "Your changes on this page haven't been saved.",
+            title: savesAPart ? "Save only this part?" : "Leave without saving?",
+            text: savesAPart ? "You'd lose your other changes on this page." : "Your changes on this page haven't been saved.",
             actions: [{
-                label: "Leave", danger: true, run: function () {
+                label: savesAPart ? "Save only this" : "Leave", danger: true, run: function () {
                     document.querySelectorAll("form[data-warn-unsaved]").forEach(function (form) { form._unsaved = false; });
                     go();
                 }
@@ -342,7 +351,7 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         window.formNotSentYet(form);
-        askToLeave(function () { form.requestSubmit(submitter); });
+        askToLeave(function () { form.requestSubmit(submitter); }, form.hasAttribute("data-warn-unsaved"));
     }, true);
     document.addEventListener("submit", function (event) {
         // Once every other check has let it through.

@@ -20,6 +20,16 @@ public class PageStylesTests
     }
 
     [Test]
+    public void ColorsAreChosenWithTheSharedPicker()
+    {
+        string pages = Path.Combine(SourceTree.Website(), "Pages");
+        Directory.EnumerateFiles(pages, "*.cshtml", SearchOption.AllDirectories)
+            .Where(file => File.ReadAllText(file).Contains("type=\"color\"", StringComparison.OrdinalIgnoreCase))
+            .Select(file => Path.GetRelativePath(pages, file))
+            .Should().BeEmpty("DESIGN.md: a color is chosen with Partials/_ColorPicker");
+    }
+
+    [Test]
     public void NoPageKeepsStylesInItsHead()
     {
         string pages = Path.Combine(SourceTree.Website(), "Pages");

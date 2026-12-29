@@ -22,6 +22,13 @@ public class ThemeModel(
 
     public ResolvedTheme CurrentTheme { get; private set; } = null!;
     public IReadOnlyList<SitePalette> Palettes { get; private set; } = [];
+
+    /// <summary>Asked before a palette replaces the colors on the site, if they would be lost.</summary>
+    public string? ReplaceQuestion { get; private set; }
+
+    /// <summary>The problem to show is with the logos, not the colors.</summary>
+    public bool LogosRefused { get; private set; }
+
     public string PhotoSizeLimit => images.SizeLimit;
     public DateOnly Today => calendar.Today;
     public bool IsInUse(SitePalette palette) => palette.LooksLike(CurrentTheme.Palette);
@@ -60,17 +67,26 @@ public class ThemeModel(
     public async Task OnGetAsync()
     {
         await LoadStateAsync();
-        Input = new ThemeInput
-        {
-            PrimaryColor = CurrentTheme.Palette.Primary,
-            SurfaceColor = CurrentTheme.Palette.Surface,
-            AccentColor = CurrentTheme.Palette.Accent
-        };
+        ShowSavedColors();
     }
 
-    public async Task<IActionResult> OnPostSaveAsync()
+    public async Task<IActionResult> OnPostSaveColorsAsync()
     {
         ValidateColors();
+        if (!ModelState.IsValid)
+        {
+            return await ShowAgainAsync();
+        }
+
+        Apply(await GetOrCreateThemeAsync(), Input.ToPalette());
+        await db.SaveChangesAsync();
+        StopTryingOut();
+        TempData.Success("Your colors are live on the site.");
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostSaveLogosAsync()
+    {
         string? newLogo = await TryUploadAsync(Input.LogoFile, "Input.LogoFile");
         string? newWide = await TryUploadAsync(Input.WideLogoFile, "Input.WideLogoFile");
         string? newFavicon = await TryUploadAsync(Input.FaviconFile, "Input.FaviconFile");
@@ -86,11 +102,13 @@ public class ThemeModel(
                 }
             }
 
-            return await ShowAgainAsync();
+            LogosRefused = true;
+            await LoadStateAsync();
+            ShowSavedColors();
+            return Page();
         }
 
         SiteTheme theme = await GetOrCreateThemeAsync();
-        Apply(theme, Input.ToPalette());
         string?[] before = PicturesOf(theme);
         theme.LogoImagePath = newLogo ?? (Input.RemoveLogo ? null : theme.LogoImagePath);
         theme.WideLogoImagePath = newWide ?? (Input.RemoveWideLogo ? null : theme.WideLogoImagePath);
@@ -98,8 +116,7 @@ public class ThemeModel(
         await db.SaveChangesAsync();
         await DeleteAllAsync([.. before.Except(PicturesOf(theme))]);
 
-        StopTryingOut();
-        TempData.Success("Your colors and logos are live on the site.");
+        TempData.Success("Your logos are live on the site.");
         return RedirectToPage();
     }
 
@@ -152,8 +169,7 @@ public class ThemeModel(
         saved.SurfaceColor = colors.Surface;
         saved.AccentColor = colors.Accent;
         await db.SaveChangesAsync();
-        TempData.Success($"Saved \u201c{name}\u201d to your palettes. The site hasn't changed yet." +
-                         (Request.Form.Files.Any(f => f.Length > 0) ? " The new logo wasn't saved, so please choose it again." : string.Empty));
+        TempData.Success($"Saved \u201c{name}\u201d to your palettes. The site hasn't changed yet.");
         return RedirectToPage();
     }
 
@@ -191,8 +207,16 @@ public class ThemeModel(
         return Page();
     }
 
+    private void ShowSavedColors()
+    {
+        Input.PrimaryColor = CurrentTheme.Palette.Primary;
+        Input.SurfaceColor = CurrentTheme.Palette.Surface;
+        Input.AccentColor = CurrentTheme.Palette.Accent;
+    }
+
     private async Task LoadStateAsync()
     {
+        ReplaceQuestion = await themeReader.ReplaceQuestionAsync();
         CurrentTheme = await themeReader.GetSavedAsync();
         Palettes = await themeReader.GetPalettesAsync();
     }

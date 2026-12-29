@@ -118,6 +118,15 @@ public sealed class SiteThemeReader(
     public async Task<SitePalette?> FindPaletteAsync(string? key, CancellationToken cancellationToken = default) =>
         (await GetPalettesAsync(cancellationToken)).FirstOrDefault(p => p.Key == key);
 
+    /// <summary>What to ask before a palette replaces the saved colors. Null when they are in a palette, so nothing is lost.</summary>
+    public async Task<string?> ReplaceQuestionAsync(CancellationToken cancellationToken = default)
+    {
+        SitePalette current = (await GetSavedAsync(cancellationToken)).Palette;
+        return (await GetPalettesAsync(cancellationToken)).Any(p => p.LooksLike(current))
+            ? null
+            : "Replace the colors on the site? They aren't saved as a palette, so you'd lose them.";
+    }
+
     private ResolvedTheme Resolve(SiteTheme? custom)
     {
         SitePalette palette = SiteTheme.PaletteOf(custom);
