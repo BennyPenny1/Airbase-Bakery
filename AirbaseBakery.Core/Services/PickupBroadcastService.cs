@@ -656,8 +656,8 @@ public class PickupBroadcastService(
 
         if (pickupDay is not null && draft.ShowMenu && pickupDay.Items.Count > 0)
         {
-            body.Append(EmailLayout.Subheading("On the lineup", SharedLimit(pickupDay)));
-            body.Append(EmailLayout.Table(pickupDay.Items.Select(i => MenuRow(i, pickupDay))));
+            body.Append(EmailLayout.Subheading("On the lineup", HowMuch(pickupDay)));
+            body.Append(EmailLayout.Table(pickupDay.Items.Select(MenuRow)));
         }
 
         body.Append(EmailLayout.Button(recipient.ActionUrl, draft.ActionLabel));
@@ -697,24 +697,36 @@ public class PickupBroadcastService(
         return facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
     }
 
-    /// <summary>The day's own total, which every bake counts toward. Null when there is none, or only one bake to count.</summary>
-    private static string? SharedLimit(PickupDaySnapshot day) =>
-        day is { PickupDay.MaxTotalRolls: not null, Items.Count: > 1, TotalRemaining: > 0 and var left } ? $"{left} available in total, across all bakes" : null;
-
-    private static (string Label, string Value) MenuRow(PickupDayItemSnapshot item, PickupDaySnapshot day)
+    /// <summary>How much there is, said once for the whole lineup. Null when nothing is limited.</summary>
+    private static string? HowMuch(PickupDaySnapshot day)
     {
-        string price = $"{Format.Money(item.EffectiveUnitPriceCents)} each";
-        return (string.Join("\n", new[] { item.Product.Name, Limits(item, day) }.Where(line => line.Length > 0)),
-            item.IsOnSale ? $"Sale {price} (was {Format.Money(item.Product.PriceCents)})" : price);
+        if (day.Items is [var only])
+        {
+            return only is { IsSoldOut: false, RemainingStock: { } some } ? $"{some} available" : null;
+        }
+
+        int? total = day.PickupDay.MaxTotalRolls is null ? null : day.TotalRemaining;
+        bool someHaveLess = day.Items.Any(i => i.Item.StockLimit is not null && !i.IsSoldOut && (total is null || i.RemainingStock < total));
+        return (total > 0, someHaveLess) switch
+        {
+            (true, true) => $"{total} available in total. Certain bakes may be more limited.",
+            (true, false) => $"{total} available in total.",
+            (false, true) => "Certain bakes may be limited.",
+            _ => null
+        };
     }
 
-    /// <summary>What limits this bake itself: "7 available · max 6 per order". The day's total isn't its own, so that is said once above.</summary>
-    private static string Limits(PickupDayItemSnapshot item, PickupDaySnapshot day) => item.IsSoldOut ? "Sold out" : string.Join(" · ", new[]
+    private static (string Label, string Value) MenuRow(PickupDayItemSnapshot item)
     {
-        item.RemainingStock is { } left && (item.Item.StockLimit is not null || SharedLimit(day) is null) ? $"{left} available" : null,
-        item.Product.Amounts.Note,
-        item.MostPerOrder is { } most ? $"max {most} per order" : null
-    }.Where(part => part is not null));
+        string price = $"{Format.Money(item.EffectiveUnitPriceCents)} each";
+        string rules = item.IsSoldOut ? "Sold out" : string.Join(" · ", new[]
+        {
+            item.Product.Amounts.Note,
+            item.MostPerOrder is { } most ? $"max {most} per order" : null
+        }.Where(part => part is not null));
+        return (rules.Length == 0 ? item.Product.Name : $"{item.Product.Name}\n{rules}",
+            item.IsOnSale ? $"Sale {price} (was {Format.Money(item.Product.PriceCents)})" : price);
+    }
 
     private static string BuildEmailPlainText(
         EmailDraft draft,
@@ -750,12 +762,12 @@ public class PickupBroadcastService(
         if (pickupDay is not null && draft.ShowMenu && pickupDay.Items.Count > 0)
         {
             lines.Add("On the lineup");
-            if (SharedLimit(pickupDay) is { } shared)
+            if (HowMuch(pickupDay) is { } amount)
             {
-                lines.Add(shared);
+                lines.Add(amount);
             }
 
-            lines.AddRange(pickupDay.Items.Select(item => MenuRow(item, pickupDay)).Select(row => $"- {row.Label.Replace("\n", " · ")}: {row.Value}"));
+            lines.AddRange(pickupDay.Items.Select(MenuRow).Select(row => $"- {row.Label.Replace("\n", " · ")}: {row.Value}"));
             lines.Add(string.Empty);
         }
 

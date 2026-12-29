@@ -46,7 +46,7 @@ public class PickupDatePlanningTests
     }
 
     [Test]
-    public async Task TheEmailSaysADaysTotalOnceAndOnlyABakesOwnLimitBesideIt()
+    public async Task TheEmailSaysHowMuchThereIsOnceForTheWholeLineup()
     {
         using var factory = new StoreFactory();
         int classic = await factory.SeedProductAsync("Classic Roll", 500, schedule: false), velvet = await factory.SeedProductAsync("Red Velvet", 500, schedule: false);
@@ -59,7 +59,7 @@ public class PickupDatePlanningTests
         using HttpResponseMessage answer = await owner.PostFormAsync(Wizard, form, $"{Wizard}?handler=Preview");
         string html = System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("html").GetString()!;
 
-        html.Should().Contain("72 available in total, across all bakes").And.Contain("7 available<").And.NotContain("72 available<");
+        html.Should().Contain("72 available in total. Certain bakes may be more limited.").And.NotContain("7 available");
     }
 
     [Test]
