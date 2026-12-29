@@ -20,17 +20,13 @@
             </form>
         </div>
     </section>
+    <partial name="_AiCan"/>
 }
 else
 {
     <section class="panel mb-4 d-print-none" aria-labelledby="ai-heading">
         <h2 id="ai-heading" class="h5 mb-2">Let AI do the typing</h2>
-        <ul class="ps-3 mb-0">
-            <li>Fills in a recipe from text or a photo</li>
-            <li>Works out allergens and the ingredients list from a bake's recipe</li>
-            <li>Splits a long recipe into dough, filling, icing and topping</li>
-            <li>Reads ingredient prices off a receipt</li>
-        </ul>
+        <partial name="_AiCan"/>
         <partial name="_AiSetupForm" model="form"/>
     </section>
 }

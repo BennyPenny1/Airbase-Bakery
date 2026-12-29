@@ -160,11 +160,9 @@
 
         @if (ViewData["FullWidth"] is true)
         {
-            @if (!isOwnerArea && (TempData.ContainsKey(StatusMessage.SuccessKey) || TempData.ContainsKey(StatusMessage.ErrorKey)))
+            @if (!isOwnerArea) // the owner's layout has it
             {
-                <div class="full-width-message">
-                    <partial name="/Pages/Shared/_StatusMessage.cshtml"/>
-                </div>
+                <partial name="/Pages/Shared/_StatusMessage.cshtml"/>
             }
             @RenderBody()
         }

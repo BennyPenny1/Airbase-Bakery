@@ -2,8 +2,8 @@
 @model AiSetupModel
 @{
     ViewData["Title"] = "AI helper";
-    ViewData["OwnerBackUrl"] = Url.Page("/Owner/Planner");
-    ViewData["OwnerBackText"] = "Back to bake list";
+    ViewData["OwnerBackUrl"] = Model.Setup.ReturnUrl ?? Url.Page("/Account/Manage/Index", new { area = "Identity" });
+    ViewData["OwnerBackText"] = Model.Setup.ReturnUrl is null ? "Account settings" : "Back";
 }
 <partial name="_OwnerNav"/>
 

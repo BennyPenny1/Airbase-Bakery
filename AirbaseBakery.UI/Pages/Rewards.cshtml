@@ -11,7 +11,15 @@
     int toGo = next is null ? 0 : Math.Max(0, next.Points - Model.Balance.Ready);
 }
 
-<h1 class="m-text-2 mb-4 text-break">@club.Name</h1>
+@if (Model.SignedIn)
+{
+    <partial name="Partials/_AccountHeader" model='new AccountHeader("Rewards")'/>
+    <h2 class="h3 mb-3 text-break">@club.Name</h2>
+}
+else
+{
+    <h1 class="m-text-2 mb-4 text-break">@club.Name</h1>
+}
 
 @if (club.IsOn)
 {

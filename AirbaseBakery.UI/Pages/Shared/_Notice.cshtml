@@ -1,6 +1,7 @@
-@* A notice that can be closed. The words are in `Text`; a problem is red. *@
+@* The box at the top right that says how something went. The words are in `Text`. A problem is cinnamon and stays until it is closed;
+   anything else closes by itself (site.js). *@
 @model (string Text, bool IsProblem)
-<div class="alert @(Model.IsProblem ? "alert-danger" : "alert-success") alert-dismissible fade show ok-status-alert" role="@(Model.IsProblem ? "alert" : "status")">
-    <div>@Model.Text</div>
-    <button type="button" class="close-x" data-bs-dismiss="alert" aria-label="Close"><icon name="close" size="16"/></button>
+<div class="pop-note @(Model.IsProblem ? "pop-note--problem" : null)" data-pop-note role="@(Model.IsProblem ? "alert" : "status")">
+    <div class="pop-note__text">@Model.Text</div>
+    <button type="button" class="close-x" data-pop-note-close aria-label="Close"><icon name="close" size="16"/></button>
 </div>

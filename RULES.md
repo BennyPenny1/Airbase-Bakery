@@ -48,6 +48,8 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - The first-order extra goes only to someone's first paid order ever, guest orders with the same email included. Someone who ordered before the program was turned on doesn't get it.
 - Rewards already taken never expire, and still work when the program is off.
 
+- Every sale keeps the price and the cost it was made with, on the website and for payments the owner records. Changing a bake's price, cost, recipe or ingredient prices never changes past sales. Only the owner can, by typing another cost on that one sale.
+
 ## Cancelling and refunds
 
 `StripeRefunds`, `PickupPlaces`

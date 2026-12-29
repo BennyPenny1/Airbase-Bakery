@@ -9,11 +9,11 @@
         <h3 class="recipe-paste__title h5">AI helper @if (!Model.CanReadPhotos) {<span class="m-badge">Off</span>}</h3>
         @if (Model.CanReadPhotos)
         {
-            <p class="small mb-3">Fills in the recipe from text or a photo@(Model.Bake is null ? null : ", then the allergens and ingredients list"). AI can get things wrong, so check it before you save.</p>
+            <p class="small mb-3">Fills in the recipe from text or a photo. Check it before you save.</p>
         }
         else
         {
-            <p class="small mb-3"><partial name="_TurnOnAi"/> to use photos@(Model.Bake is null ? null : ", fill in allergens") and read messier recipes. Pasting a simple one works without it.</p>
+            <p class="small mb-3"><partial name="_TurnOnAi"/> to fill in the recipe from a photo. Pasting a simple one works without it.</p>
         }
         <div class="recipe-prompt">
             <textarea rows="3" aria-label="@(Model.CanReadPhotos ? "Message to the AI helper" : "Recipe")" data-recipe-text

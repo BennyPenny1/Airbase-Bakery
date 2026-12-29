@@ -5,7 +5,6 @@
 }
 
 <h2 class="m-text-3 mb-3">About you</h2>
-<partial name="_StatusMessage" for="StatusMessage"/>
 <form id="profile-form" method="post">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
     <div class="row g-3 mb-4">
@@ -49,6 +48,20 @@
         </li>
     </ul>
 </section>
+
+@if (Model.HasAi is { } hasAi)
+{
+    <section class="border-top mt-4 pt-4" aria-labelledby="ai-heading">
+        <h2 id="ai-heading" class="m-text-3 mb-2">Baking tools</h2>
+        <ul class="account-rows">
+            <li>
+                <strong>AI helper</strong>
+                <span>@(hasAi ? "On" : "Off")</span>
+                <a class="btn btn-outline-primary btn-sm" asp-area="" asp-page="/Owner/AiSetup" aria-label="@(hasAi ? "Change" : "Set up") the AI helper">@(hasAi ? "Change" : "Set up")</a>
+            </li>
+        </ul>
+    </section>
+}
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial"/>

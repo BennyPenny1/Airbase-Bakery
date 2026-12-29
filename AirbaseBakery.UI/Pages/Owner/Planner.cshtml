@@ -47,9 +47,6 @@
             <span>Add a pickup date</span>
         </a>
     </section>
-    <div class="mt-4">
-        <partial name="_AiSetup" model="Model.Ai"/>
-    </div>
     return;
 }
 
@@ -405,11 +402,7 @@
 }
 
 <partial name="_NextStep" model="Model.Run"/>
-<div class="mt-5">
-    <partial name="_AiSetup" model="Model.Ai"/>
-</div>
 
 @section Scripts {
-    <script src="~/js/ai-setup.js" asp-append-version="true" defer></script>
     <script src="~/js/planner.js" asp-append-version="true" defer></script>
 }

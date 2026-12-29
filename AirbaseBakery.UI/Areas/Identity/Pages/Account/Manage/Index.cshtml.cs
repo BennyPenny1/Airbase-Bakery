@@ -1,6 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
+using AirbaseBakery.Core.Security;
+using AirbaseBakery.Core.Services;
+using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -14,14 +17,15 @@ public class IndexModel(
     UserManager<IdentityUser> userManager,
     SignInManager<IdentityUser> signInManager,
     StoreDbContext db,
+    AiHelper ai,
     TimeProvider clock) : PageModel
 {
 
-    [TempData]
-    public string? StatusMessage { get; set; }
-
     public string? Email { get; private set; }
     public bool HasTwoStep { get; private set; }
+
+    /// <summary>Whether the AI helper is on. Null for customers, who don't have it.</summary>
+    public bool? HasAi { get; private set; }
 
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -45,6 +49,7 @@ public class IndexModel(
             .FirstOrDefaultAsync(p => p.UserId == user.Id);
 
         (Email, HasTwoStep) = (user.Email, user.TwoFactorEnabled);
+        HasAi = User.IsInRole(Roles.Owner) ? await ai.IsOnAsync(HttpContext.RequestAborted) : null;
         Input = new InputModel
         {
             FullName = profile?.FullName ?? string.Empty,
@@ -103,13 +108,13 @@ public class IndexModel(
             IdentityResult setPhone = await userManager.UpdateAsync(user);
             if (!setPhone.Succeeded)
             {
-                StatusMessage = "Error: your phone number didn't save. Please try again.";
+                TempData.Error("Your phone number didn't save. Please try again.");
                 return RedirectToPage();
             }
         }
 
         await signInManager.RefreshSignInAsync(user);
-        StatusMessage = "Saved.";
+        TempData.Success("Saved.");
         return RedirectToPage();
     }
 }

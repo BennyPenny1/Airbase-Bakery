@@ -352,6 +352,60 @@ public class OwnerFinanceTests
     }
 
     [Test]
+    public async Task ANewPriceOrCostNeverChangesPastSales()
+    {
+        using var factory = new StoreFactory();
+        int rollId = await SeedRollAsync(factory);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.Orders.Add(new Order
+            {
+                CustomerId = "someone", PickupDate = new DateOnly(2099, 1, 1), PaymentStatus = PaymentStatuses.Paid,
+                CreatedAt = DateTimeOffset.UtcNow.AddDays(-1), PaidAt = DateTimeOffset.UtcNow.AddDays(-1),
+                Items = [new OrderItem { ProductId = rollId, ProductName = "Maple pecan roll", Quantity = 4, UnitPriceCents = 450, UnitCostCents = 100 }]
+            });
+            await db.SaveChangesAsync();
+        });
+        await AddPaymentAsync(owner, rollId);
+        (List<string> Bakes, List<string> Sales) before = await FiguresAsync();
+        before.Bakes.Should().ContainSingle().Which.Should().Contain("data-sales=\"5450\"").And.Contain("data-costs=\"1200\"");
+
+        Dictionary<string, string> form = new()
+        {
+            ["Input.Id"] = $"{rollId}", ["Input.Name"] = "Maple pecan roll", ["Input.Price"] = "9.00", ["Input.UnitCost"] = "3.00",
+            ["Input.MinimumQuantity"] = "1", ["Input.CostFromRecipe"] = "false"
+        };
+        await owner.PostFormAsync($"/Owner/ProductEdit?id={rollId}", form);
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).Should().Match<Product>(p => p.PriceCents == 900 && p.UnitCostCents == 300);
+        (await FiguresAsync()).Should().BeEquivalentTo(before, "the form's new price and cost are for new sales");
+
+        // The cost now comes from the recipe, and what an ingredient costs changes.
+        await factory.WithDbAsync(async db =>
+        {
+            Product roll = await db.Products.Include(p => p.RecipeIngredients).SingleAsync();
+            roll.CostFromRecipe = true;
+            roll.RecipeIngredients.Add(new ProductIngredient { Name = "Butter", Quantity = 1, PerRolls = 1, Unit = "lbs", Category = IngredientCategories.Dairy });
+            db.PantryItems.Add(new PantryItem { Name = "Butter", Unit = "lbs", Category = IngredientCategories.Dairy, PackageAmount = 1, PackageUnit = "lbs", PackagePriceCents = 700 });
+            await db.SaveChangesAsync();
+        });
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<Pantry>().UpdateCostsAsync();
+        }
+
+        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).UnitCostCents.Should().Be(700);
+        (await FiguresAsync()).Should().BeEquivalentTo(before, "ingredient prices are for new sales too");
+
+        async Task<(List<string>, List<string>)> FiguresAsync()
+        {
+            string page = await owner.GetStringAsync(Financials);
+            return (ProductRows(page),
+                LedgerRows(page).Select(r => string.Join(' ', Regex.Matches(r, @"\$[\d,.]+").Select(m => m.Value))).ToList());
+        }
+    }
+
+    [Test]
     public async Task OwnerCanCorrectAPaymentsUnitCost()
     {
         using var factory = new StoreFactory();

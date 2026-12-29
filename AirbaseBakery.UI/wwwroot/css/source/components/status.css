@@ -86,18 +86,48 @@
     box-shadow: none;
 }
 
-/* One that can be closed (_Notice). The X has its own place beside the words, so neither can cover or cut off the other. */
-.alert-dismissible {
+/* The box at the top right: a new message (_TopBar), and how something went (_Notice). Navy is good to know, cinnamon needs
+   attention. The X has its own place beside the words, so neither can cover or cut off the other. */
+.pop-note {
+    position: fixed;
+    z-index: 1070;
+    top: calc(var(--bar-height) + 10px);
+    right: clamp(16px, 3.4vw, 46px);
     display: flex;
     align-items: flex-start;
-    padding: 0;
+    width: min(20rem, calc(100vw - 32px));
+    border: var(--hairline) solid var(--color-primary);
+    outline: 2px solid var(--color-surface);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-family: var(--font-2);
+    font-size: 0.9375rem;
+    line-height: 1.5;
 }
 
-.alert-dismissible > :first-child {
+.pop-note[hidden] {
+    display: none;
+}
+
+.pop-note--problem {
+    border-color: var(--color-secondary);
+    background: var(--color-surface-brass);
+}
+
+.pop-note--problem .close-x {
+    color: var(--color-secondary);
+}
+
+.pop-note__text {
     flex: 1;
     min-width: 0;
-    padding: 14px 0 14px 18px;
+    padding: 12px 0 12px 16px;
     overflow-wrap: anywhere;
+}
+
+/* One box at a time: a new message waits until the other one is closed. */
+body:has([data-pop-note]) [data-reply] {
+    display: none;
 }
 
 /* The X of anything that can be closed: easy to tap, and always whole. */
@@ -143,20 +173,6 @@
 .alert-danger {
     --notice: var(--color-error);
     background: var(--color-error-bg);
-}
-
-/* The page opened further down than its message, so the message comes along (site.js). */
-.ok-status-alert:not(.is-floating) {
-    margin-bottom: 1.5rem;
-}
-
-.ok-status-alert.is-floating {
-    position: fixed;
-    z-index: 1070;
-    top: calc(var(--bar-height) + 12px);
-    right: 16px;
-    max-width: min(30rem, calc(100vw - 32px));
-    margin: 0;
 }
 
 .pass-head .status-pill {

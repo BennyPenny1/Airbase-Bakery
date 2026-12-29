@@ -67,10 +67,3 @@
     }
 }
 
-.full-width-message {
-    padding: 1rem var(--gutter);
-}
-
-.full-width-message .alert {
-    margin: 0;
-}

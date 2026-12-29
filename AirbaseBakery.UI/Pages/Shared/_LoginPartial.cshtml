@@ -2,13 +2,16 @@
 @using Microsoft.AspNetCore.Identity
 @inject SignInManager<IdentityUser> SignInManager
 @inject Attention Attention
+@inject AirbaseBakery.Core.Services.Loyalty Loyalty
 @{
     string? comeBack = ComeBack.Address(Context);
     bool isCustomer = SignInManager.IsSignedIn(User) && !User.IsInRole(Roles.Owner);
     int unread = 0;
+    bool hasRewards = false;
     try
     {
         unread = isCustomer ? (await Attention.GetAsync()).Messages : 0;
+        hasRewards = isCustomer && (await Loyalty.ProgramAsync()).IsOn;
     }
     catch
     {
@@ -26,6 +29,10 @@
                 {
                     <li><a class="dropdown-item" asp-area="" asp-page="/Orders">My orders</a></li>
                     <li><a class="dropdown-item" asp-area="" asp-page="/Messages/Index"><span>Messages</span>@if (unread > 0) {<span class="nav__alert tabular-nums ms-2"><span class="visually-hidden">, </span>@unread<span class="visually-hidden"> new</span></span>}</a></li>
+                    @if (hasRewards)
+                    {
+                        <li><a class="dropdown-item" asp-area="" asp-page="/Rewards">Rewards</a></li>
+                    }
                 }
                 <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Account settings</a></li>
                 <li><hr class="dropdown-divider"/></li>

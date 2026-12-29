@@ -103,6 +103,10 @@ public class LoyaltyTests
         await SetUpProgramAsync();
 
         (await kim.GetStringAsync("/")).Should().Contain("/Rewards").And.NotContain("Crumb Club", "the menu has room for one word");
+        const string menuLink = "m-text-4\" href=\"/Rewards\"";
+        (await kim.GetStringAsync("/Orders")).Should().MatchRegex("seg-btn[^>]*href=\"/Rewards\"", "a customer has it under Account").And.NotContain(menuLink);
+        (await kim.GetStringAsync("/Rewards")).Should().MatchRegex("seg-btn active[^>]*href=\"/Rewards\"");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain(menuLink, "a visitor has no account to find it in");
         Text(await factory.CreateBrowser().GetStringAsync("/Rewards")).Should().Contain("Every $1 you spend earns 10 crumbs").And.Contain("Join for free");
     }
 

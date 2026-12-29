@@ -257,20 +257,20 @@
     padding: 0 8px;
 }
 
-/* Beside the big words of the phone menu. */
-#nav .nav__phone-only .nav__alert {
+#nav .nav__account-link .nav__alert {
     display: inline-block;
-    margin-left: 0.75rem;
-    padding: 5px 8px 4px;
-    font-family: var(--font-2);
-    font-size: 0.875rem;
-    vertical-align: middle;
+    margin-left: 0.5rem;
+    letter-spacing: 0;
 }
 
-/* On a wide screen Account is at the top right. */
-@media (min-width: 1024px) {
-    #nav .nav__phone-only {
-        display: none;
+/* Beside the big words of the phone menu. */
+@media (max-width: 1023.98px) {
+    #nav .nav__account-link .nav__alert {
+        margin-left: 0.75rem;
+        padding: 5px 8px 4px;
+        font-family: var(--font-2);
+        font-size: 0.875rem;
+        vertical-align: middle;
     }
 }
 
@@ -278,14 +278,6 @@
 #nav .nav__reply {
     position: absolute;
     top: calc(100% + 10px);
-    right: clamp(16px, 3.4vw, 46px);
-    display: flex;
-    align-items: flex-start;
-    width: min(20rem, calc(100vw - 32px));
-    border: var(--hairline) solid var(--color-primary);
-    outline: 2px solid var(--color-surface);
-    background: var(--color-surface);
-    color: var(--color-primary);
 }
 
 #nav .nav__reply-link {
@@ -295,7 +287,7 @@
     min-width: 0;
     padding: 12px 0 14px 16px;
     color: inherit;
-    font-size: 0.9375rem;
+    font-size: inherit;
     text-decoration: none;
 }
 

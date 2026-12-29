@@ -47,7 +47,7 @@
     bool isPickupDates = path.StartsWith("/Owner/PickupDate", StringComparison.OrdinalIgnoreCase) ||
                          path.Equals("/Owner/Calendar", StringComparison.OrdinalIgnoreCase);
     bool isOrders = path.Equals("/Owner/Orders", StringComparison.OrdinalIgnoreCase);
-    string? prepare = CurrentExact("/Owner/Planner", "/Owner/Kitchen", "/Owner/Labels", "/Owner/VerifyOrder", "/Owner/AiSetup");
+    string? prepare = CurrentExact("/Owner/Planner", "/Owner/Kitchen", "/Owner/Labels", "/Owner/VerifyOrder");
     string? cookbook = new[] { "/Owner/Cookbook", "/Owner/RecipePart", "/Owner/BakeRecipe", "/Owner/IngredientPrices", "/Owner/RecipeCleanup", "/Owner/RecipeSplit" }.Select(Current).FirstOrDefault(c => c is not null);
     string? allOrders = isOrders ? "page" : null;
     bool isCustomRequests = path.Equals("/Owner/CustomRequests", StringComparison.OrdinalIgnoreCase);
@@ -176,14 +176,14 @@ else
             <li><a class="m-link m-text-4" asp-area="" asp-page="/CustomRequest" asp-route-reason="date" aria-current="@Current("/CustomRequest")">Requests</a></li>
             <li><a class="m-link m-text-4" asp-area="" asp-page="/About" aria-current="@Current("/About")">About</a></li>
             <li><a class="m-link m-text-4" asp-area="" asp-page="/Contact" aria-current="@Current("/Contact")">Contact</a></li>
-            @if (club.IsOn)
+            @if (club.IsOn && !isCustomer) // a customer has it under Account
             {
                 <li><a class="m-link m-text-4" asp-area="" asp-page="/Rewards" aria-current="@Current("/Rewards")">Rewards</a></li>
             }
             @if (isCustomer)
             {
-                @* Orders, messages and settings are tabs in there. On a wide screen it is at the top right instead. *@
-                <li class="nav__phone-only"><a class="m-link m-text-4" asp-area="" asp-page="/Orders" aria-current="@(Current("/Orders") ?? Current("/Messages") ?? Current("/Identity/Account/Manage"))"><span>Account</span>@if (waiting.Messages > 0) {<span class="nav__alert tabular-nums"><span class="visually-hidden">, </span>@waiting.Messages<span class="visually-hidden"> new</span></span>}</a></li>
+                @* Orders, messages, rewards and settings are tabs in there. *@
+                <li class="nav__account-link"><a class="m-link m-text-4" asp-area="" asp-page="/Orders" aria-current="@(Current("/Orders") ?? Current("/Messages") ?? Current("/Rewards") ?? Current("/Identity/Account/Manage"))"><span>Account</span>@if (waiting.Messages > 0) {<span class="nav__alert tabular-nums"><span class="visually-hidden">, </span>@waiting.Messages<span class="visually-hidden"> new</span></span>}</a></li>
             }
         </ul>
 

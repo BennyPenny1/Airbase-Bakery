@@ -35,6 +35,26 @@ public class AiHelperTests
     }
 
     [Test]
+    public async Task TheOwnerFindsTheAiHelperInAccountSettings()
+    {
+        await using var app = new StoreFactory();
+        const string account = "/Identity/Account/Manage";
+        using HttpClient owner = await app.CreateOwnerBrowserAsync();
+
+        (await owner.GetStringAsync(account)).Should().Contain("Set up the AI helper").And.Contain($"href=\"{Setup}\"");
+        (await owner.GetStringAsync("/Owner/Planner")).Should().NotContain("Let AI do the typing", "it has one place");
+        (await owner.GetStringAsync(Setup)).Should().Contain("Reads ingredient prices off a receipt").And.Contain("Account settings</a>");
+
+        using IServiceScope scope = app.Services.CreateScope();
+        await new FakeAi().TurnedOnAsync(scope);
+        (await owner.GetStringAsync(account)).Should().Contain("Change the AI helper");
+        (await owner.GetStringAsync(Setup)).Should().Contain("Reads ingredient prices off a receipt");
+
+        using HttpClient customer = await app.CreateCustomerBrowserAsync();
+        (await customer.GetStringAsync(account)).Should().NotContain("AI helper");
+    }
+
+    [Test]
     public async Task ARefusedKeySavesNothing()
     {
         await using var app = new StoreFactory();

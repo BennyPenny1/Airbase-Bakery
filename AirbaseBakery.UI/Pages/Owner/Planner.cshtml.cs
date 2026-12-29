@@ -14,7 +14,6 @@ public class PlannerModel(
     StoreCalendar calendar,
     PickupScheduleService schedule,
     Pantry pantry,
-    AiHelper ai,
     OrderNotifications notifications,
     PickupRuns runs,
     OrderCustomers customers) : PageModel
@@ -53,7 +52,6 @@ public class PlannerModel(
     [BindProperty(SupportsGet = true)]
     public DateOnly? Date { get; set; }
 
-    public AiSetupView Ai { get; private set; } = null!;
 
     /// <summary>How much of each dough, filling and icing the orders need.</summary>
     public IReadOnlyList<BakeTicket> Tickets { get; private set; } = [];
@@ -137,7 +135,6 @@ public class PlannerModel(
 
     public async Task OnGetAsync()
     {
-        Ai = await AiSetupModel.LoadAsync(ai, HttpContext.RequestAborted);
         Today = calendar.Today;
         List<PickupDaySnapshot> all = await schedule.GetAllPickupDaysAsync();
         // A custom order can be for a day that was never opened to everyone. It still has to be baked.

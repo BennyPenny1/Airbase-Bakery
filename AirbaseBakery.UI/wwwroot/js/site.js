@@ -40,7 +40,29 @@
         else showReply();
     })();
 
+    /* How something went (_Notice). Good news closes by itself once there was time to read it, but not while it is pointed at. */
+    function timeNotes() {
+        document.querySelectorAll("[data-pop-note]:not([data-timed]):not(.pop-note--problem)").forEach(function (note) {
+            var timer;
+            note.dataset.timed = "";
+            function stay() { clearTimeout(timer); }
+            function start() {
+                stay();
+                timer = setTimeout(function () { note.remove(); }, 5000 + note.textContent.trim().length * 60);
+            }
+            ["pointerenter", "focusin"].forEach(function (name) { note.addEventListener(name, stay); });
+            ["pointerleave", "focusout"].forEach(function (name) { note.addEventListener(name, start); });
+            start();
+        });
+    }
+
+    document.addEventListener("htmx:afterSettle", timeNotes);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", timeNotes);
+    else timeNotes();
+
     document.addEventListener("click", function (event) {
+        var close = event.target.closest("[data-pop-note-close]");
+        if (close) close.closest("[data-pop-note]").remove();
         if (event.target.closest("[data-print]")) window.print();
         if (event.target.matches("[data-select-all]")) event.target.select();
     });
@@ -653,15 +675,6 @@
             if (field) field.focus({preventScroll: true});
         }
         showWhatNeedsAttention();
-        // Wait for a jump to a #section, then bring the message along if it was left behind.
-        setTimeout(function () {
-            var message = document.querySelector(".ok-status-alert");
-            if (!message || message.getBoundingClientRect().bottom >= 68) return;
-            var height = document.documentElement.scrollHeight;
-            message.classList.add("is-floating");
-            // It no longer takes up room above, so stay with the section that was jumped to.
-            if (!place) window.scrollBy({top: document.documentElement.scrollHeight - height, behavior: "instant"});
-        }, place ? 0 : 700);
     }
 
     // The gray example in an empty text box can take more lines than the box has, most of all on a phone.
