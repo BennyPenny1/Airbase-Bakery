@@ -1,10 +1,12 @@
 @page
+@inject AirbaseBakery.Core.Services.Loyalty Loyalty
 @model AirbaseBakery.UI.Areas.Identity.Pages.Account.RegisterModel
 @{
     ViewData["Title"] = "Create an account";
+    string keeps = (await Loyalty.ProgramAsync()).IsOn ? "orders, messages, and rewards" : "orders and messages";
     string subtitle = AirbaseBakery.UI.Areas.Identity.Pages.Account.LoginModel.IsFromCart(Model.ReturnUrl)
-        ? "Your cart is saved. An account keeps your orders, messages, and rewards together."
-        : "An account keeps your orders, messages, and rewards together.";
+        ? $"Your cart is saved. An account keeps your {keeps} together."
+        : $"An account keeps your {keeps} together.";
 }
 <div class="mx-auto account-form-width my-4">
     <div class="ok-auth-card">

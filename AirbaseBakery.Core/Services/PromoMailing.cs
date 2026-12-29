@@ -52,7 +52,8 @@ public sealed class PromoMailing(
     /// Emails the code to everyone it is for and hasn't reached yet, and remembers who got it after each batch. Leaving
     /// the page doesn't stop it halfway.
     /// </summary>
-    public async Task<(int Sent, int Failed, string? Error, bool Anyone)> SendAsync(PromoCode promo, string siteOrigin)
+    /// <returns>Phones is how many people it reached that way, whether or not they also got the email.</returns>
+    public async Task<(int Sent, int Failed, string? Error, int Phones)> SendAsync(PromoCode promo, string siteOrigin)
     {
         HashSet<string> reached = (await db.PromoCodes.Where(p => p.Id == promo.Id).SelectMany(p => p.EmailDeliveries).Select(d => d.Email).ToListAsync())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -77,14 +78,15 @@ public sealed class PromoMailing(
             }
         }
 
+        int onPhones = 0;
         if (!promo.IsRestrictedToRecipients && reached.Count == 0 && (sent > 0 || waiting.Count == 0))
         {
-            await notifications.ShowPromoOnPhonesAsync(promo); // only the first time, not again for the rest
+            onPhones = await notifications.ShowPromoOnPhonesAsync(promo); // only the first time, not again for the rest
         }
 
         promo.EmailSendingAt = null;
         await db.SaveChangesAsync(CancellationToken.None);
-        return (sent, waiting.Count - sent, error, waiting.Count > 0);
+        return (sent, waiting.Count - sent, error, onPhones);
     }
 
     /// <summary>

@@ -38,6 +38,8 @@ public class EmailsModel(
     public List<EmailCampaign> Campaigns { get; private set; } = [];
     public EmailPhotos Photos => EmailPhotos.Of(nameof(Compose), Compose.SelectedHeroImage, bakes);
     private List<Product> bakes = [];
+    /// <summary>Everyone who signed up, by email, on their phone, or both.</summary>
+    public int SignedUpCount { get; private set; }
     public int ActiveSubscriberCount => Subscribers.Count(s => s.IsSubscribed);
     public bool EmailConfigured => broadcast.IsEmailConfigured;
     /// <summary>Where tests and samples go: the bakery inbox, or the signed-in owner when none is set.</summary>
@@ -278,7 +280,7 @@ public class EmailsModel(
         if (sub is not null)
         {
             // Kept as unsubscribed, so nobody can sign them up again by typing their address.
-            await broadcast.UnsubscribeByTokenAsync(sub.UnsubscribeToken);
+            await broadcast.StopNewsAsync(sub);
             TempData.Success($"{sub.Email} won't get any more news or offers.");
         }
 
@@ -376,6 +378,7 @@ public class EmailsModel(
             p => p.PickupDay.Id,
             p => Count(paidCustomers.GetValueOrDefault(p.PickupDay.Date), "customer with a paid order", "customers with paid orders"));
 
+        SignedUpCount = await phones.CountSignedUpAsync();
         int newsPhones = await phones.CountNewsAsync();
         var paidPhones = new Dictionary<int, int>();
         foreach (PickupDaySnapshot p in UpcomingPickups)

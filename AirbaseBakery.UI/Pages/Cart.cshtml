@@ -476,7 +476,7 @@ else
                         }
                         @if (!Model.OrdersPaused)
                         {
-                            <p class="small mt-3 mb-0">@PickupPlace.CancelRuleFor(pickup.Day.PickupDay.FreeRefundDeadlineDate, Model.Today) <a class="m-link" asp-page="/Contact" asp-fragment="faq-heading">Refund questions</a></p>
+                            <p class="small mt-3 mb-0">@PickupPlace.CancelRuleFor(pickup.Day.PickupDay.FreeRefundDeadlineDate, Model.Today) <a class="m-link" asp-page="/Contact">Ask a question</a></p>
                         }
                         @if (Model.OrdersPaused)
                         {

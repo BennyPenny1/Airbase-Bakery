@@ -52,7 +52,7 @@ public class IndexModel(
     public async Task OnGetAsync()
     {
         Status = await PickupDateStatus.LoadAsync(calendar);
-        OrdersToPrepare = (await Handover.DatesAsync(db.Orders.ToHandOver())).Count;
+        OrdersToPrepare = (await Handover.DatesAsync(db.Orders.ToHandOver().Where(o => o.PickupDate >= calendar.Today))).Count; // the ones left from before are under "Past orders"
         SubscriberCount = await phones.CountSignedUpAsync();
         Waiting = await GetWaitingAsync();
         Revenue30Days = await GetRecentSalesAsync();

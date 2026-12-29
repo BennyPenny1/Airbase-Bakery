@@ -33,6 +33,7 @@ public sealed class SeasonMessages(
     PickupScheduleService schedule,
     StoreCalendar calendar,
     ShopStatus shop,
+    PhoneNotices phones,
     TimeProvider clock)
 {
     /// <summary>As the owner set it up, or off with the built-in words.</summary>
@@ -117,7 +118,8 @@ public sealed class SeasonMessages(
         if (string.IsNullOrWhiteSpace(siteOrigin) || (await calendar.GetSeasonsAsync(cancellationToken)).On(calendar.Today) is not { } season ||
             !isMorning && calendar.Local(clock.GetUtcNow()).Hour < PromoMailing.Hour ||
             !await db.SeasonMessages.AnyAsync(m => m.SeasonKey == season.Key && m.IsOn, cancellationToken) ||
-            !await shop.IsTakingOrdersAsync(cancellationToken))
+            !await shop.IsTakingOrdersAsync(cancellationToken) ||
+            await phones.CountSignedUpAsync(cancellationToken) == 0) // it waits for the first person who signs up
         {
             return null;
         }

@@ -85,7 +85,7 @@
                     <td>So Carmen is able to get your order made on time, in theory at least.
                     </td>
                 </tr>
-                @if ((await Loyalty.ProgramAsync()).IsOn)
+                @if ((await Loyalty.ProgramAsync()).StartedAt is not null)
                 {
                     <tr>
                         <td>Your rewards: what you earned, what you used and what for. Only if you have an account</td>

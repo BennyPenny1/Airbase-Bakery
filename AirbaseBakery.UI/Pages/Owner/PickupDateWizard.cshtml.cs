@@ -19,6 +19,7 @@ public class PickupDateWizardModel(
     StoreCalendar calendar,
     PickupBroadcastService broadcast,
     DateAnnouncements announcements,
+    PhoneNotices phones,
     ImageUploads images,
     OrderNotifications notifications,
     TimeProvider clock) : PageModel
@@ -654,12 +655,12 @@ public class PickupDateWizardModel(
         {
             if (sold.TotalReserved > pickupDay.MaxTotalRolls)
             {
-                successMsg += $" {sold.TotalReserved} are already sold, so nobody else can order.";
+                successMsg += $" {sold.TotalReserved} are already taken, so nobody else can order.";
             }
 
             foreach (PickupDayItemSnapshot over in sold.Items.Where(i => i.ReservedQuantity > i.Item.StockLimit))
             {
-                successMsg += $" {over.Product.Name}: {over.ReservedQuantity} are already sold, more than its limit.";
+                successMsg += $" {over.Product.Name}: {over.ReservedQuantity} are already taken, more than its limit.";
             }
         }
 
@@ -810,7 +811,7 @@ public class PickupDateWizardModel(
             })
             .ToList();
 
-        SubscriberCount = await broadcast.GetActiveSubscriberCountAsync();
+        SubscriberCount = await phones.CountSignedUpAsync();
 
         Requests = await BakeRequests.ForNextDateAsync(db);
         CustomBakesAsked = await CustomBakes.Waiting(db, editingId).AsNoTracking().OrderBy(r => r.Id).ToListAsync();

@@ -84,7 +84,7 @@ public class PickupDatePlanningTests
         int id = await factory.QueryDbAsync(db => db.PickupDays.Select(d => d.Id).SingleAsync());
         string edit = $"{Wizard}/{id}";
         (await owner.GetStringAsync(edit)).Should().Contain("My own words");
-        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Show on the website and email everyone");
+        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Show on the website and tell everyone");
         (await owner.GetStringAsync("/Owner/Emails")).Should().NotContain("My own words", "nothing was sent yet");
 
         (form["Input.Id"], form["Input.IsPublished"]) = ($"{id}", "true");
@@ -99,7 +99,7 @@ public class PickupDatePlanningTests
 
         mail.Sent.Should().ContainSingle().Which.Subject.Should().Be("My own words");
         (await owner.GetStringAsync(edit)).Should().Contain("The email about this date went out on").And.NotContain("wiz-email-builder");
-        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Emailed everyone").And.NotContain("Email everyone about it");
+        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("Told everyone").And.NotContain("Tell everyone about it");
 
         await SaveAsync(edit);
         await ShowAsync(false);

@@ -6,6 +6,7 @@
 @{
     ViewData["Title"] = "Bake list";
     var selected = Model.Selected;
+    bool hasUnpaid = Model.Run.UnpaidBakes.Count > 0 || Model.Run.Private.Any(p => !p.IsPaid);
     bool canStillCancel = selected?.PickupDay.FreeRefundDeadlineDate >= Model.Today;
     ShoppingList shopping = Model.Shopping;
     List<BakeTicket> toMake = Model.Tickets.Where(t => !t.IsFinish).ToList();
@@ -74,8 +75,8 @@
             <div>
                 @(Model.OrderingStatus switch
                 {
-                    PlannerModel.OrderingStatusState.StoppedManually => canStillCancel ? "Orders stopped. Numbers may change." : "Orders stopped. Final numbers.",
-                    PlannerModel.OrderingStatusState.CutoffPassed => "Orders closed. Final numbers.",
+                    PlannerModel.OrderingStatusState.StoppedManually => canStillCancel || hasUnpaid ? "Orders stopped. Numbers may change." : "Orders stopped. Final numbers.",
+                    PlannerModel.OrderingStatusState.CutoffPassed => hasUnpaid ? "Orders closed. A request isn't paid yet." : "Orders closed. Final numbers.",
                     _ => $"{Model.DateStatus.Text}. Numbers may change."
                 })
             </div>
@@ -91,7 +92,7 @@
             <p class="bake-list__status small mb-0 d-print-none">
                 <span class="status-pill @Model.DateStatus.Pill">@Model.DateStatus.Text</span>
                 <span>@(Model.OrderingStatus != PlannerModel.OrderingStatusState.Open
-                          ? Model.StillPaying > 0 ? $"{Format.Count(Model.StillPaying, "customer")} still paying, so these can go up a little." : canStillCancel ? "Orders are stopped. If someone cancels, these go down." : "These are your final numbers."
+                          ? Model.StillPaying > 0 ? $"{Format.Count(Model.StillPaying, "customer")} still paying, so these can go up a little." : canStillCancel ? "Orders are stopped. If someone cancels, these go down." : hasUnpaid ? "Final, unless a request that isn't paid yet gets paid." : "These are your final numbers."
                           : selected.IsSoldOut ? "If someone cancels, those go back on sale."
                           : selected.PickupDay.OrderCutoffDate is { } cutoff ? $"Numbers can change until {Format.ShortDate(cutoff)}." : "Numbers can still change.")</span>
             </p>

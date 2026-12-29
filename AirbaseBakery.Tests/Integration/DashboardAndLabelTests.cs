@@ -78,7 +78,7 @@ public class DashboardAndLabelTests
         (await owner.GetStringAsync("/Owner")).Should()
             .Contain("· 2 orders", "Sam's two payments are handed over as one order")
             .And.NotContain("3 orders")
-            .And.Contain("18 ordered", "every roll still counts");
+            .And.Contain("18 taken", "every roll still counts");
         (await owner.GetStringAsync("/Owner/PickupDates")).Should()
             .Contain("2 orders</strong>")
             .And.NotContain("3 orders");

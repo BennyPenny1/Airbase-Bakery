@@ -207,7 +207,7 @@ public class PhoneNotificationTests
         theirs.Shown.Should().BeEmpty();
         bakery.Shown.Should().BeEmpty("the owner sent it");
         result.Campaign.PhoneCount.Should().Be(1);
-        (await owner.GetStringAsync("/Owner/Emails")).Should().Contain("1 phone").And.NotContain("No active subscribers");
+        (await owner.GetStringAsync("/Owner/Emails")).Should().Contain("1 on their phone").And.NotContain("No active subscribers");
     }
 
     [Test]
@@ -225,6 +225,35 @@ public class PhoneNotificationTests
         await SignUpAsync("sam@example.com");
         (await CountAsync()).Should().Be(2);
         (await owner.GetStringAsync("/Owner")).Should().Contain("Signed up for news and offers");
+    }
+
+    [Test]
+    public async Task TakingSomeoneOffTheListStopsNewsOnTheirPhoneToo()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), owner = await shop.CreateOwnerBrowserAsync();
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine);
+        PickupSubscriber row = await UseAsync<PickupBroadcastService, PickupSubscriber>(b => b.SubscribeAsync(Jane));
+
+        await owner.PostEmptyFormAsync("/Owner/Emails", $"/Owner/Emails?handler=RemoveSubscriber&id={row.Id}");
+
+        (await UseAsync<PhoneNotices, int>(p => p.CountSignedUpAsync())).Should().Be(0);
+        await UseAsync<PickupBroadcastService, CampaignSendResult>(b => b.SendCampaignAsync(new EmailDraft("New date!", "Hi", "Rolls"), "https://shop.example.com"));
+        hers.Shown.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task APromoThatOnlyReachedPhonesSaysSo()
+    {
+        using HttpClient jane = await CustomerAsync(Jane);
+        FakePhones.Phone hers = await phones.TurnOnAsync(jane, Mine);
+        await shop.WithDbAsync(db => db.PickupSubscribers.ExecuteDeleteAsync());
+        var promo = new PromoCode { Code = "HELLO", PercentOff = 10, IsActive = true, EmailSubject = "Hi", EmailBody = "Hello" };
+        await shop.WithDbAsync(async db => { db.PromoCodes.Add(promo); await db.SaveChangesAsync(); });
+
+        (int sent, int failed, _, int onPhones) = await UseAsync<PromoMailing, (int, int, string?, int)>(m => m.SendAsync(promo, "https://shop.example.com"));
+
+        (sent, failed, onPhones).Should().Be((0, 0, 1));
+        hers.Shown.Should().ContainSingle();
     }
 
     [Test]

@@ -262,7 +262,7 @@
         @if (Model.HasMoreRolls)
         {
             <div class="beans__more">
-                <p class="m-text-3 mb-0 tabular-nums">Showing @Model.TrayRolls.Count of @Model.TotalLineupCount bakes</p>
+                <p class="m-text-3 mb-0 tabular-nums">@(Model.NextPickup is null ? "There's more to see" : $"Showing {Model.TrayRolls.Count} of {Model.TotalLineupCount} bakes")</p>
                 <a class="m-btn-outline" asp-page="/Catalog" asp-route-date="@nextDateIso">
                     See full lineup &rarr;
                 </a>
@@ -378,7 +378,7 @@
             </div>
             <div>
                 <dt class="m-text-4">What&rsquo;s inside</dt>
-                <dd>What's on, and a link to reserve</dd>
+                <dd>What's new, and a link to reserve</dd>
             </div>
             <div>
                 <dt class="m-text-4">Zero spam</dt>

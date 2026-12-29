@@ -159,7 +159,7 @@
             <div class="rolling-offer" aria-label="Volume pricing offer">
                 @if (minimum == rollingThreshold)
                 {
-                    <span><strong>@BakeCount.Of(rollingThreshold, product.Type) for @Format.Money(item.CalculateLineTotalCents(rollingThreshold))</strong> · extras <strong>@Format.Money(rollingExtraCents) each</strong></span>
+                    <span><strong>@BakeCount.Of(rollingThreshold, product.Type) for @Format.Money(item.CalculateLineTotalCents(rollingThreshold))</strong>@if (maxOrderable > rollingThreshold) {<text> · extras <strong>@Format.Money(rollingExtraCents) each</strong></text>}</span>
                 }
                 else if (rollingThreshold == 0)
                 {

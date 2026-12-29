@@ -79,7 +79,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - Phone notifications need the site on the phone's home screen.
 - A new date is announced once, when it is on the website and can be ordered from. If it can't be then, the owner has to save it again later.
 - A season's message goes once a season: after 9 AM once something can be ordered, right away when turned on during the season, or with Send anyway.
-- A promo's email goes after 9 AM on its day, once something can be ordered.
+- A promo's email goes after 9 AM on its day, once something can be ordered. Saved on a day it already runs, it goes right away.
 - While the shop is closed or paused, none of these go out by themselves.
 
 ## Pickup reminders

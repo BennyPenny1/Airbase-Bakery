@@ -107,7 +107,7 @@ else
                 <div>
                     <p class="mb-2 tabular-nums">
                         <strong>@Format.Count(drop.AllPaidOrders, "order")</strong>,
-                        @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} sold" : "sold")@(drop.CustomRolls > 0 ? $", plus {drop.CustomRolls} in requests" : string.Empty)
+                        @drop.TotalReserved @(drop.TotalStockLimit is int limit ? $"of {limit} taken" : "taken")@(drop.CustomRolls > 0 ? $", plus {drop.CustomRolls} in requests" : string.Empty)
                     </p>
                     @if (!day.IsPublished && Model.PaidDates.Contains(day.Date))
                     {
@@ -115,7 +115,7 @@ else
                     }
                     @if (drop.TotalStockLimit is > 0 and { } most)
                     {
-                        <progress class="sold-meter" max="@most" value="@Math.Min(drop.TotalReserved, most)" aria-label="Sold"></progress>
+                        <progress class="sold-meter" max="@most" value="@Math.Min(drop.TotalReserved, most)" aria-label="Taken"></progress>
                     }
                 </div>
 
@@ -128,7 +128,7 @@ else
                                 <span class="fw-semibold">@item.Product.Name</span>
                                 <span class="small tabular-nums text-end">
                                     @(item.IsOnSale ? $"On sale {Format.Money(item.EffectiveUnitPriceCents)}" : Format.Money(item.EffectiveUnitPriceCents))
-                                    · @(item.IsSoldOut ? "sold out" : item.RemainingStock is int left ? $"{left} left" : $"{item.ReservedQuantity} sold")
+                                    · @(item.IsSoldOut ? "sold out" : item.RemainingStock is int left ? $"{left} left" : $"{item.ReservedQuantity} taken")
                                 </span>
                             </div>
                         }
@@ -146,11 +146,11 @@ else
                             <a class="dropdown-item" asp-page="/Owner/PickupDateWizard" asp-route-copy="@day.Id">Do it again another day</a>
                             @if (day.AnnouncementSentAt.HasValue)
                             {
-                                <span class="dropdown-item disabled">Emailed everyone @Model.EmailedOn(day)</span>
+                                <span class="dropdown-item disabled">Told everyone @Model.EmailedOn(day)</span>
                             }
                             else if (day.IsPublished)
                             {
-                                <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@day.Id">Email everyone about it</a>
+                                <a class="dropdown-item" asp-page="/Owner/Emails" asp-route-pickupDayId="@day.Id">Tell everyone about it</a>
                             }
                             @if (drop.AllPaidOrders > 0)
                             {
@@ -172,7 +172,7 @@ else
                             @{ bool sendsEmail = !day.IsPublished && Model.EmailsWaiting.Contains(day.Id); }
                             <form method="post" asp-page-handler="TogglePublish" asp-route-id="@day.Id" asp-route-show="@(day.IsPublished ? "false" : "true")" data-keep-place>
                                 <button type="submit" class="dropdown-item"
-                                        data-confirm="@(day.IsPublished && Model.PaidDates.Contains(day.Date) ? "Hide this date? Nobody new can order. The paid orders you have stay, and nobody is emailed or refunded." : sendsEmail ? $"Show {Format.LongDate(day.Date)} and email everyone who signed up for news now?" : null)">@(day.IsPublished ? "Hide from the website" : sendsEmail ? "Show on the website and email everyone" : "Show on the website")</button>
+                                        data-confirm="@(day.IsPublished && Model.PaidDates.Contains(day.Date) ? "Hide this date? Nobody new can order. The paid orders you have stay, and nobody is emailed or refunded." : sendsEmail ? $"Show {Format.LongDate(day.Date)} and tell everyone who signed up for news now?" : null)">@(day.IsPublished ? "Hide from the website" : sendsEmail ? "Show on the website and tell everyone" : "Show on the website")</button>
                             </form>
                             @if (Model.OrderedDates.Contains(day.Date))
                             {
@@ -202,7 +202,7 @@ else
                 <div class="owner-lineup__row">
                     <div>
                         <strong>@Format.Date(drop.PickupDay.Date)</strong>
-                        <div class="small text-muted">@Format.Count(drop.AllPaidOrders, "order"), @(drop.TotalReserved + drop.CustomRolls) sold</div>
+                        <div class="small text-muted">@Format.Count(drop.AllPaidOrders, "order"), @(drop.TotalReserved + drop.CustomRolls) taken</div>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-3">
                         <a class="m-link small link-tap" asp-page="/Owner/Orders" asp-route-pickupDate="@Format.Iso(drop.PickupDay.Date)">See orders</a>

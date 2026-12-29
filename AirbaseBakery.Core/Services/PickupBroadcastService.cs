@@ -206,6 +206,16 @@ public class PickupBroadcastService(
         await db.PickupSubscribers.Where(x => x.UnsubscribeToken == token.Trim())
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsSubscribed, true).SetProperty(x => x.UnsubscribedAt, (DateTimeOffset?)null), cancellationToken) > 0;
 
+    /// <summary>The owner stops someone's news: by email, and on the phones of the account with that address.</summary>
+    public async Task StopNewsAsync(PickupSubscriber subscriber, CancellationToken cancellationToken = default)
+    {
+        await UnsubscribeByTokenAsync(subscriber.UnsubscribeToken, cancellationToken);
+        if (await db.Users.Where(u => u.Email!.ToLower() == subscriber.Email).Select(u => u.Id).FirstOrDefaultAsync(cancellationToken) is { } userId)
+        {
+            await phones.SetNewsAsync(userId, false, cancellationToken);
+        }
+    }
+
     public async Task<bool> UnsubscribeByTokenAsync(string token, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(token) || token.Length > 64)

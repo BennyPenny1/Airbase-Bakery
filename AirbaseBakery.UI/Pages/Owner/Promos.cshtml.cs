@@ -74,6 +74,9 @@ public class PromosModel(
     /// <summary>Orders that kept it. One with a limit shows the count the limit goes by.</summary>
     public int Uses(PromoCode promo) => promo.MaxUses is null ? Results.GetValueOrDefault(promo.Code)?.Orders ?? 0 : promo.TimesUsed;
 
+    /// <summary>How many people each promo was emailed to.</summary>
+    public Dictionary<int, int> Emailed { get; private set; } = [];
+
     public sealed record PromoResult(int Orders, long GivenCents, long PaidCents);
 
     /// <summary>The promo being changed, or null when making a new one.</summary>
@@ -311,18 +314,18 @@ public class PromosModel(
         bool emailProblem = false;
         if (sendNow)
         {
-            (int sent, int failed, string? error, bool anyone) = await mailing.SendAsync(promo, SearchEngineController.Origin(Request));
+            (int sent, int failed, string? error, int onPhones) = await mailing.SendAsync(promo, SearchEngineController.Origin(Request));
             message += sent > 0
-                ? $" Emailed {sent} recipient{(sent == 1 ? "" : "s")}" + (failed > 0 ? $" ({failed} failed)." : ".")
-                : !anyone
-                    ? " There was nobody to email."
-                    : " No emails were sent.";
+                ? $" Emailed {People(sent)}" + (failed > 0 ? $" ({failed} failed)." : ".")
+                : failed > 0 ? " No emails were sent."
+                : onPhones == 0 ? " There was nobody to send it to." : string.Empty;
+            message += onPhones > 0 ? $" {People(onPhones)} got it on their phone." : string.Empty;
             if (error is not null)
             {
                 message += " " + error;
             }
 
-            emailProblem = sent == 0 || failed > 0;
+            emailProblem = failed > 0 || sent + onPhones == 0;
             if (promo.IsRestrictedToRecipients)
             {
                 HashSet<string> open = (await mailing.TargetsAsync(promo)).Select(t => t.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -345,6 +348,8 @@ public class PromosModel(
 
         return RedirectToPage(new { edit = (int?)null });
     }
+
+    private static string People(int count) => $"{count} {(count == 1 ? "person" : "people")}";
 
     /// <summary>Finishes an email that ran into the sending limit.</summary>
     public async Task<IActionResult> OnPostSendRestAsync(int id)
@@ -536,6 +541,9 @@ public class PromosModel(
                 .ToListAsync(cancellationToken))
             .GroupBy(o => o.PromoCode!)
             .ToDictionary(g => g.Key, g => new PromoResult(g.Count(), g.Sum(o => o.PromoCostCents), g.Sum(o => o.KeptCents)));
+
+        Emailed = await db.PromoCodes.Where(p => p.RewardId == null && p.EmailDeliveries.Any())
+            .ToDictionaryAsync(p => p.Id, p => p.EmailDeliveries.Count, cancellationToken);
 
         List<PromoCode> all = await db.PromoCodes.AsNoTracking()
             .Include(x => x.Recipients)

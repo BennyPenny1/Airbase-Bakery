@@ -627,7 +627,8 @@ public class OrderNotifications(
     private static PhoneNotice PromoNotice(PromoCode promo, List<Product> bakes) => new("A special offer for you", CustomerEmails.PromoSummary(promo, bakes), "/Catalog");
 
     /// <summary>Shows a promo for everyone on the phones that want news, whether or not their owners also get it by email.</summary>
-    public async Task ShowPromoOnPhonesAsync(PromoCode promo) =>
+    /// <returns>How many people it reached.</returns>
+    public async Task<int> ShowPromoOnPhonesAsync(PromoCode promo) =>
         await phones.ToCustomersAsync(PromoNotice(promo, promo.BakeIds.Count == 0 ? [] : await db.Products.AsNoTracking().Where(p => promo.BakeIds.Contains(p.Id)).ToListAsync()));
 
     /// <summary>Sends a promo code email. Recipients with an unsubscribe token get a one-click opt-out link.</summary>

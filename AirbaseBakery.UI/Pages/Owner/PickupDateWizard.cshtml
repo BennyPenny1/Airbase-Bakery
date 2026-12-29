@@ -251,7 +251,7 @@
                     </label>
                     @if (!product.HasPhoto)
                     {
-                        <p class="bake-pick__photos">No photo, so customers see your logo and it's left off the homepage. <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add a photo</a></p>
+                        <p class="bake-pick__photos">No photo, so customers see your logo and it's left off the homepage unless no bake that day has one. <a class="m-link" asp-page="/Owner/ProductEdit" asp-route-id="@product.Id" asp-fragment="bake-photos">Add a photo</a></p>
                     }
                     <input type="hidden" name="Input.Products[@i].Selected" value="false"/>
                     <details class="bake-pick__more" data-wiz-config open="@(hasErrors && pick.Selected && Model.AddingBakeFor is null)">
@@ -367,7 +367,7 @@
         else
         {
         <div class="ruled-card__head">
-            <label class="fw-semibold" for="wiz-send-email">Email the @subscribers who signed up for news and offers</label>
+            <label class="fw-semibold" for="wiz-send-email">Tell the @subscribers who signed up for news and offers</label>
             <div class="form-check form-switch">
                 <input class="form-check-input" asp-for="Input.SendAnnouncement" role="switch" id="wiz-send-email" data-ready="@(Model.EmailConfigured ? "true" : null)"/>
             </div>

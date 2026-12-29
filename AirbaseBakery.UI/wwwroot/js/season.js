@@ -41,7 +41,7 @@
         form.querySelectorAll('[data-sends-now="true"]').forEach(button => {
             const sends = message.checked && isOn;
             button.textContent = sends ? 'Save and send it now' : 'Save';
-            if (sends) button.dataset.confirm = "Save and send the email now? It goes to everyone who signed up for news and offers, and only goes out once.";
+            if (sends) button.dataset.confirm = "Save and send the message now? It goes to everyone who signed up for news and offers, and only goes out once.";
             else delete button.dataset.confirm;
         });
     }

@@ -273,7 +273,7 @@
             <td class="d-none d-md-table-cell text-end">@Format.Money(order.TotalCents)</td>
             <td class="order-row__status">
                 <div class="order-row__do">
-                    <span class="status-pill status-@(isPaid ? order.FulfillmentStatus : order.PaymentStatus)">@(isPaid ? Labels.Progress(order.FulfillmentStatus) : Labels.Payment(order.PaymentStatus))</span>
+                    <span class="status-pill status-@(isPaid ? order.FulfillmentStatus : order.PaymentStatus)">@(isPaid ? Labels.Progress(order.FulfillmentStatus) : order is { TotalCents: 0, PaymentStatus: PaymentStatuses.Refunded } ? "Cancelled" : Labels.Payment(order.PaymentStatus))</span>
                     @if (isOpen)
                     {
                         @if (order.PickupDate <= Model.Today) // before that, nobody can have picked it up

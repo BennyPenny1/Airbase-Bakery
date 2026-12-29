@@ -1,10 +1,11 @@
 @page
+@inject AirbaseBakery.Core.Services.Loyalty Loyalty
 @model AirbaseBakery.UI.Areas.Identity.Pages.Account.LoginModel
 @{
     ViewData["Title"] = "Sign in";
     string subtitle = AirbaseBakery.UI.Areas.Identity.Pages.Account.LoginModel.IsFromCart(Model.ReturnUrl)
         ? "Your cart is saved. Sign in to pick up where you left off."
-        : "Sign in to see your orders, messages, and rewards.";
+        : (await Loyalty.ProgramAsync()).IsOn ? "Sign in to see your orders, messages, and rewards." : "Sign in to see your orders and messages.";
 }
 <div class="mx-auto account-form-width my-4">
     <div class="ok-auth-card">

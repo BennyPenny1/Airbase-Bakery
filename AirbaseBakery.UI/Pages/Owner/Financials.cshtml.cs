@@ -332,7 +332,7 @@ public class FinancialsModel(StoreDbContext db, StoreCalendar calendar, TimeProv
     {
         await LoadAsync();
         var sb = new StringBuilder();
-        sb.AppendLine("Month,Orders,RollsSold,OnlineSalesUSD,ManualSalesUSD,TotalSalesUSD,PromosAndGiftsUSD,LoyaltyRewardsUSD,BakeCostsUSD,OperatingPurchasesUSD,NetProfitUSD,MarginPct,CumulativeNetUSD");
+        sb.AppendLine("Month,SalesCount,RollsSold,OnlineSalesUSD,ManualSalesUSD,TotalSalesUSD,PromosAndGiftsUSD,LoyaltyRewardsUSD,BakeCostsUSD,OperatingPurchasesUSD,NetProfitUSD,MarginPct,CumulativeNetUSD");
         // Sales are at menu prices, as on the page, so taking off every cost column leaves the net profit.
         foreach (MonthlyPnlRow month in MonthlyPnl)
         {

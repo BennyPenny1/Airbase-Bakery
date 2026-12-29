@@ -149,7 +149,7 @@ public class OwnerSlipTests
         Dictionary<string, string> form = DateForm(StoreFactory.OpenPickupDate, sold, other);
         (form["Input.Id"], form["Input.Products[0].StockLimit"]) = ($"{day}", "2");
         await owner.PostFormAsync($"{Wizard}/{day}", form);
-        (await TextAsync(owner, "/Owner/PickupDates")).Should().Contain("Aroll: 9 are already sold, more than its limit.");
+        (await TextAsync(owner, "/Owner/PickupDates")).Should().Contain("Aroll: 9 are already taken, more than its limit.");
 
         await owner.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Delete&id={other}");
         (await TextAsync(owner, "/Owner/Products")).Should().Contain("Broll was deleted. It's off the lineup for");
