@@ -116,11 +116,11 @@
                 <icon name="map-pin" size="18" class="mt-1 flex-shrink-0"/>
                 <div>
                     <div class="fw-bold">Based in @Model.Store.BasedLocation</div>
-                    <div class="small">Most pickups are at <strong>@Model.Store.CommonPickupLocation</strong>.</div>
                     @if (!string.IsNullOrWhiteSpace(Model.Store.LocationAddress))
                     {
-                        <div class="small mt-1">@Model.Store.LocationAddress</div>
+                        <div class="small">Business address: @Model.Store.LocationAddress</div>
                     }
+                    <div class="small mt-1">Most pickups are at <strong>@Model.Store.CommonPickupLocation</strong>.</div>
                     @if (!string.IsNullOrWhiteSpace(Model.Store.LocationMapUrl))
                     {
                         <a class="m-link small fw-bold d-inline-block mt-1" href="@Model.Store.LocationMapUrl" target="_blank" rel="noopener">Open in maps</a>
