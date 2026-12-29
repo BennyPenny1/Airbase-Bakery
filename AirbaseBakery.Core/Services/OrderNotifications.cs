@@ -467,8 +467,11 @@ public class OrderNotifications(
         return (failures.Count(f => f is null), affected.Count);
     }
 
-    /// <summary>Reminds a customer that their pickup is coming up. Returns true if the email went out.</summary>
-    public async Task<bool> SendPickupReminderAsync(int orderId, int daysBefore, string? origin, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Reminds a customer that their pickup is coming up, the way they chose. One for the phone that reaches none is emailed
+    /// instead, because phones drop off by themselves. Returns true if it went out.
+    /// </summary>
+    public async Task<bool> SendPickupReminderAsync(int orderId, int daysBefore, string? origin, PickupReminderChoice choice, CancellationToken cancellationToken = default)
     {
         if (email is UnconfiguredEmailDelivery)
         {
@@ -488,6 +491,13 @@ public class OrderNotifications(
         if (string.IsNullOrWhiteSpace(customerEmail))
         {
             return false;
+        }
+
+        var onPhone = new PhoneNotice(
+            CustomerEmails.ReminderTitle(order, daysBefore), $"Order #{order.Id}. Tap to see where and when.", Order.PassPath(order.Id, null), $"reminder-{order.Id}");
+        if (!choice.ByEmail && await phones.ToCustomerAsync(order.CustomerId, onPhone) > 0)
+        {
+            return true;
         }
 
         string? site = string.IsNullOrWhiteSpace(origin) ? null : origin.TrimEnd('/');
@@ -510,8 +520,11 @@ public class OrderNotifications(
             return false;
         }
 
-        await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
-            CustomerEmails.ReminderTitle(order, daysBefore), $"Order #{order.Id}. Tap to see where and when.", Order.PassPath(order.Id, null), $"reminder-{order.Id}"));
+        if (choice is { ByEmail: true, ByPhone: true })
+        {
+            await phones.ToCustomerAsync(order.CustomerId, onPhone);
+        }
+
         return true;
     }
 
@@ -640,7 +653,7 @@ public class OrderNotifications(
         List<EmailMessage> reached = messages.Zip(failures).Where(x => x.Second is null).Select(x => x.First).ToList();
         if (reached.Count > 0)
         {
-            await phones.ToCustomersAsync(new PhoneNotice("A special offer for you", CustomerEmails.PromoSummary(promo, bakes), "/Catalog"), reached.Select(m => m.To).ToList());
+            await phones.ToCustomersAsync(new PhoneNotice("A special offer for you", CustomerEmails.PromoSummary(promo, bakes), "/Catalog"), reached.Select(m => m.To).ToList(), evenWithoutNews: promo.IsRestrictedToRecipients);
         }
 
         return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message, reached.Select(m => m.To).ToList());

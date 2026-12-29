@@ -17,6 +17,7 @@ public class RegisterModel(
     SignInManager<IdentityUser> signInManager,
     StoreDbContext db,
     PickupBroadcastService broadcast,
+    PickupReminders reminders,
     TimeProvider clock,
     ILogger<RegisterModel> logger) : PageModel
 {
@@ -52,7 +53,7 @@ public class RegisterModel(
         [Compare("Password", ErrorMessage = "The two passwords don't match.")]
         public string ConfirmPassword { get; set; } = string.Empty;
 
-        [Display(Name = "Email me news and offers")]
+        [Display(Name = "Notify me about news and offers")]
         public bool NotifyNewPickupDates { get; set; } = true;
     }
 
@@ -91,6 +92,10 @@ public class RegisterModel(
             if (!string.IsNullOrWhiteSpace(user.Email))
             {
                 await broadcast.SetUserSubscriptionAsync(user.Id, user.Email, Input.NotifyNewPickupDates);
+                if (!Input.NotifyNewPickupDates)
+                {
+                    await reminders.SaveAsync(new PickupReminderChoice { UserId = user.Id, NewsByPhone = false });
+                }
             }
 
             await signInManager.SignInAsync(user, isPersistent: false);

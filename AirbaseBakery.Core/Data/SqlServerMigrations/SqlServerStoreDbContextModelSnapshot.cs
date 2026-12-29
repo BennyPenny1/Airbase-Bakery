@@ -1168,8 +1168,17 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<bool>("ByEmail")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ByPhone")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("DayBeforeHour")
                         .HasColumnType("int");
+
+                    b.Property<bool>("NewsByPhone")
+                        .HasColumnType("bit");
 
                     b.Property<int?>("SameDayHour")
                         .HasColumnType("int");

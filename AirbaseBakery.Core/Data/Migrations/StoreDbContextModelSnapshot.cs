@@ -1114,7 +1114,16 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("ByEmail")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ByPhone")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("DayBeforeHour")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NewsByPhone")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("SameDayHour")

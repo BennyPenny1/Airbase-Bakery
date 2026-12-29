@@ -20,7 +20,13 @@ public class NotificationsModel(
 
     /// <summary>New pickup dates and offers on their phone too, not only their own orders.</summary>
     [BindProperty]
-    public bool PhoneNews { get; set; }
+    public bool PhoneNews { get; set; } = true;
+
+    [BindProperty]
+    public bool RemindByEmail { get; set; } = true;
+
+    [BindProperty]
+    public bool RemindByPhone { get; set; } = true;
 
     [BindProperty]
     public int? TwoDaysBeforeHour { get; set; }
@@ -53,10 +59,11 @@ public class NotificationsModel(
 
         UserEmail = user.Email ?? string.Empty;
         Devices = await phones.DevicesAsync(user.Id);
-        PhoneNews = Devices.Any(d => d.WantsNews);
         NotifyNewPickupDates = await broadcast.IsSubscribedAsync(user.Email);
         PickupReminderChoice choice = await reminders.ChoiceAsync(user.Id);
         (TwoDaysBeforeHour, DayBeforeHour, SameDayHour) = (choice.TwoDaysBeforeHour, choice.DayBeforeHour, choice.SameDayHour);
+        (RemindByEmail, RemindByPhone) = (choice.ByEmail, choice.ByPhone);
+        PhoneNews = Devices.Count > 0 ? Devices.Any(d => d.WantsNews) : choice.NewsByPhone;
         return Page();
     }
 
@@ -70,7 +77,8 @@ public class NotificationsModel(
 
         var choice = new PickupReminderChoice
         {
-            UserId = user.Id, TwoDaysBeforeHour = TwoDaysBeforeHour, DayBeforeHour = DayBeforeHour, SameDayHour = SameDayHour
+            UserId = user.Id, TwoDaysBeforeHour = TwoDaysBeforeHour, DayBeforeHour = DayBeforeHour, SameDayHour = SameDayHour,
+            ByEmail = RemindByEmail, ByPhone = RemindByPhone, NewsByPhone = PhoneNews
         };
         if (!ModelState.IsValid || !choice.IsValid)
         {

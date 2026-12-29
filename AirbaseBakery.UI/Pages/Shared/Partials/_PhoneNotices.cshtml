@@ -10,7 +10,7 @@
     <p class="push-box__state" data-push-when="on" hidden><icon name="check" size="18"/> <strong>On for this device</strong></p>
     <p class="push-box__state" data-push-when="off" hidden><icon name="bell" size="18"/> <strong>Off for this device</strong></p>
     <div data-push-when="add-first" hidden>
-        <p class="mb-3"><strong>First add the site to your phone.</strong> iPhones only allow notifications from the home screen. Then open it from there, sign in and come back to this page.</p>
+        <p class="mb-3"><strong>You'll only get notifications here once this site is on your home screen.</strong> Add it, open it from there, sign in, and come back to this page.</p>
         <button type="button" class="btn btn-primary" data-add-to-phone>Show me how</button>
     </div>
     <p class="mb-0" data-push-when="blocked" hidden><strong>Notifications are blocked.</strong> Allow them for Airbase Bakery in this device's settings, then open this page again.</p>
@@ -21,6 +21,10 @@
         <button type="button" class="btn btn-outline-primary" data-push-when="on" data-push-test hidden>Send a test</button>
         <button type="button" class="btn btn-outline-primary" data-push-when="on" data-push-off hidden>Turn off</button>
     </div>
+    @if (!Model.Any(d => d != thisOne))
+    {
+        <p class="small mt-3 mb-0" data-push-desktop hidden>To get them on your phone, open this site there and add it to your home screen. They only work that way.</p>
+    }
     <noscript><p class="mb-0">Notifications need JavaScript, which is turned off in this browser.</p></noscript>
     @if (Model.Any(d => d != thisOne))
     {

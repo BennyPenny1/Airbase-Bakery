@@ -62,11 +62,11 @@ public sealed class PhoneNotices(
         PushDevice? device = await db.PushDevices.FirstOrDefaultAsync(d => d.EndpointHash == hash, cancellationToken);
         if (device is null)
         {
-            db.PushDevices.Add(device = new PushDevice { EndpointHash = hash, CreatedAt = clock.GetUtcNow() });
+            db.PushDevices.Add(device = new PushDevice { EndpointHash = hash, CreatedAt = clock.GetUtcNow(), WantsNews = await StartsWithNewsAsync() });
         }
         else if (device.UserId != userId)
         {
-            (device.CreatedAt, device.WantsNews) = (clock.GetUtcNow(), true);
+            (device.CreatedAt, device.WantsNews) = (clock.GetUtcNow(), await StartsWithNewsAsync());
         }
 
         (device.UserId, device.SecurityStamp, device.Endpoint) = (userId, securityStamp, endpoint!);
@@ -89,6 +89,8 @@ public sealed class PhoneNotices(
         }
 
         return true;
+
+        async Task<bool> StartsWithNewsAsync() => !await db.PickupReminderChoices.AnyAsync(c => c.UserId == userId && !c.NewsByPhone, cancellationToken);
     }
 
     public Task RemoveAsync(string userId, string endpointHash, CancellationToken cancellationToken = default) =>
@@ -121,9 +123,10 @@ public sealed class PhoneNotices(
         string.IsNullOrEmpty(userId) ? Task.FromResult(0) : SafelyAsync(() => SendAsync(Devices().Where(d => d.UserId == userId), notice));
 
     /// <summary>News for customers who want it on their phone. <paramref name="emails"/> narrows it to some of them.</summary>
+    /// <param name="evenWithoutNews">The owner picked these customers herself, so it isn't news.</param>
     /// <returns>How many people it reached.</returns>
-    public Task<int> ToCustomersAsync(PhoneNotice notice, IReadOnlyCollection<string>? emails = null) =>
-        SafelyAsync(() => SendAsync(News(emails), notice));
+    public Task<int> ToCustomersAsync(PhoneNotice notice, IReadOnlyCollection<string>? emails = null, bool evenWithoutNews = false) =>
+        SafelyAsync(() => SendAsync(News(emails, evenWithoutNews), notice));
 
     /// <summary>To customers with a paid order for one date, whether or not they want news.</summary>
     public Task<int> ToPaidCustomersAsync(DateOnly pickupDate, PhoneNotice notice) =>
@@ -147,9 +150,9 @@ public sealed class PhoneNotices(
     private IQueryable<string> Owners() =>
         from member in db.UserRoles join role in db.Roles on member.RoleId equals role.Id where role.Name == Roles.Owner select member.UserId;
 
-    private IQueryable<PushDevice> News(IReadOnlyCollection<string>? emails)
+    private IQueryable<PushDevice> News(IReadOnlyCollection<string>? emails, bool evenWithoutNews = false)
     {
-        IQueryable<PushDevice> devices = Devices().Where(d => d.WantsNews && !Owners().Contains(d.UserId));
+        IQueryable<PushDevice> devices = Devices().Where(d => (d.WantsNews || evenWithoutNews) && !Owners().Contains(d.UserId));
         if (emails is null)
         {
             return devices;

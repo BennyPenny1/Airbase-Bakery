@@ -16,16 +16,63 @@
 @if (Model.PhonesConfigured)
 {
     <section class="account-pref-card" aria-labelledby="phone-heading">
-        <h3 id="phone-heading" class="h6 mb-1">On your phone</h3>
-        <p class="small mb-3">Pickup reminders, changes to your pickup, messages from me, and news and offers.</p>
+        <h3 id="phone-heading" class="h6 mb-3">On your phone</h3>
         <partial name="/Pages/Shared/Partials/_PhoneNotices.cshtml" model="Model.Devices"/>
     </section>
 }
 
 <form method="post" class="mt-3">
-    <section class="account-pref-card mb-4" id="reminders" aria-labelledby="reminders-heading">
-        <h3 id="reminders-heading" class="h6 mb-1">Pickup reminders</h3>
-        <p class="small mb-3">When should I remind you about an order you've placed? It comes by email@(Model.Devices.Count > 0 ? " and on your phone" : null).</p>
+    <section class="account-pref-card mb-4" aria-labelledby="choices-heading">
+        <h3 id="choices-heading" class="h6 mb-1">What I tell you</h3>
+        <p class="small mb-2">Emails go to <strong class="text-break">@Model.UserEmail</strong>.</p>
+        <table class="table align-middle notice-choices">
+            <thead>
+            <tr>
+                <th scope="col"><span class="visually-hidden">What it's about</span></th>
+                <th scope="col">Email</th>
+                @if (Model.PhonesConfigured)
+                {
+                    <th scope="col">Phone</th>
+                }
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+                <th scope="row">
+                    Just for you
+                    <span class="d-block small">Your orders, messages from me, and offers I pick for you. Always on.</span>
+                </th>
+                <td><input class="form-check-input" type="checkbox" checked disabled aria-label="Email: just for you, always on"/></td>
+                @if (Model.PhonesConfigured)
+                {
+                    <td><input class="form-check-input" type="checkbox" checked disabled aria-label="Phone: just for you, always on"/></td>
+                }
+            </tr>
+            <tr>
+                <th scope="row">
+                    News and offers
+                    <span class="d-block small">New pickup dates, season news and promos.</span>
+                </th>
+                <td><input class="form-check-input" asp-for="NotifyNewPickupDates" id="manage-notify-toggle" aria-label="Email: news and offers"/></td>
+                @if (Model.PhonesConfigured)
+                {
+                    <td><input class="form-check-input" asp-for="PhoneNews" id="manage-news-toggle" aria-label="Phone: news and offers"/></td>
+                }
+            </tr>
+            <tr id="reminders">
+                <th scope="row">
+                    Pickup reminders
+                    <span class="d-block small">For orders you've placed.</span>
+                </th>
+                <td><input class="form-check-input" asp-for="RemindByEmail" aria-label="Email: pickup reminders"/></td>
+                @if (Model.PhonesConfigured)
+                {
+                    <td><input class="form-check-input" asp-for="RemindByPhone" aria-label="Phone: pickup reminders"/></td>
+                }
+            </tr>
+            </tbody>
+        </table>
+        <p class="small fw-bold mb-2">When to remind you</p>
         <div class="row g-3">
             @foreach ((string field, string label, int days, int? chosen) in Model.ReminderRows)
             {
@@ -42,40 +89,6 @@
             }
         </div>
     </section>
-
-    <div class="account-pref-card mb-4">
-        <div class="d-flex align-items-start justify-content-between gap-3">
-            <div>
-                <label class="fw-bold d-block mb-1" for="manage-notify-toggle">
-                    Email me news and offers
-                </label>
-                <div class="small">
-                    New pickup dates, season news and promos. Order emails, messages from me and offers I pick just for you come either way.
-                </div>
-                <div class="small mt-2">
-                    Sent to: <strong>@Model.UserEmail</strong>
-                </div>
-            </div>
-            <div class="form-check form-switch fs-4 mb-0 flex-shrink-0">
-                <input class="form-check-input" asp-for="NotifyNewPickupDates" role="switch" id="manage-notify-toggle"/>
-            </div>
-        </div>
-    </div>
-
-    @if (Model.Devices.Count > 0)
-    {
-        <div class="account-pref-card mb-4">
-            <div class="d-flex align-items-start justify-content-between gap-3">
-                <div>
-                    <label class="fw-bold d-block mb-1" for="manage-news-toggle">Show news and offers on my phone</label>
-                    <div class="small">Turn this off to only hear about your own orders and messages.</div>
-                </div>
-                <div class="form-check form-switch fs-4 mb-0 flex-shrink-0">
-                    <input class="form-check-input" asp-for="PhoneNews" role="switch" id="manage-news-toggle"/>
-                </div>
-            </div>
-        </div>
-    }
 
     <button type="submit" class="m-btn m-btn--fill"><span class="m-btn__label">Save</span></button>
 </form>

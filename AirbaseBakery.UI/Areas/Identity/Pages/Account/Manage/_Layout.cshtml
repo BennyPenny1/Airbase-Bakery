@@ -4,6 +4,7 @@
 @using AirbaseBakery.UI.ViewModels
 @using AirbaseBakery.Core.Models
 @inject PickupBroadcastService Broadcast
+@inject PhoneNotices Phones
 @{
     if (ViewData.TryGetValue("ParentLayout", out object? parentLayout) && parentLayout is not null)
         Layout = parentLayout.ToString();
@@ -12,7 +13,7 @@
 
     bool isOwner = User.IsInRole(AirbaseBakery.Core.Security.Roles.Owner);
     string userEmail = User.Email() ?? string.Empty;
-    bool alertsOn = !string.IsNullOrWhiteSpace(userEmail) && await Broadcast.IsSubscribedAsync(userEmail);
+    bool alertsOn = !string.IsNullOrWhiteSpace(userEmail) && (await Broadcast.IsSubscribedAsync(userEmail) || (await Phones.DevicesAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!)).Any(d => d.WantsNews));
 }
 
 <h1 class="m-text-2 mb-3">Account settings</h1>

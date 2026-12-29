@@ -35,9 +35,9 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
     {
         string[] times = new[]
         {
-            choice.TwoDaysBeforeHour is { } two ? $"2 days before at {Hour(two)}" : null,
-            choice.DayBeforeHour is { } one ? $"the day before at {Hour(one)}" : null,
-            choice.SameDayHour is { } same ? $"that morning at {Hour(same)}" : null
+            choice.HourFor(2) is { } two ? $"2 days before at {Hour(two)}" : null,
+            choice.HourFor(1) is { } one ? $"the day before at {Hour(one)}" : null,
+            choice.HourFor(0) is { } same ? $"that morning at {Hour(same)}" : null
         }.OfType<string>().ToArray();
         return times.Length switch
         {
@@ -74,7 +74,8 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
         {
             Order order = together[0];
             int daysBefore = order.PickupDate.DayNumber - today.DayNumber;
-            if (choices.GetValueOrDefault(order.CustomerId, usual).HourFor(daysBefore) is not { } hour ||
+            PickupReminderChoice choice = choices.GetValueOrDefault(order.CustomerId, usual);
+            if (choice.HourFor(daysBefore) is not { } hour ||
                 together.Any(o => sent.Contains((o.Id, o.PickupDate, daysBefore))))
             {
                 continue;
@@ -87,7 +88,7 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, O
                 continue;
             }
 
-            if (await notifications.SendPickupReminderAsync(order.Id, daysBefore, origin, cancellationToken))
+            if (await notifications.SendPickupReminderAsync(order.Id, daysBefore, origin, choice, cancellationToken))
             {
                 // For each order, so the others don't get it again if this one is refunded.
                 db.SentReminders.AddRange(together.Select(o =>

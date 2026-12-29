@@ -211,6 +211,60 @@ public class PhoneNotificationTests
     }
 
     [Test]
+    public async Task ANewAccountGetsNewsBothWaysUnlessItSaysNo()
+    {
+        foreach (bool yes in new[] { true, false })
+        {
+            string who = yes ? "yes@example.com" : "no@example.com";
+            using HttpClient customer = shop.CreateBrowser();
+            await customer.PostFormAsync("/Identity/Account/Register", new Dictionary<string, string>
+            {
+                ["Input.FullName"] = "Lee", ["Input.Email"] = who, ["Input.Password"] = "Password123!", ["Input.ConfirmPassword"] = "Password123!", ["Input.NotifyNewPickupDates"] = yes ? "true" : "false"
+            });
+            await phones.TurnOnAsync(customer, Mine);
+
+            string id = await IdOfAsync(who);
+            (await shop.QueryDbAsync(db => db.PushDevices.Where(d => d.UserId == id).Select(d => d.WantsNews).SingleAsync())).Should().Be(yes);
+            (await shop.QueryDbAsync(db => db.PickupSubscribers.Where(s => s.Email == who).Select(s => s.IsSubscribed).SingleAsync())).Should().Be(yes);
+        }
+    }
+
+    [Test]
+    public async Task RemindersComeTheWayTheyChose()
+    {
+        using HttpClient jane = await CustomerAsync(Jane);
+        await AddOrderAsync(await IdOfAsync(Jane));
+        string janeId = await IdOfAsync(Jane);
+        int order = await shop.QueryDbAsync(db => db.Orders.Select(o => o.Id).SingleAsync());
+        async Task ChooseAsync(bool byEmail, bool byPhone) => await jane.PostFormAsync(Mine, new Dictionary<string, string>
+        {
+            ["RemindByEmail"] = byEmail ? "true" : "false", ["RemindByPhone"] = byPhone ? "true" : "false", ["DayBeforeHour"] = "18"
+        });
+        async Task<bool> RemindAsync() => await UseAsync<PickupReminders, PickupReminderChoice>(r => r.ChoiceAsync(janeId)) is var choice &&
+            await UseAsync<OrderNotifications, bool>(n => n.SendPickupReminderAsync(order, 1, "https://shop.example.com", choice));
+
+        await ChooseAsync(false, false);
+        (await jane.GetStringAsync("/Orders")).Should().Contain("Pickup reminders: off.");
+        FakePhones.Phone phone = await phones.TurnOnAsync(jane, Mine);
+
+        await ChooseAsync(false, true);
+        email.Sent.Clear();
+        (await RemindAsync()).Should().BeTrue();
+        phone.Shown.Should().ContainSingle();
+        email.Sent.Should().BeEmpty();
+
+        await ChooseAsync(true, false);
+        (await RemindAsync()).Should().BeTrue();
+        phone.Shown.Should().ContainSingle("only email this time");
+        email.Sent.Should().ContainSingle();
+
+        await ChooseAsync(false, true);
+        await shop.WithDbAsync(db => db.PushDevices.ExecuteDeleteAsync());
+        (await RemindAsync()).Should().BeTrue();
+        email.Sent.Should().HaveCount(2, "there is no phone left to reach");
+    }
+
+    [Test]
     public async Task AnAnnouncementCanStayOffPhones()
     {
         using HttpClient jane = await CustomerAsync(Jane), owner = await shop.CreateOwnerBrowserAsync();
@@ -254,6 +308,14 @@ public class PhoneNotificationTests
 
         hers.Shown.Should().ContainSingle().Which.Body.Should().Be("10% off with code ROLL10.");
         theirs.Shown.Should().BeEmpty();
+
+        await sam.PostFormAsync(Mine, new Dictionary<string, string> { ["PhoneNews"] = "false" });
+        foreach (bool picked in new[] { false, true })
+        {
+            await UseAsync<OrderNotifications>(n => n.SendPromoEmailAsync(
+                new PromoCode { Code = "ROLL20", PercentOff = 20, IsRestrictedToRecipients = picked }, [new PromoEmailRecipient("sam@example.com", "Sam")], "Hi", "Use {{Code}}", "https://shop.example.com"));
+            theirs.Shown.Should().HaveCount(picked ? 1 : 0, "one picked for them isn't news");
+        }
     }
 
     [Test]

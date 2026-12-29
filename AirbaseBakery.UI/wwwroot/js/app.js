@@ -110,15 +110,19 @@
         box.querySelectorAll("[data-push-when]").forEach(function (part) {
             part.hidden = part.dataset.pushWhen.split(" ").indexOf(state) < 0;
         });
+        var elsewhere = box.querySelector("[data-push-desktop]");
+        if (elsewhere) elsewhere.hidden = isPhone;
         var note = box.querySelector("[data-push-problem]");
         note.textContent = problem || "";
         note.hidden = !problem;
     }
 
     function stateOf(box) {
-        if (!canNotify) return canAdd && isApple ? "add-first" : "unsupported";
+        var on = canNotify && box.dataset.pushKnown === "true" && Notification.permission === "granted";
+        if (canAdd && !on) return "add-first"; // one rule for every phone: from the home screen
+        if (!canNotify) return "unsupported";
         if (Notification.permission === "denied") return "blocked";
-        return box.dataset.pushKnown === "true" && Notification.permission === "granted" ? "on" : "off";
+        return on ? "on" : "off";
     }
 
     document.addEventListener("click", async function (event) {

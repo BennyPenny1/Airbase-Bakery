@@ -3,8 +3,8 @@
 @{
     ViewData["Title"] = "Create an account";
     string subtitle = AirbaseBakery.UI.Areas.Identity.Pages.Account.LoginModel.IsFromCart(Model.ReturnUrl)
-        ? "Your cart is saved. Create an account to finish your order."
-        : "Create an account to reserve from the pickup lineup and save your order confirmations.";
+        ? "Your cart is saved. An account keeps your orders, messages, and rewards together."
+        : "An account keeps your orders, messages, and rewards together.";
 }
 <div class="mx-auto account-form-width my-4">
     <div class="ok-auth-card">
@@ -76,11 +76,11 @@
                         <div class="form-check form-switch mb-1">
                             <input asp-for="Input.NotifyNewPickupDates" class="form-check-input" role="switch" id="notify-pickup-dates"/>
                             <label class="form-check-label fw-bold" for="notify-pickup-dates">
-                                Email me news and offers
+                                Notify me about news and offers
                             </label>
                         </div>
                         <p class="small text-muted mb-0">
-                            New pickup dates, season news and promos. Order emails, messages from me and offers I pick just for you come either way.
+                            New pickup dates, season news and promos.
                         </p>
                     </div>
                 </div>
