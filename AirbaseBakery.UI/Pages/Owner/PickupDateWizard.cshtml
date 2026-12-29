@@ -359,16 +359,16 @@
         <div class="col-lg-6">
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.EmailSubject" for="wiz-email-subject">Subject</label>
-                <input class="form-control" asp-for="Input.EmailSubject" id="wiz-email-subject" data-says="@Announcement.Subject"/>
+                <input class="form-control" asp-for="Input.EmailSubject" id="wiz-email-subject" data-says="@Announcement.Subject" data-says-many="@Announcement.SubjectForMany"/>
                 <span asp-validation-for="Input.EmailSubject" class="text-danger small"></span>
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.EmailHeadline" for="wiz-email-headline">Big heading</label>
-                <input class="form-control" asp-for="Input.EmailHeadline" id="wiz-email-headline" data-says="@Announcement.Headline"/>
+                <input class="form-control" asp-for="Input.EmailHeadline" id="wiz-email-headline" data-says="@Announcement.Headline" data-says-many="@Announcement.HeadlineForMany"/>
             </div>
             <div class="mb-3">
                 <label class="form-label" asp-for="Input.EmailBody" for="wiz-email-body">Your message</label>
-                <textarea class="form-control" asp-for="Input.EmailBody" id="wiz-email-body" rows="5"
+                <textarea class="form-control" asp-for="Input.EmailBody" data-says="@Announcement.Message" data-says-many="@Announcement.MessageForMany" id="wiz-email-body" rows="5"
                           placeholder="Share what's special about this bake, featured bakes, or a friendly note..."></textarea>
             </div>
 

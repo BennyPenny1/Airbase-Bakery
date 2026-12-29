@@ -596,6 +596,7 @@ public class PickupDateWizardModel(
 
         PickupDay pickupDay;
         string successMsg;
+        List<DateOnly> opened = [];
         bool detailsChanged = false;
         if (Input.Id is int existingId)
         {
@@ -622,7 +623,7 @@ public class PickupDateWizardModel(
         }
         else
         {
-            (pickupDay, successMsg) = await AddDatesAsync(selectedItems, catalogById);
+            (pickupDay, opened, successMsg) = await AddDatesAsync(selectedItems, catalogById);
         }
 
         List<string> outOfSeason = selectedItems.Select(i => catalogById[i.ProductId]).Where(p => !seasonDates.Includes(p, pickupDay.Date)).Select(p => p.Name).ToList();
@@ -681,7 +682,7 @@ public class PickupDateWizardModel(
         else if (Input.SendAnnouncement && pickupDay.IsPublished)
         {
             Input.SelectedHeroImage = uploadedHeroPath ?? Input.SelectedHeroImage;
-            CampaignSendResult result = await broadcast.SendCampaignAsync(BuildDraft() with { PickupDayId = pickupDay.Id }, SearchEngineController.Origin(Request));
+            CampaignSendResult result = await broadcast.SendCampaignAsync(BuildDraft(opened.Skip(1).ToList()) with { PickupDayId = pickupDay.Id }, SearchEngineController.Origin(Request));
             if (result.IsDone || result.Campaign.RecipientCount == 0)
             {
                 TempData.Success($"{successMsg} {result.InWords}");
@@ -705,16 +706,18 @@ public class PickupDateWizardModel(
         await LoadContextAsync(Input.Id);
         FillCutoff();
         PickupDaySnapshot? planned = null;
+        List<DateOnly> moreDates = [];
         if (Input.Date is { } date)
         {
             Dictionary<int, Product> catalog = CatalogProducts.ToDictionary(p => p.Id);
             var day = new PickupDay();
             Apply(day, date, Selected(catalog), catalog);
+            moreDates = Weeks(date, Selected(catalog), catalog).Open.Skip(1).Select(o => o.Date).ToList();
             day.Items.ForEach(item => item.Product = catalog[item.ProductId]);
             planned = await new PickupScheduleService(db, calendar).PlannedAsync(day);
         }
 
-        return new JsonResult(await broadcast.PreviewAsync(BuildDraft(), SearchEngineController.Origin(Request), planned));
+        return new JsonResult(await broadcast.PreviewAsync(BuildDraft(moreDates), SearchEngineController.Origin(Request), planned));
     }
 
     private List<ProductSelectionInput> Selected(Dictionary<int, Product> catalog) => Input.Products
@@ -722,38 +725,64 @@ public class PickupDateWizardModel(
         .DistinctBy(p => p.ProductId)
         .ToList();
 
-    private EmailDraft BuildDraft() => new(
-        Subject: Input.EmailSubject?.Trim() ?? string.Empty,
-        Headline: Input.EmailHeadline.TrimToNull() ?? Input.EmailSubject?.Trim() ?? string.Empty,
-        MessageBody: Input.EmailBody ?? string.Empty,
-        HeroImagePath: Input.SelectedHeroImage.TrimToNull(),
-        CtaLabel: Input.EmailCtaLabel.TrimToNull(),
-        IncludeMenu: Input.EmailIncludeMenu,
-        IncludePickupInfo: Input.EmailIncludePickupInfo);
-
-    /// <summary>Adds the chosen day and any weekly repeats, leaving out weeks that are taken, off, or have nothing to sell. A bake whose season ends drops off; one the owner added out of season stays.</summary>
-    private async Task<(PickupDay First, string Message)> AddDatesAsync(List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
+    /// <param name="moreDates">The later dates opened with the chosen one.</param>
+    private EmailDraft BuildDraft(IReadOnlyList<DateOnly> moreDates)
     {
-        PickupDay? first = null;
-        var opened = new List<DateOnly>();
-        var skipped = new List<DateOnly>();
-        for (int week = 0; week < (Input.WeeksInARow ?? 1); week++)
+        if (Input.Date is { } day)
         {
-            DateOnly date = Input.Date!.Value.AddDays(week * 7);
+            bool many = moreDates.Count > 0;
+            Input.EmailSubject = Announcement.Match(Input.EmailSubject, Announcement.Subject, Announcement.SubjectForMany, day, many);
+            Input.EmailHeadline = Announcement.Match(Input.EmailHeadline, Announcement.Headline, Announcement.HeadlineForMany, day, many);
+            Input.EmailBody = Announcement.Match(Input.EmailBody, Announcement.Message, Announcement.MessageForMany, day, many);
+        }
+
+        return new EmailDraft(
+            Subject: Input.EmailSubject?.Trim() ?? string.Empty,
+            Headline: Input.EmailHeadline.TrimToNull() ?? Input.EmailSubject?.Trim() ?? string.Empty,
+            MessageBody: Input.EmailBody ?? string.Empty,
+            HeroImagePath: Input.SelectedHeroImage.TrimToNull(),
+            CtaLabel: Input.EmailCtaLabel.TrimToNull(),
+            IncludeMenu: Input.EmailIncludeMenu,
+            IncludePickupInfo: Input.EmailIncludePickupInfo) { MoreDates = moreDates };
+    }
+
+    /// <summary>The chosen day and its weekly repeats, each with its lineup, and the weeks left out because they are taken, off, or have nothing to sell. A bake whose season ends drops off; one the owner added out of season stays.</summary>
+    private (List<(DateOnly Date, List<ProductSelectionInput> Lineup)> Open, List<DateOnly> Skipped) Weeks(
+        DateOnly first, List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
+    {
+        var open = new List<(DateOnly, List<ProductSelectionInput>)>();
+        var skipped = new List<DateOnly>();
+        for (int week = 0; week < (IsEditing ? 1 : Math.Clamp(Input.WeeksInARow ?? 1, 1, MostWeeks)); week++)
+        {
+            DateOnly date = first.AddDays(week * 7);
             List<ProductSelectionInput> lineup = items
-                .Where(i => seasonDates.Includes(catalog[i.ProductId], date) || !seasonDates.Includes(catalog[i.ProductId], Input.Date!.Value))
+                .Where(i => seasonDates.Includes(catalog[i.ProductId], date) || !seasonDates.Includes(catalog[i.ProductId], first))
                 .ToList();
             if (week > 0 && (!IsFree(date) || lineup.Count == 0))
             {
                 skipped.Add(date);
-                continue;
             }
+            else
+            {
+                open.Add((date, lineup));
+            }
+        }
 
+        return (open, skipped);
+    }
+
+    /// <summary>Adds the chosen day and any weekly repeats.</summary>
+    private async Task<(PickupDay First, List<DateOnly> Opened, string Message)> AddDatesAsync(List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
+    {
+        PickupDay? first = null;
+        (List<(DateOnly Date, List<ProductSelectionInput> Lineup)> open, List<DateOnly> skipped) = Weeks(Input.Date!.Value, items, catalog);
+        List<DateOnly> opened = open.Select(o => o.Date).ToList();
+        foreach ((DateOnly date, List<ProductSelectionInput> lineup) in open)
+        {
             var day = new PickupDay { CreatedAt = clock.GetUtcNow() };
             Apply(day, date, lineup, catalog);
             db.PickupDays.Add(day);
             first ??= day;
-            opened.Add(date);
         }
 
         await db.SaveChangesAsync();
@@ -769,7 +798,7 @@ public class PickupDateWizardModel(
             message += $" Skipped {string.Join(", ", skipped.Select(Format.Day))} (already taken, a day off, or nothing in season).";
         }
 
-        return (first!, message);
+        return (first!, opened, message);
     }
 
     private void Apply(PickupDay day, DateOnly date, List<ProductSelectionInput> items, Dictionary<int, Product> catalog)
