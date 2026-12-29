@@ -709,9 +709,9 @@ public class PickupBroadcastService(
         bool someHaveLess = day.Items.Any(i => i.Item.StockLimit is not null && !i.IsSoldOut && (total is null || i.RemainingStock < total));
         return (total > 0, someHaveLess) switch
         {
-            (true, true) => $"{total} available in total. Certain bakes may be more limited.",
+            (true, true) => $"{total} available in total. Certain bakes are more limited.",
             (true, false) => $"{total} available in total.",
-            (false, true) => "Certain bakes may be limited.",
+            (false, true) => "Certain bakes are limited.",
             _ => null
         };
     }
@@ -719,12 +719,7 @@ public class PickupBroadcastService(
     private static (string Label, string Value) MenuRow(PickupDayItemSnapshot item)
     {
         string price = $"{Format.Money(item.EffectiveUnitPriceCents)} each";
-        string rules = item.IsSoldOut ? "Sold out" : string.Join(" · ", new[]
-        {
-            item.Product.Amounts.Note,
-            item.MostPerOrder is { } most ? $"max {most} per order" : null
-        }.Where(part => part is not null));
-        return (rules.Length == 0 ? item.Product.Name : $"{item.Product.Name}\n{rules}",
+        return (item.IsSoldOut ? $"{item.Product.Name}\nSold out" : item.Product.Name,
             item.IsOnSale ? $"Sale {price} (was {Format.Money(item.Product.PriceCents)})" : price);
     }
 
