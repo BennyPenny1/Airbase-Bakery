@@ -899,7 +899,7 @@ public class PickupDropsEmailsAndContactTests
         string wizardHtml = await owner.GetStringAsync("/Owner/PickupDateWizard");
         wizardHtml.Should()
             .Contain("id=\"wizard-calendar\"")
-            .And.Contain("wiz-vol-segmented")
+            .And.Contain("prod-bulk-0")
             .And.Contain("id=\"wiz-allow-refunds\"")
             .And.Contain("id=\"wiz-send-email\"");
 

@@ -41,6 +41,7 @@
 .status-Pending,
 .status-Ready,
 .status-New,
+.status-Requested,
 .status-PartialFailure,
 .status-Stopped,
 .status-LowStock,

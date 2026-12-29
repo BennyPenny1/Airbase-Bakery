@@ -186,7 +186,7 @@
                             <span class="small text-muted">@Format.Money(product.PriceCents) each</span>
                             @if (Model.Requests.Wanted.FirstOrDefault(w => w.ProductId == product.Id) is { } wanted)
                             {
-                                <span class="small text-accent fw-semibold"> · @wanted.Quantity requested</span>
+                                <span class="d-block"><span class="status-pill status-Requested">@wanted.Quantity requested</span></span>
                             }
                             @if (product is { IsArchived: true, IsSeasonal: false })
                             {
@@ -234,22 +234,33 @@
                                 </label>
                             </div>
                             <div class="bake-pick__wide">
-                                <span class="d-block mb-1">Cheaper when they buy more</span>
-                                <div class="segmented-control wiz-vol-segmented" role="radiogroup" aria-label="Bulk price for @product.Name">
-                                    @foreach ((string mode, string label) in new[] { ("default", "As usual"), ("custom", "Change it"), ("off", "Not this day") })
-                                    {
-                                        <label>
-                                            <input type="radio" name="Input.Products[@i].VolumePricingMode" value="@mode"
-                                                   checked="@(pick.VolumePricingMode == mode)" data-wiz-vol-mode/>
-                                            <span>@label</span>
-                                        </label>
-                                    }
-                                </div>
-                                <small class="text-muted d-block mt-1">
-                                    @(product is { RollingPriceStartQuantity: >= 1 and { } start, RollingAdditionalPriceCents: > 0 and { } extra }
-                                        ? $"Usually {Format.Money(extra)} each after the first {start}."
-                                        : "This bake doesn't usually have a bulk price.")
-                                </small>
+                                @if (product is { RollingPriceStartQuantity: >= 1 and { } start, RollingAdditionalPriceCents: > 0 and { } extra })
+                                {
+                                    <span class="d-block mb-1">Cheaper when they buy more</span>
+                                    <div class="segmented-control wiz-vol-segmented" role="radiogroup" aria-label="Bulk price for @product.Name">
+                                        @foreach ((string mode, string label) in new[] { ("default", "As usual"), ("custom", "Change it"), ("off", "Not this day") })
+                                        {
+                                            <label>
+                                                <input type="radio" name="Input.Products[@i].VolumePricingMode" value="@mode"
+                                                       checked="@(pick.VolumePricingMode == mode)" data-wiz-vol-mode/>
+                                                <span>@label</span>
+                                            </label>
+                                        }
+                                    </div>
+                                    <small class="text-muted d-block mt-1">Usually @Format.Money(extra) each after the first @start.</small>
+                                }
+                                else
+                                {
+                                    @* With no bulk price to keep or leave out, it can only be given one for the day. *@
+                                    <div class="ruled-card__head">
+                                        <label for="prod-bulk-@i">Cheaper when they buy more</label>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="prod-bulk-@i"
+                                                   name="Input.Products[@i].VolumePricingMode" value="custom" checked="@(pick.VolumePricingMode == "custom")" data-wiz-vol-mode/>
+                                            <input type="hidden" name="Input.Products[@i].VolumePricingMode" value="default"/>
+                                        </div>
+                                    </div>
+                                }
                                 <div class="bake-pick__fields mt-2" data-wiz-vol-fields hidden="@(pick.VolumePricingMode != "custom")">
                                     <label>
                                         <span>After the first</span>

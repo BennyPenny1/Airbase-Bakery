@@ -504,7 +504,7 @@ public class PickupDateWizardModel(
             {
                 if (sel.RollingStartOverride is not >= 1 || sel.RollingAdditionalPriceOverride is not > 0)
                 {
-                    ModelState.AddModelError(string.Empty, $"{product.Name}: fill in both parts of the bulk price, or choose the usual price.");
+                    ModelState.AddModelError(string.Empty, $"{product.Name}: fill in both parts of the bulk price.");
                 }
                 else
                 {

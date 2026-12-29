@@ -151,6 +151,28 @@ public class OwnerProductTests
     }
 
     [Test]
+    public async Task ADayOnlyOffersToKeepABulkPriceTheBakeHas()
+    {
+        using var factory = new StoreFactory();
+        int id = await factory.SeedProductAsync("Tray roll", 300);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (await owner.GetStringAsync("/Owner/PickupDateWizard")).Should().NotContain("Not this day").And.Contain("prod-bulk-0");
+
+        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.RollingPriceStartQuantity, 6).SetProperty(p => p.RollingAdditionalPriceCents, 200)));
+        (await owner.GetStringAsync("/Owner/PickupDateWizard")).Should().Contain("Not this day").And.Contain("Usually $2.00 each after the first 6.");
+        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.RollingPriceStartQuantity, (int?)null).SetProperty(p => p.RollingAdditionalPriceCents, (int?)null)));
+
+        await owner.PostFormAsync("/Owner/PickupDateWizard", new()
+        {
+            ["Input.Date"] = "2099-01-08", ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "11:00", ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Side door",
+            ["Input.Products[0].ProductId"] = $"{id}", ["Input.Products[0].Selected"] = "true", ["Input.Products[0].VolumePricingMode"] = "custom",
+            ["Input.Products[0].RollingStartOverride"] = "4", ["Input.Products[0].RollingAdditionalPriceOverride"] = "2.50"
+        });
+        PickupDayItem item = await factory.QueryDbAsync(db => db.PickupDayItems.SingleAsync(i => i.PickupDay.Date == new DateOnly(2099, 1, 8)));
+        (item.RollingPriceStartQuantityOverride, item.RollingAdditionalPriceCentsOverride).Should().Be((4, 250));
+    }
+
+    [Test]
     public async Task TheSmallestOrderIsWhereTheSetsStart()
     {
         using var factory = new StoreFactory();
