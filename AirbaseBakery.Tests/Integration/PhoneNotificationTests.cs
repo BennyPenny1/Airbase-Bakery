@@ -211,6 +211,23 @@ public class PhoneNotificationTests
     }
 
     [Test]
+    public async Task TheDashboardCountsEveryoneWhoSignedUpOnce()
+    {
+        using HttpClient jane = await CustomerAsync(Jane), owner = await shop.CreateOwnerBrowserAsync();
+        await phones.TurnOnAsync(jane, Mine);
+        await shop.WithDbAsync(db => db.PickupSubscribers.ExecuteDeleteAsync());
+        Task<int> CountAsync() => UseAsync<PhoneNotices, int>(p => p.CountSignedUpAsync());
+        Task SignUpAsync(string address) => UseAsync<PickupBroadcastService, PickupSubscriber>(b => b.SubscribeAsync(address));
+
+        (await CountAsync()).Should().Be(1, "she only gets it on her phone");
+        await SignUpAsync(Jane);
+        (await CountAsync()).Should().Be(1, "both ways is still one person");
+        await SignUpAsync("sam@example.com");
+        (await CountAsync()).Should().Be(2);
+        (await owner.GetStringAsync("/Owner")).Should().Contain("Signed up for news and offers");
+    }
+
+    [Test]
     public async Task ANewAccountGetsNewsBothWaysUnlessItSaysNo()
     {
         foreach (bool yes in new[] { true, false })

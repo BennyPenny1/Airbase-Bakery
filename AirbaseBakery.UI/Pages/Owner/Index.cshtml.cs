@@ -16,6 +16,7 @@ public class IndexModel(
     PickupScheduleService schedule,
     UserManager<IdentityUser> users,
     Attention attention,
+    PhoneNotices phones,
     IOptions<StripeOptions> stripe) : PageModel
 {
     /// <summary>Something to do once before the shop is ready.</summary>
@@ -52,7 +53,7 @@ public class IndexModel(
     {
         Status = await PickupDateStatus.LoadAsync(calendar);
         OrdersToPrepare = (await Handover.DatesAsync(db.Orders.ToHandOver())).Count;
-        SubscriberCount = await db.PickupSubscribers.CountAsync(s => s.IsSubscribed);
+        SubscriberCount = await phones.CountSignedUpAsync();
         Waiting = await GetWaitingAsync();
         Revenue30Days = await GetRecentSalesAsync();
         IReadOnlyList<PickupDaySnapshot> upcoming = await schedule.GetUpcomingPickupDaysAsync(includeUnpublished: true);

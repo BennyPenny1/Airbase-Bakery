@@ -145,6 +145,16 @@ public sealed class PhoneNotices(
     public Task<int> CountNewsAsync(CancellationToken cancellationToken = default) =>
         !IsConfigured ? Task.FromResult(0) : News(null).Select(d => d.UserId).Distinct().CountAsync(cancellationToken);
 
+    /// <summary>How many people signed up for news and offers, by email, on their phone, or both.</summary>
+    public async Task<int> CountSignedUpAsync(CancellationToken cancellationToken = default)
+    {
+        IQueryable<PickupSubscriber> byEmail = db.PickupSubscribers.Where(s => s.IsSubscribed);
+        int onlyByPhone = !IsConfigured ? 0 : await News(null)
+            .Where(d => !db.Users.Any(u => u.Id == d.UserId && byEmail.Any(s => s.Email == u.Email!.ToLower())))
+            .Select(d => d.UserId).Distinct().CountAsync(cancellationToken);
+        return await byEmail.CountAsync(cancellationToken) + onlyByPhone;
+    }
+
     public Task<int> CountPaidCustomersAsync(DateOnly pickupDate, CancellationToken cancellationToken = default) =>
         !IsConfigured ? Task.FromResult(0) : ForDate(pickupDate).Select(d => d.UserId).Distinct().CountAsync(cancellationToken);
 
