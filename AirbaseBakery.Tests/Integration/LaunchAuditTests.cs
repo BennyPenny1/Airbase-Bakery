@@ -964,7 +964,7 @@ public class LaunchAuditTests
     }
 
     [Test]
-    public async Task LongIdeaWithAFlavorFitsEveryColumn()
+    public async Task LongIdeaWithABakeFitsEveryColumn()
     {
         using var factory = new StoreFactory();
         int id = await factory.SeedProductAsync();
@@ -972,7 +972,7 @@ public class LaunchAuditTests
         await visitor.PostFormAsync("/CustomRequest", new Dictionary<string, string>
         {
             ["Input.RequestType"] = CustomRequestTypes.CatalogRequest, ["Input.Name"] = "Sam", ["Input.Email"] = "sam@example.com",
-            ["Input.Description"] = new string('x', 4900), ["Input.RequestedItems[0].ProductId"] = id.ToString(), ["Input.RequestedItems[0].Quantity"] = "2"
+            ["Input.Description"] = new string('x', RequestWords.MaxNote), ["Input.RequestedItems[0].ProductId"] = id.ToString(), ["Input.RequestedItems[0].Quantity"] = "2"
         });
 
         NextOrderRequest saved = await factory.QueryDbAsync(db => db.NextOrderRequests.SingleAsync());

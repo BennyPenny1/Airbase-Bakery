@@ -66,6 +66,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 `CustomRequest.cshtml.cs`, `CustomRequests.cshtml.cs`, `PrivatePickup.cshtml.cs`, `QuoteForm`, `CustomRequestExpiry`
 
 - A **bake request** with only menu bakes is a count for the owner: no price, no order. Anything typed also becomes something to price.
+- A request's note can be up to 3,000 characters, or less with a very long list of bakes, so all of it fits on the order.
 - A **private pickup** needs a day from today on. No notice is required.
 - Each bake can have its own smallest order and set size for private pickups. A blank one is the usual one. Bake requests follow the usual ones. There is no smallest order for a request as a whole, and another amount can be asked for in words.
 - Those smallest orders, set sizes and days are for asking. When the owner sets the price she can choose any bake, archived ones too, any amount from 1 to 500, any price from 50 cents, and any day from today on (`QuoteForm`). She only has to say where they pick up, unless it is one of her pickup dates, and by when they pay.
