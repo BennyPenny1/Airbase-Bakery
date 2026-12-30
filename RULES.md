@@ -73,7 +73,8 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - The owner can also make a private pickup for someone who didn't ask (New private pickup). It starts at waiting for payment, and from then on it is the same as an approved request. They get her own email about it, and on their phone unless she switches that off. When the email she types belongs to an account, it is in that account too.
 - The customer can pay through the whole pay-by day. Then it cancels itself, and only the owner is told.
 - Until they open it or close it, a signed-in customer also sees a card on every page that it is approved, with a link to pay. My orders shows it until it is paid. A new price shows the card again. Someone without an account only gets the email.
-- Changing a price kills the old link at once. The new link goes out with the new price.
+- A price that is waiting for payment can't be changed. The owner deletes it, which stops its link at once and tells nobody, and makes a new one. While a payment is going through it can't be deleted.
+- One that closed unpaid, or that either side said no to, can get a new price. The old link stays dead, and a new one goes out with the new price.
 - Requests that never became an order are deleted after 12 months, with their messages and photos.
 
 ## Who gets which message

@@ -143,15 +143,24 @@ else
                             <span class="status-pill status-@req.Status">
                                 @(req is { MadeByOwner: true, Status: CustomRequestStatuses.New } ? "Not sent" : CustomRequestsModel.StatusLabel(req.Status))
                             </span>
-                            @if (req.Order is not null)
+                            @if (req.Order is { } made)
                             {
-                                <span class="small text-muted tabular-nums">Order #@req.Order.Id</span>
+                                @* Only what the first badge doesn't say already. *@
+                                @if (made.PaymentStatus == PaymentStatuses.Refunding)
+                                {
+                                    <span class="status-pill status-@made.PaymentStatus">@Labels.Payment(made.PaymentStatus)</span>
+                                }
+                                else if (made.PaymentStatus == PaymentStatuses.Paid && (req.Status, made.FulfillmentStatus) != (CustomRequestStatuses.Completed, FulfillmentStatuses.Collected))
+                                {
+                                    <span class="status-pill status-@made.FulfillmentStatus">@Labels.Progress(made.FulfillmentStatus)</span>
+                                }
+                                <span class="small text-muted tabular-nums">Order #@made.Id</span>
                             }
                         </div>
                         <h2 class="h5 mb-0">@req.Name</h2>
                         <div class="small text-muted d-flex flex-wrap column-gap-3 mt-1">
                             <span class="text-break">@req.Email</span>
-                            @if (!req.MadeByOwner)
+                            @if (!req.MadeByOwner && req.Order is null)
                             {
                                 <span>
                                     Requested date:
@@ -162,7 +171,7 @@ else
                         </div>
                     </div>
 
-                    <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mw-100">
                         @if (req.Status == CustomRequestStatuses.New)
                         {
                             @if (isReviewOpen)
@@ -187,6 +196,22 @@ else
                                asp-route-pickupDate="@Format.Iso(req.Order.PickupDate)"
                                asp-fragment="order-@req.Order.Id">Go to the order</a>
                         }
+                        @if (req is { Status: CustomRequestStatuses.Quoted, QuoteToken: { Length: > 0 } token })
+                        {
+                            <button type="button"
+                                    class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+                                    data-copy-text="@Model.GetQuoteUrl(token)">
+                                <span class="d-none d-sm-inline-flex"><icon name="copy" size="14"/></span>
+                                <span>Copy payment link</span>
+                            </button>
+                        }
+                        @if (CustomRequestsModel.CanPriceAgain(req.Status))
+                        {
+                            <form method="post" asp-page-handler="ChangePrice" class="d-inline">
+                                <input type="hidden" name="requestId" value="@req.Id"/>
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Set a new price</button>
+                            </form>
+                        }
                         <form method="post" asp-page="/Owner/Messages/Index" asp-page-handler="About" asp-route-requestId="@req.Id" class="d-inline">
                             <button type="submit" class="btn btn-outline-primary btn-sm">Message</button>
                         </form>
@@ -196,7 +221,7 @@ else
                                 <input type="hidden" name="requestId" value="@req.Id"/>
                                 <input type="hidden" name="tab" value="@Model.ActiveTab"/>
                                 <button type="submit" trash="Delete this request"
-                                        data-confirm="@(req.Status == CustomRequestStatuses.Quoted ? "Delete this request? Their payment link stops working too." : req.MadeByOwner ? "Delete this private pickup?" : "Delete this request and its photos?")"></button>
+                                        data-confirm="@((req.MadeByOwner ? "Delete this private pickup?" : "Delete this request and its photos?") + (req.Status == CustomRequestStatuses.Quoted ? " Their payment link stops working. They aren't told." : null))"></button>
                             </form>
                         }
                     </div>
@@ -207,139 +232,96 @@ else
                     (string note, string? customBakes) = req.RequestedItems.Count > 0 || req.Description.Contains(CustomRequestModel.CustomBakeLine)
                         ? CustomRequestModel.WrittenPart(req.Description)
                         : (req.Description, null);
-                }
-                @if (req.RequestedItems.Count > 0 || customBakes is not null)
-                {
-                    <ul class="bakes-line mt-3" aria-label="What they asked for">
-                        @foreach (CustomRequestItem ri in req.RequestedItems)
-                        {
-                            <li><strong class="tabular-nums">@ri.Quantity ×</strong> @ri.Product.Name</li>
-                        }
-                        @if (customBakes is not null)
-                        {
-                            <li><strong class="tabular-nums">@customBakes ×</strong> custom bake</li>
-                        }
-                    </ul>
-                }
-                @if (note.Length > 0)
-                {
-                    <div class="request-description mt-3 preserve-linebreaks">@note</div>
-                }
 
-                @if (req.Images.Count > 0)
-                {
-                    <div class="d-flex flex-wrap gap-2 mt-3" aria-label="Inspiration photos from @req.Name">
-                        @foreach (CustomRequestImage photo in req.Images)
-                        {
-                            <a href="@MediaController.MediaUrl(photo.ImagePath)"
-                               target="_blank"
-                               rel="noopener"
-                               class="request-photo-link">
-                                <img class="thumb request-photo-thumb"
-                                     src="@MediaController.MediaUrl(photo.ImagePath, 480)"
-                                     alt="Inspiration photo from @req.Name"/>
-                            </a>
-                        }
-                    </div>
-                }
+                    bool askedAnything = req.RequestedItems.Count > 0 || customBakes is not null || note.Length > 0 || req.Images.Count > 0 || req.ApproximateDate is not null;
 
-                @* Summary block for Quoted, Paid, and Closed requests *@
-                @if (req.Status != CustomRequestStatuses.New)
-                {
-                    <div class="request-outcome-box mt-3">
-                        @if (req.Order is not null)
+                    async Task WhatTheyAskedFor()
+                    {
+                        @if (req.RequestedItems.Count > 0 || customBakes is not null)
                         {
-                            <div class="row g-3 align-items-start">
-                                <div class="col-md-7">
-                                    <div class="small fw-bold text-uppercase text-muted mb-1" style="letter-spacing: .04em;">
-                                        Order #@req.Order.Id
-                                    </div>
-                                    <div class="small mb-2">
-                                        <strong>Pickup:</strong> @Format.LongDate(req.Order.PickupDate)
-                                        @if (!string.IsNullOrWhiteSpace(req.ApprovedPickupWindow))
-                                        {
-                                            <span class="text-muted">&middot; @req.ApprovedPickupWindow</span>
-                                        }
-                                        @if (req.PaymentCutoffDate is { } pc && req.Status == CustomRequestStatuses.Quoted)
-                                        {
-                                            <div class="text-danger fw-semibold mt-1">Pay by @Format.LongDate(pc), or it cancels by itself</div>
-                                        }
-                                    </div>
-                                    <ul class="list-unstyled small mb-0">
-                                        @foreach (OrderItem item in req.Order.Items)
-                                        {
-                                            <li class="d-flex justify-content-between py-1 border-bottom tabular-nums">
-                                                <span>@item.Quantity &times; @item.ProductName <span class="text-muted">(@Format.Money(item.UnitPriceCents) each)</span></span>
-                                                <strong class="ms-2">@Format.Money(item.GetLineTotalCents())</strong>
-                                            </li>
-                                        }
-                                    </ul>
-                                    <div class="d-flex justify-content-between fw-bold pt-2 tabular-nums">
-                                        <span>Total</span>
-                                        <span>@Format.Money(req.Order.TotalCents)</span>
-                                    </div>
-                                </div>
-                                <div class="col-md-5">
-                                    <div class="d-flex flex-wrap gap-1 mb-2">
-                                        <span class="status-pill status-@req.Order.PaymentStatus">@Labels.Payment(req.Order.PaymentStatus)</span>
-                                        @if (req.Order.PaymentStatus == PaymentStatuses.Paid)
-                                        {
-                                            <span class="status-pill status-@req.Order.FulfillmentStatus">@Labels.Progress(req.Order.FulfillmentStatus)</span>
-                                        }
-                                    </div>
-                                    @if (req.QuotedAt is { } qAt)
-                                    {
-                                        <div class="small text-muted">Price sent @Format.Timestamp(Clock.Local(qAt))</div>
-                                    }
-                                    @if (req.CustomerRespondedAt is { } respAt)
-                                    {
-                                        <div class="small text-muted">They answered @Format.Timestamp(Clock.Local(respAt))</div>
-                                    }
-                                    @if (req.Status == CustomRequestStatuses.Quoted && !string.IsNullOrWhiteSpace(req.QuoteToken))
-                                    {
-                                        string quoteUrl = Model.GetQuoteUrl(req.QuoteToken);
-                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
-                                            <button type="button"
-                                                    class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
-                                                    data-copy-text="@quoteUrl">
-                                                <icon name="copy" size="14"/>
-                                                <span>Copy payment link</span>
-                                            </button>
-                                            <a class="m-link small link-tap mx-2"
-                                               asp-page="/CustomOrder"
-                                               asp-route-token="@req.QuoteToken"
-                                               target="_blank"
-                                               rel="noopener">Preview</a>
-                                            <form method="post" asp-page-handler="Resend">
-                                                <input type="hidden" name="requestId" value="@req.Id"/>
-                                                <button type="submit" class="btn btn-outline-primary btn-sm">Email it again</button>
-                                            </form>
-                                            <form method="post" asp-page-handler="ChangePrice">
-                                                <input type="hidden" name="requestId" value="@req.Id"/>
-                                                <button type="submit" class="btn btn-outline-primary btn-sm"
-                                                        data-confirm="Set a new price? Their link stops working now. They get a new one when you send the new price.">Change the price</button>
-                                            </form>
-                                        </div>
-                                    }
-                                </div>
+                            <ul class="bakes-line mt-3" aria-label="What they asked for">
+                                @foreach (CustomRequestItem ri in req.RequestedItems)
+                                {
+                                    <li><strong class="tabular-nums">@ri.Quantity ×</strong> @ri.Product.Name</li>
+                                }
+                                @if (customBakes is not null)
+                                {
+                                    <li><strong class="tabular-nums">@customBakes ×</strong> custom bake</li>
+                                }
+                            </ul>
+                        }
+                        @if (note.Length > 0)
+                        {
+                            <div class="request-description mt-3 preserve-linebreaks">@note</div>
+                        }
+
+                        @if (req.Images.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-3" aria-label="Inspiration photos from @req.Name">
+                                @foreach (CustomRequestImage photo in req.Images)
+                                {
+                                    <a href="@MediaController.MediaUrl(photo.ImagePath)"
+                                       target="_blank"
+                                       rel="noopener"
+                                       class="request-photo-link">
+                                        <img class="thumb request-photo-thumb"
+                                             src="@MediaController.MediaUrl(photo.ImagePath, 480)"
+                                             alt="Inspiration photo from @req.Name"/>
+                                    </a>
+                                }
                             </div>
                         }
-
-                        @if (!string.IsNullOrWhiteSpace(req.OwnerResponse))
-                        {
-                            <div class="small mt-3 pt-2 border-top">
-                                <strong class="d-block text-muted">Your note to @req.Name:</strong>
-                                <span class="preserve-linebreaks">@req.OwnerResponse</span>
-                            </div>
-                        }
-                        @if (CustomRequestsModel.CanPriceAgain(req.Status))
-                        {
-                            <form method="post" asp-page-handler="ChangePrice" class="mt-3">
-                                <input type="hidden" name="requestId" value="@req.Id"/>
-                                <button type="submit" class="btn btn-outline-primary btn-sm">Set a new price</button>
-                            </form>
-                        }
+                    }
+                }
+                @if (req.Order is not { } order)
+                {
+                    await WhatTheyAskedFor();
+                }
+                else
+                {
+                    <div class="request-order mt-3">
+                        <div class="request-order__facts small">
+                            <strong>Pickup @Format.LongDate(order.PickupDate)</strong>
+                            @if (req.ApprovedPickupWindow is { Length: > 0 } hours)
+                            {
+                                <span>@hours</span>
+                            }
+                            @if (req is { Status: CustomRequestStatuses.Quoted, PaymentCutoffDate: { } payBy })
+                            {
+                                <span class="text-danger fw-semibold">Pay by @Format.LongDate(payBy), or it cancels by itself</span>
+                            }
+                            @if (req.CustomerRespondedAt is { } answeredAt)
+                            {
+                                <span class="text-muted">They answered @Format.Timestamp(Clock.Local(answeredAt))</span>
+                            }
+                            else if (!req.MadeByOwner && req.QuotedAt is { } sentAt)
+                            {
+                                <span class="text-muted">Price sent @Format.Timestamp(Clock.Local(sentAt))</span>
+                            }
+                        </div>
+                        <ul class="request-order__bakes list-unstyled small mb-0 tabular-nums">
+                            @foreach (OrderItem item in order.Items)
+                            {
+                                <li><span>@item.Quantity &times; @item.ProductName</span><span>@Format.Money(item.GetLineTotalCents())</span></li>
+                            }
+                            <li class="fw-bold"><span>Total</span><span>@Format.Money(order.TotalCents)</span></li>
+                        </ul>
                     </div>
+                }
+                @if (req.Status != CustomRequestStatuses.New && req.OwnerResponse is { Length: > 0 } said)
+                {
+                    <p class="small mt-3 mb-0 preserve-linebreaks"><span class="text-muted">Your note:</span> @said</p>
+                }
+                @if (req.Order is not null && askedAnything)
+                {
+                    <details class="small mt-3">
+                        <summary>What they asked for</summary>
+                        @if (req.ApproximateDate is { } wanted)
+                        {
+                            <p class="mt-2 mb-0">For @Format.LongDate(wanted)</p>
+                        }
+                        @{ await WhatTheyAskedFor(); }
+                    </details>
                 }
 
                 @* Action panel to Approve & Build Quote OR Decline (on New requests) *@

@@ -58,7 +58,8 @@ public class PrivatePickupTests
 
         (await customer.GetStringAsync("/Orders")).Should().Contain($"/CustomOrder/{request.QuoteToken}");
         (await customer.GetStringAsync($"/CustomOrder/{request.QuoteToken}")).Should().Contain("Your private pickup is approved, Riley!").And.NotContain("Your request");
-        (await owner.GetStringAsync("/Owner/CustomRequests?tab=quoted")).Should().Contain("You made this").And.Contain("Maple Roll").And.NotContain("Requested date");
+        (await owner.GetStringAsync("/Owner/CustomRequests?tab=quoted")).Should().Contain("You made this").And.Contain("Maple Roll").And.NotContain("Requested date")
+            .And.Contain("Copy payment link").And.NotContain("Email it again").And.NotContain("Change the price");
     }
 
     [Test]
@@ -84,7 +85,7 @@ public class PrivatePickupTests
     }
 
     [Test]
-    public async Task ChangingThePriceOpensItsOwnFormWithEverythingStillThere()
+    public async Task ANewPriceForAClosedOneOpensItsOwnFormWithEverythingStillThere()
     {
         var email = new FakeEmail();
         using var app = new StoreFactory(emailDelivery: email);
@@ -93,8 +94,14 @@ public class PrivatePickupTests
         await owner.PostFormAsync(PageUrl, Form(bake));
         string oldLink = (await app.QueryDbAsync(db => db.CustomRequests.SingleAsync())).QuoteToken!;
 
-        using HttpResponseMessage change = await owner.PostFormAsync(
-            "/Owner/CustomRequests?tab=quoted", new Dictionary<string, string> { ["requestId"] = "1" }, "/Owner/CustomRequests?handler=ChangePrice");
+        Task<HttpResponseMessage> NewPriceAsync() => owner.PostFormAsync(
+            "/Owner/CustomRequests?tab=closed", new Dictionary<string, string> { ["requestId"] = "1" }, "/Owner/CustomRequests?handler=ChangePrice");
+        await NewPriceAsync();
+        (await app.QueryDbAsync(db => db.CustomRequests.SingleAsync())).Should().Match<CustomRequest>(
+            r => r.Status == CustomRequestStatuses.Quoted && r.QuoteToken == oldLink, "one that waits for payment can't change");
+        await app.CreateBrowser().PostEmptyFormAsync($"/CustomOrder/{oldLink}", $"/CustomOrder/{oldLink}?handler=DeclineQuote");
+
+        using HttpResponseMessage change = await NewPriceAsync();
         change.Headers.Location!.ToString().Should().Contain("/Owner/PrivatePickup?id=1");
         (await owner.GetStringAsync($"{PageUrl}?id=1")).Should().Contain("value=\"Riley\"").And.Contain("Because you&#x27;re a regular").And.Contain("Can&#x27;t wait to see you.").And.Contain("By the gate").And.Contain("value=\"4.00\"");
         (await owner.GetStringAsync("/Owner/CustomRequests?tab=new")).Should().Contain("Not sent").And.Contain("Finish and send");
