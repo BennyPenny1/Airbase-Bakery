@@ -80,7 +80,7 @@ public class PromotionTests
     public void AGiftThatIsNotOnTheMenuTakesNothingOff()
     {
         PromoOffer offer = Promotions.Price(new PromoCode { Code = "G", GiftName = "Sticker", GiftCostCents = 50 }, Cart((1, 500, 1)));
-        offer.Should().Match<PromoOffer>(o => o.Applies && o.Gift == "Sticker" && o.DiscountCents == 0 && o.ValueCents == 50);
+        offer.Should().Match<PromoOffer>(o => o.Applies && o.Gift == "Sticker" && o.DiscountCents == 0);
     }
 
     [TestCase(1, 400)]

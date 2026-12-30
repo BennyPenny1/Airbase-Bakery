@@ -24,6 +24,7 @@ public class CartModel(
     StripePaymentIntents stripe,
     StoreDbContext db,
     GuestCustomer guest,
+    TimeProvider clock,
     ILogger<CartModel> logger) : PageModel
 {
     /// <summary>One section per pickup date. Each is its own order.</summary>
@@ -417,7 +418,7 @@ public class CartModel(
                 .Select(o => new { o.PickupDate, o.PaymentStatus, o.CreatedAt, HadPayment = o.StripePaymentIntentId != null })
                 .FirstOrDefaultAsync();
             CheckoutTimedOut = last is { PaymentStatus: PaymentStatuses.Expired, HadPayment: true } &&
-                               dates.Contains(last.PickupDate) && last.CreatedAt > DateTimeOffset.UtcNow.AddDays(-1);
+                               dates.Contains(last.PickupDate) && last.CreatedAt > clock.GetUtcNow().AddDays(-1);
         }
     }
 

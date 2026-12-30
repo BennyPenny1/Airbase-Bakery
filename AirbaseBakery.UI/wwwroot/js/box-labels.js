@@ -145,7 +145,7 @@
             if (again) again.focus();
         }
 
-        /* Dragging takes all of a flavor along. The minus and plus then share it out. */
+        /* Dragging takes all of a bake along. The minus and plus then share it out. */
         function makeDroppable(list, box) {
             list._box = box;
             if (!window.Sortable || window.Sortable.get(list)) return;

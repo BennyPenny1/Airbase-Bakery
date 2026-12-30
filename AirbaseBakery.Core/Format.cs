@@ -10,11 +10,10 @@ public static class Format
 
     public static string Money(long cents) => (cents / 100m).ToString("C", Us);
 
-    /// <summary>What the owner typed in dollars, in whole cents.</summary>
     /// <summary>For words that start a line: "sets of 2" becomes "Sets of 2".</summary>
     public static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
-    /// <summary>Anything over $20 million counts as that, so a slip of the keyboard is refused as a price and not a crash.</summary>
+    /// <summary>What the owner typed in dollars, in whole cents. Anything over $20 million counts as that, so a slip of the keyboard is refused as a price and not a crash.</summary>
     public static int Cents(decimal dollars) => (int)Math.Round(Math.Clamp(dollars, -20_000_000m, 20_000_000m) * 100m, MidpointRounding.AwayFromZero);
 
     public static int? Cents(decimal? dollars) => dollars is { } typed ? Cents(typed) : null;

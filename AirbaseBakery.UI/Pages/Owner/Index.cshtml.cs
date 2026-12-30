@@ -30,7 +30,7 @@ public class IndexModel(
         PickupDaySnapshot Day,
         int DaysAway,
         string ToBake,
-        IReadOnlyList<(string Name, int Rolls)> Flavors,
+        IReadOnlyList<(string Name, int Rolls)> Bakes,
         int OrderCount,
         int CollectedCount,
         int NoteCount)
@@ -134,7 +134,7 @@ public class IndexModel(
             .Include(o => o.Items)
             .Where(o => o.PickupDate == day.PickupDay.Date && o.PaymentStatus == PaymentStatuses.Paid)
             .ToListAsync();
-        List<(string, int)> flavors = orders
+        List<(string, int)> bakes = orders
             .SelectMany(o => o.Bakes)
             .GroupBy(i => i.ProductName, StringComparer.OrdinalIgnoreCase)
             .Select(g => (g.First().ProductName, g.Sum(i => i.Quantity)))
@@ -145,7 +145,7 @@ public class IndexModel(
             day,
             day.PickupDay.Date.DayNumber - calendar.Today.DayNumber,
             BakeCount.OfOrdered(orders.SelectMany(o => o.Bakes), types),
-            flavors,
+            bakes,
             Handover.Group(orders).Count,
             Handover.Group(orders.Where(o => o.FulfillmentStatus == FulfillmentStatuses.Collected)).Count,
             Handover.Group(orders.Where(o => o.AllNotes is not null)).Count);

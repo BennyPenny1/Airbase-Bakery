@@ -13,9 +13,9 @@ public sealed record PromoEmailResult(int Sent, int Failed, string? Error, IRead
 
 /// <summary>
 /// Sends targeted bakery notifications:
-/// - Owner: new custom bake / custom date requests, paid custom orders, and pickup-window closed baking summaries
+/// - Owner: new requests for a custom bake or a private pickup, paid ones, and pickup-window closed baking summaries
 ///   (never spams the owner for every individual regular pickup order).
-/// - Customers: pickup reminders, custom order quote approvals/declines, and refund confirmations.
+/// - Customers: pickup reminders, the answer to a request, and refund confirmations.
 /// </summary>
 public class OrderNotifications(
     StoreDbContext db,
@@ -141,7 +141,7 @@ public class OrderNotifications(
     private Task<int> WaitingBeforeAsync(int requestId, CancellationToken cancellationToken) =>
         db.CustomRequests.CountAsync(r => r.Status == CustomRequestStatuses.New && r.Id < requestId, cancellationToken);
 
-    /// <summary>Emails the customer when their custom bake or custom date request is approved with a fixed price to pay.</summary>
+    /// <summary>Emails the customer when their custom bake or private pickup is approved with a fixed price to pay.</summary>
     public async Task<bool> SendCustomQuoteToCustomerAsync(
         int customRequestId,
         string quoteUrl,
@@ -285,7 +285,7 @@ public class OrderNotifications(
             lists.Add(new OwnerList("Free gifts to pack", gifts));
         }
 
-        string planner = $"/Owner/Planner?pickupDayId={day.Id}";
+        string planner = PickupDay.PlannerPath(day.Id);
         var news = new OwnerNews(
             $"Orders closed for {Format.MonthDay(day.Date)} — final bake counts ready",
             $"Final count: {count} paid order{(count == 1 ? "" : "s")} · {toBake} · {Format.Money(totalRevenue)}",

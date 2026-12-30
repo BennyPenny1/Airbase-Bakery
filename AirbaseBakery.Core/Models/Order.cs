@@ -101,7 +101,7 @@ public class Order
     [NotMapped]
     public long PromoCostCents => DiscountCents + (GiftCostCents ?? 0);
 
-    /// <summary>True when created from an approved custom bake or custom date request (fixed price, notifies owner when paid).</summary>
+    /// <summary>True when created from an approved custom bake or private pickup request (fixed price, notifies owner when paid).</summary>
     public bool IsCustomOrder { get; set; }
 
     public int? CustomRequestId { get; set; }

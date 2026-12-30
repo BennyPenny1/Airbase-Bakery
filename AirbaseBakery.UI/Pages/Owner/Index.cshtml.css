@@ -91,7 +91,7 @@
     padding: clamp(18px, 2.5vw, 28px);
 }
 
-.next-bake__flavors {
+.next-bake__bakes {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
     column-gap: 24px;
@@ -100,7 +100,7 @@
     list-style: none;
 }
 
-.next-bake__flavors li {
+.next-bake__bakes li {
     display: grid;
     grid-template-columns: 2.25rem minmax(0, 1fr);
     align-items: baseline;

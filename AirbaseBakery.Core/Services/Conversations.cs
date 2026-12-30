@@ -76,8 +76,8 @@ public sealed class Conversations(
             }, cancellationToken);
     }
 
-    /// <summary>The conversation about one person's flavor request. Null when there is no such request.</summary>
-    public async Task<Conversation?> AboutFlavorsAsync(int nextOrderRequestId, CancellationToken cancellationToken = default)
+    /// <summary>The conversation about one person's bake request. Null when there is no such request.</summary>
+    public async Task<Conversation?> AboutBakeRequestAsync(int nextOrderRequestId, CancellationToken cancellationToken = default)
     {
         if (await db.NextOrderRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == nextOrderRequestId, cancellationToken) is not { } wish)
         {

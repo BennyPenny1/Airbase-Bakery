@@ -62,7 +62,7 @@ public sealed class SeasonMessages(
 
     /// <summary>The message as it would go out.</summary>
     /// <param name="promo">The season's code, or null to leave it out.</param>
-    /// <param name="canOrder">Whether the button can go to the shop. Otherwise it goes to custom orders.</param>
+    /// <param name="canOrder">Whether the button can go to the shop. Otherwise it goes to requests.</param>
     public static EmailDraft Draft(Season season, SeasonMessage words, PromoCode? promo, IReadOnlyList<Product> bakes, bool canOrder = true) => new(
         words.Subject.TrimToNull() ?? season.Subject,
         words.Headline.TrimToNull() ?? season.Greeting,

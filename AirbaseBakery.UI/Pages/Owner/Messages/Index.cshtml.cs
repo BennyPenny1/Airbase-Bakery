@@ -22,12 +22,12 @@ public class IndexModel(StoreDbContext db, Conversations conversations) : PageMo
         Answered = await all.Where(c => !c.NeedsReply).OrderByDescending(c => c.Messages.Max(m => m.Id)).Take(100).ToListAsync();
     }
 
-    /// <summary>Opens the conversation about an order, custom request or flavor request, starting it the first time.</summary>
-    public async Task<IActionResult> OnPostAboutAsync(int? orderId, int? requestId, int? flavorsId)
+    /// <summary>Opens the conversation about an order, request for a price, or bake request, starting it the first time.</summary>
+    public async Task<IActionResult> OnPostAboutAsync(int? orderId, int? requestId, int? bakesId)
     {
         Conversation? conversation = orderId is { } order ? await conversations.AboutOrderAsync(order)
             : requestId is { } request ? await conversations.AboutRequestAsync(request)
-            : flavorsId is { } flavors ? await conversations.AboutFlavorsAsync(flavors)
+            : bakesId is { } bakes ? await conversations.AboutBakeRequestAsync(bakes)
             : null;
         return conversation is null ? NotFound() : RedirectToPage("/Owner/Messages/Thread", new { id = conversation.Id });
     }

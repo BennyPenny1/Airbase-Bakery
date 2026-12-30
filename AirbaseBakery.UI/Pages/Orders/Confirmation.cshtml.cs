@@ -27,7 +27,8 @@ public class ConfirmationModel(
     PickupPlaces places,
     StoreConfigReader store,
     OrderNotifications notifications,
-    IOptions<StripeOptions> site) : PageModel
+    IOptions<StripeOptions> site,
+    TimeProvider clock) : PageModel
 {
     public Order Order { get; private set; } = null!;
     public string VerificationCode { get; private set; } = string.Empty;
@@ -127,7 +128,7 @@ public class ConfirmationModel(
             return Redirect(CalendarFeed.GooglePickupUrl(all, place, orderUrl, (await store.GetAsync()).TimeZoneId));
         }
 
-        string ics = CalendarFeed.BuildPickup(all, place, orderUrl, DateTimeOffset.UtcNow);
+        string ics = CalendarFeed.BuildPickup(all, place, orderUrl, clock.GetUtcNow());
         return File(Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", $"airbase-bakery-pickup-{all.Id}.ics");
     }
 
@@ -249,7 +250,7 @@ public class ConfirmationModel(
             return;
         }
 
-        await GuestOrders.JoinAsync(db, order, null, account, cancellationToken);
+        await GuestOrders.JoinAsync(db, order, null, account, clock.GetUtcNow(), cancellationToken);
         Key = null;
     }
 }

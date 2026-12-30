@@ -227,7 +227,7 @@ public sealed class QuoteForm(StoreDbContext db, StoreCalendar calendar, TimePro
         req.Status = CustomRequestStatuses.Quoted;
         req.Order = order;
         req.QuotedAt = now;
-        req.QuoteToken ??= NewToken(); // one the owner makes comes with its own; a changed price has none left
+        req.QuoteToken ??= NewToken(); // one the owner makes comes with its own; a new price for an old request has none left
         req.HandledAt = now;
         if (!await SaveAsync(req, cancellationToken))
         {

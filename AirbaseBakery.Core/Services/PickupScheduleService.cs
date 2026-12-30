@@ -143,7 +143,7 @@ public sealed record PickupDaySnapshot(
 
 /// <summary>
 /// Manages scheduled pickup dates ("bake drops"), per-day menus, live remaining stock,
-/// per-order maximums, and day-specific sale pricing.
+/// the most per customer, and day-specific sale pricing.
 /// </summary>
 public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 {
@@ -194,7 +194,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         List<PickupDay> days = await query.OrderBy(d => d.Date).ToListAsync(cancellationToken);
         if (!includeUnpublished)
         {
-            days.ForEach(RemoveUnavailableFlavors);
+            days.ForEach(RemoveUnavailableBakes);
         }
 
         return await BuildSnapshotsAsync(days, cancellationToken);
@@ -235,7 +235,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
 
         if (!includeUnpublished)
         {
-            RemoveUnavailableFlavors(day);
+            RemoveUnavailableBakes(day);
         }
 
         List<PickupDaySnapshot> snapshots = await BuildSnapshotsAsync([day], cancellationToken);
@@ -257,7 +257,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             return null;
         }
 
-        RemoveUnavailableFlavors(day);
+        RemoveUnavailableBakes(day);
 
         List<PickupDaySnapshot> snapshots = await BuildSnapshotsAsync([day], cancellationToken);
         return snapshots.FirstOrDefault();
@@ -341,7 +341,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
         $"You already have all the {item.Product.Name} you can order for {Format.MonthDay(date)}.";
 
     /// <summary>Customers never see a bake without a price. An archived one, or one without a photo, is there because the owner chose it, so it sells like any other.</summary>
-    private static void RemoveUnavailableFlavors(PickupDay day) =>
+    private static void RemoveUnavailableBakes(PickupDay day) =>
         day.Items = day.Items.Where(i => i.Product.PriceCents > 0).ToList();
 
     /// <summary>A date as it would be with this setup, before it is saved. Its items need their products.</summary>
@@ -397,7 +397,7 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
             int paidCount = orderCountsByDate.GetValueOrDefault(day.Date);
             bool cutoffPassed = day.OrdersClosedManually || day.Date < today || (day.OrderCutoffDate is { } cutoff && today > cutoff);
 
-            // Every roll sold or held for the date counts, even a flavor since taken off the lineup.
+            // Every roll sold or held for the date counts, even a bake since taken off the lineup.
             int dayReservedTotal = reservedByDate.GetValueOrDefault(day.Date);
             int? dayRemainingRolls = day.MaxTotalRolls is > 0 ? Math.Max(0, day.MaxTotalRolls.Value - dayReservedTotal) : null;
 
@@ -408,8 +408,8 @@ public class PickupScheduleService(StoreDbContext db, StoreCalendar calendar)
                 .Select(item =>
                 {
                     int reserved = reservedByDateAndProduct.GetValueOrDefault((day.Date, item.ProductId));
-                    int? flavorRemaining = item.StockLimit is > 0 ? Math.Max(0, item.StockLimit.Value - reserved) : null;
-                    int? remaining = Fewer(dayRemainingRolls, flavorRemaining);
+                    int? bakeRemaining = item.StockLimit is > 0 ? Math.Max(0, item.StockLimit.Value - reserved) : null;
+                    int? remaining = Fewer(dayRemainingRolls, bakeRemaining);
                     int? effectiveCap = Fewer(day.MaxTotalRolls is > 0 ? day.MaxTotalRolls : null, item.StockLimit is > 0 ? item.StockLimit : null);
                     bool isOnSale = item.IsOnSale(item.Product);
                     int effectivePrice = item.GetEffectiveUnitPriceCents(item.Product);

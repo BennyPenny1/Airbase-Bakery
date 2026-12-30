@@ -65,8 +65,8 @@ else
                 <p class="fw-semibold mb-2">
                     @bake.ToBake to bake for @bake.OrderCount order@(bake.OrderCount == 1 ? "" : "s")
                 </p>
-                <ul class="next-bake__flavors">
-                    @foreach ((string name, int rolls) in bake.Flavors)
+                <ul class="next-bake__bakes">
+                    @foreach ((string name, int rolls) in bake.Bakes)
                     {
                         <li><strong>@rolls</strong><span>@name</span></li>
                     }

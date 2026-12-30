@@ -47,8 +47,8 @@ public class OwnerJourneyTests
         const string list = Requests + "?tab=tally";
         (await owner.GetStringAsync(list)).Should().MatchRegex(@"Maple Roll</th>\s*<td[^>]*>5<");
 
-        string first = (await owner.PostEmptyFormAsync(list, "/Owner/Messages?handler=About&flavorsId=1")).Location()!;
-        string second = (await owner.PostEmptyFormAsync(list, "/Owner/Messages?handler=About&flavorsId=1")).Location()!;
+        string first = (await owner.PostEmptyFormAsync(list, "/Owner/Messages?handler=About&bakesId=1")).Location()!;
+        string second = (await owner.PostEmptyFormAsync(list, "/Owner/Messages?handler=About&bakesId=1")).Location()!;
         second.Should().Be(first, "one person's request has one conversation");
         (await factory.QueryDbAsync(db => db.Conversations.SingleAsync())).Email.Should().Be("ann@example.com");
 

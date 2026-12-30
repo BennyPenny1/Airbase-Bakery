@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>When on the day, where, and how an order is handed over. Any of them can be unknown.</summary>
-/// <param name="CancelRule">Until when the customer can cancel for a refund, in words. Null for a custom order, which is agreed by message.</param>
+/// <param name="CancelRule">Until when the customer can cancel for a refund, in words. Null for a private pickup or custom bake, which is final once paid.</param>
 public sealed partial record PickupPlace(string? Hours, string? Where, string? Instructions = null, string? CancelRule = null)
 {
     /// <summary>What customers are told before and after paying, so the last day to cancel is never a surprise.</summary>

@@ -13,7 +13,6 @@ namespace AirbaseBakery.Core.Services;
 public sealed record PromoOffer(PromoCode Promo, long DiscountCents = 0, string? Gift = null, string? Hint = null, string? Why = null, OfferCharge? Switch = null)
 {
     public bool Applies => DiscountCents > 0 || Gift is not null;
-    public long ValueCents => DiscountCents + (Gift is null ? 0 : Promo.GiftCostCents ?? 0);
 }
 
 /// <summary>What a cart pays back of an earlier offer for its pickup date.</summary>

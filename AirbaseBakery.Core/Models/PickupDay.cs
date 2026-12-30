@@ -34,7 +34,7 @@ public class PickupDay
     /// <summary>Timestamp when the owner's "ordering window closed" summary email was sent.</summary>
     public DateTimeOffset? CutoffNotificationSentAt { get; set; }
 
-    /// <summary>Optional cap on total rolls across all flavors for this pickup date. Null means uncapped.</summary>
+    /// <summary>Optional cap on total rolls across all bakes for this pickup date. Null means uncapped.</summary>
     public int? MaxTotalRolls { get; set; }
 
     public bool IsPublished { get; set; } = true;
@@ -42,6 +42,9 @@ public class PickupDay
     public DateTimeOffset? AnnouncementSentAt { get; set; }
 
     public List<PickupDayItem> Items { get; set; } = [];
+
+    /// <summary>Where the owner sees what to bake for it.</summary>
+    public static string PlannerPath(int id) => $"/Owner/Planner?pickupDayId={id}";
 }
 
 /// <summary>One bake offered on a specific <see cref="PickupDay"/> with stock limit, per-order cap, and optional sale price.</summary>
@@ -53,7 +56,7 @@ public class PickupDayItem
     public int ProductId { get; set; }
     public Product Product { get; set; } = null!;
 
-    /// <summary>Optional max rolls for this flavor across all orders on this pickup date. Null means no flavor-specific cap.</summary>
+    /// <summary>Optional max of this bake across all orders on this pickup date. Null means no limit of its own.</summary>
     public int? StockLimit { get; set; }
 
     /// <summary>Optional maximum rolls a single customer order may include.</summary>

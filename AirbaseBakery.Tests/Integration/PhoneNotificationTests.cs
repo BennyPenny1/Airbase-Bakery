@@ -337,6 +337,7 @@ public class PhoneNotificationTests
 
         email.Sent.Should().ContainSingle();
         phone.Shown.Should().BeEmpty();
+        (await shop.QueryDbAsync(db => db.EmailCampaigns.SingleAsync())).AlsoPhones.Should().BeFalse("what is kept says what happened");
     }
 
     [Test]

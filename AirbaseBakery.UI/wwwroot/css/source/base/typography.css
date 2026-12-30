@@ -1,5 +1,5 @@
 /* Little Drum Typography: Brygada 1918 (serif), Radio Canada Big (sans), Instrument Sans (condensed) */
-h1, h2, h3, h4, .display-font {
+h1, h2, h3, h4 {
     font-family: var(--font-1);
     font-weight: 500;
     color: var(--color-primary);

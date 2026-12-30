@@ -267,9 +267,6 @@ public class PickupBroadcastService(
             .AnyAsync(x => x.Email == normalized && x.IsSubscribed, cancellationToken);
     }
 
-    public Task<int> GetActiveSubscriberCountAsync(CancellationToken cancellationToken = default) =>
-        db.PickupSubscribers.AsNoTracking().CountAsync(x => x.IsSubscribed, cancellationToken);
-
     public async Task<(bool Success, string Message)> SendTestAsync(
         EmailDraft draft,
         string recipientEmail,
@@ -354,6 +351,7 @@ public class PickupBroadcastService(
             Ending = draft.Ending.TrimToNull(),
             PhoneTitle = draft.PhoneTitle.TrimToNull(),
             PhoneText = draft.PhoneText.TrimToNull(),
+            AlsoPhones = draft.AlsoPhones,
             HeroImagePath = string.IsNullOrWhiteSpace(draft.HeroImagePath) ? null : draft.HeroImagePath.Trim(),
             CtaLabel = draft.ActionLabel,
             IncludeMenu = draft.ShowMenu,

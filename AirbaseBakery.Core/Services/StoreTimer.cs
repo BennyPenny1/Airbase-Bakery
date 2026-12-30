@@ -105,7 +105,7 @@ public sealed class StoreTimer(
 
         foreach (int id in closedIds)
         {
-            await notifications.SendPickupCutoffSummaryAsync(id, publicOrigin is null ? null : $"{publicOrigin.TrimEnd('/')}/Owner/Planner?pickupDayId={id}", cancellationToken);
+            await notifications.SendPickupCutoffSummaryAsync(id, publicOrigin is null ? null : $"{publicOrigin.TrimEnd('/')}{PickupDay.PlannerPath(id)}", cancellationToken);
         }
 
         // One job failing must not stop the others until the next round.

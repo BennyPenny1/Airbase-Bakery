@@ -276,7 +276,7 @@ public class CustomOrderModel(
             return;
         }
 
-        await GuestOrders.JoinAsync(db, order, req, signedInUserId, cancellationToken);
+        await GuestOrders.JoinAsync(db, order, req, signedInUserId, clock.GetUtcNow(), cancellationToken);
     }
 
     private async Task LoadStripePaymentIntentAsync(string token, CancellationToken cancellationToken)

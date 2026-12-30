@@ -131,15 +131,15 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         DateTimeOffset oldest = clock.GetUtcNow().AddMonths(-12);
         var unordered = await NeverPaid().AsNoTracking().Select(r => new { r.Id, r.CreatedAt }).ToListAsync(cancellationToken);
         List<int> old = unordered.Where(r => r.CreatedAt < oldest).Select(r => r.Id).ToList(); // compared here: SQLite can't compare these times
-        var flavors = await db.NextOrderRequests.AsNoTracking().Select(r => new { r.Id, r.CreatedAt }).ToListAsync(cancellationToken);
-        List<int> oldFlavors = flavors.Where(r => r.CreatedAt < oldest).Select(r => r.Id).ToList();
-        if (old.Count + oldFlavors.Count == 0)
+        var bakeRequests = await db.NextOrderRequests.AsNoTracking().Select(r => new { r.Id, r.CreatedAt }).ToListAsync(cancellationToken);
+        List<int> oldBakeRequests = bakeRequests.Where(r => r.CreatedAt < oldest).Select(r => r.Id).ToList();
+        if (old.Count + oldBakeRequests.Count == 0)
         {
             return;
         }
 
         List<string> photos = await RemoveRequestsAsync(await db.CustomRequests.Where(r => old.Contains(r.Id)).ToListAsync(cancellationToken), cancellationToken);
-        db.NextOrderRequests.RemoveRange(await db.NextOrderRequests.Where(r => oldFlavors.Contains(r.Id)).ToListAsync(cancellationToken));
+        db.NextOrderRequests.RemoveRange(await db.NextOrderRequests.Where(r => oldBakeRequests.Contains(r.Id)).ToListAsync(cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
         await DeletePhotosAsync(photos, cancellationToken);
     }
