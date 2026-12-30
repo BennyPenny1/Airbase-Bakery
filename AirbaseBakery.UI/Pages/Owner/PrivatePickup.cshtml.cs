@@ -20,7 +20,6 @@ namespace AirbaseBakery.UI.Pages.Owner;
 public partial class PrivatePickupModel(
     StoreDbContext db,
     QuoteForm form,
-    StoreCalendar calendar,
     ILookupNormalizer normalizer,
     OrderNotifications notifications,
     TimeProvider clock) : PageModel
@@ -66,7 +65,7 @@ public partial class PrivatePickupModel(
         await LoadAsync(cancellationToken);
         if (Id is null)
         {
-            DateOnly pickup = calendar.Today.AddDays(7);
+            DateOnly pickup = form.SuggestedPickup;
             QuoteInput = new QuoteOrderInput { ApprovedPickupDate = pickup, PaymentCutoffDate = form.DefaultPaymentCutoff(pickup) };
             return Page();
         }

@@ -301,6 +301,17 @@ public class OneRuleTests
     }
 
     [Test]
+    public async Task ADateWithAnUnpaidPriceSaysWhatToDo()
+    {
+        await QuoteAsync();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await owner.PostFormAsync("/Owner/PickupDates", new() { ["id"] = $"{dayId}" }, $"/Owner/PickupDates?handler=Delete&id={dayId}");
+
+        (await factory.QueryDbAsync(db => db.PickupDays.CountAsync())).Should().Be(1);
+        (await owner.GetStringAsync("/Owner/PickupDates")).Should().Contain("is waiting for payment. Delete it in Requests and make a new one, or call the day off.");
+    }
+
+    [Test]
     public async Task APriceCanBeDeclinedAndThenSetAgain()
     {
         CustomRequest request = await QuoteAsync();

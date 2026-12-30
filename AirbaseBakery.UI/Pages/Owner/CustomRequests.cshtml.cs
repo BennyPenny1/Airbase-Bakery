@@ -20,7 +20,6 @@ namespace AirbaseBakery.UI.Pages.Owner;
 public class CustomRequestsModel(
     StoreDbContext db,
     OrderNotifications notifications,
-    StoreCalendar calendar,
     ImageUploads images,
     CustomRequestExpiry quotes,
     QuoteForm form,
@@ -403,7 +402,7 @@ public class CustomRequestsModel(
 
     private void InitializeQuoteFormOnly(CustomRequest req)
     {
-        DateOnly pickup = req.ApproximateDate ?? calendar.Today.AddDays(7);
+        DateOnly pickup = req.ApproximateDate ?? form.SuggestedPickup;
 
         QuoteInput = new QuoteOrderInput
         {

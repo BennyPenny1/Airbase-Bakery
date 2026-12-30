@@ -37,9 +37,9 @@ public static class CustomBakes
             problems[nameof(typed.Name)] = $"{name} is already in your catalog. Choose it below, or use a different name.";
         }
 
-        if (typed.StandardPrice is null or < 0.50m or > 100000m)
+        if (!BakePrice.IsValid(typed.StandardPrice))
         {
-            problems[nameof(typed.StandardPrice)] = "Enter a price between $0.50 and $100,000.";
+            problems[nameof(typed.StandardPrice)] = BakePrice.Wrong;
         }
 
         if (typed.BakeCost is < 0m or > 100000m)

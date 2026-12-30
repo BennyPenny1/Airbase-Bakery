@@ -6,10 +6,14 @@ using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.Core.Services;
 
-/// <summary>Pickup availability rules: minimum notice in store calendar days and owner-blocked dates.</summary>
+/// <summary>The bakery's own clock and calendar: what day it is there, when each season runs, and whether orders are paused.</summary>
 public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<StoreOptions>? options = null)
 {
+    /// <summary>How many days ahead a new pickup date is suggested, at least.</summary>
     public const int DefaultNoticeDays = 3;
+
+    /// <summary>What customers read while orders are paused. The owner's own message takes the place of the second part.</summary>
+    public const string PausedTitle = "Online ordering is currently paused.", PausedMessage = "Please check back soon!";
 
     private readonly TimeZoneInfo fallbackTimeZone =
         TimeZoneInfo.FindSystemTimeZoneById(options?.Value.TimeZoneId ?? new StoreOptions().TimeZoneId);
@@ -96,11 +100,6 @@ public class StoreCalendar(StoreDbContext db, TimeProvider clock, IOptions<Store
         await db.SaveChangesAsync(cancellationToken);
         seasons = null;
     }
-
-    public async Task<int> GetNoticeDaysAsync(CancellationToken cancellationToken = default) =>
-        (await db.StoreSettings.AsNoTracking().OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken))
-        ?.MinimumNoticeDays ??
-        DefaultNoticeDays;
 
     public async Task<(bool IsPaused, string? Message)> GetOrderPauseAsync(
         CancellationToken cancellationToken = default)

@@ -36,14 +36,14 @@ public class PromoCode : OfferRules
     public List<PromoCodeRecipient> Recipients { get; set; } = [];
 
     /// <summary>The email that announced it, kept so it can still go to people it didn't reach.</summary>
-    [MaxLength(200)]
+    [MaxLength(EmailLimits.Subject)]
     public string? EmailSubject { get; set; }
 
     /// <summary>The big heading. Null is the usual one.</summary>
-    [MaxLength(200)]
+    [MaxLength(EmailLimits.Headline)]
     public string? EmailHeadline { get; set; }
 
-    [MaxLength(4000)]
+    [MaxLength(EmailLimits.Body)]
     public string? EmailBody { get; set; }
 
     /// <summary>What it says at the bottom, under its button.</summary>

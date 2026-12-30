@@ -27,7 +27,7 @@
             if (!box) return;
             const [hour, minute] = box.querySelectorAll("input");
             const total = Number(hour.value) * 60 + Number(minute.value);
-            minute.setCustomValidity(total < 10 || total > 360 ? "Choose between 10 minutes and 6 hours before pickup." : "");
+            minute.setCustomValidity(total < Number(root.dataset.shortest) || total > Number(root.dataset.longest) ? root.dataset.wrongTime : "");
         }
 
         days.forEach(button => button.addEventListener("click", () => {

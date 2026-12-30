@@ -165,9 +165,9 @@ public sealed class QuoteForm(StoreDbContext db, StoreCalendar calendar, TimePro
             }
 
             decimal effectivePrice = line.UnitPrice ?? (product?.PriceCents ?? 0) / 100m;
-            if (effectivePrice < 0.50m || effectivePrice > 100000m)
+            if (!BakePrice.IsValid(effectivePrice))
             {
-                problems.AddModelError("QuoteInput.Lines", $"{itemName}: enter a price between $0.50 and $100,000.");
+                problems.AddModelError("QuoteInput.Lines", $"{itemName}: enter a price {BakePrice.Limits}.");
                 continue;
             }
 
@@ -207,9 +207,9 @@ public sealed class QuoteForm(StoreDbContext db, StoreCalendar calendar, TimePro
             }
         }
 
-        if (items.Sum(i => i.GetLineTotalCents()) < 50 && problems.IsValid)
+        if (items.Sum(i => i.GetLineTotalCents()) < Promotions.SmallestChargeCents && problems.IsValid)
         {
-            problems.AddModelError("QuoteInput.Lines", "Total order amount must be at least $0.50.");
+            problems.AddModelError("QuoteInput.Lines", $"Total order amount must be at least {Format.Money(Promotions.SmallestChargeCents)}.");
         }
 
         return items;
@@ -248,7 +248,7 @@ public sealed class QuoteForm(StoreDbContext db, StoreCalendar calendar, TimePro
         PaymentStatus = PaymentStatuses.Pending,
         FulfillmentStatus = FulfillmentStatuses.Pending,
         IsCustomOrder = true,
-        CustomerNotes = Clip(req.Description.TrimToNull(), 4000),
+        CustomerNotes = RequestWords.ForOrder(req.Description.TrimToNull()),
         Items = items
     };
 
@@ -294,6 +294,9 @@ public sealed class QuoteForm(StoreDbContext db, StoreCalendar calendar, TimePro
                 .ToList()
         };
     }
+
+    /// <summary>The day the form starts with when nobody asked for one: a week from today.</summary>
+    public DateOnly SuggestedPickup => calendar.Today.AddDays(7);
 
     /// <summary>Three days to pay, but no later than two days before pickup.</summary>
     public DateOnly DefaultPaymentCutoff(DateOnly pickup)

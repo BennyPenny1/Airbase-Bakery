@@ -5,7 +5,10 @@ namespace AirbaseBakery.Core.Models;
 public class StoreSettings
 {
     public int Id { get; set; }
+
+    /// <summary>No longer used. Kept so what was saved before isn't erased.</summary>
     public int MinimumNoticeDays { get; set; } = 3;
+
     /// <summary>Blank until the owner saves one in Settings: the configured zone is used.</summary>
     public string TimeZoneId { get; set; } = string.Empty;
 

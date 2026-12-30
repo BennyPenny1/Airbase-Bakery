@@ -84,7 +84,7 @@ public class PickupDateWizardModel(
 
         public DateOnly? FreeRefundDeadlineDate { get; set; }
 
-        [Range(1, 5000, ErrorMessage = "How many you can make must be between 1 and 5000, or blank for no limit.")]
+        [Range(1, CartLimits.MaxPerPickupDate, ErrorMessage = "How many you can make must be between 1 and 5000, or blank for no limit.")]
         public int? MaxTotalRolls { get; set; }
 
         /// <summary>What is typed to put each custom bake in the catalog, by request.</summary>
@@ -128,7 +128,7 @@ public class PickupDateWizardModel(
         public int ProductId { get; set; }
         public bool Selected { get; set; }
 
-        [Range(1, 5000)]
+        [Range(1, CartLimits.MaxPerPickupDate)]
         public int? StockLimit { get; set; }
 
         [Range(1, 100)]
@@ -136,7 +136,7 @@ public class PickupDateWizardModel(
 
         public bool OnSale { get; set; }
 
-        [Range(typeof(decimal), "0.50", "1000")]
+        [Range(typeof(decimal), BakePrice.Least, "1000")]
         public decimal? SalePrice { get; set; }
 
         /// <summary>"default", "custom", or "off"</summary>
@@ -254,7 +254,7 @@ public class PickupDateWizardModel(
     /// <summary>The same weekday as last time, on the next week that is free and leaves enough notice.</summary>
     private async Task<DateOnly> SuggestDateAsync(DateOnly? last)
     {
-        DateOnly earliest = Today.AddDays(Math.Max(DefaultCutoffGap, await calendar.GetNoticeDaysAsync()));
+        DateOnly earliest = Today.AddDays(Math.Max(DefaultCutoffGap, StoreCalendar.DefaultNoticeDays));
         if (last is not { } day)
         {
             DateOnly saturday = earliest > Today.AddDays(7) ? earliest : Today.AddDays(7);
@@ -377,7 +377,7 @@ public class PickupDateWizardModel(
     }
 
     private string? WrongTotal(IEnumerable<ProductSelectionInput> chosen, Dictionary<int, Product> catalog) =>
-        Input.MaxTotalRolls is > 0 and <= 5000 and var total &&
+        Input.MaxTotalRolls is { } total &&
         OrderAmounts.InsteadOfTotal(total, chosen.Select(s => new OrderAmounts.Offered(
             catalog[s.ProductId].Amounts, s.MaxPerOrder is > 0 ? s.MaxPerOrder : null, s.StockLimit is > 0 ? s.StockLimit : null)).ToList()) is { } instead
             ? $"Orders of these bakes can't add up to {total}. Make {instead}."

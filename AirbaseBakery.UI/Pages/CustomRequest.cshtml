@@ -6,7 +6,10 @@
 @inject StoreCalendar Clock
 @model CustomRequestModel
 @{
+    const int Most = CustomRequestModel.RequestedItemInput.Most;
     bool isDate = Model.IsCustomDateRequest;
+    // Every amount they can ask for, for custom-request.js. Only a bake with other numbers on a private pickup needs it.
+    static string? Other(Product bake, OrderAmounts amounts) => bake.PrivateAmounts == bake.Amounts ? null : string.Join(',', amounts.Choices(Most));
     ViewData["Title"] = isDate ? "Request a private pickup" : "Bake requests";
     ViewData["Description"] = "Request a bake, or a private pickup on a day of your own.";
 }
@@ -177,14 +180,14 @@
                         </div>
                         @if (Model.SignedIn)
                         {
-                        <div class="qty flex-shrink-0" data-qty data-next-amounts="@prod.Amounts.Smallest,@prod.Amounts.Sets,@prod.Amounts.UpTo(500)" data-date-amounts="@prod.PrivateAmounts.Smallest,@prod.PrivateAmounts.Sets,@prod.PrivateAmounts.UpTo(500)">
+                        <div class="qty flex-shrink-0" data-qty data-next-amounts="@Other(prod, prod.Amounts)" data-date-amounts="@Other(prod, prod.PrivateAmounts)">
                             <input type="hidden" name="Input.RequestedItems[@i].ProductId" value="@prod.Id"/>
                             <button type="button" data-step="-@step" aria-label="Fewer @prod.Name">&minus;</button>
                             <input type="number"
                                    name="Input.RequestedItems[@i].Quantity"
                                    value="@existingQty"
                                    min="0"
-                                   max="@amounts.UpTo(500)"
+                                   max="@amounts.UpTo(Most)"
                                    data-smallest="@amounts.Smallest"
                                    inputmode="numeric"
                                    aria-label="Requested quantity of @prod.Name"/>
@@ -243,7 +246,6 @@
                       asp-for="Input.Description"
                       id="req-desc-input"
                       rows="4"
-                      maxlength="5000"
                       placeholder="@(isDate ? "A custom bake and how many, your preferred time, or event details" : "Want a custom bake or a twist on the lineup? Share your idea here.")"></textarea>
             @if (Model.CatalogProducts.Any(p => p.Amounts.Note is not null || p.PrivateAmounts.Note is not null))
             {

@@ -355,8 +355,8 @@ else
                                            name="CatalogInput.StandardPrice"
                                            type="number"
                                            step="0.01"
-                                           min="0.50"
-                                           max="100000"
+                                           min="@BakePrice.Least"
+                                           max="@BakePrice.Most"
                                            value="@(Model.CatalogInput.StandardPrice?.ToString("0.00", CultureInfo.InvariantCulture))"
                                            required/>
                                 </div>

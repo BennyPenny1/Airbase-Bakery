@@ -130,6 +130,7 @@ public class OwnerProductTests
 
         (await owner.GetStringAsync($"{wizard}?handler=Amounts&id={id}&Input.Products[0].MaxPerOrder=12")).Should().Be("Customers can order 4, 8 or 12.");
         (await owner.GetStringAsync($"{wizard}?handler=Amounts&id={id}&Input.Products[0].StockLimit=3")).Should().Be("Nobody can buy it, because the smallest order is 4.");
+        (await owner.GetStringAsync($"{wizard}?handler=Amounts&id={id}&Input.Products[0].StockLimit=2147483647")).Should().StartWith("Customers can order 4, 8, 12");
         (await owner.GetStringAsync("/Owner/ProductEdit?handler=Amounts&Input.MinimumQuantity=6&Input.QuantityStep=2")).Should().Be("Customers can order 6, 8, 10 and so on.");
         (await owner.GetStringAsync("/Owner/ProductEdit?handler=Amounts&Input.MinimumQuantity=6&Input.QuantityStep=4")).Should().Be("Customers can order 6, 10, 14 and so on.");
 

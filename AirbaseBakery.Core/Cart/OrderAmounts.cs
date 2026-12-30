@@ -57,6 +57,15 @@ public sealed record OrderAmounts
         return UpTo(cap);
     }
 
+    /// <summary>Every amount one order can have, up to this many.</summary>
+    public IEnumerable<int> Choices(int most)
+    {
+        for (int amount = Smallest; amount <= most; amount += Sets)
+        {
+            yield return amount;
+        }
+    }
+
     /// <summary>Why nobody can order this many, or null when they can.</summary>
     public string? WhyNot(string bake, int quantity) =>
         quantity < Smallest && HasSmallest ? $"The smallest order of {bake} is {Smallest}, so {quantity} doesn't work."
@@ -103,10 +112,11 @@ public sealed record OrderAmounts
     /// <summary>
     /// What to make instead when orders of these bakes can never add up to exactly this many, such as "12 or 14". One bake
     /// can fill what another leaves over. Null when they can, or when the bakes' own limits stop orders before it.
+    /// More than a pickup date can have isn't looked at: the form refuses that.
     /// </summary>
     public static string? InsteadOfTotal(int total, params IReadOnlyCollection<Offered> bakes)
     {
-        if (bakes.Count == 0 || total < 1 || (bakes.All(b => b.Stock is not null) && bakes.Sum(b => (long)b.Stock!.Value) < total))
+        if (bakes.Count == 0 || total is < 1 or > CartLimits.MaxPerPickupDate || (bakes.All(b => b.Stock is not null) && bakes.Sum(b => (long)b.Stock!.Value) < total))
         {
             return null;
         }

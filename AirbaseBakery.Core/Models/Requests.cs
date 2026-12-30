@@ -91,18 +91,18 @@ public class CustomRequest
     /// <summary>A private pickup the owner made for this customer herself. They never asked, so it starts at waiting for payment.</summary>
     public bool MadeByOwner { get; set; }
 
-    /// <summary>The email that brought a <see cref="MadeByOwner"/> one, kept so it can be sent again. Null is the usual words.</summary>
-    [MaxLength(200)]
+    /// <summary>The email that brought a <see cref="MadeByOwner"/> one, kept so a new price starts from the same words. Null is the usual ones.</summary>
+    [MaxLength(EmailLimits.Subject)]
     public string? EmailSubject { get; set; }
 
-    [MaxLength(200)]
+    [MaxLength(EmailLimits.Headline)]
     public string? EmailHeadline { get; set; }
 
-    [MaxLength(4000)]
+    [MaxLength(EmailLimits.Body)]
     public string? EmailBody { get; set; }
 
     /// <summary>What it says at the bottom, under the pay-by day and its button.</summary>
-    [MaxLength(1000)]
+    [MaxLength(EmailLimits.Ending)]
     public string? EmailEnding { get; set; }
 
     /// <summary>What it says as a phone notification, when the owner wrote that herself. Null follows the email.</summary>
@@ -127,12 +127,32 @@ public static class RequestWords
 
     private const string BakesHeading = "Requested bakes:\n";
     private const string OldBakesHeading = "Requested flavors:\n"; // still in requests sent before 2027
+
+    /// <summary>The most a customer can write. With the site's list of bakes it has to fit in <see cref="Order.MaxNotes"/>.</summary>
+    public const int MaxNote = 3000;
+
+    private const string CutShort = "\n… (the rest is in the request)";
     private const string NotesHeading = "\n\nNotes:\n";
 
     public static string Write(IEnumerable<(int Quantity, string Name)> bakes, string note)
     {
         List<string> asked = bakes.Select(x => $"- {x.Quantity} x {x.Name}").ToList();
         return asked.Count == 0 ? note : BakesHeading + string.Join("\n", asked) + (note.Length == 0 ? string.Empty : NotesHeading + note);
+    }
+
+    /// <summary>How much they can write with these bakes: <see cref="MaxNote"/>, or less when the list itself is very long.</summary>
+    public static int RoomFor(IEnumerable<(int Quantity, string Name)> bakes) =>
+        Math.Clamp(Order.MaxNotes - (Write(bakes, "x").Length - 1), 0, MaxNote);
+
+    /// <summary>The request as its order's notes. One sent when more could be typed can be too long, and then it says so.</summary>
+    public static string? ForOrder(string? description) =>
+        description?.Length > Order.MaxNotes ? description[..(Order.MaxNotes - CutShort.Length)] + CutShort : description;
+
+    /// <summary>The whole request to read, with the list's heading as it is called now.</summary>
+    public static string Shown(string description)
+    {
+        string text = description.ReplaceLineEndings("\n");
+        return text.StartsWith(OldBakesHeading, StringComparison.Ordinal) ? BakesHeading + text[OldBakesHeading.Length..] : description;
     }
 
     /// <summary>
@@ -167,7 +187,7 @@ public static class PrivatePickupInvite
     public const string Ending = "I start on your order once you've paid.";
 }
 
-/// <summary>A catalog flavor and quantity requested as part of a custom pickup date request.</summary>
+/// <summary>A bake from the catalog, and how many of it a request asks for.</summary>
 public class CustomRequestItem
 {
     public int Id { get; set; }

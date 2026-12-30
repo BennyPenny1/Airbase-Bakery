@@ -1,3 +1,4 @@
+using System.Net;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -120,5 +121,45 @@ public class CustomRequestTests
         form.Should().Contain("value=\"37\"").And.Contain("value=\"4.15\"").And.Contain("Chapel car park").And.Contain("By the bench")
             .And.Contain("Happy to bake these").And.Contain("value=\"7.00\"").And.Contain("value=\"2099-03-04\"")
             .And.MatchRegex("value=\"14:00\"[^>]*selected");
+    }
+
+    /// <summary>What they write and the site's list of bakes have to fit in the order's notes together, and nothing is cut.</summary>
+    [Test]
+    public async Task ALongNoteAlwaysFitsItsOrder()
+    {
+        using var factory = new StoreFactory(emailDelivery: new FakeEmail());
+        List<int> bakes = [];
+        for (int i = 0; i < 6; i++)
+        {
+            bakes.Add(await factory.SeedProductAsync($"{i}" + new string('n', 199), schedule: false));
+        }
+
+        HttpClient customer = await factory.CreateCustomerBrowserAsync("long@example.com");
+        (await customer.GetStringAsync("/CustomRequest?reason=date")).Should().MatchRegex($"<textarea[^>]*maxlength=\"{RequestWords.MaxNote}\"");
+        async Task<string> SendAsync(int length, int bakeCount)
+        {
+            var form = new Dictionary<string, string>
+            {
+                ["Input.RequestType"] = CustomRequestTypes.CustomDate, ["Input.Name"] = "Lou", ["Input.Email"] = "long@example.com",
+                ["Input.ApproximateDate"] = "2099-01-02", ["Input.Description"] = new string('x', length - 2) + "\r\nx"
+            };
+            for (int i = 0; i < bakeCount; i++)
+            {
+                (form[$"Input.RequestedItems[{i}].ProductId"], form[$"Input.RequestedItems[{i}].Quantity"]) = ($"{bakes[i]}", "2");
+            }
+
+            using HttpResponseMessage response = await customer.PostFormAsync("/CustomRequest?reason=date", form, "/CustomRequest");
+            return response.StatusCode == HttpStatusCode.OK ? await response.Content.ReadAsStringAsync() : string.Empty;
+        }
+
+        (await SendAsync(RequestWords.MaxNote + 1, 0)).Should().Contain($"Keep your note to {RequestWords.MaxNote} characters.");
+        int room = RequestWords.RoomFor(Enumerable.Range(0, 6).Select(i => (2, new string('n', 200))));
+        room.Should().BeInRange(2000, RequestWords.MaxNote - 1);
+        (await SendAsync(room + 1, 6)).Should().Contain($"With that many bakes, keep your note to {room} characters.");
+        (await SendAsync(room, 6)).Should().BeEmpty("it was sent");
+
+        CustomRequest request = await factory.QueryDbAsync(db => db.CustomRequests.SingleAsync());
+        request.Description.Length.Should().Be(Order.MaxNotes);
+        RequestWords.ForOrder(request.Description).Should().Be(request.Description);
     }
 }

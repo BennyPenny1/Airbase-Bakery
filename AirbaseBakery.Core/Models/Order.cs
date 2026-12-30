@@ -69,8 +69,10 @@ public class Order
     public DateTimeOffset? NotificationSentAt { get; set; }
     public string? NotificationError { get; set; }
 
+    public const int MaxNotes = 4000;
+
     /// <summary>What to know when baking it: the note from checkout, or the whole request for a custom order.</summary>
-    [MaxLength(4000)]
+    [MaxLength(MaxNotes)]
     public string? CustomerNotes { get; set; }
 
     [MaxLength(40)]

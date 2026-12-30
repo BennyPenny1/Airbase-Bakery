@@ -62,6 +62,25 @@ public class OrderAmountsTests
         OrderAmounts.InsteadOfTotal(25, [new(pairs, null, 10), new(single, null, 5)]).Should().BeNull("their own limits stop orders first");
     }
 
+    [Test]
+    public void AHugeLimitIsNotWorkedOut()
+    {
+        var pairs = new OrderAmounts(null, 2);
+        foreach (int total in new[] { int.MaxValue, int.MaxValue - 1, 999_999_999, CartLimits.MaxPerPickupDate + 1, 0, -1, int.MinValue })
+        {
+            OrderAmounts.InsteadOfTotal(total, [new(pairs)]).Should().BeNull();
+        }
+
+        OrderAmounts.InsteadOfTotal(CartLimits.MaxPerPickupDate - 1, [new(pairs)]).Should().Be("4998 or 5000");
+        pairs.InWords(int.MaxValue).Should().Be("Customers can order 2, 4, 6 and so on.");
+    }
+
+    [TestCase(6, 4, 14, new[] { 6, 10, 14 })]
+    [TestCase(null, null, 3, new[] { 1, 2, 3 })]
+    [TestCase(6, 4, 5, new int[0])]
+    public void EveryAmountUpToALimit(int? smallest, int? sets, int most, int[] amounts) =>
+        new OrderAmounts(smallest, sets).Choices(most).Should().Equal(amounts);
+
     [TestCase(4, 2, 1, 4)]
     [TestCase(4, 2, 5, 6)]
     [TestCase(6, 4, 7, 10)]

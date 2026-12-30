@@ -1,5 +1,6 @@
 @page "{id:int?}"
 @using System.Globalization
+@using AirbaseBakery.Core.Cart
 @using AirbaseBakery.Core.Models
 @using AirbaseBakery.Core.Services
 @using AirbaseBakery.UI.Controllers
@@ -262,7 +263,7 @@
                             <label>
                                 <span>Most you'll make</span>
                                 <input class="form-control form-control-sm" name="Input.Products[@i].StockLimit" type="number" inputmode="numeric"
-                                       min="1" max="5000" placeholder="No limit" value="@pick.StockLimit" data-wiz-stock
+                                       min="1" max="@CartLimits.MaxPerPickupDate" placeholder="No limit" value="@pick.StockLimit" data-wiz-stock
                                        hx-get="@Url.Page("/Owner/PickupDateWizard", "Amounts", new { id = product.Id })" hx-include="closest .bake-pick__fields" hx-trigger="input delay:200ms" hx-target="#amounts-@i" hx-select="unset" hx-swap="innerHTML"/>
                             </label>
                             <label>
@@ -285,7 +286,7 @@
                                 <label class="mt-2" data-wiz-sale-fields hidden="@(!pick.OnSale)">
                                     <span>Sale price each ($)</span>
                                     <input class="form-control form-control-sm" name="Input.Products[@i].SalePrice" type="number" inputmode="decimal"
-                                           step="0.01" min="0.50" max="@Money((product.PriceCents - 1) / 100m)" value="@Money(pick.SalePrice)" data-wiz-sale-price/>
+                                           step="0.01" min="@BakePrice.Least" max="@Money((product.PriceCents - 1) / 100m)" value="@Money(pick.SalePrice)" data-wiz-sale-price/>
                                     <small class="text-accent" data-wiz-sale-savings></small>
                                 </label>
                             </div>
@@ -342,7 +343,7 @@
         <p class="text-muted mb-3">All bakes together. Orders stop on their own when you reach it. Requests are extra.</p>
         <div class="d-flex flex-wrap align-items-center gap-3">
             <div class="total-rolls"><input class="form-control" asp-for="Input.MaxTotalRolls" id="wiz-max-rolls" type="number" inputmode="numeric"
-                   min="1" max="5000" placeholder="No limit" aria-labelledby="total-heading"/></div>
+                   min="1" max="@CartLimits.MaxPerPickupDate" placeholder="No limit" aria-labelledby="total-heading"/></div>
             <div class="chip-row" role="group" aria-label="Quick amounts">
                 @foreach (int amount in new[] { 24, 36, 48, 72, 96 })
                 {

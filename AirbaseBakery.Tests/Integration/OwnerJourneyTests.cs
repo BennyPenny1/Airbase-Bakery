@@ -83,7 +83,8 @@ public class OwnerJourneyTests
 
         email.Sent.Should().ContainSingle(m => m.To == "gail@example.com");
         Order order = await factory.QueryDbAsync(db => db.Orders.SingleAsync());
-        order.CustomerNotes!.Length.Should().Be(4000, "SQL Server refuses anything longer");
+        order.CustomerNotes!.Length.Should().Be(Order.MaxNotes, "SQL Server refuses anything longer");
+        order.CustomerNotes.Should().EndWith("(the rest is in the request)", "it is never cut without saying so");
         CustomRequest request = await factory.QueryDbAsync(db => db.CustomRequests.SingleAsync());
         request.OrderId.Should().Be(order.Id);
         request.Status.Should().Be(CustomRequestStatuses.Quoted);

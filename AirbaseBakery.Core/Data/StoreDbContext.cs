@@ -60,7 +60,7 @@ public class StoreDbContext : IdentityDbContext
         StoreSettings? settings = await StoreSettings.OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
         {
-            StoreSettings.Add(settings = new StoreSettings { MinimumNoticeDays = StoreCalendar.DefaultNoticeDays });
+            StoreSettings.Add(settings = new StoreSettings());
         }
 
         return settings;

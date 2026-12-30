@@ -95,7 +95,10 @@ public class CustomRequestModel(
     {
         public int ProductId { get; set; }
 
-        [Range(0, 500)]
+        /// <summary>The most of one bake someone can ask for.</summary>
+        public const int Most = 500;
+
+        [Range(0, Most)]
         public int Quantity { get; set; }
     }
 
@@ -121,8 +124,8 @@ public class CustomRequestModel(
         [Display(Name = "Requested pickup date")]
         public DateOnly? ApproximateDate { get; set; }
 
-        [StringLength(5000)]
-        public string? Description { get; set; }
+        [StringLength(RequestWords.MaxNote, ErrorMessage = "Keep your note to {1} characters.")]
+        public string? Description { get; set => field = value?.ReplaceLineEndings("\n"); } // the box counts a line break as one
 
         public List<RequestedItemInput> RequestedItems { get; set; } = [];
 
@@ -169,6 +172,12 @@ public class CustomRequestModel(
             {
                 ModelState.AddModelError("Input.RequestedItems", $"{problem} For another amount, ask in the note instead.");
             }
+        }
+
+        int room = RequestWords.RoomFor(pickedItems.Select(x => (x.Qty, x.Product.Name)));
+        if (trimmedDescription.Length > room && room < RequestWords.MaxNote)
+        {
+            ModelState.AddModelError("Input.Description", $"With that many bakes, keep your note to {room} characters.");
         }
 
         return resolvedType == CustomRequestTypes.CatalogRequest

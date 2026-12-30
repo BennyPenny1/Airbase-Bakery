@@ -63,6 +63,10 @@ public static class CartLimits
 {
     public const int MaxQuantityPerProduct = 100;
     public const int MaxDistinctProducts = 50;
+
+    /// <summary>The most the owner can offer for one pickup date, of one bake or of all together.</summary>
+    public const int MaxPerPickupDate = 5000;
+
     public const long MaxOrderTotalCents = 99_999_999;
 
     /// <summary>Returns a copy containing only well-formed lines (positive ids, quantity clamped to 1..100, at most 50 products).</summary>

@@ -41,12 +41,13 @@ public class EmailCampaign
     public PickupDay? PickupDay { get; set; }
 
     [Required]
-    [MaxLength(200)]
+    [MaxLength(EmailLimits.Subject)]
     public string Subject { get; set; } = string.Empty;
 
-    [MaxLength(200)]
+    [MaxLength(EmailLimits.Headline)]
     public string? Headline { get; set; }
 
+    /// <summary>Longer than <see cref="EmailLimits.Body"/>, which is what can be typed, because older emails could be.</summary>
     [MaxLength(5000)]
     public string MessageBody { get; set; } = string.Empty;
 
@@ -128,14 +129,14 @@ public class SeasonMessage
     public bool IsOn { get; set; }
 
     /// <summary>Null while it is the built-in one.</summary>
-    [MaxLength(200)]
+    [MaxLength(EmailLimits.Subject)]
     public string? Subject { get; set; }
 
     /// <summary>The big heading. Null while it is the season's greeting.</summary>
-    [MaxLength(200)]
+    [MaxLength(EmailLimits.Headline)]
     public string? Headline { get; set; }
 
-    [MaxLength(4000)]
+    [MaxLength(EmailLimits.Body)]
     public string? Body { get; set; }
 
     /// <summary>What it says at the bottom, under its button.</summary>

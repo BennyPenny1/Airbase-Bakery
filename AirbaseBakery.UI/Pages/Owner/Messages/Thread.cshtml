@@ -25,7 +25,7 @@
     {
         <a class="chat__about" asp-page="/Owner/CustomRequests" asp-route-reviewId="@request.Id" asp-fragment="request-@request.Id">
             <strong>Their request</strong>
-            <span class="preserve-linebreaks">@request.Description.Replace("Requested flavors:", "Requested bakes:")</span>@* the heading before 2027 *@
+            <span class="preserve-linebreaks">@RequestWords.Shown(request.Description)</span>
         </a>
     }
 

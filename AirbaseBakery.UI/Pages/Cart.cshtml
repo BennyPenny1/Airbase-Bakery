@@ -53,8 +53,8 @@ else
     @if (Model.OrdersPaused)
     {
         <div class="alert alert-warning mb-4" role="status">
-            <strong class="alert__title">Online ordering is currently paused.</strong>
-            <p class="mb-0">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? "Please check back soon!" : Model.OrdersPausedMessage)</p>
+            <strong class="alert__title">@StoreCalendar.PausedTitle</strong>
+            <p class="mb-0">@(string.IsNullOrWhiteSpace(Model.OrdersPausedMessage) ? StoreCalendar.PausedMessage : Model.OrdersPausedMessage)</p>
         </div>
     }
     @foreach (CartPickup pickup in Model.Cart.Pickups)

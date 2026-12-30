@@ -16,6 +16,9 @@ public readonly record struct ReminderTime(int DaysBefore, int Minutes)
     /// <summary>The fewest and most minutes before pickup starts, on the day itself.</summary>
     public const int Shortest = 10, Longest = 6 * 60;
 
+    /// <summary>What it says when someone chooses a time outside those.</summary>
+    public static readonly string WrongTime = $"Choose between {Shortest} minutes and {Longest / 60} hours before pickup.";
+
     public bool IsValid => DaysBefore == 0
         ? Minutes is >= Shortest and <= Longest
         : DaysBefore is > 0 and <= MostDaysBefore && Minutes >= Earliest.Hour * 60 && Minutes <= Latest.Hour * 60;

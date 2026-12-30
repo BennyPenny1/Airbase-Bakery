@@ -88,7 +88,7 @@ public class PickupOrders(StoreDbContext db, StoreCalendar calendar, CartPricing
         {
             throw new ArgumentException(
                 string.IsNullOrWhiteSpace(pausedMessage)
-                    ? "Online ordering is currently paused. Please check back soon!"
+                    ? $"{StoreCalendar.PausedTitle} {StoreCalendar.PausedMessage}"
                     : pausedMessage);
         }
 
