@@ -240,7 +240,7 @@ public class CustomRequestsModel(
     /// <summary>They asked for a bake that may not be in the catalog, and none was added for them yet.</summary>
     public static bool MayNeedNewBake(CustomRequest req) => req.CatalogProductId is null &&
         (req.RequestType == CustomRequestTypes.CustomBake || req.RequestedItems.Count == 0 ||
-         req.Description?.Contains(CustomRequestModel.CustomBakeLine) == true);
+         req.Description?.Contains(RequestWords.CustomBakeLine) == true);
 
     /// <summary>Closed without being paid, so it can start over if the customer changes their mind.</summary>
     public static bool CanPriceAgain(string status) =>

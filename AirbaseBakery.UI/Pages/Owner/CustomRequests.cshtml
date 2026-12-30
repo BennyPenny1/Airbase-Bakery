@@ -229,9 +229,7 @@ else
 
                 @* The bakes are the tags, so only the customer's own words are shown as text. *@
                 @{
-                    (string note, string? customBakes) = req.RequestedItems.Count > 0 || req.Description.Contains(CustomRequestModel.CustomBakeLine)
-                        ? CustomRequestModel.WrittenPart(req.Description)
-                        : (req.Description, null);
+                    (string note, string? customBakes) = RequestWords.Of(req);
 
                     bool askedAnything = req.RequestedItems.Count > 0 || customBakes is not null || note.Length > 0 || req.Images.Count > 0 || req.ApproximateDate is not null;
 

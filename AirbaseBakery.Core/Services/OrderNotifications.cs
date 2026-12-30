@@ -83,6 +83,8 @@ public class OrderNotifications(
         CancellationToken cancellationToken = default)
     {
         CustomRequest? req = await db.CustomRequests.AsNoTracking()
+            .Include(r => r.RequestedItems)
+            .ThenInclude(i => i.Product)
             .FirstOrDefaultAsync(r => r.Id == customRequestId, cancellationToken);
         if (req is null)
         {
@@ -110,17 +112,7 @@ public class OrderNotifications(
         };
         return await TellOwnerAsync(
             OwnerNotices.Request,
-            new OwnerNews(
-                $"New {kindLabel} from {req.Name}",
-                $"From {req.Name} ({req.Email})." + (req.ApproximateDate is null ? " Requested date: flexible." : null),
-                "/Owner/CustomRequests",
-                "Set a price or ask a question")
-            {
-                Heading = $"New {kindLabel}",
-                Day = req.ApproximateDate is { } wanted ? ("Requested date", wanted) : null,
-                Quote = string.IsNullOrWhiteSpace(req.Description) ? null : (req.Name, req.Description),
-                Url = adminUrl.TrimToNull()
-            },
+            OwnerEmails.Asked(req, kindLabel) with { Url = adminUrl.TrimToNull() },
             new PhoneNotice($"New {kindLabel}", $"{req.Name}: {req.Description}", "/Owner/CustomRequests"),
             cancellationToken);
     }

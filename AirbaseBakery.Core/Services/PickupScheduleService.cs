@@ -14,6 +14,13 @@ public sealed record PickupDayItemSnapshot(
     int? RemainingStock,
     int? EffectiveCap)
 {
+    /// <summary>A bake as it is on the menu, on no pickup date in particular.</summary>
+    public static PickupDayItemSnapshot OnMenu(Product product)
+    {
+        var item = new PickupDayItem();
+        return new PickupDayItemSnapshot(item, product, item.GetEffectiveUnitPriceCents(product), item.IsOnSale(product), 0, null, null);
+    }
+
     /// <summary>How many the shopper already ordered for the date. Their limit and their lower price for extras count those too.</summary>
     public int AlreadyOrdered { get; init; }
 

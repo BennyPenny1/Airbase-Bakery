@@ -173,7 +173,7 @@
                                     NewBakeInput? typed = Model.Input.NewBakes.GetValueOrDefault(asked.Id);
                                     <li>
                                         <strong>@asked.Name</strong>
-                                        <p class="mb-2 text-break preserve-linebreaks">@CustomRequestModel.WrittenPart(asked.Description).Item1</p>
+                                        <p class="mb-2 text-break preserve-linebreaks">@RequestWords.Split(asked.Description).Note</p>
                                         @if (asked.CatalogProductId is { } addedId && catalogById.TryGetValue(addedId, out Product? added))
                                         {
                                             <p class="small text-muted mb-0">In your catalog as @added.Name.</p>

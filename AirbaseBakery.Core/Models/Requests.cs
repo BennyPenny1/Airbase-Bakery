@@ -116,6 +116,45 @@ public class CustomRequest
     public List<CustomRequestItem> RequestedItems { get; set; } = [];
 }
 
+/// <summary>A request in words: the list of bakes the site writes, and under it what the customer wrote.</summary>
+public static class RequestWords
+{
+    /// <summary>In requests sent before 2027, when the customer wanted so many of a bake that was only in their note.</summary>
+    public const string CustomBakeLine = "custom bake (see notes)";
+
+    private const string BakesHeading = "Requested bakes:\n";
+    private const string OldBakesHeading = "Requested flavors:\n"; // still in requests sent before 2027
+    private const string NotesHeading = "\n\nNotes:\n";
+
+    public static string Write(IEnumerable<(int Quantity, string Name)> bakes, string note)
+    {
+        List<string> asked = bakes.Select(x => $"- {x.Quantity} x {x.Name}").ToList();
+        return asked.Count == 0 ? note : BakesHeading + string.Join("\n", asked) + (note.Length == 0 ? string.Empty : NotesHeading + note);
+    }
+
+    /// <summary>
+    /// What the customer wrote themselves, and how many custom bakes the site's list asks for. The request must have its
+    /// items loaded: without any, a note that only looks like the list is their own.
+    /// </summary>
+    public static (string Note, string? CustomBakes) Of(CustomRequest request) =>
+        request.RequestedItems.Count > 0 || request.Description.Contains(CustomBakeLine) ? Split(request.Description) : (request.Description, null);
+
+    /// <inheritdoc cref="Of"/>
+    public static (string Note, string? CustomBakes) Split(string description)
+    {
+        string text = description.ReplaceLineEndings("\n");
+        if (!text.StartsWith(BakesHeading, StringComparison.Ordinal) && !text.StartsWith(OldBakesHeading, StringComparison.Ordinal))
+        {
+            return (description, null);
+        }
+
+        int notes = text.IndexOf(NotesHeading, StringComparison.Ordinal);
+        string list = notes < 0 ? text : text[..notes];
+        string? custom = list.Split('\n').FirstOrDefault(l => l.EndsWith($" x {CustomBakeLine}", StringComparison.Ordinal));
+        return (notes < 0 ? string.Empty : text[(notes + NotesHeading.Length)..], custom?[2..^$" x {CustomBakeLine}".Length]);
+    }
+}
+
 /// <summary>What the email about a private pickup the owner made says until she changes it.</summary>
 public static class PrivatePickupInvite
 {

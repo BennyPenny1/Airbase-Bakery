@@ -26,28 +26,6 @@ public class CustomRequestModel(
     IOptions<StripeOptions> site,
     TimeProvider clock) : PageModel
 {
-    /// <summary>In requests sent before 2027, when the customer wanted so many of a bake that was only in their note.</summary>
-    public const string CustomBakeLine = "custom bake (see notes)";
-
-    private const string BakesHeading = "Requested bakes:\n";
-    private const string OldBakesHeading = "Requested flavors:\n"; // still in requests sent before 2027
-    private const string NotesHeading = "\n\nNotes:\n";
-
-    /// <summary>What the customer wrote themselves, without the list of bakes added in front of it, and how many custom bakes that list asks for.</summary>
-    public static (string Note, string? CustomBakes) WrittenPart(string description)
-    {
-        string text = description.ReplaceLineEndings("\n");
-        if (!text.StartsWith(BakesHeading, StringComparison.Ordinal) && !text.StartsWith(OldBakesHeading, StringComparison.Ordinal))
-        {
-            return (description, null);
-        }
-
-        int notes = text.IndexOf(NotesHeading, StringComparison.Ordinal);
-        string list = notes < 0 ? text : text[..notes];
-        string? custom = list.Split('\n').FirstOrDefault(l => l.EndsWith($" x {CustomBakeLine}", StringComparison.Ordinal));
-        return (notes < 0 ? string.Empty : text[(notes + NotesHeading.Length)..], custom?[2..^$" x {CustomBakeLine}".Length]);
-    }
-
     public const int MaxPhotos = 4;
     private const string ChooseAgain = "Please choose your photos again.";
     private const string NothingAsked = "Pick at least one bake, or describe your idea.";
@@ -254,7 +232,7 @@ public class CustomRequestModel(
                 Email = Input.Email.Trim(),
                 ApproximateDate = targetPickup?.PickupDay.Date,
                 TargetPickupDayId = validTargetId,
-                Description = Describe(pickedItems, trimmedDescription),
+                Description = RequestWords.Write(pickedItems.Select(x => (x.Qty, x.Product.Name)), trimmedDescription),
                 RequestedItems = Asked(pickedItems),
                 RequestType = CustomRequestTypes.CustomBake,
                 Status = CustomRequestStatuses.New,
@@ -345,7 +323,7 @@ public class CustomRequestModel(
             Name = Input.Name.Trim(),
             Email = Input.Email.Trim(),
             ApproximateDate = Input.ApproximateDate,
-            Description = Describe(pickedItems, trimmedDescription),
+            Description = RequestWords.Write(pickedItems.Select(x => (x.Qty, x.Product.Name)), trimmedDescription),
             RequestType = resolvedType,
             Status = CustomRequestStatuses.New,
             CreatedAt = clock.GetUtcNow(),
@@ -361,13 +339,6 @@ public class CustomRequestModel(
 
     private static List<CustomRequestItem> Asked(List<(Product Product, int Qty)> picked) =>
         picked.Select(x => new CustomRequestItem { ProductId = x.Product.Id, Quantity = x.Qty }).ToList();
-
-    /// <summary>The whole request in words, for the owner and the emails.</summary>
-    private static string Describe(List<(Product Product, int Qty)> picked, string note)
-    {
-        List<string> asked = picked.Select(x => $"- {x.Qty} x {x.Product.Name}").ToList();
-        return asked.Count == 0 ? note : BakesHeading + string.Join("\n", asked) + (note.Length == 0 ? string.Empty : NotesHeading + note);
-    }
 
     /// <summary>
     /// Tells both sides, and gives the customer a link to add to their request. The request is saved by now, so someone who

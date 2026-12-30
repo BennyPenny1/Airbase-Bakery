@@ -65,4 +65,48 @@ public class OwnerEmailTests
             mail.PlainText.Should().Contain($"Button not working? Paste this into your browser:\n{url}");
         }
     }
+
+    private static EmailMessage Asked(string type, string description, params (int Quantity, Product Bake)[] bakes) => OwnerEmails.Write(
+        OwnerEmails.Asked(
+            new CustomRequest
+            {
+                Name = "Kim Lee", Email = "kim@example.com", RequestType = type, Description = description, ApproximateDate = new DateOnly(2030, 4, 4),
+                RequestedItems = bakes.Select(b => new CustomRequestItem { Quantity = b.Quantity, Product = b.Bake }).ToList()
+            },
+            "private pickup request"),
+        "owner@example.com", "https://shop.example/Owner/CustomRequests", Look);
+
+    private static readonly Product Roll = new() { Name = "Roll", PriceCents = 400, RollingPriceStartQuantity = 4, RollingAdditionalPriceCents = 300 };
+    private static readonly Product Bun = new() { Name = "Bun", PriceCents = 250 };
+
+    [TestCase("Requested bakes:\n- 6 x Roll\n- 2 x Bun\n\nNotes:\nNo nuts please")]
+    [TestCase("Requested flavors:\n- 6 x Roll\n- 2 x Bun\n\nNotes:\nNo nuts please")]
+    public void ARequestShowsItsBakesWithATotalAndOnlyTheirOwnWords(string description)
+    {
+        EmailMessage mail = Asked(CustomRequestTypes.CustomDate, description, (6, Roll), (2, Bun));
+
+        // Six rolls: four at $4 and two at $3.
+        mail.Html.Should().Contain("6 &#215; Roll").And.Contain("$22.00").And.Contain("$5.00").And.Contain("Total at menu prices").And.Contain("$27.00").And
+            .Contain("Thursday,").And.Contain("No nuts please").And.NotContain("Requested bakes").And.NotContain("Requested flavors").And.NotContain("Notes:");
+        mail.PlainText.Should().Contain("- 6 x Roll: $22.00\n- 2 x Bun: $5.00\nTotal at menu prices: $27.00").And.Contain("Kim Lee:\nNo nuts please");
+    }
+
+    [TestCase(CustomRequestTypes.CustomDate, "Requested flavors:\n- 2 x Bun\n- 4 x custom bake (see notes)\n\nNotes:\nA wreath", "4 x custom bake: No price yet")]
+    [TestCase(CustomRequestTypes.CustomBake, "Requested bakes:\n- 2 x Bun\n\nNotes:\nA wreath", "Custom bake: No price yet")]
+    public void ACustomBakeHasNoPriceSoTheTotalSaysItIsWithoutIt(string type, string description, string line)
+    {
+        EmailMessage mail = Asked(type, description, (2, Bun));
+
+        mail.PlainText.Should().Contain($"- 2 x Bun: $5.00\n- {line}\nMenu bakes only: $5.00").And.Contain("Kim Lee:\nA wreath");
+        mail.Html.Should().NotContain("Total at menu prices");
+    }
+
+    [Test]
+    public void ARequestWithNothingPickedIsOnlyTheirWordsAndOneWithoutWordsHasNoQuote()
+    {
+        Asked(CustomRequestTypes.CustomDate, "Something lemony").Html.Should().Contain("Something lemony").And.NotContain("Total").And.NotContain("Menu bakes only");
+
+        string wordless = Asked(CustomRequestTypes.CustomDate, "Requested bakes:\n- 2 x Bun", (2, Bun)).PlainText;
+        wordless.Should().Contain("Total at menu prices: $5.00").And.NotContain("Kim Lee:\n");
+    }
 }

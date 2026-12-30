@@ -80,6 +80,40 @@ public static class OwnerEmails
         Quote = order.AllNotes is { } notes ? ("Customer notes", notes) : null
     };
 
+    /// <param name="request">With its bakes loaded.</param>
+    /// <param name="kind">What it is called, such as "bake request".</param>
+    public static OwnerNews Asked(CustomRequest request, string kind)
+    {
+        (string note, string? customBakes) = RequestWords.Of(request);
+        var rows = new List<(string, string)>();
+        long total = 0;
+        foreach (CustomRequestItem item in request.RequestedItems)
+        {
+            long cents = PickupDayItemSnapshot.OnMenu(item.Product).CalculateLineTotalCents(item.Quantity);
+            total += cents;
+            rows.Add(($"{item.Quantity} × {item.Product.Name}", Format.Money(cents)));
+        }
+
+        // Bakes that aren't on the menu have no price yet, so the total says it is without them.
+        bool hasCustom = customBakes is not null || (request.RequestType == CustomRequestTypes.CustomBake && note.Length > 0);
+        if (hasCustom && (rows.Count > 0 || customBakes is not null))
+        {
+            rows.Add((customBakes is null ? "Custom bake" : $"{customBakes} × custom bake", "No price yet"));
+        }
+
+        return new OwnerNews(
+            $"New {kind} from {request.Name}",
+            $"From {request.Name} ({request.Email})." + (request.ApproximateDate is null ? " Requested date: flexible." : null),
+            "/Owner/CustomRequests",
+            "Set a price or ask a question")
+        {
+            Heading = $"New {kind}",
+            Day = request.ApproximateDate is { } wanted ? ("Requested date", wanted) : null,
+            Lists = rows.Count == 0 ? [] : [new OwnerList(null, rows, total == 0 ? null : (hasCustom ? "Menu bakes only" : "Total at menu prices", Format.Money(total)))],
+            Quote = string.IsNullOrWhiteSpace(note) ? null : (request.Name, note)
+        };
+    }
+
     public static OwnerNews MessageFrom(Conversation conversation, string body) => new(
         $"{conversation.Name} sent a message: {conversation.Topic}",
         $"{conversation.Name} ({conversation.Email}) wrote about: {conversation.Topic}",

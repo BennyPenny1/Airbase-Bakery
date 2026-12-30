@@ -18,7 +18,7 @@ public class PrivatePickupMinimumTests
     [TestCase("Requested bakes:\n- 8 x Classic\n- 4 x custom bake (see notes)\n\nNotes:\nA wreath", "A wreath", "4")]
     [TestCase("Something lemony", "Something lemony", null)]
     public void TheOwnerSeesTheCustomersOwnWords(string description, string note, string? customBakes) =>
-        CustomRequestModel.WrittenPart(description).Should().Be((note, customBakes));
+        RequestWords.Split(description).Should().Be((note, customBakes));
 
     [Test]
     public async Task ABakeCanHaveItsOwnAmountsForPrivatePickups()
@@ -75,7 +75,8 @@ public class PrivatePickupMinimumTests
     [Test]
     public async Task EveryRequestFollowsEachBakesSmallestOrder()
     {
-        using var factory = new StoreFactory(emailDelivery: new FakeEmail());
+        var mail = new FakeEmail();
+        using var factory = new StoreFactory(emailDelivery: mail);
         int tray = await factory.SeedProductAsync("Tray roll", 300, minimumQuantity: 4, quantityStep: 2);
         (await (await factory.CreateCustomerBrowserAsync()).GetStringAsync(Form)).Should().Contain("minimum 4").And.Contain("data-smallest=\"4\"");
 
@@ -84,6 +85,7 @@ public class PrivatePickupMinimumTests
         (await factory.QueryDbAsync(db => db.CustomRequests.CountAsync())).Should().Be(0);
 
         (await AskAsync(factory, CustomRequestTypes.CustomDate, tray, 4, "")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        mail.Sent.Single(m => m.Subject.StartsWith("New private pickup request")).PlainText.Should().Contain("- 4 x Tray roll: $12.00\nTotal at menu prices: $12.00");
         (await AskAsync(factory, CustomRequestTypes.CustomDate, tray, 0, "Could I have just 2 tray rolls?")).StatusCode.Should().Be(HttpStatusCode.Redirect, "fewer can be asked for in words");
         (await AskAsync(factory, CustomRequestTypes.CatalogRequest, tray, 2, "")).StatusCode.Should().Be(HttpStatusCode.OK, "a bake request follows the same rule");
     }
