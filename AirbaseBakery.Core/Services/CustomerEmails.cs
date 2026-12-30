@@ -324,7 +324,7 @@ public static partial class CustomerEmails
     /// <summary>These links are used once and matter, so there is a way in when a mail app breaks the button.</summary>
     private static string ButtonAndLink(string url, string label) =>
         EmailLayout.Button(url, label) +
-        $"""<p style="margin:0 0 16px;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(url)}</p>""";
+        $"""<p style="margin:0 0 16px;font-size:13px;">Button not working? Paste this into your browser:<br/><span style="word-break:break-all;">{EmailLayout.Encode(url)}</span></p>""";
 
     /// <param name="smallPrint">Plain text for under the message.</param>
     private static EmailMessage Message(

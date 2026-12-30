@@ -52,4 +52,17 @@ public class OwnerEmailTests
 
         mail.Html.Should().Contain("Total paid").And.Contain("$8.50").And.Contain("Refunded").And.Contain("$5.00").And.NotContain("Hi ");
     }
+
+    [Test]
+    public void AccountEmailsAlsoWriteTheAddressOut()
+    {
+        const string url = "https://shop.example/Identity/Account/ResetPassword?code=abc&email=a%40example.com";
+        foreach (string body in new[] { CustomerEmails.PasswordResetBody(url), CustomerEmails.EmailChangeBody(url), CustomerEmails.BackOnListBody(url) })
+        {
+            EmailMessage mail = CustomerEmails.Account("a@example.com", "Subject", body, Look);
+
+            mail.Html.Should().Contain($"Button not working? Paste this into your browser:<br/><span style=\"word-break:break-all;\">{WebUtility.HtmlEncode(url)}</span>");
+            mail.PlainText.Should().Contain($"Button not working? Paste this into your browser:\n{url}");
+        }
+    }
 }
