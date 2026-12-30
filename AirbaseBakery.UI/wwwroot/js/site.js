@@ -40,6 +40,14 @@
         else showReply();
     })();
 
+    // The card about an approved request closes without loading the page again. The site remembers it, on every device.
+    document.addEventListener("submit", function (event) {
+        if (!event.target.matches("[data-approved-close]")) return;
+        event.preventDefault();
+        fetch(event.target.action, {method: "POST", body: new FormData(event.target), redirect: "manual", keepalive: true}).catch(function () { /* shown again on the next page */ });
+        event.target.closest("[data-approved]").remove();
+    });
+
     /* How something went (_Notice). Good news closes by itself once there was time to read it, but not while it is pointed at. */
     function timeNotes() {
         document.querySelectorAll("[data-pop-note]:not([data-timed]):not(.pop-note--problem)").forEach(function (note) {

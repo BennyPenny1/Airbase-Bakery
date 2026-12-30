@@ -86,7 +86,7 @@
     box-shadow: none;
 }
 
-/* The box at the top right: a new message (_TopBar), and how something went (_Notice). Navy is good to know, cinnamon needs
+/* The box at the top right: an approved request or a new message (_TopBar), and how something went (_Notice). Navy is good to know, cinnamon needs
    attention. The X has its own place beside the words, so neither can cover or cut off the other. */
 .pop-note {
     position: fixed;
@@ -125,8 +125,8 @@
     overflow-wrap: anywhere;
 }
 
-/* One box at a time: a new message waits until the other one is closed. */
-body:has([data-pop-note]) [data-reply] {
+/* One box at a time: those in the header wait until the other one is closed. */
+body:has([data-pop-note]) .nav__reply {
     display: none;
 }
 

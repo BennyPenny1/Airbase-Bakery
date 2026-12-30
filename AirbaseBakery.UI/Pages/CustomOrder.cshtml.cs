@@ -2,6 +2,7 @@ using System.Security.Claims;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
+using AirbaseBakery.Core.Security;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Controllers;
 using AirbaseBakery.UI.Infrastructure;
@@ -129,6 +130,7 @@ public class CustomOrderModel(
             return Page();
         }
 
+        await MarkSeenAsync(token, cancellationToken);
         if (req.PaymentCutoffDate < calendar.Today)
         {
             PaymentErrorMessage = "The payment cutoff for this quote has passed. If you already paid, your confirmation will arrive shortly.";
@@ -138,6 +140,16 @@ public class CustomOrderModel(
         await LoadStripePaymentIntentAsync(token, cancellationToken);
         return Page();
     }
+
+    /// <summary>Closes the card that says it is approved, for this price and on every device.</summary>
+    public async Task<IActionResult> OnPostSeenAsync(string token, string? returnUrl, CancellationToken cancellationToken = default) =>
+        await MarkSeenAsync(token, cancellationToken) ? LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl : "~/") : NotFound();
+
+    /// <returns>Whether it is this customer's. Someone else with the link, or the owner looking, doesn't count as them having seen it.</returns>
+    private async Task<bool> MarkSeenAsync(string token, CancellationToken cancellationToken) =>
+        !User.IsInRole(Roles.Owner) && User.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId &&
+        await db.CustomRequests.Where(r => r.QuoteToken == token && r.CustomerId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.SeenQuoteToken, token), cancellationToken) > 0;
 
     /// <param name="ask">Asks Stripe, because its message is taking long.</param>
     public async Task<IActionResult> OnGetStatusAsync(string token, bool ask = false, CancellationToken cancellationToken = default)
