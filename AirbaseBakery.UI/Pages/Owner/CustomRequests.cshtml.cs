@@ -165,7 +165,14 @@ public class CustomRequestsModel(
         string quoteUrl = GetQuoteUrl(req.QuoteToken!);
         bool emailed = await notifications.SendCustomQuoteToCustomerAsync(req.Id, quoteUrl, CancellationToken.None); // saved, so it goes out even if she closed the page
 
-        TellAboutQuote(emailed, req, order);
+        if (emailed)
+        {
+            TempData.Success($"Sent {req.Name} the price, {Format.Money(order.TotalCents)}, with a link to pay.");
+        }
+        else
+        {
+            TempData.Error($"The price is saved, but the email didn't send. Copy the payment link below and send it to {req.Name}.");
+        }
 
         // To this customer's card, or the first payment link on the page would be someone else's.
         return RedirectToPage(null, null, new { tab = TabQuoted }, $"request-{req.Id}");
@@ -210,42 +217,21 @@ public class CustomRequestsModel(
         return RedirectToPage(new { tab = TabClosed });
     }
 
-    /// <summary>Emails the payment link again, for when the first one didn't arrive.</summary>
-    public async Task<IActionResult> OnPostResendAsync(int requestId, CancellationToken cancellationToken)
-    {
-        CustomRequest? req = await db.CustomRequests.Include(r => r.Order!.Items)
-            .FirstOrDefaultAsync(r => r.Id == requestId && r.Status == CustomRequestStatuses.Quoted, cancellationToken);
-        if (req is not { Order: { } order, QuoteToken: { } token })
-        {
-            return NotFound();
-        }
-
-        TellAboutQuote(await notifications.SendCustomQuoteToCustomerAsync(req.Id, GetQuoteUrl(token), CancellationToken.None), req, order);
-        return RedirectToPage(new { tab = TabQuoted });
-    }
-
-    /// <summary>Takes back an unpaid price so a new one can be set.</summary>
+    /// <summary>Opens a closed request again for a new price. One that still waits for payment can only be deleted.</summary>
     public async Task<IActionResult> OnPostChangePriceAsync(int requestId, CancellationToken cancellationToken)
     {
-        CustomRequest? req = await db.CustomRequests.AsNoTracking().Include(r => r.Order)
-            .FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
+        CustomRequest? req = await db.CustomRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
         if (req is null)
         {
             return NotFound();
         }
 
-        if (req.Status != CustomRequestStatuses.Quoted && !CanPriceAgain(req.Status))
+        if (!CanPriceAgain(req.Status))
         {
             return RedirectToPage(new { tab = TabForStatus(req.Status), reviewId = req.Id }); // a second click, or they just answered
         }
 
-        if (req.Status == CustomRequestStatuses.Quoted && !await quotes.CancelUnpaidAsync(req, CustomRequestStatuses.Expired, CancellationToken.None))
-        {
-            TempData.Error("They're already paying, so the price can't change now.");
-            return RedirectToPage(new { tab = TabQuoted });
-        }
-
-        await quotes.StartOverAsync(req.Id, CancellationToken.None); // the payment is cancelled, so this has to follow
+        await quotes.StartOverAsync(req.Id, CancellationToken.None);
         return req.MadeByOwner
             ? RedirectToPage("/Owner/PrivatePickup", new { id = req.Id })
             : RedirectToPage(null, null, new { tab = TabNew, reviewId = req.Id }, $"request-{req.Id}");
@@ -259,18 +245,6 @@ public class CustomRequestsModel(
     /// <summary>Closed without being paid, so it can start over if the customer changes their mind.</summary>
     public static bool CanPriceAgain(string status) =>
         status is CustomRequestStatuses.Expired or CustomRequestStatuses.Declined or CustomRequestStatuses.RejectedByCustomer;
-
-    private void TellAboutQuote(bool emailed, CustomRequest req, Order order)
-    {
-        if (emailed)
-        {
-            TempData.Success($"Sent {req.Name} the price, {Format.Money(order.TotalCents)}, with a link to pay.");
-        }
-        else
-        {
-            TempData.Error($"The price is saved, but the email didn't send. Copy the payment link below and send it to {req.Name}.");
-        }
-    }
 
     public async Task<IActionResult> OnPostArchiveTallyAsync(CancellationToken cancellationToken)
     {
@@ -463,7 +437,7 @@ public class CustomRequestsModel(
         AddLinkedBake(req);
     }
 
-    /// <summary>After "Change the price", the form starts from what was sent before. Otherwise from the day's own hours.</summary>
+    /// <summary>After "Set a new price", the form starts from what was sent before. Otherwise from the day's own hours.</summary>
     private async Task ReusePreviousPriceAsync(CustomRequest req, CancellationToken cancellationToken)
     {
         QuoteOrderInput? previous = await form.PreviousAsync(req, ProductsById, cancellationToken);

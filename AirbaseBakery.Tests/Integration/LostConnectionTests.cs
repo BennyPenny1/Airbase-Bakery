@@ -79,7 +79,7 @@ public class LostConnectionTests
     }
 
     [Test]
-    public async Task APriceCanChangeAfterStripeCancelledThePayment()
+    public async Task AWaitingPriceCanBeDeletedAfterStripeCancelledThePayment()
     {
         var stripe = FakeStripe.Accepting();
         using var shop = new StoreFactory(FakeStripe.Settings(), stripeHandler: stripe, emailDelivery: new FakeEmail());
@@ -95,9 +95,8 @@ public class LostConnectionTests
         using (IServiceScope s = shop.Services.CreateScope())
             await s.ServiceProvider.GetRequiredService<StripeWebhook>().HandleAsync(StripePayloads.Parse(StripePayloads.PaymentIntentEvent("evt_1", "payment_intent.canceled", pi, 1000)));
         string cust = Regex.Replace(await c.GetStringAsync("/CustomOrder/" + r.QuoteToken), "<[^>]+>|\\s+", " ");
-        var res = await owner.PostFormAsync("/Owner/CustomRequests?tab=quoted", new() { ["requestId"] = id.ToString() }, "/Owner/CustomRequests?handler=ChangePrice");
-        string after = await owner.GetStringAsync(res.Location()!);
-        (await shop.QueryDbAsync(d => d.CustomRequests.SingleAsync())).Status.Should().Be(CustomRequestStatuses.New);
+        await owner.PostFormAsync("/Owner/CustomRequests?tab=quoted", new() { ["requestId"] = id.ToString() }, "/Owner/CustomRequests?handler=Delete");
+        (await shop.QueryDbAsync(d => d.CustomRequests.AnyAsync())).Should().BeFalse();
     }
 
     [TestCase("phone")]
@@ -182,7 +181,7 @@ public class LostConnectionTests
     }
 
     [Test]
-    public async Task APriceCanChangeAgainAfterTheOwnerLostTheirConnection()
+    public async Task AWaitingPriceCanBeDeletedAfterTheOwnerLostTheirConnection()
     {
         var stripe = FakeStripe.Accepting();
         var net = new HangUpDuringCancel(stripe);
@@ -198,15 +197,16 @@ public class LostConnectionTests
         var f = new Dictionary<string, string> { ["requestId"] = id.ToString(), ["__RequestVerificationToken"] = await owner.TokenAsync("/Owner/CustomRequests") };
         using var cts = new CancellationTokenSource();
         net.Browser = cts;
-        try { await owner.PostAsync("/Owner/CustomRequests?handler=ChangePrice", new FormUrlEncodedContent(f), cts.Token); } catch (OperationCanceledException) { }
+        try { await owner.PostAsync("/Owner/CustomRequests?handler=Delete", new FormUrlEncodedContent(f), cts.Token); } catch (OperationCanceledException) { }
         await Task.Delay(1500);
         using (IServiceScope s = shop.Services.CreateScope())
             await s.ServiceProvider.GetRequiredService<StripeWebhook>().HandleAsync(StripePayloads.Parse(StripePayloads.PaymentIntentEvent("evt_1", "payment_intent.canceled", pi, 1000)));
         for (int i = 0; i < 2; i++)
         {
-            var res = await owner.PostFormAsync("/Owner/CustomRequests?tab=quoted", new() { ["requestId"] = id.ToString() }, "/Owner/CustomRequests?handler=ChangePrice");
+            await owner.PostFormAsync("/Owner/CustomRequests?tab=quoted", new() { ["requestId"] = id.ToString() }, "/Owner/CustomRequests?handler=Delete");
         }
-        (await shop.QueryDbAsync(d => d.CustomRequests.SingleAsync())).Status.Should().Be(CustomRequestStatuses.New);
+        (await shop.QueryDbAsync(d => d.CustomRequests.AnyAsync())).Should().BeFalse();
+        (await shop.QueryDbAsync(d => d.Orders.SingleAsync())).PaymentStatus.Should().Be(PaymentStatuses.Expired);
     }
 
     private sealed class HangUpDuringCancel(FakeStripe inner) : DelegatingHandler(inner)

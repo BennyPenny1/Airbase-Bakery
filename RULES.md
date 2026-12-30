@@ -72,7 +72,8 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - Those smallest orders, set sizes and days are for asking. When the owner sets the price she can choose any bake, archived ones too, any amount from 1 to 500, any price from 50 cents, and any day from today on (`QuoteForm`). She only has to say where they pick up, unless it is one of her pickup dates, and by when they pay.
 - The owner can also make a private pickup for someone who didn't ask (New private pickup). It starts at waiting for payment, and from then on it is the same as an approved request. They get her own email about it, and on their phone unless she switches that off. When the email she types belongs to an account, it is in that account too.
 - The customer can pay through the whole pay-by day. Then it cancels itself, and only the owner is told.
-- Changing a price kills the old link at once. The new link goes out with the new price.
+- A price that is waiting for payment can't be changed. The owner deletes it, which stops its link at once and tells nobody, and makes a new one. While a payment is going through it can't be deleted.
+- One that closed unpaid, or that either side said no to, can get a new price. The old link stays dead, and a new one goes out with the new price.
 - Requests that never became an order are deleted after 12 months, with their messages and photos.
 
 ## Who gets which message

@@ -88,7 +88,7 @@ public class CustomRequestTests
     }
 
     [Test]
-    public async Task ChangingAPriceStartsFromTheOldOne()
+    public async Task ANewPriceForAClosedRequestStartsFromTheOldOne()
     {
         using var factory = new StoreFactory();
         int roll = await factory.SeedProductAsync("Classic Roll", 500);
@@ -97,12 +97,12 @@ public class CustomRequestTests
         {
             var request = new CustomRequest
             {
-                Name = "Dana", Email = "dana@example.com", Description = "Party tray", Status = CustomRequestStatuses.Quoted, QuoteToken = "tok",
+                Name = "Dana", Email = "dana@example.com", Description = "Party tray", Status = CustomRequestStatuses.Expired, QuoteToken = "tok",
                 ApprovedPickupDate = new DateOnly(2099, 3, 4), ApprovedPickupWindow = "2:00 PM – 3:30 PM", ApprovedPickupLocation = "Chapel car park",
                 ApprovedPickupInstructions = "By the bench", OwnerResponse = "Happy to bake these", ServiceFeeCents = 700,
                 Order = new Order
                 {
-                    CustomerId = "guest:dana@example.com", PickupDate = new DateOnly(2099, 3, 4), IsCustomOrder = true, PaymentStatus = PaymentStatuses.Pending,
+                    CustomerId = "guest:dana@example.com", PickupDate = new DateOnly(2099, 3, 4), IsCustomOrder = true, PaymentStatus = PaymentStatuses.Expired,
                     Items = [new OrderItem { ProductId = roll, ProductName = "Classic Roll", Quantity = 37, UnitPriceCents = 415 }, new OrderItem { ProductName = "Service fee", Quantity = 1, UnitPriceCents = 700, IsFee = true }]
                 }
             };
@@ -114,7 +114,7 @@ public class CustomRequestTests
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
         using HttpResponseMessage changed = await owner.PostFormAsync(
-            "/Owner/CustomRequests?tab=quoted", new Dictionary<string, string> { ["requestId"] = id.ToString() }, "/Owner/CustomRequests?handler=ChangePrice");
+            "/Owner/CustomRequests?tab=closed", new Dictionary<string, string> { ["requestId"] = id.ToString() }, "/Owner/CustomRequests?handler=ChangePrice");
         string form = await owner.GetStringAsync(changed.Location()!);
 
         form.Should().Contain("value=\"37\"").And.Contain("value=\"4.15\"").And.Contain("Chapel car park").And.Contain("By the bench")
