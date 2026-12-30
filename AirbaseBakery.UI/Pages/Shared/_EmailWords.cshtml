@@ -19,9 +19,9 @@
         <input class="form-control" asp-for="Headline" placeholder="@options.Usual.Headline" data-says="@options.FollowsDay?.Headline"/>
         <span asp-validation-for="Headline" class="text-danger small"></span>
     </div>
-    <div class="email-words__message">
+    <div>
         <label class="form-label" asp-for="Body"></label>
-        <textarea class="form-control" asp-for="Body" rows="8" placeholder="@(options.IsNeeded ? null : Blank(options.Usual.Body))" required="@options.IsNeeded"></textarea>
+        <textarea class="form-control" asp-for="Body" rows="@(options.IsAutomatic ? 6 : 8)" placeholder="@(options.IsNeeded ? null : Blank(options.Usual.Body))" required="@options.IsNeeded"></textarea>
         <span asp-validation-for="Body" class="text-danger small"></span>
     </div>
     <div>
