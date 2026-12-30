@@ -278,6 +278,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EmailEnding")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("EmailHeadline")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");

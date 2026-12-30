@@ -94,6 +94,10 @@ public class CustomRequest
     [MaxLength(4000)]
     public string? EmailBody { get; set; }
 
+    /// <summary>What it says under the pay-by day, above the button.</summary>
+    [MaxLength(1000)]
+    public string? EmailEnding { get; set; }
+
     /// <summary>What it says as a phone notification, when the owner wrote that herself. Null follows the email.</summary>
     [MaxLength(PhoneNoticeLimits.Title)]
     public string? PhoneTitle { get; set; }
@@ -114,6 +118,7 @@ public static class PrivatePickupInvite
     public const string Subject = "A private pickup, just for you";
     public const string Headline = "A pickup just for you";
     public const string Message = "I set aside a private pickup for you. Take a look, and it's yours once you've paid.";
+    public const string Ending = "I start on your order once you've paid. Need to cancel after that? Message me.";
 }
 
 /// <summary>A catalog flavor and quantity requested as part of a custom pickup date request.</summary>

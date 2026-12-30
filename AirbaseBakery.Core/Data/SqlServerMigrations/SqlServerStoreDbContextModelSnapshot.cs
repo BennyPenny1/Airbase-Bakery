@@ -295,6 +295,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
+                    b.Property<string>("EmailEnding")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("EmailHeadline")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");

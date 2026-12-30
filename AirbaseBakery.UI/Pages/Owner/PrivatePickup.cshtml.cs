@@ -61,6 +61,9 @@ public partial class PrivatePickupModel(
         [StringLength(4000)]
         public string? Body { get; set; } = PrivatePickupInvite.Message;
 
+        [StringLength(1000)]
+        public string? Ending { get; set; } = PrivatePickupInvite.Ending;
+
         [StringLength(PhoneNoticeLimits.Title)]
         public string? PhoneTitle { get; set; }
 
@@ -93,6 +96,7 @@ public partial class PrivatePickupModel(
             Subject = request.EmailSubject ?? PrivatePickupInvite.Subject,
             Headline = request.EmailHeadline ?? PrivatePickupInvite.Headline,
             Body = request.EmailBody ?? PrivatePickupInvite.Message,
+            Ending = request.EmailEnding ?? PrivatePickupInvite.Ending,
             PhoneTitle = request.PhoneTitle,
             PhoneText = request.PhoneText,
             AlsoPhones = request.AlsoPhones
@@ -189,6 +193,7 @@ public partial class PrivatePickupModel(
         request.EmailSubject = Input.Subject.TrimToNull();
         request.EmailHeadline = Input.Headline.TrimToNull();
         request.EmailBody = Input.Body.TrimToNull();
+        request.EmailEnding = Input.Ending.TrimToNull();
         request.PhoneTitle = Input.PhoneTitle.TrimToNull();
         request.PhoneText = Input.PhoneText.TrimToNull();
         request.AlsoPhones = Input.AlsoPhones;

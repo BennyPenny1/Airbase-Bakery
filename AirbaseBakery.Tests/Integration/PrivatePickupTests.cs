@@ -30,7 +30,7 @@ public class PrivatePickupTests
     private static Dictionary<string, string> Form(int bake, string email = Customer) => new()
     {
         ["Input.Name"] = "Riley", ["Input.Email"] = email,
-        ["Input.Subject"] = "Something for you", ["Input.Headline"] = "Because you're a regular", ["Input.Body"] = "I baked these with you in mind.",
+        ["Input.Subject"] = "Something for you", ["Input.Headline"] = "Because you're a regular", ["Input.Body"] = "I baked these with you in mind.", ["Input.Ending"] = "Can't wait to see you.",
         ["QuoteInput.ApprovedPickupDate"] = "2099-01-01", ["QuoteInput.Location"] = "By the gate", ["QuoteInput.Instructions"] = "Ring twice",
         ["QuoteInput.Lines[0].ProductId"] = $"{bake}", ["QuoteInput.Lines[0].Quantity"] = "5", ["QuoteInput.Lines[0].UnitPrice"] = "4.00"
     };
@@ -54,6 +54,7 @@ public class PrivatePickupTests
 
         EmailMessage mail = email.Sent.Should().ContainSingle(m => m.Subject == "Something for you").Subject;
         mail.Html.Should().Contain("I baked these with you in mind.").And.Contain("By the gate").And.Contain($"/CustomOrder/{request.QuoteToken}").And.NotContain("request has been approved");
+        WebUtility.HtmlDecode(mail.Html).Should().Contain("Can't wait to see you.").And.NotContain("I start on your order");
 
         (await customer.GetStringAsync("/Orders")).Should().Contain($"/CustomOrder/{request.QuoteToken}");
         (await customer.GetStringAsync($"/CustomOrder/{request.QuoteToken}")).Should().Contain("Your private pickup is approved, Riley!").And.NotContain("Your request");
@@ -95,7 +96,7 @@ public class PrivatePickupTests
         using HttpResponseMessage change = await owner.PostFormAsync(
             "/Owner/CustomRequests?tab=quoted", new Dictionary<string, string> { ["requestId"] = "1" }, "/Owner/CustomRequests?handler=ChangePrice");
         change.Headers.Location!.ToString().Should().Contain("/Owner/PrivatePickup?id=1");
-        (await owner.GetStringAsync($"{PageUrl}?id=1")).Should().Contain("value=\"Riley\"").And.Contain("Because you&#x27;re a regular").And.Contain("By the gate").And.Contain("value=\"4.00\"");
+        (await owner.GetStringAsync($"{PageUrl}?id=1")).Should().Contain("value=\"Riley\"").And.Contain("Because you&#x27;re a regular").And.Contain("Can&#x27;t wait to see you.").And.Contain("By the gate").And.Contain("value=\"4.00\"");
         (await owner.GetStringAsync("/Owner/CustomRequests?tab=new")).Should().Contain("Not sent").And.Contain("Finish and send");
 
         Dictionary<string, string> again = Form(bake);

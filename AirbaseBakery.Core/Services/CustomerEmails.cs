@@ -192,9 +192,9 @@ public static partial class CustomerEmails
             html += EmailLayout.Note("Pay by", deadline);
         }
 
-        const string important = "I start on your order once you've paid. Need to cancel after that? Message me.";
-        text.Add($"Important: {important} Please review and pay (or decline) here:\n{quoteUrl}");
-        html += EmailLayout.Paragraph(important) + EmailLayout.Button(quoteUrl, "Review & pay");
+        string ending = invited ? request.EmailEnding ?? PrivatePickupInvite.Ending : PrivatePickupInvite.Ending;
+        text.Add($"{ending} Please review and pay (or decline) here:\n{quoteUrl}");
+        html += EmailLayout.Paragraph(ending) + EmailLayout.Button(quoteUrl, "Review & pay");
         return Message(
             request.Email,
             invited ? request.EmailSubject ?? PrivatePickupInvite.Subject : "Your Airbase Bakery request is approved — ready to pay!",
