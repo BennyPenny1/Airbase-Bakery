@@ -63,9 +63,6 @@ public sealed record PickupDayItemSnapshot(
         int extraQty = quantity - baseQty;
         return (long)EffectiveUnitPriceCents * baseQty + (long)EffectiveRollingAdditionalPriceCents!.Value * extraQty;
     }
-
-    public long CalculateSavingsCents(int quantity) =>
-        Math.Max(0, (long)EffectiveUnitPriceCents * Math.Max(0, quantity) - CalculateLineTotalCents(quantity));
 }
 
 public sealed record PickupDaySnapshot(

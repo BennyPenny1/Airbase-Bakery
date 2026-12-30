@@ -29,10 +29,6 @@
     bool hasRolling = item.HasRollingPricing;
     int rollingThreshold = hasRolling ? item.EffectiveRollingStartQuantity!.Value : 0;
     int rollingExtraCents = hasRolling ? item.EffectiveRollingAdditionalPriceCents!.Value : 0;
-    int perExtraSavingsCents = hasRolling ? unitPriceCents - rollingExtraCents : 0;
-    long initialTotalCents = item.CalculateLineTotalCents(initialQty);
-    long initialSavingsCents = item.CalculateSavingsCents(initialQty);
-    long initialAvgCents = initialQty > 0 ? (long)Math.Round((decimal)initialTotalCents / initialQty, MidpointRounding.AwayFromZero) : unitPriceCents;
 }
 
 <article class="bake-card @(item.IsSoldOut ? "bake-card-soldout" : string.Empty)">
@@ -206,11 +202,7 @@
                   asp-page="/Cart"
                   asp-page-handler="Add"
                   class="mt-auto pt-2 bake-card-form"
-                  data-keep-place
-                  data-rolling-pricing="@(hasRolling ? "true" : null)"
-                  data-base-cents="@(hasRolling ? unitPriceCents : null)"
-                  data-threshold="@(hasRolling ? rollingThreshold : null)"
-                  data-extra-cents="@(hasRolling ? rollingExtraCents : null)">
+                  data-keep-place>
                 <input type="hidden" name="productId" value="@product.Id"/>
                 <input type="hidden" name="pickupDate" value="@Format.Iso(day.PickupDay.Date)"/>
                 <input type="hidden" name="returnUrl" value="@($"/Catalog?date={Format.Iso(day.PickupDay.Date)}")"/>
@@ -231,28 +223,6 @@
                         <span class="m-btn__label">Add to cart</span>
                     </button>
                 </div>
-                @if (hasRolling)
-                {
-                    <div class="rolling-nudge @(initialSavingsCents > 0 ? "is-saving" : string.Empty)"
-                         data-rolling-nudge
-                         hidden="@(maxOrderable <= rollingThreshold)"
-                         role="status"
-                         aria-live="polite">
-                        @if (initialSavingsCents > 0)
-                        {
-                            <span>Total @Format.Money(initialTotalCents) · Saving @Format.Money(initialSavingsCents) (@Format.Money(initialAvgCents) each)</span>
-                        }
-                        else if (initialQty == rollingThreshold)
-                        {
-                            <span>Total @Format.Money(initialTotalCents) · Add @step more for @Format.Money(rollingExtraCents * step) (save @Format.Money(perExtraSavingsCents * step))</span>
-                        }
-                        else
-                        {
-                            int toUnlock = amounts.More(rollingThreshold - initialQty + 1);
-                            <span>Total @Format.Money(initialTotalCents) · Add @toUnlock more to get extras at @Format.Money(rollingExtraCents) each</span>
-                        }
-                    </div>
-                }
             </form>
         }
     </div>

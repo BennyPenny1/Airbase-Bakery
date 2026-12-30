@@ -43,7 +43,7 @@ public class DynamicPricingTests
         using HttpResponseMessage page = await factory.CreateBrowser().GetAsync("/Catalog");
 
         page.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await page.Content.ReadAsStringAsync()).Should().Contain("data-threshold=\"6\"").And.Contain("data-extra-cents=\"300\"");
+        (await page.Content.ReadAsStringAsync()).Should().Contain("First 6 at $5.00 each").And.Contain("<strong>$3.00 each</strong>");
     }
 
     private static async Task<int> SeedRollingProductAsync(
@@ -164,10 +164,8 @@ public class DynamicPricingTests
         catalog.Should()
             .Contain("4 rolls for $20.00")
             .And.Contain("$3.50 each")
-            .And.Contain("data-rolling-pricing")
-            .And.Contain("Add 1 more for $3.50 (save $1.50)")
             .And.Contain("First 4 at $5.00 each")
-            .And.Contain("Add 3 more to get extras at $3.50 each");
+            .And.NotContain("more to get extras", "the offer above the buttons already says the price");
     }
 
     [Test]

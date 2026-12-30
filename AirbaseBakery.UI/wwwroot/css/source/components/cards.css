@@ -81,20 +81,6 @@
     gap: 0.5rem;
 }
 
-.bake-card .rolling-nudge {
-    font-size: 0.8rem;
-    padding: 0.4rem 0.6rem;
-    background: var(--color-surface-tint);
-    border: var(--hairline) solid var(--color-primary);
-    color: var(--color-primary);
-}
-
-.bake-card .rolling-nudge.is-saving {
-    background: var(--color-surface-brass);
-    border-color: var(--color-secondary);
-    font-weight: 600;
-}
-
 .bake-card .body {
     padding: 1.1rem;
     display: flex;

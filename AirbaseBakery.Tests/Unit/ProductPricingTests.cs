@@ -81,22 +81,21 @@ public class ProductPricingTests
             RollingAdditionalPriceCents = extraCents,
         };
 
-    [TestCase(0, 0, 0)]
-    [TestCase(-2, 0, 0)]
-    [TestCase(1, 500, 0)]
-    [TestCase(3, 1500, 0)]
-    [TestCase(4, 2000, 0)]
-    [TestCase(5, 2350, 150)]
-    [TestCase(6, 2700, 300)]
-    [TestCase(7, 3050, 450)]
-    [TestCase(12, 4800, 1200)]
-    public void RollingPricingAppliesLowerPriceOnlyAfterThreshold(int quantity, long expectedTotal, long expectedSavings)
+    [TestCase(0, 0)]
+    [TestCase(-2, 0)]
+    [TestCase(1, 500)]
+    [TestCase(3, 1500)]
+    [TestCase(4, 2000)]
+    [TestCase(5, 2350)]
+    [TestCase(6, 2700)]
+    [TestCase(7, 3050)]
+    [TestCase(12, 4800)]
+    public void RollingPricingAppliesLowerPriceOnlyAfterThreshold(int quantity, long expectedTotal)
     {
         Product product = WithRollingPricing();
 
         OnADay(product).HasRollingPricing.Should().BeTrue();
         OnADay(product).CalculateLineTotalCents(quantity).Should().Be(expectedTotal);
-        OnADay(product).CalculateSavingsCents(quantity).Should().Be(expectedSavings);
     }
 
     [TestCase(null, 350)]
@@ -118,7 +117,6 @@ public class ProductPricingTests
 
         OnADay(product).HasRollingPricing.Should().BeFalse();
         OnADay(product).CalculateLineTotalCents(6).Should().Be(3000);
-        OnADay(product).CalculateSavingsCents(6).Should().Be(0);
     }
 
     [Test]
@@ -129,16 +127,14 @@ public class ProductPricingTests
         product.SaleStartDate = Start;
         product.SaleEndDate = End;
 
-        // Active sale ($4.00) still above rolling extra ($3.50): 4 * 400 + 2 * 350 = 2300, saving 100 vs 6 * 400.
+        // Active sale ($4.00) still above rolling extra ($3.50): 4 * 400 + 2 * 350 = 2300.
         OnADay(product).HasRollingPricing.Should().BeTrue();
         OnADay(product).CalculateLineTotalCents(6).Should().Be(2300);
-        OnADay(product).CalculateSavingsCents(6).Should().Be(100);
 
         // If sale price ($3.00) is lower than rolling extra ($3.50), rolling pricing does not apply.
         product.SalePriceCents = 300;
         OnADay(product).HasRollingPricing.Should().BeFalse();
         OnADay(product).CalculateLineTotalCents(6).Should().Be(1800);
-        OnADay(product).CalculateSavingsCents(6).Should().Be(0);
     }
 
     [Test]

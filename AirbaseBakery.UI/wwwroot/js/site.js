@@ -514,65 +514,6 @@
         });
     });
 
-    // Live rolling-pricing nudge on product cards: updates total & savings as quantity changes.
-    var usdFormatter = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
-
-    function formatUsd(cents) {
-        return usdFormatter.format(cents / 100);
-    }
-
-    function updateRollingNudge(form) {
-        var nudge = form.querySelector("[data-rolling-nudge]");
-        var input = form.querySelector("input[name=quantity]");
-        if (!nudge || !input) return;
-
-        var baseCents = Number(form.dataset.baseCents);
-        var threshold = Number(form.dataset.threshold);
-        var extraCents = Number(form.dataset.extraCents);
-        if (!baseCents || !(threshold >= 0) || !extraCents || extraCents >= baseCents) return;
-        // No point offering a price they can't reach.
-        nudge.hidden = Number(input.max || 100) <= threshold;
-
-        var min = Number(input.min || 1);
-        var max = Number(input.max || 100);
-        var parsed = parseInt(input.value, 10);
-        var qty = Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : min;
-
-        var step = Number(input.step) || 1;
-
-        var baseQty = Math.min(qty, threshold);
-        var extraQty = Math.max(0, qty - threshold);
-        var totalCents = baseQty * baseCents + extraQty * extraCents;
-        var savingsCents = Math.max(0, qty * baseCents - totalCents);
-
-        if (savingsCents > 0) {
-            var avgCents = Math.round(totalCents / qty);
-            nudge.classList.add("is-saving");
-            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Saving " + formatUsd(savingsCents) + " (" + formatUsd(avgCents) + " each)";
-        } else if (qty === threshold) {
-            nudge.classList.remove("is-saving");
-            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add " + step + " more for " + formatUsd(extraCents * step) + " (save " + formatUsd((baseCents - extraCents) * step) + ")";
-        } else {
-            var toUnlock = Math.ceil((threshold - qty + 1) / step) * step;
-            nudge.classList.remove("is-saving");
-            nudge.textContent = "Total " + formatUsd(totalCents) + " \u00b7 Add " + toUnlock + " more to get extras at " + formatUsd(extraCents) + " each";
-        }
-    }
-
-    function initializeRollingPricing() {
-        document.querySelectorAll("form[data-rolling-pricing]").forEach(updateRollingNudge);
-    }
-
-    document.addEventListener("input", function (event) {
-        var form = event.target.closest("form[data-rolling-pricing]");
-        if (form) updateRollingNudge(form);
-    });
-
-    document.addEventListener("change", function (event) {
-        var form = event.target.closest("form[data-rolling-pricing]");
-        if (form) updateRollingNudge(form);
-    });
-
     /* Problems a browser finds in a form are shown under the field in the site's style, not in the browser's pop-up. */
     var firstInvalid = null;
 
@@ -726,7 +667,6 @@
         });
         showChosenDate();
         initializePasswords();
-        initializeRollingPricing();
         // Sent back with a problem: what they typed still isn't saved.
         document.querySelectorAll("form[data-warn-unsaved]").forEach(function (form) {
             if (form.querySelector(".validation-summary-errors, .field-validation-error")) window.markUnsaved(form);
