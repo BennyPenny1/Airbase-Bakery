@@ -240,15 +240,19 @@ public class StripeWebhook(
             : stripeEvent.Type == EventTypes.ChargeDisputeCreated
             ? await notifications.TellOwnerAsync(
                 OwnerNotices.Payment,
-                "/Owner/Orders",
-                $"The payment for order #{orderId} is being disputed",
-                $"The customer's bank is asking for the money for order #{orderId} back. Open the payment in Stripe and answer before the date it shows, or the money goes back to them.",
+                new OwnerNews(
+                    $"The payment for order #{orderId} is being disputed",
+                    $"The customer's bank is asking for the money for order #{orderId} back. Open the payment in Stripe and answer before the date it shows, or the money goes back to them.",
+                    OwnerNews.OrderPath(orderId.Value),
+                    "Open the order"),
                 cancellationToken)
             : await notifications.TellOwnerAsync(
                 OwnerNotices.Payment,
-                "/Owner/Orders",
-                $"The refund for order #{orderId} didn't arrive",
-                $"Stripe could not send the refund for order #{orderId} to the customer's card. Open the payment in Stripe to see why, and pay them back another way.",
+                new OwnerNews(
+                    $"The refund for order #{orderId} didn't arrive",
+                    $"Stripe could not send the refund for order #{orderId} to the customer's card. Open the payment in Stripe to see why, and pay them back another way.",
+                    OwnerNews.OrderPath(orderId.Value),
+                    "Open the order"),
                 cancellationToken);
         if (!told)
         {
@@ -273,7 +277,10 @@ public class StripeWebhook(
             _ => ($"The bank closed its question about order #{orderId}",
                 $"The bank asked about the payment for order #{orderId} and has now closed it without taking any money.")
         };
-        return notifications.TellOwnerAsync(OwnerNotices.Payment, "/Owner/Orders", subject, message, cancellationToken);
+        return notifications.TellOwnerAsync(
+            OwnerNotices.Payment,
+            new OwnerNews(subject, message, OwnerNews.OrderPath(orderId), "Open the order") { PhoneText = message.Split("\n\n")[0] },
+            cancellationToken);
     }
 
     /// <summary>Confirms an order a promo made completely free. Stripe can't charge nothing, so it never hears of it.</summary>

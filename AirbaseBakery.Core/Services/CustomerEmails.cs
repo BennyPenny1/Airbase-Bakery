@@ -24,12 +24,12 @@ public static partial class CustomerEmails
         int? addedTo = null)
     {
         string? together = addedTo is { } earlier ? $"It's added to your order #{earlier}. The same confirmation code is for everything." : null;
-        string greeting = string.IsNullOrWhiteSpace(customerName) ? "Hi there," : $"Hi {customerName},";
+        string intro = Greet(customerName, $"Thank you for your order!{(order.TotalCents == 0 ? " It's free, so there was nothing to pay." : null)}");
 
         var text = new List<string>
         {
-            greeting,
-            $"Thank you! Your Airbase Bakery order #{order.Id} is confirmed.",
+            intro,
+            $"Your Airbase Bakery order #{order.Id} is confirmed.",
             $"CONFIRMATION CODE: {code}\n(Save this email and show your confirmation code at pickup as proof of purchase.)",
             PickupText(order, place),
             PricedItems(order)
@@ -39,25 +39,23 @@ public static partial class CustomerEmails
             text.Insert(2, together);
         }
 
-        List<(string, string)> rows = ItemRows(order);
         if (order.GiftName is not null)
         {
             text.Add($"Free gift: {order.GiftName}");
-            rows.Add(($"Free gift: {order.GiftName}", "Free"));
         }
 
         if (order.DiscountCents > 0)
         {
             text.Add($"{order.PromoLabel}: -{Format.Money(order.DiscountCents)}");
-            rows.Add((order.PromoLabel, $"-{Format.Money(order.DiscountCents)}"));
         }
 
         text.Add($"Total paid: {Format.Money(order.TotalCents)}");
-        string html = EmailLayout.Paragraph($"{greeting} thank you for your order! {(order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")}") +
+        string html = EmailLayout.Paragraph(intro) +
                       (together is null ? null : EmailLayout.Paragraph(together)) +
-                      EmailLayout.Code("Confirmation code", code, "Save this email and show the code at pickup as proof of purchase.") +
                       PickupBlock("Pickup", order, place) +
-                      EmailLayout.Table(rows, ("Total paid", Format.Money(order.TotalCents)));
+                      EmailLayout.Table(OrderRows(order), ("Total paid", Format.Money(order.TotalCents))) +
+                      EmailLayout.Highlight("Confirmation code", code, "Save this email and show the code at pickup as proof of purchase.",
+                          confirmationUrl.TrimToNull(), "Show my confirmation code", isCode: true);
         AddInstructions(text, place);
         if (place.CancelRule is { } cancelRule)
         {
@@ -75,7 +73,6 @@ public static partial class CustomerEmails
         if (!string.IsNullOrWhiteSpace(confirmationUrl))
         {
             text.Add($"View your pickup confirmation pass (with QR code) anytime:\n{confirmationUrl}");
-            html += EmailLayout.Button(confirmationUrl, "Open pickup confirmation & QR code");
         }
 
         return Message(to, $"Order #{order.Id} confirmed — code {code}", text, $"Order #{order.Id} is confirmed", html, look);
@@ -84,26 +81,18 @@ public static partial class CustomerEmails
     public static EmailMessage MessageForCustomer(Conversation conversation, string body, string url, EmailLook look)
     {
         const string how = "Use the button to answer, so everything stays in one place.";
-        string html = EmailLayout.Paragraph($"Hi {conversation.Name}, I wrote to you about: {conversation.Topic}") +
-                      EmailLayout.Note("Message", body) +
-                      EmailLayout.Button(url, "Read and reply") +
-                      EmailLayout.Paragraph(how);
+        string intro = Greet(conversation.Name, $"I wrote to you about: {conversation.Topic}");
+        string html = EmailLayout.Paragraph(intro) +
+                      EmailLayout.Quote(FromBakery, body) +
+                      EmailLayout.Button(url, "Read and reply");
         return Message(conversation.Email, $"New message from Airbase Bakery: {conversation.Topic}",
-            [$"Hi {conversation.Name}, I wrote to you about: {conversation.Topic}", body, $"Read and reply:\n{url}"],
-            "You have a message", html, look);
+            [intro, body, $"Read and reply:\n{url}"], "You have a message", html, look, how);
     }
 
-    public static EmailMessage MessageForOwner(Conversation conversation, string body, string to, string url, EmailLook look)
-    {
-        string from = $"{conversation.Name} ({conversation.Email})";
-        string html = EmailLayout.Note("From", from) +
-                      EmailLayout.Note(conversation.Topic, body) +
-                      EmailLayout.Button(url, "Reply");
-        return Message(to, $"{conversation.Name} sent a message: {conversation.Topic}",
-            [$"From: {from}", $"About: {conversation.Topic}", body, $"Reply:\n{url}"], "A customer is waiting for you", html, look);
-    }
+    /// <summary>What her words are headed with in every email.</summary>
+    private const string FromBakery = "From Airbase Bakery";
 
-    public static EmailMessage Refunded(Order order, long sentBack, string to, EmailLook look)
+    public static EmailMessage Refunded(Order order, long sentBack, string to, string? name, EmailLook look)
     {
         // Customers who cancelled know why.
         string? note = order.RefundedBy == StripeRefunds.ByCustomer ? null : order.RefundReason.TrimToNull();
@@ -112,7 +101,7 @@ public static partial class CustomerEmails
             string why = order.TotalCents == 0 ? "It was free, so there is nothing to pay back." : "Your bank already gave you the money back.";
             string cancelled = $"Your Airbase Bakery order #{order.Id} for {Format.LongDate(order.PickupDate)} is cancelled. {why}";
             return Message(to, $"Airbase Bakery order #{order.Id} is cancelled", note is null ? [cancelled] : [cancelled, $"Note: {note}"], "Your order is cancelled",
-                EmailLayout.Paragraph(cancelled) + (note is null ? null : EmailLayout.Note("Note", note)), look);
+                EmailLayout.Paragraph(Greet(name, why)) + DayBlock(order) + (note is null ? null : EmailLayout.Quote(FromBakery, note)), look);
         }
 
         const string timing = "Funds typically appear back on your original payment method within 5–10 business days.";
@@ -122,19 +111,25 @@ public static partial class CustomerEmails
             $"Refund amount: {Format.Money(sentBack)}",
             timing
         };
-        string html = EmailLayout.Paragraph(text[0]) +
-                      EmailLayout.Note("Refund amount", Format.Money(sentBack)) +
-                      EmailLayout.Paragraph(timing);
+        List<(string, string)> rows = OrderRows(order);
+        if (sentBack != order.TotalCents)
+        {
+            rows.Add(("Total paid", Format.Money(order.TotalCents)));
+        }
+
+        string html = EmailLayout.Paragraph(Greet(name, timing)) +
+                      DayBlock(order) +
+                      EmailLayout.Table(rows, ("Refunded", Format.Money(sentBack)));
         if (note is not null)
         {
             text.Add($"Note: {note}");
-            html += EmailLayout.Note("Note", note);
+            html += EmailLayout.Quote(FromBakery, note);
         }
 
         return Message(to, $"Refund confirmation for Airbase Bakery order #{order.Id}", text, "Your refund is on its way", html, look);
     }
 
-    public static EmailMessage RefundRefused(Order order, string to, EmailLook look)
+    public static EmailMessage RefundRefused(Order order, string to, string? name, EmailLook look)
     {
         var text = new List<string>
         {
@@ -142,18 +137,16 @@ public static partial class CustomerEmails
             "I know about it and will sort it out with you. Nothing has been sent back to your card yet, so your order still stands for now."
         };
         return Message(to, $"Your refund for Airbase Bakery order #{order.Id} didn't go through", text, "Your refund didn't go through",
-            string.Concat(text.Select(EmailLayout.Paragraph)), look);
+            EmailLayout.Paragraph(Greet(name, text[1])) + DayBlock(order), look);
     }
 
     /// <summary>Leaves out the name that was typed: anyone can put any address in the form, and any words in the name.</summary>
     public static EmailMessage RequestReceived(string to, string url, EmailLook look)
     {
-        const string thanks = "Thank you! I got your request.";
-        const string next = "Nothing is booked or charged yet. I'll look at it and email you a price or a question.";
-        string html = EmailLayout.Paragraph(thanks) +
-                      EmailLayout.Paragraph(next) +
-                      EmailLayout.Button(url, "Add something or ask a question");
-        return Message(to, "I got your request", [thanks, next, $"Add something or ask a question:\n{url}"],
+        const string next = "Thank you! Nothing is booked or charged yet. I'll look at it and email you a price or a question.";
+        string html = EmailLayout.Paragraph(next) +
+                      EmailLayout.Button(url, "Add or ask something");
+        return Message(to, "I got your request", [next, $"Add something or ask a question:\n{url}"],
             "Request received", html, look);
     }
 
@@ -170,19 +163,18 @@ public static partial class CustomerEmails
         string approved = invited ? request.EmailBody ?? PrivatePickupInvite.Message : $"Great news — your {kind} request has been approved!";
         var text = new List<string>
         {
-            $"Hi {request.Name},",
-            approved,
+            Greet(request.Name, approved),
             PickupText(order, place),
             $"{PricedItems(order)}\nTotal: {Format.Money(order.TotalCents)}"
         };
-        string html = EmailLayout.Paragraph($"Hi {request.Name},\n{approved}") +
+        string html = EmailLayout.Paragraph(text[0]) +
                       PickupBlock("Pickup", order, place) +
-                      EmailLayout.Table(ItemRows(order), ("Total", Format.Money(order.TotalCents)));
+                      EmailLayout.Table(OrderRows(order), ("Total", Format.Money(order.TotalCents)));
         AddInstructions(text, place);
         if (!string.IsNullOrWhiteSpace(request.OwnerResponse))
         {
             text.Add($"Note from Airbase Bakery:\n{request.OwnerResponse}");
-            html += EmailLayout.Note("Note from Airbase Bakery", request.OwnerResponse);
+            html += EmailLayout.Quote(FromBakery, request.OwnerResponse);
         }
 
         string pay = EmailLayout.Button(quoteUrl, "Review & pay");
@@ -190,12 +182,12 @@ public static partial class CustomerEmails
         {
             string late = invited ? "If it isn't paid by then, it cancels by itself." : "Unpaid requests are automatically cancelled after this date.";
             text.Add($"Payment cutoff date: {Format.LongDate(cutoff)}. {late}");
-            pay = EmailLayout.Deadline("Pay by", Format.LongDate(cutoff), late, quoteUrl, "Review & pay");
+            pay = EmailLayout.Highlight("Pay by", Format.LongDate(cutoff), late, quoteUrl, "Review & pay");
         }
 
         string ending = invited ? request.EmailEnding ?? PrivatePickupInvite.Ending : PrivatePickupInvite.Ending;
         text.Add($"{ending} Please review and pay (or decline) here:\n{quoteUrl}");
-        html += pay + $"""<div style="margin-top:18px;">{EmailLayout.Paragraph(ending)}</div>""";
+        html += pay + EmailLayout.Paragraph(ending);
         return Message(
             request.Email,
             invited ? request.EmailSubject ?? PrivatePickupInvite.Subject : "Your Airbase Bakery request is approved — ready to pay!",
@@ -205,20 +197,26 @@ public static partial class CustomerEmails
             look);
     }
 
-    public static EmailMessage CustomOrderDeclined(CustomRequest request, EmailLook look)
+    public static EmailMessage CustomOrderDeclined(CustomRequest request, string? catalogUrl, EmailLook look)
     {
         const string sorry = "Thank you so much for reaching out! Unfortunately, I can't make this one.";
         const string invite = "We'd love to bake for you on one of our upcoming scheduled pickup dates!";
-        var text = new List<string> { $"Hi {request.Name},", sorry };
-        string html = EmailLayout.Paragraph($"Hi {request.Name},") + EmailLayout.Paragraph(sorry);
+        var text = new List<string> { Greet(request.Name, sorry) };
+        string html = EmailLayout.Paragraph(text[0]);
         if (!string.IsNullOrWhiteSpace(request.OwnerResponse))
         {
             text.Add($"Message from Airbase Bakery:\n{request.OwnerResponse}");
-            html += EmailLayout.Note("Message from Airbase Bakery", request.OwnerResponse);
+            html += EmailLayout.Quote(FromBakery, request.OwnerResponse);
         }
 
         text.Add(invite);
         html += EmailLayout.Paragraph(invite);
+        if (catalogUrl is not null)
+        {
+            text.Add($"See the pickup dates:\n{catalogUrl}");
+            html += EmailLayout.Button(catalogUrl, "See the pickup dates");
+        }
+
         return Message(request.Email, "Update on your Airbase Bakery request", text, "About your request", html, look);
     }
 
@@ -256,6 +254,10 @@ public static partial class CustomerEmails
         .Replace("{{Discount}}", promo.OfferFor(bakes), StringComparison.OrdinalIgnoreCase)
         .Replace("{{Expiry}}", promo.ExpiresOn is { } date ? Format.FullDate(date) : "no expiration date", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>A code to use, and where. The same in a promo's email and in a season's.</summary>
+    public static string PromoBlock(PromoCode promo, IReadOnlyCollection<Product> bakes, string url, string button) =>
+        EmailLayout.Highlight($"Promo code · {promo.OfferFor(bakes)}", promo.Code, PromoRules(promo, bakes), url, button, isCode: true);
+
     public static EmailMessage Promo(
         PromoCode promo,
         IReadOnlyCollection<Product> bakes,
@@ -265,8 +267,7 @@ public static partial class CustomerEmails
         string origin,
         EmailLook look)
     {
-        string discount = promo.OfferFor(bakes);
-        string name = string.IsNullOrWhiteSpace(recipient.Name) ? "friend" : recipient.Name.Trim();
+        string name = string.IsNullOrWhiteSpace(recipient.Name) ? "friend" : FirstName(recipient.Name);
         string Fill(string template) => FillPromo(template, promo, bakes, name);
 
         string why = promo.IsRestrictedToRecipients ? "I picked you for this offer." : "You're receiving this email because you signed up for news and offers from Airbase Bakery.";
@@ -277,8 +278,7 @@ public static partial class CustomerEmails
         string shopUrl = $"{origin}/Catalog";
         string message = Fill(body);
         string html = EmailLayout.Paragraph(message) +
-                      EmailLayout.Code($"Promo code · {discount}", promo.Code, PromoRules(promo, bakes)) +
-                      EmailLayout.Button(shopUrl, "Shop the pickup lineup");
+                      PromoBlock(promo, bakes, shopUrl, "Shop the pickup lineup");
         return new EmailMessage(
             recipient.Email,
             Fill(subject),
@@ -307,33 +307,54 @@ public static partial class CustomerEmails
 
     public static string PasswordResetBody(string resetUrl) =>
         EmailLayout.Paragraph("Use the button below to reset your Airbase Bakery password:") +
-        EmailLayout.Button(resetUrl, "Reset password") +
-        $"""<p style="margin:18px 0 0;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(resetUrl)}</p>""";
+        ButtonAndLink(resetUrl, "Reset password");
 
     public const string EmailChangeSubject = "Confirm your new email";
 
     public static string EmailChangeBody(string confirmUrl) =>
         EmailLayout.Paragraph("Use the button below to start signing in to Airbase Bakery with this email address:") +
-        EmailLayout.Button(confirmUrl, "Use this email") +
-        $"""<p style="margin:18px 0 0;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(confirmUrl)}</p>""";
+        ButtonAndLink(confirmUrl, "Use this email");
 
     public const string BackOnListSubject = "Want my emails again?";
 
     public static string BackOnListBody(string confirmUrl) =>
         EmailLayout.Paragraph("Someone signed this address up for news and offers from Airbase Bakery. They're turned off for you right now, so I'm asking first. If it wasn't you, ignore this and nothing changes.") +
-        EmailLayout.Button(confirmUrl, "Yes, email me again") +
-        $"""<p style="margin:18px 0 0;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(confirmUrl)}</p>""";
+        ButtonAndLink(confirmUrl, "Yes, email me again");
 
+    /// <summary>These links are used once and matter, so there is a way in when a mail app breaks the button.</summary>
+    private static string ButtonAndLink(string url, string label) =>
+        EmailLayout.Button(url, label) +
+        $"""<p style="margin:0 0 16px;font-size:13px;word-break:break-all;">Or paste this link into your browser:<br/>{EmailLayout.Encode(url)}</p>""";
+
+    /// <param name="smallPrint">Plain text for under the message.</param>
     private static EmailMessage Message(
-        string to, string subject, IEnumerable<string> text, string heading, string bodyHtml, EmailLook look) =>
-        new(to, subject, string.Join("\n\n", text), EmailLayout.Render(look, heading, bodyHtml));
+        string to, string subject, IEnumerable<string> text, string heading, string bodyHtml, EmailLook look, string? smallPrint = null) =>
+        new(to, subject, string.Join("\n\n", text), EmailLayout.Render(look, heading, bodyHtml, smallPrint is null ? null : EmailLayout.Encode(smallPrint)));
+
+    /// <summary>
+    /// How every email to a customer starts: "Hi Jordan," and the line under it. Without a name, or when the owner's own
+    /// words already say hello, it is only the line.
+    /// </summary>
+    private static string Greet(string? name, string line) =>
+        string.IsNullOrWhiteSpace(name) || SaysHello().IsMatch(line) ? line : $"Hi {FirstName(name)},\n{line}";
+
+    /// <summary>"Jordan" from "Jordan Park". "Mrs. Park" stays whole.</summary>
+    private static string FirstName(string name)
+    {
+        string whole = name.Trim();
+        string first = whole.Split((char[]?)null, 2)[0];
+        return first.EndsWith('.') ? whole : first;
+    }
+
+    [GeneratedRegex(@"^\s*(hi|hello|hey|dear|good (morning|afternoon|evening))\b", RegexOptions.IgnoreCase)]
+    private static partial Regex SaysHello();
 
     /// <summary>Tells someone who already paid that the hours, place or instructions for their day are different now.</summary>
-    public static EmailMessage PickupChanged(Order order, string to, PickupPlace place, EmailLook look)
+    public static EmailMessage PickupChanged(Order order, string to, string? name, PickupPlace place, EmailLook look)
     {
-        const string intro = "The pickup details for your order have changed. Please use the ones below.";
+        string intro = Greet(name, "The pickup details for your order have changed. Please use the ones below.");
         var text = new List<string> { intro, $"Order #{order.Id}", PickupText(order, place) };
-        string html = EmailLayout.Paragraph(intro) + PickupBlock($"Pickup for order #{order.Id}", order, place);
+        string html = EmailLayout.Paragraph(Greet(name, "Here are the new ones.")) + PickupBlock($"Pickup for order #{order.Id}", order, place);
         AddInstructions(text, place);
         const string help = "If this doesn't work for you, reply to this email and I'll help.";
         text.Add(help);
@@ -351,10 +372,10 @@ public static partial class CustomerEmails
         _ => $"Your pickup is on {Format.Weekday(order.PickupDate)}"
     };
 
-    public static EmailMessage PickupReminder(Order order, string to, int daysBefore, string? orderUrl, string? settingsUrl, PickupPlace place, EmailLook look)
+    public static EmailMessage PickupReminder(Order order, string to, string? name, int daysBefore, string? orderUrl, string? settingsUrl, PickupPlace place, EmailLook look)
     {
         string title = ReminderTitle(order, daysBefore);
-        string intro = $"Here's what you need for order #{order.Id}.";
+        string intro = Greet(name, $"Here's what you need for order #{order.Id}.");
         var text = new List<string>
         {
             intro,
@@ -374,10 +395,10 @@ public static partial class CustomerEmails
         if (settingsUrl is not null)
         {
             text.Add($"Change when I remind you: {settingsUrl}");
-            html += $"""<p style="margin:22px 0 0;font-size:13px;">{EmailLayout.Link(settingsUrl, "Change when I remind you")}</p>""";
         }
 
-        return Message(to, title, text, title, html, look);
+        return new EmailMessage(to, title, string.Join("\n\n", text),
+            EmailLayout.Render(look, title, html, settingsUrl is null ? null : EmailLayout.Link(settingsUrl, "Change when I remind you")));
     }
 
     private static string When(Order order, PickupPlace place) =>
@@ -402,8 +423,25 @@ public static partial class CustomerEmails
     private static string PricedItems(Order order) =>
         "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {(x.IsOfferChange ? x.ProductName : $"{x.Quantity} x {x.ProductName}")} — {Format.Money(x.GetLineTotalCents())}"));
 
-    private static List<(string, string)> ItemRows(Order order) =>
-        order.Items.Select(x => (x.Line, Format.Money(x.GetLineTotalCents()))).ToList();
+    /// <summary>The day alone, for an order whose time and place no longer matter.</summary>
+    private static string DayBlock(Order order) => EmailLayout.Pickup($"Order #{order.Id}", Format.LongDate(order.PickupDate));
+
+    /// <summary>Everything that adds up to an order's total, for <see cref="EmailLayout.Table"/>.</summary>
+    internal static List<(string Label, string Value)> OrderRows(Order order)
+    {
+        List<(string, string)> rows = order.Items.Select(x => (x.Line, Format.Money(x.GetLineTotalCents()))).ToList();
+        if (order.GiftName is not null)
+        {
+            rows.Add(($"Free gift: {order.GiftName}", "Free"));
+        }
+
+        if (order.DiscountCents > 0)
+        {
+            rows.Add((order.PromoLabel, $"-{Format.Money(order.DiscountCents)}"));
+        }
+
+        return rows;
+    }
 
     [GeneratedRegex("</p>|<br ?/?>", RegexOptions.IgnoreCase)]
     private static partial Regex LineEnds();

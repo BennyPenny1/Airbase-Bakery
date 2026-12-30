@@ -111,7 +111,7 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
             case "request-received":
                 return CustomerEmails.RequestReceived(to, origin + SamplePath, look);
             case "reminder":
-                return CustomerEmails.PickupReminder(order, to, 1, origin + SamplePath, origin + CustomerEmails.ReminderSettingsPath, SamplePlace, look);
+                return CustomerEmails.PickupReminder(order, to, name, 1, origin + SamplePath, origin + CustomerEmails.ReminderSettingsPath, SamplePlace, look);
             case "message":
                 return CustomerEmails.MessageForCustomer(
                     new Conversation { Name = name, Email = to, Topic = $"Order #{order.Id}" },
@@ -119,14 +119,14 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                     origin + SamplePath,
                     look);
             case "refund":
-                return CustomerEmails.Refunded(order, order.TotalCents, to, look);
+                return CustomerEmails.Refunded(order, order.TotalCents, to, name, look);
             case "custom-approved":
                 request.OwnerResponse = "Your note to the customer appears here.";
                 request.PaymentCutoffDate = pickup.AddDays(-3);
                 return CustomerEmails.CustomOrderApproved(request, order, origin + SamplePath, SamplePlace, look);
             case "custom-declined":
                 request.OwnerResponse = "Your note to the customer appears here.";
-                return CustomerEmails.CustomOrderDeclined(request, look);
+                return CustomerEmails.CustomOrderDeclined(request, origin + "/Catalog", look);
             case "promo":
                 return CustomerEmails.Promo(
                     new PromoCode { Code = "SAMPLE10", PercentOff = 10, ExpiresOn = pickup.AddDays(30) },

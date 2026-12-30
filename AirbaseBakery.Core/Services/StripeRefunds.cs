@@ -307,10 +307,16 @@ public sealed class StripeRefunds(
         {
             await notifications.TellOwnerAsync(
                 OwnerNotices.Cancelled,
-                "/Owner/Orders",
-                $"Order #{order.Id} was cancelled",
-                $"The customer cancelled order #{order.Id} for {Format.WeekdayAndDay(order.PickupDate)}{(order.TotalCents == 0 ? ". It was free, so nothing was paid back." : " and got their money back.")}\n\nDon't bake:\n" +
-                string.Join("\n", order.Bakes.Select(i => $"- {i.Quantity} x {i.ProductName}")),
+                new OwnerNews(
+                    $"Order #{order.Id} was cancelled",
+                    order.TotalCents == 0 ? "The customer cancelled. It was free, so nothing was paid back." : "The customer cancelled and got their money back.",
+                    OwnerNews.OrderPath(order.Id),
+                    "Open the order")
+                {
+                    Day = ($"Order #{order.Id}", order.PickupDate),
+                    Lists = [new OwnerList("Don't bake", order.Bakes.Select(i => (i.ProductName, $"× {i.Quantity}")).ToList())],
+                    PhoneText = $"The customer cancelled order #{order.Id} for {Format.WeekdayAndDay(order.PickupDate)}{(order.TotalCents == 0 ? ". It was free, so nothing was paid back." : " and got their money back.")}"
+                },
                 cancellationToken);
         }
 
@@ -400,9 +406,11 @@ public sealed class StripeRefunds(
         await RevertClaimAsync(order.Id, CancellationToken.None);
         await notifications.TellOwnerAsync(
             OwnerNotices.Payment,
-            "/Owner/Orders",
-            $"The refund of order #{order.Id} didn't go through",
-            $"Stripe never sent the money back for order #{order.Id}, so it is a paid order again. If you still want to refund it, do it once more on the Orders page.",
+            new OwnerNews(
+                $"The refund of order #{order.Id} didn't go through",
+                $"Stripe never sent the money back for order #{order.Id}, so it is a paid order again. If you still want to refund it, do it once more on the Orders page.",
+                OwnerNews.OrderPath(order.Id),
+                "Open the order"),
             CancellationToken.None);
     }
 }

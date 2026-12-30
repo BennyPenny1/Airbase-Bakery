@@ -146,13 +146,13 @@ public sealed class Conversations(
         if (isFull)
         {
             sent = await SendAsync(
-                new EmailMessage(options.Value.Owner, full, $"{fullText}\n\nRead them:\n{ownerUrl}"),
+                OwnerEmails.Write(new OwnerNews(full, fullText, "/Owner/Messages", "Read them"), options.Value.Owner, ownerUrl, await brand.GetLookAsync(cancellationToken)),
                 conversation, cancellationToken);
         }
         else if (waiting <= OwnerNotices.MostWaiting)
         {
             sent = await SendAsync(
-                CustomerEmails.MessageForOwner(conversation, body.Trim(), options.Value.Owner, ownerUrl, await brand.GetLookAsync(cancellationToken)),
+                OwnerEmails.Write(OwnerEmails.MessageFrom(conversation, body.Trim()), options.Value.Owner, ownerUrl, await brand.GetLookAsync(cancellationToken)),
                 conversation, cancellationToken);
         }
 

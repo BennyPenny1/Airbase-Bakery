@@ -102,7 +102,7 @@ public class PhoneNotificationTests
         using HttpClient owner = await shop.CreateOwnerBrowserAsync();
         await ChooseAsync(owner, email: "closed", phone: "closed");
 
-        (await UseAsync<OrderNotifications, bool>(n => n.TellOwnerAsync(OwnerNotices.Payment, "/Owner/Orders", "Refund failed", "Look at it."))).Should().BeTrue();
+        (await UseAsync<OrderNotifications, bool>(n => n.TellOwnerAsync(OwnerNotices.Payment, new OwnerNews("Refund failed", "Look at it.", "/Owner/Orders", "Open the order")))).Should().BeTrue();
 
         email.Sent.Should().ContainSingle(m => m.Subject == "Refund failed");
     }

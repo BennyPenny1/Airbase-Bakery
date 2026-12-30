@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Core.Services;
 
-/// <summary>Finds the logo, colors and tagline for customer emails, so they match the site.</summary>
+/// <summary>Finds the logo, colors and tagline for emails, so they match the site.</summary>
 public sealed class EmailBrand(StoreDbContext db, IOptions<StripeOptions> site)
 {
     /// <summary>Always a PNG, because some mail apps show neither SVG nor WebP. It also keeps working in old emails after the logo changes.</summary>
@@ -30,6 +30,10 @@ public sealed class EmailBrand(StoreDbContext db, IOptions<StripeOptions> site)
         string path = $"{LogoPath}?v={BrandArt.Version(colors, theme?.LogoImagePath)}";
         return new EmailLook(new Uri(origin, path).AbsoluteUri, colors, tagline);
     }
+
+    /// <summary>A page of the site as a link for an email. Null while the site has no public address.</summary>
+    public string? PageUrl(string path) =>
+        Uri.TryCreate(site.Value.PublicOrigin, UriKind.Absolute, out Uri? origin) ? new Uri(origin, path).AbsoluteUri : null;
 
     /// <summary>The owner's tagline, or the built-in one while it is blank.</summary>
     public async Task<string> GetTaglineAsync(CancellationToken cancellationToken = default)

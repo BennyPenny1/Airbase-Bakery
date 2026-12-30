@@ -36,9 +36,11 @@ public sealed class CustomRequestExpiry(
             // The change is saved, so the email must go even if whoever opened the page has already left.
             await notifications.TellOwnerAsync(
                 OwnerNotices.CustomLost,
-                "/Owner/CustomRequests",
-                $"{req.Name} didn't pay in time",
-                $"{req.Name} ({req.Email}) didn't pay by {Format.WeekdayAndDay(req.PaymentCutoffDate!.Value)}, so it's cancelled. There's nothing to bake.",
+                new OwnerNews(
+                    $"{req.Name} didn't pay in time",
+                    $"{req.Name} ({req.Email}) didn't pay by {Format.WeekdayAndDay(req.PaymentCutoffDate!.Value)}, so it's cancelled. There's nothing to bake.",
+                    "/Owner/CustomRequests",
+                    "Open your requests"),
                 CancellationToken.None);
         }
 
