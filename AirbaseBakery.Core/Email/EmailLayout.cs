@@ -30,6 +30,8 @@ public static class EmailLayout
     private const string AccentPanel = "%accent-panel%";
     private const string BodyFont = "'Radio Canada Big',Arial,sans-serif";
     private const string HeadingFont = "'Brygada 1918',Georgia,serif";
+    private const string ButtonText = "text-decoration:none;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;font-size:13px;";
+    private const string SmallLabel = "font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;";
 
     /// <param name="look">The logo, colors and tagline.</param>
     /// <param name="heading">Plain text; encoded here.</param>
@@ -108,9 +110,51 @@ public static class EmailLayout
     public static string Paragraph(string text) => $"""<p style="margin:0 0 16px;">{Lines(text)}</p>""";
 
     public static string Button(string url, string label) =>
-        $"""<p style="margin:22px 0 0;"><a href="{Encode(url)}" style="display:inline-block;padding:12px 20px;background:{Ink};color:{Paper};text-decoration:none;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;font-size:13px;">{Encode(label)}</a></p>""";
+        $"""<p style="margin:22px 0 0;"><a href="{Encode(url)}" style="display:inline-block;padding:12px 20px;background:{Ink};color:{Paper};{ButtonText}">{Encode(label)}</a></p>""";
 
-    /// <summary>A bordered note with a bold label, such as the pickup date or instructions.</summary>
+    /// <summary>The pickup, as the thing to see first: the day set large, with the time, place and how to pick up under it.</summary>
+    public static string Pickup(string label, string day, string? hours, string? where, string? mapUrl, string? instructions)
+    {
+        string? place = where is null ? null : Lines(where) + (mapUrl is null ? null : $"""<br/>{Link(mapUrl, "Open in Maps")}""");
+        (string Label, string? Html)[] rows = [("Time", hours is null ? null : Lines(hours)), ("Where", place), ("How", string.IsNullOrWhiteSpace(instructions) ? null : Lines(instructions))];
+        string facts = string.Concat(rows.Where(r => r.Html is not null).Select((r, i) => FactRow(r.Label, r.Html!, i > 0)));
+        return $"""
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:6px 0 26px;border-collapse:collapse;border:1.5px solid {Ink};">
+              <tr><td colspan="2" style="padding:16px 18px;background:{AccentPanel};{(facts.Length == 0 ? null : $"border-bottom:1.5px solid {Ink};")}">
+                <div style="{SmallLabel}color:{Accent};">{Encode(label)}</div>
+                <div style="margin-top:4px;font-family:{HeadingFont};font-size:25px;line-height:1.2;">{Day(day)}</div>
+              </td></tr>
+              {facts}
+            </table>
+            """;
+    }
+
+    /// <summary>"Wednesday, January 6, 2027": on a narrow phone it breaks after the weekday and nowhere else.</summary>
+    private static string Day(string day)
+    {
+        int comma = day.IndexOf(", ", StringComparison.Ordinal);
+        return comma < 0 ? Encode(day) : $"""{Encode(day[..(comma + 1)])} <span style="white-space:nowrap;">{Encode(day[(comma + 2)..])}</span>""";
+    }
+
+    private static string FactRow(string label, string html, bool hasLine)
+    {
+        string line = hasLine ? $"border-top:1px solid {Rule};" : string.Empty;
+        return $"""<tr><td width="44" style="width:44px;padding:11px 0 11px 18px;{line}font-size:13px;color:{Muted};vertical-align:top;">{Encode(label)}</td><td style="padding:11px 14px 11px 12px;{line}font-size:14px;vertical-align:top;">{html}</td></tr>""";
+    }
+
+    /// <summary>The one thing to do and by when, with its button. The strongest block of the message, so only one in an email.</summary>
+    public static string Deadline(string label, string day, string note, string url, string button) => $"""
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:26px 0 18px;">
+          <tr><td style="padding:20px 18px;background:{Ink};color:{Paper};">
+            <div style="{SmallLabel}">{Encode(label)}</div>
+            <div style="margin:4px 0 6px;font-family:{HeadingFont};font-size:22px;line-height:1.2;">{Day(day)}</div>
+            <div style="font-size:13px;">{Encode(note)}</div>
+            <a href="{Encode(url)}" style="display:block;margin-top:16px;padding:14px 20px;background:{Paper};color:{Ink};text-align:center;{ButtonText}">{Encode(button)}</a>
+          </td></tr>
+        </table>
+        """;
+
+    /// <summary>A bordered note with a bold label, such as a message or a refund.</summary>
     public static string Note(string label, string text) =>
         $"""<div style="margin:0 0 18px;padding:12px 16px;border:1.5px solid {Ink};background:{Panel};font-size:14px;"><strong>{Encode(label)}</strong><br/>{Lines(text)}</div>""";
 
@@ -126,10 +170,13 @@ public static class EmailLayout
     /// <summary>Two columns: what it is, and its price or quantity. The last row can be a bold total.</summary>
     public static string Table(IEnumerable<(string Label, string Value)> rows, (string Label, string Value)? total = null)
     {
-        string cells = string.Concat(rows.Select(r =>
-            $"""<tr><td style="padding:8px 0;border-bottom:1px solid {Rule};">{Lines(r.Label)}</td><td style="padding:8px 0;border-bottom:1px solid {Rule};text-align:right;white-space:nowrap;">{Encode(r.Value)}</td></tr>"""));
+        List<(string Label, string Value)> all = rows.ToList();
+        // The total brings its own, stronger line.
+        string Line(int row) => total is not null && row == all.Count - 1 ? string.Empty : $"border-bottom:1px solid {Rule};";
+        string cells = string.Concat(all.Select((r, i) =>
+            $"""<tr><td style="padding:8px 0;{Line(i)}">{Lines(r.Label)}</td><td style="padding:8px 0;{Line(i)}text-align:right;white-space:nowrap;">{Encode(r.Value)}</td></tr>"""));
         string sum = total is { } t
-            ? $"""<tr><td style="padding:12px 0 0;font-weight:700;">{Encode(t.Label)}</td><td style="padding:12px 0 0;text-align:right;font-weight:700;">{Encode(t.Value)}</td></tr>"""
+            ? $"""<tr><td style="padding:12px 0 0;border-top:1.5px solid {Ink};{SmallLabel}">{Encode(t.Label)}</td><td style="padding:12px 0 0;border-top:1.5px solid {Ink};text-align:right;white-space:nowrap;font-family:{HeadingFont};font-size:22px;line-height:1.2;">{Encode(t.Value)}</td></tr>"""
             : string.Empty;
         return $"""<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;border-collapse:collapse;font-size:14px;">{cells}{sum}</table>""";
     }

@@ -41,6 +41,7 @@ public class SitePaletteTests
             new EmailLook(null, palette, "Tagline"),
             "Hello",
             EmailLayout.Note("a", "b") + EmailLayout.Code("a", "b", "c") + EmailLayout.Button("https://example.com", "Go") +
+            EmailLayout.Pickup("a", "b", "c", "d", "https://example.com", "e") + EmailLayout.Deadline("a", "b", "c", "https://example.com", "Pay") +
             EmailLayout.Table([("a", "b")], ("c", "d")),
             "small print");
 

@@ -94,7 +94,7 @@ public class CustomRequest
     [MaxLength(4000)]
     public string? EmailBody { get; set; }
 
-    /// <summary>What it says under the pay-by day, above the button.</summary>
+    /// <summary>What it says at the bottom, under the pay-by day and its button.</summary>
     [MaxLength(1000)]
     public string? EmailEnding { get; set; }
 

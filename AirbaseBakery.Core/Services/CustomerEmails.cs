@@ -56,9 +56,9 @@ public static partial class CustomerEmails
         string html = EmailLayout.Paragraph($"{greeting} thank you for your order! {(order.TotalCents == 0 ? "It's free, so there was nothing to pay." : "Your payment is confirmed.")}") +
                       (together is null ? null : EmailLayout.Paragraph(together)) +
                       EmailLayout.Code("Confirmation code", code, "Save this email and show the code at pickup as proof of purchase.") +
-                      PickupNote("Pickup", order, place) +
+                      PickupBlock("Pickup", order, place) +
                       EmailLayout.Table(rows, ("Total paid", Format.Money(order.TotalCents)));
-        AddInstructions(text, ref html, place);
+        AddInstructions(text, place);
         if (place.CancelRule is { } cancelRule)
         {
             text.Add(cancelRule);
@@ -176,25 +176,26 @@ public static partial class CustomerEmails
             $"{PricedItems(order)}\nTotal: {Format.Money(order.TotalCents)}"
         };
         string html = EmailLayout.Paragraph($"Hi {request.Name},\n{approved}") +
-                      PickupNote("Pickup", order, place) +
+                      PickupBlock("Pickup", order, place) +
                       EmailLayout.Table(ItemRows(order), ("Total", Format.Money(order.TotalCents)));
-        AddInstructions(text, ref html, place);
+        AddInstructions(text, place);
         if (!string.IsNullOrWhiteSpace(request.OwnerResponse))
         {
             text.Add($"Note from Airbase Bakery:\n{request.OwnerResponse}");
             html += EmailLayout.Note("Note from Airbase Bakery", request.OwnerResponse);
         }
 
+        string pay = EmailLayout.Button(quoteUrl, "Review & pay");
         if (request.PaymentCutoffDate is { } cutoff)
         {
-            string deadline = $"{Format.LongDate(cutoff)}. {(invited ? "If it isn't paid by then, it cancels by itself." : "Unpaid requests are automatically cancelled after this date.")}";
-            text.Add($"Payment cutoff date: {deadline}");
-            html += EmailLayout.Note("Pay by", deadline);
+            string late = invited ? "If it isn't paid by then, it cancels by itself." : "Unpaid requests are automatically cancelled after this date.";
+            text.Add($"Payment cutoff date: {Format.LongDate(cutoff)}. {late}");
+            pay = EmailLayout.Deadline("Pay by", Format.LongDate(cutoff), late, quoteUrl, "Review & pay");
         }
 
         string ending = invited ? request.EmailEnding ?? PrivatePickupInvite.Ending : PrivatePickupInvite.Ending;
         text.Add($"{ending} Please review and pay (or decline) here:\n{quoteUrl}");
-        html += EmailLayout.Paragraph(ending) + EmailLayout.Button(quoteUrl, "Review & pay");
+        html += pay + $"""<div style="margin-top:18px;">{EmailLayout.Paragraph(ending)}</div>""";
         return Message(
             request.Email,
             invited ? request.EmailSubject ?? PrivatePickupInvite.Subject : "Your Airbase Bakery request is approved — ready to pay!",
@@ -332,8 +333,8 @@ public static partial class CustomerEmails
     {
         const string intro = "The pickup details for your order have changed. Please use the ones below.";
         var text = new List<string> { intro, $"Order #{order.Id}", PickupText(order, place) };
-        string html = EmailLayout.Paragraph(intro) + PickupNote($"Pickup for order #{order.Id}", order, place);
-        AddInstructions(text, ref html, place);
+        string html = EmailLayout.Paragraph(intro) + PickupBlock($"Pickup for order #{order.Id}", order, place);
+        AddInstructions(text, place);
         const string help = "If this doesn't work for you, reply to this email and I'll help.";
         text.Add(help);
         html += EmailLayout.Paragraph(help);
@@ -361,9 +362,9 @@ public static partial class CustomerEmails
             "Items:\n" + string.Join("\n", order.Items.Where(x => !x.IsOfferChange).Select(x => $"- {x.Quantity} x {x.ProductName}"))
         };
         string html = EmailLayout.Paragraph(intro) +
-                      PickupNote("Pickup", order, place) +
+                      PickupBlock("Pickup", order, place) +
                       EmailLayout.Table(order.Items.Where(x => !x.IsOfferChange).Select(x => (x.ProductName, $"× {x.Quantity}")));
-        AddInstructions(text, ref html, place);
+        AddInstructions(text, place);
         if (orderUrl is not null)
         {
             text.Add($"Your confirmation code:\n{orderUrl}");
@@ -385,20 +386,17 @@ public static partial class CustomerEmails
     private static string PickupText(Order order, PickupPlace place) =>
         $"Pickup: {When(order, place)}" + (PickupPlace.MapUrl(place.Where) is { } map ? $"\nOpen in Maps: {map}" : null);
 
-    /// <summary>When and where, with the map link right under the address.</summary>
-    private static string PickupNote(string label, Order order, PickupPlace place) =>
-        EmailLayout.Note(label, When(order, place)) +
-        (PickupPlace.MapUrl(place.Where) is { } map ? $"""<p style="margin:0 0 16px;">{EmailLayout.Link(map, "Open in Maps")}</p>""" : null);
+    /// <summary>When, where and how, in one block.</summary>
+    private static string PickupBlock(string label, Order order, PickupPlace place) =>
+        EmailLayout.Pickup(label, Format.LongDate(order.PickupDate), place.Hours, place.Where, PickupPlace.MapUrl(place.Where), place.Instructions);
 
-    private static void AddInstructions(List<string> text, ref string html, PickupPlace place)
+    /// <summary>In the plain text they come after the items. In the email itself they are part of the pickup block.</summary>
+    private static void AddInstructions(List<string> text, PickupPlace place)
     {
-        if (string.IsNullOrWhiteSpace(place.Instructions))
+        if (!string.IsNullOrWhiteSpace(place.Instructions))
         {
-            return;
+            text.Add($"Pickup instructions:\n{place.Instructions}");
         }
-
-        text.Add($"Pickup instructions:\n{place.Instructions}");
-        html += EmailLayout.Note("Pickup instructions", place.Instructions);
     }
 
     private static string PricedItems(Order order) =>
