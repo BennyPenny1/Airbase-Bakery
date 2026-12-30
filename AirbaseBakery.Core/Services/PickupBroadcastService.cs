@@ -657,12 +657,15 @@ public class PickupBroadcastService(
 
         if (pickupDay is not null && draft.IncludePickupInfo && !recipient.HasOwnPickup)
         {
-            body.Append(EmailLayout.Facts(FactsOf(draft, pickupDay.PickupDay)));
-        }
-
-        if (draft.Promo is { } promo)
-        {
-            body.Append(EmailLayout.Code($"Promo code · {promo.OfferFor(draft.PromoBakes ?? [])}", promo.Code, CustomerEmails.PromoRules(promo, draft.PromoBakes ?? [])));
+            PickupDay day = pickupDay.PickupDay;
+            body.Append(EmailLayout.Pickup(
+                "Pickup",
+                Format.LongDate(day.Date),
+                day.PickupWindow,
+                day.Location,
+                PickupPlace.MapUrl(day.Location),
+                draft.IsForPaidCustomers ? day.Instructions : null, // how to find the place comes with an order
+                draft.IsForPaidCustomers || day.OrderCutoffDate is not { } cutoff ? null : Format.WeekdayAndDay(cutoff)));
         }
 
         if (pickupDay is not null && draft.ShowMenu && pickupDay.Items.Count > 0)
@@ -671,7 +674,9 @@ public class PickupBroadcastService(
             body.Append(EmailLayout.Table(pickupDay.Items.Select(MenuRow)));
         }
 
-        body.Append(EmailLayout.Button(recipient.ActionUrl, draft.ActionLabel));
+        body.Append(draft.Promo is { } promo
+            ? CustomerEmails.PromoBlock(promo, draft.PromoBakes ?? [], recipient.ActionUrl, draft.ActionLabel)
+            : EmailLayout.Button(recipient.ActionUrl, draft.ActionLabel));
 
         string? footer = recipient.UnsubscribeUrl is not null
             ? "You're receiving this email because you signed up for news and offers from Airbase Bakery.<br/>" + EmailLayout.Link(recipient.UnsubscribeUrl, "Unsubscribe")
@@ -685,7 +690,7 @@ public class PickupBroadcastService(
             look.SeasonArt(draft.SeasonKey));
     }
 
-    /// <summary>When, where and how long there is to order. How to find the place comes with an order, so only those who have one get it here.</summary>
+    /// <summary>When, where and how long there is to order. How to find the place comes with an order, so only those who have one get it here. For the plain text; the email itself has the pickup card.</summary>
     private static List<(string Label, string Value)> FactsOf(EmailDraft draft, PickupDay day)
     {
         var facts = new List<(string Label, string Value)>

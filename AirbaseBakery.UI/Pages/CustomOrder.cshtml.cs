@@ -199,9 +199,11 @@ public class CustomOrderModel(
 
         await notifications.TellOwnerAsync(
             OwnerNotices.CustomLost,
-            "/Owner/CustomRequests",
-            $"{req.Name} said no to the price",
-            $"{req.Name} ({req.Email}) turned down the price for {Format.WeekdayAndDay(req.Order.PickupDate)}. There's nothing to bake.",
+            new OwnerNews(
+                $"{req.Name} said no to the price",
+                $"{req.Name} ({req.Email}) turned down the price for {Format.WeekdayAndDay(req.Order.PickupDate)}. There's nothing to bake.",
+                "/Owner/CustomRequests",
+                "Open your requests"),
             CancellationToken.None);
 
         return RedirectToPage("/CustomOrder", new { token });

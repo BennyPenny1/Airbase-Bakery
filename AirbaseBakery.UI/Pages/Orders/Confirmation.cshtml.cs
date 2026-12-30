@@ -168,11 +168,19 @@ public class ConfirmationModel(
                 return RedirectToPage(null, null, new { id, key = Key }, "review"); // sent twice at once: the first one counts
             }
 
+            string name = Input.Name.TrimToNull() ?? "A customer";
             await notifications.TellOwnerAsync(
                 OwnerNotices.Review,
-                "/Owner/SiteContent#testimonials",
-                $"New review for order #{id}",
-                $"{Input.Name.TrimToNull() ?? "A customer"} wrote: {Input.Words.Trim()}\n\nIt isn't on your site yet. Approve or delete it:\n{Url.EmailedLink("/Owner/SiteContent", new { }, site.Value)}#testimonials",
+                new OwnerNews(
+                    $"New review for order #{id}",
+                    "It isn't on your site yet.",
+                    "/Owner/SiteContent#testimonials",
+                    "Approve or delete it")
+                {
+                    Quote = (name, Input.Words.Trim()),
+                    PhoneText = $"{name} wrote: {Input.Words.Trim()}".Split("\n\n")[0],
+                    Url = Url.EmailedLink("/Owner/SiteContent", new { }, site.Value) + "#testimonials"
+                },
                 CancellationToken.None);
         }
 

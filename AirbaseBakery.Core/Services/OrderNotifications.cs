@@ -62,7 +62,8 @@ public class OrderNotifications(
                 throw new EmailDeliveryException("Email:Owner is not set.");
             }
 
-            await email.SendAsync(Compose(order, to), cancellationToken);
+            string? customer = (await ResolveCustomerAsync(order, cancellationToken)).Name.TrimToNull();
+            await email.SendAsync(await WriteAsync(OwnerEmails.Paid(order, customer), to, cancellationToken), cancellationToken);
             order.NotificationSentAt = clock.GetUtcNow();
             order.NotificationError = null;
         }
@@ -93,10 +94,11 @@ public class OrderNotifications(
         {
             return ahead == OwnerNotices.MostWaiting && await TellOwnerAsync(
                 OwnerNotices.Request,
-                "/Owner/CustomRequests",
-                "Lots of requests are waiting",
-                $"More than {OwnerNotices.MostWaiting} requests are waiting for you, so you won't hear about each new one until you catch up." +
-                (string.IsNullOrWhiteSpace(adminUrl) ? string.Empty : $"\n\nAnswer them:\n{adminUrl}"),
+                new OwnerNews(
+                    "Lots of requests are waiting",
+                    $"More than {OwnerNotices.MostWaiting} requests are waiting for you, so you won't hear about each new one until you catch up.",
+                    "/Owner/CustomRequests",
+                    "Answer them") { Url = adminUrl.TrimToNull() },
                 cancellationToken);
         }
 
@@ -106,21 +108,19 @@ public class OrderNotifications(
             CustomRequestTypes.CatalogRequest => "bake request",
             _ => "custom bake request"
         };
-        var parts = new List<string>
-        {
-            $"New {kindLabel} from {req.Name} ({req.Email})",
-            req.ApproximateDate is { } d ? $"Requested date: {Format.LongDate(d)}" : "Requested date: flexible",
-            $"Details:\n{req.Description}"
-        };
-        if (!string.IsNullOrWhiteSpace(adminUrl))
-        {
-            parts.Add($"Set a price or ask a question:\n{adminUrl}");
-        }
-
         return await TellOwnerAsync(
             OwnerNotices.Request,
-            $"New {kindLabel} from {req.Name}",
-            string.Join("\n\n", parts),
+            new OwnerNews(
+                $"New {kindLabel} from {req.Name}",
+                $"From {req.Name} ({req.Email})." + (req.ApproximateDate is null ? " Requested date: flexible." : null),
+                "/Owner/CustomRequests",
+                "Set a price or ask a question")
+            {
+                Heading = $"New {kindLabel}",
+                Day = req.ApproximateDate is { } wanted ? ("Requested date", wanted) : null,
+                Quote = string.IsNullOrWhiteSpace(req.Description) ? null : (req.Name, req.Description),
+                Url = adminUrl.TrimToNull()
+            },
             new PhoneNotice($"New {kindLabel}", $"{req.Name}: {req.Description}", "/Owner/CustomRequests"),
             cancellationToken);
     }
@@ -222,7 +222,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.CustomOrderDeclined(req, await brand.GetLookAsync(cancellationToken)),
+                CustomerEmails.CustomOrderDeclined(req, brand.PageUrl("/Catalog"), await brand.GetLookAsync(cancellationToken)),
                 cancellationToken);
             return true;
         }
@@ -281,35 +281,36 @@ public class OrderNotifications(
             .ToList();
 
         long totalRevenue = paidOrders.Sum(o => o.KeptCents);
-        var parts = new List<string>
-        {
-            $"Ordering is now closed for {Format.LongDate(day.Date)}" +
-            (!string.IsNullOrWhiteSpace(day.Title) ? $" ({day.Title})" : string.Empty) + ".",
-            $"Final count: {count} paid order{(count == 1 ? "" : "s")} · {toBake} · {Format.Money(totalRevenue)}"
-        };
+        var lists = new List<OwnerList>();
         if (totals.Count > 0)
         {
-            parts.Add("To bake:\n" + string.Join("\n", totals.Select(t => $"- {t.Qty} x {t.Name}")));
+            lists.Add(new OwnerList("To bake", totals.Select(t => (t.Name, $"× {t.Qty}")).ToList()));
         }
 
-        List<string> gifts = paidOrders.Where(o => o.GiftName is not null).GroupBy(o => o.GiftName!).Select(g => $"- {g.Count()} x {g.Key}").ToList();
+        List<(string, string)> gifts = paidOrders.Where(o => o.GiftName is not null).GroupBy(o => o.GiftName!).Select(g => (g.Key, $"× {g.Count()}")).ToList();
         if (gifts.Count > 0)
         {
-            parts.Add("Free gifts to pack:\n" + string.Join("\n", gifts));
+            lists.Add(new OwnerList("Free gifts to pack", gifts));
         }
 
-        if (!string.IsNullOrWhiteSpace(plannerUrl))
+        string planner = $"/Owner/Planner?pickupDayId={day.Id}";
+        var news = new OwnerNews(
+            $"Orders closed for {Format.MonthDay(day.Date)} — final bake counts ready",
+            $"Final count: {count} paid order{(count == 1 ? "" : "s")} · {toBake} · {Format.Money(totalRevenue)}",
+            planner,
+            "Open your bake list")
         {
-            parts.Add($"Open your bake list and shopping list:\n{plannerUrl}");
-        }
+            Heading = "Orders are closed",
+            Day = (day.Title.TrimToNull() ?? "Pickup", day.Date),
+            Lists = lists,
+            Url = plannerUrl.TrimToNull()
+        };
 
         try
         {
             if (byEmail)
             {
-                await email.SendAsync(
-                    new EmailMessage(ownerEmail!, $"Orders closed for {Format.MonthDay(day.Date)} — final bake counts ready", string.Join("\n\n", parts)) { OnlyOnce = $"closed-{day.Id}" },
-                    cancellationToken);
+                await email.SendAsync(await WriteAsync(news, ownerEmail!, cancellationToken) with { OnlyOnce = $"closed-{day.Id}" }, cancellationToken);
             }
 
             day.CutoffNotificationSentAt = clock.GetUtcNow();
@@ -318,7 +319,7 @@ public class OrderNotifications(
             await phones.ToOwnerAsync(OwnerNotices.Closed, new PhoneNotice(
                 $"Orders closed for {Format.WeekdayAndDay(day.Date)}",
                 count == 0 ? "Nobody ordered, so there's nothing to bake." : $"{count} {(count == 1 ? "order" : "orders")}, {toBake} to bake.",
-                $"/Owner/Planner?pickupDayId={day.Id}"));
+                planner));
             return true;
         }
         catch (Exception ex)
@@ -343,14 +344,15 @@ public class OrderNotifications(
     }
 
     /// <summary>Tells the owner something changed that affects what they bake.</summary>
-    /// <param name="path">The page a notification on their phone opens.</param>
     /// <returns>False only when an email they want couldn't be sent.</returns>
-    public Task<bool> TellOwnerAsync(
-        OwnerNotice kind, string path, string subject, string message, CancellationToken cancellationToken = default) =>
+    public Task<bool> TellOwnerAsync(OwnerNotice kind, OwnerNews news, CancellationToken cancellationToken = default) =>
         // The tag keeps a second try from ringing up a second notification.
-        TellOwnerAsync(kind, subject, message, new PhoneNotice(subject, message.Split("\n\n")[0], path, subject), cancellationToken);
+        TellOwnerAsync(kind, news, new PhoneNotice(news.Subject, news.PhoneText ?? news.Message, news.Path, news.Subject), cancellationToken);
 
-    private async Task<bool> TellOwnerAsync(OwnerNotice kind, string subject, string message, PhoneNotice notice, CancellationToken cancellationToken)
+    private async Task<EmailMessage> WriteAsync(OwnerNews news, string to, CancellationToken cancellationToken) =>
+        OwnerEmails.Write(news, to, news.Url ?? brand.PageUrl(news.Path), await brand.GetLookAsync(cancellationToken));
+
+    private async Task<bool> TellOwnerAsync(OwnerNotice kind, OwnerNews news, PhoneNotice notice, CancellationToken cancellationToken)
     {
         await phones.ToOwnerAsync(kind, notice);
         if (!(await phones.ChoiceAsync(kind, cancellationToken)).Email)
@@ -365,7 +367,7 @@ public class OrderNotifications(
 
         try
         {
-            await email.SendAsync(new EmailMessage(options.Value.Owner, subject, message), cancellationToken);
+            await email.SendAsync(await WriteAsync(news, options.Value.Owner, cancellationToken), cancellationToken);
             return true;
         }
         catch (Exception ex)
@@ -385,12 +387,12 @@ public class OrderNotifications(
         }
 
         bool told = false;
-        string? customerEmail = (await ResolveCustomerAsync(order, cancellationToken)).Email;
+        (string? customerName, string? customerEmail, _) = await ResolveCustomerAsync(order, cancellationToken);
         if (!string.IsNullOrWhiteSpace(customerEmail))
         {
             try
             {
-                await email.SendAsync(CustomerEmails.RefundRefused(order, customerEmail, await brand.GetLookAsync(cancellationToken)), cancellationToken);
+                await email.SendAsync(CustomerEmails.RefundRefused(order, customerEmail, customerName, await brand.GetLookAsync(cancellationToken)), cancellationToken);
                 told = true;
             }
             catch (Exception ex)
@@ -401,13 +403,20 @@ public class OrderNotifications(
 
         await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
             "Your refund didn't go through", $"Order #{order.Id} still stands for now. Your email says more.", Order.PassPath(order.Id, null)));
+        string next = "Try the refund again on the Orders page, or send the money another way. " +
+                      (told ? "The customer has been told that you'll sort it out." : "The customer doesn't know yet, so please tell them.");
         await TellOwnerAsync(
             OwnerNotices.Payment,
-            "/Owner/Orders",
-            $"Order #{order.Id}: the customer cancelled, but the refund failed",
-            $"The customer cancelled order #{order.Id} for {Format.WeekdayAndDay(order.PickupDate)}, but Stripe refused the refund. It is still a paid order. " +
-            "Try the refund again on the Orders page, or send the money another way. " +
-            (told ? "The customer has been told that you'll sort it out." : "The customer doesn't know yet, so please tell them."),
+            new OwnerNews(
+                $"Order #{order.Id}: the customer cancelled, but the refund failed",
+                $"Stripe refused the refund, so it is still a paid order. {next}",
+                OwnerNews.OrderPath(order.Id),
+                "Open the order")
+            {
+                Heading = "A refund failed",
+                Day = ($"Order #{order.Id}", order.PickupDate),
+                PhoneText = $"The customer cancelled order #{order.Id} for {Format.WeekdayAndDay(order.PickupDate)}, but Stripe refused the refund. It is still a paid order. {next}"
+            },
             cancellationToken);
     }
 
@@ -428,7 +437,7 @@ public class OrderNotifications(
             order.TotalCents == 0 ? $"Order #{order.Id} was free, so there's nothing to pay back." :
             sentBack == 0 ? $"Your bank already gave you the money back for order #{order.Id}." : $"{Format.Money(sentBack)} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
 
-        string? customerEmail = (await ResolveCustomerAsync(order, cancellationToken)).Email;
+        (string? customerName, string? customerEmail, _) = await ResolveCustomerAsync(order, cancellationToken);
         if (string.IsNullOrWhiteSpace(customerEmail))
         {
             return false;
@@ -437,7 +446,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.Refunded(order, sentBack, customerEmail, await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"refund-{order.Id}" },
+                CustomerEmails.Refunded(order, sentBack, customerEmail, customerName, await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"refund-{order.Id}" },
                 cancellationToken);
             return true;
         }
@@ -465,10 +474,10 @@ public class OrderNotifications(
         var messages = new List<EmailMessage>();
         foreach (Order order in affected.Select(together => together[0]))
         {
-            string? customerEmail = (await ResolveCustomerAsync(order, cancellationToken)).Email;
+            (string? customerName, string? customerEmail, _) = await ResolveCustomerAsync(order, cancellationToken);
             if (!string.IsNullOrWhiteSpace(customerEmail))
             {
-                messages.Add(CustomerEmails.PickupChanged(order, customerEmail, await places.FindAsync(order, cancellationToken), look));
+                messages.Add(CustomerEmails.PickupChanged(order, customerEmail, customerName, await places.FindAsync(order, cancellationToken), look));
             }
         }
 
@@ -505,7 +514,7 @@ public class OrderNotifications(
         }
 
         order = Handover.Merge(await Handover.WithAsync(db, order, cancellationToken));
-        (_, string? customerEmail, string? guestPath) = await ResolveCustomerAsync(order, cancellationToken);
+        (string? customerName, string? customerEmail, string? guestPath) = await ResolveCustomerAsync(order, cancellationToken);
         if (string.IsNullOrWhiteSpace(customerEmail))
         {
             return false;
@@ -531,6 +540,7 @@ public class OrderNotifications(
                 CustomerEmails.PickupReminder(
                     order,
                     customerEmail,
+                    customerName,
                     daysBefore,
                     site is null ? null : site + (guestPath ?? Order.PassPath(order.Id, null)),
                     site is null || guestPath is not null ? null : site + CustomerEmails.ReminderSettingsPath,
@@ -702,41 +712,5 @@ public class OrderNotifications(
         }
 
         return new PromoEmailResult(messages.Count - failed, failed, failures.FirstOrDefault(f => f is not null)?.Message, reached.Select(m => m.To).ToList());
-    }
-
-    private static EmailMessage Compose(Order order, string to)
-    {
-        IEnumerable<string> lines = order.Items.Select(x =>
-        {
-            long lineTotal = x.GetLineTotalCents();
-            return x.IsOfferChange ? $"{x.ProductName} — {Format.Money(lineTotal)}" : lineTotal != (long)x.UnitPriceCents * x.Quantity
-                ? $"{x.Quantity} x {x.ProductName} — {Format.Money(lineTotal)}"
-                : $"{x.Quantity} x {x.ProductName} @ {Format.Money(x.UnitPriceCents)}";
-        });
-        var parts = new List<string>
-        {
-            $"Pickup: {Format.LongDate(order.PickupDate)}",
-            string.Join("\n", lines)
-        };
-        if (order.GiftName is not null)
-        {
-            parts.Add($"Pack a free gift: {order.GiftName}");
-        }
-
-        if (order.DiscountCents > 0)
-        {
-            parts.Add($"{order.PromoLabel}: -{Format.Money(order.DiscountCents)}");
-        }
-
-        parts.Add($"Total: {Format.Money(order.TotalCents)}");
-        if (order.AllNotes is { } notes)
-        {
-            parts.Add($"Customer notes:\n{notes}");
-        }
-
-        string subject = order.IsCustomOrder
-            ? $"Request paid: order #{order.Id} — ready to bake!"
-            : $"Paid pickup order #{order.Id}";
-        return new EmailMessage(to, subject, string.Join("\n\n", parts));
     }
 }

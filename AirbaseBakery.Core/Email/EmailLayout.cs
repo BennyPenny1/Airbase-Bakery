@@ -15,8 +15,8 @@ public sealed record EmailLook(string? LogoUrl, SitePalette Colors, string Tagli
 }
 
 /// <summary>
-/// The one frame every customer email shares: logo, bakery name, message, footer. Mail apps ignore stylesheets,
-/// so styles are inline and the outer frame is a table.
+/// The one frame and the few blocks every email is built from, to customers and to the owner. DESIGN.md says in which
+/// order they go. Mail apps ignore stylesheets, so styles are inline and the outer frame is a table.
 /// </summary>
 public static class EmailLayout
 {
@@ -80,7 +80,7 @@ public static class EmailLayout
                   </td></tr>
                   {art}
                   {photo}
-                  <tr><td style="padding:28px;font-size:15px;line-height:1.55;">
+                  <tr><td style="padding:28px 28px 10px;font-size:15px;line-height:1.55;">
                     <h1 style="margin:0 0 14px;font-family:{HeadingFont};font-size:26px;line-height:1.2;">{Encode(heading)}</h1>
                     {bodyHtml}
                   </td></tr>
@@ -110,13 +110,15 @@ public static class EmailLayout
     public static string Paragraph(string text) => $"""<p style="margin:0 0 16px;">{Lines(text)}</p>""";
 
     public static string Button(string url, string label) =>
-        $"""<p style="margin:22px 0 0;"><a href="{Encode(url)}" style="display:inline-block;padding:12px 20px;background:{Ink};color:{Paper};{ButtonText}">{Encode(label)}</a></p>""";
+        $"""<p style="margin:22px 0 18px;"><a href="{Encode(url)}" style="display:inline-block;padding:12px 20px;background:{Ink};color:{Paper};{ButtonText}">{Encode(label)}</a></p>""";
 
     /// <summary>The pickup, as the thing to see first: the day set large, with the time, place and how to pick up under it.</summary>
-    public static string Pickup(string label, string day, string? hours, string? where, string? mapUrl, string? instructions)
+    /// <param name="orderBy">The last day to order, for people who still can.</param>
+    public static string Pickup(
+        string label, string day, string? hours = null, string? where = null, string? mapUrl = null, string? instructions = null, string? orderBy = null)
     {
-        string? place = where is null ? null : Lines(where) + (mapUrl is null ? null : $"""<br/>{Link(mapUrl, "Open in Maps")}""");
-        (string Label, string? Html)[] rows = [("Time", hours is null ? null : Lines(hours)), ("Where", place), ("How", string.IsNullOrWhiteSpace(instructions) ? null : Lines(instructions))];
+        string? place = string.IsNullOrWhiteSpace(where) ? null : Lines(where) + (mapUrl is null ? null : $"""<br/>{Link(mapUrl, "Open in Maps")}""");
+        (string Label, string? Html)[] rows = [("Time", string.IsNullOrWhiteSpace(hours) ? null : Lines(hours)), ("Where", place), ("How", string.IsNullOrWhiteSpace(instructions) ? null : Lines(instructions)), ("Order by", orderBy is null ? null : Lines(orderBy))];
         string facts = string.Concat(rows.Where(r => r.Html is not null).Select((r, i) => FactRow(r.Label, r.Html!, i > 0)));
         return $"""
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:6px 0 26px;border-collapse:collapse;border:1.5px solid {Ink};">
@@ -139,32 +141,42 @@ public static class EmailLayout
     private static string FactRow(string label, string html, bool hasLine)
     {
         string line = hasLine ? $"border-top:1px solid {Rule};" : string.Empty;
-        return $"""<tr><td width="44" style="width:44px;padding:11px 0 11px 18px;{line}font-size:13px;color:{Muted};vertical-align:top;">{Encode(label)}</td><td style="padding:11px 14px 11px 12px;{line}font-size:14px;vertical-align:top;">{html}</td></tr>""";
+        return $"""<tr><td width="58" style="width:58px;padding:11px 0 11px 18px;{line}font-size:13px;color:{Muted};vertical-align:top;">{Encode(label)}</td><td style="padding:11px 14px 11px 12px;{line}font-size:14px;vertical-align:top;">{html}</td></tr>""";
     }
 
-    /// <summary>The one thing to do and by when, with its button. The strongest block of the message, so only one in an email.</summary>
-    public static string Deadline(string label, string day, string note, string url, string button) => $"""
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:26px 0 18px;">
-          <tr><td style="padding:20px 18px;background:{Ink};color:{Paper};">
-            <div style="{SmallLabel}">{Encode(label)}</div>
-            <div style="margin:4px 0 6px;font-family:{HeadingFont};font-size:22px;line-height:1.2;">{Day(day)}</div>
-            <div style="font-size:13px;">{Encode(note)}</div>
-            <a href="{Encode(url)}" style="display:block;margin-top:16px;padding:14px 20px;background:{Paper};color:{Ink};text-align:center;{ButtonText}">{Encode(button)}</a>
+    /// <summary>
+    /// The one thing that matters most, with its button: a day to pay by, or a code. The strongest block of the message, so
+    /// only one in an email.
+    /// </summary>
+    /// <param name="isCode">Sets <paramref name="big"/> as a code to read out or copy, and not as a day.</param>
+    public static string Highlight(string label, string big, string note, string? url, string button, bool isCode = false)
+    {
+        string shown = isCode
+            ? $"""<div style="margin:4px 0 6px;font-family:monospace;font-size:24px;line-height:1.3;font-weight:700;letter-spacing:0.08em;word-break:break-word;">{Encode(big)}</div>"""
+            : $"""<div style="margin:4px 0 6px;font-family:{HeadingFont};font-size:22px;line-height:1.2;">{Day(big)}</div>""";
+        string action = url is null
+            ? string.Empty
+            : $"""<a href="{Encode(url)}" style="display:block;margin-top:16px;padding:14px 20px;background:{Paper};color:{Ink};text-align:center;{ButtonText}">{Encode(button)}</a>""";
+        return $"""
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:26px 0 18px;">
+              <tr><td style="padding:20px 18px;background:{Ink};color:{Paper};">
+                <div style="{SmallLabel}">{Encode(label)}</div>
+                {shown}
+                <div style="font-size:13px;">{Encode(note)}</div>
+                {action}
+              </td></tr>
+            </table>
+            """;
+    }
+
+    /// <summary>What a person wrote, in their own words: a message, a note with an order, a review.</summary>
+    public static string Quote(string from, string words) => $"""
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:6px 0 22px;">
+          <tr><td style="padding:16px 18px;background:{AccentPanel};">
+            <div style="{SmallLabel}color:{Accent};">{Encode(from)}</div>
+            <div style="margin-top:6px;font-family:{HeadingFont};font-size:18px;line-height:1.45;word-break:break-word;">{Lines(words)}</div>
           </td></tr>
         </table>
-        """;
-
-    /// <summary>A bordered note with a bold label, such as a message or a refund.</summary>
-    public static string Note(string label, string text) =>
-        $"""<div style="margin:0 0 18px;padding:12px 16px;border:1.5px solid {Ink};background:{Panel};font-size:14px;"><strong>{Encode(label)}</strong><br/>{Lines(text)}</div>""";
-
-    /// <summary>The code a customer needs, set large so it is easy to read out or copy.</summary>
-    public static string Code(string label, string code, string hint) => $"""
-        <div style="margin:0 0 18px;padding:16px;border:1.5px solid {Accent};background:{AccentPanel};">
-          <div style="font-size:12px;font-weight:700;">{Encode(label)}</div>
-          <div style="font-size:24px;font-weight:700;letter-spacing:0.08em;font-family:monospace;margin:4px 0 6px;">{Encode(code)}</div>
-          <div style="font-size:13px;">{Encode(hint)}</div>
-        </div>
         """;
 
     /// <summary>Two columns: what it is, and its price or quantity. The last row can be a bold total.</summary>
@@ -179,14 +191,6 @@ public static class EmailLayout
             ? $"""<tr><td style="padding:12px 0 0;border-top:1.5px solid {Ink};{SmallLabel}">{Encode(t.Label)}</td><td style="padding:12px 0 0;border-top:1.5px solid {Ink};text-align:right;white-space:nowrap;font-family:{HeadingFont};font-size:22px;line-height:1.2;">{Encode(t.Value)}</td></tr>"""
             : string.Empty;
         return $"""<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;border-collapse:collapse;font-size:14px;">{cells}{sum}</table>""";
-    }
-
-    /// <summary>Short answers such as when and where, each beside its label, with a line above and below.</summary>
-    public static string Facts(IEnumerable<(string Label, string Value)> rows)
-    {
-        string cells = string.Concat(rows.Select(r =>
-            $"""<tr><td width="76" style="width:76px;padding:9px 12px 9px 0;border-bottom:1px solid {Rule};font-size:13px;color:{Muted};vertical-align:top;">{Encode(r.Label)}</td><td style="padding:9px 0;border-bottom:1px solid {Rule};vertical-align:top;">{Lines(r.Value)}</td></tr>"""));
-        return $"""<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 24px;border-collapse:collapse;border-top:1.5px solid {Ink};font-size:14px;">{cells}</table>""";
     }
 
     /// <summary>A small heading inside the message, with an optional quiet line under it.</summary>
