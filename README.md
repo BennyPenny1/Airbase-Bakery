@@ -31,5 +31,5 @@ Work on `dev`. Pushing `main` runs the tests, updates the live database and puts
 
 - [Setup and hosting](docs/SETUP.md): settings, email, payments and deployment
 - [How the code is organized](docs/CODE.md): where things live, and how to change the database
-- [What the site promises](RULES.md)
-- [Design system](DESIGN.md)
+- [What the site promises](docs/RULES.md)
+- [Design system](docs/DESIGN.md)

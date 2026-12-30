@@ -1,6 +1,6 @@
 # How the code is organized
 
-What each part does and where it lives. What the site promises is in [RULES.md](../RULES.md), and how it looks in [DESIGN.md](../DESIGN.md).
+What each part does and where it lives. What the site promises is in [RULES.md](RULES.md), and how it looks in [DESIGN.md](DESIGN.md).
 
 ## Projects and licenses
 

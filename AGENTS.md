@@ -1,14 +1,14 @@
 # Airbase Bakery — Agent Instructions
 
-Where things live in the code is in [docs/CODE.md](docs/CODE.md); settings, outside services and deployment are in [docs/SETUP.md](docs/SETUP.md). Keep details there and the README short.
+Where things live in the code is in [docs/CODE.md](docs/CODE.md); settings, outside services and deployment are in [docs/SETUP.md](docs/SETUP.md). Keep details in `docs` and the README short.
 
 ## Design System (Mandatory)
 
-All visual design, typography, spacing, hairlines, color roles, and component patterns are governed by [DESIGN.md](DESIGN.md) and implemented in [AirbaseBakery.UI/wwwroot/css/tokens.css](AirbaseBakery.UI/wwwroot/css/tokens.css).
+All visual design, typography, spacing, hairlines, color roles, and component patterns are governed by [docs/DESIGN.md](docs/DESIGN.md) and implemented in [AirbaseBakery.UI/wwwroot/css/tokens.css](AirbaseBakery.UI/wwwroot/css/tokens.css).
 
 Before creating or editing any Razor Page (`.cshtml`), layout, partial, stylesheet (`.css`), or UI script:
 
-1. **Read [DESIGN.md](DESIGN.md) and [tokens.css](AirbaseBakery.UI/wwwroot/css/tokens.css).**
+1. **Read [docs/DESIGN.md](docs/DESIGN.md) and [tokens.css](AirbaseBakery.UI/wwwroot/css/tokens.css).**
 2. **Never hardcode hex colors** in `.cshtml`, `.css`, or UI `.js` files outside `tokens.css` defaults and the palettes in `AirbaseBakery.Core/Models/SitePalette.cs`. Every color must reference the 3 admin-configurable Little Drum tokens (`--color-primary`, `--color-surface`, `--color-secondary`, their derived aliases, or `color-mix()` derivations from them).
 3. **Keep the Admin Theme Editor (`/Owner/Theme`) in 1:1 parity with `DESIGN.md`**: all 3 core color tokens (`Primary / Ink` `#1B2F4B`, `Surface / Paper` `#FBF6EC`, `Secondary / Accent` `#A34E24`) are editable by the owner and injected dynamically in `Pages/Shared/_Layout.cshtml` via `theme.ThemeCss()`.
 4. **Use the locked Little Drum typography, spacing, hairlines, and radii**:
@@ -24,7 +24,7 @@ Before creating or editing any Razor Page (`.cshtml`), layout, partial, styleshe
 
 ## What the site promises (Mandatory)
 
-[RULES.md](RULES.md) says in plain words what the code enforces: ordering, money, cancelling, requests, who gets which message, and what the owner's settings do.
+[docs/RULES.md](docs/RULES.md) says in plain words what the code enforces: ordering, money, cancelling, requests, who gets which message, and what the owner's settings do.
 
 1. **Read the part of it you are touching** before changing a rule, or any words that describe one: pages, emails, notifications, pop-ups, common questions and the owner's help text.
 2. **Words must match the code.** If they don't, find out which one is wrong. Never word around a rule or promise something the code doesn't do.
