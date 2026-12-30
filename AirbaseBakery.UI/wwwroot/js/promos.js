@@ -7,8 +7,8 @@
     const emailToggle = document.getElementById('promo-email-toggle');
     const emailFields = document.getElementById('promo-email-fields');
     const emailHint = document.getElementById('promo-email-hint');
-    const subjInput = document.getElementById('promo-email-subject');
-    const bodyInput = document.getElementById('promo-email-body');
+    const subjInput = document.getElementById('Input_Words_Subject');
+    const bodyInput = document.getElementById('Input_Words_Body');
 
     const saveButtons = document.querySelectorAll('[data-promo-save]');
     const typeSelect = document.getElementById('Input_DiscountType');

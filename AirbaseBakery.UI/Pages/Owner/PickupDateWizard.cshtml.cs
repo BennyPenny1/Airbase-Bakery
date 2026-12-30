@@ -108,22 +108,7 @@ public class PickupDateWizardModel(
         // Step 3: Optional announcement email
         public bool SendAnnouncement { get; set; }
 
-        [StringLength(200)]
-        public string? EmailSubject { get; set; }
-
-        [StringLength(200)]
-        public string? EmailHeadline { get; set; }
-
-        [StringLength(5000)]
-        public string? EmailBody { get; set; }
-
-        [StringLength(PhoneNoticeLimits.Title)]
-        public string? PhoneTitle { get; set; }
-
-        [StringLength(PhoneNoticeLimits.Text)]
-        public string? PhoneText { get; set => field = value?.ReplaceLineEndings("\n"); } // the box counts a line break as one
-
-        public bool AlsoPhones { get; set; } = true;
+        public EmailWordsInput Words { get; set; } = new();
 
         [StringLength(64)]
         public string? SelectedHeroImage { get; set; }
@@ -196,8 +181,11 @@ public class PickupDateWizardModel(
             if (await announcements.FindAsync(editId) is { } email)
             {
                 Input.SendAnnouncement = true;
-                (Input.EmailSubject, Input.EmailHeadline, Input.EmailBody) = (email.Subject, email.Headline, email.MessageBody);
-                (Input.PhoneTitle, Input.PhoneText, Input.AlsoPhones) = (email.PhoneTitle, email.PhoneText, email.AlsoPhones);
+                Input.Words = new EmailWordsInput
+                {
+                    Subject = email.Subject, Headline = email.Headline, Body = email.MessageBody, Ending = email.Ending,
+                    PhoneTitle = email.PhoneTitle, PhoneText = email.PhoneText, AlsoPhones = email.AlsoPhones
+                };
                 (Input.SelectedHeroImage, Input.EmailCtaLabel) = (email.HeroImagePath, email.CtaLabel);
                 (Input.EmailIncludeMenu, Input.EmailIncludePickupInfo) = (email.IncludeMenu, email.IncludePickupInfo);
             }
@@ -209,11 +197,11 @@ public class PickupDateWizardModel(
             await FillFromLastDateAsync(copy, date);
         }
 
-        if (string.IsNullOrWhiteSpace(Input.EmailSubject) && Input.Date is { } d)
+        if (string.IsNullOrWhiteSpace(Input.Words.Subject) && Input.Date is { } d)
         {
-            Input.EmailSubject = Announcement.For(Announcement.Subject, d);
-            Input.EmailHeadline = Announcement.For(Announcement.Headline, d);
-            Input.EmailBody = Announcement.Message;
+            Input.Words.Subject = Announcement.For(Announcement.Subject, d);
+            Input.Words.Headline = Announcement.For(Announcement.Headline, d);
+            Input.Words.Body = Announcement.Message;
         }
 
         return Page();
@@ -584,9 +572,9 @@ public class PickupDateWizardModel(
         }
 
         Input.SendAnnouncement &= EmailedOn is null;
-        if (Input.SendAnnouncement && string.IsNullOrWhiteSpace(Input.EmailSubject))
+        if (Input.SendAnnouncement && string.IsNullOrWhiteSpace(Input.Words.Subject))
         {
-            ModelState.AddModelError("Input.EmailSubject", "The email needs a subject line.");
+            ModelState.AddModelError("Input.Words.Subject", "Enter a subject line.");
         }
 
         string? uploadedHeroPath = null;
@@ -732,16 +720,17 @@ public class PickupDateWizardModel(
         .ToList();
 
     private EmailDraft BuildDraft() => new(
-        Subject: Input.EmailSubject?.Trim() ?? string.Empty,
-        Headline: Input.EmailHeadline.TrimToNull() ?? Input.EmailSubject?.Trim() ?? string.Empty,
-        MessageBody: Input.EmailBody ?? string.Empty,
+        Subject: Input.Words.Subject?.Trim() ?? string.Empty,
+        Headline: Input.Words.Headline.TrimToNull() ?? Input.Words.Subject?.Trim() ?? string.Empty,
+        MessageBody: Input.Words.Body ?? string.Empty,
         HeroImagePath: Input.SelectedHeroImage.TrimToNull(),
         CtaLabel: Input.EmailCtaLabel.TrimToNull(),
         IncludeMenu: Input.EmailIncludeMenu,
         IncludePickupInfo: Input.EmailIncludePickupInfo,
-        AlsoPhones: Input.AlsoPhones,
-        PhoneTitle: Input.PhoneTitle.TrimToNull(),
-        PhoneText: Input.PhoneText.TrimToNull());
+        AlsoPhones: Input.Words.AlsoPhones,
+        PhoneTitle: Input.Words.PhoneTitle.TrimToNull(),
+        PhoneText: Input.Words.PhoneText.TrimToNull(),
+        Ending: Input.Words.Ending.TrimToNull());
 
     /// <summary>Adds the chosen day, and says whether customers can order for it.</summary>
     private async Task<(PickupDay Day, string Message)> AddDateAsync(List<ProductSelectionInput> items, Dictionary<int, Product> catalog)

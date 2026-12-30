@@ -1,0 +1,36 @@
+@* The boxes of an email she writes, the same on every page: what it says, from top to bottom.
+   Use it with for="Input.Words", next to _EmailPreview. What the page needs different goes in ViewData["EmailWords"]. *@
+@model EmailWordsInput
+@{
+    EmailWordsOptions options = ViewData["EmailWords"] as EmailWordsOptions ?? new EmailWordsOptions();
+    string Blank(string? usual) => usual ?? "Optional";
+}
+<div class="email-words">
+    @if (!options.IsAutomatic)
+    {
+        <div>
+            <label class="form-label" asp-for="Subject"></label>
+            <input class="form-control" asp-for="Subject" placeholder="@options.Usual.Subject" required="@options.IsNeeded" data-says="@options.FollowsDay?.Subject"/>
+            <span asp-validation-for="Subject" class="text-danger small"></span>
+        </div>
+    }
+    <div>
+        <label class="form-label" asp-for="Headline"></label>
+        <input class="form-control" asp-for="Headline" placeholder="@options.Usual.Headline" data-says="@options.FollowsDay?.Headline"/>
+        <span asp-validation-for="Headline" class="text-danger small"></span>
+    </div>
+    <div class="email-words__message">
+        <label class="form-label" asp-for="Body"></label>
+        <textarea class="form-control" asp-for="Body" rows="8" placeholder="@(options.IsNeeded ? null : Blank(options.Usual.Body))" required="@options.IsNeeded"></textarea>
+        <span asp-validation-for="Body" class="text-danger small"></span>
+    </div>
+    <div>
+        <label class="form-label" asp-for="Ending"></label>
+        <textarea class="form-control" asp-for="Ending" rows="3" placeholder="@Blank(options.Usual.Ending)"></textarea>
+        <span asp-validation-for="Ending" class="text-danger small"></span>
+    </div>
+    @if (options.Parts.Count > 0)
+    {
+        <p class="form-text m-0">These fill themselves in: @string.Join(", ", options.Parts.Select(p => $"{{{{{p.Part}}}}}{(p.Meaning is null ? null : $" ({p.Meaning})")}")).</p>
+    }
+</div>

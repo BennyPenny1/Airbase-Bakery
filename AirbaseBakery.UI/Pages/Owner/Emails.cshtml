@@ -7,6 +7,7 @@
 @model AirbaseBakery.UI.Pages.Owner.EmailsModel
 @{
     ViewData["Title"] = "Notifications";
+    ViewData["EmailWords"] = new EmailWordsOptions { IsNeeded = true };
     ViewData["OwnerSubtitle"] = "Write to your customers, and choose what the site tells you.";
     bool forPaidCustomers = Model.Compose.Audience == CampaignAudiences.PaidCustomers;
     string recipients = !forPaidCustomers
@@ -39,6 +40,30 @@
                         <button type="submit" trash="Remove @sub.Email" data-confirm="Stop sending @sub.Email news and offers? They can sign up again themselves."></button>
                     </form>
                 }
+            </td>
+        </tr>
+    }
+
+    int order = 0;
+
+    async Task Sample(EmailSample sample)
+    {
+        <tr data-order="@(++order)">
+            <td>
+                <strong>@sample.Name</strong>
+                <div class="small text-muted">@sample.When</div>
+            </td>
+            <td class="text-md-end">
+                <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+                    <form method="post" asp-page-handler="SendSample">
+                        <input type="hidden" name="key" value="@sample.Key"/>
+                        <button type="submit" class="btn btn-outline-primary btn-sm" disabled="@(!Model.EmailConfigured)" aria-label="Send me a sample: @sample.Name">Send me one</button>
+                    </form>
+                    @if (AutomaticEmails.Find(sample.Key) is not null)
+                    {
+                        <a class="btn btn-outline-primary btn-sm" asp-page="/Owner/EmailWords" asp-route-key="@sample.Key" aria-label="Edit: @sample.Name">Edit</a>
+                    }
+                </div>
             </td>
         </tr>
     }
@@ -116,22 +141,7 @@
                 <span asp-validation-for="Compose.PickupDayId" class="text-danger small"></span>
             </div>
 
-            <div class="mb-3">
-                <label class="form-label" asp-for="Compose.Subject" for="studio-subject">Subject</label>
-                <input class="form-control" asp-for="Compose.Subject" id="studio-subject" required/>
-                <span asp-validation-for="Compose.Subject" class="text-danger small"></span>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label" asp-for="Compose.Headline" for="studio-headline">Big heading</label>
-                <input class="form-control" asp-for="Compose.Headline" id="studio-headline"/>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label" asp-for="Compose.MessageBody" for="studio-body">Message</label>
-                <textarea class="form-control" asp-for="Compose.MessageBody" id="studio-body" rows="5" required></textarea>
-                <span asp-validation-for="Compose.MessageBody" class="text-danger small"></span>
-            </div>
+            <partial name="_EmailWords" for="Compose.Words"/>
 
             <partial name="_EmailPhotos" model="Model.Photos"/>
 
@@ -175,29 +185,42 @@
     <div class="col-lg-6">
         <div class="studio-preview-wrap">
             <p class="small text-muted mb-2">The logo comes from <a class="m-link" asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; logos</a>, and the tagline from <a class="m-link" asp-page="/Owner/SiteContent" asp-fragment="copy-shared">Content &amp; photos</a>.</p>
-            <partial name="_EmailPreview" model='new PhoneWords("Compose", Model.Compose.PhoneTitle, Model.Compose.PhoneText, Model.Compose.AlsoPhones)'/>
+            <partial name="_EmailPreview" for="Compose.Words"/>
         </div>
     </div>
 </form>
 
 <section class="panel mb-4" id="samples" aria-labelledby="samples-heading">
-    <div class="row g-3">
-        <div class="col-lg-5">
-            <h2 id="samples-heading" class="h5 mb-1">See what customers get</h2>
-            <p class="small text-muted mb-0">Sends a copy with made-up order details to <strong>@Model.OwnerEmail</strong>. Customers get nothing.</p>
+    <h2 id="samples-heading" class="h5 mb-1">Every email customers get</h2>
+    <p class="small text-muted mb-3">Change the words of the ones that go out by themselves, or send a sample with made-up details to <strong>@Model.OwnerEmail</strong>.</p>
+    <div id="customer-emails" data-grid>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 stack-table" data-page-size="@DataGrid.PageSize">
+                <thead>
+                <tr>
+                    <partial name="Partials/_GridHead" model="@(new GridHead("order", "Email", Chosen: true, Rising: true))"/>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (EmailSample sample in EmailSamples.All.Take(DataGrid.PageSize))
+                {
+                    await Sample(sample);
+                }
+                </tbody>
+            </table>
         </div>
-        <form method="post" asp-page-handler="SendSample" class="col-lg-7">
-            <div class="d-flex flex-column flex-sm-row gap-2">
-                <select class="form-select" id="sample-select" name="key" aria-label="Email to send yourself" aria-describedby="sample-when">
-                    @foreach (EmailSample sample in EmailSamples.All)
-                    {
-                        <option value="@sample.Key" data-when="@sample.When" selected="@(sample == Model.ChosenSample)">@sample.Name</option>
-                    }
-                </select>
-                <button type="submit" class="btn btn-outline-primary text-nowrap" disabled="@(!Model.EmailConfigured)">Send me one</button>
-            </div>
-            <p class="small text-muted mt-2 mb-0" id="sample-when" aria-live="polite">@Model.ChosenSample.When</p>
-        </form>
+        <template data-grid-older>
+            <table>
+                <tbody>
+                @foreach (EmailSample sample in EmailSamples.All.Skip(DataGrid.PageSize))
+                {
+                    await Sample(sample);
+                }
+                </tbody>
+            </table>
+        </template>
+        <partial name="Partials/_GridPager" model="EmailSamples.All.Count"/>
     </div>
 </section>
 

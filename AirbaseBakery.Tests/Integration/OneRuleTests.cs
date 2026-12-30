@@ -94,7 +94,7 @@ public class OneRuleTests
 
         using HttpResponseMessage answer = await owner.PostFormAsync("/Owner/Emails", new Dictionary<string, string>
         {
-            ["Compose.Subject"] = "Open!", ["Compose.MessageBody"] = "Orders are open.", ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.PickupDayId"] = dayId.ToString()
+            ["Compose.Words.Subject"] = "Open!", ["Compose.Words.Body"] = "Orders are open.", ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.PickupDayId"] = dayId.ToString()
         }, "/Owner/Emails?handler=SendCampaign");
         CampaignSendResult? rest = await UseAsync<PickupBroadcastService, CampaignSendResult?>(b => b.SendRestAsync(unfinished, "https://x"));
 
@@ -329,13 +329,13 @@ public class OneRuleTests
             {
                 // The last day to order is left empty, so the site picks it. And a sale price nobody means.
                 ["Input.Date"] = "2099-01-08", ["Input.StartTime"] = "09:00", ["Input.EndTime"] = "11:00", ["Input.Products[0].OnSale"] = "true", ["Input.Products[0].SalePrice"] = "99999999999",
-                ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Look for the blue car.", ["Input.EmailSubject"] = "Open!", ["Input.EmailBody"] = "Come by.",
+                ["Input.Location"] = "Front gate", ["Input.Instructions"] = "Look for the blue car.", ["Input.Words.Subject"] = "Open!", ["Input.Words.Body"] = "Come by.",
                 ["Input.EmailIncludeMenu"] = "true", ["Input.EmailIncludePickupInfo"] = "true",
                 ["Input.Products[0].ProductId"] = roll.ToString(), ["Input.Products[0].Selected"] = "true", ["Input.Products[0].StockLimit"] = "24", ["Input.Products[0].MaxPerOrder"] = "6"
             }, "/Owner/PickupDateWizard?handler=Preview")
             : await owner.PostFormAsync("/Owner/Emails", new Dictionary<string, string>
             {
-                ["Compose.Subject"] = "Open!", ["Compose.MessageBody"] = "Come by.", ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.PickupDayId"] = dayId.ToString(),
+                ["Compose.Words.Subject"] = "Open!", ["Compose.Words.Body"] = "Come by.", ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.PickupDayId"] = dayId.ToString(),
                 ["Compose.IncludeMenu"] = "true", ["Compose.IncludePickupInfo"] = "true"
             }, "/Owner/Emails?handler=Preview");
 

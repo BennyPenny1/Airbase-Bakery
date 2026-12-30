@@ -59,22 +59,7 @@ public class SeasonModel(
         public bool OncePerCustomer { get; set; }
         public bool MessageOn { get; set; }
 
-        [StringLength(200)]
-        public string? Subject { get; set; }
-
-        [StringLength(200)]
-        public string? Headline { get; set; }
-
-        [StringLength(4000)]
-        public string? Body { get; set; }
-
-        [StringLength(PhoneNoticeLimits.Title)]
-        public string? PhoneTitle { get; set; }
-
-        [StringLength(PhoneNoticeLimits.Text)]
-        public string? PhoneText { get; set => field = value?.ReplaceLineEndings("\n"); } // the box counts a line break as one
-
-        public bool AlsoPhones { get; set; }
+        public EmailWordsInput Words { get; set; } = new() { AlsoPhones = false };
     }
 
     public async Task<IActionResult> OnGetAsync(string? key)
@@ -91,12 +76,16 @@ public class SeasonModel(
             LastDay = Dates.End,
             LookOn = !(await looks.GetSwitchesAsync()).DisabledSeasonKeys.Contains(Season.Key),
             MessageOn = message.IsOn,
-            Subject = message.Subject ?? Season.Subject,
-            Headline = message.Headline ?? Season.Greeting,
-            Body = message.Body ?? Season.Message,
-            PhoneTitle = message.PhoneTitle,
-            PhoneText = message.PhoneText,
-            AlsoPhones = message.AlsoPhones
+            Words = new EmailWordsInput
+            {
+                Subject = message.Subject ?? Season.Subject,
+                Headline = message.Headline ?? Season.Greeting,
+                Body = message.Body ?? Season.Message,
+                Ending = message.Ending,
+                PhoneTitle = message.PhoneTitle,
+                PhoneText = message.PhoneText,
+                AlsoPhones = message.AlsoPhones
+            }
         };
         // Last year's discount is filled in, ready to be turned on again.
         if (await Promos().AsNoTracking().OrderByDescending(p => p.IsActive).ThenByDescending(p => p.Id).FirstOrDefaultAsync() is { } promo)
@@ -149,7 +138,7 @@ public class SeasonModel(
             : await messages.SendIfStartedAsync(Season, wasRunning, origin);
         if (sent is null && sendAnyway && !await messages.HasReadersAsync(Words))
         {
-            TempData.Error($"{Season.Name} saved, but the message wasn't sent. Nobody has signed up for news and offers{(Input.AlsoPhones ? string.Empty : " by email")} yet.");
+            TempData.Error($"{Season.Name} saved, but the message wasn't sent. Nobody has signed up for news and offers{(Input.Words.AlsoPhones ? string.Empty : " by email")} yet.");
         }
         else if (sent is null)
         {
@@ -252,8 +241,8 @@ public class SeasonModel(
 
     private SeasonMessage Words => new()
     {
-        Subject = Input.Subject, Headline = Input.Headline, Body = Input.Body, PhoneTitle = Input.PhoneTitle, PhoneText = Input.PhoneText,
-        AlsoPhones = Input.AlsoPhones
+        Subject = Input.Words.Subject, Headline = Input.Words.Headline, Body = Input.Words.Body, Ending = Input.Words.Ending,
+        PhoneTitle = Input.Words.PhoneTitle, PhoneText = Input.Words.PhoneText, AlsoPhones = Input.Words.AlsoPhones
     };
 
     private async Task<EmailDraft> DraftAsync()

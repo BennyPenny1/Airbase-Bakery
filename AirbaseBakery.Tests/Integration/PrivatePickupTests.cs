@@ -30,7 +30,7 @@ public class PrivatePickupTests
     private static Dictionary<string, string> Form(int bake, string email = Customer) => new()
     {
         ["Input.Name"] = "Riley", ["Input.Email"] = email,
-        ["Input.Subject"] = "Something for you", ["Input.Headline"] = "Because you're a regular", ["Input.Body"] = "I baked these with you in mind.", ["Input.Ending"] = "Can't wait to see you.",
+        ["Input.Words.Subject"] = "Something for you", ["Input.Words.Headline"] = "Because you're a regular", ["Input.Words.Body"] = "I baked these with you in mind.", ["Input.Words.Ending"] = "Can't wait to see you.",
         ["QuoteInput.ApprovedPickupDate"] = "2099-01-01", ["QuoteInput.Location"] = "By the gate", ["QuoteInput.Instructions"] = "Ring twice",
         ["QuoteInput.Lines[0].ProductId"] = $"{bake}", ["QuoteInput.Lines[0].Quantity"] = "5", ["QuoteInput.Lines[0].UnitPrice"] = "4.00"
     };

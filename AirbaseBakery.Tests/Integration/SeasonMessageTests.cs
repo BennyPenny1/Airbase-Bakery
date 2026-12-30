@@ -37,7 +37,7 @@ public class SeasonMessageTests
 
     private static Dictionary<string, string> Form(bool message = true, bool discount = true)
     {
-        var form = new Dictionary<string, string> { ["Input.LookOn"] = "true", ["Input.Subject"] = "Merry Christmas from Airbase Bakery", ["Input.Body"] = "Merry Christmas, everyone!" };
+        var form = new Dictionary<string, string> { ["Input.LookOn"] = "true", ["Input.Words.Subject"] = "Merry Christmas from Airbase Bakery", ["Input.Words.Body"] = "Merry Christmas, everyone!" };
         if (message)
         {
             form["Input.MessageOn"] = "true";
@@ -74,7 +74,7 @@ public class SeasonMessageTests
     public async Task HerOwnHeadingIsTheBigOneAndBlankGoesBackToTheGreeting()
     {
         Dictionary<string, string> form = Form(discount: false);
-        form["Input.Headline"] = "Ho ho ho & hello";
+        form["Input.Words.Headline"] = "Ho ho ho & hello";
         (await PostAsync(form, "Preview")).Should().Contain("Ho ho ho").And.Contain("\"phoneTitle\":\"Ho ho ho");
         await PostAsync(form);
         (await shop.QueryDbAsync(db => db.SeasonMessages.SingleAsync())).Headline.Should().Be("Ho ho ho & hello");
@@ -85,7 +85,7 @@ public class SeasonMessageTests
         await TimerAsync();
         email.Sent.Single(m => m.To == "kim@example.com").Html.Should().Contain("Ho ho ho &amp; hello");
 
-        form["Input.Headline"] = " ";
+        form["Input.Words.Headline"] = " ";
         await PostAsync(form);
         (await shop.QueryDbAsync(db => db.SeasonMessages.SingleAsync())).Headline.Should().BeNull();
     }
@@ -106,12 +106,12 @@ public class SeasonMessageTests
     public async Task ItsPhoneWordsAreKeptAndCanGoBackToTheUsualOnes()
     {
         Dictionary<string, string> form = Form();
-        (form["Input.PhoneTitle"], form["Input.PhoneText"]) = ("Ho ho", "");
+        (form["Input.Words.PhoneTitle"], form["Input.Words.PhoneText"]) = ("Ho ho", "");
         await PostAsync(form);
         SeasonMessage saved = await shop.QueryDbAsync(db => db.SeasonMessages.SingleAsync());
         (saved.PhoneTitle, saved.PhoneText, saved.AlsoPhones).Should().Be(("Ho ho", null, false), "a season is only emailed until she turns phones on");
 
-        (form["Input.PhoneTitle"], form["Input.AlsoPhones"]) = (" ", "true");
+        (form["Input.Words.PhoneTitle"], form["Input.Words.AlsoPhones"]) = (" ", "true");
         await PostAsync(form);
         saved = await shop.QueryDbAsync(db => db.SeasonMessages.SingleAsync());
         (saved.PhoneTitle, saved.AlsoPhones).Should().Be((null, true));
@@ -211,7 +211,7 @@ public class SeasonMessageTests
         Subjects.Should().ContainSingle();
     }
 
-    private static Dictionary<string, string> Edited() => new(Form()) { ["Input.Subject"] = "Fixed a typo" };
+    private static Dictionary<string, string> Edited() => new(Form()) { ["Input.Words.Subject"] = "Fixed a typo" };
 
     [Test]
     public async Task GoesOutOnceOnTheFirstMorningWithTheCode()

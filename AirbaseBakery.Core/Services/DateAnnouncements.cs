@@ -37,7 +37,7 @@ public sealed class DateAnnouncements(StoreDbContext db, PickupBroadcastService 
 
         db.EmailCampaigns.Add(new EmailCampaign
         {
-            PickupDayId = day.Id, Subject = draft.Subject, Headline = draft.Headline, MessageBody = draft.MessageBody, PhoneTitle = draft.PhoneTitle, PhoneText = draft.PhoneText, AlsoPhones = draft.AlsoPhones, HeroImagePath = draft.HeroImagePath,
+            PickupDayId = day.Id, Subject = draft.Subject, Headline = draft.Headline, MessageBody = draft.MessageBody, Ending = draft.Ending.TrimToNull(), PhoneTitle = draft.PhoneTitle, PhoneText = draft.PhoneText, AlsoPhones = draft.AlsoPhones, HeroImagePath = draft.HeroImagePath,
             CtaLabel = draft.CtaLabel, IncludeMenu = draft.IncludeMenu, IncludePickupInfo = draft.IncludePickupInfo,
             Status = CampaignStatuses.Planned, CreatedAt = clock.GetUtcNow()
         });
@@ -70,7 +70,7 @@ public sealed class DateAnnouncements(StoreDbContext db, PickupBroadcastService 
         await ForgetAsync(day.Id, CancellationToken.None);
         var draft = new EmailDraft(
             kept.Subject, kept.Headline ?? kept.Subject, kept.MessageBody, day.Id, kept.HeroImagePath, kept.CtaLabel, kept.IncludeMenu, kept.IncludePickupInfo,
-            AlsoPhones: kept.AlsoPhones, PhoneTitle: kept.PhoneTitle, PhoneText: kept.PhoneText);
+            AlsoPhones: kept.AlsoPhones, PhoneTitle: kept.PhoneTitle, PhoneText: kept.PhoneText, Ending: kept.Ending);
         // Everyone gets it even if the page that started it is closed.
         CampaignSendResult result = await broadcast.SendCampaignAsync(draft, siteOrigin, CancellationToken.None);
         if (result.Campaign is { SentCount: 0, PhoneCount: null or 0 })

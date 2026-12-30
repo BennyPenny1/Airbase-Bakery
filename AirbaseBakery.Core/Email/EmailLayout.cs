@@ -5,9 +5,22 @@ using AirbaseBakery.Core.Services;
 
 namespace AirbaseBakery.Core.Email;
 
-/// <summary>What makes an email look like the site: its logo (null shows only the name), its colors and its tagline.</summary>
+/// <summary>What makes an email the bakery's: its logo (null shows only the name), its colors, its tagline and the owner's words.</summary>
 public sealed record EmailLook(string? LogoUrl, SitePalette Colors, string Tagline)
 {
+    /// <summary>Her own words for the emails that go out by themselves. What isn't here follows <see cref="AutomaticEmails"/>.</summary>
+    public IReadOnlyList<EmailWords> Words { get; init; } = [];
+
+    /// <summary>What an email says: her words where she wrote some, and the usual ones everywhere else.</summary>
+    /// <param name="parts">What each of its {{ }} parts is this time.</param>
+    public (string Headline, string? Body, string? Ending) Say(AutomaticEmail email, params (string Part, string Value)[] parts)
+    {
+        EmailWords? own = Words.FirstOrDefault(w => w.EmailKey == email.Key);
+        Dictionary<string, string> values = parts.ToDictionary(p => p.Part, p => p.Value);
+        string? Fill(string? mine, string? usual) => (mine.TrimToNull() ?? usual) is { } words ? AutomaticEmails.Fill(words, values) : null;
+        return (Fill(own?.Headline, email.Headline)!, Fill(own?.Body, email.Body), Fill(own?.Ending, email.Ending));
+    }
+
     /// <summary>A season's drawing, from the same place as the logo. Null when mail apps couldn't load it.</summary>
     public string? SeasonArt(string? seasonKey) =>
         seasonKey is null || LogoUrl is null ? null

@@ -77,8 +77,8 @@ public class PickupDatePlanningTests
         });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         Dictionary<string, string> form = Form(Today.AddDays(10), rollId);
-        (form["Input.IsPublished"], form["Input.SendAnnouncement"], form["Input.EmailSubject"], form["Input.EmailBody"]) = ("false", "true", "My own words", "Come by.");
-        (form["Input.PhoneTitle"], form["Input.PhoneText"], form["Input.AlsoPhones"]) = ("Psst", "Rolls soon", "false");
+        (form["Input.IsPublished"], form["Input.SendAnnouncement"], form["Input.Words.Subject"], form["Input.Words.Body"]) = ("false", "true", "My own words", "Come by.");
+        (form["Input.Words.PhoneTitle"], form["Input.Words.PhoneText"], form["Input.Words.AlsoPhones"]) = ("Psst", "Rolls soon", "false");
         await SaveAsync(Wizard);
         mail.Sent.Should().BeEmpty("the date is hidden");
 

@@ -46,6 +46,10 @@ public class PromoCode : OfferRules
     [MaxLength(4000)]
     public string? EmailBody { get; set; }
 
+    /// <summary>What it says at the bottom, under its button.</summary>
+    [MaxLength(EmailLimits.Ending)]
+    public string? EmailEnding { get; set; }
+
     /// <summary>What it says as a phone notification, when the owner wrote that herself. Null is the offer in short.</summary>
     [MaxLength(PhoneNoticeLimits.Title)]
     public string? PhoneTitle { get; set; }

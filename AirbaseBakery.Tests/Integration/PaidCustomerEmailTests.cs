@@ -189,8 +189,8 @@ public class PaidCustomerEmailTests
             {
                 ["Compose.Audience"] = CampaignAudiences.PaidCustomers,
                 ["Compose.PickupDayId"] = dayId?.ToString() ?? string.Empty,
-                ["Compose.Subject"] = "Pickup update",
-                ["Compose.MessageBody"] = "The door code is 1234.",
+                ["Compose.Words.Subject"] = "Pickup update",
+                ["Compose.Words.Body"] = "The door code is 1234.",
                 ["Compose.TestRecipient"] = "me@example.com",
                 ["Compose.IncludeMenu"] = "true",
                 ["Compose.IncludePickupInfo"] = "true"

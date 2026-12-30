@@ -332,7 +332,7 @@ public class PhoneNotificationTests
 
         await owner.PostFormAsync("/Owner/Emails", new Dictionary<string, string>
         {
-            ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.Subject"] = "Hi", ["Compose.MessageBody"] = "Hello", ["Compose.AlsoPhones"] = "false"
+            ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.Words.Subject"] = "Hi", ["Compose.Words.Body"] = "Hello", ["Compose.Words.AlsoPhones"] = "false"
         }, "/Owner/Emails?handler=SendCampaign");
 
         email.Sent.Should().ContainSingle();
@@ -380,7 +380,7 @@ public class PhoneNotificationTests
         await shop.WithDbAsync(db => db.PickupSubscribers.ExecuteDeleteAsync());
         var form = new Dictionary<string, string>
         {
-            ["Input.Code"] = "ROLLS10", ["Input.DiscountType"] = "percent", ["Input.Value"] = "10", ["Input.SendEmail"] = "true", ["Input.AlsoPhones"] = "false"
+            ["Input.Code"] = "ROLLS10", ["Input.DiscountType"] = "percent", ["Input.Value"] = "10", ["Input.SendEmail"] = "true", ["Input.Words.AlsoPhones"] = "false"
         };
 
         await owner.PostFormAsync("/Owner/Promos", form, "/Owner/Promos?handler=Create");
@@ -390,7 +390,7 @@ public class PhoneNotificationTests
         (await owner.GetStringAsync(edit)).Should().Contain("promo-email-toggle");
 
         // As long as the box allows, and with a line break, which is posted as two characters.
-        (form["Input.AlsoPhones"], form["Input.PhoneText"]) = ("true", new string('a', 100) + "\r\n" + new string('b', 79));
+        (form["Input.Words.AlsoPhones"], form["Input.Words.PhoneText"]) = ("true", new string('a', 100) + "\r\n" + new string('b', 79));
         await owner.PostFormAsync(edit, form, $"/Owner/Promos?handler=Create&edit={id}");
         hers.Shown.Should().ContainSingle();
         (await owner.GetStringAsync(edit)).Should().NotContain("promo-email-toggle", "it has gone out");
@@ -436,9 +436,9 @@ public class PhoneNotificationTests
         (await PreviewAsync()).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, "it has no amount yet");
         form["Input.Value"] = "10";
         (await WordsAsync()).Should().Equal("A special offer for you", "10% off with code ROLLS10.", "A special offer for you", "10% off with code ROLLS10.");
-        form["Input.EmailHeadline"] = "{{Discount}} for you";
+        form["Input.Words.Headline"] = "{{Discount}} for you";
         (await WordsAsync()).Should().Equal("10% off for you", "10% off with code ROLLS10.", "10% off for you", "10% off with code ROLLS10.");
-        (form["Input.PhoneTitle"], form["Input.PhoneText"]) = ("Treat yourself", "Type {{Code}} for {{Discount}}");
+        (form["Input.Words.PhoneTitle"], form["Input.Words.PhoneText"]) = ("Treat yourself", "Type {{Code}} for {{Discount}}");
         (await WordsAsync()).Should().Equal("Treat yourself", "Type ROLLS10 for 10% off", "10% off for you", "10% off with code ROLLS10.");
         (await shop.QueryDbAsync(db => db.PromoCodes.AnyAsync())).Should().BeFalse("a preview saves nothing");
 

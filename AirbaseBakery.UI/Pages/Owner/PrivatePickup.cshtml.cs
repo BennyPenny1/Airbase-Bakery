@@ -41,6 +41,12 @@ public partial class PrivatePickupModel(
 
     public List<Product> AllProducts { get; private set; } = [];
 
+    /// <summary>What the email says until she changes it.</summary>
+    public static EmailWordsInput Usual => new()
+    {
+        Subject = PrivatePickupInvite.Subject, Headline = PrivatePickupInvite.Headline, Body = PrivatePickupInvite.Message, Ending = PrivatePickupInvite.Ending
+    };
+
     public class InviteInput
     {
         [Required(ErrorMessage = "Enter their name.")]
@@ -52,25 +58,7 @@ public partial class PrivatePickupModel(
         [StringLength(254)]
         public string? Email { get; set; }
 
-        [StringLength(200)]
-        public string? Subject { get; set; } = PrivatePickupInvite.Subject;
-
-        [StringLength(200)]
-        public string? Headline { get; set; } = PrivatePickupInvite.Headline;
-
-        [StringLength(4000)]
-        public string? Body { get; set; } = PrivatePickupInvite.Message;
-
-        [StringLength(1000)]
-        public string? Ending { get; set; } = PrivatePickupInvite.Ending;
-
-        [StringLength(PhoneNoticeLimits.Title)]
-        public string? PhoneTitle { get; set; }
-
-        [StringLength(PhoneNoticeLimits.Text)]
-        public string? PhoneText { get; set; }
-
-        public bool AlsoPhones { get; set; } = true;
+        public EmailWordsInput Words { get; set; } = Usual;
     }
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
@@ -93,13 +81,16 @@ public partial class PrivatePickupModel(
         {
             Name = request.Name,
             Email = request.Email,
-            Subject = request.EmailSubject ?? PrivatePickupInvite.Subject,
-            Headline = request.EmailHeadline ?? PrivatePickupInvite.Headline,
-            Body = request.EmailBody ?? PrivatePickupInvite.Message,
-            Ending = request.EmailEnding ?? PrivatePickupInvite.Ending,
-            PhoneTitle = request.PhoneTitle,
-            PhoneText = request.PhoneText,
-            AlsoPhones = request.AlsoPhones
+            Words = new EmailWordsInput
+            {
+                Subject = request.EmailSubject ?? PrivatePickupInvite.Subject,
+                Headline = request.EmailHeadline ?? PrivatePickupInvite.Headline,
+                Body = request.EmailBody ?? PrivatePickupInvite.Message,
+                Ending = request.EmailEnding ?? PrivatePickupInvite.Ending,
+                PhoneTitle = request.PhoneTitle,
+                PhoneText = request.PhoneText,
+                AlsoPhones = request.AlsoPhones
+            }
         };
         return Page();
     }
@@ -190,13 +181,13 @@ public partial class PrivatePickupModel(
         request.Email = email;
         // The owner typed the address and the page told her it has an account, so it shows up there too.
         request.CustomerId = await db.Users.Where(u => u.NormalizedEmail == key).Select(u => u.Id).FirstOrDefaultAsync(cancellationToken);
-        request.EmailSubject = Input.Subject.TrimToNull();
-        request.EmailHeadline = Input.Headline.TrimToNull();
-        request.EmailBody = Input.Body.TrimToNull();
-        request.EmailEnding = Input.Ending.TrimToNull();
-        request.PhoneTitle = Input.PhoneTitle.TrimToNull();
-        request.PhoneText = Input.PhoneText.TrimToNull();
-        request.AlsoPhones = Input.AlsoPhones;
+        request.EmailSubject = Input.Words.Subject.TrimToNull();
+        request.EmailHeadline = Input.Words.Headline.TrimToNull();
+        request.EmailBody = Input.Words.Body.TrimToNull();
+        request.EmailEnding = Input.Words.Ending.TrimToNull();
+        request.PhoneTitle = Input.Words.PhoneTitle.TrimToNull();
+        request.PhoneText = Input.Words.PhoneText.TrimToNull();
+        request.AlsoPhones = Input.Words.AlsoPhones;
     }
 
     private async Task LoadAsync(CancellationToken cancellationToken)

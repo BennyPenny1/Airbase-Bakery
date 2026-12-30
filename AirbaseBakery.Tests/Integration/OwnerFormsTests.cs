@@ -128,9 +128,9 @@ public class OwnerFormsTests
             new Dictionary<string, string>
             {
                 ["Compose.Audience"] = CampaignAudiences.Subscribers,
-                ["Compose.Subject"] = "My own subject",
-                ["Compose.Headline"] = "My own heading",
-                ["Compose.MessageBody"] = "My own words.",
+                ["Compose.Words.Subject"] = "My own subject",
+                ["Compose.Words.Headline"] = "My own heading",
+                ["Compose.Words.Body"] = "My own words.",
                 ["Compose.CtaLabel"] = "My button",
                 ["Compose.TestRecipient"] = "me@example.com"
             },

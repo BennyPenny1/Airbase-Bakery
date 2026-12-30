@@ -301,7 +301,7 @@ public class LaunchAuditTests
 
         using HttpResponseMessage response = await owner.PostFormAsync("/Owner/Emails", new Dictionary<string, string>
         {
-            ["Compose.Subject"] = "Open!", ["Compose.Headline"] = "Open!", ["Compose.MessageBody"] = "Orders are now open.",
+            ["Compose.Words.Subject"] = "Open!", ["Compose.Words.Headline"] = "Open!", ["Compose.Words.Body"] = "Orders are now open.",
             ["Compose.Audience"] = CampaignAudiences.Subscribers, ["Compose.PickupDayId"] = dayId.ToString()
         }, "/Owner/Emails?handler=SendCampaign");
 

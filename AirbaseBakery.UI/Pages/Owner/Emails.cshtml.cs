@@ -64,22 +64,7 @@ public class EmailsModel(
 
         public int? PickupDayId { get; set; }
 
-        [Required(ErrorMessage = "Enter a subject line.")]
-        [StringLength(200)]
-        public string Subject { get; set; } = string.Empty;
-
-        [StringLength(200)]
-        public string? Headline { get; set; }
-
-        [Required(ErrorMessage = "Write a message.")]
-        [StringLength(5000)]
-        public string MessageBody { get; set; } = string.Empty;
-
-        [StringLength(PhoneNoticeLimits.Title)]
-        public string? PhoneTitle { get; set; }
-
-        [StringLength(PhoneNoticeLimits.Text)]
-        public string? PhoneText { get; set => field = value?.ReplaceLineEndings("\n"); } // the box counts a line break as one
+        public EmailWordsInput Words { get; set; } = new();
 
         [StringLength(64)]
         public string? SelectedHeroImage { get; set; }
@@ -91,7 +76,6 @@ public class EmailsModel(
 
         public bool IncludeMenu { get; set; } = true;
         public bool IncludePickupInfo { get; set; } = true;
-        public bool AlsoPhones { get; set; } = true;
 
         [EmailAddress]
         public string? TestRecipient { get; set; }
@@ -108,14 +92,7 @@ public class EmailsModel(
         public string? Name { get; set; }
     }
 
-    /// <summary>The sample picked in the dropdown; it stays picked after sending one.</summary>
-    public EmailSample ChosenSample { get; private set; } = EmailSamples.All[0];
-
-    public Task OnGetAsync(int? pickupDayId = null, string? audience = null, string? sample = null)
-    {
-        ChosenSample = EmailSamples.All.FirstOrDefault(s => s.Key == sample) ?? ChosenSample;
-        return StartEmailAsync(pickupDayId, audience);
-    }
+    public Task OnGetAsync(int? pickupDayId = null, string? audience = null) => StartEmailAsync(pickupDayId, audience);
 
     private async Task StartEmailAsync(int? pickupDayId = null, string? audience = null)
     {
@@ -131,9 +108,7 @@ public class EmailsModel(
         PickupDaySnapshot? chosen = UpcomingPickups.FirstOrDefault(p => p.PickupDay.Id == pickupDayId);
         Compose.PickupDayId = chosen?.PickupDay.Id;
         SuggestedText suggested = Suggest(Compose.Audience, chosen);
-        Compose.Subject = suggested.Subject;
-        Compose.Headline = suggested.Headline;
-        Compose.MessageBody = suggested.Body;
+        (Compose.Words.Subject, Compose.Words.Headline, Compose.Words.Body) = (suggested.Subject, suggested.Headline, suggested.Body);
         Compose.CtaLabel = suggested.Cta;
     }
 
@@ -146,7 +121,7 @@ public class EmailsModel(
         ModelState.Clear();
         TryValidateModel(Compose, nameof(Compose));
         await LoadAsync();
-        RequirePickupForPaidCustomers();
+        CheckCompose();
 
         string recipient = string.IsNullOrWhiteSpace(Compose.TestRecipient)
             ? OwnerEmail
@@ -183,7 +158,7 @@ public class EmailsModel(
         ModelState.Clear();
         TryValidateModel(Compose, nameof(Compose));
         await LoadAsync();
-        RequirePickupForPaidCustomers();
+        CheckCompose();
         if (ModelState.IsValid && await broadcast.WhyNotAsync(BuildDraft()) is { } why)
         {
             ModelState.AddModelError("Compose.PickupDayId", $"It can't go out yet, because {why}.");
@@ -258,7 +233,7 @@ public class EmailsModel(
             TempData.Error(message);
         }
 
-        return RedirectToPage(null, null, new { sample = key }, "samples");
+        return RedirectToPage(null, null, null, "samples");
     }
 
     public async Task<IActionResult> OnPostAddSubscriberAsync()
@@ -309,8 +284,19 @@ public class EmailsModel(
         ? inbox
         : User.Email() ?? string.Empty;
 
-    private void RequirePickupForPaidCustomers()
+    /// <summary>What it can't go out without.</summary>
+    private void CheckCompose()
     {
+        if (string.IsNullOrWhiteSpace(Compose.Words.Subject))
+        {
+            ModelState.AddModelError("Compose.Words.Subject", "Enter a subject line.");
+        }
+
+        if (string.IsNullOrWhiteSpace(Compose.Words.Body))
+        {
+            ModelState.AddModelError("Compose.Words.Body", "Write a message.");
+        }
+
         if (Compose.Audience == CampaignAudiences.PaidCustomers &&
             UpcomingPickups.All(p => p.PickupDay.Id != Compose.PickupDayId))
         {
@@ -319,18 +305,19 @@ public class EmailsModel(
     }
 
     private EmailDraft BuildDraft() => new(
-        Subject: Compose.Subject?.Trim() ?? string.Empty,
-        Headline: Compose.Headline.TrimToNull() ?? Compose.Subject?.Trim() ?? string.Empty,
-        MessageBody: Compose.MessageBody?.Trim() ?? string.Empty,
+        Subject: Compose.Words.Subject?.Trim() ?? string.Empty,
+        Headline: Compose.Words.Headline.TrimToNull() ?? Compose.Words.Subject?.Trim() ?? string.Empty,
+        MessageBody: Compose.Words.Body?.Trim() ?? string.Empty,
         PickupDayId: Compose.PickupDayId,
         HeroImagePath: Compose.SelectedHeroImage.TrimToNull(),
         CtaLabel: Compose.CtaLabel.TrimToNull(),
         IncludeMenu: Compose.IncludeMenu,
         IncludePickupInfo: Compose.IncludePickupInfo,
         Audience: Compose.Audience,
-        AlsoPhones: Compose.AlsoPhones,
-        PhoneTitle: Compose.PhoneTitle.TrimToNull(),
-        PhoneText: Compose.PhoneText.TrimToNull());
+        AlsoPhones: Compose.Words.AlsoPhones,
+        PhoneTitle: Compose.Words.PhoneTitle.TrimToNull(),
+        PhoneText: Compose.Words.PhoneText.TrimToNull(),
+        Ending: Compose.Words.Ending.TrimToNull());
 
     /// <summary>Keeps an uploaded photo as the chosen one, so it is still there if the page comes back.</summary>
     private async Task SaveHeroUploadAsync()

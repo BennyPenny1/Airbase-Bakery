@@ -24,7 +24,8 @@ public sealed record EmailDraft(
     PromoCode? Promo = null,
     IReadOnlyList<Product>? PromoBakes = null,
     string? PhoneTitle = null,
-    string? PhoneText = null)
+    string? PhoneText = null,
+    string? Ending = null)
 {
     /// <summary>The button when nothing can be ordered from the shop. It goes to the custom order form instead.</summary>
     public const string RequestLabel = "Send me a request";
@@ -335,7 +336,7 @@ public class PickupBroadcastService(
         if (latest is not null && latest.Status != CampaignStatuses.Failed && (latest.RecipientCount > 0 || latest.PhoneCount > 0) &&
             clock.GetUtcNow() - latest.CreatedAt < JustNow &&
             (latest.Subject, latest.MessageBody, latest.Audience, latest.PickupDayId) == (draft.Subject.Trim(), draft.MessageBody.Trim(), draft.Audience, draft.PickupDayId) &&
-            (latest.Headline, latest.CtaLabel, latest.IncludeMenu, latest.IncludePickupInfo) == (draft.Headline.TrimToNull(), draft.ActionLabel, draft.ShowMenu, draft.IncludePickupInfo))
+            (latest.Headline, latest.Ending, latest.CtaLabel, latest.IncludeMenu, latest.IncludePickupInfo) == (draft.Headline.TrimToNull(), draft.Ending.TrimToNull(), draft.ActionLabel, draft.ShowMenu, draft.IncludePickupInfo))
         {
             return new CampaignSendResult(latest, true, true);
         }
@@ -350,6 +351,7 @@ public class PickupBroadcastService(
             Subject = draft.Subject.Trim(),
             Headline = string.IsNullOrWhiteSpace(draft.Headline) ? null : draft.Headline.Trim(),
             MessageBody = draft.MessageBody.Trim(),
+            Ending = draft.Ending.TrimToNull(),
             PhoneTitle = draft.PhoneTitle.TrimToNull(),
             PhoneText = draft.PhoneText.TrimToNull(),
             HeroImagePath = string.IsNullOrWhiteSpace(draft.HeroImagePath) ? null : draft.HeroImagePath.Trim(),
@@ -435,7 +437,7 @@ public class PickupBroadcastService(
 
         var draft = new EmailDraft(
             campaign.Subject, campaign.Headline ?? campaign.Subject, campaign.MessageBody, campaign.PickupDayId, campaign.HeroImagePath,
-            campaign.CtaLabel, campaign.IncludeMenu, campaign.IncludePickupInfo, campaign.Audience, SeasonKey: campaign.SeasonKey);
+            campaign.CtaLabel, campaign.IncludeMenu, campaign.IncludePickupInfo, campaign.Audience, SeasonKey: campaign.SeasonKey, Ending: campaign.Ending);
         if (campaign.SeasonKey is not null)
         {
             if ((await calendar.GetSeasonsAsync(cancellationToken)).On(calendar.Today)?.Key != campaign.SeasonKey)
@@ -677,6 +679,10 @@ public class PickupBroadcastService(
         body.Append(draft.Promo is { } promo
             ? CustomerEmails.PromoBlock(promo, draft.PromoBakes ?? [], recipient.ActionUrl, draft.ActionLabel)
             : EmailLayout.Button(recipient.ActionUrl, draft.ActionLabel));
+        if (!string.IsNullOrWhiteSpace(draft.Ending))
+        {
+            body.Append(EmailLayout.Paragraph(draft.Ending));
+        }
 
         string? footer = recipient.UnsubscribeUrl is not null
             ? "You're receiving this email because you signed up for news and offers from Airbase Bakery.<br/>" + EmailLayout.Link(recipient.UnsubscribeUrl, "Unsubscribe")
@@ -781,6 +787,12 @@ public class PickupBroadcastService(
 
         lines.Add($"{draft.ActionLabel}: {recipient.ActionUrl}");
         lines.Add(string.Empty);
+        if (!string.IsNullOrWhiteSpace(draft.Ending))
+        {
+            lines.Add(draft.Ending);
+            lines.Add(string.Empty);
+        }
+
         if (recipient.UnsubscribeUrl is not null)
         {
             lines.Add($"Unsubscribe: {recipient.UnsubscribeUrl}");

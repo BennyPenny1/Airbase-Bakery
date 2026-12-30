@@ -5,6 +5,11 @@
     bool editing = Model.Edit is not null;
     string saveText = editing ? "Save changes" : "Create promo";
     ViewData["Title"] = "Promos";
+    ViewData["EmailWords"] = new EmailWordsOptions
+    {
+        Usual = new EmailWordsInput { Headline = AirbaseBakery.Core.Services.CustomerEmails.UsualPromoHeading },
+        Parts = [("Name", null), ("Code", null), ("Discount", null), ("Expiry", "the last day it works")]
+    };
     ViewData["OwnerSubtitle"] = "Money off, free gifts and buy-some-get-one-free. Customers type the code in their cart, and each customer gets one per pickup date.";
 }
 <partial name="_OwnerNav"/>
@@ -111,25 +116,15 @@
         @if (Model.CanEmail)
         {
             <div id="promo-email-fields" class="mt-4 pt-4 border-top" hidden="@(!Model.Input.SendEmail)">
-                <details open="@(Model.KeepEmailText || Model.HasError("EmailSubject", "EmailBody", "PhoneTitle", "PhoneText"))">
+                <details open="@(Model.KeepEmailText || Model.HasError("Words.Subject", "Words.Headline", "Words.Body", "Words.Ending", "Words.PhoneTitle", "Words.PhoneText"))">
                     <summary class="fw-semibold">See or change what they get</summary>
                     <div class="row g-4 pt-3">
-                        <div class="col-lg-6">
-                            <div class="mb-3">
-                                <label class="form-label" asp-for="Input.EmailSubject" for="promo-email-subject">Subject</label>
-                                <input class="form-control" asp-for="Input.EmailSubject" id="promo-email-subject" maxlength="200"/>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label" asp-for="Input.EmailHeadline" for="promo-email-headline">Big heading</label>
-                                <input class="form-control" asp-for="Input.EmailHeadline" id="promo-email-headline" maxlength="200"/>
-                            </div>
-                            <label class="form-label" asp-for="Input.EmailBody" for="promo-email-body">Message</label>
-                            <textarea class="form-control" asp-for="Input.EmailBody" id="promo-email-body" rows="10" maxlength="4000"></textarea>
-                            <div class="form-text">The parts in {{ }} fill themselves in: {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} (the last day it works).</div>
-                            <button class="btn btn-outline-primary btn-sm mt-3" type="submit" asp-page-handler="SendTest">Send me a test first</button>
+                        <div class="col-lg-6 d-flex flex-column">
+                            <partial name="_EmailWords" for="Input.Words"/>
+                            <button class="btn btn-outline-primary btn-sm mt-3 align-self-start" type="submit" asp-page-handler="SendTest">Send me a test first</button>
                         </div>
                         <div class="col-lg-6">
-                            <partial name="_EmailPreview" model='new PhoneWords("Input", Model.Input.PhoneTitle, Model.Input.PhoneText, Model.Input.AlsoPhones)'/>
+                            <partial name="_EmailPreview" for="Input.Words"/>
                         </div>
                     </div>
                 </details>
@@ -244,7 +239,7 @@
         today = Format.Iso(Model.Today),
         saveText,
         editing,
-        keepEmail = Model.KeepEmailText || !ViewData.ModelState.IsValid || Model.Input.EmailSubject is not null,
+        keepEmail = Model.KeepEmailText || !ViewData.ModelState.IsValid || Model.Input.Words.Subject is not null,
         recipients = Model.SelectedRecipients
     })</script>
     <script src="~/js/offer-fields.js" asp-append-version="true" defer></script>

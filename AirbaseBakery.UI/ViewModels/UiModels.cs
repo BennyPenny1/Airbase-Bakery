@@ -35,11 +35,6 @@ public sealed record PageTab(string Text, string? Url, bool IsCurrent, int Count
 /// <param name="Action">A button beside the heading.</param>
 public sealed record AccountHeader(string Current, (string Text, string? Url)? Action = null);
 
-/// <summary>The owner's own words for a phone notification, for <c>_EmailPreview</c>.</summary>
-/// <param name="Prefix">The form's input, such as "Input".</param>
-/// <param name="IsOn">Whether it is also shown on phones.</param>
-public sealed record PhoneWords(string Prefix, string? Title, string? Text, bool IsOn);
-
 /// <summary>A color to pick or type, for <c>_ColorPicker</c>.</summary>
 /// <param name="Name">The form field that gets the code, such as <c>#1B2F4B</c>.</param>
 /// <param name="Label">What it colors, such as "Text color". It is also the pop-up's heading.</param>

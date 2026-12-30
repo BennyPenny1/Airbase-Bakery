@@ -79,12 +79,13 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 
 ## Who gets which message
 
-`PickupBroadcastService`, `PromoMailing`, `SeasonMessages`, `DateAnnouncements`, `PhoneNotices`
+`PickupBroadcastService`, `PromoMailing`, `SeasonMessages`, `DateAnnouncements`, `AutomaticEmails`, `PhoneNotices`
 
 - **News and offers** (new pickup dates, seasons, promos for everyone) go only to people who signed up, by email, on their phone, or both. Having an account isn't signing up, though the switch starts on when someone creates one.
 - **Just for one person** (their orders, messages from the owner, promos they were picked for) goes to them whether or not they signed up. The one exception: pressing Unsubscribe in an email also stops picked promos.
 - Phone notifications need the site on the phone's home screen.
 - What a phone shows follows the email's big heading and message, or for a promo its heading and the offer in short. The owner can write her own title and text for each one, or not show it on phones at all. Season messages start as email only, and then people who chose only their phone don't get them.
+- The owner can change the friendly words of the emails about orders, requests and messages (Notifications, Every email customers get): the big heading, the message under the greeting and the one at the bottom. Blank is the usual words. She can't change the subject or a fact: when and where, bakes and prices, the code, the day to pay by, the cancel rule, what happens to their money. Account emails and her own can't be changed at all.
 - A new date is announced once, when it is on the website and can be ordered from. If it can't be then, the owner has to save it again later.
 - A season's message goes once a season: after 9 AM once something can be ordered, right away when turned on during the season, or with Send anyway.
 - A promo's email goes after 9 AM on its day, once something can be ordered. Saved on a day it already runs, it goes right away.

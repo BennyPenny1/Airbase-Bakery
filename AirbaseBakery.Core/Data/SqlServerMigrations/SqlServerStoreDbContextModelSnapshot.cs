@@ -489,6 +489,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("Ending")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("ErrorSummary")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -586,6 +590,29 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.HasIndex("EmailCampaignId");
 
                     b.ToTable("EmailCampaignDelivery");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.EmailWords", b =>
+                {
+                    b.Property<string>("EmailKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Ending")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Headline")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("EmailKey");
+
+                    b.ToTable("EmailWords");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.LoyaltyEntry", b =>
@@ -1495,6 +1522,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
+                    b.Property<string>("EmailEnding")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("EmailHeadline")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -1874,6 +1905,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<string>("Body")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Ending")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("Headline")
                         .HasMaxLength(200)

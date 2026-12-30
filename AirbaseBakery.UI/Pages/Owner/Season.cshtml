@@ -5,6 +5,10 @@
 @{
     Season season = Model.Season;
     ViewData["Title"] = season.Name;
+    ViewData["EmailWords"] = new EmailWordsOptions
+    {
+        Usual = new EmailWordsInput { Subject = Model.Season.Subject, Headline = Model.Season.Greeting, Body = Model.Season.Message }
+    };
     ViewData["OwnerBackUrl"] = Url.Page("/Owner/Seasons");
     ViewData["OwnerBackText"] = "Back to seasons";
 }
@@ -124,21 +128,8 @@
             </div>
             <div id="season-message" class="season-row__body" hidden="@(!Model.Input.MessageOn)">
                 <div class="season-message">
-                    <div class="mb-3">
-                        <label class="form-label" asp-for="Input.Subject">Subject</label>
-                        <input class="form-control" asp-for="Input.Subject" maxlength="200"/>
-                        <span asp-validation-for="Input.Subject" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label" asp-for="Input.Headline">Big heading</label>
-                        <input class="form-control" asp-for="Input.Headline" maxlength="200"/>
-                    </div>
-                    <div class="season-message__body mb-3">
-                        <label class="form-label" asp-for="Input.Body">Message</label>
-                        <textarea class="form-control" asp-for="Input.Body" rows="10" maxlength="4000"></textarea>
-                        <span asp-validation-for="Input.Body" class="text-danger small"></span>
-                    </div>
-                    <div class="d-flex flex-wrap gap-2">
+                    <partial name="_EmailWords" for="Input.Words"/>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
                     <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="SendTest" formnovalidate>Send me a test</button>
                     @if (Model.State == SeasonMessageState.WaitingForPickup)
                     {
@@ -148,7 +139,7 @@
                     </div>
                 </div>
                 <div>
-                    <partial name="_EmailPreview" model='new PhoneWords("Input", Model.Input.PhoneTitle, Model.Input.PhoneText, Model.Input.AlsoPhones)'/>
+                    <partial name="_EmailPreview" for="Input.Words"/>
                 </div>
             </div>
         </section>

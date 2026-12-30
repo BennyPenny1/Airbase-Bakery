@@ -55,6 +55,7 @@ public sealed class SeasonMessages(
         message.Subject = Own(words.Subject, season.Subject);
         message.Headline = Own(words.Headline, season.Greeting);
         message.Body = Own(words.Body, season.Message);
+        message.Ending = words.Ending.TrimToNull();
         (message.PhoneTitle, message.PhoneText, message.AlsoPhones) = (words.PhoneTitle.TrimToNull(), words.PhoneText.TrimToNull(), words.AlsoPhones);
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -74,7 +75,8 @@ public sealed class SeasonMessages(
         Promo: promo,
         PromoBakes: bakes,
         PhoneTitle: words.PhoneTitle.TrimToNull(),
-        PhoneText: words.PhoneText.TrimToNull());
+        PhoneText: words.PhoneText.TrimToNull(),
+        Ending: words.Ending.TrimToNull());
 
     /// <summary>Where each season's message stands.</summary>
     public async Task<Dictionary<string, SeasonMessageState>> StatesAsync(CancellationToken cancellationToken = default)

@@ -134,22 +134,7 @@ public class PromosModel(
 
         public bool SendEmail { get; set; }
 
-        [StringLength(200)]
-        public string? EmailSubject { get; set; }
-
-        [StringLength(200)]
-        public string? EmailHeadline { get; set; } = CustomerEmails.UsualPromoHeading;
-
-        [StringLength(4000)]
-        public string? EmailBody { get; set; }
-
-        [StringLength(PhoneNoticeLimits.Title)]
-        public string? PhoneTitle { get; set; }
-
-        [StringLength(PhoneNoticeLimits.Text)]
-        public string? PhoneText { get; set => field = value?.ReplaceLineEndings("\n"); } // the box counts a line break as one
-
-        public bool AlsoPhones { get; set; } = true;
+        public EmailWordsInput Words { get; set; } = new() { Headline = CustomerEmails.UsualPromoHeading };
     }
 
     public async Task<IActionResult> OnGetAsync()
@@ -212,12 +197,13 @@ public class PromosModel(
             StartsOn = promo.StartsOn,
             ExpiresOn = promo.ExpiresOn,
             SendEmail = promo.EmailOn is not null,
-            EmailSubject = promo.EmailOn is null ? null : promo.EmailSubject,
-            EmailHeadline = (promo.EmailOn is null ? null : promo.EmailHeadline) ?? CustomerEmails.UsualPromoHeading,
-            EmailBody = promo.EmailOn is null ? null : promo.EmailBody,
-            PhoneTitle = promo.EmailOn is null ? null : promo.PhoneTitle,
-            PhoneText = promo.EmailOn is null ? null : promo.PhoneText,
-            AlsoPhones = promo.EmailOn is null || promo.AlsoPhones,
+            Words = promo.EmailOn is null
+                ? new EmailWordsInput { Headline = CustomerEmails.UsualPromoHeading }
+                : new EmailWordsInput
+                {
+                    Subject = promo.EmailSubject, Headline = promo.EmailHeadline ?? CustomerEmails.UsualPromoHeading, Body = promo.EmailBody, Ending = promo.EmailEnding,
+                    PhoneTitle = promo.PhoneTitle, PhoneText = promo.PhoneText, AlsoPhones = promo.AlsoPhones
+                },
             RecipientUserIds = promo.Recipients.Where(r => r.UserId is not null).Select(r => r.UserId!).ToList()
         };
         Input.Read(promo);
@@ -300,9 +286,9 @@ public class PromosModel(
         {
             bool wanted = Input.SendEmail && !(promo.ExpiresOn < Today);
             (promo.EmailSubject, promo.EmailBody) = wanted ? EmailText(promo) : (null, null);
-            promo.EmailHeadline = wanted ? OwnHeading : null;
-            promo.AlsoPhones = Input.AlsoPhones;
-            (promo.PhoneTitle, promo.PhoneText) = wanted ? (Input.PhoneTitle.TrimToNull(), Input.PhoneText.TrimToNull()) : (null, null);
+            (promo.EmailHeadline, promo.EmailEnding) = wanted ? (OwnHeading, Input.Words.Ending.TrimToNull()) : (null, null);
+            promo.AlsoPhones = Input.Words.AlsoPhones;
+            (promo.PhoneTitle, promo.PhoneText) = wanted ? (Input.Words.PhoneTitle.TrimToNull(), Input.Words.PhoneText.TrimToNull()) : (null, null);
             // Until something can be ordered it waits for the morning one can be, like any other promo email.
             sendNow = wanted && promo.IsActive && !(promo.StartsOn > Today) && await shop.IsTakingOrdersAsync(cancellationToken);
             promo.EmailOn = !wanted || sendNow ? null : promo.StartsOn > Today ? promo.StartsOn : Today;
@@ -417,7 +403,7 @@ public class PromosModel(
         {
             var promo = new PromoCode { Code = (Input.Code ?? string.Empty).Trim().ToUpperInvariant() };
             await SetOfferAsync(promo);
-            promo.EmailHeadline = OwnHeading;
+            (promo.EmailHeadline, promo.EmailEnding) = (OwnHeading, Input.Words.Ending.TrimToNull());
             (string subject, string body) = EmailText(promo);
             string inbox = emailOptions.Value.Owner is { Length: > 0 } owner ? owner : User.Identity?.Name ?? string.Empty;
             PromoEmailResult result = await notifications.SendPromoEmailAsync(
@@ -454,8 +440,8 @@ public class PromosModel(
 
         var promo = new PromoCode { Code = (Input.Code ?? string.Empty).Trim().ToUpperInvariant() };
         await SetOfferAsync(promo);
-        promo.EmailHeadline = OwnHeading;
-        (promo.PhoneTitle, promo.PhoneText) = (Input.PhoneTitle.TrimToNull(), Input.PhoneText.TrimToNull());
+        (promo.EmailHeadline, promo.EmailEnding) = (OwnHeading, Input.Words.Ending.TrimToNull());
+        (promo.PhoneTitle, promo.PhoneText) = (Input.Words.PhoneTitle.TrimToNull(), Input.Words.PhoneText.TrimToNull());
         (string subject, string body) = EmailText(promo);
         return new JsonResult(await notifications.PreviewPromoAsync(promo, subject, body, SearchEngineController.Origin(Request), cancellationToken));
     }
@@ -507,15 +493,15 @@ public class PromosModel(
         promo.IsRestrictedToRecipients = Input.RecipientUserIds.Count > 0;
     }
 
-    private string? OwnHeading => Input.EmailHeadline.TrimToNull() is { } own && own != CustomerEmails.UsualPromoHeading ? own : null;
+    private string? OwnHeading => Input.Words.Headline.TrimToNull() is { } own && own != CustomerEmails.UsualPromoHeading ? own : null;
 
     private (string Subject, string Body) EmailText(PromoCode promo) => (
-        string.IsNullOrWhiteSpace(Input.EmailSubject)
+        string.IsNullOrWhiteSpace(Input.Words.Subject)
             ? promo.IsRestrictedToRecipients ? DefaultIndividualSubject : DefaultEveryoneSubject
-            : Input.EmailSubject.Trim(),
-        string.IsNullOrWhiteSpace(Input.EmailBody)
+            : Input.Words.Subject.Trim(),
+        string.IsNullOrWhiteSpace(Input.Words.Body)
             ? DefaultBody(promo)
-            : Input.EmailBody.Trim());
+            : Input.Words.Body.Trim());
 
     private static string DefaultBody(PromoCode promo) =>
         promo.Kind != PromoKinds.Percent || promo.BakeIds.Count > 0 ? OfferEveryoneBody

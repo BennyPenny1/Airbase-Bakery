@@ -20,15 +20,19 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
 
     public static readonly IReadOnlyList<EmailSample> All =
     [
-        new("announcement", "Pickup announcement", "You send it from here, or when you add a pickup date"),
-        new("paid-customers", "Update for paid customers", "You send it for one pickup date from this page"),
+        // Those whose words she can change here first, in the order a customer would get them.
         new("order-confirmed", "Order confirmed", "Right after a customer pays"),
-        new("request-received", "Request received", "Right after someone sends a request"),
         new("reminder", "Pickup reminder", "The day before pickup at 6 PM, or when the customer chose"),
+        new("pickup-changed", "Pickup details changed", "When you change the hours, place or directions of a date and choose to tell them"),
         new("message", "Message from you", "When you write to a customer"),
-        new("refund", "Refund", "When an order is cancelled or refunded"),
+        new("request-received", "Request received", "Right after someone sends a request"),
         new("custom-approved", "Request approved", "When you approve a request and set its price"),
         new("custom-declined", "Request declined", "When you decline a request"),
+        new("refund", "Refund", "When you or a customer cancels a paid order"),
+        new("cancelled", "Order cancelled, no refund", "When it was free, or the bank already gave the money back"),
+        new("refund-refused", "Refund didn't go through", "When a customer cancels but the refund fails"),
+        new("announcement", "Pickup announcement", "You send it from here, or when you add a pickup date"),
+        new("paid-customers", "Update for paid customers", "You send it for one pickup date from this page"),
         new("promo", "Promo code", "When a promo you chose to email starts"),
         new("season", "Season message", "On a season's first morning, if you turned its message on"),
         new("password-reset", "Password reset", "When a customer forgets their password")
@@ -65,6 +69,13 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
         }
 
         return (true, $"Sent the \"{chosen.Name}\" sample to {recipient}.");
+    }
+
+    /// <summary>One sample as HTML, with words that aren't saved yet. Its logo comes from the site it is shown on.</summary>
+    public async Task<string> PreviewAsync(EmailWords words, string origin, CancellationToken cancellationToken = default)
+    {
+        EmailLook look = await brand.GetLookAsync(cancellationToken) with { LogoUrl = EmailBrand.LogoPath, Words = [words] };
+        return Write(words.EmailKey, string.Empty, origin.TrimEnd('/'), look).Html!;
     }
 
     private EmailMessage Write(string key, string to, string origin, EmailLook look)
@@ -120,6 +131,12 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                     look);
             case "refund":
                 return CustomerEmails.Refunded(order, order.TotalCents, to, name, look);
+            case "cancelled":
+                return CustomerEmails.Refunded(order, 0, to, name, look);
+            case "refund-refused":
+                return CustomerEmails.RefundRefused(order, to, name, look);
+            case "pickup-changed":
+                return CustomerEmails.PickupChanged(order, to, name, SamplePlace, look);
             case "custom-approved":
                 request.OwnerResponse = "Your note to the customer appears here.";
                 request.PaymentCutoffDate = pickup.AddDays(-3);

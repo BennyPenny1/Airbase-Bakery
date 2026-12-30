@@ -50,6 +50,10 @@ public class EmailCampaign
     [MaxLength(5000)]
     public string MessageBody { get; set; } = string.Empty;
 
+    /// <summary>What it says at the bottom, under its button.</summary>
+    [MaxLength(EmailLimits.Ending)]
+    public string? Ending { get; set; }
+
     /// <summary>What it says as a phone notification, when the owner wrote that herself. Null follows the email.</summary>
     [MaxLength(PhoneNoticeLimits.Title)]
     public string? PhoneTitle { get; set; }
@@ -133,6 +137,10 @@ public class SeasonMessage
 
     [MaxLength(4000)]
     public string? Body { get; set; }
+
+    /// <summary>What it says at the bottom, under its button.</summary>
+    [MaxLength(EmailLimits.Ending)]
+    public string? Ending { get; set; }
 
     /// <summary>What it says as a phone notification, when the owner wrote that herself. Null follows the email.</summary>
     [MaxLength(PhoneNoticeLimits.Title)]

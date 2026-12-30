@@ -56,9 +56,9 @@ public class PickupDropsEmailsAndContactTests
                 ["Input.Products[1].ProductId"] = mapleId.ToString(),
                 ["Input.Products[1].Selected"] = "false",
                 ["Input.SendAnnouncement"] = "true",
-                ["Input.EmailSubject"] = "Saturday rolls are live!",
-                ["Input.EmailHeadline"] = "Fresh Saturday Bake",
-                ["Input.EmailBody"] = "Warm cinnamon rolls ready for Saturday morning pickup.",
+                ["Input.Words.Subject"] = "Saturday rolls are live!",
+                ["Input.Words.Headline"] = "Fresh Saturday Bake",
+                ["Input.Words.Body"] = "Warm cinnamon rolls ready for Saturday morning pickup.",
                 ["Input.EmailIncludeMenu"] = "true",
                 ["Input.EmailIncludePickupInfo"] = "true"
             });

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Core.Services;
 
-/// <summary>Finds the logo, colors and tagline for emails, so they match the site.</summary>
+/// <summary>Finds the logo, colors and tagline for emails, so they match the site, and the owner's own words for them.</summary>
 public sealed class EmailBrand(StoreDbContext db, IOptions<StripeOptions> site)
 {
     /// <summary>Always a PNG, because some mail apps show neither SVG nor WebP. It also keeps working in old emails after the logo changes.</summary>
@@ -19,16 +19,17 @@ public sealed class EmailBrand(StoreDbContext db, IOptions<StripeOptions> site)
             .FirstOrDefaultAsync(t => t.Id == SiteTheme.SettingsId, cancellationToken);
         SitePalette colors = SiteTheme.PaletteOf(theme);
         string tagline = await GetTaglineAsync(cancellationToken);
+        List<EmailWords> words = await db.EmailWords.AsNoTracking().ToListAsync(cancellationToken);
 
         // Mail apps load the logo from the site, so without a public address (for example on a developer's
         // computer) the email would show a broken picture.
         if (!Uri.TryCreate(site.Value.PublicOrigin, UriKind.Absolute, out Uri? origin) || origin.IsLoopback)
         {
-            return new EmailLook(null, colors, tagline);
+            return new EmailLook(null, colors, tagline) { Words = words };
         }
 
         string path = $"{LogoPath}?v={BrandArt.Version(colors, theme?.LogoImagePath)}";
-        return new EmailLook(new Uri(origin, path).AbsoluteUri, colors, tagline);
+        return new EmailLook(new Uri(origin, path).AbsoluteUri, colors, tagline) { Words = words };
     }
 
     /// <summary>A page of the site as a link for an email. Null while the site has no public address.</summary>

@@ -9,9 +9,9 @@
         var data = JSON.parse(document.getElementById("studio-data").textContent);
         var pickups = data.pickups;
         var suggestedFields = {
-            subject: document.getElementById("studio-subject"),
-            headline: document.getElementById("studio-headline"),
-            body: document.getElementById("studio-body"),
+            subject: document.getElementById("Compose_Words_Subject"),
+            headline: document.getElementById("Compose_Words_Headline"),
+            body: document.getElementById("Compose_Words_Body"),
             cta: document.getElementById("studio-cta")
         };
 
@@ -56,13 +56,6 @@
             send.disabled = forPaid ? !(chosen && chosen.hasPaidCustomers) : !data.hasSubscribers && !(toPhones && data.hasPhones);
             document.getElementById("studio-date-options").hidden = !chosen;
         }
-
-        var samplePick = document.getElementById("sample-select");
-        function showSampleWhen() {
-            document.getElementById("sample-when").textContent = samplePick.selectedOptions[0].dataset.when;
-        }
-        samplePick.addEventListener("change", showSampleWhen);
-        showSampleWhen(); // The browser may have restored another choice.
 
         form.addEventListener("change", function (e) {
             if (e.target.id === "studio-pickup-select" || e.target.name === "Compose.Audience") {

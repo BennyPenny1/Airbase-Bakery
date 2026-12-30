@@ -40,6 +40,7 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<PickupReminderChoice> PickupReminderChoices => Set<PickupReminderChoice>();
     public DbSet<SentReminder> SentReminders => Set<SentReminder>();
     public DbSet<SeasonMessage> SeasonMessages => Set<SeasonMessage>();
+    public DbSet<EmailWords> EmailWords => Set<EmailWords>();
     public DbSet<SeasonShift> SeasonShifts => Set<SeasonShift>();
     public DbSet<EmailCampaign> EmailCampaigns => Set<EmailCampaign>();
     public DbSet<Conversation> Conversations => Set<Conversation>();

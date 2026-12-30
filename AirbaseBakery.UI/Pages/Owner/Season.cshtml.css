@@ -12,16 +12,9 @@
     font-weight: 500;
 }
 
-/* The message box is as tall as the email next to it. */
-.season-message,
-.season-message__body {
+.season-message {
     display: flex;
     flex-direction: column;
-}
-
-.season-message__body,
-.season-message__body ::deep textarea {
-    flex: 1;
 }
 
 .season-dates {

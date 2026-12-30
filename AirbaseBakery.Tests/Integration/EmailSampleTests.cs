@@ -45,7 +45,7 @@ public class EmailSampleTests
             !m.Html.Contains("{{"));
 
         email.Sent.Clear();
-        (await SendSampleAsync(owner, "refund")).Location().Should().Contain("sample=refund").And.EndWith("#samples");
+        (await SendSampleAsync(owner, "refund")).Location().Should().EndWith("/Owner/Emails#samples");
         email.Sent.Should().ContainSingle().Which.Subject.Should().Contain("Refund");
     }
 
@@ -88,8 +88,8 @@ public class EmailSampleTests
                 ["Input.Code"] = "winter",
                 ["Input.DiscountType"] = "percent",
                 ["Input.Value"] = "15",
-                ["Input.EmailSubject"] = "Take {{Discount}}",
-                ["Input.EmailBody"] = "Use <b>{{Code}}</b>"
+                ["Input.Words.Subject"] = "Take {{Discount}}",
+                ["Input.Words.Body"] = "Use <b>{{Code}}</b>"
             },
             "/Owner/Promos?handler=SendTest");
 

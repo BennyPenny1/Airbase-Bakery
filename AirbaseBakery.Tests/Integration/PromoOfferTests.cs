@@ -153,7 +153,7 @@ public class PromoOfferTests
         email.Sent.Clear();
         await CreateAsync(
             ("DiscountType", "amount"), ("Value", "3"), ("Minimum", "15"), ("IsAnnounced", "true"), ("Code", "STOCKUP"),
-            ("SendEmail", "true"), ("EmailSubject", "{{Discount}}"), ("EmailBody", "Hi"));
+            ("SendEmail", "true"), ("Words.Subject", "{{Discount}}"), ("Words.Body", "Hi"));
         email.Sent.Should().Contain(m => m.To == "kim@example.com" && m.Subject == "$3 off when you spend $15");
         Text(await kim.GetStringAsync("/Catalog")).Should().Contain("Get $3 off when you spend $15");
         await kim.AddToCartAsync(roll, 2);
@@ -178,7 +178,7 @@ public class PromoOfferTests
             await db.SaveChangesAsync();
         });
 
-        await CreateAsync(("Code", "ROLLS10"), ("DiscountType", "percent"), ("Value", "10"), ("SendEmail", "true"), ("EmailSubject", "Hi"), ("EmailBody", "Hi"));
+        await CreateAsync(("Code", "ROLLS10"), ("DiscountType", "percent"), ("Value", "10"), ("SendEmail", "true"), ("Words.Subject", "Hi"), ("Words.Body", "Hi"));
 
         PromoCode promo = await factory.QueryDbAsync(db => db.PromoCodes.Include(p => p.EmailDeliveries).SingleAsync());
         promo.EmailOn.Should().NotBeNull();
@@ -212,7 +212,7 @@ public class PromoOfferTests
             ("Steps.Index", "0"), ("Steps[0].Off", "4"), ("Steps[0].Spend", "20"),
             ("DiscountType", "amount"), ("Value", "2"), ("Minimum", "10"), ("IsAnnounced", "true"), ("Code", "15BACK"),
         ];
-        await CreateAsync([.. steps, ("SendEmail", "true"), ("EmailSubject", "{{Discount}}"), ("EmailBody", "Hi")]);
+        await CreateAsync([.. steps, ("SendEmail", "true"), ("Words.Subject", "{{Discount}}"), ("Words.Body", "Hi")]);
         email.Sent.Should().ContainSingle(m => m.To == "kim@example.com" && m.Subject == "Up to $4 off").Which.PlainText.Should().Contain("Spend $10, get $2 off. Spend $20, get $4 off.");
         Text(await kim.GetStringAsync("/Catalog")).Should().Contain("Get up to $4 off").And.Contain("Spend $10 or more.").And.NotContain("Spend $20");
         Text(await owner.GetStringAsync("/Owner/Promos")).Should().Contain("Spend $20, get $4 off.");

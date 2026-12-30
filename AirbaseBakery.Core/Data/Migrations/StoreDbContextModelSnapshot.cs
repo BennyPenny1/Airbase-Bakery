@@ -463,6 +463,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Ending")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ErrorSummary")
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
@@ -558,6 +562,29 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.HasIndex("EmailCampaignId");
 
                     b.ToTable("EmailCampaignDelivery");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.EmailWords", b =>
+                {
+                    b.Property<string>("EmailKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Ending")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Headline")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("EmailKey");
+
+                    b.ToTable("EmailWords");
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.LoyaltyEntry", b =>
@@ -1433,6 +1460,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EmailEnding")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("EmailHeadline")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
@@ -1797,6 +1828,10 @@ namespace AirbaseBakery.Core.Data.Migrations
 
                     b.Property<string>("Body")
                         .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Ending")
+                        .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Headline")
