@@ -76,7 +76,7 @@ public class PrivatePickupMinimumTests
     public async Task EveryRequestFollowsEachBakesSmallestOrder()
     {
         var mail = new FakeEmail();
-        using var factory = new StoreFactory(emailDelivery: mail);
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Email:Owner"] = "bakery@example.com" }, emailDelivery: mail);
         int tray = await factory.SeedProductAsync("Tray roll", 300, minimumQuantity: 4, quantityStep: 2);
         (await (await factory.CreateCustomerBrowserAsync()).GetStringAsync(Form)).Should().Contain("minimum 4").And.Contain("data-smallest=\"4\"");
 

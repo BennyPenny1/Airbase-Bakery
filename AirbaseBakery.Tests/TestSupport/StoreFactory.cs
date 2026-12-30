@@ -76,12 +76,17 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
         connection = databasePath is null ? new SqliteConnection(connectionString) : null;
         this.settings = new Dictionary<string, string?>
         {
-            // Web tests use local providers, even when the developer has configured real integrations.
+            // Web tests use local providers, even when the developer has configured real integrations. Every private setting is
+            // blanked here, so a test that needs one has to say so, and passes or fails the same on every computer.
             ["Database:Provider"] = "Sqlite",
             ["ConnectionStrings:Store"] = connectionString,
             ["KeyVault:Uri"] = null,
             ["DataProtection:BlobUri"] = null,
             ["Email:Provider"] = null,
+            ["Email:Owner"] = null,
+            ["Email:From"] = null,
+            ["Email:Resend:ApiKey"] = null,
+            ["Maintenance:OwnerAccessCode"] = null,
             ["Images:Provider"] = "Local",
             ["Maps:Key"] = null,
             ["Push:PublicKey"] = null,
