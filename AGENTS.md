@@ -1,5 +1,7 @@
 # Airbase Bakery — Agent Instructions
 
+Where things live in the code is in [docs/CODE.md](docs/CODE.md); settings, outside services and deployment are in [docs/SETUP.md](docs/SETUP.md). Keep details there and the README short.
+
 ## Design System (Mandatory)
 
 All visual design, typography, spacing, hairlines, color roles, and component patterns are governed by [DESIGN.md](DESIGN.md) and implemented in [AirbaseBakery.UI/wwwroot/css/tokens.css](AirbaseBakery.UI/wwwroot/css/tokens.css).
@@ -37,5 +39,5 @@ Before creating or editing any Razor Page (`.cshtml`), layout, partial, styleshe
 - Photos: use `MediaController.MediaUrl(path, width)` / `SrcSet(path)` so pages load a resized WebP, not the original.
 - **Shop pages are for customers.** The owner never sees them as an admin (`AdminModeMiddleware`), so don't add owner buttons to them. Only editing links, shown when `AdminModeMiddleware.IsEditing`, belong there.
 - **Branches:** work on `dev`, or a branch from it. Pushing `dev` only runs the tests. Pushing `main` runs them and then puts the site live, so merge to `main` only when the owner says to publish.
-- **Database:** the site is live, with real orders in it. Never edit, delete or recreate a migration that has reached `main`, and never erase the live database. Every model change is a new migration for both contexts, with a name that says what it does; the commands and rules are in [README.md](README.md#database-changes).
+- **Database:** the site is live, with real orders in it. Never edit, delete or recreate a migration that has reached `main`, and never erase the live database. Every model change is a new migration for both contexts, with a name that says what it does; the commands and rules are in [docs/CODE.md](docs/CODE.md#database-changes).
 - Verify changes with `dotnet build` and `dotnet test --filter "Category!=Live"`.
