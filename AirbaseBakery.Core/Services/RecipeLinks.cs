@@ -55,7 +55,7 @@ public static class RecipeLinks
     {
         List<string> a = read.Lines.Select(l => l.Name).Where(n => !RecipeCosts.IsWater(n)).ToList();
         List<string> b = part.Lines.Select(l => l.Name).Where(n => !RecipeCosts.IsWater(n)).ToList();
-        return b.Count > 0 && a.All(x => b.Exists(y => PlainRecipe.IsSame(x, y))) && b.All(x => a.Exists(y => PlainRecipe.IsSame(x, y)));
+        return b.Count > 0 && a.All(x => b.Exists(y => IngredientNames.IsSame(x, y))) && b.All(x => a.Exists(y => IngredientNames.IsSame(x, y)));
     }
 
     private static bool HasSameAmounts(RecipeReadPart read, int? rolls, RecipePart part)
@@ -64,7 +64,7 @@ public static class RecipeLinks
         int count = rolls ?? part.Lines.Select(l => l.PerRolls).DefaultIfEmpty(1).Max();
         foreach (RecipeReadLine line in read.Lines)
         {
-            if (part.Lines.Find(l => PlainRecipe.IsSame(l.Name, line.Name)) is not { } saved)
+            if (part.Lines.Find(l => IngredientNames.IsSame(l.Name, line.Name)) is not { } saved)
             {
                 continue;
             }

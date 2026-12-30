@@ -13,11 +13,11 @@
         }
         else
         {
-            <p class="small mb-3"><partial name="_TurnOnAi"/> to fill in the recipe from a photo. Pasting a simple one works without it.</p>
+            <p class="small mb-3"><partial name="_TurnOnAi"/> to fill in the recipe from text or a photo.</p>
         }
         <div class="recipe-prompt">
-            <textarea rows="3" aria-label="@(Model.CanReadPhotos ? "Message to the AI helper" : "Recipe")" data-recipe-text
-                      placeholder="@(Model.CanReadPhotos ? "Paste or type a recipe, add a photo, or both. Say anything that helps, like: this makes 24" : "Paste a recipe")"></textarea>
+            <textarea rows="3" aria-label="Message to the AI helper" disabled="@(!Model.CanReadPhotos)" data-recipe-text
+                      placeholder="Paste or type a recipe, add a photo, or both. Say anything that helps, like: this makes 24"></textarea>
             <p class="recipe-prompt__photo small" data-recipe-attached hidden>
                 <icon name="image" size="15"/>
                 <span class="text-truncate" data-recipe-attached-name></span>
@@ -32,8 +32,8 @@
                 {
                     <input type="file" accept="image/jpeg,image/png" aria-label="Photo of a recipe" hidden data-recipe-photo/>
                 }
-                <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 ms-auto" data-recipe-read>
-                    <span>@(Model.CanReadPhotos ? "Send" : "Fill in")</span>
+                <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 ms-auto" data-recipe-read disabled="@(!Model.CanReadPhotos)">
+                    <span>Send</span>
                     <icon name="send" size="15"/>
                 </button>
             </div>

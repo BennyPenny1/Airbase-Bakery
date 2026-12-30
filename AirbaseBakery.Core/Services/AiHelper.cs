@@ -47,7 +47,7 @@ public sealed class AiHelper(
         AiSettings? settings = await SettingsAsync(ct);
         return KeyOf(settings) is { } key
             ? await AskAsync<T>(settings!, key, instructions, material, webpPhoto, ct)
-            : throw new AiException("The AI helper isn't set up yet. Turn it on in the bake list.");
+            : throw new AiException("The AI helper isn't set up yet. Turn it on in Account settings.");
     }
 
     /// <summary>Tries the new settings, and saves them only if they work. A blank key keeps the saved one.</summary>

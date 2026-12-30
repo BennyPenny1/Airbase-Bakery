@@ -49,6 +49,12 @@
     border: var(--hairline) solid var(--color-primary);
 }
 
+/* While the AI helper is off, the box is grayed out like its buttons. */
+.recipe-prompt:has(textarea:disabled) {
+    background: transparent;
+    border-color: var(--color-border-soft);
+}
+
 .recipe-prompt:focus-within {
     outline: 2px solid var(--color-secondary);
 }

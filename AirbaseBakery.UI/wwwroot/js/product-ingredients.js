@@ -1,4 +1,4 @@
-// The recipe editor (_RecipeEditor): ingredient rows, new doughs and icings, filling them in from pasted text or a photo, and the cost box that
+// The recipe editor (_RecipeEditor): ingredient rows, new doughs and icings, filling them in with AI from text or a photo, and the cost box that
 // goes with it on a bake's page, and filling in its allergens.
 (function () {
     "use strict";
@@ -164,7 +164,7 @@
         var text = root.querySelector("[data-recipe-text]");
         var readButton = root.querySelector("[data-recipe-read]");
         var photo = root.querySelector("[data-recipe-photo]"); // only there when the AI helper is on
-        var photoButton = photo && root.querySelector("[data-recipe-photo-button]");
+        var photoButton = root.querySelector("[data-recipe-photo-button]");
         var attached = root.querySelector("[data-recipe-attached]");
         var file = null;
         var status = root.querySelector("[data-recipe-status]");
@@ -241,12 +241,10 @@
             var added = answer.parts.filter(function (part) { return !part.sameAs; });
             var count = added.reduce(function (sum, part) { return sum + part.lines.length; }, answer.lines.length);
             var linked = answer.parts.length - added.length;
-            var usedAi = photo && !answer.problem;
             var title = document.createElement("strong");
-            title.textContent = usedAi ? "Note from AI" : "Read without AI";
+            title.textContent = "Note from AI";
             var list = document.createElement("ul");
             [
-                answer.problem,
                 count > 0 && "Added " + count + (count === 1 ? " ingredient." : " ingredients."),
                 linked > 0 && "Found " + linked + (linked === 1 ? " part" : " parts") + " you already have.",
                 alsoAllergens && "The allergens and ingredients list get filled in too.",
@@ -261,7 +259,7 @@
                 list.append(item);
             });
             status.replaceChildren(title);
-            if (usedAi && answer.note) {
+            if (answer.note) {
                 var said = document.createElement("p");
                 said.textContent = "“" + answer.note + "”";
                 status.append(said);
@@ -280,13 +278,13 @@
         async function read() {
             if (reading) return;
             if (!file && !text.value.trim()) {
-                status.textContent = photo ? "Paste a recipe or add a photo first." : "Paste a recipe first.";
+                status.textContent = "Paste a recipe or add a photo first.";
                 text.focus();
                 return;
             }
             reading = true;
             readButton.disabled = true;
-            if (photoButton) photoButton.disabled = true;
+            photoButton.disabled = true;
             text.readOnly = true;
             status.textContent = "Reading…";
             var body = new FormData();
@@ -302,7 +300,7 @@
                     fill(answer);
                     text.value = "";
                     attach(null);
-                    var alsoAllergens = fillAllergens(!answer.problem);
+                    var alsoAllergens = fillAllergens();
                     showResult(answer, hadOwn, alsoAllergens);
                 } else {
                     status.textContent = answer.error || "That didn't work. Try again.";
@@ -312,11 +310,11 @@
             }
             reading = text.readOnly = false;
             readButton.disabled = false;
-            if (photoButton) photoButton.disabled = false;
+            photoButton.disabled = false;
         }
 
-        readButton.addEventListener("click", function () { read(); });
         if (photo) {
+            readButton.addEventListener("click", function () { read(); });
             photoButton.addEventListener("click", function () { photo.click(); });
             photo.addEventListener("change", function () {
                 if (photo.files[0]) attach(photo.files[0]);
@@ -438,8 +436,8 @@
             });
         });
 
-        return function (usedAi) {
-            var isNeeded = usedAi && isBlank() && !asking;
+        return function () {
+            var isNeeded = isBlank() && !asking;
             if (isNeeded) describe(askAbout());
             else refresh();
             return isNeeded;

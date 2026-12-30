@@ -10,13 +10,11 @@ namespace AirbaseBakery.Core.Services;
 /// <param name="Lines">Everything that isn't in one of the parts.</param>
 /// <param name="Skipped">Ingredients that couldn't be added, so the owner knows the recipe isn't complete.</param>
 /// <param name="Note">What the AI says about its answer, in its own words.</param>
-/// <param name="Problem">Why the AI wasn't used, when it should have been.</param>
 public sealed record RecipeRead(
     int? Rolls,
     IReadOnlyList<RecipeReadPart> Parts,
     IReadOnlyList<RecipeReadLine> Lines,
     IReadOnlyList<string> Skipped,
-    string? Problem = null,
     string? Note = null)
 {
     public bool IsEmpty => Lines.Count == 0 && Parts.Count == 0;
@@ -100,10 +98,10 @@ public sealed class RecipeReader(AiHelper ai, StoreDbContext db)
 
     private sealed record PriceAnswer(string Name, decimal? Amount, string? Unit, decimal Price);
 
-    /// <summary>Whether photos can be read. Pasted text always can.</summary>
+    /// <summary>Whether the AI helper is on. Nothing can be read without it.</summary>
     public Task<bool> IsOnAsync(CancellationToken cancellationToken = default) => ai.IsOnAsync(cancellationToken);
 
-    /// <summary>Reads a recipe from what the owner wrote, a WebP photo, or both. Text can still be read without AI.</summary>
+    /// <summary>Reads a recipe from what the owner wrote, a WebP photo, or both.</summary>
     /// <param name="withParts">Looks for doughs, fillings and icings, and links the ones the owner already has.</param>
     public async Task<RecipeRead> ReadRecipeAsync(
         string? message, byte[]? photo, bool withParts, CancellationToken cancellationToken)
@@ -112,24 +110,7 @@ public sealed class RecipeReader(AiHelper ai, StoreDbContext db)
         List<RecipePart> parts = withParts
             ? await db.RecipeParts.AsNoTracking().Include(p => p.Lines).OrderBy(p => p.Name).ToListAsync(cancellationToken)
             : [];
-        RecipeRead? plain = photo is null ? PlainRecipe.Read(message ?? string.Empty, pantry, withParts) : null;
-        if (plain is not null)
-        {
-            plain = plain with { Parts = plain.Parts.Select(p => RecipeLinks.Link(p, plain.Rolls, null, parts)).ToList() };
-            if (!await ai.IsOnAsync(cancellationToken))
-            {
-                return plain.IsEmpty ? throw NothingFound() : plain;
-            }
-        }
-
-        try
-        {
-            return await ReadWithAiAsync(message, photo, withParts, pantry, parts, cancellationToken);
-        }
-        catch (Exception exception) when (exception is AiException or RecipeReaderException && plain is { IsEmpty: false })
-        {
-            return plain! with { Problem = (exception as AiException)?.Message };
-        }
+        return await ReadWithAiAsync(message, photo, withParts, pantry, parts, cancellationToken);
     }
 
     /// <summary>Finds what known ingredients cost on a WebP photo of a receipt.</summary>
@@ -146,7 +127,7 @@ public sealed class RecipeReader(AiHelper ai, StoreDbContext db)
         // Not every AI service keeps to the asked shape, so anything can be missing.
         foreach (PriceAnswer line in (answer.Prices ?? []).OfType<PriceAnswer>())
         {
-            if (PlainRecipe.KnownName(line.Name ?? string.Empty, names) is not { } name || line.Price is < 0 or > MaxPrice)
+            if (IngredientNames.KnownName(line.Name ?? string.Empty, names) is not { } name || line.Price is < 0 or > MaxPrice)
             {
                 continue;
             }
@@ -217,9 +198,9 @@ public sealed class RecipeReader(AiHelper ai, StoreDbContext db)
         foreach (LineAnswer line in (answer ?? []).OfType<LineAnswer>())
         {
             string name = line.Name?.Trim() ?? string.Empty;
-            name = PlainRecipe.KnownName(name, names) ?? name;
-            string category = pantry.Find(p => PlainRecipe.IsSame(p.Name, name))?.Category ??
-                              (IngredientCategories.All.Contains(line.Category) ? line.Category : PlainRecipe.GuessCategory(name));
+            name = IngredientNames.KnownName(name, names) ?? name;
+            string category = pantry.Find(p => IngredientNames.IsSame(p.Name, name))?.Category ??
+                              (IngredientCategories.All.Contains(line.Category) ? line.Category : IngredientNames.GuessCategory(name));
             decimal quantity = Math.Round(line.Quantity, 3);
             if (name.Length is >= 1 and <= MaxName && quantity is > 0 and <= MaxQuantity && Measures.IsKnown(line.Unit))
             {
@@ -235,7 +216,7 @@ public sealed class RecipeReader(AiHelper ai, StoreDbContext db)
     }
 
     private static RecipeReaderException NothingFound() =>
-        new("No ingredients could be read. Try a sharper photo, or paste the recipe with one ingredient per line.");
+        new("No ingredients could be read. Try a sharper photo, or paste the recipe as text.");
 
     private async Task<List<string>> KnownNamesAsync(CancellationToken cancellationToken)
     {

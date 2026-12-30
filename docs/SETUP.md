@@ -69,7 +69,7 @@ For a hosted deployment, configure `Stripe__PublishableKey` and the public HTTPS
 
 ## AI helper
 
-The owner sets it up on the site, at the bottom of the **bake list**: choose Claude, ChatGPT, Gemini or another service that works like OpenAI's, and paste a key. The key is tried first, then stored in the database encrypted with Data Protection, so keep the Data Protection keys when moving the site or the owner has to paste it again. The recipe card is one message box with a photo attachment; the instructions for how to answer are added in `Core/Services/RecipeReader.cs`. Without it, pasted recipes are still read using simple rules.
+The owner sets it up on the site, under **Account settings**: choose Claude, ChatGPT, Gemini or another service that works like OpenAI's, and paste a key. The key is tried first, then stored in the database encrypted with Data Protection, so keep the Data Protection keys when moving the site or the owner has to paste it again. The recipe card is one message box with a photo attachment; the instructions for how to answer are added in `Core/Services/RecipeReader.cs`. Without it, nothing is read and the box is grayed out.
 
 ## Deployment
 

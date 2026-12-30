@@ -161,7 +161,7 @@ public sealed class RecipeCleanup(StoreDbContext db, Pantry pantry)
             .ThenBy(n => n.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         return Pairs(names)
-            .Where(p => PlainRecipe.IsSame(p.First.Name, p.Second.Name))
+            .Where(p => IngredientNames.IsSame(p.First.Name, p.Second.Name))
             .Select(p => new NameSuggestion(
                 "name:" + string.Join('|', new[] { p.First.Name.ToLowerInvariant(), p.Second.Name.ToLowerInvariant() }.Order(StringComparer.Ordinal)),
                 p.First, p.Second));
@@ -204,7 +204,7 @@ public sealed class RecipeCleanup(StoreDbContext db, Pantry pantry)
         foreach (RecipeLine line in part.Lines)
         {
             bool isWater = RecipeCosts.IsWater(line.Name);
-            List<T> named = recipe.Where(l => isWater ? RecipeCosts.IsWater(l.Name) : PlainRecipe.IsSame(l.Name, line.Name)).ToList();
+            List<T> named = recipe.Where(l => isWater ? RecipeCosts.IsWater(l.Name) : IngredientNames.IsSame(l.Name, line.Name)).ToList();
             // An ingredient can be there twice, such as butter for the dough and for the icing. The nearest amount is the one.
             T? match = named
                 .Where(l => !same.ContainsValue(l) && RecipeLinks.IsClose(ForOne(l), l.Unit, line))

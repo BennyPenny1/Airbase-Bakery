@@ -74,9 +74,9 @@ public class RecipeReaderTests
         (read.Parts[1].SameAs, read.Parts[1].Name, read.Parts[1].Rolls).Should().Be((null, null, 12), "the cookies make it a new icing, whatever the AI says");
     }
 
-    [TestCase("4", "Plain dough", false)]
-    [TestCase("6", null, false)]
-    public async Task HeadingsSplitAPastedRecipeWithoutAi(string cups, string? sameAs, bool differs)
+    [TestCase("4", "Plain dough")]
+    [TestCase("6", null)]
+    public async Task APartTheOwnerHasIsFoundWhenTheAiDoesNotSaySo(string cups, string? sameAs)
     {
         await using var app = new StoreFactory();
         await app.WithDbAsync(async db =>
@@ -85,15 +85,16 @@ public class RecipeReaderTests
             await db.SaveChangesAsync();
         });
         using IServiceScope scope = app.Services.CreateScope();
-        RecipeReader reader = new(new FakeAi().Helper(scope), scope.ServiceProvider.GetRequiredService<StoreDbContext>());
+        var fake = new FakeAi();
+        RecipeReader reader = await ReaderAsync(scope, fake);
+        fake.Answer = $$"""
+            {"rolls":12,"skipped":[],"parts":[{"kind":"Dough","name":null,"sameAs":null,"rolls":null,"lines":[
+              {"name":"flour","quantity":{{cups}},"unit":"cups","category":"Baking"},{"name":"water","quantity":1,"unit":"cups","category":"Baking"}]}]}
+            """;
 
-        RecipeRead read = await reader.ReadRecipeAsync(
-            $"Makes 12\nFor the dough:\n{cups} cups flour\n1 cup water\nCream cheese icing:\n8 oz cream cheese", null, true, CancellationToken.None);
+        RecipeRead read = await reader.ReadRecipeAsync("The recipe", null, true, CancellationToken.None);
 
-        read.Lines.Should().BeEmpty();
-        read.Parts.Select(p => p.Kind).Should().Equal(RecipePartKinds.Dough, RecipePartKinds.Icing);
-        (read.Parts[0].SameAs?.Name, read.Parts[0].Differs).Should().Be((sameAs, differs));
-        read.Parts[1].Name.Should().Be("Cream cheese icing");
+        read.Parts.Should().ContainSingle().Which.SameAs?.Name.Should().Be(sameAs);
     }
 
     private static RecipePart Part(string name, string kind, params (string Name, decimal Quantity, string Unit)[] lines) => new()
@@ -102,8 +103,9 @@ public class RecipeReaderTests
         Lines = lines.Select((l, i) => new RecipePartIngredient { Name = l.Name, Quantity = l.Quantity, Unit = l.Unit, PerRolls = 12, SortOrder = i }).ToList()
     };
 
-    [Test]
-    public async Task PastedTextIsStillReadWhenTheAiFails()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task AKeyThatStoppedWorkingIsExplained(bool isPhoto)
     {
         await using var app = new StoreFactory();
         using IServiceScope scope = app.Services.CreateScope();
@@ -111,23 +113,7 @@ public class RecipeReaderTests
         RecipeReader reader = await ReaderAsync(scope, fake);
         fake.Status = HttpStatusCode.Unauthorized;
 
-        RecipeRead read = await reader.ReadRecipeAsync("Makes 12\n2 cups flour", null, false, CancellationToken.None);
-
-        read.Rolls.Should().Be(12);
-        read.Lines.Should().Equal(new RecipeReadLine("flour", 2m, "cups", IngredientCategories.Baking));
-        read.Problem.Should().Contain("refused the key");
-    }
-
-    [Test]
-    public async Task AKeyThatStoppedWorkingIsExplained()
-    {
-        await using var app = new StoreFactory();
-        using IServiceScope scope = app.Services.CreateScope();
-        var fake = new FakeAi();
-        RecipeReader reader = await ReaderAsync(scope, fake);
-        fake.Status = HttpStatusCode.Unauthorized;
-
-        Func<Task> read = () => reader.ReadRecipeAsync(null, Photo, false, CancellationToken.None);
+        Func<Task> read = () => reader.ReadRecipeAsync(isPhoto ? null : "2 cups flour", isPhoto ? Photo : null, false, CancellationToken.None);
 
         (await read.Should().ThrowAsync<AiException>()).WithMessage("*refused the key*");
     }
@@ -190,12 +176,8 @@ public class RecipeReaderTests
 
         string token = await owner.TokenAsync("/Owner/SiteContent");
         HttpResponseMessage read = await PostAsync(owner, "2 cups flour", token);
-        read.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await read.Content.ReadAsStringAsync()).Should().Be("""{"rolls":null,"parts":[],"lines":[{"name":"flour","quantity":2,"unit":"cups","category":"Baking"}],"skipped":[],"problem":null,"note":null}""");
-
-        HttpResponseMessage nothing = await PostAsync(owner, "hello", token);
-        nothing.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await nothing.Content.ReadAsStringAsync()).Should().Contain("\"error\":\"No ingredients could be read");
+        read.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await read.Content.ReadAsStringAsync()).Should().Contain("isn't set up yet", "pasted text needs the AI helper too");
     }
 
     private static Task AddFlourAsync(StoreFactory app) => app.WithDbAsync(async db =>
