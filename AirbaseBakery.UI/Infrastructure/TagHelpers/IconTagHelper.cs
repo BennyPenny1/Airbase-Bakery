@@ -22,7 +22,6 @@ public sealed class IconTagHelper(
         ["brand-mark"] = "0 0 64 64",
         ["brand-wings"] = "0 0 184 51",
         ["cart"] = "0 0 24 24",
-        ["custom-roll"] = "0 0 64 64",
         ["cinnamon-roll"] = "0 0 200 200"
     };
 

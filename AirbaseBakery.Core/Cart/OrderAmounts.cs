@@ -67,7 +67,6 @@ public sealed record OrderAmounts
     /// <summary>For customers, beside the price: "sets of 2 · minimum 6". Null when they can buy any amount.</summary>
     public string? Note => (Sets > 1, HasSmallest) switch
     {
-        (true, true) when !IsFullSets => $"minimum {Smallest}, then {Sets} at a time",
         (true, true) => $"sets of {Sets} · minimum {Smallest}",
         (true, false) => $"sets of {Sets}",
         (false, true) => $"minimum {Smallest}",
