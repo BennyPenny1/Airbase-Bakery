@@ -22,13 +22,8 @@ public class OwnerProductTests
             },
             ("Input.NewMedia", await TestIcons.PngAsync(), "roll.png"));
 
-    private static Dictionary<string, string> SaleFields() =>
-        new()
-        {
-            ["Input.Name"] = "Sale roll", ["Input.Price"] = "5.00", ["Input.MinimumQuantity"] = "1",
-            ["Input.IsArchived"] = "false", ["Input.SaleEnabled"] = "true", ["Input.SalePrice"] = "3.50",
-            ["Input.SaleStartDate"] = "2030-06-02", ["Input.SaleEndDate"] = "2030-06-05"
-        };
+    private static Dictionary<string, string> BakeFields() =>
+        new() { ["Input.Name"] = "Plain roll", ["Input.Price"] = "5.00", ["Input.MinimumQuantity"] = "1", ["Input.IsArchived"] = "false" };
 
     [Test]
     public async Task OwnerAddsAProductWithAPhotoAndItAppearsInTheCatalog()
@@ -51,7 +46,7 @@ public class OwnerProductTests
     {
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
-        var fields = new Dictionary<string, string>(SaleFields());
+        var fields = new Dictionary<string, string>(BakeFields());
         fields.Remove("Input.IsArchived");
         if (archive is not null)
         {
@@ -73,8 +68,8 @@ public class OwnerProductTests
         using var factory = new StoreFactory();
         await factory.SeedProductAsync("Classic Roll", schedule: false);
         HttpClient client = await factory.CreateOwnerBrowserAsync();
-        await client.PostFormAsync("/Owner/ProductEdit", SaleFields());
-        int id = await factory.QueryDbAsync(db => db.Products.Where(p => p.Name == "Sale roll").Select(p => p.Id).SingleAsync());
+        await client.PostFormAsync("/Owner/ProductEdit", BakeFields());
+        int id = await factory.QueryDbAsync(db => db.Products.Where(p => p.Name == "Plain roll").Select(p => p.Id).SingleAsync());
         await ShowsAsync(true);
 
         await ToggleAsync();
@@ -84,10 +79,10 @@ public class OwnerProductTests
 
         await client.PostEmptyFormAsync("/Owner/Products", $"/Owner/Products?handler=Favorite&id={id}");
         (await client.GetStringAsync("/Owner/Products")).Should().Contain("It shows once it has a photo");
-        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Classic Roll").And.NotContain("Sale roll", "the homepage is for bakes with a photo");
+        (await factory.CreateBrowser().GetStringAsync("/")).Should().Contain("Classic Roll").And.NotContain("Plain roll", "the homepage is for bakes with a photo");
 
         // Adding a photo leaves an archived one archived: that is her choice.
-        var fields = new Dictionary<string, string>(SaleFields()) { ["Input.Id"] = id.ToString(), ["Input.IsArchived"] = "true" };
+        var fields = new Dictionary<string, string>(BakeFields()) { ["Input.Id"] = id.ToString(), ["Input.IsArchived"] = "true" };
         await client.PostMultipartAsync($"/Owner/ProductEdit?id={id}", fields, ("Input.NewMedia", await TestIcons.PngAsync(), "roll.png"));
         await ShowsAsync(false);
 
@@ -97,7 +92,7 @@ public class OwnerProductTests
         {
             foreach (string page in new[] { "/Catalog", "/CustomRequest" })
             {
-                (await factory.CreateBrowser().GetStringAsync(page)).Contains("Sale roll").Should().Be(shown, page);
+                (await factory.CreateBrowser().GetStringAsync(page)).Contains("Plain roll").Should().Be(shown, page);
             }
         }
     }
@@ -110,7 +105,7 @@ public class OwnerProductTests
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
 
-        await client.PostFormAsync("/Owner/ProductEdit", new Dictionary<string, string>(SaleFields()) { ["Input.MinimumQuantity"] = smallest, ["Input.QuantityStep"] = sets });
+        await client.PostFormAsync("/Owner/ProductEdit", new Dictionary<string, string>(BakeFields()) { ["Input.MinimumQuantity"] = smallest, ["Input.QuantityStep"] = sets });
 
         Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
         product.MinimumQuantity.Should().Be(savedSmallest);
@@ -131,8 +126,8 @@ public class OwnerProductTests
         (await owner.GetStringAsync($"{wizard}?handler=Amounts&id={id}&Input.Products[0].MaxPerOrder=12")).Should().Be("Customers can order 4, 8 or 12.");
         (await owner.GetStringAsync($"{wizard}?handler=Amounts&id={id}&Input.Products[0].StockLimit=3")).Should().Be("Nobody can buy it, because the smallest order is 4.");
         (await owner.GetStringAsync($"{wizard}?handler=Amounts&id={id}&Input.Products[0].StockLimit=2147483647")).Should().StartWith("Customers can order 4, 8, 12");
-        (await owner.GetStringAsync("/Owner/ProductEdit?handler=Amounts&Input.MinimumQuantity=6&Input.QuantityStep=2")).Should().Be("Customers can order 6, 8, 10 and so on.");
-        (await owner.GetStringAsync("/Owner/ProductEdit?handler=Amounts&Input.MinimumQuantity=6&Input.QuantityStep=4")).Should().Be("Customers can order 6, 10, 14 and so on.");
+        (await owner.GetStringAsync("/Owner/ProductEdit?handler=Amounts&Input.MinimumQuantity=6&Input.QuantityStep=2")).Should().Contain(">Customers can order 6, 8, 10 and so on.<");
+        (await owner.GetStringAsync("/Owner/ProductEdit?handler=Amounts&Input.MinimumQuantity=6&Input.QuantityStep=4")).Should().Contain(">Customers can order 6, 10, 14 and so on.<").And.Contain("data-amounts=\"6,10,14,18,");
 
         Dictionary<string, string> day = new()
         {
@@ -213,7 +208,7 @@ public class OwnerProductTests
         using var factory = new StoreFactory();
         HttpClient client = await factory.CreateOwnerBrowserAsync();
 
-        await client.PostFormAsync("/Owner/ProductEdit", new Dictionary<string, string>(SaleFields()) { ["Input.MinimumQuantity"] = "6", ["Input.QuantityStep"] = "4" });
+        await client.PostFormAsync("/Owner/ProductEdit", new Dictionary<string, string>(BakeFields()) { ["Input.MinimumQuantity"] = "6", ["Input.QuantityStep"] = "4" });
 
         Product bake = await factory.QueryDbAsync(db => db.Products.SingleAsync());
         (bake.Amounts.Smallest, bake.Amounts.AtLeast(7)).Should().Be((6, 10));
@@ -301,65 +296,22 @@ public class OwnerProductTests
     }
 
     [Test]
-    public async Task OwnerSchedulesASale()
+    public async Task AnOldSaleOnABakeIsNotShownAndSavingLeavesItAlone()
     {
         using var factory = new StoreFactory();
+        int id = await factory.SeedProductAsync("Plain roll", 500);
+        await factory.WithDbAsync(db => db.Products.ExecuteUpdateAsync(s => s
+            .SetProperty(p => p.SalePriceCents, 350).SetProperty(p => p.SaleStartDate, new DateOnly(2030, 6, 2)).SetProperty(p => p.SaleEndDate, new DateOnly(2030, 6, 5))));
         HttpClient client = await factory.CreateOwnerBrowserAsync();
+        string editor = $"/Owner/ProductEdit/{id}";
 
-        using HttpResponseMessage response =
-            await client.PostFormAsync("/Owner/ProductEdit", SaleFields(), "/Owner/ProductEdit");
+        (await client.GetStringAsync(editor)).Should().NotContain("2030-06-02").And.NotContain("On sale between two dates");
+        using HttpResponseMessage response = await client.PostFormAsync(
+            editor, new Dictionary<string, string> { ["Input.Id"] = $"{id}", ["Input.Name"] = "Plain roll", ["Input.Price"] = "6.00" }, editor);
 
         response.Location().Should().Be("/Owner/Products");
         Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
-        product.SalePriceCents.Should().Be(350);
-        product.SaleStartDate.Should().Be(new DateOnly(2030, 6, 2));
-        product.SaleEndDate.Should().Be(new DateOnly(2030, 6, 5));
-        (await client.GetStringAsync($"/Owner/ProductEdit/{product.Id}")).Should()
-            .Contain("2030-06-02")
-            .And.Contain("2030-06-05");
-    }
-
-    [Test]
-    public async Task InvalidSaleIsRejectedAndTheExistingSaleIsKept()
-    {
-        using var factory = new StoreFactory();
-        HttpClient client = await factory.CreateOwnerBrowserAsync();
-        await client.PostFormAsync("/Owner/ProductEdit", SaleFields(), "/Owner/ProductEdit");
-        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
-        string editor = $"/Owner/ProductEdit/{product.Id}";
-        Dictionary<string, string> invalidSale = SaleFields();
-        invalidSale["Input.Id"] = product.Id.ToString();
-        invalidSale["Input.SalePrice"] = "5.00";
-        invalidSale["Input.SaleEndDate"] = "2030-06-01";
-
-        using HttpResponseMessage invalid = await client.PostFormAsync(editor, invalidSale, editor);
-
-        invalid.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await invalid.Content.ReadAsStringAsync()).Should()
-            .Contain("below the regular price")
-            .And.Contain("on or after the start date");
-        (await factory.QueryDbAsync(db => db.Products.SingleAsync())).SalePriceCents.Should().Be(350);
-    }
-
-    [Test]
-    public async Task DisablingTheSaleClearsItsPriceAndDates()
-    {
-        using var factory = new StoreFactory();
-        HttpClient client = await factory.CreateOwnerBrowserAsync();
-        await client.PostFormAsync("/Owner/ProductEdit", SaleFields(), "/Owner/ProductEdit");
-        Product product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
-        string editor = $"/Owner/ProductEdit/{product.Id}";
-        Dictionary<string, string> fields = SaleFields();
-        fields["Input.Id"] = product.Id.ToString();
-        fields["Input.SaleEnabled"] = "false";
-
-        using HttpResponseMessage response = await client.PostFormAsync(editor, fields, editor);
-
-        response.Location().Should().Be("/Owner/Products");
-        product = await factory.QueryDbAsync(db => db.Products.SingleAsync());
-        product.SalePriceCents.Should().BeNull();
-        product.SaleStartDate.Should().BeNull();
-        product.SaleEndDate.Should().BeNull();
+        (product.PriceCents, product.SalePriceCents, product.SaleEndDate).Should().Be((600, 350, new DateOnly(2030, 6, 5)));
     }
 
     /// <summary>Four bakes, reordered so the catalog order is Delta, Charlie, Bravo, Alpha.</summary>

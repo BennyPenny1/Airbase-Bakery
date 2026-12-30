@@ -6,6 +6,7 @@ using AirbaseBakery.Core.Images;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
+using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -61,7 +62,7 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         public string? Description { get; set; }
 
         [Required(ErrorMessage = "Enter a price.")]
-        [Range(typeof(decimal), "0.50", "100000", ErrorMessage = "Enter a price between $0.50 and $100,000.")]
+        [Range(typeof(decimal), BakePrice.Least, BakePrice.Most, ErrorMessage = BakePrice.Wrong)]
         [Display(Name = "Price each (USD)")]
         public decimal? Price { get; set; }
 
@@ -73,18 +74,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
         [Display(Name = "Each extra one after that (USD)")]
         public decimal? RollingAdditionalPrice { get; set; }
-
-        [Display(Name = "Schedule a sale")]
-        public bool SaleEnabled { get; set; }
-
-        [Display(Name = "Sale price each (USD)")]
-        public decimal? SalePrice { get; set; }
-
-        [Display(Name = "Sale starts")]
-        public DateOnly? SaleStartDate { get; set; }
-
-        [Display(Name = "Sale ends")]
-        public DateOnly? SaleEndDate { get; set; }
 
         [Range(typeof(decimal), "0", "100000")]
         [Display(Name = "Cost to make one (USD, optional)")]
@@ -168,12 +157,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
                                     product.RollingAdditionalPriceCents.HasValue,
             RollingPriceStartQuantity = product.RollingPriceStartQuantity,
             RollingAdditionalPrice = product.RollingAdditionalPriceCents / 100m,
-            SaleEnabled = product.SalePriceCents.HasValue ||
-                          product.SaleStartDate.HasValue ||
-                          product.SaleEndDate.HasValue,
-            SalePrice = product.SalePriceCents / 100m,
-            SaleStartDate = product.SaleStartDate,
-            SaleEndDate = product.SaleEndDate,
             MinimumQuantity = product.Amounts.HasSmallest ? product.Amounts.Smallest : null, QuantityStep = product.QuantityStep > 1 ? product.QuantityStep : null,
             PrivateMinimumQuantity = product.PrivateMinimumQuantity, PrivateQuantityStep = product.PrivateQuantityStep, IsArchived = product.IsArchived,
             SeasonKeys = product.SeasonKeys,
@@ -214,7 +197,11 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
     /// <summary>Says under the boxes what customers can order with those numbers, while they are typed.</summary>
     public IActionResult OnGetAmounts([FromQuery(Name = "Input.MinimumQuantity")] int? smallest, [FromQuery(Name = "Input.QuantityStep")] int? sets) =>
-        Content(new OrderAmounts(smallest, sets).InWords());
+        Content(AmountsLine(new OrderAmounts(smallest, sets)).ToString()!, "text/html");
+
+    /// <summary>What customers can order, in words. It also carries every amount, for the prices in product-rolling-pricing.js.</summary>
+    public static HtmlString AmountsLine(OrderAmounts amounts) =>
+        new($"<span data-amounts=\"{string.Join(',', amounts.Choices(CartLimits.MaxQuantityPerProduct))}\">{HtmlEncoder.Default.Encode(amounts.InWords())}</span>");
 
     /// <summary>The same for private pickups, which start from the usual numbers.</summary>
     public IActionResult OnGetPrivateAmounts(
@@ -281,10 +268,10 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
 
             if (!Input.RollingAdditionalPrice.HasValue ||
                 Input.RollingAdditionalPrice <= 0 ||
-                Input.RollingAdditionalPrice > 100000 ||
+                Input.RollingAdditionalPrice > BakePrice.MostDollars ||
                 Format.Cents(Input.RollingAdditionalPrice.Value) < 1 ||
                 Input.Price.HasValue &&
-                Input.Price.Value <= 100000 &&
+                Input.Price.Value <= BakePrice.MostDollars &&
                 Input.Price.Value >= 0 &&
                 Format.Cents(Input.RollingAdditionalPrice.Value) >=
                 Format.Cents(Input.Price.Value))
@@ -298,43 +285,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         {
             ModelState.Remove("Input.RollingPriceStartQuantity");
             ModelState.Remove("Input.RollingAdditionalPrice");
-        }
-
-        if (Input.SaleEnabled)
-        {
-            if (!Input.SalePrice.HasValue ||
-                Input.SalePrice <= 0 ||
-                Input.SalePrice > 100000 ||
-                Format.Cents(Input.SalePrice.Value) < 1 ||
-                Input.Price.HasValue &&
-                Input.Price.Value <= 100000 &&
-                Input.Price.Value >= 0 &&
-                Format.Cents(Input.SalePrice.Value) >=
-                Format.Cents(Input.Price.Value))
-            {
-                ModelState.AddModelError("Input.SalePrice", "Enter a positive sale price below the regular price.");
-            }
-
-            if (!Input.SaleStartDate.HasValue)
-            {
-                ModelState.AddModelError("Input.SaleStartDate", "Enter a sale start date.");
-            }
-
-            if (!Input.SaleEndDate.HasValue)
-            {
-                ModelState.AddModelError("Input.SaleEndDate", "Enter a sale end date.");
-            }
-
-            if (Input.SaleStartDate.HasValue && Input.SaleEndDate.HasValue && Input.SaleEndDate < Input.SaleStartDate)
-            {
-                ModelState.AddModelError("Input.SaleEndDate", "The end date must be on or after the start date.");
-            }
-        }
-        else
-        {
-            ModelState.Remove("Input.SalePrice");
-            ModelState.Remove("Input.SaleStartDate");
-            ModelState.Remove("Input.SaleEndDate");
         }
 
         if (Input.CostFromRecipe)
@@ -383,11 +333,6 @@ public class ProductEditModel(StoreDbContext db, ImageUploads images, StoreCalen
         product.RollingAdditionalPriceCents = Input.RollingPricingEnabled
             ? Format.Cents(Input.RollingAdditionalPrice!.Value)
             : null;
-        product.SalePriceCents = Input.SaleEnabled
-            ? Format.Cents(Input.SalePrice!.Value)
-            : null;
-        product.SaleStartDate = Input.SaleEnabled ? Input.SaleStartDate : null;
-        product.SaleEndDate = Input.SaleEnabled ? Input.SaleEndDate : null;
         int? typedCost = product.CostFromRecipe ? null : product.UnitCostCents;
         product.CostFromRecipe = Input.CostFromRecipe;
         if (!Input.CostFromRecipe)

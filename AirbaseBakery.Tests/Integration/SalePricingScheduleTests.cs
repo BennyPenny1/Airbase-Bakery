@@ -9,15 +9,13 @@ using MsOptions = Microsoft.Extensions.Options.Options;
 namespace AirbaseBakery.Tests;
 
 /// <summary>
-/// Scheduled sale prices follow the store's calendar day, not UTC. At 23:30 UTC on 1 June 2030 it is already
-/// 2 June in London, but still 1 June in New York.
+/// Everything goes by the store's calendar day, not UTC. At 23:30 UTC on 1 June 2030 it is already 2 June in London, but
+/// still 1 June in New York.
 /// </summary>
 [Category("Integration")]
 [Category("Pricing")]
 public class SalePricingScheduleTests
 {
-    private static readonly DateOnly SaleDay = new(2030, 6, 2);
-
     private InMemoryStore store = null!;
     private TestClock clock = null!;
     private Product product = null!;
@@ -29,7 +27,7 @@ public class SalePricingScheduleTests
         clock = new TestClock(new DateTimeOffset(2030, 6, 1, 23, 30, 0, TimeSpan.Zero));
         product = new Product
         {
-            Name = "Roll", PriceCents = 500, SalePriceCents = 350, SaleStartDate = SaleDay, SaleEndDate = SaleDay,
+            Name = "Roll", PriceCents = 500,
             IsAvailable = true, ImagePath = "roll.png",
         };
         store.Db.Products.Add(product);
@@ -44,37 +42,16 @@ public class SalePricingScheduleTests
             ? new StoreCalendar(store.Db, clock)
             : new StoreCalendar(store.Db, clock, MsOptions.Create(new StoreOptions { TimeZoneId = timeZoneId, }));
 
-    private int PriceOne(StoreCalendar calendar) => product.GetPriceCents(calendar.Today);
-
     [Test]
-    public void SaleAppliesOnceTheStoreTimeZoneReachesTheSaleDate()
+    public void TodayIsTheDayAtTheStore()
     {
-        StoreCalendar london = Calendar();
-
-        london.Today.Should().Be(SaleDay);
-        PriceOne(london).Should().Be(350);
-    }
-
-    [Test]
-    public void SaleWaitsForTheStoreTimeZoneEvenWhenUtcHasReachedTheSaleDate()
-    {
+        Calendar().Today.Should().Be(new DateOnly(2030, 6, 2));
         StoreCalendar newYork = Calendar("America/New_York");
-
         newYork.Today.Should().Be(new DateOnly(2030, 6, 1));
-        PriceOne(newYork).Should().Be(500);
 
         clock.Now = clock.Now.AddHours(5);
 
-        newYork.Today.Should().Be(SaleDay);
-        PriceOne(newYork).Should().Be(350);
-    }
-
-    [Test]
-    public void SaleEndsAfterItsLastDay()
-    {
-        clock.Now = clock.Now.AddDays(1);
-
-        PriceOne(Calendar()).Should().Be(500);
+        newYork.Today.Should().Be(new DateOnly(2030, 6, 2));
     }
 
     [Test]

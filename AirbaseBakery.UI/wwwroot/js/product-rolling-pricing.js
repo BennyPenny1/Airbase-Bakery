@@ -4,8 +4,7 @@
     var enabled = document.getElementById("Input_RollingPricingEnabled");
     var details = document.getElementById("rolling-details");
     var priceInput = document.getElementById("Input_Price");
-    var minInput = document.getElementById("Input_MinimumQuantity");
-    var stepInput = document.getElementById("Input_QuantityStep");
+    var orderAmounts = document.getElementById("order-amounts"); // the server says there which amounts they can buy
     var startQtyInput = document.getElementById("Input_RollingPriceStartQuantity");
     var extraPriceInput = document.getElementById("Input_RollingAdditionalPrice");
     var preview = document.getElementById("rolling-preview");
@@ -38,8 +37,6 @@
         var baseCents = toCents(priceInput);
         var startQty = parseInt(startQtyInput ? startQtyInput.value : "", 10);
         var extraCents = toCents(extraPriceInput);
-        var minQty = parseInt(minInput ? minInput.value : "", 10);
-        if (!Number.isFinite(minQty) || minQty < 1) minQty = 1;
 
         if (!Number.isFinite(baseCents) || baseCents <= 0 || !Number.isFinite(startQty) || startQty < 1 || startQty > 99 || !Number.isFinite(extraCents) || extraCents <= 0) {
             preview.hidden = true;
@@ -59,12 +56,10 @@
             " (" + money(baseCents) + " each), then " + money(extraCents) + " for each extra one.";
 
         var sampleSet = [];
-        var step = Math.max(1, parseInt(stepInput ? stepInput.value : "", 10) || 1);
-        var typed = parseInt(minInput ? minInput.value : "", 10) || 0;
-        var smallest = typed > 1 ? typed : step;
-        function addSample(q) {
-            q = smallest + Math.max(0, Math.ceil((q - smallest) / step)) * step; // only amounts they can buy
-            if (q >= 1 && q <= 100 && sampleSet.indexOf(q) === -1) sampleSet.push(q);
+        var canBuy = orderAmounts.querySelector("[data-amounts]").dataset.amounts.split(",").map(Number);
+        function addSample(wanted) {
+            var q = canBuy.find(function (amount) { return amount >= wanted; });
+            if (q && sampleSet.indexOf(q) === -1) sampleSet.push(q);
         }
 
         addSample(startQty);
@@ -98,11 +93,13 @@
     }
 
     enabled.addEventListener("change", renderPreview);
-    [priceInput, minInput, stepInput, startQtyInput, extraPriceInput].forEach(function (el) {
+    [priceInput, startQtyInput, extraPriceInput].forEach(function (el) {
         if (!el) return;
         el.addEventListener("input", renderPreview);
         el.addEventListener("change", renderPreview);
     });
+
+    orderAmounts.addEventListener("htmx:afterSettle", renderPreview);
 
     renderPreview();
 })();

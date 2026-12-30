@@ -7,71 +7,22 @@ namespace AirbaseBakery.Tests;
 [Category("Pricing")]
 public class ProductPricingTests
 {
-    private static readonly DateOnly Start = new(2030, 4, 1);
-    private static readonly DateOnly End = Start.AddDays(1);
-
-    private static Product OnSale() =>
-        new() { PriceCents = 500, SalePriceCents = 350, SaleStartDate = Start, SaleEndDate = End, };
-
-    [TestCase(-1, 500, TestName = "DayBeforeTheSaleUsesTheRegularPrice")]
-    [TestCase(0, 350, TestName = "FirstDayOfTheSaleUsesTheSalePrice")]
-    [TestCase(1, 350, TestName = "LastDayOfTheSaleUsesTheSalePrice")]
-    [TestCase(2, 500, TestName = "DayAfterTheSaleUsesTheRegularPrice")]
-    public void SaleDatesAreInclusive(int daysFromStart, int expectedCents) =>
-        OnSale().GetPriceCents(Start.AddDays(daysFromStart)).Should().Be(expectedCents);
-
-    [Test]
-    public void SaleOnASingleDayIsActiveOnThatDay()
+    /// <param name="salePriceCents">The sale is on the pickup date, not on the bake.</param>
+    private static PickupDayItemSnapshot OnADay(Product product, int? salePriceCents = null)
     {
-        Product product = OnSale();
-        product.SaleEndDate = Start;
-
-        product.IsSaleActive(Start).Should().BeTrue();
-    }
-
-    [Test]
-    public void SaleEndingBeforeItStartsIsNeverActive()
-    {
-        Product product = OnSale();
-        product.SaleEndDate = Start.AddDays(-1);
-
-        product.IsSaleActive(Start).Should().BeFalse();
-    }
-
-    [Test]
-    public void SaleWithoutAnEndDateIsNotActive()
-    {
-        Product product = OnSale();
-        product.SaleEndDate = null;
-
-        product.IsSaleActive(Start).Should().BeFalse();
-    }
-
-    [Test]
-    public void SaleWithoutAStartDateIsNotActive()
-    {
-        Product product = OnSale();
-        product.SaleStartDate = null;
-
-        product.IsSaleActive(Start).Should().BeFalse();
+        var item = new PickupDayItem { Product = product, SalePriceCents = salePriceCents };
+        return new PickupDayItemSnapshot(item, product, item.GetEffectiveUnitPriceCents(product), item.IsOnSale(product), 0, null, null);
     }
 
     // A sale price that is missing, non-positive or not below the regular price must never reach a customer.
-    [TestCase(null)]
-    [TestCase(-1)]
-    [TestCase(0)]
-    [TestCase(500)]
-    [TestCase(501)]
-    public void UnusableSalePriceFallsBackToTheRegularPrice(int? salePriceCents)
-    {
-        Product product = OnSale();
-        product.SalePriceCents = salePriceCents;
-
-        product.GetPriceCents(Start).Should().Be(500);
-    }
-
-    private static PickupDayItemSnapshot OnADay(Product product) =>
-        new(new PickupDayItem { Product = product }, product, product.GetPriceCents(Start), product.IsSaleActive(Start), 0, null, null);
+    [TestCase(null, 500)]
+    [TestCase(-1, 500)]
+    [TestCase(0, 500)]
+    [TestCase(500, 500)]
+    [TestCase(501, 500)]
+    [TestCase(350, 350)]
+    public void OnlyALowerSalePriceIsCharged(int? salePriceCents, long expectedCents) =>
+        OnADay(new Product { PriceCents = 500 }, salePriceCents).CalculateLineTotalCents(1).Should().Be(expectedCents);
 
     private static Product WithRollingPricing(int priceCents = 500, int startQty = 4, int extraCents = 350) =>
         new()
@@ -123,18 +74,14 @@ public class ProductPricingTests
     public void RollingPricingUsesActiveSaleAsBasePriceAndNeverOvercharges()
     {
         Product product = WithRollingPricing(priceCents: 500, startQty: 4, extraCents: 350);
-        product.SalePriceCents = 400;
-        product.SaleStartDate = Start;
-        product.SaleEndDate = End;
 
         // Active sale ($4.00) still above rolling extra ($3.50): 4 * 400 + 2 * 350 = 2300.
-        OnADay(product).HasRollingPricing.Should().BeTrue();
-        OnADay(product).CalculateLineTotalCents(6).Should().Be(2300);
+        OnADay(product, 400).HasRollingPricing.Should().BeTrue();
+        OnADay(product, 400).CalculateLineTotalCents(6).Should().Be(2300);
 
         // If sale price ($3.00) is lower than rolling extra ($3.50), rolling pricing does not apply.
-        product.SalePriceCents = 300;
-        OnADay(product).HasRollingPricing.Should().BeFalse();
-        OnADay(product).CalculateLineTotalCents(6).Should().Be(1800);
+        OnADay(product, 300).HasRollingPricing.Should().BeFalse();
+        OnADay(product, 300).CalculateLineTotalCents(6).Should().Be(1800);
     }
 
     [Test]

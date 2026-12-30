@@ -17,20 +17,10 @@ public class Product
     /// <summary>Price per roll.</summary>
     public int PriceCents { get; set; }
 
+    /// <summary>No longer used: a sale belongs to a pickup date (<see cref="PickupDayItem.SalePriceCents"/>). These are kept so what was saved before isn't erased.</summary>
     public int? SalePriceCents { get; set; }
     public DateOnly? SaleStartDate { get; set; }
     public DateOnly? SaleEndDate { get; set; }
-
-    public bool IsSaleActive(DateOnly date) =>
-        SalePriceCents is > 0 &&
-        SalePriceCents < PriceCents &&
-        SaleStartDate is { } start &&
-        SaleEndDate is { } end &&
-        start <= end &&
-        date >= start &&
-        date <= end;
-
-    public int GetPriceCents(DateOnly date) => IsSaleActive(date) ? SalePriceCents!.Value : PriceCents;
 
     /// <summary>Number of rolls at the standard unit price before the lower rolling price kicks in.</summary>
     public int? RollingPriceStartQuantity { get; set; }
@@ -40,14 +30,14 @@ public class Product
 
     public int? UnitCostCents { get; set; }
 
-    /// <summary>Fewest rolls of this flavour a customer can order (at least 1).</summary>
+    /// <summary>The smallest order the owner chose. 1 when she left it blank.</summary>
     public int MinimumQuantity { get; set; } = 1;
 
     /// <summary>How many one order can have, from <see cref="MinimumQuantity"/> and <see cref="QuantityStep"/>. Ask this instead of them.</summary>
     [NotMapped]
     public OrderAmounts Amounts => new(MinimumQuantity, QuantityStep);
 
-    /// <summary>Only sold in multiples of this: 2 means 2, 4, 6. <see cref="MinimumQuantity"/> is always one of them.</summary>
+    /// <summary>How much an order goes up by from <see cref="MinimumQuantity"/>: 6 in sets of 4 is 6, 10, 14.</summary>
     public int QuantityStep { get; set; } = 1;
 
     /// <summary>The smallest order on a private pickup. Null when it is the usual one.</summary>
