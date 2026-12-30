@@ -60,6 +60,9 @@ public sealed record EmailWordsOptions
     /// <summary>False for a message that only goes out by email.</summary>
     public bool HasPhone { get; init; } = true;
 
+    /// <summary>When it goes to phones, if that isn't every time.</summary>
+    public string? PhoneWhen { get; init; }
+
     /// <summary>Said in place of the box when the text on a phone isn't written here.</summary>
     public string? PhoneTextNote { get; init; }
 

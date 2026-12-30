@@ -38,6 +38,10 @@
                 <label class="form-check-label" for="also-phones">Also show it on phones</label>
             </div>
             }
+            @if (options.PhoneWhen is { } when)
+            {
+            <p class="small mb-3">@when</p>
+            }
             <div data-phone-words hidden="@(!options.IsAutomatic && !Model.AlsoPhones)">
             <div class="phone-notice mb-4">
                 <img src="@((await Theme.GetSavedAsync()).AppIconUrl(192))" alt="" width="40" height="40"/>

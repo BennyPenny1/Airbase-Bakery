@@ -40,11 +40,12 @@ public class PhoneWordsStayTheSameTests
     }
 
     [Test]
-    public async Task Confirmed()
+    public async Task ConfirmedIsOnlyEmailed()
     {
         int id = await AddOrderAsync();
         await UseAsync(n => n.SendCustomerOrderConfirmationAsync(id, "https://shop.example.com"));
-        Shows("Your order is confirmed", $"Order #{id}. Pickup {Day}.", Order.PassPath(id, null), $"confirmed-{id}");
+        phone.Shown.Should().BeEmpty("they just paid, so they know");
+        email.Sent.Should().Contain(m => m.To == Jane && m.Subject.Contains($"#{id}"));
     }
 
     [TestCase(0, "today")]
@@ -67,7 +68,7 @@ public class PhoneWordsStayTheSameTests
         Shows("Your pickup details changed", $"{Day}. Tap to see the new details.", "/Orders", $"pickup-{StoreFactory.OpenPickupDate:yyyy-MM-dd}");
     }
 
-    [TestCase(500, 1250, "Your refund is on its way", "$12.50 for order #{0}.")]
+    [TestCase(500, 1250, "Your order is cancelled", "Order #{0} for Thursday, January 1. $12.50 is on its way back to you.")]
     [TestCase(500, 0, "Your order is cancelled", "Your bank already gave you the money back for order #{0}.")]
     [TestCase(0, 0, "Your order is cancelled", "Order #{0} was free, so there's nothing to pay back.")]
     public async Task RefundedOrCancelled(int price, long sentBack, string title, string body)
@@ -75,6 +76,18 @@ public class PhoneWordsStayTheSameTests
         int id = await AddOrderAsync(price);
         await UseAsync(n => n.SendRefundConfirmationAsync(id, sentBack));
         Shows(title, string.Format(body, id), Order.PassPath(id, null), $"refund-{id}");
+    }
+
+    [TestCase(1250)]
+    [TestCase(0)]
+    public async Task CancellingItThemselvesIsOnlyEmailed(long sentBack)
+    {
+        int id = await AddOrderAsync();
+        await shop.WithDbAsync(db => db.Orders.ExecuteUpdateAsync(s => s.SetProperty(o => o.RefundedBy, StripeRefunds.ByCustomer)));
+        email.Sent.Clear();
+        await UseAsync(n => n.SendRefundConfirmationAsync(id, sentBack));
+        phone.Shown.Should().BeEmpty();
+        email.Sent.Should().ContainSingle(m => m.To == Jane);
     }
 
     [Test]

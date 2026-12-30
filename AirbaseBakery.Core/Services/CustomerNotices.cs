@@ -9,9 +9,6 @@ namespace AirbaseBakery.Core.Services;
 /// </summary>
 public static class CustomerNotices
 {
-    public static PhoneNotice Confirmed(Order order, EmailLook look) =>
-        look.Notice(AutomaticEmails.Confirmed, Order.PassPath(order.Id, null), $"confirmed-{order.Id}", OrderPart(order), Pickup(order.PickupDate));
-
     public static PhoneNotice Reminder(Order order, int daysBefore, EmailLook look) => look.Notice(
         AutomaticEmails.Reminder, Order.PassPath(order.Id, null), $"reminder-{order.Id}",
         ("When", CustomerEmails.WhenIsIt(order, daysBefore)), OrderPart(order), Pickup(order.PickupDate));
@@ -39,7 +36,7 @@ public static class CustomerNotices
 
     /// <param name="sentBack">In cents.</param>
     public static PhoneNotice Refunded(Order order, long sentBack, EmailLook look) => look.Notice(
-        AutomaticEmails.AboutCancelling(order, sentBack), Order.PassPath(order.Id, null), $"refund-{order.Id}", OrderPart(order), ("Amount", Format.Money(sentBack)));
+        AutomaticEmails.AboutCancelling(order, sentBack), Order.PassPath(order.Id, null), $"refund-{order.Id}", OrderPart(order), Pickup(order.PickupDate), ("Amount", Format.Money(sentBack)));
 
     public static PhoneNotice RefundRefused(Order order, EmailLook look) =>
         look.Notice(AutomaticEmails.RefundRefused, Order.PassPath(order.Id, null), null, OrderPart(order));

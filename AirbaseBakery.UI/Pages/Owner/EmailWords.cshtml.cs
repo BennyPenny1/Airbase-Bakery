@@ -26,6 +26,7 @@ public class EmailWordsModel(StoreDbContext db, EmailSamples samples, PhoneNotic
         Parts = Explain(Email.Parts),
         HasPhone = Email.PhoneTitle is not null,
         PhoneParts = Explain(Email.PhoneParts),
+        PhoneWhen = Email.PhoneWhen,
         PhoneTextNote = Email.PhoneText is null ? "The text is your message." : null
     };
 

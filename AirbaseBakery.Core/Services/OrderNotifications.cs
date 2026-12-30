@@ -419,9 +419,12 @@ public class OrderNotifications(
             return false;
         }
 
-        // Before the email, so they hear about it even if that can't be sent.
         EmailLook look = await brand.GetLookAsync(cancellationToken);
-        await phones.ToCustomerAsync(order.CustomerId, CustomerNotices.Refunded(order, sentBack, look));
+        if (order.RefundedBy != StripeRefunds.ByCustomer) // whoever cancels it themselves knows already
+        {
+            // Before the email, so they hear about it even if that can't be sent.
+            await phones.ToCustomerAsync(order.CustomerId, CustomerNotices.Refunded(order, sentBack, look));
+        }
 
         (string? customerName, string? customerEmail, _) = await ResolveCustomerAsync(order, cancellationToken);
         if (string.IsNullOrWhiteSpace(customerEmail))
@@ -590,7 +593,6 @@ public class OrderNotifications(
                 cancellationToken);
             order.CustomerConfirmationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
-            await phones.ToCustomerAsync(order.CustomerId, CustomerNotices.Confirmed(order, look));
             return true;
         }
         catch (Exception ex)

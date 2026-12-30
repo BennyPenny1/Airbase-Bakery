@@ -12,11 +12,17 @@ namespace AirbaseBakery.Core.Services;
 /// <param name="Parts">What fills itself in, such as "Order" for {{Order}}.</param>
 public sealed record AutomaticEmail(string Key, string Headline, string? Body = null, string? Ending = null, params IReadOnlyList<string> Parts)
 {
-    /// <summary>The title on a phone. Null when it only goes out by email.</summary>
+    /// <summary>
+    /// The title on a phone. Null when it only goes out by email. A phone is for news: something changed that they didn't just
+    /// do themselves, or they need to do something. A receipt for what they just did is only emailed.
+    /// </summary>
     public string? PhoneTitle { get; init; }
 
     /// <summary>The text on a phone. Null when it isn't hers to change here.</summary>
     public string? PhoneText { get; init; }
+
+    /// <summary>When it goes to phones too, if that isn't every time.</summary>
+    public string? PhoneWhen { get; init; }
 
     /// <summary>What fills itself in on a phone.</summary>
     public IReadOnlyList<string> PhoneParts { get; init; } = [];
@@ -28,10 +34,7 @@ public sealed record AutomaticEmail(string Key, string Headline, string? Body = 
 /// </summary>
 public static partial class AutomaticEmails
 {
-    public static readonly AutomaticEmail Confirmed = new("order-confirmed", "Order #{{Order}} is confirmed", "Thank you for your order!", Parts: "Order")
-    {
-        PhoneTitle = "Your order is confirmed", PhoneText = "Order #{{Order}}. Pickup {{Pickup}}.", PhoneParts = ["Order", "Pickup"]
-    };
+    public static readonly AutomaticEmail Confirmed = new("order-confirmed", "Order #{{Order}} is confirmed", "Thank you for your order!", Parts: "Order");
     public static readonly AutomaticEmail Reminder = new("reminder", "Your pickup is {{When}}", "Here's what you need for order #{{Order}}.", Parts: ["When", "Order"])
     {
         PhoneTitle = "Your pickup is {{When}}", PhoneText = "Order #{{Order}}. Tap to see where and when.", PhoneParts = ["When", "Order", "Pickup"]
@@ -57,17 +60,22 @@ public static partial class AutomaticEmails
     {
         PhoneTitle = "About your request", PhoneText = "Sorry, I can't make this one. Your email says more."
     };
+    private const string WhenSheCancels = "Only when you cancel the order, not when they do.";
+
     public static readonly AutomaticEmail Refunded = new("refund", "Your refund is on its way", Parts: "Order")
     {
-        PhoneTitle = "Your refund is on its way", PhoneText = "{{Amount}} for order #{{Order}}.", PhoneParts = ["Amount", "Order"]
+        PhoneTitle = "Your order is cancelled", PhoneText = "Order #{{Order}} for {{Pickup}}. {{Amount}} is on its way back to you.", PhoneParts = ["Order", "Pickup", "Amount"],
+        PhoneWhen = WhenSheCancels
     };
     public static readonly AutomaticEmail CancelledFree = new("cancelled-free", "Your order is cancelled", Parts: "Order")
     {
-        PhoneTitle = "Your order is cancelled", PhoneText = "Order #{{Order}} was free, so there's nothing to pay back.", PhoneParts = ["Order"]
+        PhoneTitle = "Your order is cancelled", PhoneText = "Order #{{Order}} was free, so there's nothing to pay back.", PhoneParts = ["Order"],
+        PhoneWhen = WhenSheCancels
     };
     public static readonly AutomaticEmail CancelledByBank = new("cancelled", "Your order is cancelled", Parts: "Order")
     {
-        PhoneTitle = "Your order is cancelled", PhoneText = "Your bank already gave you the money back for order #{{Order}}.", PhoneParts = ["Order"]
+        PhoneTitle = "Your order is cancelled", PhoneText = "Your bank already gave you the money back for order #{{Order}}.", PhoneParts = ["Order"],
+        PhoneWhen = WhenSheCancels
     };
     public static readonly AutomaticEmail RefundRefused = new(
         "refund-refused", "Your refund didn't go through", "I know about it and will sort it out with you.", Parts: "Order")

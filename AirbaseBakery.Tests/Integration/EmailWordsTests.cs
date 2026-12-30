@@ -106,7 +106,7 @@ public class EmailWordsTests
             html.Should().Contain("data-message-editor").And.NotContain("data-also-phones", "these always go to phones");
             if (mail.PhoneTitle is null)
             {
-                mail.Key.Should().Be("request-received");
+                mail.Key.Should().BeOneOf("order-confirmed", "request-received");
                 html.Should().NotContain("data-preview-tab").And.NotContain("Input.PhoneTitle");
                 continue;
             }
@@ -114,6 +114,7 @@ public class EmailWordsTests
             html.Should().Contain("data-preview-tab=\"phone\"").And.Contain($"placeholder=\"{mail.PhoneTitle}\"");
             html.Contains("name=\"Input.PhoneText\"").Should().Be(mail.PhoneText is not null, mail.Key);
             html.Contains("The text is your message.").Should().Be(mail.Key == "message");
+            html.Contains("Only when you cancel the order").Should().Be(mail.Key is "refund" or "cancelled" or "cancelled-free", mail.Key);
 
             using HttpResponseMessage preview = await owner.PostFormAsync(address, Phone("My title", ""), $"{address}?handler=Preview");
             using JsonDocument shown = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
@@ -132,14 +133,14 @@ public class EmailWordsTests
         using StoreFactory factory = new(new Dictionary<string, string?>(phones.Settings), emailDelivery: new FakeEmail(), phones: phones);
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
 
-        using HttpResponseMessage wrong = await owner.PostFormAsync(refund, Phone("Money back", "For {{Pickup}}"));
-        WebUtility.HtmlDecode(await wrong.Content.ReadAsStringAsync()).Should().Contain("{{Pickup}} can't be filled in here.").And
+        using HttpResponseMessage wrong = await owner.PostFormAsync(refund, Phone("Money back", "For {{Topic}}"));
+        WebUtility.HtmlDecode(await wrong.Content.ReadAsStringAsync()).Should().Contain("{{Topic}} can't be filled in here.").And
             .MatchRegex("data-preview-view=\"email\" hidden").And.NotMatchRegex("data-preview-view=\"phone\" hidden");
         (await factory.QueryDbAsync(db => db.EmailWords.AnyAsync())).Should().BeFalse();
 
         await owner.PostFormAsync(refund, Phone("Money back", "{{Amount}} is coming"));
         (await owner.GetStringAsync(refund)).Should().Contain("value=\"Money back\"").And.Contain("{{Amount}} is coming</textarea>");
-        await owner.PostFormAsync(refund, Phone("Your refund is on its way", " "));
+        await owner.PostFormAsync(refund, Phone("Your order is cancelled", " "));
         (await factory.QueryDbAsync(db => db.EmailWords.SingleAsync())).Should().BeEquivalentTo(new EmailWords { EmailKey = "refund" }, "the usual words aren't hers");
 
         await owner.PostFormAsync(message, Phone("About {{Topic}}", "Not the message"));

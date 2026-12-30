@@ -169,7 +169,7 @@ public class PhoneNotificationTests
 
         (await UseAsync<OrderNotifications, bool>(n => n.SendRefundConfirmationAsync(id, 1250))).Should().BeFalse("the email didn't go out");
 
-        hers.Shown.Should().ContainSingle().Which.Title.Should().Be("Your refund is on its way");
+        hers.Shown.Should().ContainSingle().Which.Title.Should().Be("Your order is cancelled");
     }
 
     [Test]
@@ -182,7 +182,7 @@ public class PhoneNotificationTests
         await UseAsync<OrderNotifications>(n => n.SendPickupChangedAsync(StoreFactory.OpenPickupDate));
         await UseAsync<OrderNotifications>(n => n.SendRefundConfirmationAsync(id, 1250));
 
-        hers.Shown.Select(s => s.Title).Should().Equal("Your pickup details changed", "Your refund is on its way");
+        hers.Shown.Select(s => s.Title).Should().Equal("Your pickup details changed", "Your order is cancelled");
         hers.Shown[1].Body.Should().Contain("$12.50");
         (await jane.GetAsync(hers.Shown[0].Url)).StatusCode.Should().Be(HttpStatusCode.OK);
         theirs.Shown.Should().BeEmpty();

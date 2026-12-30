@@ -91,7 +91,6 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
         Order order = SampleOrder(key);
         return key switch
         {
-            "order-confirmed" => CustomerNotices.Confirmed(order, look),
             "reminder" => CustomerNotices.Reminder(order, 1, look),
             "pickup-changed" => CustomerNotices.PickupChanged(order.PickupDate, look),
             "message" => CustomerNotices.Message(SampleConversation(order, string.Empty), SampleMessage, look),

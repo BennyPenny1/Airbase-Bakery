@@ -95,7 +95,6 @@ public class AutomaticEmailTests
         Order order = Sample();
         return key switch
         {
-            "order-confirmed" => CustomerNotices.Confirmed(order, look),
             "reminder" => CustomerNotices.Reminder(order, 2, look),
             "pickup-changed" => CustomerNotices.PickupChanged(order.PickupDate, look),
             "message" => CustomerNotices.Message(new Conversation { Topic = "Order #12", Token = "t" }, "Bring boxes", look),
@@ -147,7 +146,7 @@ public class AutomaticEmailTests
         Write("cancelled", look).Html.Should().Contain(">Bank one</h1>").And.Contain("Your bank already gave you the money back.");
         (Notice("cancelled-free", look)!.Title, Notice("cancelled-free", look)!.Body).Should().Be(("Free one", "Nothing owed"));
         (Notice("cancelled", look)!.Title, Notice("cancelled", look)!.Body).Should().Be(("Bank one", "Your bank already gave you the money back for order #12."));
-        Notice("refund", look)!.Title.Should().Be("Your refund is on its way");
+        Notice("refund", look)!.Body.Should().Contain("is on its way back to you");
     }
 
     [Test]
