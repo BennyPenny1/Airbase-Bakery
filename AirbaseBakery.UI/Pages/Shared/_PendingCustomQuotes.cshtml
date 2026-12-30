@@ -86,7 +86,7 @@
                         <p class="small fw-semibold mb-0 mt-2 text-accent">
                             @if (quote.PaymentCutoffDate is { } payBy)
                             {
-                                <text>Please pay by @Format.LongDate(payBy), or it cancels by itself.</text>
+                                <text>Please pay by @Format.LongDate(payBy). @CustomRequest.IfNotPaid</text>
                             }
                             else
                             {

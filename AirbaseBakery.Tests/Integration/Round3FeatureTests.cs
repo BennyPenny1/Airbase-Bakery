@@ -171,7 +171,7 @@ public class Round3FeatureTests
         });
 
         string html = await factory.CreateBrowser().GetStringAsync($"/CustomOrder/{token}");
-        html.Should().Contain("expired").And.Contain("cutoff date passed");
+        html.Should().Contain("expired").And.Contain("cancelled by itself");
 
         string reqStatus = await factory.QueryDbAsync(db => db.CustomRequests.Where(r => r.QuoteToken == token).Select(r => r.Status).SingleAsync());
         reqStatus.Should().Be(CustomRequestStatuses.Expired);

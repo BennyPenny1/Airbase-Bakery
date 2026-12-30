@@ -216,7 +216,7 @@ public class PickupDatesModel(
         {
             [] => null,
             _ when open.Any(o => o.IsCustomOrder && o.PaymentStatus == PaymentStatuses.Pending) =>
-                $"A request for {Format.LongDate(date)} is waiting for payment. Call the day off to cancel it, or change its price and day in Requests.",
+                $"A request for {Format.LongDate(date)} is waiting for payment. Delete it in Requests and make a new one, or call the day off.",
             _ when open.Any(o => o.PaymentStatus == PaymentStatuses.Pending) =>
                 $"Someone is paying for {Format.LongDate(date)} right now. Try again in {CheckoutHolds.HoldMinutes} minutes, or call the day off.",
             _ => $"A refund for {Format.LongDate(date)} is still going through. Try again in a few minutes."

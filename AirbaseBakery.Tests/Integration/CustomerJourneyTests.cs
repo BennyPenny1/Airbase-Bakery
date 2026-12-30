@@ -163,7 +163,8 @@ public class CustomerJourneyTests
         HttpClient guest = factory.CreateBrowser();
 
         Text(await guest.GetStringAsync("/CustomOrder/quote-token")).Should()
-            .Contain("4 to 6 PM").And.Contain("pickup-details").And.NotContain("didn't go through");
+            .Contain("4 to 6 PM").And.Contain("pickup-details").And.NotContain("didn't go through")
+            .And.Contain("Once you've paid, this order is final.").And.NotContain("Need to cancel");
         Text(await guest.GetStringAsync("/CustomOrder/quote-token?paid=1")).Should()
             .Contain("Your payment didn't go through").And.Contain("checkout-form");
     }

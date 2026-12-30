@@ -111,7 +111,7 @@ public static partial class CustomerEmails
             }
 
             return Message(to, $"Airbase Bakery order #{order.Id} is cancelled", said, gone,
-                Opening(name, words, why) + DayBlock(order) + (note is null ? null : EmailLayout.Quote(FromBakery, note)) + Ending(said, end), look);
+                Opening(name, words, why) + DayBlock(order, $"Cancelled order #{order.Id}") + (note is null ? null : EmailLayout.Quote(FromBakery, note)) + Ending(said, end), look);
         }
 
         (string heading, string? body, string? ending) = look.Say(AutomaticEmails.Refunded, OrderPart(order));
@@ -147,10 +147,9 @@ public static partial class CustomerEmails
         (string heading, string? body, string? ending) = look.Say(AutomaticEmails.RefundRefused, OrderPart(order));
         var text = new List<string>
         {
-            Greet(name, $"You cancelled your Airbase Bakery order #{order.Id} for {Format.LongDate(order.PickupDate)}, but your refund didn't go through."),
-            $"{body} {stands}"
+            OpeningText(name, body, $"You cancelled your Airbase Bakery order #{order.Id} for {Format.LongDate(order.PickupDate)}, but your refund didn't go through. {stands}")
         };
-        string html = Opening(name, body, stands) + DayBlock(order) + Ending(text, ending);
+        string html = Opening(name, body, $"You cancelled order #{order.Id}. {stands}") + DayBlock(order) + Ending(text, ending);
         return Message(to, $"Your refund for Airbase Bakery order #{order.Id} didn't go through", text, heading, html, look);
     }
 
@@ -198,22 +197,12 @@ public static partial class CustomerEmails
         string pay = EmailLayout.Button(quoteUrl, "Review & pay");
         if (request.PaymentCutoffDate is { } cutoff)
         {
-            string late = invited ? "If it isn't paid by then, it cancels by itself." : "Unpaid requests are automatically cancelled after this date.";
-            text.Add($"Payment cutoff date: {Format.LongDate(cutoff)}. {late}");
-            pay = EmailLayout.Highlight("Pay by", Format.LongDate(cutoff), late, quoteUrl, "Review & pay");
+            text.Add($"Payment cutoff date: {Format.LongDate(cutoff)}. {CustomRequest.IfNotPaid}");
+            pay = EmailLayout.Highlight("Pay by", Format.LongDate(cutoff), CustomRequest.IfNotPaid, quoteUrl, "Review & pay");
         }
 
         text.Add($"Please review and pay (or decline) here:\n{quoteUrl}");
-        html += pay;
-        if (!invited)
-        {
-            // In an invitation the owner writes this herself.
-            const string cancel = "Need to cancel after you've paid? Message me.";
-            text.Add(cancel);
-            html += EmailLayout.Paragraph(cancel);
-        }
-
-        html += Ending(text, ending);
+        html += pay + Ending(text, ending);
         return Message(
             request.Email,
             invited ? request.EmailSubject ?? PrivatePickupInvite.Subject : "Your Airbase Bakery request is approved — ready to pay!",
@@ -265,14 +254,13 @@ public static partial class CustomerEmails
     ]);
     }
 
-    /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own subject and message.</summary>
     public const string UsualPromoHeading = "A special offer for you";
 
     /// <summary>The big heading of a promo's email, which is also the title on a phone.</summary>
     public static string PromoHeading(PromoCode promo, IReadOnlyCollection<Product> bakes, string name = "friend") =>
         FillPromo(promo.EmailHeadline ?? UsualPromoHeading, promo, bakes, name);
 
-    /// <summary>Fills in the {{ }} parts the owner can use in a promo's words.</summary>
+    /// <summary>Fills in {{Name}}, {{Code}}, {{Discount}} and {{Expiry}} in the owner's own words for a promo.</summary>
     public static string FillPromo(string template, PromoCode promo, IReadOnlyCollection<Product> bakes, string name = "friend") => template
         .Replace("{{Name}}", name, StringComparison.OrdinalIgnoreCase)
         .Replace("{{Code}}", promo.Code, StringComparison.OrdinalIgnoreCase)
@@ -406,7 +394,7 @@ public static partial class CustomerEmails
             OpeningText(name, "The pickup details for your order have changed.", body), $"Order #{order.Id}", PickupText(order, place)
         };
         AddInstructions(text, place);
-        string html = Opening(name, body) + PickupBlock($"Pickup for order #{order.Id}", order, place) + Ending(text, ending);
+        string html = Opening(name, body) + PickupBlock($"New pickup details for order #{order.Id}", order, place) + Ending(text, ending);
         return Message(to, $"New pickup details for {Format.LongDate(order.PickupDate)}", text, heading, html, look);
     }
 
@@ -475,7 +463,7 @@ public static partial class CustomerEmails
         "Items:\n" + string.Join("\n", order.Items.Select(x => $"- {(x.IsOfferChange ? x.ProductName : $"{x.Quantity} x {x.ProductName}")} — {Format.Money(x.GetLineTotalCents())}"));
 
     /// <summary>The day alone, for an order whose time and place no longer matter.</summary>
-    private static string DayBlock(Order order) => EmailLayout.Pickup($"Order #{order.Id}", Format.LongDate(order.PickupDate));
+    private static string DayBlock(Order order, string? label = null) => EmailLayout.Pickup(label ?? $"Order #{order.Id}", Format.LongDate(order.PickupDate));
 
     /// <summary>Everything that adds up to an order's total, for <see cref="EmailLayout.Table"/>.</summary>
     internal static List<(string Label, string Value)> OrderRows(Order order)

@@ -88,7 +88,7 @@
                     Check the order below, then pay to confirm it. I start baking once payment is received.
                     @if (Model.CustomRequest.PaymentCutoffDate is { } payCutoff)
                     {
-                        <text>Please pay by <strong>@Format.LongDate(payCutoff)</strong>, or it cancels by itself.</text>
+                        <text>Please pay by <strong>@Format.LongDate(payCutoff)</strong>. @CustomRequest.IfNotPaid</text>
                     }
                 </p>
             </div>
@@ -118,7 +118,7 @@
                 <h1 class="result-title mb-1">@(Model.IsExpired ? "The time to pay ran out" : Model.IsRefunded ? RefundWords.Title(Model.Order) : "This order was cancelled")</h1>
                 <p class="mb-0 small">
                     @(Model.IsExpired
-                        ? "The payment cutoff date passed before payment was completed, so this was automatically cancelled. No payment was taken."
+                        ? "It wasn't paid by the last day to pay, so it cancelled by itself. No payment was taken."
                         : Model.IsRefunded
                             ? RefundWords.Where(Model.Order)
                         : "No payment was taken. If you'd like to ask for another custom bake or private pickup, you're always welcome to send a new request.")
@@ -215,7 +215,7 @@
                             <a class="m-link fw-bold"
                                asp-area="Identity"
                                asp-page="/Account/Login"
-                               asp-route-returnUrl="/CustomOrder/@Model.Token">sign in</a>
+                               asp-route-returnUrl="@CustomRequest.PayPath(Model.Token)">sign in</a>
                             to see it in <span class="text-nowrap">My orders</span>.
                         </div>
                     }
@@ -231,7 +231,7 @@
                         {
                             <div class="alert alert-danger mb-3" role="alert"><strong class="alert__title">Your payment didn't go through.</strong> You haven't been charged. Please try again.</div>
                         }
-                        <p class="small">Need to cancel after paying? Message me.</p>
+                        <p class="small">Once you've paid, this order is final.</p>
                         <partial name="_PaymentForm" model="@(new PaymentForm(Model.PublishableKey, Model.ClientSecret, Model.ReturnUrl, Model.CustomerEmail, $"Pay & confirm {Format.Money(Model.Order.TotalCents)}"))"/>
                     }
 

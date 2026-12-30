@@ -292,7 +292,7 @@ public class CustomOrderModel(
         PublishableKey = options.PublishableKey!;
         CustomerEmail = User.FindFirstValue(ClaimTypes.Email) ?? CustomRequest.Email;
         string origin = SearchEngineController.Origin(Request, options);
-        ReturnUrl = $"{origin}/CustomOrder/{Uri.EscapeDataString(token)}?paid=1";
+        ReturnUrl = $"{origin}{CustomRequest.PayPath(token)}?paid=1";
 
         try
         {

@@ -73,6 +73,9 @@ public class CustomRequest
     /// <summary>The private page where they see the price and pay.</summary>
     public static string PayPath(string quoteToken) => $"/CustomOrder/{Uri.EscapeDataString(quoteToken)}";
 
+    /// <summary>What happens after the pay-by day. It follows the day itself, on every page and in every email.</summary>
+    public const string IfNotPaid = "If it isn't paid by then, it cancels by itself.";
+
     /// <summary>Optional extra service fee in cents attached when quoting a private custom pickup date.</summary>
     public int? ServiceFeeCents { get; set; }
 
@@ -161,7 +164,7 @@ public static class PrivatePickupInvite
     public const string Subject = "A private pickup, just for you";
     public const string Headline = "A pickup just for you";
     public const string Message = "I set aside a private pickup for you. Take a look, and it's yours once you've paid.";
-    public const string Ending = "I start on your order once you've paid. Need to cancel after that? Message me.";
+    public const string Ending = "I start on your order once you've paid.";
 }
 
 /// <summary>A catalog flavor and quantity requested as part of a custom pickup date request.</summary>

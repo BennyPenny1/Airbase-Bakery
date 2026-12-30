@@ -26,9 +26,9 @@ public static partial class AutomaticEmails
         "message", "You have a message", "I wrote to you about: {{Topic}}", "Use the button to answer, so everything stays in one place.", "Topic");
     public static readonly AutomaticEmail RequestReceived = new("request-received", "Request received", "Thank you!");
     public static readonly AutomaticEmail RequestApproved = new(
-        "custom-approved", "Your request is approved", "Great news — your {{Request}} has been approved!", "I start on your order once you've paid.", "Request");
+        "custom-approved", "Your request is approved", "Great news — your {{Request}} has been approved!", PrivatePickupInvite.Ending, "Request");
     public static readonly AutomaticEmail RequestDeclined = new(
-        "custom-declined", "About your request", "Thank you so much for reaching out!", "We'd love to bake for you on one of our upcoming scheduled pickup dates!");
+        "custom-declined", "About your request", "Thank you so much for reaching out!", "I'd love to bake for you on one of my upcoming scheduled pickup dates!");
     public static readonly AutomaticEmail Refunded = new("refund", "Your refund is on its way", Parts: "Order");
     public static readonly AutomaticEmail Cancelled = new("cancelled", "Your order is cancelled", Parts: "Order");
     public static readonly AutomaticEmail RefundRefused = new(

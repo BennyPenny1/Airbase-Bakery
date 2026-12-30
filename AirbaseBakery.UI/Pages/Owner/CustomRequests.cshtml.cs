@@ -303,10 +303,7 @@ public class CustomRequestsModel(
         return RedirectToPage(new { tab = NormalizeTab(tab) });
     }
 
-    public string GetQuoteUrl(string token)
-    {
-        return $"{SearchEngineController.Origin(Request)}/CustomOrder/{Uri.EscapeDataString(token)}";
-    }
+    public string GetQuoteUrl(string token) => SearchEngineController.Origin(Request) + CustomRequest.PayPath(token);
 
     public static string StatusLabel(string status) => status switch
     {

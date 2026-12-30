@@ -136,7 +136,7 @@
                type="date"
                value="@(Model.Input.PaymentCutoffDate is { } pcd ? Format.Iso(pcd) : string.Empty)"
                required/>
-        <div class="form-text">Not paid by then? It cancels by itself.</div>
+        <div class="form-text">@CustomRequest.IfNotPaid</div>
     </div>
     <div class="@(Model.MessageTo is null ? "col-md-8" : "col-md-4")">
         <label class="form-label small fw-semibold" for="q-fee-@Model.Id">

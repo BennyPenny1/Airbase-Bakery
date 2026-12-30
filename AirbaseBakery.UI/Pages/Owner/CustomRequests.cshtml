@@ -286,7 +286,7 @@ else
                             }
                             @if (req is { Status: CustomRequestStatuses.Quoted, PaymentCutoffDate: { } payBy })
                             {
-                                <span class="text-danger fw-semibold">Pay by @Format.LongDate(payBy), or it cancels by itself</span>
+                                <span class="text-danger fw-semibold">Pay by @Format.LongDate(payBy). @CustomRequest.IfNotPaid</span>
                             }
                             @if (req.CustomerRespondedAt is { } answeredAt)
                             {

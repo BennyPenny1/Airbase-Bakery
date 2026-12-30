@@ -38,14 +38,14 @@ public class AutomaticEmailTests
 
     [TestCase("order-confirmed", "Order #12 is confirmed", "Thank you for your order!", "Friday,", "Roll", "$8.50", "ABC-123", "Cancel by April 2", "8 points")]
     [TestCase("reminder", "Your pickup is on Friday", "Here&#39;s what you need for order #12.", "Friday,", "The gate", "Roll", "Show my confirmation code", "Change when I remind you")]
-    [TestCase("pickup-changed", "Your pickup details have changed", "Here are the new ones.", "Pickup for order #12", "The gate", "blue car")]
+    [TestCase("pickup-changed", "Your pickup details have changed", "Here are the new ones.", "New pickup details for order #12", "The gate", "blue car")]
     [TestCase("message", "You have a message", "I wrote to you about: Order #12 {{Order}}", "Her message", "Read and reply")]
     [TestCase("request-received", "Request received", "Thank you!", "Nothing is booked or charged yet.", "email you a price or a question")]
-    [TestCase("custom-approved", "Your request is approved", "Great news — your private pickup request has been approved!", "$8.50", "April 1", "automatically cancelled", "Need to cancel after you&#39;ve paid? Message me.")]
+    [TestCase("custom-approved", "Your request is approved", "Great news — your private pickup request has been approved!", "$8.50", "April 1", "If it isn&#39;t paid by then, it cancels by itself.")]
     [TestCase("custom-declined", "About your request", "Thank you so much for reaching out!", "I can&#39;t make this one.")]
     [TestCase("refund", "Your refund is on its way", "Hi Jordan,", "5–10 business days", "$5.00", "Order #12")]
-    [TestCase("cancelled", "Your order is cancelled", "Hi Jordan,", "Your bank already gave you the money back.", "Order #12")]
-    [TestCase("refund-refused", "Your refund didn&#39;t go through", "I know about it and will sort it out with you.", "Nothing has been sent back to your card yet", "Order #12")]
+    [TestCase("cancelled", "Your order is cancelled", "Hi Jordan,", "Your bank already gave you the money back.", "Cancelled order #12")]
+    [TestCase("refund-refused", "Your refund didn&#39;t go through", "I know about it and will sort it out with you.", "You cancelled order #12. Nothing has been sent back to your card yet", "Order #12")]
     public void HerWordsReplaceOnlyTheFriendlyOnes(string key, string usualHeading, string usualLine, params string[] facts)
     {
         AutomaticEmail email = AutomaticEmails.Find(key)!;

@@ -47,7 +47,6 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - The reward is a **free bake**: the cheapest one of any kind in everything ordered for the date. Never call it a free roll. Adding a cheaper bake later moves it there and charges the difference.
 - The first-order extra goes only to someone's first paid order ever, guest orders with the same email included. Someone who ordered before the program was turned on doesn't get it.
 - Rewards already taken never expire, and still work when the program is off.
-
 - Every sale keeps the price and the cost it was made with, on the website and for payments the owner records. Changing a bake's price, cost, recipe or ingredient prices never changes past sales. Only the owner can, by typing another cost on that one sale.
 
 ## Cancelling and refunds
@@ -56,9 +55,9 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 
 - Customers cancel online until the date's last day to cancel, if it has one. After that, orders are final.
 - Once someone has paid, the owner can only move that day later. Moving it earlier, or turning cancelling off, isn't allowed.
-- Paid private pickups and custom bakes can't be cancelled online. The pay page and email say to message instead. The owner can refund any paid order.
+- Paid private pickups and custom bakes can't be cancelled online. The pay page says, before they pay, that it is final once paid. The owner can still refund any paid order.
 - Guests cancel from their order's link, account holders in My orders.
-- Calling a date off refunds and emails everyone, custom orders included.
+- Calling a date off refunds and emails everyone, private pickups and custom bakes included.
 - A refund made in Stripe's own dashboard emails nobody.
 - Until Stripe has answered, a refund is "on its way", not "refunded".
 
