@@ -3,7 +3,6 @@
 @model PrivatePickupModel
 @{
     ViewData["Title"] = Model.Id is null ? "New private pickup" : "Change the private pickup";
-    ViewData["EmailWords"] = new EmailWordsOptions { Usual = PrivatePickupModel.Usual };
     ViewData["OwnerSubtitle"] = "For someone you want to treat. They get a link to pay, and none of your request rules count.";
     ViewData["OwnerBackUrl"] = Url.Page("/Owner/CustomRequests");
     ViewData["OwnerBackText"] = "Requests";
@@ -48,14 +47,7 @@
 
         <section class="ruled-card__row" aria-labelledby="email-heading">
             <h2 class="h5 mb-3" id="email-heading">What they get</h2>
-            <div class="row g-4">
-                <div class="col-lg-6 d-flex flex-column">
-                    <partial name="_EmailWords" for="Input.Words"/>
-                </div>
-                <div class="col-lg-6">
-                    <partial name="_EmailPreview" for="Input.Words"/>
-                </div>
-            </div>
+            <message-editor for="Input.Words" options="new EmailWordsOptions { Usual = PrivatePickupModel.Usual }"/>
         </section>
     </div>
 
@@ -67,6 +59,5 @@
 @section Scripts {
     <script src="~/js/address-picker.js" asp-append-version="true" defer></script>
     <script src="~/js/quote-builder.js" asp-append-version="true" defer></script>
-    <script src="~/js/email-preview.js" asp-append-version="true" defer></script>
     <script src="~/js/private-pickup.js" asp-append-version="true" defer></script>
 }

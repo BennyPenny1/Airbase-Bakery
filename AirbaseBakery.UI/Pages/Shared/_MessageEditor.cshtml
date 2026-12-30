@@ -1,0 +1,23 @@
+@* Where every message to customers is written: the boxes on the left, what they turn into on the right.
+   Use it through <message-editor for="Input.Words">, never by itself. *@
+@using AirbaseBakery.UI.Infrastructure.TagHelpers
+@model EmailWordsInput
+@{
+    var parts = (MessageEditorParts)ViewData["MessageEditor"]!;
+}
+<div class="row g-4" data-message-editor>
+    <div class="col-lg-6">
+        <div class="@(parts.InPanel ? "panel h-100" : "d-flex flex-column")">
+            @parts.Above
+            <partial name="_EmailWords"/>
+            @parts.Below
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="@(parts.InPanel ? "message-editor__beside" : null)">
+            @parts.Note
+            <partial name="_EmailPreview"/>
+        </div>
+    </div>
+</div>
+<script src="~/js/email-preview.js" asp-append-version="true"></script>

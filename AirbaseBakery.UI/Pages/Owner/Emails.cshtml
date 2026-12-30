@@ -7,7 +7,6 @@
 @model AirbaseBakery.UI.Pages.Owner.EmailsModel
 @{
     ViewData["Title"] = "Notifications";
-    ViewData["EmailWords"] = new EmailWordsOptions { IsNeeded = true };
     ViewData["OwnerSubtitle"] = "Write to your customers, and choose what the site tells you.";
     bool forPaidCustomers = Model.Compose.Audience == CampaignAudiences.PaidCustomers;
     string recipients = !forPaidCustomers
@@ -108,9 +107,9 @@
 }
 
 <!-- Visual Email Builder + Live Preview -->
-<form method="post" enctype="multipart/form-data" id="email-studio-form" data-warn-unsaved data-preview="@Url.Page("/Owner/Emails", "Preview")" class="row g-4 mb-4">
-    <div class="col-lg-6">
-        <div class="panel h-100">
+<form method="post" enctype="multipart/form-data" id="email-studio-form" data-warn-unsaved data-preview="@Url.Page("/Owner/Emails", "Preview")" class="mb-4">
+    <message-editor for="Compose.Words" options="new EmailWordsOptions { IsNeeded = true }" panel="true">
+        <message-above>
             <h2 class="h5 mb-1">Write your message</h2>
             <p class="small text-muted mb-3">Will be sent to <strong data-studio-recipients>@recipients</strong>.</p>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
@@ -141,7 +140,10 @@
                 <span asp-validation-for="Compose.PickupDayId" class="text-danger small"></span>
             </div>
 
-            <partial name="_EmailWords" for="Compose.Words"/>
+        </message-above>
+        <message-note>
+            <p class="small text-muted mb-2">The logo comes from <a class="m-link" asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; logos</a>, and the tagline from <a class="m-link" asp-page="/Owner/SiteContent" asp-fragment="copy-shared">Content &amp; photos</a>.</p>
+        </message-note>
 
             <partial name="_EmailPhotos" model="Model.Photos"/>
 
@@ -179,15 +181,7 @@
                 <icon name="send" size="17"/>
                 <span>Send to <span data-studio-recipients>@recipients</span></span>
             </button>
-        </div>
-    </div>
-
-    <div class="col-lg-6">
-        <div class="studio-preview-wrap">
-            <p class="small text-muted mb-2">The logo comes from <a class="m-link" asp-page="/Owner/Theme" asp-fragment="logos-heading">Theme &amp; logos</a>, and the tagline from <a class="m-link" asp-page="/Owner/SiteContent" asp-fragment="copy-shared">Content &amp; photos</a>.</p>
-            <partial name="_EmailPreview" for="Compose.Words"/>
-        </div>
-    </div>
+    </message-editor>
 </form>
 
 <section class="panel mb-4" id="samples" aria-labelledby="samples-heading">
@@ -336,7 +330,6 @@
 <script id="studio-data" type="application/json">@Html.Raw(Model.StudioJson)</script>
 
 @section Scripts {
-    <script src="~/js/email-preview.js" asp-append-version="true"></script>
     <script src="~/js/email-studio.js" asp-append-version="true"></script>
     <script src="~/js/data-grid.js" asp-append-version="true" defer></script>
 }

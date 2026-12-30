@@ -2,7 +2,6 @@
 @model EmailWordsModel
 @{
     ViewData["Title"] = Model.Sample.Name;
-    ViewData["EmailWords"] = Model.Options;
     ViewData["OwnerSubtitle"] = $"{Model.Sample.When}.";
     ViewData["OwnerBackUrl"] = Url.Page("/Owner/Emails", null, null, null, null, "samples");
     ViewData["OwnerBackText"] = "Every email customers get";
@@ -11,15 +10,9 @@
 
 <form method="post" id="email-words" data-warn-unsaved data-preview="@Url.Page("/Owner/EmailWords", "Preview", new { key = Model.Email.Key })">
     <div class="panel">
-        <div class="row g-4">
-            <div class="col-lg-6 d-flex flex-column">
-                <partial name="_EmailWords" for="Input"/>
-                <p class="form-text mb-0">Leave a box blank to keep the usual words.</p>
-            </div>
-            <div class="col-lg-6">
-                <partial name="_EmailPreview" for="Input"/>
-            </div>
-        </div>
+        <message-editor for="Input" options="Model.Options">
+            <p class="form-text mb-0">Leave a box blank to keep the usual words.</p>
+        </message-editor>
     </div>
     <div class="save-bar">
         <button type="submit" class="btn btn-primary">Save</button>
@@ -27,6 +20,5 @@
 </form>
 
 @section Scripts {
-    <script src="~/js/email-preview.js" asp-append-version="true"></script>
     <script src="~/js/email-words.js" asp-append-version="true"></script>
 }

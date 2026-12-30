@@ -5,7 +5,7 @@
 @{
     Season season = Model.Season;
     ViewData["Title"] = season.Name;
-    ViewData["EmailWords"] = new EmailWordsOptions
+    var emailOptions = new EmailWordsOptions
     {
         Usual = new EmailWordsInput { Subject = Model.Season.Subject, Headline = Model.Season.Greeting, Body = Model.Season.Message }
     };
@@ -126,9 +126,8 @@
                     <input class="form-check-input" asp-for="Input.MessageOn" role="switch"/>
                 </div>
             </div>
-            <div id="season-message" class="season-row__body" hidden="@(!Model.Input.MessageOn)">
-                <div class="season-message">
-                    <partial name="_EmailWords" for="Input.Words"/>
+            <div id="season-message" class="pt-3" hidden="@(!Model.Input.MessageOn)">
+                <message-editor for="Input.Words" options="emailOptions">
                     <div class="d-flex flex-wrap gap-2 mt-3">
                     <button type="submit" class="btn btn-outline-primary btn-sm" asp-page-handler="SendTest" formnovalidate>Send me a test</button>
                     @if (Model.State == SeasonMessageState.WaitingForPickup)
@@ -137,10 +136,7 @@
                                 data-confirm="Save and email it to everyone who signed up now? Nothing can be ordered, so it leaves out the code and links to requests.">Send anyway</button>
                     }
                     </div>
-                </div>
-                <div>
-                    <partial name="_EmailPreview" for="Input.Words"/>
-                </div>
+                </message-editor>
             </div>
         </section>
     </div>
@@ -152,6 +148,5 @@
 
 @section Scripts {
     <script src="~/js/offer-fields.js" asp-append-version="true" defer></script>
-    <script src="~/js/email-preview.js" asp-append-version="true" defer></script>
     <script src="~/js/season.js" asp-append-version="true" defer></script>
 }

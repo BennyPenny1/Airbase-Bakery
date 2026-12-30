@@ -6,7 +6,11 @@
 @inject SiteThemeReader Theme
 @model EmailWordsInput
 @{
-    bool hasPhone = Phones.IsConfigured && ViewData["EmailWords"] is not EmailWordsOptions { IsAutomatic: true };
+    var options = (EmailWordsOptions)ViewData["EmailWords"]!;
+    bool hasPhone = Phones.IsConfigured && options.HasPhone;
+    bool IsWrong(string name) => ViewData.ModelState.TryGetValue(name, out var box) && box.Errors.Count > 0;
+    // A mistake there would otherwise be out of sight.
+    bool phoneFirst = hasPhone && (IsWrong(Html.NameFor(m => m.PhoneTitle)) || IsWrong(Html.NameFor(m => m.PhoneText)));
 }
 <div data-preview-box class="email-preview-box">
     <div class="email-preview__top">
@@ -14,24 +18,27 @@
         @if (hasPhone)
         {
             <div class="segmented-control" role="group" aria-label="Show">
-                <button type="button" class="seg-btn active" aria-pressed="true" data-preview-tab="email">Email</button>
-                <button type="button" class="seg-btn" aria-pressed="false" data-preview-tab="phone">Phone</button>
+                <button type="button" class="seg-btn @(phoneFirst ? null : "active")" aria-pressed="@(phoneFirst ? "false" : "true")" data-preview-tab="email">Email</button>
+                <button type="button" class="seg-btn @(phoneFirst ? "active" : null)" aria-pressed="@(phoneFirst ? "true" : "false")" data-preview-tab="phone">Phone</button>
             </div>
         }
     </div>
     <p class="email-preview__empty small text-muted">Fill in the form to see it here.</p>
-    <div data-preview-view="email">
+    <div data-preview-view="email" hidden="@phoneFirst">
         <iframe title="The email" sandbox="allow-same-origin" class="email-preview" data-email-preview></iframe>
     </div>
     @if (hasPhone)
     {
-        <div data-preview-view="phone" hidden>
+        <div data-preview-view="phone" hidden="@(!phoneFirst)">
+            @if (!options.IsAutomatic)
+            {
             <div class="form-check form-switch mb-3">
                 <input class="form-check-input" type="checkbox" role="switch" id="also-phones" name="@Html.NameFor(m => m.AlsoPhones)" value="true" checked="@Model.AlsoPhones" data-also-phones/>
                 <input type="hidden" name="@Html.NameFor(m => m.AlsoPhones)" value="false"/>
                 <label class="form-check-label" for="also-phones">Also show it on phones</label>
             </div>
-            <div data-phone-words hidden="@(!Model.AlsoPhones)">
+            }
+            <div data-phone-words hidden="@(!options.IsAutomatic && !Model.AlsoPhones)">
             <div class="phone-notice mb-4">
                 <img src="@((await Theme.GetSavedAsync()).AppIconUrl(192))" alt="" width="40" height="40"/>
                 <div>
@@ -41,11 +48,27 @@
             </div>
             <div class="mb-3">
                 <label class="form-label" for="phone-title">Title</label>
-                <input class="form-control" id="phone-title" name="@Html.NameFor(m => m.PhoneTitle)" value="@Model.PhoneTitle" maxlength="@PhoneNoticeLimits.Title" data-usual-title/>
+                <input class="form-control" id="phone-title" name="@Html.NameFor(m => m.PhoneTitle)" value="@Model.PhoneTitle" maxlength="@PhoneNoticeLimits.Title" placeholder="@options.Usual.PhoneTitle" data-usual-title/>
+                <span asp-validation-for="PhoneTitle" class="text-danger small"></span>
             </div>
+            @if (options.PhoneTextNote is { } note)
+            {
+            <p class="form-text">@note</p>
+            }
+            else
+            {
             <label class="form-label" for="phone-text">Text</label>
-            <textarea class="form-control" id="phone-text" name="@Html.NameFor(m => m.PhoneText)" rows="3" maxlength="@PhoneNoticeLimits.Text" data-usual-body>@Model.PhoneText</textarea>
+            <textarea class="form-control" id="phone-text" name="@Html.NameFor(m => m.PhoneText)" rows="3" maxlength="@PhoneNoticeLimits.Text" placeholder="@options.Usual.PhoneText" data-usual-body>@Model.PhoneText</textarea>
+            <span asp-validation-for="PhoneText" class="text-danger small"></span>
+            }
+            @if (!options.IsAutomatic)
+            {
             <div class="form-text">Leave blank to keep the usual words.</div>
+            }
+            @if (options.PhoneParts.Count > 0)
+            {
+            <p class="form-text mb-0">@EmailWordsOptions.InWords(options.PhoneParts)</p>
+            }
             </div>
         </div>
     }

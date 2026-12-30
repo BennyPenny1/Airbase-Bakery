@@ -29,7 +29,8 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
         new("custom-approved", "Request approved", "When you approve a request and set its price"),
         new("custom-declined", "Request declined", "When you decline a request"),
         new("refund", "Refund", "When you or a customer cancels a paid order"),
-        new("cancelled", "Order cancelled, no refund", "When it was free, or the bank already gave the money back"),
+        new("cancelled-free", "Order cancelled, it was free", "When you or a customer cancels an order that cost nothing"),
+        new("cancelled", "Order cancelled, bank paid it back", "When a paid order is cancelled and the customer's bank already gave the money back"),
         new("refund-refused", "Refund didn't go through", "When a customer cancels but the refund fails"),
         new("announcement", "Pickup announcement", "You send it from here, or when you add a pickup date"),
         new("paid-customers", "Update for paid customers", "You send it for one pickup date from this page"),
@@ -71,27 +72,56 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
         return (true, $"Sent the \"{chosen.Name}\" sample to {recipient}.");
     }
 
-    /// <summary>One sample as HTML, with words that aren't saved yet. Its logo comes from the site it is shown on.</summary>
-    public async Task<string> PreviewAsync(EmailWords words, string origin, CancellationToken cancellationToken = default)
+    private const string SampleName = "Alex";
+    private const string SampleMessage = "Your message to the customer appears here.";
+
+    /// <summary>One sample, on a phone too, with words that aren't saved yet. Its logo comes from the site it is shown on.</summary>
+    public async Task<EmailPreview> PreviewAsync(EmailWords words, string origin, CancellationToken cancellationToken = default)
     {
         EmailLook look = await brand.GetLookAsync(cancellationToken) with { LogoUrl = EmailBrand.LogoPath, Words = [words] };
-        return Write(words.EmailKey, string.Empty, origin.TrimEnd('/'), look).Html!;
+        string html = Write(words.EmailKey, string.Empty, origin.TrimEnd('/'), look).Html!;
+        (string title, string body) = NoticeFor(words.EmailKey, look) is { } notice ? PhoneNotices.AsShown(notice) : (string.Empty, string.Empty);
+        AutomaticEmail? email = AutomaticEmails.Find(words.EmailKey);
+        return new EmailPreview(html, title, body, email?.PhoneTitle ?? string.Empty, email?.PhoneText ?? string.Empty);
     }
+
+    /// <summary>What a phone shows about the same made-up order. Null for an email that has no notification.</summary>
+    private PhoneNotice? NoticeFor(string key, EmailLook look)
+    {
+        Order order = SampleOrder(key);
+        return key switch
+        {
+            "order-confirmed" => CustomerNotices.Confirmed(order, look),
+            "reminder" => CustomerNotices.Reminder(order, 1, look),
+            "pickup-changed" => CustomerNotices.PickupChanged(order.PickupDate, look),
+            "message" => CustomerNotices.Message(SampleConversation(order, string.Empty), SampleMessage, look),
+            "custom-approved" => CustomerNotices.Approved(new CustomRequest(), order.PickupDate, SamplePath, look),
+            "custom-declined" => CustomerNotices.Declined(look),
+            "refund" => CustomerNotices.Refunded(order, order.TotalCents, look),
+            "cancelled" or "cancelled-free" => CustomerNotices.Refunded(order, 0, look),
+            "refund-refused" => CustomerNotices.RefundRefused(order, look),
+            _ => null
+        };
+    }
+
+    private Order SampleOrder(string key) => new()
+    {
+        Id = 1024,
+        PickupDate = calendar.Today.AddDays(key == "reminder" ? 1 : 7),
+        Items =
+        [
+            new OrderItem { ProductName = "Classic Cinnamon Roll", Quantity = 6, UnitPriceCents = key == "cancelled-free" ? 0 : 400 },
+            new OrderItem { ProductName = "Maple Pecan Roll", Quantity = 2, UnitPriceCents = key == "cancelled-free" ? 0 : 450 }
+        ]
+    };
+
+    private static Conversation SampleConversation(Order order, string to) => new() { Name = SampleName, Email = to, Topic = $"Order #{order.Id}" };
 
     private EmailMessage Write(string key, string to, string origin, EmailLook look)
     {
-        const string name = "Alex";
-        DateOnly pickup = calendar.Today.AddDays(key == "reminder" ? 1 : 7);
-        var order = new Order
-        {
-            Id = 1024,
-            PickupDate = pickup,
-            Items =
-            [
-                new OrderItem { ProductName = "Classic Cinnamon Roll", Quantity = 6, UnitPriceCents = 400 },
-                new OrderItem { ProductName = "Maple Pecan Roll", Quantity = 2, UnitPriceCents = 450 }
-            ]
-        };
+        const string name = SampleName;
+        Order order = SampleOrder(key);
+        DateOnly pickup = order.PickupDate;
         var request = new CustomRequest { Name = name, Email = to, RequestType = CustomRequestTypes.CustomBake };
 
         switch (key)
@@ -125,13 +155,14 @@ public sealed class EmailSamples(IEmailDelivery email, EmailBrand brand, StoreCa
                 return CustomerEmails.PickupReminder(order, to, name, 1, origin + SamplePath, origin + CustomerEmails.ReminderSettingsPath, SamplePlace, look);
             case "message":
                 return CustomerEmails.MessageForCustomer(
-                    new Conversation { Name = name, Email = to, Topic = $"Order #{order.Id}" },
-                    "Your message to the customer appears here.",
+                    SampleConversation(order, to),
+                    SampleMessage,
                     origin + SamplePath,
                     look);
             case "refund":
                 return CustomerEmails.Refunded(order, order.TotalCents, to, name, look);
             case "cancelled":
+            case "cancelled-free":
                 return CustomerEmails.Refunded(order, 0, to, name, look);
             case "refund-refused":
                 return CustomerEmails.RefundRefused(order, to, name, look);

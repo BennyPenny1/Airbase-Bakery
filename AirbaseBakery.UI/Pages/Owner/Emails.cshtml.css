@@ -4,10 +4,3 @@
     background: var(--color-surface-tint);
     border: var(--hairline) solid var(--color-primary);
 }
-
-@media (min-width: 992px) {
-    .studio-preview-wrap {
-        position: sticky;
-        top: 84px;
-    }
-}

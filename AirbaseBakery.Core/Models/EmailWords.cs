@@ -11,7 +11,7 @@ public static class EmailLimits
     public const int Ending = 1000;
 }
 
-/// <summary>The owner's own words in an email that goes out by itself. What is null follows <see cref="Services.AutomaticEmails"/>.</summary>
+/// <summary>The owner's own words in an email that goes out by itself, and on phones. What is null follows <see cref="Services.AutomaticEmails"/>.</summary>
 public class EmailWords
 {
     /// <summary>The key of one of <see cref="Services.AutomaticEmails.All"/>.</summary>
@@ -27,4 +27,10 @@ public class EmailWords
 
     [MaxLength(EmailLimits.Ending)]
     public string? Ending { get; set; }
+
+    [MaxLength(PhoneNoticeLimits.Title)]
+    public string? PhoneTitle { get; set; }
+
+    [MaxLength(PhoneNoticeLimits.Text)]
+    public string? PhoneText { get; set; }
 }

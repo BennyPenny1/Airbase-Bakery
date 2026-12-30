@@ -33,7 +33,8 @@ window.emailPreview = function (form, isOn) {
             preview.querySelector("[data-phone-title]").textContent = email.phoneTitle;
             preview.querySelector("[data-phone-body]").textContent = email.phoneBody;
             preview.querySelector("[data-usual-title]").placeholder = email.usualTitle;
-            preview.querySelector("[data-usual-body]").placeholder = email.usualBody;
+            const text = preview.querySelector("[data-usual-body]");
+            if (text) text.placeholder = email.usualBody;
         } catch {
             // It stays as it was until the next change.
         }

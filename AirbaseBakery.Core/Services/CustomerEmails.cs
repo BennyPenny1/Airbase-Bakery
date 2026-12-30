@@ -101,7 +101,7 @@ public static partial class CustomerEmails
         string? note = order.RefundedBy == StripeRefunds.ByCustomer ? null : order.RefundReason.TrimToNull();
         if (sentBack == 0)
         {
-            (string gone, string? words, string? end) = look.Say(AutomaticEmails.Cancelled, OrderPart(order));
+            (string gone, string? words, string? end) = look.Say(AutomaticEmails.AboutCancelling(order, sentBack), OrderPart(order));
             string why = order.TotalCents == 0 ? "It was free, so there is nothing to pay back." : "Your bank already gave you the money back.";
             string cancelled = $"Your Airbase Bakery order #{order.Id} for {Format.LongDate(order.PickupDate)} is cancelled. {why}";
             List<string> said = [OpeningText(name, words, cancelled)];
@@ -404,7 +404,7 @@ public static partial class CustomerEmails
     /// <summary>The subject of a reminder, and its title on a phone.</summary>
     public static string ReminderTitle(Order order, int daysBefore) => $"Your pickup is {WhenIsIt(order, daysBefore)}";
 
-    private static string WhenIsIt(Order order, int daysBefore) => daysBefore switch
+    internal static string WhenIsIt(Order order, int daysBefore) => daysBefore switch
     {
         0 => "today",
         1 => "tomorrow",

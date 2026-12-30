@@ -21,6 +21,16 @@ public sealed record EmailLook(string? LogoUrl, SitePalette Colors, string Tagli
         return (Fill(own?.Headline, email.Headline)!, Fill(own?.Body, email.Body), Fill(own?.Ending, email.Ending));
     }
 
+    /// <summary>What a phone shows: her words where she wrote some, and the usual ones everywhere else.</summary>
+    /// <param name="parts">What each of its {{ }} parts is this time.</param>
+    public PhoneNotice Notice(AutomaticEmail email, string path, string? tag, params (string Part, string Value)[] parts)
+    {
+        EmailWords? own = Words.FirstOrDefault(w => w.EmailKey == email.Key);
+        Dictionary<string, string> values = parts.ToDictionary(p => p.Part, p => p.Value);
+        string Fill(string? mine, string? usual) => AutomaticEmails.Fill(mine.TrimToNull() ?? usual ?? string.Empty, values);
+        return new PhoneNotice(Fill(own?.PhoneTitle, email.PhoneTitle), Fill(own?.PhoneText, email.PhoneText), path, tag);
+    }
+
     /// <summary>A season's drawing, from the same place as the logo. Null when mail apps couldn't load it.</summary>
     public string? SeasonArt(string? seasonKey) =>
         seasonKey is null || LogoUrl is null ? null

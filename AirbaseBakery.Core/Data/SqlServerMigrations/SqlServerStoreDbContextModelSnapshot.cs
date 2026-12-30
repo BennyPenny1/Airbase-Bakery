@@ -610,6 +610,14 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("PhoneText")
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<string>("PhoneTitle")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.HasKey("EmailKey");
 
                     b.ToTable("EmailWords");

@@ -5,7 +5,7 @@ namespace AirbaseBakery.UI.Infrastructure;
 
 /// <summary>
 /// The words of one email and its phone notification, the same on every page the owner writes one. <c>_EmailWords</c> shows the
-/// boxes and <c>_EmailPreview</c> what they turn into.
+/// boxes and <c>_EmailPreview</c> what they turn into; <c>&lt;message-editor&gt;</c> puts the two together.
 /// </summary>
 public class EmailWordsInput
 {
@@ -36,10 +36,10 @@ public class EmailWordsInput
     private static string? Typed(string? text) => text?.ReplaceLineEndings("\n");
 }
 
-/// <summary>What differs between the pages that use <c>_EmailWords</c>. A page puts it in <c>ViewData["EmailWords"]</c>.</summary>
+/// <summary>What differs between the pages that use <c>&lt;message-editor&gt;</c>.</summary>
 public sealed record EmailWordsOptions
 {
-    /// <summary>For an email that goes out by itself: its subject and its phone notification stay the site's.</summary>
+    /// <summary>For an email that goes out by itself: its subject stays the site's, and it always goes to phones too.</summary>
     public bool IsAutomatic { get; init; }
 
     /// <summary>It can't go out without a subject and a message.</summary>
@@ -53,4 +53,16 @@ public sealed record EmailWordsOptions
 
     /// <summary>The {{ }} parts that fill themselves in, and what each one is.</summary>
     public IReadOnlyList<(string Part, string? Meaning)> Parts { get; init; } = [];
+
+    /// <summary>The same for the notification on a phone, when it has parts of its own.</summary>
+    public IReadOnlyList<(string Part, string? Meaning)> PhoneParts { get; init; } = [];
+
+    /// <summary>False for a message that only goes out by email.</summary>
+    public bool HasPhone { get; init; } = true;
+
+    /// <summary>Said in place of the box when the text on a phone isn't written here.</summary>
+    public string? PhoneTextNote { get; init; }
+
+    public static string InWords(IReadOnlyList<(string Part, string? Meaning)> parts) =>
+        "These fill themselves in: " + string.Join(", ", parts.Select(p => $"{{{{{p.Part}}}}}{(p.Meaning is null ? null : $" ({p.Meaning})")}")) + ".";
 }

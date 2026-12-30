@@ -12,11 +12,6 @@
     font-weight: 500;
 }
 
-.season-message {
-    display: flex;
-    flex-direction: column;
-}
-
 .season-dates {
     display: grid;
     grid-template-columns: 1fr 1fr;

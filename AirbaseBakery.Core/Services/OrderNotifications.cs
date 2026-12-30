@@ -156,15 +156,16 @@ public class OrderNotifications(
             return false;
         }
 
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
         if (req.QuoteToken is { } token && (req.AlsoPhones || !req.MadeByOwner))
         {
-            await phones.ToCustomerAsync(req.CustomerId, QuoteNotice(req, req.Order.PickupDate, CustomRequest.PayPath(token)));
+            await phones.ToCustomerAsync(req.CustomerId, CustomerNotices.Approved(req, req.Order.PickupDate, CustomRequest.PayPath(token), look));
         }
 
         try
         {
             await email.SendAsync(
-                CustomerEmails.CustomOrderApproved(req, req.Order, quoteUrl, await places.FindAsync(req.Order, cancellationToken), await brand.GetLookAsync(cancellationToken)),
+                CustomerEmails.CustomOrderApproved(req, req.Order, quoteUrl, await places.FindAsync(req.Order, cancellationToken), look),
                 cancellationToken);
             return true;
         }
@@ -174,11 +175,6 @@ public class OrderNotifications(
             return false;
         }
     }
-
-    private static PhoneNotice QuoteNotice(CustomRequest request, DateOnly pickup, string path) => new(
-        request.PhoneTitle ?? (request.MadeByOwner ? request.EmailHeadline ?? PrivatePickupInvite.Headline : "Your request has a price"),
-        request.PhoneText ?? $"Pickup {Format.WeekdayAndDay(pickup)}. Tap to see it and pay.",
-        path);
 
     /// <summary>What a customer gets about a private pickup the owner is making. It isn't saved yet, so its place comes with it.</summary>
     public async Task<EmailPreview> PreviewPrivatePickupAsync(CustomRequest request, Order order, string siteOrigin, CancellationToken cancellationToken = default)
@@ -191,9 +187,9 @@ public class OrderNotifications(
             request.ApprovedPickupInstructions ?? (elsewhere ? null : usual.Instructions));
         EmailLook look = await brand.GetLookAsync(cancellationToken) with { LogoUrl = EmailBrand.LogoPath };
         string html = CustomerEmails.CustomOrderApproved(request, order, siteOrigin.TrimEnd('/') + "/Orders", place, look).Html!;
-        PhoneNotice notice = QuoteNotice(request, order.PickupDate, "/Orders");
+        PhoneNotice notice = CustomerNotices.Approved(request, order.PickupDate, "/Orders", look);
         (request.PhoneTitle, request.PhoneText) = (null, null);
-        return EmailPreview.Of(html, notice, QuoteNotice(request, order.PickupDate, "/Orders"));
+        return EmailPreview.Of(html, notice, CustomerNotices.Approved(request, order.PickupDate, "/Orders", look));
     }
 
     /// <summary>Emails the customer if the owner declines their custom request.</summary>
@@ -208,13 +204,13 @@ public class OrderNotifications(
             return false;
         }
 
-        await phones.ToCustomerAsync(req.CustomerId, new PhoneNotice(
-            "About your request", "Sorry, I can't make this one. Your email says more.", "/Messages"));
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
+        await phones.ToCustomerAsync(req.CustomerId, CustomerNotices.Declined(look));
 
         try
         {
             await email.SendAsync(
-                CustomerEmails.CustomOrderDeclined(req, brand.PageUrl("/Catalog"), await brand.GetLookAsync(cancellationToken)),
+                CustomerEmails.CustomOrderDeclined(req, brand.PageUrl("/Catalog"), look),
                 cancellationToken);
             return true;
         }
@@ -379,12 +375,13 @@ public class OrderNotifications(
         }
 
         bool told = false;
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
         (string? customerName, string? customerEmail, _) = await ResolveCustomerAsync(order, cancellationToken);
         if (!string.IsNullOrWhiteSpace(customerEmail))
         {
             try
             {
-                await email.SendAsync(CustomerEmails.RefundRefused(order, customerEmail, customerName, await brand.GetLookAsync(cancellationToken)), cancellationToken);
+                await email.SendAsync(CustomerEmails.RefundRefused(order, customerEmail, customerName, look), cancellationToken);
                 told = true;
             }
             catch (Exception ex)
@@ -393,8 +390,7 @@ public class OrderNotifications(
             }
         }
 
-        await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
-            "Your refund didn't go through", $"Order #{order.Id} still stands for now. Your email says more.", Order.PassPath(order.Id, null)));
+        await phones.ToCustomerAsync(order.CustomerId, CustomerNotices.RefundRefused(order, look));
         string next = "Try the refund again on the Orders page, or send the money another way. " +
                       (told ? "The customer has been told that you'll sort it out." : "The customer doesn't know yet, so please tell them.");
         await TellOwnerAsync(
@@ -424,10 +420,8 @@ public class OrderNotifications(
         }
 
         // Before the email, so they hear about it even if that can't be sent.
-        await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
-            sentBack == 0 ? "Your order is cancelled" : "Your refund is on its way",
-            order.TotalCents == 0 ? $"Order #{order.Id} was free, so there's nothing to pay back." :
-            sentBack == 0 ? $"Your bank already gave you the money back for order #{order.Id}." : $"{Format.Money(sentBack)} for order #{order.Id}.", Order.PassPath(order.Id, null), $"refund-{order.Id}"));
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
+        await phones.ToCustomerAsync(order.CustomerId, CustomerNotices.Refunded(order, sentBack, look));
 
         (string? customerName, string? customerEmail, _) = await ResolveCustomerAsync(order, cancellationToken);
         if (string.IsNullOrWhiteSpace(customerEmail))
@@ -438,7 +432,7 @@ public class OrderNotifications(
         try
         {
             await email.SendAsync(
-                CustomerEmails.Refunded(order, sentBack, customerEmail, customerName, await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"refund-{order.Id}" },
+                CustomerEmails.Refunded(order, sentBack, customerEmail, customerName, look) with { OnlyOnce = $"refund-{order.Id}" },
                 cancellationToken);
             return true;
         }
@@ -473,8 +467,7 @@ public class OrderNotifications(
             }
         }
 
-        await phones.ToOrdersAsync(affected.SelectMany(together => together).Select(o => o.Id).ToList(), new PhoneNotice(
-            "Your pickup details changed", $"{Format.WeekdayAndDay(date)}. Tap to see the new details.", "/Orders", $"pickup-{date:yyyy-MM-dd}"));
+        await phones.ToOrdersAsync(affected.SelectMany(together => together).Select(o => o.Id).ToList(), CustomerNotices.PickupChanged(date, look));
 
         if (messages.Count == 0)
         {
@@ -512,8 +505,8 @@ public class OrderNotifications(
             return false;
         }
 
-        var onPhone = new PhoneNotice(
-            CustomerEmails.ReminderTitle(order, daysBefore), $"Order #{order.Id}. Tap to see where and when.", Order.PassPath(order.Id, null), $"reminder-{order.Id}");
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
+        PhoneNotice onPhone = CustomerNotices.Reminder(order, daysBefore, look);
         async Task<bool> ReachesPhoneAsync() => choice.ByPhone && await phones.ToCustomerAsync(order.CustomerId, onPhone) > 0;
         if (!choice.ByEmail && await ReachesPhoneAsync())
         {
@@ -537,7 +530,7 @@ public class OrderNotifications(
                     site is null ? null : site + (guestPath ?? Order.PassPath(order.Id, null)),
                     site is null || guestPath is not null ? null : site + CustomerEmails.ReminderSettingsPath,
                     await places.FindAsync(order, cancellationToken),
-                    await brand.GetLookAsync(cancellationToken)) with { OnlyOnce = $"reminder-{order.Id}-{order.PickupDate:yyyyMMdd}-{daysBefore}-{time.Minutes}" },
+                    look) with { OnlyOnce = $"reminder-{order.Id}-{order.PickupDate:yyyyMMdd}-{daysBefore}-{time.Minutes}" },
                 cancellationToken);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -582,6 +575,7 @@ public class OrderNotifications(
 
         try
         {
+            EmailLook look = await brand.GetLookAsync(cancellationToken);
             await email.SendAsync(
                 CustomerEmails.OrderConfirmed(
                     order,
@@ -590,14 +584,13 @@ public class OrderNotifications(
                     code,
                     confirmationUrl,
                     await places.FindAsync(order, cancellationToken),
-                    await brand.GetLookAsync(cancellationToken),
+                    look,
                     await Loyalty.EarnedAsync(db, order.Id, cancellationToken),
                     first.Id == order.Id ? null : first.Id) with { OnlyOnce = $"confirmed-{order.Id}" },
                 cancellationToken);
             order.CustomerConfirmationSentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
-            await phones.ToCustomerAsync(order.CustomerId, new PhoneNotice(
-                "Your order is confirmed", $"Order #{order.Id}. Pickup {Format.WeekdayAndDay(order.PickupDate)}.", Order.PassPath(order.Id, null), $"confirmed-{order.Id}"));
+            await phones.ToCustomerAsync(order.CustomerId, CustomerNotices.Confirmed(order, look));
             return true;
         }
         catch (Exception ex)

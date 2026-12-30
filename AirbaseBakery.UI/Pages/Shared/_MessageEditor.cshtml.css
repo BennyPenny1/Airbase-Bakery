@@ -1,0 +1,7 @@
+/* Next to a long panel, the preview stays in view. */
+@media (min-width: 992px) {
+    .message-editor__beside {
+        position: sticky;
+        top: 84px;
+    }
+}

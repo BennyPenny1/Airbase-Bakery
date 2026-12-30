@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Services;
@@ -90,7 +91,77 @@ public class EmailWordsTests
             from = at;
         }
 
-        html.Should().Contain("data-preview-box");
+        html.Should().Contain("data-preview-box").And.Contain("data-message-editor", "it uses the shared editor").And.Contain("/js/email-preview.");
+    }
+
+    [Test]
+    public async Task EveryEmailThatGoesToPhonesHasAPhoneTabWithItsUsualWords()
+    {
+        using var phones = new FakePhones();
+        using StoreFactory factory = new(new Dictionary<string, string?>(phones.Settings), emailDelivery: new FakeEmail(), phones: phones);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        foreach (AutomaticEmail mail in AutomaticEmails.All)
+        {
+            string address = $"/Owner/EmailWords/{mail.Key}", html = WebUtility.HtmlDecode(await owner.GetStringAsync(address));
+            html.Should().Contain("data-message-editor").And.NotContain("data-also-phones", "these always go to phones");
+            if (mail.PhoneTitle is null)
+            {
+                mail.Key.Should().Be("request-received");
+                html.Should().NotContain("data-preview-tab").And.NotContain("Input.PhoneTitle");
+                continue;
+            }
+
+            html.Should().Contain("data-preview-tab=\"phone\"").And.Contain($"placeholder=\"{mail.PhoneTitle}\"");
+            html.Contains("name=\"Input.PhoneText\"").Should().Be(mail.PhoneText is not null, mail.Key);
+            html.Contains("The text is your message.").Should().Be(mail.Key == "message");
+
+            using HttpResponseMessage preview = await owner.PostFormAsync(address, Phone("My title", ""), $"{address}?handler=Preview");
+            using JsonDocument shown = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
+            string Shown(string name) => shown.RootElement.GetProperty(name).GetString()!;
+            Shown("phoneTitle").Should().Be("My title");
+            Shown("phoneBody").Should().NotBeEmpty().And.NotContain("{{");
+            Shown("usualTitle").Should().Be(mail.PhoneTitle);
+        }
+    }
+
+    [Test]
+    public async Task HerPhoneWordsAreSavedAndAWrongPartOpensThePhoneTab()
+    {
+        const string refund = "/Owner/EmailWords/refund", message = "/Owner/EmailWords/message";
+        using var phones = new FakePhones();
+        using StoreFactory factory = new(new Dictionary<string, string?>(phones.Settings), emailDelivery: new FakeEmail(), phones: phones);
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+
+        using HttpResponseMessage wrong = await owner.PostFormAsync(refund, Phone("Money back", "For {{Pickup}}"));
+        WebUtility.HtmlDecode(await wrong.Content.ReadAsStringAsync()).Should().Contain("{{Pickup}} can't be filled in here.").And
+            .MatchRegex("data-preview-view=\"email\" hidden").And.NotMatchRegex("data-preview-view=\"phone\" hidden");
+        (await factory.QueryDbAsync(db => db.EmailWords.AnyAsync())).Should().BeFalse();
+
+        await owner.PostFormAsync(refund, Phone("Money back", "{{Amount}} is coming"));
+        (await owner.GetStringAsync(refund)).Should().Contain("value=\"Money back\"").And.Contain("{{Amount}} is coming</textarea>");
+        await owner.PostFormAsync(refund, Phone("Your refund is on its way", " "));
+        (await factory.QueryDbAsync(db => db.EmailWords.SingleAsync())).Should().BeEquivalentTo(new EmailWords { EmailKey = "refund" }, "the usual words aren't hers");
+
+        await owner.PostFormAsync(message, Phone("About {{Topic}}", "Not the message"));
+        EmailWords saved = await factory.QueryDbAsync(db => db.EmailWords.SingleAsync(w => w.EmailKey == "message"));
+        (saved.PhoneTitle, saved.PhoneText).Should().Be(("About {{Topic}}", null));
+    }
+
+    [Test]
+    public async Task HerPhoneWordsStayWhenPhonesAreNotSetUp()
+    {
+        using StoreFactory factory = Create(new FakeEmail());
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        await factory.WithDbAsync(async db =>
+        {
+            db.EmailWords.Add(new EmailWords { EmailKey = "refund", PhoneTitle = "Money back" });
+            await db.SaveChangesAsync();
+        });
+        (await owner.GetStringAsync("/Owner/EmailWords/refund")).Should().NotContain("Input.PhoneTitle");
+
+        await owner.PostFormAsync("/Owner/EmailWords/refund", Words("Hooray", "", ""));
+
+        (await factory.QueryDbAsync(db => db.EmailWords.SingleAsync())).Should().BeEquivalentTo(new EmailWords { EmailKey = "refund", Headline = "Hooray", PhoneTitle = "Money back" });
     }
 
     [Test]
@@ -126,6 +197,8 @@ public class EmailWordsTests
         await owner.PostFormAsync("/Owner/Season?key=christmas", new Dictionary<string, string> { ["Input.Words.Ending"] = "Stay warm" }, "/Owner/Season?key=christmas&handler=Save");
         (await factory.QueryDbAsync(db => db.SeasonMessages.SingleAsync())).Ending.Should().Be("Stay warm");
     }
+
+    private static Dictionary<string, string> Phone(string title, string text) => new() { ["Input.PhoneTitle"] = title, ["Input.PhoneText"] = text };
 
     private static Dictionary<string, string> Words(string headline, string body, string ending) => new()
     {

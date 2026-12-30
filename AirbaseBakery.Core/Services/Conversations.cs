@@ -176,15 +176,15 @@ public sealed class Conversations(
 
         await db.Conversations.Where(c => c.Id == conversation.Id)
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.NeedsReply, false).SetProperty(x => x.CustomerUnread, true), cancellationToken);
+        EmailLook look = await brand.GetLookAsync(cancellationToken);
         if (isNew)
         {
-            await phones.ToCustomerAsync(
-                conversation.CustomerId, new PhoneNotice("Message from Airbase Bakery", body, $"/Messages/{conversation.Token}"));
+            await phones.ToCustomerAsync(conversation.CustomerId, CustomerNotices.Message(conversation, body, look));
         }
 
         bool sent = !string.IsNullOrWhiteSpace(conversation.Email) &&
                     await SendAsync(
-                        CustomerEmails.MessageForCustomer(conversation, body.Trim(), customerUrl, await brand.GetLookAsync(cancellationToken)),
+                        CustomerEmails.MessageForCustomer(conversation, body.Trim(), customerUrl, look),
                         conversation, cancellationToken);
         if (sent == message.EmailFailed)
         {

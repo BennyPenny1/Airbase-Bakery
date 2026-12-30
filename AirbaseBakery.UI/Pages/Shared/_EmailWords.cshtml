@@ -1,8 +1,8 @@
 @* The boxes of an email she writes, the same on every page: what it says, from top to bottom.
-   Use it with for="Input.Words", next to _EmailPreview. What the page needs different goes in ViewData["EmailWords"]. *@
+   <message-editor> puts it next to _EmailPreview. *@
 @model EmailWordsInput
 @{
-    EmailWordsOptions options = ViewData["EmailWords"] as EmailWordsOptions ?? new EmailWordsOptions();
+    EmailWordsOptions options = (EmailWordsOptions)ViewData["EmailWords"]!;
     string Blank(string? usual) => usual ?? "Optional";
 }
 <div class="email-words">
@@ -31,6 +31,6 @@
     </div>
     @if (options.Parts.Count > 0)
     {
-        <p class="form-text m-0">These fill themselves in: @string.Join(", ", options.Parts.Select(p => $"{{{{{p.Part}}}}}{(p.Meaning is null ? null : $" ({p.Meaning})")}")).</p>
+        <p class="form-text m-0">@EmailWordsOptions.InWords(options.Parts)</p>
     }
 </div>
