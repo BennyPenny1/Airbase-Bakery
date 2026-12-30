@@ -49,7 +49,9 @@
     // A bake can have a different smallest order and sets for private pickups. What they picked goes up to the next amount that works.
     function syncAmounts() {
         document.querySelectorAll('[data-date-amounts]').forEach(box => {
-            const amounts = (dateRadio.checked ? box.dataset.dateAmounts : box.dataset.nextAmounts).split(',').map(Number);
+            const list = dateRadio.checked ? box.dataset.dateAmounts : box.dataset.nextAmounts;
+            if (!list) return; // the same on both
+            const amounts = list.split(',').map(Number);
             const smallest = amounts[0], most = amounts.at(-1), sets = amounts.length > 1 ? amounts[1] - smallest : smallest;
             const input = box.querySelector('input[type=number]');
             const [fewer, more] = box.querySelectorAll('[data-step]');
