@@ -6,7 +6,7 @@
     <div class="quote-line-head small fw-semibold text-muted">
         <span>Bake</span>
         <span>How many</span>
-        <span>Price for one ($)</span>
+        <span class="quote-line-head__price">Price for one ($)</span>
         <span class="text-end">Total</span>
     </div>
     @for (int i = 0; i < Model.RowCount; i++)
@@ -66,10 +66,8 @@
                        value="@(line.UnitPrice?.ToString("0.00", CultureInfo.InvariantCulture))"
                        placeholder="Price each" data-quote-price/>
             </div>
-            <div class="quote-line-total tabular-nums">
-                <span data-quote-line-total>—</span>
-                <button type="button" trash="Remove item @(i + 1)" data-quote-remove></button>
-            </div>
+            <button type="button" trash="Remove item @(i + 1)" data-quote-remove></button>
+            <span class="quote-line-total tabular-nums" data-quote-line-total>—</span>
         </div>
     }
 </div>
