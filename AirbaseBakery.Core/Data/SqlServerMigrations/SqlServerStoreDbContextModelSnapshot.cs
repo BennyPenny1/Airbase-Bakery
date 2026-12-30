@@ -347,6 +347,10 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<string>("SeenQuoteToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<int?>("ServiceFeeCents")
                         .HasColumnType("int");
 

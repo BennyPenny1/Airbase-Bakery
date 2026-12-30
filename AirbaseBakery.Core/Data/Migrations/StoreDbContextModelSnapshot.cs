@@ -330,6 +330,10 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SeenQuoteToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("ServiceFeeCents")
                         .HasColumnType("INTEGER");
 

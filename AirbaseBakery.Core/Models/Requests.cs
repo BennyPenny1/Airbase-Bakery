@@ -66,6 +66,10 @@ public class CustomRequest
     [MaxLength(64)]
     public string? QuoteToken { get; set; }
 
+    /// <summary>The <see cref="QuoteToken"/> whose "approved" card the customer opened or closed. A new price has a new link, so it shows again.</summary>
+    [MaxLength(64)]
+    public string? SeenQuoteToken { get; set; }
+
     /// <summary>The private page where they see the price and pay.</summary>
     public static string PayPath(string quoteToken) => $"/CustomOrder/{Uri.EscapeDataString(quoteToken)}";
 

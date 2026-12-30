@@ -1,3 +1,4 @@
+@using AirbaseBakery.Core
 @using AirbaseBakery.Core.Models
 @inject LiveCartService LiveCart
 @inject Attention Attention
@@ -6,6 +7,7 @@
     bool isAdmin = AdminModeMiddleware.IsAdminScreen(Context);
     int cartCount = 0;
     Attention.Counts waiting = Attention.Counts.None;
+    Attention.Approval? approval = null;
     Attention.Reply? reply = null;
     try
     {
@@ -14,7 +16,11 @@
         // The tabs under Account already say there is one, and on a phone it would cover what someone came for.
         bool isInTheWay = Context.Request.Path.StartsWithSegments("/Messages") || Context.Request.Path.StartsWithSegments("/Orders") ||
                           Context.Request.Path.StartsWithSegments("/Rewards") || Context.Request.Path.StartsWithSegments("/Identity/Account/Manage");
-        reply = isAdmin || waiting.Messages == 0 || isInTheWay ? null : await Attention.UnreadReplyAsync();
+        // My orders and the pay page already show it.
+        bool isShowingIt = Context.Request.Path.StartsWithSegments("/Orders") || Context.Request.Path.StartsWithSegments("/CustomOrder");
+        approval = isAdmin || isShowingIt ? null : await Attention.UnseenApprovalAsync();
+        // One box at a time. A message can wait, but a price has a last day.
+        reply = approval is not null || isAdmin || waiting.Messages == 0 || isInTheWay ? null : await Attention.UnreadReplyAsync();
     }
     catch
     {
@@ -38,6 +44,19 @@
                 <icon name="message" size="20"/>
                 <span class="nav__alert tabular-nums">@waiting.Messages</span>
             </a>
+        }
+        @if (approval is not null)
+        {
+            <div class="pop-note nav__reply" data-approved role="status">
+                <a class="nav__reply-link" asp-area="" asp-page="/CustomOrder" asp-route-token="@approval.Token">
+                    <strong><span class="m-link">@approval.Title</span></strong>
+                    <span class="nav__reply-text tabular-nums">@Format.ShortDate(approval.Pickup)@(approval.PayBy is { } payBy ? $" · Pay by {Format.ShortDate(payBy)}" : null)</span>
+                </a>
+                <form method="post" asp-area="" asp-page="/CustomOrder" asp-page-handler="Seen" asp-route-token="@approval.Token" hx-boost="false" data-approved-close>
+                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)"/>
+                    <button type="submit" class="close-x" aria-label="Close"><icon name="close" size="16"/></button>
+                </form>
+            </div>
         }
         @if (reply is not null)
         {

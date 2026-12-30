@@ -11,7 +11,7 @@ namespace AirbaseBakery.UI.Infrastructure;
 /// What is waiting on the person looking at the page. The menu, header and dashboard all read it from here, so
 /// their numbers always agree.
 /// </summary>
-public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpContextAccessor http)
+public sealed class Attention(StoreDbContext db, OrderProgress progress, StoreCalendar calendar, IHttpContextAccessor http)
 {
     public sealed record Counts(int Messages, int Requests, int FailedEmails, int Reviews)
     {
@@ -22,6 +22,17 @@ public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpCo
     /// <summary>The newest message from the bakery that a customer hasn't opened.</summary>
     /// <param name="Id">The message's, so a newer one is shown even when this one was closed.</param>
     public sealed record Reply(int Id, string Token, string Topic, string Body);
+
+    /// <summary>A price the customer can pay and hasn't looked at yet.</summary>
+    public sealed record Approval(string Token, string RequestType, DateOnly Pickup, DateOnly? PayBy)
+    {
+        public string Title => RequestType switch
+        {
+            CustomRequestTypes.CustomDate => "Your private pickup is approved",
+            CustomRequestTypes.CatalogRequest => "Your bake request is approved",
+            _ => "Your custom bake is approved"
+        };
+    }
 
     private Counts? cached;
 
@@ -48,6 +59,27 @@ public sealed class Attention(StoreDbContext db, OrderProgress progress, IHttpCo
                 (await progress.UntoldAsync()).Count,
                 await db.Testimonials.CountAsync(t => !t.IsApproved))
             : new Counts(await db.Conversations.CountAsync(c => c.CustomerId == userId && c.CustomerUnread), 0, 0, 0);
+    }
+
+    /// <summary>
+    /// The approved request to pay first. Matched by account only: an email address isn't confirmed, so it doesn't prove who someone is.
+    /// </summary>
+    public async Task<Approval?> UnseenApprovalAsync()
+    {
+        if (IsOwner || User?.FindFirstValue(ClaimTypes.NameIdentifier) is not { } userId)
+        {
+            return null;
+        }
+
+        DateOnly today = calendar.Today;
+        return await db.CustomRequests
+            .Where(r => r.CustomerId == userId && r.Status == CustomRequestStatuses.Quoted &&
+                        r.QuoteToken != null && (r.SeenQuoteToken == null || r.SeenQuoteToken != r.QuoteToken) &&
+                        r.Order != null && r.Order.PaymentStatus == PaymentStatuses.Pending &&
+                        (r.PaymentCutoffDate == null || r.PaymentCutoffDate >= today))
+            .OrderBy(r => r.PaymentCutoffDate == null).ThenBy(r => r.PaymentCutoffDate).ThenBy(r => r.Id)
+            .Select(r => new Approval(r.QuoteToken!, r.RequestType, r.Order!.PickupDate, r.PaymentCutoffDate))
+            .FirstOrDefaultAsync();
     }
 
     public async Task<Reply?> UnreadReplyAsync() =>
