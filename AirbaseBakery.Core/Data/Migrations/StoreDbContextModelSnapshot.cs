@@ -1069,6 +1069,20 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.ToTable("PantryItems");
                 });
 
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PhoneOfferAnswer", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("AnsweredAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("PhoneOfferAnswers");
+                });
+
             modelBuilder.Entity("AirbaseBakery.Core.Models.PickupDay", b =>
                 {
                     b.Property<int>("Id")
@@ -2668,6 +2682,15 @@ namespace AirbaseBakery.Core.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("AirbaseBakery.Core.Models.PhoneOfferAnswer", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithOne()
+                        .HasForeignKey("AirbaseBakery.Core.Models.PhoneOfferAnswer", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AirbaseBakery.Core.Models.PickupDayItem", b =>

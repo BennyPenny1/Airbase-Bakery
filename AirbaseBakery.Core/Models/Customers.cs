@@ -16,6 +16,16 @@ public class CustomerProfile
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+/// <summary>An account that closed the "Add it to your phone" bar or tapped Add, so it is never offered again.</summary>
+public class PhoneOfferAnswer
+{
+    [Key]
+    [MaxLength(450)]
+    public string UserId { get; set; } = string.Empty;
+
+    public DateTimeOffset AnsweredAt { get; set; }
+}
+
 /// <summary>A customer or visitor subscribed to email notifications when new pickup dates open.</summary>
 public class PickupSubscriber
 {

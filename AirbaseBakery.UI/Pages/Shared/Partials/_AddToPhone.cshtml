@@ -1,10 +1,11 @@
 @* Offers to put the site on the phone's home screen. app.js shows it on phones only, and never inside the app itself.
-   The model says whether this page has the bar; the steps are on every page, because the menu links to them too. *@
+   The model says whether this page has the bar, which is only for accounts that haven't answered it (PhoneOffer). The steps are on every page, because the menu links to them too. *@
 @model bool
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{ bool isOwner = AdminModeMiddleware.IsAdminScreen(Context); }
 @if (Model)
 {
-    <aside class="app-bar" id="app-bar" aria-label="Add to your phone" hidden>
+    <aside class="app-bar" id="app-bar" aria-label="Add to your phone" data-token="@Antiforgery.GetAndStoreTokens(Context).RequestToken" hidden>
         <img src="@((await Context.RequestServices.GetRequiredService<SiteThemeReader>().GetSavedAsync()).AppIconUrl(192))" alt="" width="44" height="44"/>
         <div class="app-bar__words">
             <strong>Add it to your phone</strong>

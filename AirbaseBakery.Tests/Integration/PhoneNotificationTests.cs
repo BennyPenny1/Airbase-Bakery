@@ -630,7 +630,7 @@ public class PhoneNotificationTests
     public async Task TheAppCanBeAddedWithAnIconForEveryPhone()
     {
         using HttpClient visitor = shop.CreateBrowser();
-        (await visitor.GetStringAsync("/")).Should().Contain("rel=\"manifest\"").And.Contain("rel=\"apple-touch-icon\"").And.Contain("id=\"app-bar\"");
+        (await visitor.GetStringAsync("/")).Should().Contain("rel=\"manifest\"").And.Contain("rel=\"apple-touch-icon\"");
 
         using JsonDocument details = JsonDocument.Parse(await visitor.GetStringAsync("/site.webmanifest"));
         details.RootElement.GetProperty("display").GetString().Should().Be("standalone");
@@ -645,6 +645,39 @@ public class PhoneNotificationTests
 
         using SKBitmap badge = SKBitmap.Decode(await visitor.GetByteArrayAsync("/brand/badge.png"));
         badge.GetPixel(0, 0).Alpha.Should().Be(0, "Android only uses its shape");
+    }
+
+    [Test]
+    public async Task OnlyAccountsAreOfferedTheAppAndOneAnswerIsEnough()
+    {
+        const string bar = "id=\"app-bar\"", link = "data-add-to-phone-spot";
+        using HttpClient visitor = shop.CreateBrowser();
+        (await visitor.GetStringAsync("/")).Should().NotContain(bar).And.Contain(link, "anyone can still find it in the menu");
+
+        using HttpClient jane = await CustomerAsync(Jane);
+        using HttpClient sam = await CustomerAsync("sam@example.com");
+        using HttpClient owner = await shop.CreateOwnerBrowserAsync();
+        (await jane.GetStringAsync("/")).Should().Contain(bar);
+        (await jane.GetStringAsync("/Catalog")).Should().NotContain(bar);
+        (await owner.GetStringAsync("/Owner")).Should().Contain(bar);
+
+        (await jane.PostAsync("/phone-offer/close", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest, "other sites can't answer for her");
+        for (int i = 0; i < 2; i++)
+        {
+            (await FakePhones.PostAsync(jane, "/", "/phone-offer/close", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        }
+
+        using HttpClient otherPhone = shop.CreateBrowser();
+        await otherPhone.SignInAsync(Jane, StoreFactory.CustomerPassword);
+        foreach (HttpClient browser in new[] { jane, otherPhone })
+        {
+            foreach (string page in new[] { "/", "/Orders" })
+            {
+                (await browser.GetStringAsync(page)).Should().NotContain(bar).And.Contain(link);
+            }
+        }
+
+        (await sam.GetStringAsync("/")).Should().Contain(bar, "it is one account's answer");
     }
 
     [Test]

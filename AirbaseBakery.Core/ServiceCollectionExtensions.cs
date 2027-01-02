@@ -96,6 +96,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(PhoneNotices.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddScoped<PhoneNotices>();
+        services.AddScoped<PhoneOffer>();
         services.AddScoped<StripePaymentIntents>();
         services.AddScoped<OwnerSeeder>();
         services.AddScoped<DatabaseInitializer>();

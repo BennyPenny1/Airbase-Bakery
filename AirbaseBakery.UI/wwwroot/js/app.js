@@ -33,23 +33,37 @@
     });
     window.addEventListener("appinstalled", function () {
         canAdd = false;
-        remember("app-bar-closed", "yes");
+        closeBar();
         showWaysToAdd();
     });
+
+    // One answer is enough, yes or no. The account remembers it; this browser only does until the account has it.
+    function closeBar() {
+        remember("app-bar-closed", "yes");
+        saveAnswer();
+    }
+
+    // The bar is only on the page for someone signed in who hasn't answered yet.
+    function saveAnswer() {
+        var bar = document.getElementById("app-bar");
+        if (!bar) return;
+        bar.remove();
+        fetch("/phone-offer/close", {method: "POST", keepalive: true, headers: {"RequestVerificationToken": bar.dataset.token}})
+            .then(function (answer) { if (answer.ok && !answer.redirected) remember("app-bar-closed", null); })
+            .catch(function () { /* sent again on the next page with the bar */ });
+    }
 
     function showWaysToAdd() {
         document.querySelectorAll("[data-add-to-phone-spot]").forEach(function (spot) { spot.hidden = !canAdd; });
         var bar = document.getElementById("app-bar");
-        if (bar) bar.hidden = !canAdd || remembered("app-bar-closed") === "yes";
+        if (bar) bar.hidden = !canAdd;
     }
 
     document.addEventListener("click", function (event) {
-        if (event.target.closest("[data-close-app-bar]")) {
-            remember("app-bar-closed", "yes");
-            showWaysToAdd();
-        }
+        if (event.target.closest("[data-close-app-bar]")) closeBar();
         if (event.target.closest("[data-close-dialog]")) event.target.closest("dialog").close();
         if (!event.target.closest("[data-add-to-phone]")) return;
+        closeBar(); // iPhones never say whether it was added. The menu still has the link.
         if (offer) {
             offer.prompt();
             offer = null; // It can only be asked once. After that the steps are shown.
@@ -170,6 +184,7 @@
     });
 
     function initialize() {
+        if (remembered("app-bar-closed") === "yes") saveAnswer(); // closed before signing in, or without a connection
         showWaysToAdd();
         document.querySelectorAll("[data-push]").forEach(function (box) { show(box, stateOf(box)); });
         // An app that forgets who you are each time it closes isn't much of an app.

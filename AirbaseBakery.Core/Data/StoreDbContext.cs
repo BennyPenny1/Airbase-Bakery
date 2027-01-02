@@ -37,6 +37,7 @@ public class StoreDbContext : IdentityDbContext
     public DbSet<PickupDayItem> PickupDayItems => Set<PickupDayItem>();
     public DbSet<PickupSubscriber> PickupSubscribers => Set<PickupSubscriber>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+    public DbSet<PhoneOfferAnswer> PhoneOfferAnswers => Set<PhoneOfferAnswer>();
     public DbSet<PickupReminderChoice> PickupReminderChoices => Set<PickupReminderChoice>();
     public DbSet<SentReminder> SentReminders => Set<SentReminder>();
     public DbSet<SeasonMessage> SeasonMessages => Set<SeasonMessage>();
@@ -140,6 +141,12 @@ public class StoreDbContext : IdentityDbContext
             .HasOne<Microsoft.AspNetCore.Identity.IdentityUser>()
             .WithMany()
             .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<PhoneOfferAnswer>()
+            .HasOne<Microsoft.AspNetCore.Identity.IdentityUser>()
+            .WithOne()
+            .HasForeignKey<PhoneOfferAnswer>(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Entity<PickupReminderChoice>()
