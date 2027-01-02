@@ -1,29 +1,14 @@
-using AirbaseBakery.Core.Options;
 using AirbaseBakery.Core.Security;
 using AirbaseBakery.Core.Services;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.Extensions.Options;
 
 namespace AirbaseBakery.UI.Infrastructure;
 
-public sealed class MaintenanceMiddleware(
-    RequestDelegate next,
-    IDataProtectionProvider dataProtection)
+/// <summary>Shows the closed sign to everyone but the owner and whoever holds the owner's private link.</summary>
+public sealed class MaintenanceMiddleware(RequestDelegate next)
 {
-    private const string BypassCookie = "ab_maint_bypass";
-    private const string BypassPurpose = "AirbaseBakery.MaintenanceBypass";
-    private const string BypassPayload = "owner";
-
     public async Task InvokeAsync(HttpContext context, StoreConfigReader storeConfig)
     {
-        if (IsAllowedPath(context.Request.Path) || HasBypass(context))
-        {
-            await next(context);
-            return;
-        }
-
-        ResolvedStoreConfig config = await storeConfig.GetAsync(context.RequestAborted);
-        if (!config.MaintenanceEnabled || VisitorPass.IsHeld(context.Request, config.VisitorPassToken))
+        if (IsAllowedPath(context.Request.Path) || !await IsShutOutAsync(context, storeConfig))
         {
             await next(context);
             return;
@@ -33,23 +18,16 @@ public sealed class MaintenanceMiddleware(
         context.Response.Redirect(context.Request.PathBase.Add("/Maintenance"));
     }
 
-    public static void IssueBypassCookie(HttpContext context, IDataProtectionProvider dataProtection)
+    /// <summary>Whether the closed sign is up for this person. The pages they can still open, such as sign-in, then stand alone, without the menus.</summary>
+    public static async Task<bool> IsShutOutAsync(HttpContext context, StoreConfigReader storeConfig)
     {
-        ITimeLimitedDataProtector
-            protector = dataProtection.CreateProtector(BypassPurpose).ToTimeLimitedDataProtector();
-        string value = protector.Protect(BypassPayload, TimeSpan.FromDays(7));
-        context.Response.Cookies.Append(
-            BypassCookie,
-            value,
-            new CookieOptions
-            {
-                Path = context.Request.PathBase.HasValue ? context.Request.PathBase.Value : "/",
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.Lax,
-                IsEssential = true,
-                MaxAge = TimeSpan.FromDays(7)
-            });
+        if (context.User.IsInRole(Roles.Owner))
+        {
+            return false;
+        }
+
+        ResolvedStoreConfig config = await storeConfig.GetAsync(context.RequestAborted);
+        return config.MaintenanceEnabled && !VisitorPass.IsHeld(context.Request, config.VisitorPassToken);
     }
 
     private static bool IsAllowedPath(PathString path) =>
@@ -80,29 +58,4 @@ public sealed class MaintenanceMiddleware(
         path.StartsWithSegments("/lib") ||
         path.StartsWithSegments("/images") ||
         path.StartsWithSegments("/img");
-
-    private bool HasBypass(HttpContext context)
-    {
-        // Signed-in owners see the real site.
-        if (context.User.Identity?.IsAuthenticated == true && context.User.IsInRole(Roles.Owner))
-        {
-            return true;
-        }
-
-        if (!context.Request.Cookies.TryGetValue(BypassCookie, out string? value) || string.IsNullOrEmpty(value))
-        {
-            return false;
-        }
-
-        try
-        {
-            ITimeLimitedDataProtector protector =
-                dataProtection.CreateProtector(BypassPurpose).ToTimeLimitedDataProtector();
-            return protector.Unprotect(value) == BypassPayload;
-        }
-        catch (System.Security.Cryptography.CryptographicException)
-        {
-            return false;
-        }
-    }
 }

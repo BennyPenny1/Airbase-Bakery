@@ -29,3 +29,9 @@
         flex-wrap: nowrap;
     }
 }
+
+/* While the site is open there is no closed sign to skip, so this is grayed out like the AI helper while it is off. */
+.early-link-off .form-control {
+    background: transparent;
+    border-color: var(--color-border-soft);
+}

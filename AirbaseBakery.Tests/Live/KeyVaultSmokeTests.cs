@@ -24,7 +24,6 @@ public class KeyVaultSmokeTests
 
         string[] requiredKeys =
         [
-            "Maintenance:OwnerAccessCode",
             "OwnerSeed:Password",
             "ConnectionStrings:Store",
             "Stripe:SecretKey",

@@ -23,11 +23,13 @@
         : isOwnerArea ? await SiteThemeReader.GetSavedAsync()
         : await SiteThemeReader.GetAsync();
     bool enableInlineEditor = !isErrorPage && AdminModeMiddleware.IsEditing(Context);
-    StorefrontSeason? season = isErrorPage ? null : await Season.GetAsync();
+    // While the closed sign is up, sign-in and the like show nothing of the shop around them.
+    bool standsAlone = !isErrorPage && await MaintenanceMiddleware.IsShutOutAsync(Context, StoreConfig);
+    StorefrontSeason? season = isErrorPage || standsAlone ? null : await Season.GetAsync();
     // Pages where customers pay stay plain.
     bool showSeasonBorder = season is not null && !isOwnerArea && ViewContext.RouteData.Values["page"] is not ("/Checkout" or "/CustomOrder");
     // The shop page has the promo in full, and past the cart it is too late for it.
-    MainPromo? mainPromo = isErrorPage || isOwnerArea || ViewContext.RouteData.Values["page"] is "/Catalog" or "/Checkout" or "/CustomOrder" ? null : await MainPromos.GetAsync();
+    MainPromo? mainPromo = isErrorPage || standsAlone || isOwnerArea || ViewContext.RouteData.Values["page"] is "/Catalog" or "/Checkout" or "/CustomOrder" ? null : await MainPromos.GetAsync();
     string siteOrigin = AirbaseBakery.UI.Controllers.SearchEngineController.Origin(Context.Request, SiteOptions.Value);
     string? shareImage = string.IsNullOrWhiteSpace(siteCopy.HeroPhotoPath)
         ? null
@@ -120,13 +122,16 @@
      hx-history="false">
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <header id="nav" class="site-header @(isOwnerArea ? "site-header--owner" : string.Empty)" hx-boost="true">
-        <partial name="/Pages/Shared/Partials/_TopBar.cshtml" model="siteCopy"/>
-        <partial name="/Pages/Shared/Partials/_SidebarNav.cshtml" model="siteCopy"/>
-    </header>
+    @if (!standsAlone)
+    {
+        <header id="nav" class="site-header @(isOwnerArea ? "site-header--owner" : string.Empty)" hx-boost="true">
+            <partial name="/Pages/Shared/Partials/_TopBar.cshtml" model="siteCopy"/>
+            <partial name="/Pages/Shared/Partials/_SidebarNav.cshtml" model="siteCopy"/>
+        </header>
+    }
 
-    <main id="main" tabindex="-1" class="page @(isOwnerArea ? "page--owner" : string.Empty) @(ViewData["FullWidth"] is true ? "main-fullwidth" : "main-contained")">
-        @if (!isOwnerArea && (season is not null || mainPromo is not null || !string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar)))
+    <main id="main" tabindex="-1" class="page @(isOwnerArea ? "page--owner" : string.Empty) @(standsAlone ? "page--alone" : string.Empty) @(ViewData["FullWidth"] is true ? "main-fullwidth" : "main-contained")">
+        @if (!isOwnerArea && !standsAlone && (season is not null || mainPromo is not null || !string.IsNullOrWhiteSpace(siteCopy.AnnouncementBar)))
         {
             <div class="announcement" hx-boost="true">
                 @if (season is not null)
@@ -173,11 +178,15 @@
             <div class="ld-page-container">
                 <partial name="/Pages/Shared/_StatusMessage.cshtml"/>
                 @RenderBody()
+                @if (standsAlone)
+                {
+                    <p class="text-center mb-4"><a class="m-link small" asp-area="" asp-page="/Maintenance">&larr; Back</a></p>
+                }
             </div>
         }
     </main>
 
-    @if (!isOwnerArea)
+    @if (!isOwnerArea && !standsAlone)
     {
         <partial name="/Pages/Shared/Partials/_Footer.cshtml" model="siteCopy"/>
     }
@@ -189,7 +198,7 @@
     {
         <partial name="/Pages/Shared/Partials/_SiteViewBar.cshtml"/>
     }
-    @if (!isErrorPage)
+    @if (!isErrorPage && !standsAlone)
     {
         <partial name="/Pages/Shared/Partials/_AddToPhone.cshtml" model="offerApp"/>
     }

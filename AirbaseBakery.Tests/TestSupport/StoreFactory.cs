@@ -86,7 +86,6 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             ["Email:Owner"] = null,
             ["Email:From"] = null,
             ["Email:Resend:ApiKey"] = null,
-            ["Maintenance:OwnerAccessCode"] = null,
             ["Images:Provider"] = "Local",
             ["Maps:Key"] = null,
             ["Push:PublicKey"] = null,

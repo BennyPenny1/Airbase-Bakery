@@ -683,7 +683,7 @@ public class PhoneNotificationTests
     [Test]
     public async Task TheAppsOwnFilesWorkWhileTheShopIsClosed()
     {
-        using var closed = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", ["Maintenance:OwnerAccessCode"] = "a-long-access-code", ["Maintenance:BackDate"] = "2099-01-01T00:00:00Z" });
+        using var closed = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", ["Maintenance:BackDate"] = "2099-01-01T00:00:00Z" });
         using HttpClient visitor = closed.CreateBrowser();
 
         foreach (string path in new[] { "/sw.js", "/site.webmanifest", "/Offline", "/brand/badge.png" })

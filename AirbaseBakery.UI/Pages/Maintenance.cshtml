@@ -48,24 +48,11 @@
             </section>
         </div>
 
-        <details class="owner no-fold" @(Model.CodeRejected ? "open" : "")>
-            <summary>Owner access</summary>
-            <div class="owner-form-box">
-                <form asp-page="/Maintenance" method="post">
-                    <input asp-for="AccessCode"
-                           type="password"
-                           placeholder="Access code"
-                           autocomplete="off"
-                           aria-label="Owner access code"
-                           required/>
-                    <button type="submit">Enter</button>
-                </form>
-            </div>
-            @if (Model.CodeRejected)
-            {
-                <div class="error" role="alert">That code didn&rsquo;t work.</div>
-            }
-        </details>
+        @if (Model.IsSignedInCustomer)
+        {
+            <p class="signed-in" role="status">You&rsquo;re signed in, but we&rsquo;re closed right now. Your account will be here when we reopen.</p>
+        }
+        <p class="owner"><a class="m-link" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Owner">Owner sign-in</a></p>
     </div>
 </main>
 </body>

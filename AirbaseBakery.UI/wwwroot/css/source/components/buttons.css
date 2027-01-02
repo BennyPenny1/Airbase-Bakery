@@ -175,6 +175,7 @@
 
 /* Bootstrap turns switched-off buttons blue. */
 .btn:disabled,
+fieldset:disabled .btn,
 .btn.disabled {
     color: var(--bs-btn-color);
     background-color: var(--bs-btn-bg);

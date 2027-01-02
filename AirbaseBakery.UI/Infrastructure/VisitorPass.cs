@@ -6,6 +6,7 @@ namespace AirbaseBakery.UI.Infrastructure;
 /// <summary>
 /// The owner's private link that shows the real site while everyone else sees the closed sign. It gives no owner
 /// access. The browser keeps the link's secret, so a new link, or none, shuts out everyone who used the old one.
+/// It is only good for one closing: putting the sign up again forgets it.
 /// </summary>
 public static class VisitorPass
 {

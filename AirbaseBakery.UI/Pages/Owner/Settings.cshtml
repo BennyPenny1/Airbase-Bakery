@@ -243,29 +243,39 @@
         <script src="~/js/maintenance-preview.js" asp-append-version="true" defer></script>
     </section>
     <section class="ruled-card__row" aria-labelledby="settings-visitor-heading">
-        <h2 id="settings-visitor-heading" class="h5 mb-1">Let someone in early</h2>
+        <h2 id="settings-visitor-heading" class="h5 mb-1 d-flex align-items-center gap-2">Let someone in early @if (!Model.SiteClosed) {<span class="m-badge">Off</span>}</h2>
         <p class="small text-muted mb-3">
-            A private link that skips the closed sign, with no access code. They see the site like a customer, and can't open your owner tools.
+            A private link that skips the closed sign. They see the site like a customer, and can't open your owner tools. It stops working when your site reopens, so each closing needs a new one.
         </p>
-        @if (Model.VisitorPassToken is { } pass)
+        @if (!Model.SiteClosed)
+        {
+            <p class="small mb-3" id="visitor-link-off">Your site is open. Put the closed sign up first, then you can make a link.</p>
+            <fieldset class="early-link-off" disabled aria-describedby="visitor-link-off">
+                <label class="form-label" for="visitor-link">Your link</label>
+                <div class="input-group mb-3">
+                    <input id="visitor-link" class="form-control" value=""/>
+                    <button class="btn btn-outline-primary" type="button">Copy</button>
+                </div>
+                <button class="btn btn-outline-primary btn-sm" type="button">Make a link</button>
+            </fieldset>
+        }
+        else if (Model.VisitorPassToken is { } pass)
         {
             <label class="form-label" for="visitor-link">Your link</label>
             <div class="input-group mb-3">
                 <input id="visitor-link" class="form-control" value="@VisitorPass.Url(Request, pass)" readonly data-select-all/>
                 <button class="btn btn-outline-primary" type="button" data-copy="#visitor-link" aria-label="Copy the link">Copy</button>
             </div>
-            <p class="small text-muted mb-3">Anyone who has the link can use it, on any phone or computer.</p>
-            <form method="post" asp-page-handler="VisitorLink" class="d-flex flex-wrap gap-2">
-                <button class="btn btn-outline-primary btn-sm" name="on" value="true"
+            <p class="small text-muted mb-3">Anyone who has the link can use it, on any phone or computer. To shut everyone out, make a new one and don't share it.</p>
+            <form method="post" asp-page-handler="VisitorLink">
+                <button class="btn btn-outline-primary btn-sm"
                         data-confirm="Make a new link? The old one stops working, and whoever used it sees the closed sign again.">Make a new link</button>
-                <button class="btn btn-outline-danger btn-sm" name="on" value="false"
-                        data-confirm="Turn the link off? Whoever used it sees the closed sign again.">Turn it off</button>
             </form>
         }
         else
         {
             <form method="post" asp-page-handler="VisitorLink">
-                <button class="btn btn-outline-primary" name="on" value="true">Make a link</button>
+                <button class="btn btn-outline-primary">Make a link</button>
             </form>
         }
     </section>

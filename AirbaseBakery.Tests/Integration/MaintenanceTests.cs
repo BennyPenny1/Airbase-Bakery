@@ -97,45 +97,102 @@ public class MaintenanceTests
     }
 
     [Test]
-    public async Task MaintenanceCodeOpensTheStorefrontOnlyInTheBrowserThatEnteredIt()
+    public async Task TheClosedSignLeadsTheOwnerToSignInAndTellsCustomersWhyTheyAreStillThere()
     {
-        using var factory = new StoreFactory(
-            new Dictionary<string, string?>
-            {
-                ["Maintenance:Enabled"] = "true",
-                ["Maintenance:OwnerAccessCode"] = "\uFEFF  test-maintenance-code\r\n"
-            });
-        HttpClient browser = factory.CreateBrowser();
-        using HttpResponseMessage blocked = await browser.GetAsync("/Catalog");
-        blocked.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", });
+        const string signIn = "/Identity/Account/Login?returnUrl=%2FOwner", note = "Your account will be here when we reopen";
+        await factory.WithDbAsync(async db =>
+        {
+            (await db.SettingsForEditAsync()).MaintenanceEnabled = false;
+            await db.SaveChangesAsync();
+        });
+        await factory.CreateBrowser().RegisterAsync("customer@example.com");
+        await factory.WithDbAsync(async db =>
+        {
+            (await db.SettingsForEditAsync()).MaintenanceEnabled = true;
+            await db.SaveChangesAsync();
+        });
+
+        HttpClient customer = factory.CreateBrowser(), owner = factory.CreateBrowser();
+        using HttpResponseMessage blocked = await customer.GetAsync("/Catalog");
         blocked.Location().Should().Be("/Maintenance");
         (blocked.Headers.CacheControl?.NoStore ?? false).Should().BeTrue();
+        (await customer.GetStringAsync("/Maintenance")).Should().Contain($"href=\"{signIn}\"").And.NotContain(note);
 
-        using HttpResponseMessage rejected = await browser.PostFormAsync(
-            "/Maintenance",
-            new Dictionary<string, string> { ["AccessCode"] = StoreFactory.OwnerPassword, });
-        rejected.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await rejected.Content.ReadAsStringAsync()).Should().Contain("That code didn&rsquo;t work.");
-        (await browser.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+        foreach (string page in new[] { signIn, "/Identity/Account/ForgotPassword", "/Identity/Account/Lockout" })
+        {
+            (await customer.GetStringAsync(page)).Should().Contain("page--alone").And.NotContain("id=\"nav\"").And.NotContain("id=\"footer\"").And.NotContain("Create an account");
+        }
 
-        using HttpResponseMessage accepted = await browser.PostFormAsync(
-            "/Maintenance",
-            new Dictionary<string, string> { ["AccessCode"] = "test-maintenance-code", });
-        accepted.Location().Should().Be("/");
-        (await browser.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await browser.GetAsync("/Owner")).StatusCode.Should().Be(HttpStatusCode.Redirect);
-        (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
+        (await customer.GetStringAsync(signIn)).Should().NotContain("Forgot password?").And.NotContain("Keep me signed in");
+        (await customer.PostFormAsync(signIn, new Dictionary<string, string> { ["Input.Email"] = "customer@example.com", ["Input.Password"] = StoreFactory.CustomerPassword }))
+            .Location().Should().Be("/Owner");
+        (await customer.GetAsync("/Owner")).Location().Should().Be("/Maintenance");
+        (await customer.GetStringAsync("/Maintenance")).Should().Contain(note);
+
+        (await owner.PostFormAsync(signIn, new Dictionary<string, string> { ["Input.Email"] = StoreFactory.OwnerEmail, ["Input.Password"] = StoreFactory.OwnerPassword }))
+            .Location().Should().Be("/Owner");
+        (await owner.GetStringAsync("/Owner")).Should().Contain("id=\"nav\"").And.NotContain("page--alone");
+
+        using var open = new StoreFactory();
+        (await open.CreateBrowser().GetStringAsync(signIn)).Should().Contain("id=\"nav\"").And.Contain("id=\"footer\"")
+            .And.Contain("Create an account").And.Contain("Forgot password?").And.Contain("Keep me signed in");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task APrivateLinkIsOnlyGoodForOneClosing(bool opensByItself)
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync(), friend = factory.CreateBrowser();
+        Task SaveAsync(string closed, string heading = "Closed") => owner.PostFormAsync("/Owner/Settings", new Dictionary<string, string>
+        {
+            ["Maintenance.Enabled"] = closed, ["Maintenance.DateUnknown"] = "true", ["Maintenance.Heading"] = heading
+        }, "/Owner/Settings?handler=SaveMaintenance");
+        Task MakeAsync() => owner.PostFormAsync("/Owner/Settings", [], "/Owner/Settings?handler=VisitorLink");
+        Task<string?> TokenAsync() => factory.QueryDbAsync(db => db.StoreSettings.Select(s => s.VisitorPassToken).SingleOrDefaultAsync());
+
+        await MakeAsync();
+        (await TokenAsync()).Should().BeNull("there is no sign to skip");
+
+        await SaveAsync("true");
+        await MakeAsync();
+        string link = "/welcome/" + await TokenAsync();
+        await friend.GetAsync(link);
+        await SaveAsync("true", "Still closed");
+        (await friend.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK, "changing the sign keeps the link");
+
+        if (opensByItself)
+        {
+            await factory.WithDbAsync(async db =>
+            {
+                (await db.SettingsForEditAsync()).MaintenanceBackDate = DateTime.UtcNow.Date.AddDays(-1);
+                await db.SaveChangesAsync();
+            });
+        }
+        else
+        {
+            await SaveAsync("false");
+        }
+
+        (await factory.CreateBrowser().GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK, "the site is open");
+        (await owner.GetStringAsync("/Owner/Settings")).Should().NotContain("/welcome/").And.Contain("disabled aria-describedby=\"visitor-link-off\"").And.Contain("Make a link</button>");
+
+        await SaveAsync("true");
+        (await friend.GetAsync("/Catalog")).Location().Should().Be("/Maintenance", "a new closing needs a new link");
+        await friend.GetAsync(link);
+        (await friend.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
     }
 
     [Test]
-    public async Task APrivateLinkSkipsTheClosedSignUntilTheOwnerTurnsItOff()
+    public async Task APrivateLinkSkipsTheClosedSignUntilTheOwnerMakesANewOne()
     {
         using var factory = new StoreFactory(new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", });
         HttpClient owner = await factory.CreateOwnerBrowserAsync();
         const string settings = "/Owner/Settings", change = "/Owner/Settings?handler=VisitorLink";
         async Task<string> MakeAsync()
         {
-            await owner.PostFormAsync(settings, new Dictionary<string, string> { ["on"] = "true" }, change);
+            await owner.PostFormAsync(settings, [], change);
             string token = (await factory.QueryDbAsync(db => db.StoreSettings.SingleAsync())).VisitorPassToken!;
             (await owner.GetStringAsync(settings)).Should().Contain($"/welcome/{token}\"");
             return "/welcome/" + token;
@@ -163,7 +220,7 @@ public class MaintenanceTests
         await friend.GetAsync(newer);
         (await friend.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        await owner.PostFormAsync(settings, new Dictionary<string, string> { ["on"] = "false" }, change);
+        await MakeAsync(); // one she keeps to herself
         (await friend.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
         (await friend.GetAsync(newer)).Location().Should().Be("/");
         (await friend.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
@@ -175,7 +232,7 @@ public class MaintenanceTests
         using var factory = new StoreFactory();
         HttpClient customer = factory.CreateBrowser();
         await customer.RegisterAsync("customer@example.com");
-        (await customer.PostFormAsync("/Catalog", new Dictionary<string, string> { ["on"] = "true" }, "/Owner/Settings?handler=VisitorLink"))
+        (await customer.PostFormAsync("/Catalog", [], "/Owner/Settings?handler=VisitorLink"))
             .Location().Should().Contain("AccessDenied");
         PrivateLinks.Hide("/welcome/abc").Should().Be("/welcome/***", "the log must not hold the link");
     }

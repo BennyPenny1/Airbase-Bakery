@@ -1,15 +1,19 @@
 @page
 @inject AirbaseBakery.Core.Services.Loyalty Loyalty
+@inject AirbaseBakery.Core.Services.StoreConfigReader StoreConfig
 @model AirbaseBakery.UI.Areas.Identity.Pages.Account.LoginModel
 @{
     ViewData["Title"] = "Sign in";
-    string subtitle = AirbaseBakery.UI.Areas.Identity.Pages.Account.LoginModel.IsFromCart(Model.ReturnUrl)
+    bool isClosed = await AirbaseBakery.UI.Infrastructure.MaintenanceMiddleware.IsShutOutAsync(ViewContext.HttpContext, StoreConfig);
+    string subtitle = isClosed
+        ? "The bakery is closed right now, so only the owner can go in."
+        : AirbaseBakery.UI.Areas.Identity.Pages.Account.LoginModel.IsFromCart(Model.ReturnUrl)
         ? "Your cart is saved. Sign in to pick up where you left off."
         : (await Loyalty.ProgramAsync()).IsOn ? "Sign in to see your orders, messages, and rewards." : "Sign in to see your orders and messages.";
 }
 <div class="mx-auto account-form-width my-4">
     <div class="ok-auth-card">
-        <partial name="_AuthCard" model='("Welcome back", "Sign in", subtitle)'/>
+        <partial name="_AuthCard" model='("Welcome back", isClosed ? "Owner sign-in" : "Sign in", subtitle)'/>
         <form id="account" method="post" class="ok-auth-body">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
@@ -36,22 +40,31 @@
                     </button>
                 </div>
                 <span asp-validation-for="Input.Password" class="text-danger small"></span>
-                <div class="mt-2"><a class="m-link small fw-semibold" asp-page="./ForgotPassword" asp-route-returnUrl="@Model.ReturnUrl">Forgot password?</a></div>
+                @if (!isClosed)
+                {
+                    <div class="mt-2"><a class="m-link small fw-semibold" asp-page="./ForgotPassword" asp-route-returnUrl="@Model.ReturnUrl">Forgot password?</a></div>
+                }
             </div>
 
-            <div class="form-check mb-4">
-                <input class="form-check-input" asp-for="Input.RememberMe"/>
-                <label class="form-check-label" asp-for="Input.RememberMe">Keep me signed in</label>
-            </div>
+            @if (!isClosed)
+            {
+                <div class="form-check mb-4">
+                    <input class="form-check-input" asp-for="Input.RememberMe"/>
+                    <label class="form-check-label" asp-for="Input.RememberMe">Keep me signed in</label>
+                </div>
+            }
 
             <button id="login-submit" type="submit" class="m-btn m-btn--fill m-btn--block">
                 <span class="m-btn__label">Sign in</span>
             </button>
 
-            <div class="ok-auth-divider"><span>New here?</span></div>
-            <a class="m-btn-outline m-btn--block text-center" asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl">
-                Create an account
-            </a>
+            @if (!isClosed)
+            {
+                <div class="ok-auth-divider"><span>New here?</span></div>
+                <a class="m-btn-outline m-btn--block text-center" asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl">
+                    Create an account
+                </a>
+            }
         </form>
     </div>
 </div>

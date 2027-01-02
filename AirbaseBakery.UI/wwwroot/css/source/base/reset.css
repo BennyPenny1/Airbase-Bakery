@@ -51,6 +51,12 @@ main.page {
     background: var(--color-surface);
 }
 
+/* Sign-in while the closed sign is up: there is no bar above it and no menu beside it. */
+main.page.page--alone {
+    margin-left: 0;
+    padding-top: 0;
+}
+
 main.page > section {
     overflow-x: clip;
 }

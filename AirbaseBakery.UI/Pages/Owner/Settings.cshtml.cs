@@ -162,7 +162,13 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
             return await NotSavedAsync(Maintenance);
         }
 
+        bool staysClosed = Maintenance.Enabled && (await configReader.GetAsync()).MaintenanceEnabled;
         StoreSettings settings = await db.SettingsForEditAsync();
+        if (!staysClosed)
+        {
+            settings.VisitorPassToken = null; // Checked when closing too, because the site can open by itself.
+        }
+
         settings.MaintenanceEnabled = Maintenance.Enabled;
         if (Maintenance.Enabled || Maintenance.BackDate is not null)
         {
@@ -181,16 +187,19 @@ public class SettingsModel(StoreDbContext db, StoreConfigReader configReader, St
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostVisitorLinkAsync(bool on)
+    public async Task<IActionResult> OnPostVisitorLinkAsync()
     {
+        if (!(await configReader.GetAsync()).MaintenanceEnabled)
+        {
+            TempData.Error("Your site is open, so nobody needs a link. Make one after you put the closed sign up.");
+            return RedirectToPage(null, null, null, "settings-visitor-heading");
+        }
+
         StoreSettings settings = await db.SettingsForEditAsync();
         bool replaced = settings.VisitorPassToken is not null;
-        settings.VisitorPassToken = on ? VisitorPass.NewToken() : null;
+        settings.VisitorPassToken = VisitorPass.NewToken();
         await db.SaveChangesAsync();
-        TempData.Success(
-            !on ? "The link is off. Whoever used it sees the closed sign again."
-            : replaced ? "New link made. The old one no longer works."
-            : "Your link is ready to copy.");
+        TempData.Success(replaced ? "New link made. The old one no longer works." : "Your link is ready to copy.");
         return RedirectToPage(null, null, null, "settings-visitor-heading");
     }
 
