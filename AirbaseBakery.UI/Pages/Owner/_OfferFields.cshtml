@@ -65,7 +65,7 @@
     <div data-steps="@OfferInput.MostSteps">
         @for (int i = 0; i < input.Steps.Count; i++)
         {
-            await Step(i.ToString(), input.Steps[i]);
+            await Step(i.ToString(), input.Steps[i] ?? new OfferInput.StepInput());
         }
     </div>
     <template data-step>@{ await Step("NEW", new OfferInput.StepInput()); }</template>

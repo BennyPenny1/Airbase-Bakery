@@ -96,7 +96,7 @@ builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieS
 builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(5));
 builder.Services.AddAuthorizationBuilder().AddPolicy(Policies.Owner, policy => policy.RequireRole(Roles.Owner));
 
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages().AddMvcOptions(options => options.ModelBinderProviders.Insert(0, new CheckboxBinder.Provider()));
 // Safe over HTTPS here: the form tokens on each page are different every time, so sizes don't give them away.
 builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 builder.Services.AddSecurityRateLimiting();

@@ -32,13 +32,13 @@ public abstract class OfferInput
     [StringLength(120)]
     public string? GiftName { get; set; }
 
-    [Range(0, 10000, ErrorMessage = "Enter what one gift costs you.")]
+    [Range(0d, 10000, ErrorMessage = "Enter what one gift costs you.")]
     public decimal? GiftCost { get; set; }
 
     [Range(0.01, 10000, ErrorMessage = "Enter an amount above zero, or leave it blank.")]
     public decimal? Minimum { get; set; }
 
-    /// <summary>Bigger steps for dollars off, if any.</summary>
+    /// <summary>Bigger steps for dollars off, if any. One without its boxes, in a made-up form, is null.</summary>
     public List<StepInput> Steps { get; set; } = [];
 
     public sealed class StepInput
@@ -87,7 +87,7 @@ public abstract class OfferInput
                 Need(DiscountType == PromoKinds.Amount && Minimum <= Value, nameof(Minimum), "This has to be more than what you take off.");
                 if (DiscountType == PromoKinds.Amount)
                 {
-                    Steps = Steps.Where(s => s.Off is not null || s.Spend is not null).OrderBy(s => s.Spend).ToList();
+                    Steps = Steps.Where(s => s is { Off: not null } or { Spend: not null }).OrderBy(s => s.Spend).ToList();
                     Need(Steps.Count > MostSteps, nameof(Steps), $"Use {MostSteps} extra steps or fewer.");
                     Need(Steps.Any(s => s is not { Off: >= 0.01m and <= 10000, Spend: <= 10000 }), nameof(Steps), "Fill in both boxes of each step, up to $10,000.");
                     Need(Steps.Any(s => s.Spend <= s.Off), nameof(Steps), "They have to spend more than what you take off.");

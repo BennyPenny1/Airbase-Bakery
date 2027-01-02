@@ -26,6 +26,33 @@ public class SecurityHardeningTests
             .Which.Should().Contain("frame-ancestors 'none'").And.Contain("script-src 'self' https://js.stripe.com;");
     }
 
+    /// <summary>Forms nobody can send from the pages themselves. They are refused, and must not crash the site.</summary>
+    [Test]
+    public async Task MadeUpFormValuesAreRefusedWithoutAnError()
+    {
+        using var factory = new StoreFactory();
+        HttpClient owner = await factory.CreateOwnerBrowserAsync();
+        (string Page, string Form, string Field, string Value)[] forms =
+        [
+            ("/Identity/Account/Login", "/Identity/Account/Login", "Input.RememberMe", "abc"),
+            ("/Identity/Account/Register", "/Identity/Account/Register", "Input.NotifyNewPickupDates", "abc"),
+            ("/Owner/Promos", "/Owner/Promos?handler=Create", "Input.OncePerCustomer", "abc"),
+            ("/Owner/Promos", "/Owner/Promos?handler=Create", "Input.GiftCost", "99999999999999999999"),
+            ("/Owner/Promos", "/Owner/Promos?handler=Create", "Input.Steps.Index", "abc")
+        ];
+        foreach ((string page, string form, string field, string value) in forms)
+        {
+            HttpClient client = page.StartsWith("/Owner", StringComparison.Ordinal) ? owner : factory.CreateBrowser();
+            var fields = new Dictionary<string, string> { ["Input.DiscountType"] = PromoKinds.Amount, [field] = value };
+
+            using HttpResponseMessage response = await client.PostFormAsync(form, fields, page);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, $"{field} on {page} should show the form again");
+        }
+
+        (await factory.QueryDbAsync(db => db.PromoCodes.CountAsync())).Should().Be(0);
+    }
+
     /// <summary>The CSP blocks inline scripts, so one added to a page would silently do nothing.</summary>
     [Test]
     public async Task StorefrontAndOwnerPagesHaveNoInlineScripts()

@@ -107,6 +107,7 @@ public static partial class AutomaticEmails
     {
         static string? Own(string? text, string? usual) => text.TrimToNull() is { } own && own.ReplaceLineEndings("\n") != usual ? own : null;
         EmailWords? saved = await db.EmailWords.SingleOrDefaultAsync(w => w.EmailKey == email.Key, cancellationToken);
+        bool isFirst = saved is null;
         if (saved is null)
         {
             db.EmailWords.Add(saved = new EmailWords { EmailKey = email.Key });
@@ -115,7 +116,15 @@ public static partial class AutomaticEmails
         (saved.Headline, saved.Body, saved.Ending) = (Own(words.Headline, email.Headline), Own(words.Body, email.Body), Own(words.Ending, email.Ending));
         saved.PhoneTitle = email.PhoneTitle is null ? null : Own(words.PhoneTitle, email.PhoneTitle);
         saved.PhoneText = email.PhoneText is null ? null : Own(words.PhoneText, email.PhoneText);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (isFirst && db.EmailWords.AsNoTracking().Any(w => w.EmailKey == email.Key))
+        {
+            db.Entry(saved).State = EntityState.Detached; // two clicks at once: the other one made the row
+            await SaveAsync(db, email, words, cancellationToken);
+        }
     }
 
     [GeneratedRegex(@"\{\{\s*(\w+)\s*\}\}")]
