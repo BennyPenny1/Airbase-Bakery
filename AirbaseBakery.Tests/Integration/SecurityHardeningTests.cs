@@ -324,7 +324,7 @@ public class SecurityHardeningTests
             await db.SaveChangesAsync();
         });
         HttpClient stranger = factory.CreateBrowser();
-        await stranger.RegisterAsync("guest@example.com", "BakeryTest123!");
+        await stranger.RegisterAsync("guest@example.com", "BakeryTest123!", confirm: false);
 
         (await stranger.GetStringAsync("/Orders")).Should().NotContain("private-quote-token");
         (await stranger.GetStringAsync("/Cart")).Should().NotContain("private-quote-token");

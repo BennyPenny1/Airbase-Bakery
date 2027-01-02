@@ -33,6 +33,7 @@ public class PickupDropsEmailsAndContactTests
                 ["Input.NotifyNewPickupDates"] = "true"
             });
         reg.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        await factory.ConfirmEmailAsync("fan@example.com");
         (await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync())).Email.Should().Be("fan@example.com");
 
         // Owner runs the 3-step pickup date wizard: schedules a future date with Classic on sale ($4.00, stock 10, max 4) and emails subscribers
@@ -157,6 +158,7 @@ public class PickupDropsEmailsAndContactTests
                 ["Input.NotifyNewPickupDates"] = "true"
             });
 
+        await factory.ConfirmEmailAsync("alerts@example.com");
         PickupSubscriber sub = await factory.QueryDbAsync(db => db.PickupSubscribers.SingleAsync());
         sub.IsSubscribed.Should().BeTrue();
 

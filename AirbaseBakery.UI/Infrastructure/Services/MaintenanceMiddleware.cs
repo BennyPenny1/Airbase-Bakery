@@ -51,6 +51,7 @@ public sealed class MaintenanceMiddleware(RequestDelegate next)
         path.StartsWithSegments("/Identity/Account/ForgotPasswordConfirmation", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/Identity/Account/ResetPassword", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/Identity/Account/ResetPasswordConfirmation", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/Identity/Account/ConfirmEmail", StringComparison.OrdinalIgnoreCase) || // the link only works for a day
         path.StartsWithSegments("/Identity/Account/Lockout", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/Unsubscribe", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWithSegments("/fonts") ||

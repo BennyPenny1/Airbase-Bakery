@@ -167,10 +167,17 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
         });
     }
 
-    public HttpClient CreateBrowser() =>
-        CreateClient(
+    public HttpClient CreateBrowser()
+    {
+        HttpClient browser = CreateClient(
             new WebApplicationFactoryClientOptions
                 { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost"), });
+        Shops.Add(browser, this);
+        return browser;
+    }
+
+    /// <summary>Which shop a browser is for, so registering can confirm the address too.</summary>
+    internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<HttpClient, StoreFactory> Shops = [];
 
     /// <summary>A browser already signed in as the seeded owner.</summary>
     public async Task<HttpClient> CreateOwnerBrowserAsync()
@@ -200,6 +207,17 @@ public sealed class StoreFactory : WebApplicationFactory<Program>
             await db.SaveChangesAsync();
         });
         return client;
+    }
+
+    /// <summary>As if they pressed the button behind the link in their email. That email is then out of the way.</summary>
+    public async Task ConfirmEmailAsync(string email)
+    {
+        using IServiceScope scope = Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>>();
+        var user = (await users.FindByEmailAsync(email))!;
+        (await scope.ServiceProvider.GetRequiredService<AirbaseBakery.Core.Services.AccountData>()
+            .ConfirmEmailAsync(user, await users.GenerateEmailConfirmationTokenAsync(user))).Succeeded.Should().BeTrue();
+        (emailDelivery as FakeEmail)?.Sent.RemoveAll(m => m.To == email && m.Subject.EndsWith(AirbaseBakery.Core.Services.CustomerEmails.ConfirmEmailSubject));
     }
 
     /// <summary>Runs <paramref name="action"/> against the app's database in its own scope.</summary>
@@ -351,11 +369,13 @@ public static partial class Browser
     public static Task SignInAsOwnerAsync(this HttpClient client) =>
         client.SignInAsync(StoreFactory.OwnerEmail, StoreFactory.OwnerPassword);
 
+    /// <param name="confirm">Whether they also confirm their email, as customers should. Only for a browser from <see cref="StoreFactory.CreateBrowser"/>.</param>
     public static async Task RegisterAsync(
         this HttpClient client,
         string email,
         string password = StoreFactory.CustomerPassword,
-        string? fullName = null)
+        string? fullName = null,
+        bool confirm = true)
     {
         string resolvedName = fullName ?? email.Split('@')[0];
         HttpResponseMessage response = await client.PostFormAsync(
@@ -368,6 +388,10 @@ public static partial class Browser
                 ["Input.ConfirmPassword"] = password,
             });
         response.StatusCode.Should().Be(HttpStatusCode.Redirect, "registration should succeed");
+        if (confirm && StoreFactory.Shops.TryGetValue(client, out StoreFactory? shop))
+        {
+            await shop.ConfirmEmailAsync(email);
+        }
     }
 
     /// <summary>The closed sign's page. It answers "closed for now", not OK.</summary>

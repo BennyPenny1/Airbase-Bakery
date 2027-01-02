@@ -324,16 +324,22 @@ public static partial class CustomerEmails
         EmailLayout.Paragraph("Use the button below to reset your Airbase Bakery password:") +
         ButtonAndLink(resetUrl, "Reset password");
 
+    public const string ConfirmEmailSubject = "Confirm your email";
+
+    public static string ConfirmEmailBody(string confirmUrl) =>
+        EmailLayout.Paragraph("Someone made an Airbase Bakery account with this email address. If it was you, use the button below within a day to confirm it's yours. If it wasn't you, ignore this.") +
+        ButtonAndLink(confirmUrl, "Confirm my email");
+
     public const string EmailChangeSubject = "Confirm your new email";
 
     public static string EmailChangeBody(string confirmUrl) =>
         EmailLayout.Paragraph("Use the button below to start signing in to Airbase Bakery with this email address:") +
         ButtonAndLink(confirmUrl, "Use this email");
 
-    public const string BackOnListSubject = "Want my emails again?";
+    public const string BackOnListSubject = "Want my news and offers?";
 
     public static string BackOnListBody(string confirmUrl) =>
-        EmailLayout.Paragraph("Someone signed this address up for news and offers from Airbase Bakery. They're turned off for you right now, so I'm asking first. If it wasn't you, ignore this and nothing changes.") +
+        EmailLayout.Paragraph("Someone signed this address up for news and offers from Airbase Bakery. I'm asking first, so they're off until you say yes. If it wasn't you, ignore this and nothing changes.") +
         ButtonAndLink(confirmUrl, "Yes, email me again");
 
     /// <summary>These links are used once and matter, so there is a way in when a mail app breaks the button.</summary>

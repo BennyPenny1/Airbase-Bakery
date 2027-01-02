@@ -3,6 +3,7 @@
 @using AirbaseBakery.Core.Services
 @inject Attention Attention
 @inject Loyalty Loyalty
+@inject EmailConfirmations Confirmations
 @model AccountHeader
 @* The top of every page under Account: My orders, Messages, Rewards, Notifications and Settings. *@
 @{ bool isOwner = User.IsInRole(Roles.Owner); }
@@ -34,4 +35,15 @@
     }
 
     <partial name="/Pages/Shared/Partials/_PageTabs.cshtml" model="@(new PageTabs("Account", tabs))"/>
+}
+@if (await Confirmations.WaitingForAsync(User) is { } waiting)
+{
+    <form class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4" method="post" asp-area="Identity" asp-page="/Account/Manage/Email" asp-page-handler="Confirm">
+        <div class="min-w-0">
+            <strong class="alert__title">Confirm your email</strong>
+            <span class="text-break">Open the link I send to @waiting, so I know it's yours.</span>
+        </div>
+        <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)"/>
+        <button type="submit" class="btn btn-outline-primary btn-sm">Send the link</button>
+    </form>
 }

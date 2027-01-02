@@ -135,6 +135,7 @@ public class PickupReminderTests
         string id = await IdOfAsync(Jane);
         await shop.WithDbAsync(async db =>
         {
+            await db.PickupReminderChoices.ExecuteDeleteAsync();
             db.PickupReminderChoices.Add(new PickupReminderChoice { UserId = id, Times = [new ReminderTime(1, 9 * 60)], TimesChangedAt = At(1, 15) });
             await db.SaveChangesAsync();
         });

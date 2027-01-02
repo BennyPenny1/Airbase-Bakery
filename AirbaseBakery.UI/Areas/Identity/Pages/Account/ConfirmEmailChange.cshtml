@@ -3,11 +3,30 @@
 @{ ViewData["Title"] = "Change your email"; }
 <div class="mx-auto ok-auth-wrap my-4">
     <div class="ok-auth-card">
-        <partial name="_AuthCard" model='("Your account", "That link did not work", "It may be old, already used, or that email may belong to another account.")'/>
+        @if (Model.LinkWorks)
+        {
+            <partial name="_AuthCard" model='("Your account", "Use this email?", $"You\u0027ll sign in with {Model.NewEmail} from now on.")'/>
+        }
+        else
+        {
+            <partial name="_AuthCard" model='("Your account", "That link did not work", "It may be old, already used, or that email may belong to another account.")'/>
+        }
         <div class="ok-auth-body">
-            <a class="m-btn m-btn--block" asp-page="./Manage/Email">
-                <span class="m-btn__label">Try again</span>
-            </a>
+            @if (Model.LinkWorks)
+            {
+                <form method="post">
+                    <input type="hidden" name="userId" value="@HttpContext.Request.Query["userId"]"/>
+                    <input type="hidden" name="email" value="@Model.NewEmail"/>
+                    <input type="hidden" name="code" value="@HttpContext.Request.Query["code"]"/>
+                    <button type="submit" class="m-btn m-btn--block"><span class="m-btn__label">Yes, use this email</span></button>
+                </form>
+            }
+            else
+            {
+                <a class="m-btn m-btn--block" asp-page="./Manage/Email">
+                    <span class="m-btn__label">Try again</span>
+                </a>
+            }
         </div>
     </div>
 </div>

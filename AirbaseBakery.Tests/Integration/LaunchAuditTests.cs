@@ -856,11 +856,17 @@ public class LaunchAuditTests
             });
         }
 
+        foreach (string who in new[] { "said-no", "turned-off", "unsubscribed", "not-picked" })
+        {
+            await factory.ConfirmEmailAsync($"{who}@example.com");
+        }
+
         Dictionary<string, string> ids = await factory.QueryDbAsync(db => db.Users.ToDictionaryAsync(u => u.Email!, u => u.Id));
+        Microsoft.AspNetCore.Identity.IdentityUser turnedOff = await factory.QueryDbAsync(db => db.Users.SingleAsync(u => u.Email == "turned-off@example.com"));
         string token = await factory.QueryDbAsync(db => db.PickupSubscribers.Where(s => s.Email == "unsubscribed@example.com").Select(s => s.UnsubscribeToken).SingleAsync());
         await RunAsync<PickupBroadcastService>(factory, async broadcast =>
         {
-            await broadcast.SetUserSubscriptionAsync(ids["turned-off@example.com"], "turned-off@example.com", false);
+            await broadcast.SetUserSubscriptionAsync(turnedOff, false);
             await broadcast.UnsubscribeByTokenAsync(token);
             (await broadcast.SubscribeAsync("turned-off@example.com")).IsSubscribed.Should().BeFalse("anyone could have typed it");
         });
@@ -882,13 +888,13 @@ public class LaunchAuditTests
     {
         using var factory = new StoreFactory();
         await factory.CreateBrowser().RegisterAsync("sam@example.com");
-        string sam = await factory.QueryDbAsync(db => db.Users.Where(u => u.Email == "sam@example.com").Select(u => u.Id).SingleAsync());
+        Microsoft.AspNetCore.Identity.IdentityUser sam = await factory.QueryDbAsync(db => db.Users.SingleAsync(u => u.Email == "sam@example.com"));
 
         await RunAsync<PickupBroadcastService>(factory, async broadcast =>
         {
-            await broadcast.SubscribeAsync("wife@example.com", sam);
-            await broadcast.SubscribeAsync("sam@example.com", sam);
-            await broadcast.SetUserSubscriptionAsync(sam, "sam@example.com", false);
+            await broadcast.SubscribeAsync("wife@example.com", sam.Id);
+            await broadcast.SubscribeAsync("sam@example.com", sam.Id);
+            await broadcast.SetUserSubscriptionAsync(sam, false);
         });
 
         Dictionary<string, bool> subscribed = await factory.QueryDbAsync(db => db.PickupSubscribers.ToDictionaryAsync(s => s.Email, s => s.IsSubscribed));

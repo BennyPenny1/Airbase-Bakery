@@ -90,9 +90,13 @@ public class AccountDataTests
         EmailMessage message = sent.Sent.Single(m => m.To == "new@example.com");
         string link = WebUtility.HtmlDecode(Regex.Match(message.Html!, "href=\"([^\"]*ConfirmEmailChange[^\"]*)\"").Groups[1].Value);
         string path = new Uri(link).PathAndQuery;
-        (await customer.GetStringAsync(path.Replace("email=new", "email=other"))).Should().Contain("did not work", "the link only works for the address it was sent to");
+        string other = path.Replace("email=new", "email=other");
+        using HttpResponseMessage wrong = await customer.PostEmptyFormAsync(other, other);
+        (await wrong.Content.ReadAsStringAsync()).Should().Contain("did not work", "the link only works for the address it was sent to");
 
-        (await customer.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        (await customer.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await factory.QueryDbAsync(db => db.Users.CountAsync(u => u.Email == Email))).Should().Be(1, "mail programs open links to check them");
+        (await customer.PostEmptyFormAsync(path, path)).StatusCode.Should().Be(HttpStatusCode.Redirect);
         IdentityUserEmail saved = await factory.QueryDbAsync(db => db.Users
             .Where(u => u.Email == "new@example.com").Select(u => new IdentityUserEmail(u.Email!, u.UserName!)).SingleAsync());
         saved.UserName.Should().Be("new@example.com");

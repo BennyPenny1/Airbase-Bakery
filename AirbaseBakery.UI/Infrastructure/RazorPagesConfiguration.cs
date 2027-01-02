@@ -18,7 +18,6 @@ internal sealed class RazorPagesConfiguration(IOptions<ImageStorageOptions> imag
     /// </summary>
     private static readonly string[] UnusedAccountPages =
     [
-        "/Account/ConfirmEmail",
         "/Account/ExternalLogin",
         "/Account/LoginWithRecoveryCode",
         "/Account/RegisterConfirmation",

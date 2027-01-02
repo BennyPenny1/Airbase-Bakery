@@ -19,13 +19,13 @@
         }
         else if (Model.BackOn)
         {
-            <h1 class="result-title mb-3">You're back on the list</h1>
+            <h1 class="result-title mb-3">You're on the list</h1>
             <p class="mb-4">I'll email you news and offers, like new pickup dates.</p>
             <a class="m-btn m-btn--fill" asp-page="/Catalog"><span class="m-btn__label">See the lineup</span></a>
         }
         else if (Model.LinkWorks && Model.Again)
         {
-            <h1 class="result-title mb-3">Want my emails again?</h1>
+            <h1 class="result-title mb-3">Want my news and offers?</h1>
             <p class="mb-4">You'll get news and offers, like new pickup dates. You can stop any time.</p>
             <form method="post" asp-page-handler="Again" class="d-flex justify-content-center">
                 <input type="hidden" asp-for="Token"/>

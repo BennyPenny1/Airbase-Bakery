@@ -1,0 +1,32 @@
+@page
+@model AirbaseBakery.UI.Areas.Identity.Pages.Account.ConfirmEmailModel
+@{
+    ViewData["Title"] = "Confirm your email";
+    (string Eyebrow, string Title, string Subtitle) heading =
+        Model.Done ? ("Your account", "Your email is confirmed", "Thank you! That's all I needed.")
+        : Model.LinkWorks ? ("Your account", "Is this your email?", "Confirm it only if you made an Airbase Bakery account.")
+        : ("Your account", "That link did not work", "It may be old or cut short. You can get a new one in your account.");
+}
+<div class="mx-auto ok-auth-wrap my-4">
+    <div class="ok-auth-card">
+        <partial name="_AuthCard" model="heading"/>
+        <div class="ok-auth-body">
+            @if (Model.Done)
+            {
+                <a class="m-btn m-btn--block" asp-area="" asp-page="/Catalog"><span class="m-btn__label">See the lineup</span></a>
+            }
+            else if (Model.LinkWorks)
+            {
+                <form method="post">
+                    <input type="hidden" asp-for="UserId"/>
+                    <input type="hidden" asp-for="Code"/>
+                    <button type="submit" class="m-btn m-btn--block"><span class="m-btn__label">Yes, confirm my email</span></button>
+                </form>
+            }
+            else
+            {
+                <a class="m-btn m-btn--block" asp-page="./Manage/Index"><span class="m-btn__label">Go to my account</span></a>
+            }
+        </div>
+    </div>
+</div>

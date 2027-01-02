@@ -163,7 +163,7 @@ public class PromosModel(
     {
         string term = (q ?? string.Empty).Trim().ToLowerInvariant();
         var users = await db.Users.AsNoTracking()
-            .Select(u => new { u.Id, Email = u.Email ?? string.Empty })
+            .Select(u => new { u.Id, Email = u.Email ?? string.Empty, u.EmailConfirmed })
             .ToListAsync(cancellationToken);
         Dictionary<string, string> names = await db.CustomerProfiles.AsNoTracking()
             .ToDictionaryAsync(p => p.UserId, p => p.FullName, cancellationToken);
@@ -173,7 +173,8 @@ public class PromosModel(
             {
                 id = u.Id,
                 name = names.GetValueOrDefault(u.Id) ?? string.Empty,
-                email = u.Email
+                email = u.Email,
+                confirmed = u.EmailConfirmed
             })
             .Where(u => !string.IsNullOrWhiteSpace(u.email) &&
                         (string.IsNullOrEmpty(term) ||

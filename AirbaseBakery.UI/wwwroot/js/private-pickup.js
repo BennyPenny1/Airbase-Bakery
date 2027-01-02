@@ -20,9 +20,9 @@
         const typed = email.value.trim().toLowerCase();
         const mine = ++latest;
         const isWhole = email.validity.valid && typed.length > 0;
-        const has = isWhole && (await find(typed)).some(user => user.email.toLowerCase() === typed);
+        const has = isWhole && (await find(typed)).find(user => user.email.toLowerCase() === typed);
         if (mine !== latest) return;
-        account.textContent = !isWhole ? "" : has ? "Shows in their account too." : "No account with this email, so they only get the email.";
+        account.textContent = !isWhole ? "" : has?.confirmed ? "Shows in their account too." : has ? "They haven't confirmed their email, so it shows in their account once they open the link." : "No account with this email, so they only get the email.";
     }
 
     function choose(user) {

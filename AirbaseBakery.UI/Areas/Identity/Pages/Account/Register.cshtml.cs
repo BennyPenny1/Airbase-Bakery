@@ -18,6 +18,7 @@ public class RegisterModel(
     StoreDbContext db,
     PickupBroadcastService broadcast,
     PickupReminders reminders,
+    EmailConfirmations confirmations,
     TimeProvider clock,
     ILogger<RegisterModel> logger) : PageModel
 {
@@ -91,7 +92,7 @@ public class RegisterModel(
 
             if (!string.IsNullOrWhiteSpace(user.Email))
             {
-                await broadcast.SetUserSubscriptionAsync(user.Id, user.Email, Input.NotifyNewPickupDates);
+                await broadcast.SetUserSubscriptionAsync(user, Input.NotifyNewPickupDates);
                 if (!Input.NotifyNewPickupDates)
                 {
                     await reminders.SaveAsync(new PickupReminderChoice { UserId = user.Id, NewsByPhone = false });
@@ -99,6 +100,11 @@ public class RegisterModel(
             }
 
             await signInManager.SignInAsync(user, isPersistent: false);
+            if (await confirmations.SendAsync(user, Url) is { } sent)
+            {
+                TempData.Success(sent);
+            }
+
             return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : LocalRedirect("~/");
         }
 

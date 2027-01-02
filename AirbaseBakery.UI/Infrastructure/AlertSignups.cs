@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 namespace AirbaseBakery.UI.Infrastructure;
 
 /// <summary>
-/// Signs up an address typed on the site. One that unsubscribed gets an email to confirm it first, so nobody can put
-/// someone else back on the list.
+/// Signs up an address typed on the site. It gets an email to confirm it first, so nobody can put someone else on the list.
+/// The confirmed address of their own account goes straight on.
 /// </summary>
 public sealed class AlertSignups(PickupBroadcastService broadcast, IEmailSender email, IOptions<StripeOptions> site, ILogger<AlertSignups> logger)
 {
@@ -18,7 +18,7 @@ public sealed class AlertSignups(PickupBroadcastService broadcast, IEmailSender 
     /// <returns>Whether they are on the list now. Otherwise they have an email to open.</returns>
     public async Task<bool> AddAsync(string address, string? userId, IUrlHelper url)
     {
-        PickupSubscriber subscriber = await broadcast.SubscribeAsync(address, userId);
+        PickupSubscriber subscriber = await broadcast.SubscribeAsync(address, userId, mustConfirm: true);
         if (subscriber.IsSubscribed)
         {
             return true;

@@ -19,6 +19,7 @@ public sealed class PickupReminders(StoreDbContext db, StoreCalendar calendar, P
         PickupReminderChoice? saved = await db.PickupReminderChoices.FirstOrDefaultAsync(c => c.UserId == choice.UserId, cancellationToken);
         PickupReminderChoice before = saved ?? new PickupReminderChoice();
         choice.TimesChangedAt = before.Times.SequenceEqual(choice.Times) ? before.TimesChangedAt : clock.GetUtcNow();
+        choice.NewsOnceConfirmed = before.NewsOnceConfirmed; // PickupBroadcastService looks after this one
         if (saved is null)
         {
             db.PickupReminderChoices.Add(choice);

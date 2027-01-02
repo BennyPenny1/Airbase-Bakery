@@ -119,7 +119,7 @@ public class LostConnectionTests
     }
 
     [Test]
-    public async Task AnEmailChangeLinkOpenedTwiceStillWorksAndTheirPromosFollow()
+    public async Task AnEmailChangeLinkUsedTwiceStillWorksAndTheirPromosFollow()
     {
         var mail = new FakeEmail();
         using var shop = new StoreFactory(emailDelivery: mail);
@@ -132,9 +132,11 @@ public class LostConnectionTests
         });
         await c.PostFormAsync("/Identity/Account/Manage/Email", new() { ["Input.NewEmail"] = "new@example.com", ["Input.Password"] = StoreFactory.CustomerPassword });
         string link = Regex.Match(mail.Sent.Last().PlainText, "https://\\S+").Value;
-        HttpClient scanner = shop.CreateBrowser();
-        HttpResponseMessage mine = await c.GetAsync(link);
-        mine.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        for (int press = 0; press < 2; press++)
+        {
+            (await c.PostEmptyFormAsync(link, link)).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
+
         using IServiceScope s = shop.Services.CreateScope();
         PromoCode promo = await s.ServiceProvider.GetRequiredService<AirbaseBakery.Core.Data.StoreDbContext>().PromoCodes.Include(p => p.Recipients).SingleAsync(p => p.Code == "JANE");
         var targets = await s.ServiceProvider.GetRequiredService<PromoMailing>().TargetsAsync(promo);

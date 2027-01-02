@@ -17,6 +17,7 @@ public class EmailModel(
     SignInManager<IdentityUser> signInManager,
     IEmailSender emailSender,
     IEmailDelivery delivery,
+    EmailConfirmations confirmations,
     IOptions<StripeOptions> site) : PageModel
 {
     [BindProperty]
@@ -65,6 +66,22 @@ public class EmailModel(
         await emailSender.SendEmailAsync(email, CustomerEmails.EmailChangeSubject, CustomerEmails.EmailChangeBody(link));
         TempData.Success($"Check {email} and open the link to finish.");
         return RedirectToPage();
+    }
+
+    /// <summary>Sends the link that confirms the address they have now, from the notice on the account pages.</summary>
+    public async Task<IActionResult> OnPostConfirmAsync(string? returnUrl)
+    {
+        if (await userManager.GetUserAsync(User) is not { } user)
+        {
+            return NotFound();
+        }
+
+        if (await confirmations.SendAsync(user, Url) is { } sent)
+        {
+            TempData.Success(sent);
+        }
+
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToPage("./Index");
     }
 
     private IActionResult Show(IdentityUser user)

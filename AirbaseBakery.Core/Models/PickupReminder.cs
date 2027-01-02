@@ -51,6 +51,12 @@ public class PickupReminderChoice
     /// <summary>Whether a phone they add starts with news and offers on. By email that is <see cref="PickupSubscriber.IsSubscribed"/>.</summary>
     public bool NewsByPhone { get; set; } = true;
 
+    /// <summary>
+    /// What they chose for news and offers by email before they confirmed their address. It counts once they do. Null when
+    /// nothing is waiting.
+    /// </summary>
+    public bool? NewsOnceConfirmed { get; set; }
+
     /// <summary>The times that count: none when both email and phone are off.</summary>
     public IReadOnlyList<ReminderTime> Active => ByEmail || ByPhone ? Times : [];
 

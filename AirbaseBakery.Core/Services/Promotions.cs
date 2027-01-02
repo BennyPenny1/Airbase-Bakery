@@ -480,6 +480,12 @@ public sealed class Promotions(StoreDbContext db, StoreCalendar calendar)
                 (!string.IsNullOrEmpty(r.UserId) && string.Equals(r.UserId, customerId, StringComparison.Ordinal)) ||
                 // An address alone isn't proof of who someone is, so it only counts when no account was picked.
                 (string.IsNullOrEmpty(r.UserId) && !string.IsNullOrWhiteSpace(address) && string.Equals(r.Email, address, StringComparison.OrdinalIgnoreCase)));
+            if (allowed && promo.Recipients.All(r => r.UserId != customerId) &&
+                !await db.Users.AnyAsync(u => u.Id == customerId && u.EmailConfirmed, cancellationToken))
+            {
+                return "Confirm your email in your account settings to use that promo code.";
+            }
+
             if (!allowed)
             {
                 return "This promo code is reserved for specific customers.";

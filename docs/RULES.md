@@ -10,7 +10,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 
 - Customers see a date when it is shown on the website and is today or later.
 - Orders close when the last day to order ends (that whole day counts, by the bakery's clock), when the owner stops orders, or when it sells out. With no last day, they stay open through the pickup day.
-- Nobody needs an account to order. A **free** order does need one. So does sending a request, using a hand-picked promo, and earning points.
+- Nobody needs an account, or a confirmed email, to order. A **free** order does need one. So does sending a request, using a hand-picked promo, and earning points.
 - Each pickup date is its own order and payment. More orders for the same date are paid and cancelled separately, but are one handover with one confirmation code.
 - Amounts start at a bake's smallest order and go up by its set size: smallest 6 in sets of 4 is 6, 10, 14. When too few are left for the smallest order, it is sold out, and those leftovers aren't counted as "left".
 - "Most per customer" counts everything someone ordered for the date, in any number of orders, also as a guest with the same email. Cancelling gives it back. Private pickups and custom bakes don't count.
@@ -73,7 +73,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - A **private pickup** needs a day from today on. No notice is required.
 - Each bake can have its own smallest order and set size for private pickups. A blank one is the usual one. Bake requests follow the usual ones. There is no smallest order for a request as a whole, and another amount can be asked for in words.
 - Those smallest orders, set sizes and days are for asking. When the owner sets the price she can choose any bake, archived ones too, any amount from 1 to 500, any price from 50 cents, and any day from today on (`QuoteForm`). She only has to say where they pick up, unless it is one of her pickup dates, and by when they pay.
-- The owner can also make a private pickup for someone who didn't ask (New private pickup). It starts at waiting for payment, and from then on it is the same as an approved request. They get her own email about it, and on their phone unless she switches that off. When the email she types belongs to an account, it is in that account too.
+- The owner can also make a private pickup for someone who didn't ask (New private pickup). It starts at waiting for payment, and from then on it is the same as an approved request. They get her own email about it, and on their phone unless she switches that off. When the email she types belongs to an account that confirmed it, it is in that account too. Otherwise it is added when they open the link in that email, signed in with the same address.
 - The customer can pay through the whole pay-by day. Then it cancels itself, and only the owner is told.
 - Until they open it or close it, a signed-in customer also sees a card on every page that it is approved, with a link to pay. My orders shows it until it is paid. A new price shows the card again. Someone without an account only gets the email.
 - A price that is waiting for payment can't be changed. The owner deletes it, which stops its link at once and tells nobody, and makes a new one. While a payment is going through it can't be deleted.
@@ -84,7 +84,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 
 `PickupBroadcastService`, `PromoMailing`, `SeasonMessages`, `DateAnnouncements`, `AutomaticEmails`, `CustomerNotices`, `PhoneNotices`
 
-- **News and offers** (new pickup dates, seasons, promos for everyone) go only to people who signed up, by email, on their phone, or both. Having an account isn't signing up, though the switch starts on when someone creates one.
+- **News and offers** (new pickup dates, seasons, promos for everyone) go only to people who signed up, by email, on their phone, or both. Having an account isn't signing up, though the switch starts on when someone creates one. Emails start once they confirm their email. An address typed anywhere else on the site gets an email first, and is only on the list once they say yes. The owner can add people who asked her.
 - **Just for one person** (their orders, messages from the owner, promos they were picked for) goes to them whether or not they signed up. The one exception: pressing Unsubscribe in an email also stops picked promos.
 - Phone notifications need the site on the phone's home screen.
 - The bar that offers to add it is only for people who are signed in. Closing it or tapping Add, once, ends it for that account on every device (`PhoneOffer`). The link in the menu and the footer stays, for everyone.
@@ -109,7 +109,9 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 
 `AccountData`, `PhoneNotices`
 
-- An email change takes effect when the link sent to the new address is opened.
+- A new account gets an email to confirm its address (`EmailConfirmations`). The link works for a day, and asks for a press of a button. The account pages offer a new one until it is done, also to people who signed up before this existed. Changing the email or the password by an emailed link confirms it too.
+- Until then they can sign in, order and send requests. News by email, private pickups the owner makes for their address, and a promo picked for only an address wait. News someone already got keeps coming.
+- An email change takes effect when they open the link sent to the new address and press the button.
 - A new password silences notifications on other devices until someone signs in there again.
 - Deleting an account keeps its orders and paid requests. The rest goes: messages, reviews, unpaid requests, points and unused rewards. An order still to pick up stays, but the site can no longer reach that person about it.
 - The privacy notice says orders are kept 6 years. Nothing deletes them yet.

@@ -82,7 +82,7 @@
             <tr>
                 <th scope="row">
                     News and offers
-                    <span class="d-block small">New pickup dates, season news and promos. Some only come by email.</span>
+                    <span class="d-block small">New pickup dates, season news and promos. Some only come by email.@(Model.NewsWaits ? " Emails start once you confirm your email." : null)</span>
                 </th>
                 <td><input class="form-check-input" asp-for="NotifyNewPickupDates" id="manage-notify-toggle" aria-label="Email: news and offers"/></td>
                 @if (Model.PhonesConfigured)

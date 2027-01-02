@@ -18,7 +18,7 @@
     <div class="mb-3">
         <label class="form-label" asp-for="Input.NewEmail">New email</label>
         <input class="form-control" asp-for="Input.NewEmail" type="email" autocomplete="email" aria-describedby="new-email-help"/>
-        <div class="form-text" id="new-email-help">We'll send a link there. Nothing changes until you open it.</div>
+        <div class="form-text" id="new-email-help">We'll send a link there. Nothing changes until you open it and say yes.</div>
         <span asp-validation-for="Input.NewEmail" class="text-danger small"></span>
     </div>
     <partial name="_PasswordField" model='("Input.Password", "Your password", "current-password", (string?)null)'/>

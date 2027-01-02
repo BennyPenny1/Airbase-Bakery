@@ -5,6 +5,7 @@ using AirbaseBakery.Core.Data;
 using AirbaseBakery.Core.Email;
 using AirbaseBakery.Core.Models;
 using AirbaseBakery.Core.Options;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace AirbaseBakery.Core.Services;
@@ -121,16 +122,18 @@ public class PickupBroadcastService(
     /// the answer then has IsSubscribed off, and they have to confirm by email.
     /// </summary>
     /// <param name="byOwner">The owner adds it, because they asked.</param>
+    /// <param name="mustConfirm">Someone typed it on the site, so a new address also starts off, unless it is their account's confirmed one.</param>
     public async Task<PickupSubscriber> SubscribeAsync(
         string email,
         string? userId = null,
         string? name = null,
         CancellationToken cancellationToken = default,
-        bool byOwner = false)
+        bool byOwner = false,
+        bool mustConfirm = false)
     {
         string normalized = NormalizeEmail(email);
-        // Someone signed in can type another person's address. That one stays theirs.
-        if (userId is not null && !await db.Users.AnyAsync(u => u.Id == userId && u.Email!.ToLower() == normalized, cancellationToken))
+        // Someone signed in can type another person's address, or have made the account with one. That one stays theirs.
+        if (userId is not null && !await db.Users.AnyAsync(u => u.Id == userId && u.EmailConfirmed && u.Email!.ToLower() == normalized, cancellationToken))
         {
             userId = null;
         }
@@ -166,7 +169,7 @@ public class PickupBroadcastService(
             Email = normalized,
             UserId = userId,
             Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim(),
-            IsSubscribed = true,
+            IsSubscribed = !mustConfirm || userId is not null,
             UnsubscribeToken = GenerateToken(),
             SubscribedAt = clock.GetUtcNow()
         };
@@ -177,17 +180,35 @@ public class PickupBroadcastService(
 
     /// <summary>
     /// The news and offers switch in someone's account. Off only stops what goes to everyone. It isn't unsubscribing, so a
-    /// promo the owner picks them for still reaches them.
+    /// promo the owner picks them for still reaches them. Until they confirm that the address is theirs, the choice waits;
+    /// only what this account gets already can be stopped.
     /// </summary>
-    public async Task SetUserSubscriptionAsync(
-        string userId,
-        string email,
-        bool subscribed,
-        CancellationToken cancellationToken = default)
+    public async Task SetUserSubscriptionAsync(IdentityUser user, bool subscribed, CancellationToken cancellationToken = default)
     {
-        string normalized = NormalizeEmail(email);
+        string userId = user.Id;
+        string normalized = NormalizeEmail(user.Email ?? string.Empty);
         PickupSubscriber? existing = await db.PickupSubscribers
             .FirstOrDefaultAsync(x => x.Email == normalized, cancellationToken);
+
+        PickupReminderChoice? choice = await db.PickupReminderChoices.FirstOrDefaultAsync(c => c.UserId == userId, cancellationToken);
+        bool isTheirs = existing?.UserId == userId;
+        if (!user.EmailConfirmed && !(isTheirs && (!subscribed || existing!.IsSubscribed)))
+        {
+            if (choice is null)
+            {
+                db.PickupReminderChoices.Add(choice = new PickupReminderChoice { UserId = userId });
+            }
+
+            choice.NewsOnceConfirmed = subscribed;
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        if (choice?.NewsOnceConfirmed is not null)
+        {
+            choice.NewsOnceConfirmed = null;
+            await db.SaveChangesAsync(cancellationToken);
+        }
 
         if (subscribed)
         {
@@ -249,6 +270,14 @@ public class PickupBroadcastService(
     }
 
     /// <summary>Whether they pressed Unsubscribe, rather than only leaving news off.</summary>
+    /// <summary>Whether an account gets news and offers by email. One that hasn't confirmed its address isn't told about a row that isn't its own.</summary>
+    public Task<bool> IsSubscribedAsync(IdentityUser user, CancellationToken cancellationToken = default)
+    {
+        string normalized = NormalizeEmail(user.Email ?? string.Empty);
+        return db.PickupSubscribers.AsNoTracking().AnyAsync(
+            s => s.Email == normalized && s.IsSubscribed && (user.EmailConfirmed || s.UserId == user.Id), cancellationToken);
+    }
+
     public Task<bool> HasUnsubscribedAsync(string? email, CancellationToken cancellationToken = default)
     {
         string normalized = NormalizeEmail(email ?? string.Empty);

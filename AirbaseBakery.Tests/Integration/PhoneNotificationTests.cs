@@ -280,6 +280,7 @@ public class PhoneNotificationTests
             {
                 ["Input.FullName"] = "Lee", ["Input.Email"] = who, ["Input.Password"] = "Password123!", ["Input.ConfirmPassword"] = "Password123!", ["Input.NotifyNewPickupDates"] = yes ? "true" : "false"
             });
+            await shop.ConfirmEmailAsync(who);
             await phones.TurnOnAsync(customer, Mine);
 
             string id = await IdOfAsync(who);

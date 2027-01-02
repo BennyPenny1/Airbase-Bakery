@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirbaseBakery.Core.Services;
 
 /// <summary>What a customer's account holds about them: a copy to take away, and removing it for good.</summary>
-public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, CustomRequestExpiry quotes, CheckoutHolds holds, TimeProvider clock)
+public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, StoreCalendar calendar, ImageUploads images, CustomRequestExpiry quotes, CheckoutHolds holds, PickupBroadcastService broadcast, TimeProvider clock)
 {
     public sealed record OrderCopy(int Number, DateOnly PickupDate, string Payment, decimal Total, IReadOnlyList<string> Items, string? Notes);
 
@@ -104,7 +104,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         db.Set<EmailCampaignDelivery>().RemoveRange(await db.Set<EmailCampaignDelivery>().Where(d => d.Email.ToLower() == email).ToListAsync(cancellationToken));
         db.Testimonials.RemoveRange(await ReviewsBy(user.Id).ToListAsync(cancellationToken));
         db.CustomerProfiles.RemoveRange(await db.CustomerProfiles.Where(p => p.UserId == user.Id).ToListAsync(cancellationToken));
-        db.PickupSubscribers.RemoveRange(await db.PickupSubscribers.Where(s => s.UserId == user.Id || s.Email == email).ToListAsync(cancellationToken));
+        db.PickupSubscribers.RemoveRange(await db.PickupSubscribers.Where(s => s.UserId == user.Id || (user.EmailConfirmed && s.Email == email)).ToListAsync(cancellationToken));
         db.Conversations.RemoveRange(await db.Conversations.Where(c => c.CustomerId == user.Id).ToListAsync(cancellationToken));
         db.NextOrderRequests.RemoveRange(await db.NextOrderRequests.Where(r => r.CustomerId == user.Id).ToListAsync(cancellationToken));
         List<string> photos = await RemoveRequestsAsync(
@@ -168,6 +168,37 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         }
     }
 
+    /// <summary>They pressed the button behind the link sent to their address, so it is theirs.</summary>
+    public async Task<IdentityResult> ConfirmEmailAsync(IdentityUser user, string token, CancellationToken cancellationToken = default)
+    {
+        IdentityResult confirmed = await users.ConfirmEmailAsync(user, token);
+        if (confirmed.Succeeded)
+        {
+            await ApplyNewsChoiceAsync(user, cancellationToken);
+        }
+
+        return confirmed;
+    }
+
+    /// <summary>They used another link that only went to their address, such as the one for a new password.</summary>
+    public async Task EmailProvenAsync(IdentityUser user, CancellationToken cancellationToken = default)
+    {
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            await users.UpdateAsync(user);
+            await ApplyNewsChoiceAsync(user, cancellationToken);
+        }
+    }
+
+    private async Task ApplyNewsChoiceAsync(IdentityUser user, CancellationToken cancellationToken)
+    {
+        if (await db.PickupReminderChoices.Where(c => c.UserId == user.Id).Select(c => c.NewsOnceConfirmed).FirstOrDefaultAsync(cancellationToken) is { } wanted)
+        {
+            await broadcast.SetUserSubscriptionAsync(user, wanted, cancellationToken);
+        }
+    }
+
     /// <summary>Changes the address the customer signs in with, and sends their pickup alerts there too.</summary>
     public async Task<IdentityResult> ChangeEmailAsync(
         IdentityUser user, string email, string token, CancellationToken cancellationToken = default)
@@ -205,6 +236,7 @@ public class AccountData(StoreDbContext db, UserManager<IdentityUser> users, Sto
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await ApplyNewsChoiceAsync(user, cancellationToken); // the link proved the new address is theirs
 
         return changed;
     }

@@ -56,6 +56,9 @@ public class NotificationsModel(
     /// <summary>They pressed Unsubscribe in an email, which stops hand-picked offers too.</summary>
     public bool Unsubscribed { get; private set; }
 
+    /// <summary>They want news by email, but haven't confirmed their address.</summary>
+    public bool NewsWaits { get; private set; }
+
     public async Task<IActionResult> OnGetAsync()
     {
         IdentityUser? user = await userManager.GetUserAsync(User);
@@ -66,9 +69,10 @@ public class NotificationsModel(
 
         UserEmail = user.Email ?? string.Empty;
         Devices = await phones.DevicesAsync(user.Id);
-        NotifyNewPickupDates = await broadcast.IsSubscribedAsync(user.Email);
-        Unsubscribed = !NotifyNewPickupDates && await broadcast.HasUnsubscribedAsync(user.Email);
         PickupReminderChoice choice = await reminders.ChoiceAsync(user.Id);
+        NewsWaits = choice.NewsOnceConfirmed == true;
+        NotifyNewPickupDates = choice.NewsOnceConfirmed ?? await broadcast.IsSubscribedAsync(user);
+        Unsubscribed = user.EmailConfirmed && !NotifyNewPickupDates && await broadcast.HasUnsubscribedAsync(user.Email);
         Times = PickupReminders.InOrder(choice.Times).ToList();
         (RemindByEmail, RemindByPhone) = (choice.ByEmail, choice.ByPhone);
         PhoneNews = Devices.Count > 0 ? Devices.Any(d => d.WantsNews) : choice.NewsByPhone;
@@ -102,7 +106,7 @@ public class NotificationsModel(
         }
 
         await reminders.SaveAsync(choice);
-        await broadcast.SetUserSubscriptionAsync(user.Id, user.Email, NotifyNewPickupDates);
+        await broadcast.SetUserSubscriptionAsync(user, NotifyNewPickupDates);
         await phones.SetNewsAsync(user.Id, PhoneNews);
         TempData.Success("Saved.");
         return RedirectToPage();

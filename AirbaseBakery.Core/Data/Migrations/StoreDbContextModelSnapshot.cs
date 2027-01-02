@@ -1200,6 +1200,9 @@ namespace AirbaseBakery.Core.Data.Migrations
                     b.Property<bool>("NewsByPhone")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("NewsOnceConfirmed")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Times")
                         .IsRequired()
                         .HasColumnType("TEXT");

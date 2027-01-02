@@ -72,7 +72,7 @@ if (!builder.Environment.IsDevelopment())
 
 builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     {
-        options.SignIn.RequireConfirmedAccount = false;
+        options.SignIn.RequireConfirmedAccount = false; // they can order right away; EmailConfirmations says what waits
         options.User.RequireUniqueEmail = true;
         options.User.AllowedUserNameCharacters = string.Empty; // any: the email is the username, and josé@ is a real address
         options.Password.RequiredLength = 10;
@@ -106,6 +106,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CartCookie>();
 builder.Services.AddScoped<AirbaseBakery.UI.Pages.Owner.BakeRecipes>();
 builder.Services.AddScoped<AlertSignups>();
+builder.Services.AddScoped<EmailConfirmations>();
 builder.Services.AddScoped<QuoteForm>();
 builder.Services.AddScoped<AlertsPrompt>();
 builder.Services.AddScoped<GuestCustomer>();

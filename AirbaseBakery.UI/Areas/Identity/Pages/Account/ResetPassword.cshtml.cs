@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using AirbaseBakery.Core.Services;
 using AirbaseBakery.UI.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace AirbaseBakery.UI.Areas.Identity.Pages.Account;
 
 [AllowAnonymous]
-public class ResetPasswordModel(UserManager<IdentityUser> userManager) : PageModel
+public class ResetPasswordModel(UserManager<IdentityUser> userManager, AccountData accountData) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -69,6 +70,7 @@ public class ResetPasswordModel(UserManager<IdentityUser> userManager) : PageMod
             // The locked-out page sends people here, so a new password lets them back in.
             await userManager.SetLockoutEndDateAsync(user, null);
             await userManager.ResetAccessFailedCountAsync(user);
+            await accountData.EmailProvenAsync(user); // the link only went to their address
             return RedirectToPage("./ResetPasswordConfirmation", new { ReturnUrl });
         }
 

@@ -178,8 +178,9 @@ public partial class PrivatePickupModel(
         request.RequestType = CustomRequestTypes.CustomDate;
         request.Name = Input.Name?.Trim() ?? string.Empty;
         request.Email = email;
-        // The owner typed the address and the page told her it has an account, so it shows up there too.
-        request.CustomerId = await db.Users.Where(u => u.NormalizedEmail == key).Select(u => u.Id).FirstOrDefaultAsync(cancellationToken);
+        // Shows up in their account too, but only once they confirmed the address: anyone can make an account with it.
+        // Until then it goes in their account when they open the link in the email.
+        request.CustomerId = await db.Users.Where(u => u.NormalizedEmail == key && u.EmailConfirmed).Select(u => u.Id).FirstOrDefaultAsync(cancellationToken);
         request.EmailSubject = Input.Words.Subject.TrimToNull();
         request.EmailHeadline = Input.Words.Headline.TrimToNull();
         request.EmailBody = Input.Words.Body.TrimToNull();

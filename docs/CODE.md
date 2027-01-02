@@ -85,7 +85,7 @@ The code is in `Conversations`, `OrderProgress`, `OrderNotifications` and `Custo
 
 ## Accounts
 
-The site has its own pages for signing in, registering, resetting a password, two-step sign-in, changing email or password, pickup alerts, and downloading or deleting your data. They are in `AirbaseBakery.UI/Areas/Identity/Pages/Account`. The built-in Identity pages they replace are switched off in `RazorPagesConfiguration.cs`; add any other unused one to that list.
+The site has its own pages for signing in, registering, confirming an email, resetting a password, two-step sign-in, changing email or password, pickup alerts, and downloading or deleting your data. They are in `AirbaseBakery.UI/Areas/Identity/Pages/Account`. The built-in Identity pages they replace are switched off in `RazorPagesConfiguration.cs`; add any other unused one to that list.
 
 ## CSS
 

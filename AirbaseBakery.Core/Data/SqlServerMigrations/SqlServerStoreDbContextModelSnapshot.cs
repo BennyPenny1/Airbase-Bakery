@@ -1252,6 +1252,9 @@ namespace AirbaseBakery.Core.Data.SqlServerMigrations
                     b.Property<bool>("NewsByPhone")
                         .HasColumnType("bit");
 
+                    b.Property<bool?>("NewsOnceConfirmed")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Times")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
