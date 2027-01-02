@@ -111,18 +111,6 @@ internal static class SecurityConfiguration
                         });
                 }
 
-                if (path.StartsWithSegments("/Maintenance", StringComparison.OrdinalIgnoreCase))
-                {
-                    return RateLimitPartition.GetFixedWindowLimiter(
-                        $"maintenance:{ip}",
-                        _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = 10,
-                            Window = TimeSpan.FromMinutes(1),
-                            QueueLimit = 0
-                        });
-                }
-
                 string? handler = context.Request.Query["handler"].FirstOrDefault(); // the one the page uses
                 // Every guest checkout holds rolls for a while, so one person can't be allowed to hold them all.
                 if (string.Equals(handler, "Checkout", StringComparison.OrdinalIgnoreCase))

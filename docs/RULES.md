@@ -20,6 +20,7 @@ Where a rule and its words disagree, one of them is a bug. Fix it, then update t
 - Pausing stops new orders for every pickup date. Requests still come in, and prices already sent can still be paid. **Owner decides.**
 - The closed sign hides the whole site until its "Reopens on" day, when the site opens by itself (at midnight, by the bakery's clock), or until the owner turns it off. With TBD ticked, it only opens when the owner turns the sign off.
 - Two things get past the closed sign: signing in as the owner (the sign has a link), and the owner's private link, which shows the site as a customer sees it. A customer can sign in, but stays on the sign, with a note that their account will be there when the shop reopens. The pages for signing in stand alone while the sign is up, without the shop's menus.
+- The closed sign tells search engines "closed for now" (503), with the day it reopens if there is one, and they can still read `robots.txt` and the sitemap. That only protects the search listing for a day or two. For a longer break, pausing orders keeps the site up.
 - A private link can only be made while the sign is up, and is only good for that closing (`VisitorPass`). Once the site has opened, by itself or by the owner, the next closing needs a new link. Changing the sign or its day while closed keeps the link.
 
 ## Bakes

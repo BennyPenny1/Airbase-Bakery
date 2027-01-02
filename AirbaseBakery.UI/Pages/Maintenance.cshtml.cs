@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace AirbaseBakery.UI.Pages;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class MaintenanceModel(StoreConfigReader storeConfig) : PageModel
+public class MaintenanceModel(StoreConfigReader storeConfig, TimeProvider clock) : PageModel
 {
     public DateTime? BackDate { get; private set; }
     public string SignBadge { get; private set; } = "Oven warming up";
@@ -30,6 +30,20 @@ public class MaintenanceModel(StoreConfigReader storeConfig) : PageModel
         SignHeading = config.MaintenanceHeading;
         SignMessage = config.MaintenanceMessage;
         SignFooterNote = config.MaintenanceFooterNote;
+
+        // "Closed for now", so search engines keep the shop's pages and come back, instead of listing the sign.
+        Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        if (BackDate is { } back)
+        {
+            TimeZoneInfo zone = TimeZoneInfo.FindSystemTimeZoneById(config.TimeZoneId);
+            DateTime midnight = DateTime.SpecifyKind(back.Date, DateTimeKind.Unspecified); // one from the server's settings is in its own time
+            var opens = new DateTimeOffset(midnight, zone.GetUtcOffset(midnight));
+            if (opens > clock.GetUtcNow())
+            {
+                Response.Headers.RetryAfter = opens.ToUniversalTime().ToString("R");
+            }
+        }
+
         return Page();
     }
 }

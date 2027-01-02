@@ -354,7 +354,7 @@ public class Round3FeatureTests
         saveMaint.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         HttpClient visitor = factory.CreateBrowser();
-        string maintHtml = await visitor.GetStringAsync("/Maintenance");
+        string maintHtml = await visitor.ReadClosedSignAsync();
         maintHtml.Should()
             .Contain("Holiday break")
             .And.Contain("Baking resumes soon")

@@ -27,7 +27,7 @@ public class MaintenanceTests
             ? new DateTime(2096, 12, 25)
             : DateTimeOffset.Parse(backDate, CultureInfo.InvariantCulture).LocalDateTime;
         string expectedDate = localDate.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
-        (await visitor.GetStringAsync("/Maintenance")).Should().Contain(expectedDate);
+        (await visitor.ReadClosedSignAsync()).Should().Contain(expectedDate);
     }
 
     [Test]
@@ -36,7 +36,7 @@ public class MaintenanceTests
         using var enabled = new StoreFactory(
             new Dictionary<string, string?> { ["Maintenance:Enabled"] = "true", ["Maintenance:BackDate"] = "2020-01-01", });
 
-        (await enabled.CreateBrowser().GetStringAsync("/Maintenance")).Should().NotContain("We reopen on").And.NotContain("TBD");
+        (await enabled.CreateBrowser().ReadClosedSignAsync()).Should().NotContain("We reopen on").And.NotContain("TBD");
     }
 
     [Test]
@@ -70,9 +70,45 @@ public class MaintenanceTests
         (await factory.CreateBrowser().GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK, "it needs a day or TBD");
         await SaveAsync("true", "true");
         (await factory.CreateBrowser().GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
-        (await factory.CreateBrowser().GetStringAsync("/Maintenance")).Should().Contain("TBD");
+        (await factory.CreateBrowser().ReadClosedSignAsync()).Should().Contain("TBD");
         await SaveAsync("false", "true");
         (await factory.CreateBrowser().GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task SearchEnginesAreToldTheShopIsClosedForNow()
+    {
+        using var factory = new StoreFactory();
+        Task CloseAsync(DateTime? day) => factory.WithDbAsync(async db =>
+        {
+            StoreSettings settings = await db.SettingsForEditAsync();
+            (settings.MaintenanceEnabled, settings.MaintenanceBackDate, settings.TimeZoneId) = (true, day, "America/New_York");
+            await db.SaveChangesAsync();
+        });
+
+        await CloseAsync(new DateTime(2099, 1, 5));
+        HttpClient visitor = factory.CreateBrowser();
+        using (HttpResponseMessage sign = await visitor.GetAsync("/Maintenance"))
+        {
+            sign.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            sign.Headers.RetryAfter!.Date.Should().Be(new DateTimeOffset(2099, 1, 5, 5, 0, 0, TimeSpan.Zero), "it opens at midnight by the bakery's clock");
+            (await sign.Content.ReadAsStringAsync()).Should().Contain("January 5, 2099", "people still see the sign");
+        }
+
+        (await visitor.GetStringAsync("/robots.txt")).Should().Contain("Sitemap:");
+        (await visitor.GetStringAsync("/sitemap.xml")).Should().Contain("/Catalog</loc>");
+
+        using var tap = new HttpRequestMessage(HttpMethod.Get, "/Catalog");
+        tap.Headers.Add("HX-Request", "true");
+        using (HttpResponseMessage moved = await visitor.SendAsync(tap))
+        {
+            moved.Headers.GetValues("HX-Redirect").Should().Equal("/Maintenance");
+        }
+
+        await CloseAsync(null);
+        using HttpResponseMessage unknown = await factory.CreateBrowser().GetAsync("/Maintenance");
+        unknown.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        unknown.Headers.RetryAfter.Should().BeNull("nobody knows the day");
     }
 
     [Test]
@@ -117,7 +153,7 @@ public class MaintenanceTests
         using HttpResponseMessage blocked = await customer.GetAsync("/Catalog");
         blocked.Location().Should().Be("/Maintenance");
         (blocked.Headers.CacheControl?.NoStore ?? false).Should().BeTrue();
-        (await customer.GetStringAsync("/Maintenance")).Should().Contain($"href=\"{signIn}\"").And.NotContain(note);
+        (await customer.ReadClosedSignAsync()).Should().Contain($"href=\"{signIn}\"").And.NotContain(note);
 
         foreach (string page in new[] { signIn, "/Identity/Account/ForgotPassword", "/Identity/Account/Lockout" })
         {
@@ -128,7 +164,7 @@ public class MaintenanceTests
         (await customer.PostFormAsync(signIn, new Dictionary<string, string> { ["Input.Email"] = "customer@example.com", ["Input.Password"] = StoreFactory.CustomerPassword }))
             .Location().Should().Be("/Owner");
         (await customer.GetAsync("/Owner")).Location().Should().Be("/Maintenance");
-        (await customer.GetStringAsync("/Maintenance")).Should().Contain(note);
+        (await customer.ReadClosedSignAsync()).Should().Contain(note);
 
         (await owner.PostFormAsync(signIn, new Dictionary<string, string> { ["Input.Email"] = StoreFactory.OwnerEmail, ["Input.Password"] = StoreFactory.OwnerPassword }))
             .Location().Should().Be("/Owner");

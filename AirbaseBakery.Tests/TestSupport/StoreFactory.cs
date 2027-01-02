@@ -370,6 +370,14 @@ public static partial class Browser
         response.StatusCode.Should().Be(HttpStatusCode.Redirect, "registration should succeed");
     }
 
+    /// <summary>The closed sign's page. It answers "closed for now", not OK.</summary>
+    public static async Task<string> ReadClosedSignAsync(this HttpClient client)
+    {
+        using HttpResponseMessage sign = await client.GetAsync("/Maintenance");
+        sign.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        return await sign.Content.ReadAsStringAsync();
+    }
+
     public static string? Location(this HttpResponseMessage response) => response.Headers.Location?.ToString();
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"")]

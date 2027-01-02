@@ -15,6 +15,14 @@ public sealed class MaintenanceMiddleware(RequestDelegate next)
         }
 
         context.Response.Headers.CacheControl = "no-store";
+        if (context.Request.Headers.ContainsKey("HX-Request"))
+        {
+            // A page left open from before the closing: htmx ignores the sign's 503, so the whole page goes there instead.
+            context.Response.Headers["HX-Redirect"] = context.Request.PathBase.Add("/Maintenance").Value;
+            context.Response.StatusCode = StatusCodes.Status204NoContent;
+            return;
+        }
+
         context.Response.Redirect(context.Request.PathBase.Add("/Maintenance"));
     }
 
@@ -34,6 +42,7 @@ public sealed class MaintenanceMiddleware(RequestDelegate next)
         path.StartsWithSegments("/Maintenance") ||
         path.Equals("/Error", StringComparison.OrdinalIgnoreCase) || // or a sign-in that fails would show the closed sign with no reason
         path.StartsWithSegments("/healthz") ||
+        path.Equals("/robots.txt") || path.Equals("/sitemap.xml") || // search engines stop reading a site that hides these
         path.StartsWithSegments(VisitorPass.PathPrefix) || // checks its own secret
         path.Equals("/Identity/Account/Login", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/Identity/Account/LoginWith2fa", StringComparison.OrdinalIgnoreCase) ||

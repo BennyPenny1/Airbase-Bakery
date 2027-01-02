@@ -177,7 +177,15 @@ app.UseHttpsRedirection();
 app.UseResponseCompression();
 
 // One structured event per request: method, path, status and timing only (no query string, headers, body or private link codes).
-app.UseSerilogRequestLogging(options => options.GetMessageTemplateProperties = PrivateLinks.LogProperties);
+app.UseSerilogRequestLogging(options =>
+{
+    options.GetMessageTemplateProperties = PrivateLinks.LogProperties;
+    // The closed sign answers 503 on purpose, so it isn't an error.
+    options.GetLevel = (context, _, error) =>
+        error is not null || context.Response.StatusCode >= 500 && !context.Request.Path.StartsWithSegments("/Maintenance")
+            ? Serilog.Events.LogEventLevel.Error
+            : Serilog.Events.LogEventLevel.Information;
+});
 
 // Pages answer anything but these with an error.
 app.Use((context, next) =>

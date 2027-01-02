@@ -618,7 +618,7 @@ public class PickupDropsEmailsAndContactTests
 
         HttpClient guest = factory.CreateBrowser();
         (await guest.GetAsync("/Catalog")).Location().Should().Be("/Maintenance");
-        (await guest.GetStringAsync("/Maintenance")).Should().Contain("February 1, 2099");
+        (await guest.ReadClosedSignAsync()).Should().Contain("February 1, 2099");
         await owner.GetAsync("/edit-site");
         (await owner.GetAsync("/Catalog")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
